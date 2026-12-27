@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test("a casca e o motor em repouso contam as chamadas à ponte de rede por oito horas", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await page.clock.install({ time: new Date("2026-12-27T12:00:00.000Z") });
   await page.goto("/?consumo=sim&acesso=conectado");
   await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();

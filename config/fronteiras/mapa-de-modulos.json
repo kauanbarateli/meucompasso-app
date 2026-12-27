@@ -9,5 +9,6 @@
   "reunioes": ["arquivos"],
   "avisos": [],
   "financas": [],
-  "tarefas": ["painel"]
+  "tarefas": ["painel"],
+  "projetos": ["tarefas"]
 }

@@ -84,3 +84,17 @@ test("saída confirmada limpa os restos; falha preserva", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   expect(await page.evaluate(() => localStorage.getItem("rascunhos"))).toBeNull();
 });
+
+test("trava ocupada não segura a saída", async ({ page }) => {
+  const pessoa = await criarConta(undefined, { semAceite: true });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(pessoa.email);
+  await page.getByLabel("Senha").fill(pessoa.senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/aceite$/);
+  await page.evaluate(() => {
+    void navigator.locks.request("rascunhos", () => new Promise<void>(() => {}));
+  });
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/$/, { timeout: 4000 });
+});

@@ -9,7 +9,9 @@ import {
   horarioDaMarca,
   type Item,
   marcaDoAviso,
+  marcaDoCompromisso,
   planejar,
+  planejarCompromissos,
   podeTocar,
   previaDoFuso,
 } from "../dominio.ts";
@@ -253,5 +255,62 @@ describe("adiar, atraso e central", () => {
       antes: "2026-03-19T20:00:00.000Z",
       depois: "2026-03-19T21:00:00.000Z",
     });
+  });
+});
+
+describe("o aviso de compromisso", () => {
+  const AS_10 = em("2026-03-19T13:00:00.000Z");
+  const AS_9H50 = em("2026-03-19T12:50:00.000Z");
+  const marcado = (mudancas: Partial<Aviso> = {}) => ({
+    ...aviso({ marca: marcaDoCompromisso(AS_10), horario: AS_9H50, ...mudancas }),
+    item: "um",
+  });
+  const planoDe = (dados: Partial<Parameters<typeof planejarCompromissos>[0]> = {}) =>
+    planejarCompromissos({
+      compromissos: [{ item: "um", inicio: AS_10, antecedencia: "10_minutos" }],
+      avisos: [],
+      preferencia: { desligado: false, mudadoEm: null },
+      agora: MANHA,
+      ...dados,
+    });
+  const VAZIO = { criar: [], marcar: [], cancelar: [] };
+
+  it("marca pela antecedência, com a marca presa ao começo", () => {
+    expect(planoDe()).toEqual({
+      ...VAZIO,
+      criar: [{ item: "um", marca: marcaDoCompromisso(AS_10), horario: AS_9H50 }],
+    });
+  });
+
+  it("outra antecedência muda só o horário do que não tocou", () => {
+    const compromissos = [{ item: "um", inicio: AS_10, antecedencia: "30_minutos" as const }];
+    expect(planoDe({ compromissos, avisos: [marcado()] }).marcar).toEqual([
+      { item: "um", marca: marcaDoCompromisso(AS_10), horario: "2026-03-19T12:30:00.000Z" },
+    ]);
+    expect(planoDe({ compromissos, avisos: [marcado({ tocadoEm: AS_9H50 })] })).toEqual(VAZIO);
+  });
+
+  it("cancela o que sumiu, o que foi movido e o que começou sem ter tocado", () => {
+    const fora = [{ item: "um", marca: marcaDoCompromisso(AS_10) }];
+    expect(planoDe({ compromissos: [], avisos: [marcado()] }).cancelar).toEqual(fora);
+    expect(planoDe({ avisos: [marcado()], agora: AS_10 }).cancelar).toEqual(fora);
+    const movido = [
+      { item: "um", inicio: em("2026-03-19T14:00:00.000Z"), antecedencia: "10_minutos" as const },
+    ];
+    expect(planoDe({ compromissos: movido, avisos: [marcado()] })).toMatchObject({
+      cancelar: fora,
+      criar: [{ horario: "2026-03-19T13:50:00.000Z" }],
+    });
+  });
+
+  it("conserva o adiado de um compromisso que já começou", () => {
+    const adiado = marcado({ adiadoAte: em("2026-03-19T13:05:00.000Z") });
+    expect(planoDe({ compromissos: [], avisos: [adiado], agora: AS_10 })).toEqual(VAZIO);
+  });
+
+  it("não marca sem antecedência nem com o tipo desligado", () => {
+    const semAviso = [{ item: "um", inicio: AS_10, antecedencia: null }];
+    expect(planoDe({ compromissos: semAviso })).toEqual(VAZIO);
+    expect(planoDe({ preferencia: { desligado: true, mudadoEm: null } })).toEqual(VAZIO);
   });
 });

@@ -1,8 +1,11 @@
-/** Projeta cotas a partir de contagens já disponíveis; não consulta fornecedor nem banco. */
+/** Projeta cotas e lê os totais do banco local apenas quando alguém pede o relatório. */
 import { readFileSync, realpathSync } from "node:fs";
 import { sep } from "node:path";
+import pg from "pg";
 import { instante } from "../../packages/base/tempo.ts";
 import { type EnviarAlerta, enviarComRepeticao } from "../../packages/servidor/diagnostico.ts";
+import { exigirBancoLocal } from "../../packages/testes/banco-local.ts";
+import { conteiner } from "../banco/conteiner.ts";
 import type { criarMedidorDeAtividade } from "./atividade.ts";
 
 export interface Cota {
@@ -217,6 +220,67 @@ export function relatorioDeConsumo(configuracao: ConfiguracaoDeCotas, amostra: A
   };
 }
 
+export interface TotalDaVisita {
+  referencia: string;
+  consultas: number;
+  comandos: number;
+}
+
+/** Uma única leitura, sob demanda; o chamador decide quando acordar o banco. */
+export async function lerTotaisDaVisita(
+  banco: {
+    query: (
+      texto: string,
+      valores: string[],
+    ) => Promise<{ rows: { referencia: string; consultas: string; comandos: string }[] }>;
+  },
+  amostra: AmostraDeConsumo,
+): Promise<TotalDaVisita[]> {
+  const hoje = dia(amostra.data);
+  if (!Number.isSafeInteger(amostra.dias_observados) || amostra.dias_observados <= 0)
+    throw new Error("Período inválido.");
+  const inicio = diaEscrito(hoje - (amostra.dias_observados - 1) * DIA_MS);
+  const { rows } = await banco.query(
+    `SELECT account_ref::text AS referencia,
+       coalesce(sum(count) FILTER (WHERE event = 'consulta'), 0)::text AS consultas,
+       coalesce(sum(count) FILTER (WHERE event = 'comando'), 0)::text AS comandos
+     FROM operation_diagnostics.account_usage
+     WHERE day >= $1::date AND day <= $2::date GROUP BY account_ref ORDER BY account_ref`,
+    [inicio, amostra.data],
+  );
+  return rows.map((linha) => {
+    const consultas = Number(linha.consultas);
+    const comandos = Number(linha.comandos);
+    if (
+      !UUID.test(linha.referencia) ||
+      !Number.isSafeInteger(consultas) ||
+      consultas < 0 ||
+      !Number.isSafeInteger(comandos) ||
+      comandos < 0 ||
+      !Number.isSafeInteger(consultas + comandos)
+    )
+      throw new Error("Total de consumo inválido.");
+    return { referencia: linha.referencia, consultas, comandos };
+  });
+}
+
+/** As visitas não cobrem toda a franquia do fornecedor: o valor por pessoa é estimado. */
+export function acrescentarTotaisDaVisita(
+  amostra: AmostraDeConsumo,
+  totais: readonly TotalDaVisita[],
+) {
+  const recurso = "vercel_chamadas_funcoes";
+  const existente = amostra.medidas.find((medida) => medida.recurso === recurso);
+  const por_pessoa = totais.map(({ referencia, consultas, comandos }) => ({
+    referencia,
+    quantidade: consultas + comandos,
+  }));
+  const medida: MedidaDeCota = existente
+    ? { ...existente, por_pessoa, natureza: "estimado" }
+    : { recurso, atual: null, compartilhado: null, por_pessoa, natureza: "estimado" };
+  return { ...amostra, medidas: [...amostra.medidas.filter((m) => m.recurso !== recurso), medida] };
+}
+
 /** A entrega usa o mesmo caminho da sonda, sem consultar nem acordar o banco. */
 export async function alertarCotas(
   relatorio: ReturnType<typeof relatorioDeConsumo>,
@@ -254,7 +318,39 @@ if (import.meta.main) {
       throw new Error("Arquivo de amostras inválido.");
     const configuracao = JSON.parse(readFileSync(new URL("./cotas.json", import.meta.url), "utf8"));
     const amostra = JSON.parse(readFileSync(caminho, "utf8"));
-    const relatorio = relatorioDeConsumo(configuracao, amostra);
+    // Uma entrada inválida não deve sequer iniciar a conexão.
+    relatorioDeConsumo(configuracao, amostra);
+    const remoto = process.env.BANCO_OPERACAO_URL;
+    const local = remoto ? exigirBancoLocal(remoto) : conteiner().endereco();
+    if (!local) throw new Error("O banco local não está no ar.");
+    const banco = new pg.Client({
+      host: local.host,
+      port: local.porta,
+      user: local.usuario,
+      password: local.senha,
+      database: remoto ? local.banco : "app",
+    });
+    let totais: TotalDaVisita[];
+    try {
+      await banco.connect();
+      await banco.query("SET ROLE app_operator");
+      totais = await lerTotaisDaVisita(
+        {
+          query: (texto, valores) =>
+            banco.query<{ referencia: string; consultas: string; comandos: string }>(
+              texto,
+              valores,
+            ),
+        },
+        amostra,
+      );
+    } finally {
+      await banco.end();
+    }
+    const relatorio = {
+      ...relatorioDeConsumo(configuracao, acrescentarTotaisDaVisita(amostra, totais)),
+      uso_por_pessoa: totais,
+    };
     await alertarCotas(relatorio, new Date().toISOString(), (alerta) => {
       process.stderr.write(`${JSON.stringify(alerta)}\n`);
     });

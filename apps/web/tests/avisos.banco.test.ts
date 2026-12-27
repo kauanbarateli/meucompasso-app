@@ -256,6 +256,7 @@ describe("adiar, ver e desligar", () => {
       tipos: [
         { tipo: "tarefa", ligado: false },
         { tipo: "contaapagar", ligado: true },
+        { tipo: "compromisso", ligado: true },
       ],
     });
 

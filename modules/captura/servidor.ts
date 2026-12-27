@@ -13,6 +13,7 @@ import {
   type Contexto,
   definirServidor,
   parteDaContaPorId,
+  SO_COMANDOS_E_BLOCOS,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import type { ZodType } from "zod";
@@ -57,11 +58,16 @@ export interface DestinoDaCaptura {
   capacidade: string;
   /** A capacidade para ler lá: sem ela, a captura diz o que virou e não o título. */
   capacidadeDeLer: string;
+  /** O módulo de lá é só do aplicativo: nem o título vai para quem é de fora. */
+  reservadoAoAplicativo?: true;
   /** O que a pessoa informa além do texto. */
   campos: ZodType<Campos>;
   criar(id: Id, campos: Campos, texto: string): ComandoJunto;
-  /** Só pode ser aplicado enquanto o registro está como foi criado. */
-  desfazer(id: Id): ComandoJunto;
+  /**
+   * Só pode ser aplicado enquanto o registro está como foi criado. Ausente, a conversão não se
+   * desfaz pela captura: a pessoa exclui o registro no módulo dele.
+   */
+  desfazer?(id: Id): ComandoJunto;
   /** O que outro módulo já ligou ao registro, e que desfazer levaria junto. */
   impedeDesfazer?(contexto: Contexto, id: Id): Promise<string | null>;
   /** Título dos que ainda existem para este titular. */
@@ -73,6 +79,11 @@ export type DestinosDaCaptura = Readonly<Record<string, DestinoDaCaptura>>;
 const destinoIndisponivel = {
   code: CODIGOS.destinoIndisponivel,
   message: "Este destino não está disponível.",
+};
+
+const semDesfazer = {
+  code: CODIGOS.destinoIndisponivel,
+  message: "Esta conversão não se desfaz por aqui. Exclua o que foi criado no lugar dele.",
 };
 
 function lerCampos(destino: DestinoDaCaptura, texto: string): Campos | null {
@@ -167,12 +178,13 @@ function comandosDeConversao(destinos: DestinosDaCaptura) {
       // Sem quem saiba desfazer lá, desligar deixaria o registro solto e a captura pendente.
       const destino = destinoDe(linha?.destination_type);
       if (!destino) return destinoIndisponivel;
+      if (!destino.desfazer) return semDesfazer;
       const motivo = await destino.impedeDesfazer?.(contexto, linha?.destination_id as Id);
       return motivo ? { code: CODIGOS.destinoMudou, message: motivo } : null;
     },
     async junto(_contexto, _id, _campos, atual) {
       const destino = destinoDe(atual.campos.destination_type);
-      if (!destino) return null;
+      if (!destino?.desfazer) return null;
       return {
         ...destino.desfazer(atual.campos.destination_id as Id),
         recusa: {
@@ -241,7 +253,12 @@ function consultas(destinos: DestinosDaCaptura) {
       const titulos = new Map<string, string>();
       for (const [tipo, destino] of Object.entries(destinos)) {
         // Quem não pode ler o destino vê que ele existe, sem o título.
-        const podeLer = contexto.temCapacidade?.(destino.capacidadeDeLer) === true;
+        const podeLer = destino.reservadoAoAplicativo
+          ? contexto.alcanca?.({
+              soNoAplicativo: true,
+              capacidadeDoAplicativo: destino.capacidadeDeLer,
+            }) === true
+          : contexto.temCapacidade?.(destino.capacidadeDeLer) === true;
         const ids = convertidas
           .filter((linha) => linha.destination_type === tipo)
           .map((linha) => linha.destination_id as Id);
@@ -367,6 +384,7 @@ function dadosDaConta(destinos: DestinosDaCaptura) {
 export function criarCapturaNoServidor(destinos: DestinosDaCaptura) {
   return definirServidor({
     id: "captura",
+    desativacao: SO_COMANDOS_E_BLOCOS,
     inventario,
     rotulosDeCapacidade: { [LER]: "Ler capturas", [ESCREVER]: "Capturar e organizar ideias" },
     comandos: {

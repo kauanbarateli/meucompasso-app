@@ -716,3 +716,60 @@ it("uma reserva recusada não envia e não interfere em outro tipo", async () =>
   await filaDeAvisos.despachar();
   expect(chegaram()).toEqual(["confirmacao"]);
 });
+
+it("reclamação de aviso suprime só avisos e preserva a recuperação", async () => {
+  const a = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async () => true,
+  });
+  await filaDeAvisos.enfileirar({
+    tipo: "aviso",
+    para: a.email,
+    conta: a.titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  });
+  await filaDeAvisos.registrarRetorno(a.email, "reclamacao", "aviso");
+  await filaDeAvisos.enfileirar(await recuperacao(a.email));
+  await filaDeAvisos.despachar();
+  expect(chegaram()).toEqual(["recuperacao"]);
+});
+
+it("falha na conferência de um aviso não segura outro aviso", async () => {
+  const a = await conta();
+  const b = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async (conexao, titular) => {
+      if (titular === a.titular) await conexao.query("SELECT 1 / 0");
+      return true;
+    },
+  });
+  for (const pessoa of [a, b])
+    await filaDeAvisos.enfileirar({
+      tipo: "aviso",
+      para: pessoa.email,
+      conta: pessoa.titular,
+      ocorrencia: crypto.randomUUID(),
+      link: "https://exemplo.invalid/financas",
+      cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+      assunto: "",
+      texto: "",
+    });
+  await filaDeAvisos.despachar();
+  expect(provedor.entregues.map(({ mensagem }) => mensagem.para)).toEqual([b.email]);
+});

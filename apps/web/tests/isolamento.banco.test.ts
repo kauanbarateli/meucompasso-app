@@ -270,6 +270,7 @@ const ENTIDADES = [
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
 const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
+const ENTIDADES_DOS_PROJETOS = ["projeto", "projeto_da_tarefa"] as const;
 const ENTIDADES_DOS_AVISOS = ["aviso", "escolha_de_aviso", "preferencia_de_aviso"] as const;
 const ENTIDADES_DO_DINHEIRO = [
   "conta_bancaria",
@@ -279,6 +280,10 @@ const ENTIDADES_DO_DINHEIRO = [
   "orcamento",
   "meta_de_economia",
   "aporte",
+  "cartao",
+  "compranocartao",
+  "itemdafatura",
+  "pagamentodefatura",
 ] as const;
 
 let ambiente: Ambiente;
@@ -332,12 +337,15 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
       "conta",
       "encerramentoDeTranscricao",
+      // A escolha por área se prova em escolhas-de-modulo.banco.test.ts, com duas pessoas.
+      "modulo",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
       ...ENTIDADES_DOS_AVISOS,
       ...ENTIDADES_DO_DINHEIRO,
+      ...ENTIDADES_DOS_PROJETOS,
     ].sort(),
   );
 });
@@ -572,6 +580,59 @@ it("B não vê nem altera a conta bancária, o lançamento e a preferência de v
   expect(await deA()).toEqual(antes);
 });
 
+it("B não vê nem altera o projeto de A, nem o projeto das tarefas de A", async () => {
+  const projeto = ambiente.novoId();
+  const tarefa = ambiente.novoId();
+  for (const [comando, entity_id, dados] of [
+    ["criarProjeto", projeto, { changes: { name: { next: "De A" } } }],
+    [
+      "criarTarefa",
+      tarefa,
+      {
+        changes: {
+          title: { next: "Etapa de A" },
+          description: { next: "" },
+          due_on: { next: null },
+        },
+      },
+    ],
+    [
+      "vincularTarefa",
+      tarefa,
+      { observed_version: 1, changes: { project: { seen: null, next: projeto } } },
+    ],
+  ] as const) {
+    const feito = await a.comando(comando, { entity_id, ...dados });
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const deA = () =>
+    Promise.all(["projects", "project_tasks"].map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+
+  for (const [comando, entity_id, changes] of [
+    ["editarProjeto", projeto, { name: { seen: "De A", next: "De B" } }],
+    ["arquivarProjeto", projeto, { archived: { seen: false, next: true } }],
+    ["excluirProjeto", projeto, {}],
+    ["vincularTarefa", tarefa, { project: { seen: projeto, next: null } }],
+    ["vincularTarefa", ambiente.novoId(), { project: { seen: null, next: null } }],
+  ] as const) {
+    const feito = await b.comando(comando, { entity_id, observed_version: 2, changes });
+    expect(feito.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  for (const [consulta, id] of [
+    ["detalheDoProjeto", projeto],
+    ["projetoDaTarefa", tarefa],
+  ] as const) {
+    expect((await b.consulta(consulta, { id })).corpo.data).toBeUndefined();
+  }
+  expect((await b.consulta("projetos")).corpo.data).toMatchObject({ projetos: [], entregas: [] });
+  expect((await b.consulta("projetosDasTarefas")).corpo.data).toEqual({ vinculos: [] });
+  expect(await deA()).toEqual(antes);
+});
+
 it("B não vê nem altera a conta que se repete de A", async () => {
   const repeticao = ambiente.novoId();
   const feito = await a.comando("criarRepeticao", {
@@ -595,6 +656,98 @@ it("B não vê nem altera a conta que se repete de A", async () => {
   });
   expect(mudanca.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
   expect(await linhasDe("bill_series", a.titular)).toEqual(antes);
+});
+
+it("B não vê nem altera o cartão, a compra, o item e o pagamento de A", async () => {
+  const cartao = ambiente.novoId();
+  const compra = ambiente.novoId();
+  const item = ambiente.novoId();
+  const pagamento = ambiente.novoId();
+  for (const [comando, entity_id, campos] of [
+    ["criarCartao", cartao, { name: "De A", closing_day: 25, due_day: 5 }],
+    [
+      "criarCompra",
+      compra,
+      {
+        card_id: cartao,
+        description: "De A",
+        category: "outros",
+        amount_cents: 30000,
+        installments: 1,
+        bought_on: "2026-03-10",
+      },
+    ],
+    [
+      "lancarNaFatura",
+      item,
+      {
+        card_id: cartao,
+        kind: "juros",
+        description: "De A",
+        category: "juros",
+        amount_cents: 100,
+        invoice_month: "2026-05",
+      },
+    ],
+    [
+      "pagarFatura",
+      pagamento,
+      {
+        card_id: cartao,
+        amount_cents: 5000,
+        paid_on: "2026-03-16",
+        account_id: null,
+        ledger_id: null,
+        open_cents: 30100,
+      },
+    ],
+  ] as const) {
+    const changes = Object.fromEntries(
+      Object.entries(campos).map(([campo, next]) => [campo, { next }]),
+    );
+    const feito = await a.comando(comando, { entity_id, changes });
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const tabelas = [
+    "credit_cards",
+    "card_purchases",
+    "card_items",
+    "card_payments",
+    "card_payment_parts",
+  ];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+
+  for (const [comando, entity_id, changes] of [
+    ["editarCartao", cartao, { name: { seen: "De A", next: "De B" } }],
+    ["excluirCompra", compra, {}],
+    ["restaurarCompra", compra, { deleted: { seen: true, next: false } }],
+    ["excluirItemDaFatura", item, {}],
+    ["restaurarItemDaFatura", item, { deleted: { seen: true, next: false } }],
+    ["desfazerPagamentoDeFatura", pagamento, { undone: { seen: false, next: true } }],
+  ] as const) {
+    const resposta = await b.comando(comando, { entity_id, observed_version: 1, changes });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  // O cartão de A não recebe compra de B.
+  const intruso = await b.comando("criarCompra", {
+    entity_id: ambiente.novoId(),
+    changes: {
+      card_id: { next: cartao },
+      description: { next: "De B" },
+      category: { next: "outros" },
+      amount_cents: { next: 1 },
+      installments: { next: 1 },
+      bought_on: { next: "2026-03-16" },
+    },
+  });
+  expect(intruso.corpo.receipt).toMatchObject({ code: "cartao_indisponivel" });
+  expect((await b.consulta("cartoes")).corpo.data).toMatchObject({ cartoes: [] });
+  expect((await b.consulta("faturasDoCartao", { id: cartao })).corpo.data ?? null).toBeNull();
+  expect(await deA()).toEqual(antes);
 });
 
 it("B não vê nem altera o orçamento, a meta e o aporte de A", async () => {
@@ -851,6 +1004,8 @@ describe("toda tabela com dado de pessoa", () => {
       "jobs DELETE {app_worker}",
       "jobs SELECT {app_worker}",
       "jobs UPDATE {app_worker}",
+      // O executor vê somente titular e horário das intenções ainda pendentes.
+      "notices SELECT {app_worker}",
       "operation_receipts DELETE {app_worker}",
       "operation_receipts SELECT {app_worker}",
     ]);
@@ -878,6 +1033,7 @@ describe("toda tabela com dado de pessoa", () => {
       "jobs DELETE",
       "jobs SELECT attempts,connection_id,created_at,duration_ms,entity_id,entity_type,error_code,error_type,finished_at,id,kind,lease_until,owner_id,run_at,seq,status,version",
       "jobs UPDATE attempts,duration_ms,error_code,error_type,finished_at,lease_until,run_at,status,version",
+      "notices SELECT due_at,email_pending,owner_id,snoozed_until",
       "operation_receipts DELETE",
       "operation_receipts SELECT recorded_at",
     ]);
@@ -969,6 +1125,7 @@ describe("toda tabela com dado de pessoa", () => {
     const comPrazo = ambiente.novoId();
     const contaDeA = ambiente.novoId();
     const metaDeA = ambiente.novoId();
+    const cartaoDeA = ambiente.novoId();
     for (const [comando, dados] of [
       [
         "criarTarefa",
@@ -1057,6 +1214,39 @@ describe("toda tabela com dado de pessoa", () => {
             goal_id: { next: metaDeA },
             amount_cents: { next: 500 },
             contributed_on: { next: "2026-03-16" },
+          },
+        },
+      ],
+      [
+        "criarCartao",
+        {
+          entity_id: cartaoDeA,
+          changes: { name: { next: "De A" }, closing_day: { next: 25 }, due_day: { next: 5 } },
+        },
+      ],
+      [
+        "criarCompra",
+        {
+          changes: {
+            card_id: { next: cartaoDeA },
+            description: { next: "De A" },
+            category: { next: "outros" },
+            amount_cents: { next: 30000 },
+            installments: { next: 1 },
+            bought_on: { next: "2026-03-10" },
+          },
+        },
+      ],
+      [
+        "pagarFatura",
+        {
+          changes: {
+            card_id: { next: cartaoDeA },
+            amount_cents: { next: 30000 },
+            paid_on: { next: "2026-03-16" },
+            account_id: { next: null },
+            ledger_id: { next: null },
+            open_cents: { next: 30000 },
           },
         },
       ],
@@ -1184,6 +1374,18 @@ describe("toda tabela com dado de pessoa", () => {
       changes: { transparency: { seen: aparencia.transparency, next: !aparencia.transparency } },
     });
     expect(escolha.corpo.receipt.result).toBe("applied");
+    const projetoDeA = ambiente.novoId();
+    for (const [comando, entity_id, dados] of [
+      ["criarProjeto", projetoDeA, { changes: { name: { next: "De A" } } }],
+      [
+        "vincularTarefa",
+        comPrazo,
+        { observed_version: 1, changes: { project: { seen: null, next: projetoDeA } } },
+      ],
+    ] as const) {
+      const feito = await a.comando(comando, { entity_id, ...dados });
+      expect(feito.corpo.receipt.result, comando).toBe("applied");
+    }
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);

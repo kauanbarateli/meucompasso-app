@@ -23,6 +23,29 @@ async function itensDoMenu(page: Page) {
   return itens;
 }
 
+/** A largura da página e, se ela rola, os elementos que passam da borda fora de área rolável. */
+function larguraEQuemPassa() {
+  const largura = document.documentElement.scrollWidth;
+  const rolaPorDentro = (elemento: Element) => {
+    for (let pai = elemento.parentElement; pai && pai !== document.body; pai = pai.parentElement)
+      if (getComputedStyle(pai).overflowX !== "visible") return true;
+    return false;
+  };
+  const passam =
+    largura <= window.innerWidth
+      ? []
+      : [...document.querySelectorAll("body *")]
+          .filter((um) => um.getBoundingClientRect().right > window.innerWidth + 0.5)
+          .filter((um) => !rolaPorDentro(um))
+          .slice(0, 8)
+          .map((um) => {
+            const { left, right } = um.getBoundingClientRect();
+            const classes = um.getAttribute("class") ?? "";
+            return `${um.tagName.toLowerCase()}.${classes} ${Math.round(left)}-${Math.round(right)}`;
+          });
+  return { largura, passam };
+}
+
 for (const largura of [320, 390, 719]) {
   test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
@@ -147,8 +170,12 @@ for (const tema of ["light", "dark"] as const) {
     for (let i = 0; i < 12; i++) await app.tarefaDeOntem(`Tarefa sintética ${i + 1}`);
     await page.reload();
     await expect(page.locator(".menu-contador")).toHaveText("12");
+    // Com a largura vão a tela e o que passa da borda: o relatório diz o que não encolheu.
     const semRolagemDaPagina = async () =>
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      expect(await page.evaluate(larguraEQuemPassa), new URL(page.url()).pathname).toEqual({
+        largura: 320,
+        passam: [],
+      });
     await semRolagemDaPagina();
     for (const link of await page.locator(".menu nav a").all()) {
       expect((await link.boundingBox())?.height).toBe(44);

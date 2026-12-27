@@ -72,3 +72,32 @@ it("um clique desliga apenas o e-mail de quem recebeu o código", async () => {
   });
   expect((await pedir(`${codigo}x`)).status).toBe(400);
 });
+
+it("recusa corpo grande e código inválido antes de ler o corpo", async () => {
+  let lido = false;
+  const corpo = new ReadableStream(
+    {
+      pull() {
+        lido = true;
+        throw new Error("não deve ler");
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const invalido = new Request(`${ORIGEM}/api/cancelar-avisos?codigo=invalido`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: corpo,
+    duplex: "half",
+  } as RequestInit);
+  expect((await POST(invalido)).status).toBe(400);
+  expect(lido).toBe(false);
+  const pessoa = await ambiente.pessoa();
+  const codigo = criarCancelamentoDeEmail(SEGREDO).emitir(pessoa.titular, "contaapagar");
+  const grande = new Request(`${ORIGEM}/api/cancelar-avisos?codigo=${codigo}`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: `List-Unsubscribe=One-Click&x=${"a".repeat(9000)}`,
+  });
+  expect((await POST(grande)).status).toBe(400);
+});

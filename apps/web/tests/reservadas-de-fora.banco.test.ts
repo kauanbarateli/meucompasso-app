@@ -28,8 +28,8 @@ beforeAll(async () => {
 });
 afterAll(() => ambiente?.fechar());
 
-it("são as 46 operações de Finanças e Avisos, e nenhuma é delegável", () => {
-  expect(consultas.length + comandos.length).toBe(46);
+it("são as 58 operações de Finanças e Avisos, e nenhuma é delegável", () => {
+  expect(consultas.length + comandos.length).toBe(58);
   for (const modulo of reservados) {
     for (const [nome, porta] of Object.entries({ ...modulo.consultas, ...modulo.comandos })) {
       expect(porta.soNoAplicativo, nome).toBe(true);
@@ -92,6 +92,11 @@ describe.each([
       "budgets",
       "savings_goals",
       "goal_contributions",
+      "credit_cards",
+      "card_purchases",
+      "card_items",
+      "card_payments",
+      "card_payment_parts",
       "notices",
       "money_preferences",
     ]) {

@@ -465,17 +465,21 @@ describe("entrada do Mac pela ponte", () => {
 });
 
 describe("Hábitos pela ponte do Mac", () => {
-  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito", "conexoes-transcricao"])(
-    "leva a consulta de %s",
-    async (nome) => {
-      const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
-      const pedido = ler(`pedido.${nome}.exemplo.json`);
+  it.each([
+    "rotina-habitos",
+    "lista-habitos",
+    "detalhe-habito",
+    "conexoes-transcricao",
+    "detalhe-transcricao",
+    "trechos-transcricao",
+  ])("leva a consulta de %s", async (nome) => {
+    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
 
-      await dados.consultar(pedido.name, pedido.params);
+    await dados.consultar(pedido.name, pedido.params);
 
-      expect(enviadas).toEqual([pedido]);
-    },
-  );
+    expect(enviadas).toEqual([pedido]);
+  });
 
   it.each([
     "criar-habito",
@@ -500,5 +504,24 @@ describe("Hábitos pela ponte do Mac", () => {
     await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
 
     expect(enviadas).toEqual([pedido]);
+  });
+});
+
+describe("recorte nativo de imagem", () => {
+  it("recusa bytes e coordenadas inválidas na ponte", () => {
+    const pedido = {
+      contract: "ponte-mac/v1",
+      type: "recortarImagem",
+      selection_id: "11111111-1111-4111-8111-111111111111",
+      x: 0,
+      y: 0,
+      width: 0.5,
+      height: 0.5,
+      purpose: "foto_perfil",
+    };
+    expect(recusaDoPedido(pedido)).toBeNull();
+    expect(recusaDoPedido({ ...pedido, bytes: "imagem" })).toBe("campo_invalido");
+    expect(recusaDoPedido({ ...pedido, x: 0.8 })).toBe("campo_invalido");
+    expect(recusaDoPedido({ ...pedido, purpose: "drive_pdf" })).toBe("campo_invalido");
   });
 });

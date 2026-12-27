@@ -271,6 +271,62 @@ it("remove vencidos em lotes e continua na próxima limpeza", async () => {
   expect(await contar()).toBe(0);
 });
 
+it.each(["rascunho_criado", "rascunho_retomado", "rascunho_descartado"])(
+  "conta %s sem guardar evento individual nem referência da conta",
+  async (codigo) => {
+    const pessoa = await ambiente.pessoa();
+    const agora = instante("2026-12-26T17:00:00.000Z");
+    const guarda = criarGuardaDiagnostica({
+      banco: ambiente.banco,
+      catalogo: { interface: new Set(["tarefas"]), modulo: new Set(["tarefas"]) },
+    });
+    const registro: Diagnostico = {
+      evento: "interface",
+      canal: "web",
+      nome: null,
+      codigo,
+      duracao_ms: 0,
+      request_id: crypto.randomUUID(),
+      modulo: "tarefas",
+      tela: "tarefas",
+      contagem: 1,
+    };
+    await guarda.gravar([{ registro, observadoEm: agora, titular: pessoa.titular }], agora);
+    expect(await guarda.localizar(registro.request_id, agora)).toEqual([]);
+    const totais = await ambiente.comoAdmin<{ count: string }>(
+      "SELECT count::text AS count FROM operation_diagnostics.usage_totals WHERE code = $1 AND day = '2026-12-26'",
+      [codigo],
+    );
+    expect(Number(totais[0]?.count)).toBeGreaterThan(0);
+    const referencia = await ambiente.comoAdmin<{ referencia: string }>(
+      "SELECT diagnostic_ref AS referencia FROM accounts WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(
+      await ambiente.comoAdmin(
+        "SELECT 1 FROM operation_diagnostics.account_usage WHERE account_ref = $1",
+        [referencia[0]?.referencia],
+      ),
+    ).toEqual([]);
+    const consultaComCodigoDeRascunho: Diagnostico = {
+      ...registro,
+      evento: "consulta",
+      request_id: crypto.randomUUID(),
+    };
+    delete consultaComCodigoDeRascunho.tela;
+    await guarda.gravar(
+      [{ registro: consultaComCodigoDeRascunho, observadoEm: agora, titular: pessoa.titular }],
+      agora,
+    );
+    expect(
+      await ambiente.comoAdmin(
+        "SELECT 1 FROM operation_diagnostics.account_usage WHERE account_ref = $1",
+        [referencia[0]?.referencia],
+      ),
+    ).toEqual([]);
+  },
+);
+
 it("agrega consultas por referência opaca, isola as contas e limpa os totais vencidos", async () => {
   const a = await ambiente.pessoa();
   const b = await ambiente.pessoa();
@@ -283,17 +339,17 @@ it("agrega consultas por referência opaca, isola as contas e limpa os totais ve
   expect(refA).toBeDefined();
   expect(refB).toBeDefined();
   expect(refA).not.toBe(refB);
-  const agora = instante("2026-12-26T16:00:00.000Z");
   const guarda = criarGuardaDiagnostica({ banco: ambiente.banco, catalogo: {} });
-  const normal = () => ({ ...falha(), codigo: "ok" });
-  await guarda.gravar(
-    [
-      { registro: normal(), observadoEm: agora, titular: a.titular },
-      { registro: normal(), observadoEm: agora, titular: a.titular },
-      { registro: normal(), observadoEm: agora, titular: b.titular },
-    ],
-    agora,
-  );
+  const api = criarApi({ ...ambiente.fontes, medirConsumo: true });
+  const consultar = (pessoa: typeof a) =>
+    api.tratar(
+      new Request(`${ambiente.fontes.origem}/api/v1/consultas/listaDeAnotacoes`, {
+        headers: pessoa.cabecalhos,
+      }),
+    );
+  expect((await consultar(a)).status).toBe(200);
+  expect((await consultar(a)).status).toBe(200);
+  expect((await consultar(b)).status).toBe(200);
   const totais = await ambiente.comoAdmin<{ referencia: string; contagem: number }>(
     "SELECT account_ref::text AS referencia, count::int AS contagem FROM operation_diagnostics.account_usage WHERE account_ref IN ($1::uuid, $2::uuid)",
     [refA, refB],
@@ -324,11 +380,40 @@ it("agrega consultas por referência opaca, isola as contas e limpa os totais ve
       [refA],
     ),
   ).toHaveLength(1);
-  await guarda.limpar(instante("2027-01-27T00:00:00.000Z"));
+  // A limpeza usa o menor entre o relógio recebido e o do Postgres: ambas as linhas
+  // precisam estar vencidas também no relógio real do banco.
+  await ambiente.comoAdmin(
+    "UPDATE operation_diagnostics.account_usage SET day = current_date - 45 WHERE account_ref IN ($1, $2)",
+    [refA, refB],
+  );
+  const [tempoDoBanco] = await ambiente.comoAdmin<{ agora: Date }>("SELECT now() AS agora");
+  if (!tempoDoBanco) throw new Error("Relógio do banco indisponível.");
+  await guarda.limpar(instante(tempoDoBanco.agora.toISOString()));
   expect(
     await ambiente.comoAdmin(
       "SELECT count FROM operation_diagnostics.account_usage WHERE account_ref IN ($1, $2)",
       [refA, refB],
     ),
   ).toEqual([]);
+});
+
+it("a falha da contagem não desfaz a consulta da pessoa", async () => {
+  const pessoa = await ambiente.pessoa();
+  const api = criarApi({ ...ambiente.fontes, medirConsumo: true });
+  await ambiente.comoAdmin(
+    "REVOKE EXECUTE ON FUNCTION operation_diagnostics.contar_visita(text, date) FROM app_person",
+  );
+  try {
+    const resposta = await api.tratar(
+      new Request(`${ambiente.fontes.origem}/api/v1/consultas/listaDeAnotacoes`, {
+        headers: pessoa.cabecalhos,
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    expect((await resposta.json()).data.anotacoes).toEqual([]);
+  } finally {
+    await ambiente.comoAdmin(
+      "GRANT EXECUTE ON FUNCTION operation_diagnostics.contar_visita(text, date) TO app_person",
+    );
+  }
 });

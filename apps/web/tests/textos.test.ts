@@ -56,6 +56,14 @@ describe("a política de agora", () => {
     for (const dado of doInventario) expect(completa?.dados).toContainEqual(dado);
   });
 
+  it("inclui na lista completa os totais por referência exatamente como no inventário", () => {
+    const entrada = INVENTARIO.find(
+      (item) => item.tabela === "operation_diagnostics.account_usage",
+    );
+    if (!entrada || !("guarda" in entrada)) throw new Error("Inventário de consumo ausente.");
+    expect(completa?.dados).toContainEqual(dadoDoInventario(entrada));
+  });
+
   it("não sobra entrada: a lista completa é o inventário, sem repetir", () => {
     expect(completa?.dados).toHaveLength(doInventario.length);
   });

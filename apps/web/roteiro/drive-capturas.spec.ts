@@ -756,7 +756,7 @@ for (const largura of larguras) {
   }
 }
 
-test("transcrição no Drive indica origem e leitura indisponível", async ({
+test("transcrição no Drive indica origem e permite abrir a leitura", async ({
   app,
   browserName,
   casca,
@@ -785,8 +785,7 @@ test("transcrição no Drive indica origem e leitura indisponível", async ({
   await page.getByRole("link", { name: "Drive", exact: true }).click();
   const linha = page.getByRole("row").filter({ hasText: transcricao.name });
   await expect(linha.getByRole("cell", { name: "Timbro", exact: true })).toBeVisible();
-  await expect(linha.getByText("Leitura ainda não disponível", { exact: true })).toBeVisible();
-  await expect(linha.getByRole("button", { name: transcricao.name, exact: true })).toHaveCount(0);
+  await expect(linha.getByRole("button", { name: transcricao.name, exact: true })).toBeVisible();
   await linha.getByLabel(`Ações de ${transcricao.name}`).click();
   await expect(linha.getByRole("button", { name: "Abrir", exact: true })).toHaveCount(0);
   await linha.getByLabel(`Ações de ${transcricao.name}`).click();

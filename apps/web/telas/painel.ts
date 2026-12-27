@@ -8,7 +8,7 @@ import {
   useItensDaAgendaDoSeuDia,
 } from "@app/agenda/interface";
 import { AjustesDeIa } from "@app/assistente/interface";
-import { AjustesDeAvisos, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
+import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import {
   AtalhoDePendentes,
@@ -24,6 +24,7 @@ import {
   AvisoDeEmailPendente,
   SecaoDeSuporte,
   SugestaoDeFuso,
+  useImagemDaCapa,
   useMinhaConta,
   usePessoaDoPerfil,
 } from "@app/conta/interface";
@@ -31,13 +32,21 @@ import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financ
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import { TelaNotas } from "@app/notas/interface";
 import {
+  AjustesDeAreas,
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
+  SeAtiva,
   type SecaoDeAjustes,
   SeuDia,
   type TelaRegistrada,
 } from "@app/painel/interface";
+import {
+  blocoDeProjetos,
+  campoDoProjeto,
+  colunaDoProjeto,
+  TelaProjetos,
+} from "@app/projetos/interface";
 import {
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
@@ -45,7 +54,7 @@ import {
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
-import { createElement, Fragment } from "react";
+import { type ComponentProps, createElement, Fragment } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
@@ -61,16 +70,26 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDoDrive,
   blocoDeLeituraAtual,
   blocoDaAgenda,
+  blocoDeProjetos,
 ];
+/** O campo do projeto sai do detalhe com Projetos desativado; a tarefa segue igual. */
+const campoDoProjetoSeAtivo = {
+  ...campoDoProjeto,
+  Acao: (props: ComponentProps<typeof campoDoProjeto.Acao>) =>
+    createElement(SeAtiva, { modulo: "projetos" }, createElement(campoDoProjeto.Acao, props)),
+};
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
+  campoDoProjetoSeAtivo,
   acaoDeReservarTempo,
   origemDaTarefa,
   avisoDaTarefa,
 ];
+export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
 /** Onde cada tipo de aviso abre o seu item. */
 const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
   tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
   contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
+  compromisso: { tela: ENDERECOS.agenda, parametro: "semana", rotulo: "Abrir na Agenda" },
 };
 const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 const SeuDiaDaCasca = () => {
@@ -82,22 +101,34 @@ const SeuDiaDaCasca = () => {
     fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
   });
 };
+const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: AvisoNoEvento });
+
 const TelaPainel = () => {
   const { pessoa, erro } = usePessoaDoPerfil();
+  const capa = useImagemDaCapa();
   const { relogio } = useCliente();
   return createElement(
     "div",
     null,
     createElement(CabecalhoDoPainel, {
       pessoa,
+      capa,
       agora: relogio.agora(),
       erro,
       acoes: createElement(
         Fragment,
         null,
-        createElement(AtalhoDePendentes),
-        createElement(BotaoCapturar),
-        createElement(SinoDeAvisos, { enderecoDoItem }),
+        createElement(
+          SeAtiva,
+          { modulo: "captura" },
+          createElement(AtalhoDePendentes),
+          createElement(BotaoCapturar),
+        ),
+        createElement(
+          SeAtiva,
+          { modulo: "avisos" },
+          createElement(SinoDeAvisos, { enderecoDoItem }),
+        ),
       ),
     }),
     createElement(AvisoDeEmailPendente),
@@ -120,6 +151,7 @@ const TelaDasNotas = () => {
 /** Aberta pelo Painel: entra no menu só enquanto se está nela. */
 export const CAPTURAS: TelaRegistrada = {
   id: "capturas",
+  modulo: "captura",
   titulo: "Capturas",
   endereco: ENDERECOS.capturas,
   icone: "lista",
@@ -197,6 +229,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: AjustesDeIa,
   },
   {
+    id: "areas",
+    modulo: "painel",
+    titulo: "Áreas",
+    icone: "lista",
+    endereco: "/ajustes/areas",
+    lugar: { coluna: "larga", ordem: 8 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAreas,
+  },
+  {
     id: "suporte",
     modulo: "conta",
     titulo: "Ajuda e suporte",
@@ -218,7 +260,14 @@ export const TELAS: readonly TelaRegistrada[] = [
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
-  telaDaAgenda,
+  { ...telaDaAgenda, Tela: TelaDaAgendaComAviso },
+  {
+    id: "projetos",
+    titulo: "Projetos",
+    endereco: ENDERECOS.projetos,
+    icone: "pastas",
+    Tela: TelaProjetos,
+  },
   {
     id: "habitos",
     titulo: "Hábitos",
@@ -247,5 +296,12 @@ export const TELAS: readonly TelaRegistrada[] = [
     icone: "biblioteca",
     Tela: Biblioteca,
   },
-  { id: "drive", titulo: "Drive", endereco: ENDERECOS.drive, icone: "drive", Tela: DriveWeb },
+  {
+    id: "drive",
+    modulo: "arquivos",
+    titulo: "Drive",
+    endereco: ENDERECOS.drive,
+    icone: "drive",
+    Tela: DriveWeb,
+  },
 ];

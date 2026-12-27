@@ -19,7 +19,7 @@ import { semear } from "../banco/sementes.ts";
 import { AlvoRecusado, exigirAlvo } from "./alvo.ts";
 import { ambienteDeEnsaio, contextoDoEnsaio } from "./ambiente.ts";
 import { criarArmazem } from "./armazem.ts";
-import { ACESSOS_DESCARTADOS_NA_RESTAURACAO } from "./catalogo.ts";
+import { ACESSOS_DESCARTADOS_NA_RESTAURACAO, MUDADAS_NA_RESTAURACAO } from "./catalogo.ts";
 import { copiar } from "./copia.ts";
 import { FalhaDaRecuperacao } from "./diagnostico.ts";
 import { registrarExclusao } from "./exclusoes.ts";
@@ -62,8 +62,15 @@ function comparar(obtido: Resumo, esperado: Resumo, fora: string[] = []) {
     "nenhuma sessão, token ou código voltou",
     ACESSOS_DESCARTADOS_NA_RESTAURACAO.every((t) => obtido[t]?.linhas === 0),
   );
+  conferir(
+    "a época do diário é nova",
+    MUDADAS_NA_RESTAURACAO.every((t) => obtido[t]?.conteudo !== esperado[t]?.conteudo),
+  );
   const tabelas = Object.keys({ ...esperado, ...obtido }).filter(
-    (t) => !ACESSOS_DESCARTADOS_NA_RESTAURACAO.includes(t) && !fora.includes(t),
+    (t) =>
+      !ACESSOS_DESCARTADOS_NA_RESTAURACAO.includes(t) &&
+      !MUDADAS_NA_RESTAURACAO.includes(t) &&
+      !fora.includes(t),
   );
   const diferentes = tabelas.filter(
     (t) => JSON.stringify(obtido[t]) !== JSON.stringify(esperado[t]),
@@ -389,6 +396,7 @@ async function ensaiar({
         exclusoesReaplicadas: volta.exclusoesReaplicadas,
         exclusoesSemEfeito: volta.exclusoesSemEfeito,
         arquivos: volta.arquivos,
+        referencias: volta.referencias,
       },
       avisosParaQuemRestaura: volta.avisos,
       tempoForaDoAr: foraDoAr,

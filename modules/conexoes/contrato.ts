@@ -72,6 +72,10 @@ export const respostaContas = z.object({
       ),
       conectadaEm: z.iso.datetime(),
       atualizadaEm: z.iso.datetime().nullable(),
+      /** Só quando há algum: cada um com a última leitura completa, ou a escolha. */
+      calendariosAtrasados: z
+        .array(z.object({ nome: z.string(), desde: z.iso.datetime() }))
+        .optional(),
     }),
   ),
   /** Autorizações abertas de contas que ainda não existem. */

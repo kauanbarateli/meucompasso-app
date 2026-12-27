@@ -21,9 +21,11 @@ const escrito = (texto: string, title = "Reunião") => ({ title, content: docume
 /** Cada envio fica no ar até o teste responder. */
 function servico() {
   const pedidos: Operacao[] = [];
+  let versoes = 0;
   const soltar: ((fim: Recibo["result"] | "sem_resposta") => void)[] = [];
   return {
     pedidos,
+    novaVersao: () => `versao-${++versoes}`,
     operar: (comando: Comando, depoisDe: string | null): Operacao => ({
       ...comando,
       contract: "sync/v1",
@@ -59,7 +61,11 @@ function servico() {
 
 const abrir = (nota: NotaEmEdicao) => {
   const remoto = servico();
-  const salvamento = criarSalvamento({ ...remoto, nota, aoMudar: () => {} });
+  const salvamento = criarSalvamento({
+    ...remoto,
+    nota,
+    aoMudar: () => {},
+  });
   return { remoto, salvamento };
 };
 
@@ -182,19 +188,50 @@ describe("mudar de caderno", () => {
 });
 
 describe("versão antiga", () => {
-  it("não grava por cima e guarda o texto", async () => {
-    const { remoto, salvamento } = abrir(guardada);
-    salvamento.digitar(escrito("Meu texto"));
+  /** Digita, envia e recebe a recusa: o segundo comando fica no ar. */
+  async function recusado() {
+    const aberto = abrir(guardada);
+    aberto.salvamento.digitar(escrito("Meu texto"));
     await vi.advanceTimersByTimeAsync(5_000);
-    await remoto.responder("conflict");
+    await aberto.remoto.responder("conflict");
+    return aberto;
+  }
 
-    salvamento.digitar(escrito("Meu texto, mais um pouco"));
+  it("não grava por cima: o texto recusado vai num segundo comando", async () => {
+    const { remoto, salvamento } = await recusado();
+
+    expect(remoto.pedidos[1]).toMatchObject({
+      command: "guardarVersaoDaNota",
+      entity_id: "versao-1",
+      observed_version: null,
+      changes: { note_id: { next: "nota" }, content: { next: documentoDoTexto("Meu texto") } },
+    });
+    // Só sai do aparelho depois do recibo do segundo.
+    expect(salvamento.pendente()).toBe(true);
+    expect(salvamento.aParte()).toBe(false);
+
+    await remoto.responder();
     await vi.advanceTimersByTimeAsync(60_000);
     await salvamento.salvarJa();
 
-    expect(remoto.pedidos).toHaveLength(1);
+    expect(salvamento.pendente()).toBe(false);
+    expect(salvamento.aParte()).toBe(true);
+    expect(remoto.pedidos).toHaveLength(2);
+  });
+
+  it("queda entre a recusa e o segundo comando: a mesma operação sai de novo", async () => {
+    const { remoto, salvamento } = await recusado();
+    await remoto.responder("sem_resposta");
+    expect(salvamento.pendente()).toBe(true);
     expect(salvamento.problema()?.tipo).toBe("mudou");
-    expect(salvamento.rascunho().content).toBe(documentoDoTexto("Meu texto, mais um pouco"));
+
+    const saida = salvamento.salvarJa();
+    expect(remoto.pedidos[2]).toBe(remoto.pedidos[1]);
+    await remoto.responder();
+    await saida;
+
+    expect(salvamento.aParte()).toBe(true);
+    expect(salvamento.pendente()).toBe(false);
   });
 });
 
@@ -218,6 +255,7 @@ describe("já estava feito", () => {
     const salvamento = criarSalvamento({
       nota: guardada,
       operar: remoto.operar,
+      novaVersao: remoto.novaVersao,
       async enviar(operacao) {
         pedidos.push(operacao);
         return {
@@ -236,6 +274,35 @@ describe("já estava feito", () => {
     await salvamento.salvarJa();
 
     expect(salvamento.versao()).toBe(3);
+    expect(salvamento.pendente()).toBe(false);
+  });
+
+  it("a nota nova não fica sendo criada de novo ao sair", async () => {
+    const pedidos: Operacao[] = [];
+    const { remoto } = abrir(nova);
+    const salvamento = criarSalvamento({
+      nota: nova,
+      operar: remoto.operar,
+      novaVersao: remoto.novaVersao,
+      async enviar(operacao) {
+        pedidos.push(operacao);
+        return {
+          operation_id: operacao.operation_id,
+          entity_id: operacao.entity_id,
+          result: "applied",
+          code: null,
+          message: null,
+          version: 1,
+          change_number: null,
+        };
+      },
+      aoMudar: () => {},
+    });
+    salvamento.digitar(escrito("Ideia"));
+    await salvamento.salvarJa();
+
+    expect(pedidos).toHaveLength(1);
+    expect(salvamento.pendente()).toBe(false);
   });
 });
 

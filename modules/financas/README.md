@@ -1,13 +1,13 @@
 # Finanças
 
 Conta a pagar com baixa, valor a receber, repetição, contas bancárias, lançamentos, saldo e valores ocultos. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
-Conta a pagar com baixa, contas bancárias, lançamentos, saldo, gastos por semana e por mês, e valores ocultos. A repetição vem no MC18-03. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
+Orçamento, metas, gastos por semana e por mês, cartão com parcelas e faturas.
 
 ## Portas
 
 - `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado, previsto e gastos por período.
 - `contrato`: formatos dos comandos e das respostas.
-- `interface`: `TelaFinancas`, `blocoDeContasAPagar` e `blocoDeOrcamento`.
+- `interface`: `TelaFinancas` (contas, lançamentos, gastos, orçamento, metas e cartões), `blocoDeContasAPagar` e `blocoDeOrcamento`.
 - `servidor`: `criarFinancasNoServidor({ ids })` e `contasParaAvisos`, com que o aplicativo liga a conta a pagar à Central.
 
 ## Regras
@@ -27,5 +27,13 @@ Conta a pagar com baixa, contas bancárias, lançamentos, saldo, gastos por sema
 - **Paga não muda de valor**, e a baixa leva o valor que a pessoa viu.
 - **Repetição:** a regra gera contas comuns, até 12 meses adiante, pela fila. O paga e o ajustado à mão não mudam.
 - **A receber** é previsão: a baixa cria a entrada. Não avisa.
+- **Cartão:** compra não é gasto; o gasto nasce do pagamento, pelas categorias das compras. A fatura se calcula dos itens e das partes dos pagamentos, sem total guardado.
+- **Fatura** leva o nome do mês em que vence. Compra no dia do fechamento cai na seguinte. Dia 29 a 31 em mês curto é o último dia.
 
-As decisões estão nos ADRs 0080 e 0088.
+As decisões estão nos ADRs 0080, 0088, 0091 e 0092.
+
+## Leitor OFX
+
+`lerExtratoOfx` recebe bytes em memória e devolve a identidade do banco e da conta e as linhas de um único extrato bancário, sem salvar arquivo nem acessar rede. Aceita OFX 1 em SGML e OFX 2 em XML, UTF-8, Windows-1252 e UTF-16 com marca ou padrão de bytes reconhecível. Um cabeçalho de DTD externo é ignorado; declaração ou uso de entidade não reconhecida é recusado. Moeda diferente de BRL, mais de 2 MB, mais de 5.000 transações ou estrutura ambígua são recusados. A data é o dia civil escrito no arquivo; o horário e o deslocamento não mudam esse dia. Valores são lidos em centavos inteiros com o sinal do OFX. Cada linha mantém seu FITID; ausente ou repetido no arquivo, a identidade é marcada como não confiável e nenhuma ocorrência é descartada. As linhas são numeradas na ordem das transações, começando em um; problemas de data, descrição ou valor são indicados por linha. A decisão sobre repetição entre arquivos e a integração com a conferência do CSV ainda cabem à próxima etapa.
+
+A estrutura e os campos seguem a [especificação OFX 2.2 da Financial Data Exchange](https://www.financialdataexchange.org/common/Uploaded%20files/OFX%20files/OFX%202.2.pdf), consultada em 27/12/2026. Testar: `pnpm vitest run modules/financas/tests/ofx.test.ts`.

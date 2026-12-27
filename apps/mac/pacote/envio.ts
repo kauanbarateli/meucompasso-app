@@ -5,9 +5,9 @@
 import { type CapturaPresa, ehDeCaptura, presasDoMotor } from "@app/captura/local";
 import type { RascunhoNaFila } from "@app/cliente/envio";
 import { marcasNaFila } from "@app/habitos/local";
-import { deCopiaRefeita, ehDeNota, presasDeNotas } from "@app/notas/local";
+import { ehDeNota, presasDeNotas } from "@app/notas/local";
 import type { CicloDeSincronizacao } from "@app/sync/ciclo";
-import type { Motor, Resultado, Visao } from "@app/sync/motor";
+import { deCopiaRefeita, type Motor, type Resultado, type Visao } from "@app/sync/motor";
 import type { CapturasNoServico, TextoNoServico } from "./capturas-no-envio.ts";
 import { type ConflitoParaResolver, escolhasDaFila } from "./escolhas-da-fila.ts";
 

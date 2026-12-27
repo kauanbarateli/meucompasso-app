@@ -22,7 +22,7 @@ import {
   respostaCalendariosDoGoogle,
 } from "../contrato.ts";
 import { comAcessoDoConector, geracaoDoConteudo, publicarConteudo } from "./conteudo.ts";
-import { planejarEventos, SINCRONIZAR_EVENTOS } from "./eventos-google.ts";
+import { calendariosAtrasados, cancelarEventos, planejarEventos } from "./eventos-google.ts";
 import { planejar, temTrabalhoVivo, travarTrabalhos } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import {
@@ -279,30 +279,25 @@ export const consultaDeCalendariosDoGoogle: Consulta<Entrada, Calendarios> = {
     const { banco, titular } = contexto;
     const linhas = await banco
       .selectFrom("google_calendars")
-      .select([
-        "id",
-        "name as nome",
-        "visible",
-        "version",
-        "synced_at",
-        "sync_failures",
-        "changed_at",
-      ])
+      .select(["id", "name as nome", "visible", "version", "synced_at"])
       .where("owner_id", "=", titular)
       .where("connection_id", "=", conexao)
       .where("name", "is not", null)
       .orderBy("name")
       .orderBy("id")
       .execute();
+    const atrasados = new Map(
+      (await calendariosAtrasados(contexto)).map(({ id, desde }) => [id as string, desde]),
+    );
     return respostaCalendariosDoGoogle.parse(
-      linhas.map(({ synced_at, sync_failures, changed_at, ...linha }) => ({
-        ...linha,
-        carregando: linha.visible && synced_at === null && Number(sync_failures) === 0,
-        atrasadaDesde:
-          linha.visible && Number(sync_failures) > 0
-            ? ((synced_at ?? changed_at) as Date).toISOString()
-            : null,
-      })),
+      linhas.map(({ synced_at, ...linha }) => {
+        const atrasadaDesde = atrasados.get(linha.id as string) ?? null;
+        return {
+          ...linha,
+          carregando: linha.visible && synced_at === null && atrasadaDesde === null,
+          atrasadaDesde,
+        };
+      }),
     );
   },
   montar: (lista) => lista,
@@ -360,20 +355,7 @@ export const comandoDeEscolhaDeCalendarioDoGoogle = (fontes: FontesDoModulo): Co
       if (campos.visible === true) {
         await planejarEventos(fontes, contexto, id);
       } else {
-        await banco
-          .updateTable("jobs")
-          .set((e) => ({
-            status: "canceled",
-            finished_at: agora,
-            lease_until: null,
-            version: e("version", "+", 1),
-          }))
-          .where("owner_id", "=", titular)
-          .where("kind", "=", "conexoes")
-          .where("entity_type", "=", SINCRONIZAR_EVENTOS)
-          .where("connection_id", "=", id)
-          .where("status", "in", ["pending", "running"])
-          .execute();
+        await cancelarEventos(contexto, id);
         await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
           banco,
         );

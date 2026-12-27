@@ -2,7 +2,7 @@
  * O que o Mac tem das capturas sem o serviço: só o que foi capturado ou mexido nele e ainda está
  * na fila. A cópia que desce do serviço não traz capturas (ADR 0058).
  */
-import type { Visao } from "@app/sync/motor";
+import { deCopiaRefeita, type Visao } from "@app/sync/motor";
 import type { Catalogo } from "@app/sync/protocolo";
 import type { ResumoDasCapturas } from "./contrato.ts";
 import { tituloDoTexto } from "./dominio.ts";
@@ -69,11 +69,14 @@ function camposInformados(texto: unknown): Record<string, string | number | null
   }
 }
 
+const COPIA_REFEITA =
+  "A cópia deste Mac foi refeita antes do envio. Copie o texto e confira a captura.";
+
 export function presasDoMotor({ pendencias }: Visao): CapturaPresa[] {
   const deCaptura = pendencias.filter(({ command }) => ehDeCaptura(command));
   return [...Map.groupBy(deCaptura, ({ entityId }) => entityId)].flatMap(([id, todas]) => {
     const porSair = todas.filter(({ estado }) => estado !== "recebido");
-    const presa = porSair.find(({ estado }) => RECUSADAS.has(estado));
+    const presa = porSair.find((p) => RECUSADAS.has(p.estado) || deCopiaRefeita(p));
     const guardada = porSair.find(({ estado }) => estado === "rascunho");
     const primeira = presa ?? guardada;
     if (!primeira) return [];
@@ -85,7 +88,10 @@ export function presasDoMotor({ pendencias }: Visao): CapturaPresa[] {
         id,
         operacao: presa?.operationId ?? null,
         emConflito: presa?.estado === "conflito" && typeof presa.changes.text?.next === "string",
-        motivo: presa?.recibo?.message ?? presa?.recusa?.message ?? null,
+        motivo:
+          presa?.recibo?.message ??
+          presa?.recusa?.message ??
+          (presa && deCopiaRefeita(presa) ? COPIA_REFEITA : null),
         texto: (texto?.changes.text?.next as string | undefined) ?? null,
         momento: (texto ?? primeira).criadaEm,
         destino:

@@ -51,9 +51,12 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  */
 const MES = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  detalheDaTranscricao: { id: ID },
+  trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
   avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
   contasDoMes: { mes: MES },
   detalheDaConta: { id: ID },
+  faturasDoCartao: { id: ID },
   capturaDeOrigem: { id: ID },
   capturas: { id: ID, antes: ID },
   detalheDaReserva: { id: ID },
@@ -79,6 +82,9 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
 const OBRIGATORIOS: Record<string, readonly string[]> = {
   avisoDoItem: ["tipo", "id"],
   historicoDeLeitura: ["id"],
+  detalheDaTranscricao: ["id"],
+  trechosDaTranscricao: ["id"],
+  faturasDoCartao: ["id"],
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;
@@ -179,6 +185,12 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
+  if (mensagem.type === "alertas") {
+    const acoes = ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"];
+    const valida =
+      campos(mensagem, ["contract", "type", "action"]) && acoes.includes(mensagem.action as string);
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "atualizacao") {
     const valida =
       campos(mensagem, ["contract", "type", "action"]) &&
@@ -204,8 +216,39 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     const basicos = ["contract", "type", "action"];
     const inicio = campos(mensagem, basicos);
     const ler = mensagem.action === "ler";
+    if (mensagem.action === "capaGuardar") {
+      const escrito = mensagem.bytes;
+      const valido =
+        campos(mensagem, [
+          ...basicos,
+          "image_id",
+          "version",
+          "focus_x",
+          "focus_y",
+          "mime",
+          "bytes",
+        ]) &&
+        texto(mensagem.image_id, ID) &&
+        Number.isSafeInteger(mensagem.version) &&
+        Number(mensagem.version) > 0 &&
+        [mensagem.focus_x, mensagem.focus_y].every(
+          (foco) => Number.isSafeInteger(foco) && Number(foco) >= 0 && Number(foco) <= 10000,
+        ) &&
+        (mensagem.mime === "image/jpeg" || mensagem.mime === "image/png") &&
+        typeof escrito === "string" &&
+        escrito.length > 0 &&
+        escrito.length <= 682668 &&
+        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(escrito) &&
+        (escrito.length / 4) * 3 - (escrito.endsWith("==") ? 2 : escrito.endsWith("=") ? 1 : 0) <=
+          512000;
+      return valido ? { mensagem } : { recusa: "campo_invalido" };
+    }
     const valida =
-      (inicio && (ler || mensagem.action === "situacao" || mensagem.action === "recuperar")) ||
+      (inicio &&
+        (ler ||
+          mensagem.action === "situacao" ||
+          mensagem.action === "recuperar" ||
+          mensagem.action === "capaLer")) ||
       (ler &&
         campos(mensagem, [...basicos, "leitura", "pagina"]) &&
         texto(mensagem.leitura, ID) &&
@@ -532,6 +575,9 @@ export function acessoDoMac(canal: CanalDaPonte) {
 
 const TIPOS_DRIVE = new Set([
   "escolherArquivos",
+  "escolherImagem",
+  "recortarImagem",
+  "descartarImagem",
   "iniciarEnvio",
   "estadoDaTransferencia",
   "cancelarTransferencia",
@@ -541,6 +587,37 @@ const TIPOS_DRIVE = new Set([
 function pedidoDoDrive(pedido: Objeto): boolean {
   const campo = (...extras: string[]) => so(pedido, ["contract", "type", ...extras]);
   switch (pedido.type) {
+    case "escolherImagem":
+      return campos(pedido, ["contract", "type"]);
+    case "descartarImagem":
+      return campos(pedido, ["contract", "type", "selection_id"]) && texto(pedido.selection_id, ID);
+    case "recortarImagem": {
+      const { x, y, width, height } = pedido;
+      return (
+        campos(pedido, [
+          "contract",
+          "type",
+          "selection_id",
+          "x",
+          "y",
+          "width",
+          "height",
+          "purpose",
+        ]) &&
+        texto(pedido.selection_id, ID) &&
+        (pedido.purpose === "foto_perfil" || pedido.purpose === "capa_painel") &&
+        typeof x === "number" &&
+        typeof y === "number" &&
+        typeof width === "number" &&
+        typeof height === "number" &&
+        x >= 0 &&
+        y >= 0 &&
+        width > 0 &&
+        height > 0 &&
+        x + width <= 1 &&
+        y + height <= 1
+      );
+    }
     case "escolherArquivos":
       return campo("multiple") && typeof pedido.multiple === "boolean";
     case "iniciarEnvio": {
@@ -623,6 +700,43 @@ export function driveDoMac(canal: CanalDaPonte) {
   }
 
   return {
+    async escolherImagem(): Promise<{
+      id: string;
+      width: number;
+      height: number;
+      thumbnail: string;
+    } | null> {
+      const imagem = await pedir({ type: "escolherImagem" });
+      if (imagem === null) return null;
+      if (
+        !objeto(imagem) ||
+        !campos(imagem, ["id", "width", "height", "thumbnail"]) ||
+        !texto(imagem.id, ID) ||
+        !Number.isSafeInteger(imagem.width) ||
+        !Number.isSafeInteger(imagem.height) ||
+        Number(imagem.width) < 1 ||
+        Number(imagem.width) > 4096 ||
+        Number(imagem.height) < 1 ||
+        Number(imagem.height) > 4096 ||
+        typeof imagem.thumbnail !== "string" ||
+        imagem.thumbnail.length > 170_691 ||
+        !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
+      )
+        return falha();
+      return imagem as { id: string; width: number; height: number; thumbnail: string };
+    },
+    async descartarImagem(id: string): Promise<void> {
+      if ((await pedir({ type: "descartarImagem", selection_id: id })) !== null) falha();
+    },
+    async recortarImagem(
+      id: string,
+      recorte: { x: number; y: number; width: number; height: number },
+      purpose: "foto_perfil" | "capa_painel",
+    ): Promise<string> {
+      const dado = await pedir({ type: "recortarImagem", selection_id: id, ...recorte, purpose });
+      if (!texto(dado, ID)) return falha();
+      return dado as string;
+    },
     async escolher(varios: boolean): Promise<ArquivoEscolhidoNoMac[]> {
       const arquivos = await pedir({ type: "escolherArquivos", multiple: varios });
       if (!Array.isArray(arquivos) || arquivos.length > (varios ? 20 : 1)) return falha();

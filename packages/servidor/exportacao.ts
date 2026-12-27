@@ -80,6 +80,11 @@ type Preparado =
 export const moduloDosPacotes = definirServidor({
   id: MODULO,
   nuncaDesliga: true,
+  desativacao: {
+    desativavel: false,
+    motivo: "Baixar os seus dados continua sempre.",
+    foraDaLista: true,
+  },
   comandos: {},
   consultas: {},
   dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },

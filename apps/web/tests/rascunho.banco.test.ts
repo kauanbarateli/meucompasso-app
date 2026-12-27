@@ -85,6 +85,59 @@ describe("chave de rascunhos da sessão", () => {
     expect(invisiveis.rows[0]?.n).toBe("0");
   });
 
+  it("renova a validade em cada entrega e separa o resumo entre contas", async () => {
+    const pessoas = [await ambiente.pessoa(), await ambiente.pessoa()] as const;
+    for (const pessoa of pessoas) await aceitar(ambiente.banco, pessoa.titular, textos);
+    const inicio = Date.now();
+    const em = (dias: number) =>
+      criarApiDeRascunhos({
+        ...ambiente.fontes,
+        aceitesExigidos: textos,
+        relogio: {
+          ...ambiente.fontes.relogio,
+          agora: () => instante(new Date(inicio + dias * 86_400_000).toISOString()),
+        },
+      });
+    for (const pessoa of pessoas) {
+      await ambiente.comoAdmin(
+        `UPDATE identity."session" SET "expiresAt" = now() + interval '90 days' WHERE "userId" = $1`,
+        [pessoa.titular],
+      );
+    }
+    const primeira = (await (await em(0).tratar(pedir(pessoas[0]))).json()).data.chave;
+    await em(0).tratar(pedir(pessoas[1]));
+    for (const dia of [10, 20, 29, 31]) {
+      const resposta = await em(dia).tratar(pedir(pessoas[0], {}, navegador1, false));
+      expect(resposta.status).toBe(200);
+      expect((await resposta.json()).data.chave).toBe(primeira);
+    }
+    const linhas = await ambiente.comoAdmin<{ browser_hash: string }>(
+      "SELECT browser_hash FROM draft_keys WHERE owner_id = ANY($1::uuid[])",
+      [pessoas.map((pessoa) => pessoa.titular)],
+    );
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]?.browser_hash).not.toBe(linhas[1]?.browser_hash);
+  });
+
+  it("conserva a chave antiga ao atualizar o resumo do navegador", async () => {
+    const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, textos);
+    const anterior = randomBytes(32);
+    const legado = createHash("sha256").update(navegador1).digest("base64url");
+    await ambiente.comoAdmin(
+      "INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at) VALUES ($1, $2, $3, true, now() + interval '30 days')",
+      [pessoa.titular, legado, anterior],
+    );
+    const resposta = await api().tratar(pedir(pessoa, {}, navegador1, false));
+    expect((await resposta.json()).data.chave).toBe(anterior.toString("base64"));
+    const linhas = await ambiente.comoAdmin<{ browser_hash: string }>(
+      "SELECT browser_hash FROM draft_keys WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]?.browser_hash).not.toBe(legado);
+  });
+
   it("a escolha nasce desligada para cada conta no mesmo navegador", async () => {
     const pessoa = await ambiente.pessoa();
     await aceitar(ambiente.banco, pessoa.titular, textos);
@@ -240,7 +293,8 @@ describe("chave de rascunhos da sessão", () => {
       }),
     );
     expect(resposta.status).toBe(303);
-    const hash = (valor: string) => createHash("sha256").update(valor).digest("base64url");
+    const hash = (valor: string) =>
+      createHash("sha256").update(pessoa.titular).update("\0").update(valor).digest("base64url");
     const linhas = await ambiente.comoAdmin<{
       browser_hash: string;
       key_bytes: Buffer;

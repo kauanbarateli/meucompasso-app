@@ -1,5 +1,6 @@
 /** "Capturar", "Editar captura" e "Converter captura": uma janela só, sem abrir outra por cima. */
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
   Botao,
   Campo,
@@ -39,6 +40,7 @@ export interface Feito {
   nesteAparelho: boolean;
   /** Guardada, mas o destino não entrou. */
   recusa: string | null;
+  falhaAoLimpar?: boolean;
 }
 
 const TITULOS = { nova: "Capturar", editar: "Editar captura", converter: "Converter captura" };
@@ -82,6 +84,8 @@ export function JanelaDeCaptura({
   const feito = useRef<Feito | null>(null);
   // Um identificador por texto: o reenvio do mesmo não duplica, e texto mudado é outra captura.
   const novaId = useRef<{ texto: string; id: string } | null>(null);
+  // Um por destino nesta janela: trocar e voltar não vira um segundo registro no reenvio.
+  const idsDoDestino = useRef(new Map<string, string>());
   const { emOrdem, enviando, noAr } = useEnvio();
 
   const sujo =
@@ -94,6 +98,31 @@ export function JanelaDeCaptura({
   const sujoAgora = useRef(sujo);
   sujoAgora.current = sujo;
   useProtegerRascunho(sujo);
+  const [versaoMudou, setVersaoMudou] = useState(false);
+  const [quedaDeRede, setQuedaDeRede] = useState(false);
+  const protegido = useRascunhoProtegido({
+    tela: modo.tipo === "editar" ? "detalhe-captura" : "nova-captura",
+    registro: modo.tipo === "editar" ? modo.captura.id : null,
+    ativo: modo.tipo !== "converter",
+    queda: quedaDeRede,
+    atual:
+      sujo && !versaoMudou && modo.tipo !== "converter"
+        ? {
+            tela: modo.tipo === "editar" ? "detalhe-captura" : "nova-captura",
+            registro: modo.tipo === "editar" ? modo.captura.id : null,
+            versao: modo.tipo === "editar" ? modo.captura.version : null,
+            titulo: "",
+            descricao: texto,
+            prazo: null,
+            hora: null,
+          }
+        : null,
+    aoContinuar: (guardado) => {
+      setTexto(guardado.descricao);
+      if (modo.tipo === "editar" && modo.captura.version !== guardado.versao) setVersaoMudou(true);
+      return true;
+    },
+  });
 
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const convertendo = modo.tipo === "converter";
@@ -152,14 +181,16 @@ export function JanelaDeCaptura({
   }
 
   function escolher(tipo: DestinoNaTela) {
-    setDestino({ tipo, id: ids.novo() });
+    const id = idsDoDestino.current.get(tipo.tipo) ?? ids.novo();
+    idsDoDestino.current.set(tipo.tipo, id);
+    setDestino({ tipo, id });
     setValores(valoresIniciais(tipo, texto));
     setErro(null);
     setEscolhendo(false);
   }
 
   async function salvar() {
-    if (feito.current) return;
+    if (feito.current || versaoMudou) return;
     const recusa = modo.tipo === "converter" ? null : recusaDoTexto(texto);
     if (recusa) {
       setErro({ campo: "texto", mensagem: recusa });
@@ -197,16 +228,19 @@ export function JanelaDeCaptura({
       resultado.tipo !== "nao_entrou" ||
       (modo.tipo === "nova" && resultado.passo > 0 && !resultado.semResposta);
     if (!guardou) {
+      if (resultado.tipo === "nao_entrou" && resultado.semResposta) setQuedaDeRede(true);
       setErro({ campo: "envio", mensagem: resultado.mensagem });
       return;
     }
     const recusaDoServico = resultado.tipo === "nao_entrou" ? resultado.mensagem : null;
+    const limpouRascunho = await protegido.finalizar();
     feito.current = {
       captura: { ...captura, text: texto },
       destino: recusaDoServico ? null : destino,
       modo: modo.tipo,
       nesteAparelho: resultado.tipo === "neste_aparelho",
       recusa: recusaDoServico,
+      falhaAoLimpar: !limpouRascunho,
     };
     fechar();
   }
@@ -277,10 +311,21 @@ export function JanelaDeCaptura({
               </Botao>
               <Botao
                 variante="contorno"
-                onClick={() => {
-                  sujoAgora.current = false;
-                  fechar();
-                }}
+                onClick={() =>
+                  void (async () => {
+                    if (!(await protegido.finalizar())) {
+                      setErro({
+                        campo: "envio",
+                        mensagem:
+                          "Não foi possível apagar o rascunho. Tente de novo antes de fechar.",
+                      });
+                      setPerguntando(false);
+                      return;
+                    }
+                    sujoAgora.current = false;
+                    fechar();
+                  })()
+                }
               >
                 Descartar
               </Botao>
@@ -315,6 +360,27 @@ export function JanelaDeCaptura({
         )}
 
         <DialogoCorpo hidden={perguntando || escolhendo}>
+          {modo.tipo !== "converter" && protegido.porta && <AvisoDeRascunho estado={protegido} />}
+          {versaoMudou && (
+            <section aria-label="Comparar captura">
+              <p>A captura mudou desde o rascunho. Texto atual:</p>
+              <p>{original}</p>
+              <p>Seu rascunho está no campo abaixo. Escolha qual texto manter.</p>
+              <Botao type="button" onClick={() => setVersaoMudou(false)}>
+                Usar meu texto
+              </Botao>
+              <Botao
+                type="button"
+                onClick={() => {
+                  setTexto(original);
+                  setVersaoMudou(false);
+                  void protegido.descartar();
+                }}
+              >
+                Manter texto atual
+              </Botao>
+            </section>
+          )}
           {modo.tipo === "converter" ? (
             <p className="captura-texto">{original}</p>
           ) : (
@@ -366,7 +432,15 @@ export function JanelaDeCaptura({
                   key={definicao.nome}
                   id={`${base}-${definicao.nome}`}
                   rotulo={definicao.rotulo}
-                  inputMode={definicao.tipo === "numero" ? "numeric" : undefined}
+                  type={definicao.tipo === "data" ? "date" : undefined}
+                  inputMode={
+                    definicao.tipo === "numero"
+                      ? "numeric"
+                      : definicao.tipo === "dinheiro"
+                        ? "decimal"
+                        : undefined
+                  }
+                  maxLength={definicao.maximo}
                   autoComplete="off"
                   erro={erro?.campo === definicao.nome ? erro.mensagem : undefined}
                   value={valores[definicao.nome] ?? ""}

@@ -12,6 +12,14 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
 | `scripts/` | montar, ensaiar, instalar, abrir, ver a situação e remover |
 
+## Requisitos
+
+**macOS 13.3 ou mais novo, em Mac com chip Apple (M1 ou posterior).** É a versão candidata do [PR-01](../../docs/provas/PR-01/relatorio.md), ainda **não comprovada num Mac com esse sistema**: o [roteiro do MC29-01](../../docs/provas/MC29-01/roteiro.md) é o que a comprova ou a sobe. O número vive em `identidade.json` e `Package.swift`, vai no app (`LSMinimumSystemVersion` e a janela "Sobre") e, quando houver download, na página pública.
+
+Abaixo do mínimo, o macOS recusa abrir o app e diz a versão pedida; a imagem de disco traz o requisito em `Requisitos.txt`, e `instalar.sh` para antes de tocar em qualquer coisa, dizendo o motivo.
+
+O Safari 16.4 do macOS 13.3 não tem tudo o que a interface usa: `pacote/compatibilidade.ts` completa o que falta, antes de o resto carregar. Só o que o app usa hoje foi procurado, por leitura do código.
+
 ## Envio e conflitos
 
 Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem internet, esperando, enviando ou precisa de você. Em dia, não mostra nada. A janela que ele abre traz a última atualização, quantas mudanças esperam, a próxima tentativa e "Tentar agora".
@@ -29,6 +37,7 @@ Todos são pesados e passam pela fila de comandos pesados desta máquina. Precis
 | `pnpm --filter @app/mac roteiro` | o roteiro de `@app/web` contra o pacote do Mac, no Chromium e no WebKit, menos o caso que supõe a tela sem cobertura, e os casos só do Mac |
 | `bash apps/mac/scripts/ensaiar.sh compilar`, depois `rodar` | o app de ensaio com janela; capturas em `dist/mac/provas` |
 | `bash apps/mac/scripts/ensaiar-atualizacao.sh` | duas versões do app de ensaio, o pacote, a lista com chave descartável e a conferência pelo volume montado, com assinatura local |
+| `bash apps/mac/scripts/medir-primeira-tela.sh` | a primeira tela com 10.000 tarefas guardadas e o serviço fora do ar, dez aberturas do app de ensaio contra o serviço de mentira, na porta 3267; resultado em `dist/mac/provas/primeira-tela.json` |
 | `bash apps/mac/scripts/instalar.sh` | instala ou atualiza o app de teste em `~/Applications` e deixa o serviço local no ar |
 | `bash apps/mac/scripts/abrir.sh` | liga o banco e o serviço, se preciso, e abre o app |
 | `bash apps/mac/scripts/situacao.sh` | diz o que está instalado e no ar, sem mudar nada |
@@ -183,6 +192,16 @@ Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromiss
 
 A Agenda precisa de rede para ler e gravar. Se a conexão cai, o bloco do Painel e a semana avisam. A janela aberta conserva o rascunho em memória e permite repetir um envio sem recibo quando a rede voltar.
 
+## Alertas
+
+Decisões no [ADR 0096](../../docs/adr/0096-alertas-no-app-de-mac.md). O Mac agenda no macOS o que a central de avisos prevê, até 64 pedidos, e eles tocam sem internet. A relação é lida de carona na sincronização e guardada cifrada por conta.
+
+- A explicação e o pedido de permissão aparecem no primeiro aviso previsto, ou em **Ajustes → Alertas neste Mac**, onde também se desliga e se escolhe mostrar o título.
+- O texto é “Você tem um aviso”. Conta a pagar nunca mostra nome nem valor.
+- Sair, trocar de conta, encerrar o aparelho ou passar 30 dias sem contato cancela tudo.
+- Quantos foram agendados e cancelados vai para o registro do macOS, sem item nem texto. Nada é enviado.
+- O app de ensaio não usa a central de notificações. O toque, o pedido do macOS e o clique num app de verdade ainda não foram medidos.
+
 ## Atualização
 
 Decisões no [ADR 0090](../../docs/adr/0090-atualizacao-reversivel-do-app-de-mac.md); formato no [contrato `atualizacao/v1`](../../contracts/atualizacao/v1/README.md).
@@ -217,7 +236,7 @@ Falta, com a conta da Apple:
 ## Limites
 
 - Só Apple Silicon (`arm64`).
-- O mínimo declarado é o macOS 13.3, e o app **só foi medido no macOS 27**.
+- O mínimo declarado é o macOS 13.3, e o app **só foi medido no macOS 27** ([Requisitos](#requisitos)).
 - Sem ícone: `produto.json` não tem um.
 - Resposta acima de 1 MB é recusada como grande demais.
 - Aberto sem rede, o app só envia depois de o serviço responder uma vez.
@@ -229,3 +248,5 @@ Falta, com a conta da Apple:
 2. No painel, selecione um `prova.pdf` já existente em uma imagem de disco de teste e autorize a substituição.
 3. Confira se é o PDF novo e se `xattr -p com.apple.quarantine prova.pdf` confirma a marca no destino.
 4. Abra o PDF pelo Finder e anote se o macOS mostra um aviso.
+
+A miniatura da imagem do Painel fica na cópia cifrada da conta. A ponte confere a conta ativa, o estado da sessão e a capa atual antes de gravar; a leitura sem rede usa somente essa cópia. O seletor e o envio nativos aguardam a peça compartilhada.

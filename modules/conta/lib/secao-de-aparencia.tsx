@@ -1,4 +1,5 @@
 import { Bloco, CampoEscolha } from "@app/ui";
+import type { ReactNode } from "react";
 import type { Aparencia } from "../dominio.ts";
 import "./aparencia.css";
 
@@ -11,6 +12,7 @@ export function SecaoDeAparencia({
   ocupada,
   erro,
   aoMudar,
+  children,
 }: {
   escolha: Aparencia;
   sistemaEscuro: boolean;
@@ -19,6 +21,7 @@ export function SecaoDeAparencia({
   ocupada: boolean;
   erro?: string | undefined;
   aoMudar: (escolha: Aparencia) => void;
+  children?: ReactNode;
 }) {
   return (
     <Bloco titulo="Aparência" icone="aparencia" className="conta-aparencia">
@@ -85,6 +88,7 @@ export function SecaoDeAparencia({
       {sistemaReduzTransparencia && <p>O sistema está usando superfícies sólidas.</p>}
       {sistemaReduzMovimento && <p>O sistema também reduz o movimento.</p>}
       {erro && <p role="alert">{erro}</p>}
+      {children}
     </Bloco>
   );
 }

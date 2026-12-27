@@ -33,6 +33,20 @@ parar_com() {
   exit 1
 }
 
+sistema_do_mac() { sw_vers -productVersion; }
+# Vale também num terminal traduzido, em que `uname` diria Intel.
+tem_chip_apple() { [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; }
+
+# O mínimo é o de identidade.json, que vai no app. Abaixo dele, o motivo e nada é tocado.
+exigir_sistema() {
+  local minimo atual
+  minimo="$(ler "$identidade" sistemaMinimo)"
+  atual="$(sistema_do_mac)"
+  tem_chip_apple || parar_com "Este app precisa de um Mac com chip Apple (M1 ou posterior)."
+  [ "$(printf '%s\n%s\n' "$minimo" "$atual" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$minimo" ] ||
+    parar_com "Este app precisa do macOS $minimo ou mais novo, e este Mac está no $atual."
+}
+
 # Numa instalação que já existe, os scripts rodam node desta cópia antes de qualquer pnpm, que é
 # quem instalaria as dependências sozinho.
 exigir_dependencias() {

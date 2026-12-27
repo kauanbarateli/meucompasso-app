@@ -24,7 +24,7 @@ import {
   type TarefasDeHoje,
   transicaoDaTarefa,
 } from "../dominio.ts";
-import type { AcaoRegistradaDaTarefa } from "./acoes-registradas.tsx";
+import type { AcaoRegistradaDaTarefa, ColunaRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
 import { MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
@@ -74,8 +74,12 @@ const alterarEndereco = (nome: string, valor: string | null) => {
   history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
 };
 
+const SEM_VALOR = () => "";
+const useSemColuna = () => SEM_VALOR;
+
 export function ListaDeTarefas({
   acoesExtras,
+  colunaExtra,
   hoje,
   erroDoDia,
   relerDia,
@@ -90,6 +94,8 @@ export function ListaDeTarefas({
 }: {
   avisoDoEnvio?: ((tarefa: Tarefa) => ReactNode) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
+  /** Fixa enquanto a tela existir: o `useValor` dela é um hook. */
+  colunaExtra?: ColunaRegistradaDaTarefa | undefined;
   hoje: TarefasDeHoje | null;
   erroDoDia: Error | null;
   relerDia: () => void;
@@ -103,6 +109,8 @@ export function ListaDeTarefas({
 }) {
   const { dados: porta, ids, relogio, navegacao } = useCliente();
   const observarRetomada = navegacao.observarRetomada;
+  const useColuna = colunaExtra?.useValor ?? useSemColuna;
+  const valorDaColuna = useColuna();
   const campoFiltro = useRef<HTMLSelectElement>(null);
   const [filtro, setFiltro] = useState("");
   useAdotarCampo(campoFiltro, (valor) => {
@@ -636,9 +644,10 @@ export function ListaDeTarefas({
           }
         />
       ) : (
-        <div className="tarefas-painel">
+        <div className="tarefas-painel" data-coluna-extra={colunaExtra ? "" : undefined}>
           <div className="tarefas-cabecalho">
             <span>Tarefa</span>
+            {colunaExtra && <span>{colunaExtra.titulo}</span>}
             <span>Prazo</span>
             <span>Situação</span>
             <span />
@@ -681,6 +690,9 @@ export function ListaDeTarefas({
                         </button>
                       )}
                     </div>
+                    {colunaExtra && (
+                      <span className="tarefas-extra">{valorDaColuna(tarefa.id)}</span>
+                    )}
                     <span
                       className={`tarefas-prazo${grupo === "atrasadas" ? " tarefas-prazo--atrasado" : ""}`}
                     >

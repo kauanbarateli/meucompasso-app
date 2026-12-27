@@ -250,7 +250,7 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
                       </>
                     )}
                   </p>
-                  {title !== null && (
+                  {title !== null && !destino?.semDesfazer && (
                     <div className="captura-acoes">
                       <Botao
                         variante="texto"

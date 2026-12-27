@@ -36,6 +36,7 @@ const estadosDoBanco = [
   "55P03",
   "57014",
   "57P01",
+  "XX000",
 ] as const;
 const estadoDoBanco = z.enum(estadosDoBanco);
 const codigos = new Set([
@@ -55,6 +56,9 @@ const codigos = new Set([
   "ainda_pode_concluir",
   "confirmar_volta_de_paginas",
   "falha_interface",
+  "rascunho_criado",
+  "rascunho_retomado",
+  "rascunho_descartado",
   "sem_resposta",
   "formato_invalido",
   "desligado",
@@ -198,5 +202,11 @@ export function descreverFalha(erro: unknown): NonNullable<Diagnostico["falha"]>
     return { tipo: "TransacaoCortada", sqlstate: estado.success ? estado.data : null };
   }
   if (erro instanceof PapelRecusado) return { tipo: "PapelRecusado", sqlstate: null };
-  return { tipo: erro instanceof Error ? "Error" : "desconhecida", sqlstate: null };
+  const estado = estadoDoBanco.safeParse(
+    erro instanceof Error && "code" in erro ? erro.code : null,
+  );
+  return {
+    tipo: erro instanceof Error ? "Error" : "desconhecida",
+    sqlstate: estado.success ? estado.data : null,
+  };
 }

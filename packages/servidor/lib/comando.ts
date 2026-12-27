@@ -8,7 +8,7 @@ import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Id, identificador } from "@app/base/identificadores";
 import { diaCivilDe, instante } from "@app/base/tempo";
 import { instanteDaAcao } from "../atividade.ts";
-import type { Interruptores } from "../interruptores.ts";
+import { exigirModuloLigado, type Interruptores } from "../interruptores.ts";
 import type {
   Campos,
   Canal,
@@ -178,7 +178,11 @@ async function decidir(
     if (!partiuDoVisto) return emConflito(atual, []);
     const impedido = await recusarPorImpedimento(comando, contexto, id, {});
     if (impedido) return impedido;
-    return aplicado(versao, () => entidade.remover(contexto, id));
+    const { tambemMudam } = comando as ComandoComImpedimento;
+    return {
+      ...aplicado(versao, () => entidade.remover(contexto, id)),
+      ...(tambemMudam && { tambemMudam: () => tambemMudam(contexto, id, {}) }),
+    };
   }
 
   if (!nomes.length || nomes.some((nome) => !Object.hasOwn(changes[nome] ?? {}, "seen"))) {
@@ -280,12 +284,17 @@ async function executarJunto(outro: ComandoJunto, pedido: Pedido, fontes: Fontes
   const { envelope, contexto, canal, cliente } = pedido;
   const modulo = fontes.modulos.find(({ comandos }) => Object.hasOwn(comandos, outro.comando));
   const comando = modulo?.comandos[outro.comando];
-  // Só quem é do aplicativo decide a operação reservada; nenhuma junta chega a uma delas.
-  if (!modulo || !comando || comando.soNoAplicativo) throw new Error("Junta sem comando.");
+  // Só quem é do aplicativo decide a operação reservada: a junta chega apenas à que se declara.
+  if (!modulo || !comando || (comando.soNoAplicativo && !comando.podeSerJunto)) {
+    throw new Error("Junta sem comando.");
+  }
   if (modulo.liberado?.(contexto.titular) === false) throw new Recusa("sem_permissao");
-  if (!contexto.temCapacidade?.(comando.capacidade)) throw new Recusa("sem_permissao");
+  const alcanca = comando.soNoAplicativo
+    ? contexto.alcanca?.(comando)
+    : contexto.temCapacidade?.(comando.capacidade);
+  if (!alcanca) throw new Recusa("sem_permissao");
   // Desligado, lança: a transação inteira se desfaz, sem recibo, e o aparelho tenta depois.
-  await fontes.interruptores?.exigirModulo(modulo, contexto.fuso);
+  await exigirModuloLigado(fontes.interruptores, modulo, contexto);
   return executarComando(
     {
       envelope: {

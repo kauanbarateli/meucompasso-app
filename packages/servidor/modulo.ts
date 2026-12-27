@@ -23,6 +23,8 @@ export interface Contexto {
   cadastro?: Instante | undefined;
   /** Capacidade da sessão deste pedido. Ausente vale como falso, inclusive em trabalhos. */
   temCapacidade?(capacidade: string): boolean;
+  /** A conferência do pedido direto, para o segundo comando reservado. Ausente: não alcança. */
+  alcanca?(acesso: AcessoDaOperacao): boolean;
 }
 
 /** Ordena escritas do titular que também podem executar comandos na própria transação. */
@@ -71,6 +73,11 @@ export type Comando = AcessoDaOperacao & {
   entidade: Entidade;
   /** Uma confirmação por iniciativa da pessoa entra na métrica de atividade. */
   acaoUtil?: true;
+  /**
+   * Só conta num comando reservado ao aplicativo: aceita ser o segundo comando de outro. Sem
+   * isto, nenhuma junta o alcança; com isto, ainda valem a sessão do aplicativo e a capacidade.
+   */
+  podeSerJunto?: true;
   /** Na criação, o registro inteiro. Na edição, só os campos enviados. */
   campos?: ZodType<Campos>;
   /** Regra pura do módulo. Devolve o motivo, sem repetir o que a pessoa escreveu. */
@@ -352,6 +359,8 @@ export interface FinalidadeDeArquivo {
   tipos: readonly string[];
   imagem: boolean;
   ladoMaximo?: number;
+  /** Largura mínima da imagem já orientada, quando exigida pela finalidade. */
+  larguraMinima?: number;
   /** A entrada que o módulo mantém para este objeto, quando a finalidade exige uma. */
   lerEntrada?(
     banco: Transacao,
@@ -366,6 +375,8 @@ export interface ModuloNoServidor {
   rotulosDeCapacidade?: Readonly<Record<string, string>>;
   /** O interruptor de operação não o alcança: conta e cópia dos dados (ADR 0076). */
   nuncaDesliga?: true;
+  /** Sem declaração, a pessoa não consegue desativar o módulo. */
+  desativacao?: Desativacao;
   /** Se faltar, segue o acesso usual. Se recusar o titular, suas operações ficam invisíveis. */
   liberado?(titular: Id): boolean;
   finalidadesDeArquivo?: Readonly<Record<string, FinalidadeDeArquivo>>;
@@ -383,6 +394,62 @@ export interface ModuloNoServidor {
   inventario: readonly DeclaracaoDeTabela[];
   /** Obrigatório: módulo que guarda dado e não sabe exportar e excluir não compila. */
   dadosDaConta: DadosDaConta;
+}
+
+/**
+ * O que a pessoa pode fazer com o módulo em Ajustes (MC04-03, ADR 0095). Ocultar é só do menu;
+ * desativar para comandos, trabalhos, blocos, avisos e conexões. Ler e exportar continuam.
+ */
+export type Desativacao =
+  | {
+      desativavel: false;
+      motivo: string;
+      /** Parte do serviço que não é área do produto: nem aparece na lista dos Ajustes. */
+      foraDaLista?: true;
+    }
+  | {
+      desativavel: true;
+      /** O que acontece antes de desativar, como trancar. */
+      antes?: string;
+      /** O que a tela mostra antes de confirmar. Lista vazia: nada daquele tipo. */
+      para: {
+        conexoes: readonly string[];
+        avisos: readonly string[];
+        trabalhos: readonly string[];
+      };
+      /** Na transação que desativa, depois de a fila do módulo ser cancelada. */
+      pausar(contexto: Contexto): Promise<void>;
+      /** Na transação que reativa. */
+      retomar(contexto: Contexto): Promise<void>;
+      /** Trabalho que segue desativado: limpeza do que já saiu e o que a exclusão da conta pede. */
+      segue?(contexto: Pick<Contexto, "banco" | "titular">, alvo: Alvo): Promise<boolean>;
+    };
+
+/** O registro do produto: todo módulo diz o que a pessoa pode fazer com ele. */
+export type ModuloDeclarado = ModuloNoServidor & { desativacao: Desativacao };
+
+/** Para o módulo que não tem nada a parar nem a retomar além dos comandos e dos blocos. */
+export const SEM_PENDENCIAS = async () => {};
+
+/**
+ * O módulo que, além dos comandos e dos blocos, não tem conexão, aviso nem trabalho próprio a
+ * parar: a tela só diz isso, e reativar não precisa retomar nada.
+ */
+export const SO_COMANDOS_E_BLOCOS = {
+  desativavel: true,
+  para: { conexoes: [], avisos: [], trabalhos: [] },
+  pausar: SEM_PENDENCIAS,
+  retomar: SEM_PENDENCIAS,
+} satisfies Desativacao;
+
+/** Devolve à fila o que a desativação do módulo cancelou e a limpeza ainda não apagou. */
+export async function reabrirCancelados({ banco, titular }: Contexto, modulo: string) {
+  await sql`
+    UPDATE jobs SET status = 'pending', attempts = 0, finished_at = NULL, version = version + 1,
+      error_type = NULL, error_code = NULL
+     WHERE owner_id = ${titular} AND kind = ${modulo}
+       AND status = 'canceled' AND error_code = 'modulo_desativado'
+  `.execute(banco);
 }
 
 export function definirServidor<const M extends ModuloNoServidor>(modulo: M): M {

@@ -71,6 +71,18 @@ final class RespostaDoContratoTests: XCTestCase {
         try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed)
     }
 
+    func testCapaRecusaFocoForaDoIntervaloOuFracionado() throws {
+        let formato = try XCTUnwrap(RespostaDoContrato.consultas["capaDoPainel"])
+        let id = "00000000-0000-4000-8000-000000000001"
+        for foco: Any in [-1, 10001, 1.5, true] {
+            let resposta: [String: Any] = [
+                "id": id, "version": 1,
+                "cover": ["image_id": NSNull(), "focus_x": foco, "focus_y": 5000],
+            ]
+            XCTAssertNil(formato.ler(resposta))
+        }
+    }
+
     func testListaFiltradaPreservaSituacaoHoraEConclusao() async throws {
         let sessao = URLSessionConfiguration.ephemeral
         sessao.protocolClasses = [Servidor.self]

@@ -3,7 +3,7 @@
  * não encurta os seguintes. O dia de hoje chega por parâmetro.
  */
 import { type DiaCivil, somarDias } from "@app/base/tempo";
-import { limitesDoMes, somarMeses } from "../dominio.ts";
+import { noMes, somarMeses } from "../dominio.ts";
 
 export const FREQUENCIAS = ["semanal", "mensal", "anual"] as const;
 export type Frequencia = (typeof FREQUENCIAS)[number];
@@ -24,12 +24,6 @@ export interface Regra {
   diaDoMes: number;
   /** A última data que ainda pode existir. */
   ate: DiaCivil | null;
-}
-
-/** O dia no mês, ou o último dele quando o mês é mais curto. */
-export function noMes(mes: string, dia: number): DiaCivil {
-  const ultimo = Number(limitesDoMes(mes).ate.slice(8));
-  return `${mes}-${String(Math.min(dia, ultimo)).padStart(2, "0")}` as DiaCivil;
 }
 
 function dataDeNumero({ frequencia, inicio, diaDoMes }: Regra, numero: number): DiaCivil {

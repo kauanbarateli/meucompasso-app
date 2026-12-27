@@ -30,6 +30,11 @@ const RECUSAS = {
     503,
     "Esta área está fora do ar por um tempo. O que estava salvo continua salvo.",
   ],
+  // Escolha da pessoa em Ajustes (ADR 0095): o aparelho guarda o comando até o módulo voltar.
+  modulo_desativado: [
+    409,
+    "Você desativou esta área. Reative em Ajustes para voltar a usar. O que estava salvo continua salvo.",
+  ],
 } as const;
 
 export type CodigoSemRecibo = keyof typeof RECUSAS;
@@ -56,5 +61,13 @@ export class Desligado extends Recusa {
   constructor(mensagem?: string) {
     super("modulo_desligado", mensagem);
     this.name = "Desligado";
+  }
+}
+
+/** Recusa pela escolha da pessoa: o comando espera, e o trabalho do módulo é cancelado. */
+export class Desativado extends Recusa {
+  constructor() {
+    super("modulo_desativado");
+    this.name = "Desativado";
   }
 }

@@ -30,3 +30,5 @@ A captura não conhece nenhum. Quem monta entrega cada um duas vezes, com o mesm
 - Excluir tem volta por 30 dias; depois a limpeza apaga.
 
 Testar: `pnpm vitest run modules/captura apps/web/tests/captura` (os testes com banco precisam do Docker).
+
+A criação e a edição de texto usam a peça comum de rascunho protegido na casca web. Se a captura mudou, a pessoa escolhe entre os textos. A tela de conversão e suas confirmações não leem nem alteram rascunhos.

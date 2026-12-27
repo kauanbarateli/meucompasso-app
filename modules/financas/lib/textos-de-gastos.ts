@@ -1,13 +1,13 @@
 /** O que os gastos dizem em palavras (MC19-01): o texto manda, e o gráfico acompanha. */
 import { type Centavos, formatarReais } from "@app/base/dinheiro";
 import type { SomaDosGastos } from "../contrato.ts";
-import { type Categoria, type Periodo, ROTULOS_DAS_CATEGORIAS } from "../dominio.ts";
+import { type CategoriaDeGasto, type Periodo, ROTULOS_DOS_GASTOS } from "../dominio.ts";
 import { diaDoMes, nomeDoMes } from "./textos.ts";
 
 export const diaPorExtenso = (dia: string) => `${diaDoMes(dia)} de ${nomeDoMes(dia)}`;
 
-export const nomeDaCategoria = (categoria: Categoria | null) =>
-  categoria ? ROTULOS_DAS_CATEGORIAS[categoria] : "Sem categoria";
+export const nomeDaCategoria = (categoria: CategoriaDeGasto | null) =>
+  categoria ? ROTULOS_DOS_GASTOS[categoria] : "Sem categoria";
 
 /** Quem tem valor nunca aparece como 0%. */
 export const porcentagemEscrita = (porcentagem: number) =>
@@ -20,6 +20,8 @@ export const degrauEscrito = (centavos: Centavos) =>
 export function fraseDoTotal(periodo: Periodo, { total, de }: Pick<SomaDosGastos, "total" | "de">) {
   if (!total) return "Nenhum gasto neste período.";
   const quando = periodo === "semana" ? "nos últimos 7 dias" : `em ${nomeDoMes(de)}`;
+  // Estorno maior que os gastos do período.
+  if (total < 0) return `${formatarReais(-total)} de estorno além dos gastos ${quando}.`;
   return `${formatarReais(total)} gastos ${quando}.`;
 }
 

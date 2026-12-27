@@ -164,6 +164,13 @@ export interface Visao {
   }[];
 }
 
+/**
+ * A operação guardada antes de a cópia ser refeita: a versão de partida não diz mais nada, e só a
+ * pessoa decide o que fazer com ela.
+ */
+export const deCopiaRefeita = ({ estado, atual, partida }: Visao["pendencias"][number]) =>
+  estado === "conferir" && !!atual && !!partida?.version && partida.epoca !== atual.epoca;
+
 export type Resultado =
   | { situacao: "em_dia" }
   | { situacao: "sem_rede" }

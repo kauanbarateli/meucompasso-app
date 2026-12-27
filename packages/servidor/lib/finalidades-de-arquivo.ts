@@ -11,3 +11,7 @@ export function finalidadesDosModulos(modulos: readonly ModuloNoServidor[]) {
   }
   return finalidades;
 }
+
+/** O módulo que declarou a finalidade. */
+export const donoDaFinalidade = (modulos: readonly ModuloNoServidor[], finalidade: string) =>
+  modulos.find((modulo) => Object.hasOwn(modulo.finalidadesDeArquivo ?? {}, finalidade));

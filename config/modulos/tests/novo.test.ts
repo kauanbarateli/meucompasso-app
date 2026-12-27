@@ -42,6 +42,16 @@ describe("criarModulo", () => {
     expect(readFileSync(join(raiz, "apps/mac/pacote/painel.tsx"), "utf8")).toContain(
       'id: "notas-pessoais"',
     );
+    for (const arquivo of ["apps/web/telas/painel.ts", "apps/mac/pacote/painel.tsx"]) {
+      const painel = readFileSync(join(raiz, arquivo), "utf8");
+      expect(painel).toContain('endereco: "/notas-pessoais"');
+      expect(painel).toContain('endereco: "/ajustes/notas-pessoais"');
+      expect(painel).toContain('from "@app/notas-pessoais/interface"');
+    }
+    for (const arquivo of ["apps/web/package.json", "apps/mac/package.json"]) {
+      const manifesto = JSON.parse(readFileSync(join(raiz, arquivo), "utf8"));
+      expect(manifesto.dependencies["@app/notas-pessoais"]).toBe("workspace:*");
+    }
     expect(readFileSync(join(raiz, "apps/web/servidor/montagem.ts"), "utf8")).toContain(
       "notasPessoaisNoServidor",
     );

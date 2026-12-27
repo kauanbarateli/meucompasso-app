@@ -13,7 +13,9 @@ import { calcularPessoasAtivas, type DefinicaoDeAtividade, definirAtividade } fr
 import type { Banco } from "./banco.ts";
 import {
   anotarPrevisoesVencidas,
+  Desativado,
   Desligado,
+  exigirModuloLigado,
   type Interruptores,
   modulosDesligados,
 } from "./interruptores.ts";
@@ -29,6 +31,7 @@ import {
   TRABALHOS_DO_SERVICO,
 } from "./lib/diagnostico.ts";
 import {
+  cancelarDesativado,
   concluir,
   devolver,
   falhar,
@@ -48,7 +51,11 @@ import {
 } from "./lib/limpeza.ts";
 import type { RecebeAPosse } from "./lib/posse.ts";
 import { Recusa } from "./lib/recusa.ts";
-import { type EnviarAlerta, enviarComRepeticao } from "./lib/regras-diagnostico.ts";
+import {
+  type AlertaDeOperacao,
+  type EnviarAlerta,
+  enviarComRepeticao,
+} from "./lib/regras-diagnostico.ts";
 import {
   type Acoes,
   type Alvo,
@@ -83,6 +90,10 @@ export interface FontesDoExecutor {
   /** Para onde vão os alertas de operação. Sem destino, fica só o registro. */
   enviarAlerta?: EnviarAlerta;
   manterDiagnostico?: (limpar: boolean) => void;
+  diagnosticoDaFila?: {
+    conferir(banco: Transacao, agora: Instante): Promise<AlertaDeOperacao | null>;
+    avisar(alerta: AlertaDeOperacao | null): void;
+  };
   armazenamento?: Pick<ArmazenamentoDeArquivos, "remover">;
   /** Falso cancela o trabalho, sem efeito. */
   moduloAtivo?: (contexto: Contexto, modulo: string) => Promise<boolean>;
@@ -200,10 +211,15 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     return dados && { banco: transacao, titular, fuso: dados.fuso, agora: relogio.agora() };
   }
 
-  /** O contexto, se a conta existe, o módulo está ligado e o trabalho ainda é permitido. */
+  /**
+   * O contexto, se a conta existe, o módulo está ligado e o trabalho ainda é permitido. Lança
+   * `Desligado` ou `Desativado`.
+   */
   async function liberado(transacao: Transacao, posse: Posse): Promise<Contexto | null> {
-    await fontes.interruptores?.exigirModulo(modulos.get(posse.modulo) as ModuloNoServidor);
+    const modulo = modulos.get(posse.modulo) as ModuloNoServidor;
+    await fontes.interruptores?.exigirModulo(modulo);
     const contexto = await contextoDe(transacao, posse.titular);
+    if (contexto) await exigirModuloLigado(fontes.interruptores, modulo, contexto, alvoDe(posse));
     const pode =
       contexto !== null &&
       (await (fontes.moduloAtivo?.(contexto, posse.modulo) ?? true)) &&
@@ -288,6 +304,16 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio, undefined, posse.titular);
         return;
       }
+      if (erro instanceof Desativado) {
+        // Sem resposta do banco, a posse vence e o trabalho volta: a pergunta se repete.
+        await banco
+          .comoPessoa(posse.titular, (transacao) =>
+            cancelarDesativado(transacao, posse, relogio.agora()),
+          )
+          .catch(() => {});
+        anotar(posse.modulo, "cancelado", posse.tentativas, inicio, undefined, posse.titular);
+        return;
+      }
       if (erro instanceof Desligado) {
         // Sem resposta do banco, a posse vence e o trabalho volta do mesmo jeito.
         await banco
@@ -333,10 +359,16 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
    */
   async function reivindicar(parados: Set<string>, verificarCorreio: boolean) {
     const inicio = performance.now();
-    const { recuperadas, posses, correio, vencidas } = await banco.comoExecutor(
+    const { recuperadas, posses, correio, vencidas, alertaFila } = await banco.comoExecutor(
       async (transacao) => {
         const alvos = [...modulos.keys()].filter((id) => !parados.has(id));
-        const tomada = await tomar(transacao, alvos, relogio.agora(), verificarCorreio);
+        const tomada = await tomar(
+          transacao,
+          alvos,
+          relogio.agora(),
+          verificarCorreio,
+          fontes.diagnosticoDaFila?.conferir,
+        );
         const nada: Vencidas = [];
         if (!fontes.interruptores || !tomada.posses.length) return { ...tomada, vencidas: nada };
         for (const id of await modulosDesligados(transacao)) {
@@ -351,10 +383,16 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
           recuperadas: tomada.recuperadas,
           posses: ligadas,
           correio: tomada.correio,
+          alertaFila: tomada.alertaFila,
           vencidas: await anotarPrevisoesVencidas(transacao, relogio.agora()),
         };
       },
     );
+    try {
+      fontes.diagnosticoDaFila?.avisar(alertaFila);
+    } catch {
+      // O destino de alerta não pode impedir a execução da fila.
+    }
     for (const { modulo, status, tentativas } of recuperadas) {
       if (status === "failed") anotar(modulo, "falha_definitiva", tentativas, performance.now());
     }

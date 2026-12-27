@@ -4,8 +4,14 @@ import type { ResumoDasCapturas } from "../contrato.ts";
 export interface CampoDoDestino {
   nome: string;
   rotulo: string;
-  tipo: "texto" | "numero";
+  tipo: "texto" | "numero" | "dinheiro" | "data";
   obrigatorio?: boolean;
+  /** Quantas letras o módulo de destino aceita. */
+  maximo?: number;
+  /** A leitura do digitado, quando é do módulo de destino. Nulo é valor que não serve. */
+  ler?(valor: string): number | null;
+  /** O que dizer quando a leitura devolve nulo. */
+  erro?: string;
   /** O que o campo já traz, tirado do texto capturado. */
   inicial?(texto: string): string;
 }
@@ -19,6 +25,8 @@ export interface DestinoNaTela {
   /** A tela em que o que foi criado aparece. */
   endereco: string;
   excluido: string;
+  /** O serviço não desfaz esta conversão: a tela não oferece. */
+  semDesfazer?: true;
   campos: readonly CampoDoDestino[];
   /** As regras do módulo de destino, que o serviço também aplica. */
   recusa?(
@@ -48,11 +56,15 @@ export function camposDoDestino(
   valores: ValoresDoDestino,
 ): { campos: Record<string, string | number | null> } | { erro: string; nome: string } {
   const campos: Record<string, string | number | null> = {};
-  for (const { nome, rotulo, tipo, obrigatorio } of destino.campos) {
+  for (const { nome, rotulo, tipo, obrigatorio, ler, erro } of destino.campos) {
     const valor = (valores[nome] ?? "").trim();
     if (!valor) {
       if (obrigatorio) return { erro: `Preencha: ${rotulo}.`, nome };
       campos[nome] = null;
+    } else if (ler) {
+      const lido = ler(valor);
+      if (lido === null) return { erro: erro ?? `Confira: ${rotulo}.`, nome };
+      campos[nome] = lido;
     } else if (tipo === "numero") {
       const numero = Number(valor);
       if (!/^\d+$/.test(valor) || !Number.isSafeInteger(numero)) {

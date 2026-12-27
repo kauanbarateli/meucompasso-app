@@ -2,6 +2,9 @@ import Foundation
 
 public enum PedidoDoDrive: Sendable, Equatable {
     case escolher(varios: Bool)
+    case escolherImagem
+    case descartarImagem(UUID)
+    case recortarImagem(selecao: UUID, x: Double, y: Double, largura: Double, altura: Double, finalidade: String)
     case iniciar(selecao: UUID, pasta: UUID?, item: UUID?, nome: String?)
     case repetir(transferencia: UUID, nome: String?)
     case estado(UUID)
@@ -9,7 +12,7 @@ public enum PedidoDoDrive: Sendable, Equatable {
     case abrir(UUID)
 
     static let tipos: Set<String> = [
-        "escolherArquivos", "iniciarEnvio", "estadoDaTransferencia", "cancelarTransferencia", "abrirArquivo",
+        "escolherImagem", "recortarImagem", "descartarImagem", "escolherArquivos", "iniciarEnvio", "estadoDaTransferencia", "cancelarTransferencia", "abrirArquivo",
     ]
 
     private static func id(_ valor: Any?) -> UUID? {
@@ -26,6 +29,26 @@ public enum PedidoDoDrive: Sendable, Equatable {
         }
         let recusa = RecusaDaPonte.campoInvalido
         switch tipo {
+        case "escolherImagem":
+            guard so() else { throw recusa }
+            return .escolherImagem
+        case "descartarImagem":
+            guard so("selection_id"), let selecao = id(corpo["selection_id"]) else { throw recusa }
+            return .descartarImagem(selecao)
+        case "recortarImagem":
+            func numero(_ nome: String) -> Double? {
+                guard let n = corpo[nome] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
+                    n.doubleValue.isFinite else { return nil }
+                return n.doubleValue
+            }
+            guard so("selection_id", "x", "y", "width", "height", "purpose"),
+                let selecao = id(corpo["selection_id"]),
+                let x = numero("x"), let y = numero("y"), let largura = numero("width"),
+                let altura = numero("height"), x >= 0, y >= 0, largura > 0, altura > 0,
+                x + largura <= 1, y + altura <= 1,
+                let finalidade = corpo["purpose"] as? String, ["foto_perfil", "capa_painel"].contains(finalidade)
+            else { throw recusa }
+            return .recortarImagem(selecao: selecao, x: x, y: y, largura: largura, altura: altura, finalidade: finalidade)
         case "escolherArquivos":
             guard so("multiple"), let varias = corpo["multiple"] as? NSNumber,
                 CFGetTypeID(varias) == CFBooleanGetTypeID()

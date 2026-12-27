@@ -1,3 +1,4 @@
+import "./compatibilidade.ts";
 import { observarErrosDaInterface } from "@app/cliente/diagnostico";
 import { canalDoApp, relatarDiagnosticoDoMac } from "@app/cliente/mac";
 import "@app/ui/estilos.css";

@@ -8,6 +8,7 @@ import {
   cookieDoNavegador,
   navegadorDoCookie,
   novoNavegador,
+  resumoAntigoDoNavegador,
   resumoDoNavegador,
 } from "./lib/navegador-rascunho.ts";
 import { codigoPorVersao } from "./lib/versao.ts";
@@ -82,7 +83,8 @@ export function criarApiDeRascunhos(fontes: FontesDaApi) {
         );
         const decisao = await escolha(pedido);
         const navegador = navegadorDoCookie(pedido.headers.get("cookie")) ?? novoNavegador();
-        const resumo = resumoDoNavegador(navegador);
+        const resumo = resumoDoNavegador(navegador, sessao.titular);
+        const antigoResumo = resumoAntigoDoNavegador(navegador);
         const agora = fontes.relogio.agora();
         const linha = await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
           // A sessão é travada antes da chave: sair e trocar senha usam a mesma ordem.
@@ -94,6 +96,12 @@ export function criarApiDeRascunhos(fontes: FontesDaApi) {
           if (!viva.rows.length) throw new Recusa("sem_sessao");
           await sql`SET LOCAL ROLE app_person`.execute(banco);
           await contaComAceite(fontes, banco, sessao.titular);
+          // Atualize a identificação sem trocar a chave dos rascunhos que já existem.
+          await sql`UPDATE draft_keys SET browser_hash = ${resumo}
+            WHERE owner_id = ${sessao.titular} AND browser_hash = ${antigoResumo}
+              AND NOT EXISTS (SELECT 1 FROM draft_keys WHERE owner_id = ${sessao.titular} AND browser_hash = ${resumo})`.execute(
+            banco,
+          );
           if (decisao.autorizar) {
             await sql`INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
               VALUES (${sessao.titular}, ${resumo}, ${randomBytes(32)}, true, ${agora}::timestamptz + interval '30 days')
@@ -108,9 +116,10 @@ export function criarApiDeRascunhos(fontes: FontesDaApi) {
               WHERE owner_id = ${sessao.titular} AND browser_hash = ${resumo}`.execute(banco);
           }
           return (
-            await sql<{ key_bytes: Buffer }>`SELECT key_bytes FROM draft_keys
+            await sql<{ key_bytes: Buffer }>`UPDATE draft_keys
+            SET expires_at = greatest(expires_at, ${agora}::timestamptz + interval '30 days')
             WHERE owner_id = ${sessao.titular} AND browser_hash = ${resumo} AND trusted
-              AND expires_at > ${agora}::timestamptz`.execute(banco)
+              AND expires_at > ${agora}::timestamptz RETURNING key_bytes`.execute(banco)
           ).rows[0];
         });
         cabecalhos.append("set-cookie", cookieDoNavegador(navegador));

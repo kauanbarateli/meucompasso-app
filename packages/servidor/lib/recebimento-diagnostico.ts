@@ -1,7 +1,12 @@
 import type { Relogio } from "@app/base/relogio";
 import type { RegistrarDiagnostico } from "./diagnostico.ts";
 
-const CODIGOS = new Set(["falha_interface"]);
+const CODIGOS = new Set([
+  "falha_interface",
+  "rascunho_criado",
+  "rascunho_retomado",
+  "rascunho_descartado",
+]);
 const CORPO_MAXIMO = 512;
 const LIMITE_ORIGEM = 24;
 const LIMITE_TOTAL = 120;
@@ -113,6 +118,7 @@ export function criarRecebimentoDeDiagnostico({
         codigo: campos.codigo,
         canal: de === origem ? "web" : "mac",
         duracao_ms: 0,
+        ...(campos.codigo.startsWith("rascunho_") && { contagem: 1 }),
         request_id,
         arquivo: "recebimento-diagnostico.ts",
         tela: campos.tela,

@@ -28,6 +28,8 @@ public enum PedidoDoMotorNaPonte: Sendable, Equatable {
 public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case motor(PedidoDoMotorNaPonte)
     case situacao
+    case capaLer
+    case capaGuardar(id: UUID, versao: Int, focoX: Int, focoY: Int, tipo: String, bytes: Data)
     case ler(leitura: UUID?, pagina: Int)
     case recuperar
 }
@@ -63,6 +65,11 @@ public enum PedidoDeAtualizacao: String, Sendable, Equatable {
     case situacao, atualizar, adiar
 }
 
+/// Os alertas deste Mac: a permissão do macOS e as duas escolhas da pessoa.
+public enum PedidoDeAlertas: String, Sendable, Equatable {
+    case situacao, pedir, ligar, desligar, mostrarTitulo, esconderTitulo
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
@@ -79,6 +86,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case drive(PedidoDoDrive)
     case saida(PedidoDeSaida)
     case atualizacao(PedidoDeAtualizacao)
+    case alertas(PedidoDeAlertas)
 }
 
 public enum Ponte {
@@ -90,14 +98,18 @@ public enum Ponte {
     private static let formatoDeMes = "[0-9]{4}-(?:0[1-9]|1[0-2])"
     /// Sem estes, o pedido com parâmetros não diz o que ler.
     private static let parametrosObrigatorios = [
-        "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"],
+        "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
+        "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "detalheDaTranscricao": ["id": formatoDeIdentificador],
+        "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
         "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],
         "contasDoMes": ["mes": formatoDeMes],
         "detalheDaConta": ["id": formatoDeIdentificador],
+        "faturasDoCartao": ["id": formatoDeIdentificador],
         "capturaDeOrigem": ["id": formatoDeIdentificador],
         "capturas": ["id": formatoDeIdentificador, "antes": formatoDeIdentificador],
         "detalheDaReserva": ["id": formatoDeIdentificador],
@@ -114,6 +126,7 @@ public enum Ponte {
         ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
         "nota": ["id": formatoDeIdentificador],
+        "versoesDaNota": ["id": formatoDeIdentificador],
         "notas": ["notebook": "quick|" + formatoDeIdentificador, "archived": "true|false"],
         "previaDosAvisos": ["fuso": "[A-Za-z0-9_+/-]{1,64}"],
         "reservasDaTarefa": ["id": formatoDeIdentificador],
@@ -205,6 +218,11 @@ public enum Ponte {
                 let acao = (pedido["action"] as? String).flatMap(PedidoDeAtualizacao.init(rawValue:))
             else { throw RecusaDaPonte.campoInvalido }
             return .atualizacao(acao)
+        case "alertas":
+            guard campos(pedido, ["contract", "type", "action"]),
+                let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
+            else { throw RecusaDaPonte.campoInvalido }
+            return .alertas(acao)
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -239,6 +257,19 @@ public enum Ponte {
                 recebimento["cursor"] is NSNull || texto(recebimento["cursor"], "[A-Za-z0-9_.-]{0,1024}")
             else { throw RecusaDaPonte.campoInvalido }
             return .motor(.receber(pedido: id, cursor: recebimento["cursor"] as? String))
+        case "capaGuardar" where campos(pedido, basicos.union(["image_id", "version", "focus_x", "focus_y", "mime", "bytes"])):
+            guard let textoId = pedido["image_id"] as? String, identificador(textoId), let id = UUID(uuidString: textoId),
+                versao(pedido["version"]), let versao = pedido["version"] as? Int,
+                let x = pedido["focus_x"] as? NSNumber, CFGetTypeID(x) != CFBooleanGetTypeID(),
+                x.doubleValue == Double(x.intValue), (0...10000).contains(x.intValue),
+                let y = pedido["focus_y"] as? NSNumber, CFGetTypeID(y) != CFBooleanGetTypeID(),
+                y.doubleValue == Double(y.intValue), (0...10000).contains(y.intValue),
+                let tipo = pedido["mime"] as? String, ["image/jpeg", "image/png"].contains(tipo),
+                let escrito = pedido["bytes"] as? String, escrito.utf8.count <= 682668,
+                let bytes = Data(base64Encoded: escrito), !bytes.isEmpty, bytes.count <= 512000
+            else { throw RecusaDaPonte.campoInvalido }
+            return .capaGuardar(id: id, versao: versao, focoX: x.intValue, focoY: y.intValue, tipo: tipo, bytes: bytes)
+        case "capaLer" where campos(pedido, basicos): return .capaLer
         case "situacao" where campos(pedido, basicos): return .situacao
         case "recuperar" where campos(pedido, basicos): return .recuperar
         case "ler" where campos(pedido, basicos): return .ler(leitura: nil, pagina: 0)

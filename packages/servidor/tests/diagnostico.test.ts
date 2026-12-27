@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtrarDiagnostico } from "../api.ts";
+import { descreverFalha, filtrarDiagnostico } from "../api.ts";
 
 const evento = {
   evento: "consulta",
@@ -43,3 +43,14 @@ it.each(["limite_excedido", "ainda_pode_concluir"])(
     expect(filtrarDiagnostico({ ...evento, codigo }, catalogo)?.codigo).toBe(codigo);
   },
 );
+
+it("conserva somente código de banco conhecido, sem mensagem nem código arbitrário", () => {
+  const erro = Object.assign(new Error("conteúdo privado"), { code: "XX000" });
+  expect(descreverFalha(erro)).toEqual({ tipo: "Error", sqlstate: "XX000" });
+  expect(filtrarDiagnostico({ ...evento, falha: descreverFalha(erro) }, catalogo)?.falha).toEqual({
+    tipo: "Error",
+    sqlstate: "XX000",
+  });
+  const outro = Object.assign(new Error("conteúdo privado"), { code: "DADO_PRIVADO" });
+  expect(descreverFalha(outro)).toEqual({ tipo: "Error", sqlstate: null });
+});

@@ -6,6 +6,7 @@ import {
   definirServidor,
   type Entidade,
   parteDaContaPorId,
+  SO_COMANDOS_E_BLOCOS,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -222,6 +223,7 @@ const leiturasNaCopia = parteDaContaPorId(
 
 export const bibliotecaNoServidor = definirServidor({
   id: "biblioteca",
+  desativacao: SO_COMANDOS_E_BLOCOS,
   inventario,
   rotulosDeCapacidade: {
     [LER]: "Ler a biblioteca",

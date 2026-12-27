@@ -5,11 +5,13 @@
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
+import { sql } from "kysely";
 import { versaoDasAcoes } from "./atividade.ts";
 import type { Banco } from "./banco.ts";
 import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
-import type { Interruptores } from "./interruptores.ts";
+import { exigirModuloLigado, type Interruptores } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
+import { podeAlcancar, reservadaAOutros } from "./lib/acesso.ts";
 import { executarComando } from "./lib/comando.ts";
 import {
   catalogoDeDiagnostico,
@@ -58,9 +60,11 @@ export interface FontesDaApi {
   /** Chave do resumo de conteúdo guardado no recibo. */
   chave: string;
   registrar: RegistrarDiagnostico;
-  /** A falha de papel precisa de destino que não dependa do banco. */
+  /** Falha de papel ou da consulta de sessão precisa de destino que não dependa do banco. */
   registrarFalhaDePapel?: RegistrarDiagnostico;
   diagnostico?: MetadadosDoDiagnostico;
+  /** A contagem usa a transação da visita e não agenda outra conexão. */
+  medirConsumo?: boolean;
   /**
    * Chamado depois de montar a resposta a quem tem sessão, para a fila rodar sem atrasar a
    * pessoa. Quem monta decide como adiar.
@@ -162,17 +166,13 @@ export function criarApi(fontes: FontesDaApi): Api {
     const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
     if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
     const operacao = registro(modulo)[nome];
-    if (!operacao || (operacao.soNoAplicativo && !sessao.doAplicativo)) return undefined;
+    if (!operacao || reservadaAOutros(sessao, operacao)) return undefined;
     return { operacao, modulo: modulo.id, dono: modulo };
   }
 
   /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
   function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
-    if (acesso.soNoAplicativo && !sessao.doAplicativo) throw new Recusa("sem_permissao");
-    const capacidade = acesso.soNoAplicativo ? acesso.capacidadeDoAplicativo : acesso.capacidade;
-    if (capacidade && sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade)) {
-      throw new Recusa("sem_permissao");
-    }
+    if (!podeAlcancar(sessao, acesso)) throw new Recusa("sem_permissao");
   }
 
   /**
@@ -187,18 +187,36 @@ export function criarApi(fontes: FontesDaApi): Api {
   }
 
   /** Conta e trabalho na mesma transação, já no papel da pessoa. */
-  function comConta<T>(sessao: Sessao, trabalho: (contexto: Contexto) => Promise<T>) {
+  function comConta<T>(
+    sessao: Sessao,
+    trabalho: (contexto: Contexto) => Promise<T>,
+    evento?: "consulta" | "comando",
+  ) {
     const { capacidades } = sessao;
     return banco.comoPessoa(sessao.titular, async (transacao: Transacao) => {
       const dados = await contaComAceite(fontes, transacao, sessao.titular);
-      return trabalho({
+      const resultado = await trabalho({
         banco: transacao,
         titular: sessao.titular,
         fuso: dados.fuso,
         cadastro: dados.cadastro,
         agora: relogio.agora(),
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
+        alcanca: (acesso) => podeAlcancar(sessao, acesso),
       });
+      if (fontes.medirConsumo && evento) {
+        // A falha da métrica não deve invalidar a operação da pessoa.
+        await sql`SAVEPOINT contagem_de_consumo`.execute(transacao);
+        try {
+          await sql`SELECT operation_diagnostics.contar_visita(${evento}, ${relogio.agora().slice(0, 10)}::date)`.execute(
+            transacao,
+          );
+        } catch {
+          await sql`ROLLBACK TO SAVEPOINT contagem_de_consumo`.execute(transacao);
+        }
+        await sql`RELEASE SAVEPOINT contagem_de_consumo`.execute(transacao);
+      }
+      return resultado;
     });
   }
 
@@ -219,11 +237,17 @@ export function criarApi(fontes: FontesDaApi): Api {
 
     await recusarDesligado(sessao, dono);
 
-    const recibo = await comConta(sessao, (contexto) =>
-      executarComando(
-        { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
-        { ...fontes, serieDaAtividade },
-      ),
+    const recibo = await comConta(
+      sessao,
+      async (contexto) => {
+        // Antes do recibo: desativado não grava nada, e o aparelho tenta quando o módulo voltar.
+        await exigirModuloLigado(fontes.interruptores, dono, contexto);
+        return executarComando(
+          { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
+          { ...fontes, serieDaAtividade },
+        );
+      },
+      "comando",
     );
     nota.codigo = recibo.code ?? recibo.result;
     return { receipt: recibo };
@@ -260,19 +284,23 @@ export function criarApi(fontes: FontesDaApi): Api {
       nome: nomeAdicional,
       ...preparar(encontrar(nomeAdicional), {}),
     }));
-    const resultado = await comConta(sessao, async (contexto) => {
-      const ler = async ({ consulta, entrada }: typeof principal) =>
-        consulta.montar(await consulta.carregar(contexto, entrada), entrada);
-      const data = await ler(principal);
-      const extras: Record<string, unknown> = {};
-      for (const outra of outras) {
-        // A consulta que veio de carona fica de fora; quem precisa dela pede e recebe o aviso.
-        const { id, nuncaDesliga } = outra.dono;
-        if (!nuncaDesliga && (await fontes.interruptores?.desligado("module", id))) continue;
-        extras[outra.nome] = await ler(outra);
-      }
-      return { data, extras };
-    });
+    const resultado = await comConta(
+      sessao,
+      async (contexto) => {
+        const ler = async ({ consulta, entrada }: typeof principal) =>
+          consulta.montar(await consulta.carregar(contexto, entrada), entrada);
+        const data = await ler(principal);
+        const extras: Record<string, unknown> = {};
+        for (const outra of outras) {
+          // A consulta que veio de carona fica de fora; quem precisa dela pede e recebe o aviso.
+          const { id, nuncaDesliga } = outra.dono;
+          if (!nuncaDesliga && (await fontes.interruptores?.desligado("module", id))) continue;
+          extras[outra.nome] = await ler(outra);
+        }
+        return { data, extras };
+      },
+      "consulta",
+    );
     if (resultado.data === null) throw new Recusa("nao_encontrado");
     return adicionais.length
       ? { data: resultado.data, adicionais: resultado.extras }
@@ -318,6 +346,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       let status = 200;
       let corpo: object;
       let titular: Id | undefined;
+      let falhaNaSessao = false;
       let idDoRecebimento: string | undefined;
       const lerPedidoDeRecebimento = async () => {
         const lido = lerRecebimento((await lerCorpo(pedido)).valor);
@@ -331,7 +360,13 @@ export function criarApi(fontes: FontesDaApi): Api {
         if (antigo) throw new Recusa(antigo);
         const rota = escrita || recebimento ? "POST" : consulta ? "GET" : null;
         if (pedido.method !== rota) throw new Recusa("nao_encontrado");
-        const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
+        let sessao: Sessao | null;
+        try {
+          sessao = await sessoes.sessaoDe(pedido, relogio.agora());
+        } catch (erro) {
+          falhaNaSessao = true;
+          throw erro;
+        }
         if (!sessao) throw new Recusa("sem_sessao");
         // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
         for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
@@ -387,8 +422,11 @@ export function criarApi(fontes: FontesDaApi): Api {
             nota.nome = consultaDoRecebimento;
             nota.modulo = fonte.modulo;
           }
-          const pagina = await comConta(sessao, (contexto) =>
-            paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave, permitidas),
+          const pagina = await comConta(
+            sessao,
+            (contexto) =>
+              paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave, permitidas),
+            "consulta",
           );
           nota.codigo = pagina.status;
           nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
@@ -414,7 +452,8 @@ export function criarApi(fontes: FontesDaApi): Api {
 
       nota.duracao_ms = Math.round(performance.now() - inicio);
       if (!titular) semSessao++;
-      if (nota.falha?.tipo === "PapelRecusado") registrarFalhaDePapel(nota);
+      if (nota.falha?.tipo === "PapelRecusado" || (falhaNaSessao && nota.falha))
+        registrarFalhaDePapel(nota);
       else if (titular) registrar(nota, titular);
       // O canal só existe com sessão: sem ela, ninguém faz o banco trabalhar.
       if (nota.canal) disparar(nota.request_id);

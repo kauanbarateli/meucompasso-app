@@ -24,7 +24,7 @@ interface LinhaDaRevogacao {
   retry_count: number;
 }
 
-export async function exclusaoDesde({ banco, titular }: NaConta) {
+export async function exclusaoDesde({ banco, titular }: Pick<NaConta, "banco" | "titular">) {
   const linha = await banco
     .selectFrom("connection_account_deletions")
     .select("started_at")

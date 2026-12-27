@@ -13,7 +13,10 @@ export function navegadorDoCookie(cabecalho: string | null): string | null {
 }
 
 export const novoNavegador = () => randomBytes(32).toString("base64url");
-export const resumoDoNavegador = (valor: string) =>
+/** O resumo antigo é reconhecido só para preservar chaves já emitidas. */
+export const resumoAntigoDoNavegador = (valor: string) =>
   createHash("sha256").update(valor).digest("base64url");
+export const resumoDoNavegador = (valor: string, titular: string) =>
+  createHash("sha256").update(titular).update("\0").update(valor).digest("base64url");
 export const cookieDoNavegador = (valor: string) =>
   `${COOKIE_DO_NAVEGADOR}=${valor}; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax`;

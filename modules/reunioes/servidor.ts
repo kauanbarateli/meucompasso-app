@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { setTimeout as esperar } from "node:timers/promises";
 import {
+  cabecalhoDaTranscricao,
   existeTranscricaoNoDrive,
   registrarTranscricaoNoDrive,
   travarDrive,
+  trechosDaTranscricaoNoDrive,
 } from "@app/arquivos/servidor";
 import {
   contaComAceite,
@@ -17,17 +19,23 @@ import {
   IdentidadeOcupada,
   type Sessao,
 } from "@app/servidor/identidade";
+import { exigirModuloLigado } from "@app/servidor/interruptores";
 import {
   agendar,
+  type Consulta,
   type Contexto,
   definirServidor,
   parteDaContaPorId,
+  reabrirCancelados,
+  SEM_PENDENCIAS,
   type Transacao,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
   type AutorizacaoManual,
   idDaPublicacao,
+  pedidoDeTranscricao,
+  pedidoDeTrechos,
   type Transcricao,
   validarAutorizacao,
   validarTranscricao,
@@ -227,6 +235,15 @@ export function criarApiDoTimbro(
           throw new Recusa("sem_permissao");
         }
         await fontes.interruptores?.exigirModulo({ id: "reunioes" });
+        // Desativado pela pessoa, o Timbro não publica nem retira; o que já chegou se lê.
+        if (!consulta)
+          await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
+            exigirModuloLigado(
+              fontes.interruptores,
+              { id: "reunioes" },
+              { banco, titular: sessao.titular },
+            ),
+          );
         const caminho = new URL(pedido.url).pathname;
         if (caminho === CONTA_LIGADA && pedido.method === "GET") {
           const conta = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
@@ -399,8 +416,35 @@ const publicacoesNaCopia = parteDaContaPorId(
   },
 );
 
+const detalheDaTranscricao: Consulta<{ id: string }, unknown> = {
+  soNoAplicativo: true,
+  capacidadeDoAplicativo: "arquivos:ler",
+  entrada: pedidoDeTranscricao,
+  carregar: ({ banco, titular }, { id }) => cabecalhoDaTranscricao(banco, titular, id),
+  montar: (dados) => dados,
+};
+
+const trechosDaTranscricao: Consulta<{ id: string; offset: number }, unknown> = {
+  soNoAplicativo: true,
+  capacidadeDoAplicativo: "arquivos:ler",
+  entrada: pedidoDeTrechos,
+  carregar: ({ banco, titular }, { id, offset }) =>
+    trechosDaTranscricaoNoDrive(banco, titular, id, offset),
+  montar: (dados) => dados,
+};
+
 export const reunioesNoServidor = definirServidor({
   id: "reunioes",
+  desativacao: {
+    desativavel: true,
+    para: {
+      conexoes: ["Envio de transcrições pelo Timbro"],
+      avisos: [],
+      trabalhos: ["Preparo das transcrições recebidas"],
+    },
+    pausar: SEM_PENDENCIAS,
+    retomar: (contexto) => reabrirCancelados(contexto, "reunioes"),
+  },
   inventario,
   rotulosDeCapacidade: {
     "transcricoes.publicar": "Publicar transcrições confirmadas",
@@ -408,7 +452,7 @@ export const reunioesNoServidor = definirServidor({
     "transcricoes.retirar": "Retirar publicações autorizadas",
   },
   comandos: { encerrarConexaoDeTranscricao },
-  consultas: { conexoesDeTranscricao },
+  consultas: { conexoesDeTranscricao, detalheDaTranscricao, trechosDaTranscricao },
   dadosDaConta: {
     partes: [publicacoesNaCopia],
     async exportar({ banco, titular }: Contexto) {

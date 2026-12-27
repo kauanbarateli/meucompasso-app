@@ -83,23 +83,29 @@ async function outroSite(alvo: string) {
 
 test.skip(({ casca }) => casca !== "next", "Só o serviço manda cabeçalho.");
 
-test("toda página sai com os cabeçalhos, e nada dela é barrado", async ({ page }) => {
-  const barrados = await vigiarBarrados(page);
-  const visitar = async (caminho: string) => {
-    conferir(await page.goto(caminho), caminho);
-    await page.waitForLoadState("networkidle");
-  };
+// Três casos, para cada um caber no prazo: sem sessão, todas; com sessão, as da conta.
+const GRUPOS = [
+  {
+    quais: "as páginas sem sessão",
+    comSessao: false,
+    caminhos: [...PAGINAS, "/nao-existe", "/privacidade/99"],
+  },
+  { quais: "as páginas com sessão", comSessao: true, caminhos: PAGINAS },
+  { quais: "as telas da conta", comSessao: true, caminhos: Object.values(ENDERECOS) },
+];
 
-  // Sem sessão, todas; com sessão, as da conta.
-  for (const caminho of [...PAGINAS, "/nao-existe", "/privacidade/99"]) await visitar(caminho);
-  await entrar(page, await criarConta());
-  for (const caminho of [...PAGINAS, ...Object.values(ENDERECOS)]) {
-    await visitar(caminho);
-    await expect(coberta(page), caminho).toHaveCount(0);
-  }
-
-  expect(barrados).toEqual([]);
-});
+for (const { quais, comSessao, caminhos } of GRUPOS) {
+  test(`${quais} saem com os cabeçalhos, e nada delas é barrado`, async ({ page }) => {
+    if (comSessao) await entrar(page, await criarConta());
+    const barrados = await vigiarBarrados(page);
+    for (const caminho of caminhos) {
+      conferir(await page.goto(caminho), caminho);
+      await page.waitForLoadState("networkidle");
+      if (comSessao) await expect(coberta(page), caminho).toHaveCount(0);
+    }
+    expect(barrados).toEqual([]);
+  });
+}
 
 test("a página descobre pelo trecho embutido, sem esperar os arquivos de script", async ({
   page,

@@ -64,7 +64,8 @@ function JanelaDoAviso({
         await porta.consultar("avisoDoItem", { tipo: "tarefa", id: tarefa.id }),
       );
       setLido(resposta);
-      setAntecedencia(resposta.escolha?.antecedencia ?? "");
+      // A tarefa só recebe as antecedências dela: o servidor recusa as de compromisso.
+      setAntecedencia((resposta.escolha?.antecedencia ?? "") as Antecedencia | "");
       setHora(resposta.escolha?.hora ?? HORA_DE_PARTIDA);
     } catch (causa) {
       setErro(

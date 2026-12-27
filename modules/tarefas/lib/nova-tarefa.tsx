@@ -2,6 +2,7 @@
 import { type DiaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
   Botao,
   Campo,
@@ -82,14 +83,40 @@ export function NovaTarefa({
   const [titulo, setTitulo] = useState(tarefaInicial?.title ?? "");
   const [prazoMudou, setPrazoMudou] = useState(false);
   const [salvaNesteMac, setSalvaNesteMac] = useState(false);
+  const [falhaAoLimpar, setFalhaAoLimpar] = useState(false);
   const caminho = useRef<{ local: typeof salvarNesteMac } | null>(null);
   const [escolha, setEscolha] = useState<EscolhaDePrazo>("hoje");
   const [erroDoTitulo, setErroDoTitulo] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  const [quedaDeRede, setQuedaDeRede] = useState(false);
   const [aceitePendente, setAceitePendente] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [salva, setSalva] = useState<Tarefa | null>(recuperada);
   useProtegerRascunho(titulo.length > 0 && !salva);
+  const protegido = useRascunhoProtegido({
+    tela: "nova-tarefa",
+    registro: null,
+    ativo: !tarefaInicial,
+    queda: quedaDeRede,
+    atual:
+      titulo && !salva && !tarefaInicial
+        ? {
+            tela: "nova-tarefa",
+            registro: null,
+            versao: null,
+            titulo,
+            descricao: "",
+            prazo: escolha,
+            hora: null,
+          }
+        : null,
+    aoContinuar: (anterior) => {
+      setTitulo(anterior.titulo);
+      if (anterior.prazo === "hoje" || anterior.prazo === "amanha" || anterior.prazo === "sem_data")
+        setEscolha(anterior.prazo);
+      return true;
+    },
+  });
   const { salvar, aviso } = useSalvamento(
     setSalva,
     () => campo.current?.value ?? "",
@@ -145,22 +172,27 @@ export function NovaTarefa({
     setEnviando(true);
     setFalha(null);
     setAceitePendente(false);
+    setQuedaDeRede(false);
     try {
       caminho.current ??= { local: salvarNesteMac };
       const local = caminho.current.local;
       const pedido = { title: titulo, description: tarefaInicial?.description ?? "", escolha };
       const tarefa = local ? await local(pedido, fuso, !prazoMudou) : await salvar(pedido, fuso);
       if (!tarefa) return;
+      setFalhaAoLimpar(!(await protegido.finalizar()));
       setSalvaNesteMac(Boolean(local));
       aoSalvar(tarefa);
       setSalva(tarefa);
       aoMudar();
     } catch (erro) {
+      if (erro instanceof FalhaDeDados && ["sem_internet", "sem_resposta"].includes(erro.codigo))
+        setQuedaDeRede(true);
       if (erro instanceof FalhaGuardadaNaFila) {
         try {
           const tarefa = (await dados.consultar("detalheDaTarefa", {
             id: erro.entityId,
           })) as Tarefa;
+          setFalhaAoLimpar(!(await protegido.finalizar()));
           setSalvaNesteMac(true);
           aoSalvar(tarefa);
           setSalva(tarefa);
@@ -215,6 +247,11 @@ export function NovaTarefa({
         <>
           {cabecalho(salvaNesteMac ? "Tarefa salva neste Mac" : "Tarefa salva")}
           <DialogoCorpo className="tarefa-salva">
+            {falhaAoLimpar && (
+              <p role="alert">
+                A tarefa foi salva, mas não foi possível apagar o rascunho deste navegador.
+              </p>
+            )}
             <p id={`${nome}-resumo`}>
               {salva.title} · {rotuloDoDia(salva.due_on, hoje)}
             </p>
@@ -235,6 +272,7 @@ export function NovaTarefa({
         <form noValidate onSubmit={enviar}>
           {cabecalho(tarefaInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
           <DialogoCorpo className="tarefa-nova">
+            {!tarefaInicial && protegido.porta && <AvisoDeRascunho estado={protegido} />}
             <Campo
               ref={campo}
               id={`${nome}-titulo`}

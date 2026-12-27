@@ -5,12 +5,13 @@ import {
   ProvedorDeEnviosNoMac,
   TelaDoDrive,
 } from "@app/arquivos/interface";
-import { useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta } from "@app/cliente/interface";
 import { canalDoApp, driveDoMac } from "@app/cliente/mac";
 import { useMinhaConta } from "@app/conta/interface";
 import type { BlocoDoPainel } from "@app/painel/interface";
+import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 const MUDANCA = "drive:navegacao";
 const arquivos: PortaNativaDeArquivos = { modo: "mac", ...driveDoMac(canalDoApp()) };
@@ -57,14 +58,26 @@ function observarConexao(aoMudar: () => void) {
 
 export function DriveMac() {
   const { dados } = useMinhaConta();
+  const { dados: porta } = useCliente();
+  const [transcricao, abrirTranscricao] = useState<string | null>(null);
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const offline = useSyncExternalStore(
     observarConexao,
     () => !navigator.onLine,
     () => false,
   );
+  if (transcricao && !offline)
+    return (
+      <TelaDeTranscricao
+        key={`${porta.conta}:${transcricao}`}
+        id={transcricao}
+        fuso={dados?.fuso ?? "UTC"}
+        voltar={() => abrirTranscricao(null)}
+      />
+    );
   return (
     <TelaDoDrive
+      abrirTranscricao={abrirTranscricao}
       arquivos={arquivos}
       fuso={dados?.fuso ?? "UTC"}
       navegacao={{ lugar: atual, endereco, irPara }}
@@ -111,6 +124,7 @@ function UsoDoDrive() {
 
 export const blocoDoDriveNoMac: BlocoDoPainel = {
   id: "drive",
+  modulo: "arquivos",
   titulo: "Drive",
   Bloco: UsoDoDrive,
   lugar: { coluna: "estreita", ordem: 1 },

@@ -158,3 +158,16 @@ export const respostaDoPerfil = z.strictObject({
   links: atalhosDoPerfil,
 });
 export type PerfilDaConta = z.infer<typeof respostaDoPerfil>;
+
+/** Identificador privado e foco normalizado em décimos de milésimo. */
+export const capaDoPainel = z.strictObject({
+  image_id: z.uuid().nullable(),
+  focus_x: z.number().int().min(0).max(10000),
+  focus_y: z.number().int().min(0).max(10000),
+});
+export const alteracaoDaCapa = z.strictObject({ cover: capaDoPainel });
+export const respostaDaCapa = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  cover: capaDoPainel,
+});

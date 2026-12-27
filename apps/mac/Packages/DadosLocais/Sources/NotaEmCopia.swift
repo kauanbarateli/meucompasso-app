@@ -57,3 +57,43 @@ public struct NotaEmCopia: Codable, Sendable {
             } != false
     }
 }
+
+/// Um texto que o serviço guardou à parte porque a nota tinha mudado, até a pessoa escolher.
+public struct VersaoEmCopia: Codable, Sendable {
+    public let note_id: String
+    public let title: String
+    public let content: String?
+    public let written_channel: String
+    public let created_at: String
+
+    private static let identificador = #"\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"#
+    private static let maiorDocumento = 180 * 1024
+
+    private enum Campo: String, CodingKey {
+        case note_id, title, content, written_channel, created_at
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let campos = try decoder.container(keyedBy: Campo.self)
+        note_id = try campos.decode(String.self, forKey: .note_id)
+        title = try campos.decode(String.self, forKey: .title)
+        content = try campos.decode(String?.self, forKey: .content)
+        written_channel = try campos.decode(String.self, forKey: .written_channel)
+        created_at = try campos.decode(String.self, forKey: .created_at)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var campos = encoder.container(keyedBy: Campo.self)
+        try campos.encode(note_id, forKey: .note_id)
+        try campos.encode(title, forKey: .title)
+        try campos.encode(content, forKey: .content)
+        try campos.encode(written_channel, forKey: .written_channel)
+        try campos.encode(created_at, forKey: .created_at)
+    }
+
+    var valido: Bool {
+        note_id.range(of: Self.identificador, options: .regularExpression) != nil
+            && title.unicodeScalars.count <= 200
+            && (content?.utf8.count ?? 0) <= Self.maiorDocumento
+    }
+}

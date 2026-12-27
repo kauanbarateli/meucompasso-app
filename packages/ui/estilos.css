@@ -911,3 +911,19 @@ button.item-lista-conteudo {
 :root[data-mc-reduzir-movimento] .icone--girar {
   animation: none;
 }
+
+.recorte-previa {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: calc(var(--recorte-proporcao));
+  max-width: 512px;
+}
+
+.recorte-previa > img {
+  position: absolute;
+  max-width: none;
+  width: calc(var(--recorte-largura) * 1%);
+  height: calc(var(--recorte-altura) * 1%);
+  left: calc(var(--recorte-esquerda) * -1%);
+  top: calc(var(--recorte-topo) * -1%);
+}

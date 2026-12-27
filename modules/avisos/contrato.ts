@@ -1,10 +1,14 @@
 /** Formato validado dos comandos e das consultas de avisos. */
 import { fuso } from "@app/base/tempo";
 import { z } from "zod";
-import { ADIAMENTOS, ANTECEDENCIAS } from "./dominio.ts";
+import { ADIAMENTOS, ANTECEDENCIAS, ANTECEDENCIAS_DE_COMPROMISSO } from "./dominio.ts";
 
 const tipo = z.string().regex(/^[a-z]{1,40}$/);
-const antecedencia = z.enum(ANTECEDENCIAS).nullable();
+// Cada tipo aceita a sua parte; o servidor recusa a que não é dele.
+const antecedencia = z
+  .enum([...new Set([...ANTECEDENCIAS, ...ANTECEDENCIAS_DE_COMPROMISSO, "padrao" as const])])
+  .nullable();
+const antesDoCompromisso = z.enum(ANTECEDENCIAS_DE_COMPROMISSO);
 const hora = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -21,9 +25,10 @@ export const preferenciaNova = z.object({
   item_type: tipo,
   enabled: z.boolean(),
   email_enabled: z.boolean().optional(),
+  lead: antesDoCompromisso.optional(),
 });
 export const preferenciaEditada = z
-  .object({ enabled: z.boolean(), email_enabled: z.boolean() })
+  .object({ enabled: z.boolean(), email_enabled: z.boolean(), lead: antesDoCompromisso })
   .partial();
 
 export const semEntrada = z.object({});
@@ -52,6 +57,8 @@ const linha = z.object({
   adiado: z.boolean(),
   atrasado: z.boolean(),
   visto: z.boolean(),
+  /** Só no compromisso: o dia dele, para abrir a Agenda. */
+  dia: z.string().optional(),
 });
 export type LinhaDaCentral = z.infer<typeof linha>;
 
@@ -73,10 +80,15 @@ export const respostaDoItem = z.object({
   proximo: instanteLido.nullable(),
   ligado: z.boolean(),
   fuso: z.string(),
+  /** Só no evento próprio: a antecedência que vale quando ele não tem a sua. */
+  geral: antesDoCompromisso.optional(),
 });
 export type AvisoDoItem = z.infer<typeof respostaDoItem>;
 
 export const respostaPreferencias = z.object({
+  emailDisponivel: z.boolean(),
+  emailConfirmado: z.boolean(),
+  fuso: z.string(),
   tipos: z.array(
     z.object({
       tipo,
@@ -86,6 +98,9 @@ export const respostaPreferencias = z.object({
       /** Nulos enquanto a pessoa nunca mexeu: a primeira mudança cria o registro. */
       id: z.uuid().nullable(),
       version: z.number().int().positive().nullable(),
+      /** Só nos compromissos: a antecedência geral e a última atualização das contas. */
+      antecedencia: antesDoCompromisso.optional(),
+      atualizadoEm: z.string().nullable().optional(),
     }),
   ),
 });

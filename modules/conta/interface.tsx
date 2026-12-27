@@ -34,6 +34,7 @@ import {
   iniciaisDoNome,
   regiaoConhecida,
 } from "./dominio.ts";
+import { AjusteDaCapa } from "./lib/capa-interface.tsx";
 import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
 import { RecorteDaFoto } from "./lib/recorte-da-foto.tsx";
 import { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";
@@ -105,12 +106,17 @@ function validarMinhaConta(valor: unknown) {
   return resultado.data;
 }
 
-export function useMinhaConta() {
-  const consulta = useConsulta("minhaConta", {
+/** A conta vem pronta na primeira pintura web; o perfil, só depois que o cliente pede. */
+function useContaDaPintura() {
+  return useConsulta("minhaConta", {
     validade: 60_000,
     mudaComDia: false,
     validar: validarMinhaConta,
   });
+}
+
+export function useMinhaConta() {
+  const consulta = useContaDaPintura();
   const conta = consulta.dados;
   const revalidar = consulta.revalidar;
   useEffect(() => {
@@ -484,7 +490,12 @@ const ICONES_DOS_ATALHOS = {
 type AtalhoDoPerfil = PerfilDaConta["links"][number];
 
 export function usePessoaDoPerfil() {
-  const { dados, erro } = usePerfilDaConta();
+  const perfil = usePerfilDaConta();
+  const conta = useContaDaPintura().dados;
+  // Enquanto o perfil não chega, o nome e o fuso são os da conta. Se ele falhar, não há reserva.
+  const dados =
+    perfil.dados ?? (conta && !perfil.erro ? { name: conta.nome, fuso: conta.fuso } : null);
+  const erro = perfil.erro;
   const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
   return {
     pessoa: dados && regiao ? { nome: dados.name, fuso: regiao } : null,
@@ -652,6 +663,7 @@ export function MeuPerfil({
   const [excluido, definirExcluido] = useState<AtalhoDoPerfil | null>(null);
   const [erroAtalho, definirErroAtalho] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
+  const emailDaPintura = useContaDaPintura().dados?.email;
   const dados = perfil.dados;
   const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
   if (!dados && perfil.erro)
@@ -798,7 +810,17 @@ export function MeuPerfil({
           )}
         </>
       ) : (
-        <Esqueleto rotulo="Carregando perfil…" />
+        <>
+          {emailDaPintura && (
+            <dl className="conta-perfil-dados">
+              <div>
+                <dt>E-mail</dt>
+                <dd>{emailDaPintura}</dd>
+              </div>
+            </dl>
+          )}
+          <Esqueleto rotulo="Carregando perfil…" />
+        </>
       )}
       <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
       {dados && <SugestaoDeFuso Previa={Previa} />}
@@ -816,6 +838,7 @@ export function aplicarAparencia(raiz: HTMLElement, escolha: import("./dominio.t
 }
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { ProvedorDeCapaDoPainel, useImagemDaCapa } from "./lib/capa-interface.tsx";
 export { SecaoDeAparencia };
 
 function usePreferenciaDoSistema(consulta: string) {
@@ -943,7 +966,9 @@ export function AjustesDeAparencia() {
       ocupada={ocupada}
       erro={erro}
       aoMudar={(valor) => void mudar(valor)}
-    />
+    >
+      <AjusteDaCapa />
+    </SecaoDeAparencia>
   );
 }
 export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";

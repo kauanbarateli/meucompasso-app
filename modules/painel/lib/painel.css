@@ -242,25 +242,47 @@
 
 /* O sino do quadro 3-185: 38×38 no canto, acima da foto. */
 .painel-acoes {
-  position: absolute;
+  position: relative;
   z-index: 2;
-  top: var(--mc-space-24);
-  right: var(--mc-space-34);
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
   display: flex;
   gap: var(--mc-space-8);
 }
 
-/* Estreito, as ações ficam abaixo da data, sem cobrir a saudação. */
-@media (max-width: 767px) {
+/* As ações têm coluna própria: a saudação para onde elas começam, por mais que sejam. */
+.painel-cabecalho:has(.painel-acoes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: var(--mc-space-12);
+}
+.painel-cabecalho:has(.painel-acoes) > :is(h1, p, .painel-cabecalho-espera) {
+  grid-column: 1;
+}
+
+/* Sem largura para as duas colunas, as ações ficam abaixo da data. */
+@media (max-width: 999px) {
   .painel-cabecalho:has(.painel-acoes) {
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
     min-height: var(--mc-altura-faixa-painel);
   }
 
   .painel-acoes {
-    position: relative;
-    top: var(--mc-space-12);
-    right: auto;
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    flex-wrap: wrap;
+    margin-top: var(--mc-space-12);
+  }
+}
+
+/* Com o menu ao lado, o primeiro bloco sobe sobre a faixa: as ações ficam acima dessa parte. */
+@media (min-width: 720px) and (max-width: 999px) {
+  .painel-cabecalho:has(.painel-acoes) {
+    padding-bottom: var(--mc-sobreposicao-painel);
   }
 }
 
@@ -271,6 +293,7 @@
   width: 100%;
   height: var(--mc-altura-foto-painel);
   object-fit: cover;
+  object-position: calc(var(--foco-capa-x) * 1%) calc(var(--foco-capa-y) * 1%);
   filter: var(--mc-filtro-foto-painel);
   pointer-events: none;
 }
@@ -284,6 +307,24 @@
   z-index: 1;
   pointer-events: none;
 }
+.painel-cabecalho--capa .painel-foto {
+  height: var(--mc-altura-foto-capa);
+  background: var(--mc-capa-nevoa);
+  filter: none;
+}
+.painel-cabecalho--capa::before {
+  height: var(--mc-altura-foto-capa);
+  background: var(--mc-capa-nevoa);
+  opacity: calc(var(--opacidade-capa) * 1);
+}
+.painel-cabecalho--capa h1,
+.painel-cabecalho--capa p {
+  color: var(--mc-capa-texto);
+}
+.painel-cabecalho--capa h1::before,
+.painel-cabecalho--capa p::before {
+  content: none;
+}
 .painel-cabecalho h1,
 .painel-cabecalho p {
   position: relative;
@@ -295,7 +336,7 @@
 }
 
 @media (max-width: 1279px) {
-  .painel-cabecalho::before {
+  .painel-cabecalho:not(.painel-cabecalho--capa)::before {
     background:
       var(--mc-nevoa-estreita-painel), var(--mc-nevoa-vertical-painel), var(--mc-nevoa-painel);
   }
@@ -471,9 +512,4 @@
   .seu-dia-lista li > span:last-child {
     flex-basis: 100%;
   }
-}
-
-/* A saudação não passa por baixo do sino. */
-.painel-cabecalho:has(.painel-acoes) h1 {
-  max-width: calc(100% - 38px - var(--mc-space-12));
 }

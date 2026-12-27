@@ -4,7 +4,9 @@ import { type Instante, instante } from "@app/base/tempo";
 import {
   type Comando,
   type ComandoComImpedimento,
+  type Contexto,
   definirServidor,
+  SEM_PENDENCIAS,
   type Transacao,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
@@ -16,15 +18,21 @@ import {
   preferenciaNova,
   vista,
 } from "./contrato.ts";
-import { ANTECEDENCIAS, DIAS_DE_HISTORICO } from "./dominio.ts";
+import { ANTECEDENCIAS, ANTECEDENCIAS_DE_COMPROMISSO, DIAS_DE_HISTORICO } from "./dominio.ts";
+import { garantirVisita } from "./lib/compromissos.ts";
 import { consultas } from "./lib/consultas.ts";
 import { entidades } from "./lib/entidades.ts";
-import type { FonteDeAvisos } from "./lib/fontes.ts";
+import type { FonteDeAvisos, FonteDeCompromissos } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
+import { reagendarAvisos } from "./lib/reconciliar.ts";
 import { tabelas } from "./lib/tabelas.ts";
 import { trabalho } from "./lib/trabalho.ts";
 
-export type { FonteDeAvisos } from "./lib/fontes.ts";
+export type {
+  CompromissoDaFonte,
+  FonteDeAvisos,
+  FonteDeCompromissos,
+} from "./lib/fontes.ts";
 
 type ConsultaDaReserva = (
   consulta: string,
@@ -34,45 +42,62 @@ type ConsultaDaReserva = (
 /** O executor vê somente as intenções pendentes e os identificadores necessários à reserva. */
 export async function avisosComEmailPendente(banco: Transacao) {
   return (
-    await sql<{ owner_id: string; id: string }>`
-    SELECT owner_id, id FROM notices WHERE email_pending ORDER BY id LIMIT 20
-  `.execute(banco)
+    await sql<{ owner_id: string; horario: Date }>`
+      SELECT owner_id, coalesce(snoozed_until, due_at) AS horario
+      FROM notices WHERE email_pending
+      GROUP BY owner_id, coalesce(snoozed_until, due_at)
+      ORDER BY horario, owner_id LIMIT 20
+    `.execute(banco)
   ).rows;
 }
 
-/** Pela transação que grava no correio, apenas uma transferência leva a mesma intenção. */
+/** Transfere todas as intenções da pessoa para a mesma hora, junto com a gravação do correio. */
 export async function transferirAvisoParaEmail(
   consultar: ConsultaDaReserva,
   titular: string,
-  aviso: string,
+  horario: string,
 ) {
   const { rows } = await consultar(
-    "UPDATE notices SET email_pending = false WHERE owner_id = $1 AND id = $2 AND email_pending RETURNING id",
-    [titular, aviso],
+    "UPDATE notices SET email_pending = false WHERE owner_id = $1 AND coalesce(snoozed_until, due_at) = $2::timestamptz AND email_pending RETURNING id",
+    [titular, horario],
   );
-  return rows.length === 1;
+  return rows.length > 0;
 }
 
 /** Uma conta sem identidade não tem destinatário; a intenção deixa de ocupar a fila. */
-export async function descartarAvisoSemEndereco(banco: Transacao, titular: string, aviso: string) {
+export async function descartarAvisoSemEndereco(
+  banco: Transacao,
+  titular: string,
+  horario: string,
+) {
   await sql`UPDATE notices SET email_pending = false
-    WHERE owner_id = ${titular} AND id = ${aviso} AND email_pending`.execute(banco);
+    WHERE owner_id = ${titular} AND coalesce(snoozed_until, due_at) = ${horario}::timestamptz AND email_pending`.execute(
+    banco,
+  );
 }
 
-/** Lê só o necessário para conferir o tipo e a ocorrência antes da entrega. */
+/** Uma só conta ainda elegível basta para o aviso genérico do horário. */
 export async function conferirAvisoParaEmail(
   consultar: ConsultaDaReserva,
   titular: string,
-  aviso: string,
+  horario: string,
 ) {
+  // Mensagens enfileiradas pela versão anterior guardavam o id da ocorrência.
+  const anterior = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(horario);
+  const selecao = anterior
+    ? "n.id = $2::uuid"
+    : "coalesce(n.snoozed_until, n.due_at) = $2::timestamptz";
   const { rows } = await consultar(
-    "SELECT n.item_id, n.mark FROM notices n JOIN notice_types p ON p.owner_id = n.owner_id AND p.item_type = n.item_type WHERE n.owner_id = $1 AND n.id = $2 AND n.item_type = 'contaapagar' AND n.rang_at IS NOT NULL AND NOT n.canceled AND p.enabled AND p.email_enabled",
-    [titular, aviso],
+    "SELECT n.item_id, n.mark FROM notices n JOIN notice_types p ON p.owner_id = n.owner_id AND p.item_type = n.item_type WHERE n.owner_id = $1 AND " +
+      selecao +
+      " AND n.item_type = 'contaapagar' AND n.rang_at IS NOT NULL AND n.email_requested AND NOT n.canceled AND p.enabled AND p.email_enabled",
+    [titular, horario],
   );
-  const linha = rows[0];
-  return typeof linha?.item_id === "string" && typeof linha.mark === "string"
-    ? { item: linha.item_id, marca: linha.mark }
-    : null;
+  return rows.flatMap((linha) =>
+    typeof linha.item_id === "string" && typeof linha.mark === "string"
+      ? [{ item: linha.item_id, marca: linha.mark }]
+      : [],
+  );
 }
 
 /** O código já foi autenticado pela casca; desligar é idempotente e não desliga a central. */
@@ -94,13 +119,21 @@ const ESCRITA = { soNoAplicativo: true, capacidadeDoAplicativo: ESCREVER } as co
 
 export function criarAvisosNoServidor({
   fontes,
+  compromissos,
   ids,
+  emailDisponivel = false,
+  emailConfirmado = async () => false,
+  registrar,
 }: {
   fontes: readonly FonteDeAvisos[];
+  compromissos?: FonteDeCompromissos;
   ids: GeradorDeIds;
+  emailDisponivel?: boolean;
+  emailConfirmado?: (contexto: Contexto) => Promise<boolean>;
+  registrar?: (registro: Record<string, string | number>) => void;
 }) {
   const porTipo = new Map(fontes.map((fonte) => [fonte.tipo, fonte]));
-  const meios = { fontes: porTipo, ids };
+  const meios = { fontes: porTipo, compromissos, ids, registrar };
   const e = entidades(meios);
 
   const escolher = (operacao: "criar" | "editar"): ComandoComImpedimento => ({
@@ -127,6 +160,16 @@ export function criarAvisosNoServidor({
 
   return definirServidor({
     id: "avisos",
+    desativacao: {
+      desativavel: true,
+      para: {
+        conexoes: [],
+        avisos: ["Todos os avisos, no app e por e-mail"],
+        trabalhos: ["Marcação da hora de cada aviso"],
+      },
+      pausar: SEM_PENDENCIAS,
+      retomar: (contexto) => reagendarAvisos(contexto, meios),
+    },
     inventario,
     rotulosDeCapacidade: { [LER]: "Ver avisos", [ESCREVER]: "Marcar, adiar e desligar avisos" },
     comandos: {
@@ -137,9 +180,11 @@ export function criarAvisosNoServidor({
       criarPreferenciaDeAviso: preferir("criar"),
       editarPreferenciaDeAviso: preferir("editar"),
     },
-    consultas: consultas(porTipo),
+    consultas: consultas(porTipo, { emailDisponivel, emailConfirmado }, compromissos),
     // Cada fonte e a conta, por causa do fuso. Quem muda o registro não conhece os avisos.
-    acompanha: [...porTipo.keys(), "conta"],
+    acompanha: [
+      ...new Set([...porTipo.keys(), ...(compromissos?.acompanha ?? []), "conta", "modulo"]),
+    ],
     trabalho: trabalho(meios),
     excluidos: {
       prazoEmDias: DIAS_DE_HISTORICO,
@@ -149,6 +194,7 @@ export function criarAvisosNoServidor({
           .where("owner_id", "=", contexto.titular)
           .where(sql<Date>`coalesce(snoozed_until, due_at)`, "<", new Date(limite))
           .execute();
+        await garantirVisita(contexto, meios);
       },
     },
     dadosDaConta: {
@@ -171,10 +217,14 @@ export function criarAvisosNoServidor({
             item_id: { rotulo: "Identificador do item" },
             lead: {
               rotulo: "Antecedência",
-              codigos: [...ANTECEDENCIAS],
+              codigos: [...new Set([...ANTECEDENCIAS, ...ANTECEDENCIAS_DE_COMPROMISSO, "padrao"])],
               valores: {
+                padrao: "A preferência geral",
                 na_hora: "Na hora",
+                "5_minutos": "5 minutos antes",
                 "10_minutos": "10 minutos antes",
+                "15_minutos": "15 minutos antes",
+                "30_minutos": "30 minutos antes",
                 "1_hora": "1 hora antes",
                 "1_dia": "1 dia antes",
               },
@@ -189,6 +239,16 @@ export function criarAvisosNoServidor({
             item_type: { rotulo: "Tipo" },
             enabled: { rotulo: "Ligado" },
             email_enabled: { rotulo: "E-mail ligado" },
+            lead: {
+              rotulo: "Antecedência dos compromissos",
+              codigos: [...ANTECEDENCIAS_DE_COMPROMISSO],
+              valores: {
+                "5_minutos": "5 minutos antes",
+                "10_minutos": "10 minutos antes",
+                "15_minutos": "15 minutos antes",
+                "30_minutos": "30 minutos antes",
+              },
+            },
           },
         },
       },
@@ -220,7 +280,7 @@ export function criarAvisosNoServidor({
             .execute(),
           tipos: await banco
             .selectFrom("notice_types")
-            .select(["id", "version", "item_type", "enabled", "email_enabled"])
+            .select(["id", "version", "item_type", "enabled", "email_enabled", "lead"])
             .where("owner_id", "=", titular)
             .orderBy("item_type")
             .execute(),

@@ -7,7 +7,7 @@ import type { BancoLocal } from "../../../packages/testes/banco-local.ts";
 import { conteiner } from "../../banco/conteiner.ts";
 import { conectar } from "../../banco/local.ts";
 import { semear } from "../../banco/sementes.ts";
-import { ACESSOS_DESCARTADOS_NA_RESTAURACAO } from "../catalogo.ts";
+import { ACESSOS_DESCARTADOS_NA_RESTAURACAO, MUDADAS_NA_RESTAURACAO } from "../catalogo.ts";
 import type { Resumo } from "../resumo.ts";
 import { instalarCaptura, type Servidor, servidorEmConteiner } from "../servidor.ts";
 import { criarArmazenamentoSimulado } from "../simulado.ts";
@@ -54,11 +54,16 @@ export async function criarCenario(modelo: BancoLocal) {
   };
 }
 
-/** Sessões, tokens e códigos não voltam: ficam fora da comparação, e há teste só para eles. */
+/**
+ * Sessões, tokens e códigos não voltam, e a época do diário muda: ficam fora da comparação, e há
+ * teste só para eles.
+ */
 export function semAcessos(resumo: Resumo) {
   return Object.fromEntries(
     Object.entries(resumo).filter(
-      ([tabela]) => !ACESSOS_DESCARTADOS_NA_RESTAURACAO.includes(tabela),
+      ([tabela]) =>
+        !ACESSOS_DESCARTADOS_NA_RESTAURACAO.includes(tabela) &&
+        !MUDADAS_NA_RESTAURACAO.includes(tabela),
     ),
   );
 }

@@ -236,7 +236,7 @@ describe("o módulo que muda por tabela", () => {
 describe("quem mexe no interruptor", () => {
   it("conta e cópia dos dados nunca são desligadas, nem pelo banco", async () => {
     const nunca = REGISTRO.filter((modulo) => modulo.nuncaDesliga).map((modulo) => modulo.id);
-    expect(nunca.sort()).toEqual(["conta", "exportacao"]);
+    expect(nunca.sort()).toEqual(["conta", "exportacao", "modulos"]);
     for (const alvo of nunca) {
       await expect(
         operacao.query(

@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import type pg from "pg";
 import type { ArmazenamentoDeArquivos } from "../../packages/conectores/armazenamento.ts";
 import { type Armazem, ObjetoIlegivel } from "./armazem.ts";
+import { identificador } from "./catalogo.ts";
 import type { Exclusao } from "./exclusoes.ts";
 import type { Ponto, VersaoDeArquivo } from "./ponto.ts";
 
@@ -221,6 +222,8 @@ export async function reporArquivos(
   armazem: Armazem,
   armazenamento: ArmazenamentoDaCopia,
   ponto: Ponto,
+  /** Recebe os objetos cuja versão atual voltou com o resumo certo. */
+  conferidos = new Set<string>(),
 ): Promise<ResultadoDosArquivos> {
   const noPonto = new Map(ponto.files.map((v) => [v.key, v]));
   const divergencias = contarDivergencias();
@@ -242,6 +245,7 @@ export async function reporArquivos(
     }
     if (presente && confere(presente, linha)) {
       restaurados += 1;
+      if (linha.current) conferidos.add(`${linha.owner_id}|${linha.object_id}`);
     } else {
       divergencias.marcar(
         linha.owner_id,
@@ -255,4 +259,81 @@ export async function reporArquivos(
     if (!conhecidas.has(chave)) divergencias.marcar(titular, "arquivosSemLinha");
   }
   return { restaurados, ...divergencias.resultado() };
+}
+
+interface SituacaoDasReferencias {
+  /** Apontam para uma versão que voltou com o resumo guardado. */
+  conferidas: number;
+  /** Apontam para uma versão que não voltou íntegra. */
+  semConteudo: number;
+  /** Apontam para um envio que não foi confirmado até o ponto. */
+  semVersaoPronta: number;
+}
+
+export interface ReferenciasDeArquivos extends SituacaoDasReferencias {
+  porTabela: (SituacaoDasReferencias & { tabela: string })[];
+  /** Só as contas em que algo não foi conferido. */
+  porConta: (Omit<SituacaoDasReferencias, "conferidas"> & { owner_id: string })[];
+}
+
+/**
+ * Cada linha que aponta para um arquivo, em qualquer módulo: as tabelas saem das chaves
+ * estrangeiras do catálogo, então módulo novo entra sem mudar aqui. O relatório leva só nome de
+ * tabela, identificador de conta e contagem.
+ */
+export async function conferirReferencias(
+  conexao: pg.Client,
+  conferidos: ReadonlySet<string>,
+): Promise<ReferenciasDeArquivos> {
+  const { rows: ligacoes } = await conexao.query<{ tabela: string; dono: string; objeto: string }>(`
+    SELECT format('%I.%I', n.nspname, c.relname) AS tabela,
+           max(a.attname) FILTER (WHERE b.attname = 'owner_id') AS dono,
+           max(a.attname) FILTER (WHERE b.attname = 'id') AS objeto
+      FROM pg_constraint f
+      JOIN pg_class c ON c.oid = f.conrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     CROSS JOIN LATERAL unnest(f.conkey, f.confkey) AS k(de, para)
+      JOIN pg_attribute a ON a.attrelid = f.conrelid AND a.attnum = k.de
+      JOIN pg_attribute b ON b.attrelid = f.confrelid AND b.attnum = k.para
+     WHERE f.contype = 'f' AND f.confrelid = to_regclass('public.stored_objects')
+       AND c.relname NOT IN ('stored_objects', 'stored_versions', 'stored_keys')
+     GROUP BY f.oid, n.nspname, c.relname
+     ORDER BY 1, 3`);
+  const vazio = () => ({ conferidas: 0, semConteudo: 0, semVersaoPronta: 0 });
+  const total = vazio();
+  const tabelas = new Map<string, SituacaoDasReferencias>();
+  const contas = new Map<string, SituacaoDasReferencias>();
+  for (const { tabela, dono, objeto } of ligacoes) {
+    const [conta, alvo] = [identificador(dono), identificador(objeto)];
+    const { rows } = await conexao.query<{ owner_id: string; objeto: string; pronta: boolean }>(
+      `SELECT r.${conta}::text AS owner_id, r.${alvo}::text AS objeto,
+              o.current_version_id IS NOT NULL AS pronta
+         FROM ${tabela} r
+         JOIN public.stored_objects o ON o.owner_id = r.${conta} AND o.id = r.${alvo}`,
+    );
+    for (const linha of rows) {
+      const situacao = !linha.pronta
+        ? "semVersaoPronta"
+        : conferidos.has(`${linha.owner_id}|${linha.objeto}`)
+          ? "conferidas"
+          : "semConteudo";
+      total[situacao] += 1;
+      const daTabela = tabelas.get(tabela) ?? vazio();
+      daTabela[situacao] += 1;
+      tabelas.set(tabela, daTabela);
+      if (situacao === "conferidas") continue;
+      const daConta = contas.get(linha.owner_id) ?? vazio();
+      daConta[situacao] += 1;
+      contas.set(linha.owner_id, daConta);
+    }
+  }
+  return {
+    ...total,
+    porTabela: [...tabelas].map(([tabela, contagem]) => ({ tabela, ...contagem })),
+    porConta: [...contas].map(([owner_id, { semConteudo, semVersaoPronta }]) => ({
+      owner_id,
+      semConteudo,
+      semVersaoPronta,
+    })),
+  };
 }

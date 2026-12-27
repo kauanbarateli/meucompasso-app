@@ -5,8 +5,9 @@ import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arqui
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { useMinhaConta } from "@app/conta/interface";
+import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ENDERECOS } from "./enderecos.ts";
 
 const MUDANCA = "drive:navegacao";
@@ -128,8 +129,19 @@ export function DriveWeb() {
   const { dados: conta } = useMinhaConta();
   const arquivos = useMemo(() => criarPorta(dados.conta), [dados.conta]);
   const atual = useSyncExternalStore(observar, lugar, () => null);
+  const [transcricao, abrirTranscricao] = useState<string | null>(null);
+  if (transcricao)
+    return (
+      <TelaDeTranscricao
+        key={`${dados.conta}:${transcricao}`}
+        id={transcricao}
+        fuso={conta?.fuso ?? "UTC"}
+        voltar={() => abrirTranscricao(null)}
+      />
+    );
   return (
     <TelaDoDrive
+      abrirTranscricao={abrirTranscricao}
       arquivos={arquivos}
       fuso={conta?.fuso ?? "UTC"}
       navegacao={{ lugar: atual, endereco, irPara }}
@@ -175,6 +187,7 @@ function DriveNoPainel() {
 
 export const blocoDoDrive = {
   id: "drive",
+  modulo: "arquivos",
   titulo: "Drive",
   Bloco: DriveNoPainel,
   lugar: { coluna: "estreita" as const, ordem: 1 },

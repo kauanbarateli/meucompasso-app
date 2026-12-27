@@ -1,22 +1,12 @@
 /** Põe os avisos de um item de acordo com o estado de agora e marca quando a fila deve olhar. */
-import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Id } from "@app/base/identificadores";
-import type { Instante } from "@app/base/tempo";
-import { agendar, type Canal, type Contexto } from "@app/servidor/modulo";
+import type { Canal, Contexto } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { planejar } from "../dominio.ts";
-import type { FonteDeAvisos } from "./fontes.ts";
+import { varrerCompromissos } from "./compromissos.ts";
 import { avisosDoTitular, escolhasDoTitular, preferenciaDe } from "./leitura.ts";
+import { acordarEm, type Meios } from "./meios.ts";
 import { tabelas } from "./tabelas.ts";
-
-export interface Meios {
-  fontes: ReadonlyMap<string, FonteDeAvisos>;
-  ids: GeradorDeIds;
-}
-
-/** A fila olha o aviso naquela hora e relê tudo: o trabalho só leva o identificador. */
-export const acordarEm = (contexto: Contexto, { ids }: Meios, aviso: Id, para: Instante) =>
-  agendar(contexto, { id: ids.novo(), modulo: "avisos", tipo: "aviso", entidade: aviso, para });
 
 /** Devolve os avisos para os quais já marcou a hora. */
 export async function reconciliar(
@@ -26,6 +16,8 @@ export async function reconciliar(
   item: Id,
   canal: Canal,
 ): Promise<ReadonlySet<Id>> {
+  // A escolha de um evento próprio mexe em todas as ocorrências dele: olha o intervalo inteiro.
+  if (tipo === meios.compromissos?.tipo) return varrerCompromissos(contexto, meios, canal);
   const marcados = new Set<Id>();
   const fonte = meios.fontes.get(tipo);
   if (!fonte) return marcados;
@@ -91,4 +83,12 @@ export async function reconciliar(
       await acordarEm(contexto, meios, aviso.id, aviso.adiadoAte ?? aviso.horario);
   }
   return marcados;
+}
+
+/** Área reativada: o que ainda vai tocar tem a hora marcada outra vez na fila. */
+export async function reagendarAvisos(contexto: Contexto, meios: Meios) {
+  for (const aviso of await avisosDoTitular(contexto, { pendentes: true })) {
+    const quando = aviso.adiadoAte ?? aviso.horario;
+    if (quando > contexto.agora) await acordarEm(contexto, meios, aviso.id, quando);
+  }
 }

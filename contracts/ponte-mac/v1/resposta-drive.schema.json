@@ -17,6 +17,32 @@
         "data": {
           "oneOf": [
             {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "width", "height", "thumbnail"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                },
+                "thumbnail": {
+                  "type": "string",
+                  "maxLength": 170691,
+                  "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+                }
+              }
+            },
+            {
               "type": "array",
               "maxItems": 20,
               "items": {

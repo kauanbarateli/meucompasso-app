@@ -12,7 +12,8 @@ import {
   ProvedorDoCliente,
   type RegistroDeJanelas,
 } from "@app/cliente/interface";
-import { ProvedorDeFotoDoPerfil } from "@app/conta/interface";
+import { ProvedorDeRascunhos } from "@app/cliente/rascunhos-interface";
+import { ProvedorDeCapaDoPainel, ProvedorDeFotoDoPerfil } from "@app/conta/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
@@ -20,6 +21,7 @@ import { CadastroRecusado, CriarConta, type DadosDoCadastro } from "./criar-cont
 import { Entrada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
 import { criarFotosDoPerfil } from "./foto-perfil.ts";
+import { criarGerenciadorDeRascunhos } from "./gerenciador-de-rascunhos.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
 import { limparNaEntrada } from "./rascunhos-web.ts";
@@ -159,6 +161,14 @@ function ComConta({
   // Fica a conta com que a tela nasceu, mesmo que outra entre depois.
   const [cliente] = useState(() => criarCliente(conta, agora, enderecoInicial));
   const [fotos] = useState(() => criarFotosDoPerfil(conta, () => cliente.ids.novo()));
+  const [capas] = useState(() =>
+    criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_painel"),
+  );
+  const [rascunhos] = useState(() => criarGerenciadorDeRascunhos(conta));
+  useEffect(() => {
+    rascunhos.iniciar();
+    return () => rascunhos.fechar();
+  }, [rascunhos]);
   useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
   useEffect(() => {
     void limparNaEntrada(conta, false);
@@ -168,9 +178,13 @@ function ComConta({
       {...cliente}
       iniciais={{ tarefasDeHoje, minhaConta, fusoDaConta, situacaoDoCofre: cofre }}
     >
-      <ProvedorDeFotoDoPerfil porta={fotos}>
-        <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
-      </ProvedorDeFotoDoPerfil>
+      <ProvedorDeRascunhos porta={rascunhos}>
+        <ProvedorDeFotoDoPerfil porta={fotos}>
+          <ProvedorDeCapaDoPainel porta={capas}>
+            <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+          </ProvedorDeCapaDoPainel>
+        </ProvedorDeFotoDoPerfil>
+      </ProvedorDeRascunhos>
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
   );

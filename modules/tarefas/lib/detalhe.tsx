@@ -1,5 +1,7 @@
+import { diaCivil } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
   Botao,
   Campo,
@@ -90,6 +92,7 @@ export function Detalhe({
   const [compararCom, setCompararCom] = useState<Tarefa | null>(null);
   const [escolhas, setEscolhas] = useState<Escolhas>({});
   const [erro, setErro] = useState<string | null>(null);
+  const [quedaDeRede, setQuedaDeRede] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [ocupada, setOcupada] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
@@ -110,6 +113,65 @@ export function Detalhe({
     (campo) => envolvidos.has(campo) && atual?.[campo] !== rascunho?.[campo],
   );
   useProtegerRascunho(alterados.length > 0);
+  const protegido = useRascunhoProtegido({
+    tela: "detalhe-tarefa",
+    registro: id,
+    queda: quedaDeRede,
+    atual:
+      original && rascunho && alterados.length
+        ? {
+            tela: "detalhe-tarefa",
+            registro: id,
+            versao: original.version,
+            titulo: rascunho.title ?? "",
+            descricao: rascunho.description ?? "",
+            prazo: rascunho.due_on,
+            hora: rascunho.due_time,
+            base: {
+              titulo: original.title,
+              descricao: original.description ?? "",
+              prazo: original.due_on,
+              hora: original.due_time ?? null,
+            },
+          }
+        : null,
+    aoContinuar: (guardado) => {
+      if (!original) {
+        setErro("Aguarde a leitura da tarefa para retomar.");
+        return false;
+      }
+      if (original.version !== guardado.versao && !guardado.base) {
+        setErro("A tarefa mudou e este rascunho antigo não tem os valores para comparação.");
+        return false;
+      }
+      const atual = original;
+      if (guardado.base && guardado.versao !== null) {
+        try {
+          const prazo = guardado.base.prazo ? diaCivil(guardado.base.prazo) : null;
+          setOriginal({
+            ...original,
+            version: guardado.versao,
+            title: guardado.base.titulo,
+            description: guardado.base.descricao,
+            due_on: prazo,
+            due_time: guardado.base.hora,
+          });
+        } catch {
+          setErro("Não foi possível ler a data original do rascunho.");
+          return false;
+        }
+      }
+      setRascunho({
+        title: guardado.titulo,
+        description: guardado.descricao,
+        due_on: guardado.prazo,
+        due_time: guardado.hora,
+      });
+      if (atual.version !== guardado.versao) setCompararCom(atual);
+      setEscolhas({});
+      return true;
+    },
+  });
 
   // A resposta pode chegar depois de a pessoa começar a escrever.
   const receberLeitura = useEffectEvent((tarefa: Tarefa) => {
@@ -220,7 +282,12 @@ export function Detalhe({
     setEscolhas({});
   }
 
-  function descartarRascunho() {
+  async function descartarRascunho() {
+    if (!(await protegido.finalizar())) {
+      setConfirmarDescarte(false);
+      setErro("Não foi possível apagar o rascunho. Tente de novo antes de fechar.");
+      return;
+    }
     if (original) mostrarTarefa(original);
     setConfirmarDescarte(false);
     setFechamentoPendente(true);
@@ -235,10 +302,12 @@ export function Detalhe({
     setFechamentoPendente(true);
   }
 
-  function confirmarSalvamento(tarefa: Tarefa) {
+  async function confirmarSalvamento(tarefa: Tarefa) {
+    const limpou = await protegido.finalizar();
     mostrarTarefa(tarefa);
     aoAtualizar(tarefa);
-    setFechamentoPendente(true);
+    if (limpou) setFechamentoPendente(true);
+    else setErro("A tarefa foi salva, mas não foi possível apagar o rascunho deste navegador.");
   }
 
   async function executar(acao: () => Promise<void>) {
@@ -254,6 +323,7 @@ export function Detalhe({
         falha instanceof FalhaDeDados &&
         ["sem_internet", "sem_resposta"].includes(falha.codigo)
       ) {
+        setQuedaDeRede(true);
         setErro("Sem resposta. Confira a conexão e tente de novo.");
       } else {
         setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
@@ -330,7 +400,7 @@ export function Detalhe({
             `Confira o prazo e os limites de ${LIMITES.titulo} caracteres no título e ${LIMITES.descricao} na descrição.`,
           );
         if (mudados.length === 0) {
-          confirmarSalvamento(lida);
+          await confirmarSalvamento(lida);
           return;
         }
         operacao = criarOperacao(
@@ -349,7 +419,7 @@ export function Detalhe({
       if (recibo.result !== "applied" || recibo.version === null)
         throw new Error(recibo.message ?? "Não foi possível salvar.");
       if (!lida || recibo.version !== lida.version + 1) {
-        confirmarSalvamento(await ler());
+        await confirmarSalvamento(await ler());
       } else {
         const salva = {
           ...lida,
@@ -359,7 +429,7 @@ export function Detalhe({
           version: recibo.version,
         } as Tarefa;
         if (!salva.due_on) salva.due_time = null;
-        confirmarSalvamento(salva);
+        await confirmarSalvamento(salva);
       }
     });
   }
@@ -394,6 +464,7 @@ export function Detalhe({
           </Botao>
         </DialogoCabecalho>
         <DialogoCorpo>
+          {!confirmarDescarte && protegido.porta && <AvisoDeRascunho estado={protegido} />}
           {confirmarDescarte && (
             <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
               <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>
@@ -408,7 +479,7 @@ export function Detalhe({
                 >
                   Continuar editando
                 </Botao>
-                <Botao onClick={descartarRascunho}>Descartar</Botao>
+                <Botao onClick={() => void descartarRascunho()}>Descartar</Botao>
               </div>
             </section>
           )}

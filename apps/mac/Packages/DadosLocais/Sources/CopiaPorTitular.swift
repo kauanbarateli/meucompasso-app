@@ -53,6 +53,18 @@ public struct GeracaoDaCopia: Sendable {
 
     var existe: Bool { FileManager.default.fileExists(atPath: pasta.path) }
 
+    private var contextoDosPrevistos: Data { Data("previstos\u{0}\(titular)".utf8) }
+
+    func selarPrevistos(_ dados: Data) throws -> Data {
+        guard let selado = try AES.GCM.seal(dados, using: chave, authenticating: contextoDosPrevistos).combined
+        else { throw FalhaDaCopia.geracaoInvalida }
+        return selado
+    }
+
+    func abrirPrevistos(_ selado: Data) throws -> Data {
+        try AES.GCM.open(AES.GCM.SealedBox(combined: selado), using: chave, authenticating: contextoDosPrevistos)
+    }
+
     public func abrirCopia() throws -> BancoLocal {
         try BancoLocal(arquivo: arquivoDaCopia, titular: titular, chave: chave, tabela: .copia, criarPasta: false)
     }
@@ -141,6 +153,25 @@ public struct CopiaPorTitular {
     public var nomeDoFuso: String { "fuso." + titular }
 
     private var arquivoDaRecusa: URL { pasta.appendingPathComponent("recusa-do-servico") }
+    private var arquivoDosPrevistos: URL { pasta.appendingPathComponent("alertas-previstos") }
+
+    /// A relação dos alertas previstos, cifrada com a chave da cópia e presa à conta. Fica na
+    /// pasta dela: sai na saída junto com o resto.
+    public func guardarPrevistos(_ dados: Data) throws {
+        guard !FileManager.default.fileExists(atPath: emExclusao.path), let geracao = try abrir(), geracao.existe
+        else { return }
+        try geracao.selarPrevistos(dados).write(to: arquivoDosPrevistos, options: .atomic)
+    }
+
+    /// Nulo quando não há, ou quando não é desta conta e desta chave.
+    public func previstos() -> Data? {
+        guard let selado = try? Data(contentsOf: arquivoDosPrevistos), let geracao = try? abrir() else { return nil }
+        return try? geracao.abrirPrevistos(selado)
+    }
+
+    public func apagarPrevistos() {
+        try? FileManager.default.removeItem(at: arquivoDosPrevistos)
+    }
 
     public func recusaDoServico() throws -> RecusaDaCopia? {
         guard let dados = try lerApontador(arquivoDaRecusa) else { return nil }
@@ -339,7 +370,8 @@ public struct CopiaPorTitular {
             if arquivos.fileExists(atPath: pasta.path) {
                 let conteudo = try arquivos.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)
                     .filter {
-                        ![arquivoDaRecusa.lastPathComponent, arquivoDoContato.lastPathComponent]
+                        ![arquivoDaRecusa.lastPathComponent, arquivoDoContato.lastPathComponent,
+                          arquivoDosPrevistos.lastPathComponent]
                             .contains($0.lastPathComponent)
                     }
                 if !conteudo.isEmpty { return try retomarCriacao(conteudo) }

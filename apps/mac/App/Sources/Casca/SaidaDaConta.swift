@@ -74,7 +74,11 @@ extension Casca {
         // Encerrando o app, nada volta a abrir.
         if fim == .encerrando { return fim }
         terminandoSaida = false
-        guard fim == .completa || fim == .comOAparelhoNaLista else { return fim }
+        guard fim == .completa || fim == .comOAparelhoNaLista else {
+            // A saída não aconteceu: os alertas tirados no começo dela voltam.
+            acompanharAlertas(consultando: true)
+            return fim
+        }
         conta = nil
         descartarAPagina()
         if fim == .comOAparelhoNaLista { await avisarAparelhoNaLista(webView.window) }
@@ -163,6 +167,9 @@ extension Casca {
             guard let confirmado, !semAcesso else { return false }
             return pendencias(de: titular) != confirmado.pendencias
         }
+        // Antes de qualquer outra coisa: daqui em diante nenhum alerta desta conta toca. A relação
+        // guardada sai com a cópia, adiante.
+        alertas?.cancelarTudo()
         while true {
             if mudou() { return .mudou }
             // Antes de o acesso sair: é com ele que o serviço encerra este aparelho, e só ele.

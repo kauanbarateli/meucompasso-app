@@ -6,6 +6,7 @@ import {
   type PortaDeDadosDoMac,
   recusaDoPedido,
 } from "@app/cliente/mac";
+import { respostaDaCapa } from "@app/conta/contrato";
 import { filtroDeTarefas, respostaTarefasDeHoje, tarefaPedida } from "@app/tarefas/contrato";
 import type { TarefaDoDia } from "@app/tarefas/dominio";
 import {
@@ -80,6 +81,27 @@ async function lerCopia(canal: CanalDaPonte) {
   throw new Error("A cópia não coube nesta leitura.");
 }
 
+export async function lerCapaDaCopia(canal: CanalDaPonte, conta: string) {
+  const dado = await pedir(canal, "capaLer");
+  if (
+    !objeto(dado) ||
+    dado.account !== conta ||
+    typeof dado.image_id !== "string" ||
+    typeof dado.type !== "string" ||
+    !["image/jpeg", "image/png"].includes(dado.type) ||
+    typeof dado.bytes !== "string" ||
+    dado.bytes.length > 682_668 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(dado.bytes)
+  )
+    throw new Error("A miniatura não está disponível.");
+  const resposta = respostaDaCapa.parse({
+    id: conta,
+    version: dado.version,
+    cover: { image_id: dado.image_id, focus_x: dado.focus_x, focus_y: dado.focus_y },
+  });
+  return { resposta, imagem: `data:${dado.type};base64,${dado.bytes}` };
+}
+
 const CONSULTAS_LOCAIS = new Set([
   "tarefasDeHoje",
   "tarefasDoSeuDia",
@@ -95,6 +117,7 @@ export function canalComCopia(
 ): CanalDaPonte {
   const respostasLocais = new WeakMap<object, { codigo: string; mensagem: string }>();
   let emCurso: ReturnType<typeof lerCopia> | undefined;
+  let contaAtual: string | null = null;
   return {
     falhaOriginal: (resposta) => (objeto(resposta) ? respostasLocais.get(resposta) : undefined),
     preservarSemInternet: (pedido) =>
@@ -102,7 +125,36 @@ export function canalComCopia(
       canal.preservarSemInternet?.(pedido) === true,
     async postMessage(pedido, opcoes) {
       const resposta = await canal.postMessage(pedido);
+      if (objeto(pedido) && pedido.type === "conta") {
+        contaAtual =
+          objeto(resposta) && resposta.ok === true && typeof resposta.account === "string"
+            ? resposta.account
+            : null;
+      }
       if (opcoes?.somenteServico) return resposta;
+      if (
+        objeto(pedido) &&
+        pedido.type === "consultar" &&
+        pedido.name === "capaDoPainel" &&
+        objeto(resposta) &&
+        resposta.contract === CONTRATO &&
+        resposta.ok === false &&
+        objeto(resposta.error) &&
+        resposta.error.code === "sem_internet" &&
+        contaAtual &&
+        podeLerCopia()
+      ) {
+        try {
+          const conta = contaAtual;
+          const capa = await lerCapaDaCopia(canal, conta);
+          if (!podeLerCopia() || contaAtual !== conta) return resposta;
+          const local = { contract: CONTRATO, ok: true, data: capa.resposta };
+          respostasLocais.set(local, { codigo: "sem_internet", mensagem: "Sem internet." });
+          return local;
+        } catch {
+          return resposta;
+        }
+      }
       if (
         !objeto(pedido) ||
         pedido.type !== "consultar" ||

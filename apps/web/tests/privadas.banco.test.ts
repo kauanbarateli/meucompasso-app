@@ -7,7 +7,9 @@
 import { fuso } from "@app/base/tempo";
 import { CAMINHOS_DO_TIMBRO } from "@app/reunioes/servidor";
 import { CAMINHOS_DE_ARQUIVOS } from "@app/servidor/arquivos";
+import { criarCancelamentoDeEmail } from "@app/servidor/email";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 import { CAMINHOS_DA_AUTORIZACAO } from "../servidor/oauth.ts";
@@ -38,6 +40,8 @@ const PUBLICAS: Record<string, string> = {
   "/nova-senha": "o link permite abrir o formulário sem sessão",
   "/confirmar-email": "mostra a orientação do link sem dados de conta",
   "/recuperar-conta": "mostra as escolhas sem ler dados da conta anterior",
+  "/cancelar-avisos": "formulário do link de e-mail, sem dados da conta",
+  "/api/cancelar-avisos": "o código autoriza cancelar o canal sem sessão",
   "/api/comecar-outra-conta": "exige a prova de posse e cria outra identidade",
   "/api/confirmar-email": "retorna a mesma recusa para link inválido ou sem sessão",
   "/api/reenviar-confirmacao": "não envia nem expõe dados sem sessão",
@@ -124,6 +128,38 @@ it("a descoberta enxerga as rotas, e a lista de públicas não tem sobra", () =>
 });
 
 describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
+  it("o link de cancelamento não revela dados da pessoa", async () => {
+    cookie = valor;
+    const pessoa = await ambiente.pessoa();
+    const [usuario] = await ambiente.comoAdmin<{ name: string; email: string }>(
+      'SELECT name, email FROM identity."user" WHERE id = $1',
+      [pessoa.titular],
+    );
+    if (!usuario) throw new Error("Pessoa sintética ausente.");
+    const titulo = "Tarefa particular sintética";
+    expect(
+      (
+        await pessoa.comando("criarTarefa", {
+          changes: {
+            title: { next: titulo },
+            description: { next: "" },
+            due_on: { next: null },
+          },
+        })
+      ).corpo.receipt.result,
+    ).toBe("applied");
+    const codigo = criarCancelamentoDeEmail(`1:${"a".repeat(43)}`).emitir(
+      pessoa.titular,
+      "contaapagar",
+    );
+    const { default: Pagina } = await import("../app/cancelar-avisos/page.tsx");
+    const html = renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({ codigo }) }));
+    expect(html).toContain("Cancelar avisos por e-mail");
+    for (const dado of [usuario.name, usuario.email, titulo, pessoa.titular]) {
+      expect(html).not.toContain(dado);
+    }
+  });
+
   // A raiz tem dois rostos: o Painel com sessão, a página pública sem ela.
   it("a raiz mostra a página pública, sem conta nem dado", async () => {
     cookie = valor;

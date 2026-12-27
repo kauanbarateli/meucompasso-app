@@ -180,7 +180,9 @@ test("Lista e Painel viram o dia juntos sem rede", async ({ page, app, casca }) 
     await janela.getByRole("button", { name: "Salvar tarefa" }).click();
     await page.getByRole("button", { name: "Voltar ao painel" }).click();
   }
-  await page.getByRole("checkbox", { name: /Feita hoje/ }).click();
+  // "Seu dia" lista as mesmas tarefas: a marca é a do bloco delas.
+  const bloco = page.locator(".tarefas-de-hoje");
+  await bloco.getByRole("checkbox", { name: /Feita hoje/ }).click();
   await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
   await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type NotaNaLista, respostaCadernos, respostaNota, respostaNotas } from "../contrato.ts";
 import { escreverDocumento, lerDocumento, primeiraLinha } from "../dominio.ts";
 import { excluirNota, restaurarNota, useComando } from "./comandos.ts";
+import { Comparacao } from "./comparacao.tsx";
 import { useEdicoes } from "./edicoes.ts";
 import { Arquivadas, Excluidas } from "./guardadas.tsx";
 import {
@@ -66,6 +67,8 @@ export function TelaNotas({
 
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [aberta, setAberta] = useState<string | null>(null);
+  /** A nota cujas versões estão lado a lado no painel. */
+  const [comparando, setComparando] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void } | null>(null);
   const [janela, setJanela] = useState<Janela | null>(null);
@@ -121,14 +124,16 @@ export function TelaNotas({
     if (edicao && edicao.salvamento.versao() === null && !edicao.salvamento.pendente()) {
       edicoes.descartar(edicao.salvamento.id);
     }
+    setComparando(null);
     setAberta(null);
   }
 
   /** O que ainda não foi salvo vale mais que o que está no serviço. */
-  async function abrir(id: string) {
+  async function abrir(id: string, verNota = false) {
     setFalha(null);
     pedida.current = id;
     if (edicoes.notas.get(id)?.salvamento.pendente()) {
+      setComparando(null);
       setAberta(id);
       return;
     }
@@ -136,6 +141,13 @@ export function TelaNotas({
       const nota = respostaNota.nullable().parse(await porta.consultar("nota", { id }));
       // Outra foi pedida enquanto esta era lida.
       if (pedida.current !== id) return;
+      // Com versões esperando, a nota abre na comparação.
+      if (nota && nota.versoes > 0 && !verNota) {
+        edicoes.descartar(id);
+        setComparando(id);
+        setAberta(id);
+        return;
+      }
       if (nota?.content == null) {
         setFalha(
           nota
@@ -146,6 +158,7 @@ export function TelaNotas({
         return;
       }
       edicoes.abrir({ ...nota, content: nota.content }, nota.changed_at, nota.archived);
+      setComparando(null);
       setAberta(id);
     } catch {
       if (pedida.current === id) setFalha("Não foi possível abrir a nota.");
@@ -166,6 +179,7 @@ export function TelaNotas({
       null,
     );
     setFalha(null);
+    setComparando(null);
     setAberta(id);
   }
 
@@ -239,6 +253,8 @@ export function TelaNotas({
   }
 
   const edicao = aberta && edicoes.notas.get(aberta);
+  const emComparacao = comparando !== null && comparando === aberta;
+  const versoesDaAberta = lidas.find(({ id }) => id === aberta)?.versoes ?? 0;
   const escolher = (novo: Filtro) => () => setFiltro(novo);
   const linhaDeCaderno = (id: Filtro, nome: string, total: number | null, icone: NomeIcone) => (
     <li key={id}>
@@ -260,6 +276,7 @@ export function TelaNotas({
     caderno: string,
     detalhe: string,
     naoSalva: boolean,
+    versoes = 0,
   ) => (
     <li key={id}>
       <button
@@ -276,12 +293,13 @@ export function TelaNotas({
         <span className="notas-cartao-titulo">{titulo}</span>
         <span className="notas-cartao-caderno">{caderno}</span>
         <span className="notas-cartao-data">{naoSalva ? "Não foi salvo" : detalhe}</span>
+        {versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
       </button>
     </li>
   );
 
   return (
-    <div className="notas" data-aberta={edicao ? "" : undefined}>
+    <div className="notas" data-aberta={edicao || emComparacao ? "" : undefined}>
       <header className="notas-topo">
         <div>
           <h1 tabIndex={-1}>Notas</h1>
@@ -349,6 +367,7 @@ export function TelaNotas({
                     nota.notebook_name ?? "Notas rápidas",
                     quando(nota.changed_at, agora(), fuso),
                     false,
+                    nota.versoes,
                   )
                 }
               />
@@ -377,6 +396,7 @@ export function TelaNotas({
                       nota.notebook_name ?? "Notas rápidas",
                       quando(nota.changed_at, agora(), fuso),
                       Boolean(rascunho && emEdicao?.problema()),
+                      nota.versoes,
                     );
                   })}
                 </ul>
@@ -393,7 +413,23 @@ export function TelaNotas({
         </div>
 
         <section className="bloco notas-painel" aria-label="Nota aberta">
-          {edicao ? (
+          {emComparacao ? (
+            <>
+              {estreita && <VoltaDaNota aoFechar={fechar} />}
+              <Comparacao
+                key={aberta}
+                id={aberta}
+                marca={todas.dados}
+                agora={agora}
+                fuso={fuso}
+                aoVerNota={() => void abrir(aberta, true)}
+                aoEscolher={(texto, restam) => {
+                  setAviso({ texto });
+                  if (!restam) void abrir(aberta, true);
+                }}
+              />
+            </>
+          ) : edicao ? (
             <>
               {estreita && <VoltaDaNota aoFechar={fechar} />}
               <NotaAberta
@@ -414,6 +450,13 @@ export function TelaNotas({
                   setAberta(null);
                   void abrir(aberta);
                 }}
+                aoGuardarAParte={() => {
+                  if (!aberta) return;
+                  edicoes.descartar(aberta);
+                  setComparando(aberta);
+                  revalidar(["notas"]);
+                }}
+                aoComparar={versoesDaAberta > 0 ? () => aberta && setComparando(aberta) : undefined}
               />
             </>
           ) : (

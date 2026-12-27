@@ -13,7 +13,9 @@ export interface AlertaDeOperacao {
     | "fila_atrasada"
     | "servico_sem_resposta"
     | "previsao_vencida"
-    | "cota_proxima";
+    | "cota_proxima"
+    | "banco_indisponivel"
+    | "sessao_indisponivel";
   contagem: number;
   horario: Instante;
   recurso?: string;

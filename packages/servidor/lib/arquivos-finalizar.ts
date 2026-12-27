@@ -309,6 +309,7 @@ export async function finalizarArquivo(
         Buffer.concat(partesImagem),
         preparo.finalidade.tipos,
         preparo.finalidade.ladoMaximo,
+        preparo.finalidade.larguraMinima,
       );
       reserva?.();
       reserva = null;

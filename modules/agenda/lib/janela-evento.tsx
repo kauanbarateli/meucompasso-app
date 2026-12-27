@@ -1,6 +1,7 @@
 import type { Fuso } from "@app/base/tempo";
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
   Botao,
   Campo,
@@ -13,6 +14,7 @@ import {
   Icone,
 } from "@app/ui";
 import {
+  type ComponentType,
   type FormEvent,
   type ReactNode,
   type RefObject,
@@ -56,12 +58,43 @@ const AVISO_DO_MOVIMENTO =
   "O horário mudou em outro aparelho. Veja o horário atual e reabra para mover.";
 
 type Detalhe = { evento?: EventoLido; reserva?: ReservaLida };
+/** Encaixe na janela de um evento já gravado. Quem monta o aplicativo diz o que entra. */
+export type NoEvento = ComponentType<{ evento: { id: string } }>;
+
 type Salvar = (texto: string, desfazer: Comando | undefined, focarNovoEvento: boolean) => void;
 
 const tarefasLidas = z.object({
   tarefas: z.array(z.object({ id: z.string(), title: z.string() })),
 });
 const diasDaSemana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+// Só os campos da janela de compromisso entram; nunca formulários de credenciais ou confirmação.
+const regraDoRascunho = z.discriminatedUnion("frequency", [
+  z.strictObject({ frequency: z.literal("daily"), until: z.string().nullable() }),
+  z.strictObject({ frequency: z.literal("monthly"), until: z.string().nullable() }),
+  z.strictObject({
+    frequency: z.literal("weekly"),
+    until: z.string().nullable(),
+    weekdays: z.array(z.int().min(0).max(6)).max(7),
+  }),
+]);
+const formatoDoRascunho = z.strictObject({
+  tipo: z.literal("evento"),
+  tarefa: z.string().max(128),
+  title: z.string().max(200),
+  location: z.string().max(200),
+  description: z.string().max(10_000),
+  category: z.enum(["meetings", "work", "study", "personal"]),
+  date: z.string().max(10),
+  time: z.string().max(5),
+  duracao: z.string().max(8),
+  minutos: z.string().max(8),
+  diaInteiro: z.boolean(),
+  repeticao: z.enum(["", "daily", "weekly", "monthly"]),
+  dias: z.array(z.int().min(0).max(6)).max(7).nullable(),
+  ate: z.string().max(10).nullable(),
+  repeticaoInicial: z.strictObject({ data: z.string().max(10), regra: regraDoRascunho }).nullable(),
+});
 
 function textoDaFalha(erro: unknown, padrao: string) {
   return erro instanceof FalhaDeDados ? erro.message : padrao;
@@ -338,6 +371,7 @@ function FormularioDoCompromisso({
   edicaoIncerta,
   mostrarHorarioAtual,
   avisoDaSemana,
+  noEvento: NoEvento,
 }: {
   id: string;
   janela: JanelaAberta;
@@ -352,6 +386,7 @@ function FormularioDoCompromisso({
   edicaoIncerta: RefObject<boolean>;
   mostrarHorarioAtual: boolean;
   avisoDaSemana: string | null;
+  noEvento: NoEvento | undefined;
 }) {
   const cliente = useCliente();
   const { evento, reserva } = detalhe;
@@ -412,6 +447,52 @@ function FormularioDoCompromisso({
   bloqueio.atual = () => emEnvio.current || rascunhoAlterado();
   useProtegerRascunho(janela.modo !== "nova" && !comparar(original.current, dados));
 
+  const [versaoMudou, setVersaoMudou] = useState(false);
+  const [quedaDeRede, setQuedaDeRede] = useState(false);
+  const registroDoRascunho = janela.modo === "nova" ? null : janela.ocorrencia.event_id;
+  const versaoDoRascunho =
+    janela.modo === "nova" ? null : (evento?.version ?? reserva?.version ?? null);
+  const dadosPermitidos = formatoDoRascunho.safeParse(dados);
+  const protegido = useRascunhoProtegido({
+    tela: janela.modo === "nova" ? "novo-compromisso" : "detalhe-compromisso",
+    registro: registroDoRascunho,
+    ativo: janela.modo !== "mover" && dados.tipo === "evento",
+    queda: quedaDeRede,
+    atual:
+      janela.modo !== "mover" &&
+      dados.tipo === "evento" &&
+      dadosPermitidos.success &&
+      !versaoMudou &&
+      !comparar(original.current, dados)
+        ? {
+            tela: janela.modo === "nova" ? "novo-compromisso" : "detalhe-compromisso",
+            registro: registroDoRascunho,
+            versao: versaoDoRascunho,
+            titulo: dados.title,
+            descricao: JSON.stringify(dadosPermitidos.data),
+            prazo: null,
+            hora: null,
+          }
+        : null,
+    aoContinuar: (guardado) => {
+      try {
+        const lido = formatoDoRascunho.safeParse(JSON.parse(guardado.descricao));
+        if (!lido.success) {
+          setFalha("Não foi possível ler este rascunho.");
+          return false;
+        }
+        const retomado = lido.data as Rascunho;
+        rascunho.current = retomado;
+        setDados(retomado);
+        if (janela.modo !== "nova" && guardado.versao !== versaoDoRascunho) setVersaoMudou(true);
+        return true;
+      } catch {
+        setFalha("Não foi possível ler este rascunho.");
+        return false;
+      }
+    },
+  });
+
   bloqueio.pedirDescarte = () => {
     if (rascunhoAlterado() && !emEnvio.current) mostrarDescarte(true);
   };
@@ -435,7 +516,7 @@ function FormularioDoCompromisso({
   }
 
   async function gravar(acao: Acao, escopo: Escopo) {
-    if (emEnvio.current || reservaConcluida.current) return;
+    if (emEnvio.current || reservaConcluida.current || versaoMudou) return;
     const compromisso = janela.modo === "nova" ? null : janela.ocorrencia;
     let comando: Comando | undefined;
     let pedidoDoEvento = eventoExibido;
@@ -539,6 +620,7 @@ function FormularioDoCompromisso({
         return;
       }
       if (pedidoDaReserva) reservaConcluida.current = true;
+      const limpouRascunho = await protegido.finalizar();
       const focarNovoEvento =
         acao === "excluir" ||
         janela.modo === "mover" ||
@@ -550,16 +632,20 @@ function FormularioDoCompromisso({
       original.current = rascunho.current;
       emEnvio.current = false;
       aoSalvar(
-        acao === "excluir"
-          ? "Compromisso excluído."
-          : dados.tipo === "reserva"
-            ? "Horário reservado."
-            : "Compromisso salvo.",
+        !limpouRascunho
+          ? "Compromisso salvo, mas não foi possível apagar o rascunho deste navegador."
+          : acao === "excluir"
+            ? "Compromisso excluído."
+            : dados.tipo === "reserva"
+              ? "Horário reservado."
+              : "Compromisso salvo.",
         recibo.version && desfazer ? desfazer(recibo.version) : undefined,
         focarNovoEvento,
       );
       fechar();
     } catch (erro) {
+      if (erro instanceof FalhaDeDados && ["sem_internet", "sem_resposta"].includes(erro.codigo))
+        setQuedaDeRede(true);
       const semResposta = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
       const aguardandoReserva = pedidoDaReserva && reservaPendente(cliente.dados, dados.tarefa);
       const aguardandoEvento = pedidoDoEvento && eventoPendente(cliente.dados);
@@ -619,6 +705,34 @@ function FormularioDoCompromisso({
   return (
     <form onSubmit={salvar}>
       <DialogoCorpo>
+        {janela.modo !== "mover" && dados.tipo === "evento" && protegido.porta && (
+          <AvisoDeRascunho estado={protegido} />
+        )}
+        {versaoMudou && (
+          <section aria-label="Comparar compromisso">
+            <p>O compromisso mudou desde o rascunho. Valores atuais:</p>
+            <p>
+              {original.current.title} · {original.current.date} · {original.current.time}
+            </p>
+            <p>{original.current.location}</p>
+            <p>{original.current.description}</p>
+            <p>Os valores do rascunho estão abaixo. Escolha quais manter.</p>
+            <Botao type="button" onClick={() => setVersaoMudou(false)}>
+              Usar meu rascunho
+            </Botao>
+            <Botao
+              type="button"
+              onClick={() => {
+                rascunho.current = original.current;
+                setDados(original.current);
+                setVersaoMudou(false);
+                void protegido.descartar();
+              }}
+            >
+              Manter compromisso atual
+            </Botao>
+          </section>
+        )}
         {mostrarHorarioAtual && <p role="alert">{AVISO_DO_MOVIMENTO}</p>}
         {avisoDaSemana && <p role="status">{avisoDaSemana}</p>}
         {pedidoPendenteDaReserva && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
@@ -626,6 +740,7 @@ function FormularioDoCompromisso({
           className="agenda-campos"
           disabled={
             mostrarHorarioAtual ||
+            versaoMudou ||
             ocupada ||
             semRecibo ||
             Boolean(pedidoPendenteDaReserva) ||
@@ -648,6 +763,9 @@ function FormularioDoCompromisso({
             }
           />
         </fieldset>
+        {NoEvento && janela.modo === "editar" && evento && (
+          <NoEvento evento={{ id: janela.ocorrencia.event_id }} />
+        )}
         {acaoPendente && !descartar && (
           <fieldset className="agenda-escopo" disabled={ocupada || semRecibo}>
             <legend>
@@ -696,12 +814,20 @@ function FormularioDoCompromisso({
               </Botao>
               <Botao
                 variante="principal"
-                onClick={() => {
-                  rascunho.current = original.current;
-                  setDados(original.current);
-                  mostrarDescarte(false);
-                  fechar();
-                }}
+                onClick={() =>
+                  void (async () => {
+                    if (!(await protegido.finalizar())) {
+                      setFalha(
+                        "Não foi possível apagar o rascunho. Tente de novo antes de fechar.",
+                      );
+                      return;
+                    }
+                    rascunho.current = original.current;
+                    setDados(original.current);
+                    mostrarDescarte(false);
+                    fechar();
+                  })()
+                }
               >
                 Descartar
               </Botao>
@@ -763,7 +889,9 @@ export function JanelaDaAgenda({
   aoFechar,
   aoSalvar,
   aoReler,
+  noEvento,
 }: {
+  noEvento?: NoEvento | undefined;
   janela: JanelaAberta;
   fuso: Fuso;
   avisoDaSemana: string | null;
@@ -911,6 +1039,7 @@ export function JanelaDaAgenda({
           edicaoIncerta={edicaoIncerta}
           mostrarHorarioAtual={mostrarHorarioAtual}
           avisoDaSemana={avisoDaSemana}
+          noEvento={noEvento}
         />
       ) : (
         <DialogoCorpo>

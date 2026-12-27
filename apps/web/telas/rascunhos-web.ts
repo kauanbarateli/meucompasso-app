@@ -10,7 +10,8 @@ import {
 function ambiente() {
   if (!globalThis.crypto?.subtle || !navigator.locks) return null;
   const trava: TravaDeRascunhos = {
-    request: (nome, trabalho) => navigator.locks.request(nome, trabalho),
+    request: (nome, trabalho) =>
+      navigator.locks.request(nome, { signal: AbortSignal.timeout(1000) }, trabalho),
   };
   return { armazenamento: localStorage, trava, cifra: crypto };
 }

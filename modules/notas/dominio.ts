@@ -189,3 +189,164 @@ export function documentoDoTexto(corrido: string): string {
       .map((parte) => ({ type: "paragraph", content: [{ text: parte }] })),
   );
 }
+
+/** Um trecho da comparação. `diferente`: não está, assim, do outro lado. */
+export interface Pedaco {
+  texto: string;
+  diferente: boolean;
+}
+
+/** Um bloco, ou um item de lista, como aparece num dos lados da comparação. */
+export interface LinhaComparada {
+  tipo: Bloco["type"];
+  /** `mudou` tem um par do outro lado; `so_aqui` não tem. */
+  marca: "igual" | "mudou" | "so_aqui";
+  pedacos: Pedaco[];
+}
+
+type Passo = "igual" | "so_a" | "so_b";
+
+/** Acima disto os dois textos são tratados como outro texto: a conta não cresce sem limite. */
+const MUDANCAS_MAXIMAS = 1_500;
+
+/** Os passos que levam `a` a `b` (Myers), ou nulo quando passam do limite. */
+function passos(a: readonly string[], b: readonly string[]): Passo[] | null {
+  const maximo = Math.min(a.length + b.length, MUDANCAS_MAXIMAS);
+  const meio = maximo + 1;
+  const v = new Int32Array(2 * maximo + 3);
+  const em = (vetor: Int32Array, k: number) => vetor[meio + k] ?? 0;
+  const desce = (vetor: Int32Array, k: number, d: number) =>
+    k === -d || (k !== d && em(vetor, k - 1) < em(vetor, k + 1));
+  const rastro: Int32Array[] = [];
+  for (let d = 0; d <= maximo; d += 1) {
+    rastro.push(v.slice());
+    for (let k = -d; k <= d; k += 2) {
+      let x = desce(v, k, d) ? em(v, k + 1) : em(v, k - 1) + 1;
+      while (x < a.length && x - k < b.length && a[x] === b[x - k]) x += 1;
+      v[meio + k] = x;
+      if (x >= a.length && x - k >= b.length) return voltar(a.length, b.length);
+    }
+  }
+  return null;
+
+  function voltar(fimA: number, fimB: number) {
+    const volta: Passo[] = [];
+    let x = fimA;
+    let y = fimB;
+    for (let d = rastro.length - 1; d >= 0; d -= 1) {
+      const antes = rastro[d] as Int32Array;
+      const k = x - y;
+      const porBaixo = desce(antes, k, d);
+      const anterior = porBaixo ? k + 1 : k - 1;
+      const xAntes = em(antes, anterior);
+      const yAntes = xAntes - anterior;
+      while (x > xAntes && y > yAntes) {
+        volta.push("igual");
+        x -= 1;
+        y -= 1;
+      }
+      if (d > 0) volta.push(porBaixo ? "so_b" : "so_a");
+      x = xAntes;
+      y = yAntes;
+    }
+    return volta.reverse();
+  }
+}
+
+/** O começo e o fim iguais saem antes: é o caso comum, e a conta fica só no que mudou. */
+function diferencas(a: readonly string[], b: readonly string[]): Passo[] {
+  let comeco = 0;
+  while (comeco < a.length && comeco < b.length && a[comeco] === b[comeco]) comeco += 1;
+  let fim = 0;
+  while (
+    fim < a.length - comeco &&
+    fim < b.length - comeco &&
+    a[a.length - 1 - fim] === b[b.length - 1 - fim]
+  ) {
+    fim += 1;
+  }
+  const meioDeA = a.slice(comeco, a.length - fim);
+  const meioDeB = b.slice(comeco, b.length - fim);
+  const meio = passos(meioDeA, meioDeB) ?? [
+    ...meioDeA.map((): Passo => "so_a"),
+    ...meioDeB.map((): Passo => "so_b"),
+  ];
+  const iguais = (quantos: number) => Array<Passo>(quantos).fill("igual");
+  return [...iguais(comeco), ...meio, ...iguais(fim)];
+}
+
+function emLinhas({ blocks }: Documento) {
+  return blocks.flatMap((bloco) =>
+    linhasDoBloco(bloco).map((corrido) => ({ tipo: bloco.type, texto: corrido })),
+  );
+}
+
+/** Palavras, espaços e cada sinal à parte: trocar uma vírgula marca só a vírgula. */
+const palavras = (corrido: string) => corrido.match(/\s+|[\p{L}\p{M}\p{N}_]+|./gu) ?? [];
+
+/** Os pedaços de um lado, juntando os vizinhos com a mesma marca. */
+function pedacos(partes: string[], caminho: Passo[], lado: "so_a" | "so_b"): Pedaco[] {
+  const saida: Pedaco[] = [];
+  let indice = 0;
+  for (const passo of caminho) {
+    if (passo !== "igual" && passo !== lado) continue;
+    const diferente = passo === lado;
+    const ultimo = saida.at(-1);
+    const parte = partes[indice] ?? "";
+    indice += 1;
+    if (ultimo?.diferente === diferente) ultimo.texto += parte;
+    else saida.push({ texto: parte, diferente });
+  }
+  return saida;
+}
+
+/** Dois textos corridos, palavra por palavra. */
+export function compararTextos(a: string, b: string): [Pedaco[], Pedaco[]] {
+  const [deA, deB] = [palavras(a), palavras(b)];
+  const caminho = diferencas(deA, deB);
+  return [pedacos(deA, caminho, "so_a"), pedacos(deB, caminho, "so_b")];
+}
+
+/**
+ * As duas versões lado a lado: primeiro os blocos, depois as palavras de cada par que mudou. Os
+ * blocos tirados e postos no mesmo lugar formam par, na ordem.
+ */
+export function compararDocumentos(a: Documento, b: Documento) {
+  const [deA, deB] = [emLinhas(a), emLinhas(b)];
+  const chave = ({ tipo, texto: corrido }: (typeof deA)[number]) => `${tipo}\n${corrido}`;
+  const ladoA: LinhaComparada[] = [];
+  const ladoB: LinhaComparada[] = [];
+  let soA: typeof deA = [];
+  let soB: typeof deB = [];
+  const inteira = (linha: (typeof deA)[number], marca: "igual" | "so_aqui") => ({
+    tipo: linha.tipo,
+    marca,
+    pedacos: [{ texto: linha.texto, diferente: marca !== "igual" }],
+  });
+  function fechar() {
+    for (let i = 0; i < Math.max(soA.length, soB.length); i += 1) {
+      const [um, outro] = [soA[i], soB[i]];
+      if (um && outro) {
+        const [pedacosA, pedacosB] = compararTextos(um.texto, outro.texto);
+        ladoA.push({ tipo: um.tipo, marca: "mudou", pedacos: pedacosA });
+        ladoB.push({ tipo: outro.tipo, marca: "mudou", pedacos: pedacosB });
+      } else if (um) ladoA.push(inteira(um, "so_aqui"));
+      else if (outro) ladoB.push(inteira(outro, "so_aqui"));
+    }
+    soA = [];
+    soB = [];
+  }
+  let i = 0;
+  let j = 0;
+  for (const passo of diferencas(deA.map(chave), deB.map(chave))) {
+    if (passo === "so_a") soA.push(deA[i++] as (typeof deA)[number]);
+    else if (passo === "so_b") soB.push(deB[j++] as (typeof deB)[number]);
+    else {
+      fechar();
+      ladoA.push(inteira(deA[i++] as (typeof deA)[number], "igual"));
+      ladoB.push(inteira(deB[j++] as (typeof deB)[number], "igual"));
+    }
+  }
+  fechar();
+  return [ladoA, ladoB] as const;
+}

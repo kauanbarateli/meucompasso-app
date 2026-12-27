@@ -143,7 +143,8 @@ export function Central({
       await visto(alvo);
       void revalidar();
     }
-    destino.current = { tipo: alvo.tipo, item: alvo.item };
+    // O compromisso abre a Agenda no dia dele; os outros, o próprio item.
+    destino.current = { tipo: alvo.tipo, item: alvo.dia ?? alvo.item };
     fechar();
   }
 

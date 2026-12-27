@@ -2,6 +2,7 @@
 import type { FonteDeAvisos } from "@app/avisos/servidor";
 import { diaCivil } from "@app/base/tempo";
 import { contasParaAvisos } from "@app/financas/servidor";
+import { desativadoPelaPessoa } from "@app/servidor/interruptores";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
 
 const { entidade } = tarefasNoServidor.comandos.editarTarefa;
@@ -45,7 +46,8 @@ const contas: FonteDeAvisos = {
       conta && {
         prazo: conta.vencimento,
         hora: conta.horaDoAviso,
-        ativo: conta.ativa,
+        // Finanças desativadas pela pessoa não avisam, como a conta paga ou pausada.
+        ativo: conta.ativa && !(await desativadoPelaPessoa(contexto, "financas")),
         mudadoEm: conta.mudadaEm,
       }
     );

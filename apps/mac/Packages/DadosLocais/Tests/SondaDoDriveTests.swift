@@ -1,5 +1,7 @@
 // Origem: sondas da revisão REV-DRIVE-MAC, adaptadas como regressões deste ticket.
 import CryptoKit
+import CoreGraphics
+import ImageIO
 import Foundation
 import XCTest
 
@@ -21,13 +23,17 @@ final class SondaDoDriveTests: XCTestCase {
     }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: pasta) }
 
-    private func drive() throws -> DriveNoMac {
+    private func drive() async throws -> DriveNoMac {
         let sessao = URLSessionConfiguration.ephemeral
         sessao.protocolClasses = [Roteiro.self]
         let cliente = try XCTUnwrap(ClienteDaAPI(
             configuracao: ConfiguracaoDoServico(endereco: URL(string: "http://127.0.0.1:3201")!,
                 email: "ensaio@exemplo.invalid", senha: "sintetica"),
             versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        guard case .conta = await cliente.conta(tela: 1).resultado else {
+            XCTFail("a conta sintética precisa entrar antes da sonda")
+            throw CancellationError()
+        }
         return try XCTUnwrap(DriveNoMac(cliente: cliente, origem: "https://objetos.exemplo.invalid",
             bucket: "privado", raiz: raiz))
     }
@@ -64,7 +70,7 @@ final class SondaDoDriveTests: XCTestCase {
 
     /// Quatro envios de 50 MB falham por falta de rede. A página recarrega ou a conta troca.
     func testTrocaDeContaComEnviosQueFalharam() async throws {
-        let drive = try drive()
+        let drive = try await drive()
         Roteiro.padrao = { _ in .semRede }
         var ids: [UUID] = []
         for i in 0..<4 { ids.append(try await iniciar(drive, escolher(drive, "a\(i).pdf", bytes: 50_000_000))) }
@@ -84,7 +90,7 @@ final class SondaDoDriveTests: XCTestCase {
 
     /// Contraprova: cancelar um a um devolve as vagas.
     func testCancelarUmAUmDevolve() async throws {
-        let drive = try drive()
+        let drive = try await drive()
         Roteiro.padrao = { _ in .semRede }
         var ids: [UUID] = []
         for i in 0..<4 { ids.append(try await iniciar(drive, escolher(drive, "a\(i).pdf", bytes: 50_000_000))) }
@@ -97,7 +103,7 @@ final class SondaDoDriveTests: XCTestCase {
 
     /// O registro ficou sem resposta e, na volta, a reserva já tinha vencido.
     func testReservaVencidaDepoisDeRegistroSemResposta() async throws {
-        let drive = try drive()
+        let drive = try await drive()
         var pedidos = 0
         Roteiro.padrao = { p in
             if p.caminho.hasSuffix("/pedir") {
@@ -129,7 +135,7 @@ final class SondaDoDriveTests: XCTestCase {
 
     /// O primeiro cancelamento cai sem rede; o item muda de versão (renomeado); cancela de novo.
     func testCancelarDeNovoDepoisDeOItemMudar() async throws {
-        let drive = try drive()
+        let drive = try await drive()
         var versao = 1
         var rede = false
         Roteiro.padrao = { p in
@@ -150,12 +156,54 @@ final class SondaDoDriveTests: XCTestCase {
         let um = await drive.responder(.cancelar(id), tela: 1, janela: nil)
         print("SONDA cancelar sem rede:", um.resultado)
         (versao, rede) = (2, true)
-        for n in 2...4 {
-            let r = await drive.responder(.cancelar(id), tela: 1, janela: nil)
-            print("SONDA cancelar \(n):", r.resultado, "ainda na lista:", drive.transferencias[id] != nil)
+        let conflito = await drive.responder(.cancelar(id), tela: 1, janela: nil)
+        guard case .falha(let codigo, _) = conflito.resultado else {
+            XCTFail("O cancelamento com a versão antiga precisa receber uma recusa definitiva.")
+            return
+        }
+        XCTAssertEqual(codigo, "versao_antiga")
+        let retomado = await drive.responder(.cancelar(id), tela: 1, janela: nil)
+        guard case .dados = retomado.resultado else {
+            XCTFail("A nova tentativa deveria consultar a versão atual e cancelar.")
+            return
         }
         XCTAssertNil(drive.transferencias[id], "o envio não pode mais ser cancelado")
         drive.encerrar()
+    }
+
+    func testRecortesDasDuasFinalidadesUsamTransporteNativoSemRegistrarItemDoDrive() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        Roteiro.padrao = { p in
+            if p.caminho.hasSuffix("/pedir") {
+                return .json(200, #"{"data":{"id":"\#(self.n1)","version_id":"\#(self.v)"}}"#)
+            }
+            if p.caminho.hasSuffix("/finalizar") { return .json(200, #"{"data":{}}"#) }
+            return .semRede
+        }
+        let contexto = try XCTUnwrap(CGContext(data: nil, width: 1600, height: 800,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let pixels = try XCTUnwrap(contexto.makeImage())
+        let dados = NSMutableData()
+        let destino = try XCTUnwrap(CGImageDestinationCreateWithData(dados as CFMutableData, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destino, pixels, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destino))
+        let imagem = try ImagemParaRecorte(dados: dados as Data)
+        for (finalidade, largura) in [("foto_perfil", 0.5), ("capa_painel", 1.0)] {
+            let selecao = UUID()
+            drive.imagemEscolhida = (selecao, imagem)
+            let resposta = await drive.responder(.recortarImagem(selecao: selecao, x: 0, y: 0,
+                largura: largura, altura: 1, finalidade: finalidade), tela: 1, janela: nil)
+            guard case .dados(let dados) = resposta.resultado,
+                let id = try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed) as? String,
+                let transferencia = UUID(uuidString: id) else { return XCTFail("recorte não iniciou") }
+            let terminou = await esperar(10) { drive.transferencias[transferencia]?.etapa == .concluida }
+            XCTAssertTrue(terminou, drive.transferencias[transferencia]?.falha?.codigo ?? "sem conclusão")
+            XCTAssertEqual(Roteiro.vistos.last { $0.caminho.hasSuffix("/pedir") }?.campo("purpose"), finalidade)
+            XCTAssertNil(drive.imagemEscolhida)
+        }
+        XCTAssertFalse(Roteiro.vistos.contains { $0.caminho.hasSuffix("/comandos") })
     }
 
     /// O serviço regrava a imagem ao receber e aceita guardar até 50 MB. O app só lê até 10 MB.
@@ -216,7 +264,11 @@ private final class Roteiro: URLProtocol {
     static func recusado(_ c: String, _ id: String) -> String { montar("rejected", c, id) }
     private static func montar(_ resultado: String, _ codigo: String?, _ id: String) -> String {
         let c = codigo.map { "\"\($0)\"" } ?? "null"
-        return #"{"receipt":{"contract":"sync/v1","operation_id":"44444444-4444-4444-8444-444444444444","result":"\#(resultado)","code":\#(c),"message":\#(codigo == nil ? "null" : "\"x\""),"entity_type":"itemDoDrive","entity_id":"\#(id)","version":1,"last_change":1,"conflicts":[],"recorded_at":"2026-12-26T10:00:00.000Z"}}"#
+        let aplicado = resultado == "applied"
+        let versao = aplicado ? "1" : "null"
+        let numero = aplicado ? "1" : "null"
+        let ultima = aplicado ? #"{"channel":"mac","at":"2026-12-26T10:00:00.000Z"}"# : "null"
+        return #"{"receipt":{"contract":"sync/v1","operation_id":"44444444-4444-4444-8444-444444444444","result":"\#(resultado)","code":\#(c),"message":\#(codigo == nil ? "null" : "\"x\""),"entity_type":"itemDoDrive","entity_id":"\#(id)","version":\#(versao),"change_number":\#(numero),"last_change":\#(ultima),"conflicts":[],"recorded_at":"2026-12-26T10:00:00.000Z"}}"#
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -229,7 +281,11 @@ private final class Roteiro: URLProtocol {
             while case let n = fluxo.read(&b, maxLength: b.count), n > 0 { dados.append(contentsOf: b[..<n]) }
         }
         let p = Pedido(caminho: request.url?.path ?? "", objeto: (try? JSONSerialization.jsonObject(with: dados)) as? [String: Any] ?? [:])
-        let saida: Saida = Self.trava.withLock { Self.vistos.append(p); return Self.padrao(p) }
+        let saida: Saida = Self.trava.withLock {
+            Self.vistos.append(p)
+            if p.caminho == "/api/entrar" { return .json(200, #"{"data":{"conta":"conta-a"}}"#) }
+            return Self.padrao(p)
+        }
         switch saida {
         case .semRede: client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         case .json(let status, let texto): responder(status, Data(texto.utf8))

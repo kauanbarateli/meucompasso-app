@@ -2,11 +2,16 @@
 import { z } from "zod";
 import {
   CATEGORIAS,
+  CATEGORIAS_DE_GASTO,
   MOVIMENTOS,
+  PARCELAS_NO_MAXIMO,
   PERIODOS,
+  SITUACOES_DA_FATURA,
   TAMANHO_DO_NOME,
   TAMANHO_DO_NOME_DA_META,
+  TAMANHO_DO_NOME_DO_CARTAO,
   TIPOS_DE_CONTA,
+  TIPOS_DE_ITEM,
   VALOR_MAXIMO,
   VALOR_MINIMO,
 } from "./dominio.ts";
@@ -30,6 +35,8 @@ export const contaNova = dadosDaContaAPagar.extend({ direction: sentido.optional
 export const contaEditada = dadosDaContaAPagar.partial();
 const categoria = z.enum(CATEGORIAS).nullable();
 const contaBancaria = z.uuid().nullable();
+/** Na soma dos gastos entram também os juros da fatura. */
+const categoriaDeGasto = z.enum(CATEGORIAS_DE_GASTO).nullable();
 /**
  * A conta bancária e a categoria da baixa são opcionais. O valor é o que a pessoa viu: se mudou,
  * a baixa é conflito. Só falta com os valores ocultos.
@@ -250,7 +257,9 @@ export const respostaDosGastos = z.object({
           anterior: z.object({ dia: z.string(), gasto: soma, acumulado: soma }).nullable(),
         }),
       ),
-      categorias: z.array(z.object({ categoria, valor: soma, porcentagem: z.number().int() })),
+      categorias: z.array(
+        z.object({ categoria: categoriaDeGasto, valor: soma, porcentagem: z.number().int() }),
+      ),
     })
     .nullable(),
 });
@@ -261,7 +270,9 @@ export const respostaDoDiaDeGastos = z.object({
   ...privacidade,
   dia: z.string(),
   /** Vazia também quando os valores estão ocultos. */
-  lancamentos: z.array(z.object({ id: z.string(), descricao: z.string(), categoria, valor: soma })),
+  lancamentos: z.array(
+    z.object({ id: z.string(), descricao: z.string(), categoria: categoriaDeGasto, valor: soma }),
+  ),
 });
 export type DiaDeGastosLido = z.infer<typeof respostaDoDiaDeGastos>;
 
@@ -302,7 +313,7 @@ export const respostaDoOrcamento = z.object({
       porcentagem: z.number().int().nullable(),
       linhas: z.array(
         z.object({
-          categoria,
+          categoria: categoriaDeGasto,
           gasto: soma,
           limite: soma.nullable(),
           porcentagem: z.number().int().nullable(),
@@ -335,3 +346,122 @@ export const respostaDasMetas = z.object({
 });
 export type MetasLidas = z.infer<typeof respostaDasMetas>;
 export type MetaLida = MetasLidas["metas"][number];
+
+// Cartão, parcelas e fatura (MC19-03).
+
+const diaDoCartao = z.number().int().min(1).max(31);
+export const cartaoNovo = z.object({
+  name: z.string().trim().min(1).max(TAMANHO_DO_NOME_DO_CARTAO),
+  closing_day: diaDoCartao,
+  due_day: diaDoCartao,
+});
+export const cartaoEditado = cartaoNovo.partial();
+export const compraNova = z.object({
+  card_id: z.uuid(),
+  description: nome,
+  category: z.enum(CATEGORIAS),
+  amount_cents: centavos,
+  installments: z.number().int().min(1).max(PARCELAS_NO_MAXIMO),
+  bought_on: dia,
+});
+/** Estorno e juros vão com o valor positivo. O ajuste pode ser para mais ou para menos. */
+export const itemNovo = z.object({
+  card_id: z.uuid(),
+  kind: z.enum(["estorno", "juros", "ajuste"]),
+  description: nome,
+  category: z.enum(CATEGORIAS_DE_GASTO),
+  amount_cents: z.number().int().min(-VALOR_MAXIMO).max(VALOR_MAXIMO),
+  invoice_month: mes,
+});
+/**
+ * `ledger_id` liga a um lançamento que já existe. `open_cents` é o total em aberto que a pessoa
+ * via; só falta com os valores ocultos.
+ */
+export const pagamentoDaFatura = z.object({
+  card_id: z.uuid(),
+  amount_cents: centavos,
+  paid_on: dia,
+  account_id: contaBancaria,
+  ledger_id: z.uuid().nullable(),
+  open_cents: z.number().int().positive().optional(),
+});
+export const pagamentoDaFaturaDesfeito = z.object({ undone: z.literal(true) });
+export const cartaoPedido = z.object({ id: z.uuid() });
+
+const valorPorCategoria = z.object({ categoria: z.enum(CATEGORIAS_DE_GASTO), valor: soma });
+const identidadeDoCartao = z.object({
+  id: z.string(),
+  version: z.number().int(),
+  nome: z.string(),
+  fechamento: z.number().int(),
+  vencimento: z.number().int(),
+});
+export const respostaDosCartoes = z.object({
+  ...privacidade,
+  hoje: z.string(),
+  temContasBancarias: z.boolean(),
+  cartoes: z.array(
+    identidadeDoCartao.extend({
+      /** A próxima a vencer com algo em aberto; `vencidas` é o que ficou de antes dela. */
+      proxima: z
+        .object({ mes: z.string(), vence: z.string(), aberto: quantia, vencidas: quantia })
+        .nullable(),
+      /** Crédito para a próxima fatura. */
+      credito: quantia,
+    }),
+  ),
+  /** Só o que falta pagar da próxima de cada cartão, com as vencidas. */
+  faltaPagar: quantia,
+  /** Nulo: oculto, ou sem conta bancária. */
+  saldoApos: quantia,
+});
+export type CartoesLidos = z.infer<typeof respostaDosCartoes>;
+export type CartaoLido = CartoesLidos["cartoes"][number];
+
+export const respostaDasFaturas = z
+  .object({
+    ...privacidade,
+    hoje: z.string(),
+    cartao: identidadeDoCartao,
+    totalAberto: quantia,
+    faturas: z.array(
+      z.object({
+        mes: z.string(),
+        fecha: z.string(),
+        vence: z.string(),
+        situacao: z.enum(SITUACOES_DA_FATURA),
+        total: quantia,
+        pago: quantia,
+        aberto: quantia,
+        credito: quantia,
+        /** Por categoria, para a prévia do pagamento. Vazio com os valores ocultos. */
+        abertos: z.array(valorPorCategoria),
+        itens: z.array(
+          z.object({
+            id: z.string(),
+            version: z.number().int(),
+            tipo: z.enum(TIPOS_DE_ITEM),
+            descricao: z.string(),
+            categoria: z.enum(CATEGORIAS_DE_GASTO),
+            valor: quantia,
+            /** Na parcela, o dia da compra; nos outros, o do lançamento. */
+            dia: z.string(),
+            parcela: z.number().int().nullable(),
+            parcelas: z.number().int().nullable(),
+            compra: z.object({ id: z.string(), version: z.number().int() }).nullable(),
+          }),
+        ),
+        pagamentos: z.array(
+          z.object({ id: z.string(), version: z.number().int(), dia: z.string(), valor: quantia }),
+        ),
+      }),
+    ),
+    contasBancarias: z.array(z.object({ id: z.string(), nome: z.string() })),
+    /** Saídas já registradas que ainda não são pagamento de nada. */
+    lancamentos: z.array(
+      z.object({ id: z.string(), descricao: z.string(), dia: z.string(), valor: quantia }),
+    ),
+  })
+  .nullable();
+export type FaturasLidas = NonNullable<z.infer<typeof respostaDasFaturas>>;
+export type FaturaLida = FaturasLidas["faturas"][number];

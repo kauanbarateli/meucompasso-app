@@ -6,7 +6,8 @@ podem se sobrepor e uma lacuna pode ter duração zero.
 
 - `dominio.ts` confere identidades e ordem na linha do tempo.
 - `contrato.ts` confere a forma dos pedidos e expõe códigos estáveis.
-- `servidor.ts` oferece as rotas de autorização, consulta e recebimento, e
+- `interface.tsx` mostra a transcrição no Drive, com trechos paginados e busca em memória.
+- `servidor.ts` oferece as rotas de autorização, consulta, leitura e recebimento, e
   declara exportação paginada das publicações, exclusão e inventário. A credencial usa
   `transcricoes.publicar` e só alcança publicações da própria conta e cliente.
 
@@ -19,7 +20,7 @@ a consulta disponível. A fila conserva o trabalho até que o indexador entre.
 
 Rode `pnpm vitest run modules/reunioes/tests/contrato.test.ts` para conferir o
 contrato e `pnpm vitest run apps/web/tests/timbro.banco.test.ts` para a API com
-Postgres local. Os arquivos `apps/web/tests/inventario.banco.test.ts` e
+Postgres local. `apps/web/tests/leitura-transcricao.banco.test.ts` cobre a leitura e o isolamento. Os arquivos `apps/web/tests/inventario.banco.test.ts` e
 `apps/web/tests/isolamento.banco.test.ts` cobrem inventário e isolamento.
 
 ## Simular falhas de entrega

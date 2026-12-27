@@ -73,3 +73,5 @@ A cópia inclui a ordem escolhida no Quadro, sem expor as chaves internas de ord
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.
+
+As janelas de criação e edição usam a peça comum de rascunho protegido da casca web. A edição preserva os valores vistos para comparação quando a tarefa muda; uma gravação sem confirmação não é anunciada como protegida. Senhas e confirmações ficam fora.

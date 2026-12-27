@@ -1,7 +1,7 @@
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Relogio } from "@app/base/relogio";
 import type { Banco } from "@app/servidor/banco";
-import type { LeitorDeConta } from "@app/servidor/modulo";
+import type { Contexto, LeitorDeConta } from "@app/servidor/modulo";
 import type { Segredos } from "@app/servidor/segredos";
 import type { Provedor, Registrar } from "./provedor.ts";
 
@@ -19,11 +19,19 @@ export interface FontesDasConexoes {
   registrar: Registrar;
   /** O interruptor de operação, antes de qualquer chamada ao serviço. */
   exigirConector?: (servico: string) => Promise<void>;
+  /** Chamada na transação que publica uma leitura de eventos com mudança. */
+  aoMudarEventos?: (contexto: Contexto) => Promise<void>;
 }
 
 export type CadastroDoModulo = Pick<
   FontesDasConexoes,
-  "provedores" | "segredos" | "ids" | "registrar" | "prazoDaChamadaMs" | "exigirConector"
+  | "provedores"
+  | "segredos"
+  | "ids"
+  | "registrar"
+  | "prazoDaChamadaMs"
+  | "exigirConector"
+  | "aoMudarEventos"
 >;
 
 export interface FontesDoModulo extends Omit<CadastroDoModulo, "provedores" | "prazoDaChamadaMs"> {

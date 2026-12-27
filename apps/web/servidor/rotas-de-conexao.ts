@@ -2,6 +2,7 @@ import { type Id, identificador } from "@app/base/identificadores";
 import { pedidoDeAutorizacao } from "@app/conexoes/contrato";
 import type { Conexoes, Fim } from "@app/conexoes/servidor";
 import { contaComAceite, type FontesDaApi, Recusa } from "@app/servidor/api";
+import { exigirModuloLigado } from "@app/servidor/interruptores";
 import { marcaDaSessao } from "@app/servidor/marca-da-sessao";
 import { SegredoIlegivel } from "@app/servidor/segredos";
 
@@ -110,6 +111,13 @@ export function criarRotasDeConexao({
     );
   }
 
+  /** Conexões desativadas pela pessoa não abrem autorização nem recebem o retorno. */
+  function exigirConexoes(titular: Id) {
+    return banco.lerComoPessoa(titular, (tx) =>
+      exigirModuloLigado(interruptores, { id: "conexoes" }, { banco: tx, titular }),
+    );
+  }
+
   function irParaEntradaOuAceite(caminho: "/entrar" | "/aceite", headers: Headers) {
     headers.set("location", new URL(caminho, origem).href);
     return new Response(null, { status: 303, headers });
@@ -136,6 +144,7 @@ export function criarRotasDeConexao({
         const dados = pedidoDeAutorizacao.safeParse(await corpo(pedido));
         if (!dados.success) return recusar("invalido", headers);
         await interruptores?.exigirConector(servico);
+        await exigirConexoes(sessao.titular);
         const aberto = await conexoes.iniciar({
           ...sessao,
           servico,
@@ -149,7 +158,10 @@ export function criarRotasDeConexao({
           (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
         )
           return recusar(erro.codigo, headers);
-        if (erro instanceof Recusa && erro.codigo === "modulo_desligado")
+        if (
+          erro instanceof Recusa &&
+          (erro.codigo === "modulo_desligado" || erro.codigo === "modulo_desativado")
+        )
           return Response.json(
             { error: { code: erro.codigo, message: erro.message } },
             { status: erro.status, headers },
@@ -167,6 +179,7 @@ export function criarRotasDeConexao({
         await conferirAceite(sessao.titular);
         if (await interruptores?.desligado("connector", servico))
           return voltar({ resultado: "indisponivel", conexao: null }, headers);
+        await exigirConexoes(sessao.titular);
         const parametros = new URL(pedido.url).searchParams;
         const fim = await conexoes.concluir({
           ...sessao,

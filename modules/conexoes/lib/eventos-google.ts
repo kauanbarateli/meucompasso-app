@@ -62,6 +62,105 @@ export async function planejarEventos(
     });
 }
 
+export function cancelarEventos({ banco, titular, agora }: Contexto, calendario: Id) {
+  return banco
+    .updateTable("jobs")
+    .set((e) => ({
+      status: "canceled",
+      finished_at: agora,
+      lease_until: null,
+      version: e("version", "+", 1),
+    }))
+    .where("owner_id", "=", titular)
+    .where("kind", "=", "conexoes")
+    .where("entity_type", "=", SINCRONIZAR_EVENTOS)
+    .where("connection_id", "=", calendario)
+    .where("status", "in", ["pending", "running"])
+    .execute();
+}
+
+const esquecerCarga = ({ banco, titular }: Contexto, calendario: Id) =>
+  sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${calendario}::uuid`.execute(
+    banco,
+  );
+
+/**
+ * A fila desistiu do pedido, por erro que não é resposta do Google. O calendário não para de vez:
+ * conta a falha, mostra o atraso e volta depois da espera dele.
+ */
+export async function desistirDosEventos(fontes: FontesDoModulo, contexto: Contexto, id: Id) {
+  const { banco, titular, agora } = contexto;
+  const linha = await banco
+    .updateTable("google_calendars")
+    .set({ sync_failures: sql<number>`least(sync_failures + 1, ${ESPERAS.length})` })
+    .where("owner_id", "=", titular)
+    .where("id", "=", id)
+    .where("visible", "=", true)
+    .returning("sync_failures")
+    .executeTakeFirst();
+  if (!linha) return;
+  // A carga pela metade pode ser a causa: a próxima tentativa começa limpa.
+  await esquecerCarga(contexto, id);
+  const espera = ESPERAS[Number(linha.sync_failures) - 1] ?? 360;
+  await planejarEventos(fontes, contexto, id, em(agora, espera * MINUTO_MS));
+}
+
+/** Reconectar recomeça só os calendários daquela conta, sem a espera da falha anterior. */
+export async function recomecarEventos(fontes: FontesDoModulo, contexto: Contexto, conexao: Id) {
+  const { banco, titular } = contexto;
+  const escolhidos = await banco
+    .selectFrom("google_calendars")
+    .select("id")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao)
+    .where("visible", "=", true)
+    .execute();
+  for (const escolhido of escolhidos) {
+    const id = escolhido.id as Id;
+    await cancelarEventos(contexto, id);
+    await esquecerCarga(contexto, id);
+    await banco
+      .updateTable("google_calendars")
+      .set({ sync_failures: 0 })
+      .where("owner_id", "=", titular)
+      .where("id", "=", id)
+      .execute();
+    await planejarEventos(fontes, contexto, id);
+  }
+}
+
+/**
+ * Os calendários visíveis em atraso: o Google falhou, ou a fila está repetindo o pedido depois de
+ * um erro. O atraso conta da última leitura completa; sem nenhuma, da escolha.
+ */
+export async function calendariosAtrasados({ banco, titular }: Contexto) {
+  const repetindo = banco
+    .selectFrom("jobs")
+    .select("connection_id")
+    .where("owner_id", "=", titular)
+    .where("kind", "=", "conexoes")
+    .where("entity_type", "=", SINCRONIZAR_EVENTOS)
+    .where("status", "in", ["pending", "running"])
+    .where("attempts", ">", 0)
+    // Módulo desligado devolve o pedido e não é falha; erro vazio também fica de fora.
+    .where("error_type", "!=", "Desligado");
+  const linhas = await banco
+    .selectFrom("google_calendars")
+    .select(["id", "connection_id", "name", "synced_at", "changed_at"])
+    .where("owner_id", "=", titular)
+    .where("visible", "=", true)
+    .where((e) => e.or([e("sync_failures", ">", 0), e("id", "in", repetindo)]))
+    .orderBy("name")
+    .orderBy("id")
+    .execute();
+  return linhas.map((linha) => ({
+    id: linha.id as Id,
+    conexao: linha.connection_id as Id,
+    nome: linha.name as string | null,
+    desde: ((linha.synced_at ?? linha.changed_at) as Date).toISOString(),
+  }));
+}
+
 const ponto = z.object({
   dia: z.string().nullable(),
   instante: z.string().nullable(),
@@ -441,7 +540,7 @@ export async function gravarEventos(
   }
   if (!resultado.cursor) throw new Error("Cursor ausente.");
   // Uma única operação por lote preserva os IDs já publicados e troca a geração na transação.
-  await sql`WITH linhas AS (
+  const apagados = await sql`WITH linhas AS (
       SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
@@ -451,7 +550,7 @@ export async function gravarEventos(
         OR (${completa} AND NOT EXISTS (SELECT 1 FROM linhas WHERE v->>'external_id'=e.external_id)))`.execute(
     banco,
   );
-  await sql`WITH linhas AS (
+  const gravados = await sql`WITH linhas AS (
       SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
@@ -469,6 +568,9 @@ export async function gravarEventos(
       ical_uid=excluded.ical_uid, attendees=excluded.attendees, attendees_incomplete=excluded.attendees_incomplete,
       self_response=excluded.self_response, location=excluded.location, meeting_url=excluded.meeting_url,
       changed_at=excluded.changed_at, version=google_events.version+1`.execute(banco);
+  if (apagados.numAffectedRows || gravados.numAffectedRows) {
+    await fontes.aoMudarEventos?.(contexto);
+  }
   await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid`.execute(
     banco,
   );

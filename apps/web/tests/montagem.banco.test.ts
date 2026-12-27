@@ -23,7 +23,11 @@ afterEach(() => {
 afterAll(() => ambiente?.fechar());
 
 /** A montagem de produção, como o Next a carrega, ligada com o papel indicado. */
-async function montagemCom(papel: string, injetarRegistro = true) {
+async function montagemCom(
+  papel: string,
+  injetarRegistro = true,
+  enviarAlerta?: import("@app/servidor/diagnostico").EnviarAlerta,
+) {
   const { host, port, database } = ambiente.configuracao(papel);
   vi.stubEnv("BANCO_SERVICO_URL", `postgresql://${papel}@${host}:${port}/${database}`);
   vi.stubEnv("APP_ORIGEM", ORIGEM);
@@ -34,7 +38,10 @@ async function montagemCom(papel: string, injetarRegistro = true) {
   vi.resetModules();
   const criarExecutor = vi.spyOn(await import("@app/servidor/trabalhos"), "criarExecutor");
   const { montar } = await import("../servidor/montagem.ts");
-  const instancia = montar(injetarRegistro ? (registro) => registros.push(registro) : undefined);
+  const instancia = montar(
+    injetarRegistro ? (registro) => registros.push(registro) : undefined,
+    enviarAlerta,
+  );
   const chamar = (caminho: string, init: RequestInit = {}) =>
     instancia.api.tratar(
       new Request(`${ORIGEM}${caminho}`, {
@@ -214,7 +221,8 @@ describe("montagem do serviço", () => {
   it("avisa no processo sobre papel privilegiado mesmo com a guarda ligada", async () => {
     vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
     const saida = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { chamar, instancia } = await montagemCom("app_migrator", false);
+    const enviarAlerta = vi.fn();
+    const { chamar, instancia } = await montagemCom("app_migrator", false, enviarAlerta);
     const resposta = await chamar(LISTA);
     expect(resposta.status).toBe(503);
     expect(instancia.api.contadores().semSessao).toBe(1);
@@ -227,40 +235,33 @@ describe("montagem do serviço", () => {
     });
     expect(JSON.stringify(registro)).not.toContain(a.titular);
     expect(JSON.stringify(registro)).not.toContain(a.cookie);
-  });
-
-  it("a sonda avisa quando o papel recusado impede até a gravação do diagnóstico", async () => {
-    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { chamar } = await montagemCom("app_migrator", false);
-    expect((await chamar(LISTA)).status).toBe(503);
-    const antes = await ambiente.comoAdmin<{ total: number }>(
-      "SELECT count(*)::int AS total FROM operation_diagnostics.alerts",
-    );
-    const { GET } = await import("../app/api/operacao/vivo/route.ts");
-    const { criarSondaDeSaude } = await import("@app/servidor/diagnostico");
-    const enviarAlerta = vi.fn();
-    const respostas: number[] = [];
-    const sonda = criarSondaDeSaude({
-      endereco: `${ORIGEM}/api/operacao/vivo`,
-      relogio: ambiente.relogio,
-      buscar: async () => {
-        const resposta = await GET();
-        respostas.push(resposta.status);
-        return resposta;
-      },
-      enviarAlerta,
-    });
-    await sonda.conferir();
-    await sonda.conferir();
-    expect(respostas).toEqual([503, 503]);
     await vi.waitFor(() =>
-      expect(enviarAlerta).toHaveBeenCalledExactlyOnceWith({
-        codigo: "servico_sem_resposta",
-        contagem: 2,
+      expect(enviarAlerta).toHaveBeenCalledWith({
+        codigo: "banco_indisponivel",
+        contagem: 1,
         horario: ambiente.relogio.agora(),
       }),
     );
+  });
+
+  it("a visita alerta sobre papel recusado mesmo sem gravar no banco, e a sonda só testa a página", async () => {
+    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const enviarAlerta = vi.fn();
+    const { chamar } = await montagemCom("app_migrator", false, enviarAlerta);
+    const antes = await ambiente.comoAdmin<{ total: number }>(
+      "SELECT count(*)::int AS total FROM operation_diagnostics.alerts",
+    );
+    expect((await chamar(LISTA)).status).toBe(503);
+    await vi.waitFor(() =>
+      expect(enviarAlerta).toHaveBeenCalledExactlyOnceWith({
+        codigo: "banco_indisponivel",
+        contagem: 1,
+        horario: ambiente.relogio.agora(),
+      }),
+    );
+    const { GET } = await import("../app/api/operacao/vivo/route.ts");
+    expect((await GET()).status).toBe(204);
     expect(
       await ambiente.comoAdmin("SELECT count(*)::int AS total FROM operation_diagnostics.alerts"),
     ).toEqual(antes);
@@ -287,4 +288,36 @@ describe("montagem do serviço", () => {
       situacao: "indisponivel",
     });
   });
+});
+
+it("a falha ao ler a sessão avisa durante a visita sem consultar o banco para alertar", async () => {
+  const enviarAlerta = vi.fn();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { montarDiagnostico } = await import("../servidor/diagnostico.ts");
+  const { criarApi } = await import("@app/servidor/api");
+  const diagnostico = montarDiagnostico({
+    connectionString: "postgresql://localhost/nao-usado",
+    modulos: MODULOS,
+    relogio: ambiente.relogio,
+    enviarAlerta,
+  });
+  const api = criarApi({
+    ...ambiente.fontes,
+    sessoes: {
+      sessaoDe: async () => {
+        throw new Error("MARCADOR-PRIVADO");
+      },
+    },
+    registrarFalhaDePapel: diagnostico.registrarFalhaDePapel,
+  });
+  const resposta = await api.tratar(new Request(`${ORIGEM}${LISTA}`));
+  expect(resposta.status).toBe(503);
+  await vi.waitFor(() =>
+    expect(enviarAlerta).toHaveBeenCalledExactlyOnceWith({
+      codigo: "sessao_indisponivel",
+      contagem: 1,
+      horario: ambiente.relogio.agora(),
+    }),
+  );
+  expect(JSON.stringify(enviarAlerta.mock.calls)).not.toContain("MARCADOR-PRIVADO");
 });

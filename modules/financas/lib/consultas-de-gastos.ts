@@ -3,7 +3,8 @@ import { type DiaCivil, diaCivilDe } from "@app/base/tempo";
 import type { Consulta, Contexto } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { diaPedido, periodoPedido } from "../contrato.ts";
-import { gastosDoPeriodo, janelasDeGasto, type Periodo } from "../dominio.ts";
+import { gastosDoPeriodo, janelasDeGasto, type Periodo, type Soma } from "../dominio.ts";
+import { gastosDosCartoes, lancamentosDeFatura } from "./cartao-dados.ts";
 import { preferenciaDeValores } from "./privacidade.ts";
 import { tabelas } from "./tabelas.ts";
 
@@ -17,11 +18,17 @@ const saidas = (contexto: Contexto, de: string, ate: string) =>
     .where("owner_id", "=", contexto.titular)
     .where("deleted_at", "is", null)
     .where("kind", "=", "saida")
+    // O pagamento de fatura entra pelas partes dele, com as categorias das compras.
+    .where("id", "not in", lancamentosDeFatura(contexto))
     .where("occurred_on", ">=", de)
     .where("occurred_on", "<=", ate);
 
 /** Uma linha por dia e categoria, por mais lançamentos que haja. */
-export async function somasPorDia(contexto: Contexto, de: DiaCivil, ate: DiaCivil) {
+export async function somasPorDia(
+  contexto: Contexto,
+  de: DiaCivil,
+  ate: DiaCivil,
+): Promise<Soma[]> {
   const linhas = await saidas(contexto, de, ate)
     .select([
       sql<string>`occurred_on::text`.as("dia"),
@@ -30,11 +37,13 @@ export async function somasPorDia(contexto: Contexto, de: DiaCivil, ate: DiaCivi
     ])
     .groupBy(["occurred_on", "category"])
     .execute();
-  return linhas.map((linha) => ({
+  const diretas = linhas.map((linha) => ({
     dia: linha.dia as DiaCivil,
     categoria: linha.category,
     valor: Number(linha.valor),
   }));
+  // Uma soma só: o que vem dos cartões entra na mesma lista.
+  return [...diretas, ...(await gastosDosCartoes(contexto, de, ate))];
 }
 
 const gastos: Consulta<{ periodo: Periodo }, unknown> = {
@@ -65,15 +74,25 @@ const gastosDeUmDia: Consulta<{ dia: string }, unknown> = {
           .orderBy("id")
           .execute()
       : [];
+    const diretos = linhas.map((linha) => ({
+      id: linha.id,
+      descricao: linha.description,
+      categoria: linha.category,
+      valor: linha.amount_cents,
+    }));
+    const dosCartoes = vale ? await gastosDosCartoes(contexto, dia, dia) : [];
     return {
       ...preferencia,
       dia,
-      lancamentos: linhas.map((linha) => ({
-        id: linha.id,
-        descricao: linha.description,
-        categoria: linha.category,
-        valor: linha.amount_cents,
-      })),
+      lancamentos: [
+        ...diretos,
+        ...dosCartoes.map(({ id, descricao, categoria, valor }) => ({
+          id,
+          descricao,
+          categoria,
+          valor,
+        })),
+      ].sort((a, b) => b.valor - a.valor),
     };
   },
   montar: (linhas) => linhas,

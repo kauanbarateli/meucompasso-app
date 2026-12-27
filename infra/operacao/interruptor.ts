@@ -17,7 +17,7 @@ const USO = `Use:
 
 const MOTIVOS = ["defeito", "manutencao", "fornecedor", "seguranca", "cota"];
 /** Conta e cópia dos dados nunca são desligadas. O banco recusa também. */
-const NUNCA = ["conta", "exportacao"];
+const NUNCA = ["conta", "exportacao", "modulos"];
 
 export { CONECTORES };
 

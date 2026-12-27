@@ -20,7 +20,7 @@ enum MenuPrincipal {
 
     private static func app(_ nome: String, _ canalDeTeste: Bool?) -> NSMenu {
         let menu = NSMenu(title: nome)
-        item(menu, "Sobre o \(nome)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        item(menu, "Sobre o \(nome)", #selector(Aplicativo.sobre(_:)))
         if let canalDeTeste {
             item(menu, "Procurar atualizações…", #selector(Aplicativo.procurarAtualizacoes(_:)))
             item(menu, "Receber versões de teste", #selector(Aplicativo.alternarCanalDeTeste(_:)))

@@ -140,6 +140,31 @@ final class TravaDaCopiaTests: XCTestCase {
     }
 
     @MainActor
+    func testMiniaturaLocalSegueAContaAtivaEDeixaDeSerLidaNaSaida() async throws {
+        let (copia, mac, _, _) = try montar()
+        let geracao = try XCTUnwrap(try copia.abrir())
+        let id = UUID()
+        try CapaEmCopia(banco: geracao.abrirCopia()).guardar(.init(
+            id: id, versao: 2, focoX: 2500, focoY: 7500, tipo: "image/png",
+            miniatura: Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")!))
+        try copia.registrarContato(Date())
+        ServidorDaRecusaDaCopia.ajustar("sem_internet")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        let resposta = await mac.responder(.capaLer, tela: 1)
+        guard case .dados(let dados) = resposta.resultado,
+              let lido = try JSONSerialization.jsonObject(with: dados) as? [String: Any] else {
+            return XCTFail("A miniatura da conta ativa deve estar disponível na cópia.")
+        }
+        XCTAssertEqual(lido["account"] as? String, "conta-a")
+        XCTAssertEqual(lido["image_id"] as? String, id.uuidString.lowercased())
+        XCTAssertEqual(lido["focus_x"] as? Int, 2500)
+        mac.contaMudou(de: "conta-a", para: nil)
+        let depois = await mac.responder(.capaLer, tela: 1)
+        conferirRecusa(depois, "sair: a miniatura não pode continuar disponível")
+    }
+
+    @MainActor
     func testApagarAContaNaoDeixaPastaChaveNemFila() async throws {
         let (copia, mac, pasta, cofre) = try montar()
         ServidorDaRecusaDaCopia.ajustar("sem_internet")

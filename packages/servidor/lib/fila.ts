@@ -7,6 +7,7 @@ import type { Instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import type { Transacao } from "../modulo.ts";
 import { LIMITES } from "./limites.ts";
+import { type AlertaDeOperacao, IDADE_DA_FILA_MS } from "./regras-diagnostico.ts";
 
 export interface Posse {
   titular: Id;
@@ -113,17 +114,38 @@ export async function tomar(
   modulos: readonly string[],
   agora: Instante,
   verificarCorreio = false,
+  conferirFila?: (banco: Transacao, agora: Instante) => Promise<AlertaDeOperacao | null>,
 ) {
+  const corte = somar(agora, -IDADE_DA_FILA_MS);
   const {
     rows: [estado],
-  } = await sql<{ correio: boolean }>`
+  } = await sql<{ correio: boolean; atrasada: boolean; alerta_ativo: boolean }>`
     SELECT pg_advisory_xact_lock(hashtext('jobs')),
       CASE WHEN ${verificarCorreio} THEN public.correio_pendente(${agora}::timestamptz)
-           ELSE false END AS correio
+           ELSE false END AS correio,
+      CASE WHEN ${Boolean(conferirFila)} THEN EXISTS (
+        SELECT 1 FROM jobs WHERE
+          status = 'pending' AND coalesce(run_at, created_at) <= ${corte}
+          OR status = 'running' AND lease_until <= ${corte}
+      ) ELSE false END AS atrasada,
+      CASE WHEN ${Boolean(conferirFila)} THEN coalesce((
+        SELECT active FROM operation_diagnostics.episodes WHERE code = 'fila_atrasada'
+      ), false) ELSE false END AS alerta_ativo
   `.execute(banco);
+  let alertaFila: AlertaDeOperacao | null = null;
+  if (conferirFila && (estado?.atrasada || estado?.alerta_ativo)) {
+    // Um diagnóstico indisponível não cancela a tomada dos trabalhos.
+    await sql`SAVEPOINT diagnostico_da_fila`.execute(banco);
+    try {
+      alertaFila = await conferirFila(banco, agora);
+    } catch {
+      await sql`ROLLBACK TO SAVEPOINT diagnostico_da_fila`.execute(banco);
+    }
+    await sql`RELEASE SAVEPOINT diagnostico_da_fila`.execute(banco);
+  }
   const recuperadas = await recuperarVencidas(banco, agora);
   const { rows } = await consultaDeTomada(modulos, agora).execute(banco);
-  return { recuperadas, posses: rows as Posse[], correio: estado?.correio ?? false };
+  return { recuperadas, posses: rows as Posse[], correio: estado?.correio ?? false, alertaFila };
 }
 
 /** Passado o tempo, o banco encerra a conexão, e nada da transação fica. */
@@ -205,6 +227,16 @@ export async function devolver(
       run_at = ${esperaMs === null ? sql`run_at` : sql`${somar(agora, esperaMs)}`},
       lease_until = NULL, version = version + 1,
       error_type = 'Desligado', error_code = 'modulo_desligado'
+    WHERE ${daPosse(posse)} AND lease_until > ${agora}
+  `.execute(banco);
+  return numAffectedRows === 1n;
+}
+
+/** O módulo está desativado pela pessoa: o trabalho termina sem efeito de fora (ADR 0095). */
+export async function cancelarDesativado(banco: Transacao, posse: Posse, agora: Instante) {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = 'canceled', finished_at = ${agora}, lease_until = NULL,
+      version = version + 1, error_type = 'Desativado', error_code = 'modulo_desativado'
     WHERE ${daPosse(posse)} AND lease_until > ${agora}
   `.execute(banco);
   return numAffectedRows === 1n;

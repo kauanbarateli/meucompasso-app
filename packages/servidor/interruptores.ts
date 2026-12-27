@@ -6,10 +6,10 @@ import type { Relogio } from "@app/base/relogio";
 import { type Fuso, type Instante, instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import type pg from "pg";
-import { Desligado } from "./lib/recusa.ts";
-import type { ModuloNoServidor, Transacao } from "./modulo.ts";
+import { Desativado, Desligado } from "./lib/recusa.ts";
+import type { Alvo, Contexto, ModuloNoServidor, Transacao } from "./modulo.ts";
 
-export { Desligado };
+export { Desativado, Desligado };
 
 /** Os conectores que a operação desliga. */
 export const CONECTORES: readonly string[] = ["google"];
@@ -85,7 +85,8 @@ export function criarInterruptores({
   }
 
   async function atuais() {
-    if (guardado && Date.parse(relogio.agora()) - guardado.em < validadeMs) {
+    const idade = guardado && Date.parse(relogio.agora()) - guardado.em;
+    if (guardado && idade !== null && idade >= 0 && idade < validadeMs) {
       return guardado.desligados;
     }
     lendo ??= ler().finally(() => {
@@ -168,4 +169,35 @@ export async function anotarPrevisoesVencidas(banco: Transacao, agora: Instante)
     SELECT v.kind AS tipo, v.target AS alvo FROM vencidas v JOIN novas n ON n.change_id = v.id
   `.execute(banco);
   return rows;
+}
+
+/** A escolha da pessoa, lida na transação dela. Ocultar não entra: é só do menu. */
+export async function desativadoPelaPessoa(
+  { banco, titular }: Pick<Contexto, "banco" | "titular">,
+  modulo: string,
+): Promise<boolean> {
+  const { rows } = await sql`
+    SELECT 1 FROM module_settings
+     WHERE owner_id = ${titular} AND module = ${modulo} AND disabled
+  `.execute(banco);
+  return rows.length > 0;
+}
+
+/**
+ * "Este módulo está ligado para esta pessoa?" (ADR 0095). O interruptor da operação vem primeiro e
+ * vale mais; depois, a escolha dela. Com `alvo`, pergunta-se por um trabalho da fila: o que o
+ * módulo declara que segue passa mesmo desativado.
+ */
+export async function exigirModuloLigado(
+  interruptores: Pick<Interruptores, "exigirModulo"> | undefined,
+  modulo: Pick<ModuloNoServidor, "id" | "nuncaDesliga" | "desativacao">,
+  contexto: Pick<Contexto, "banco" | "titular"> & { fuso?: Fuso },
+  alvo?: Alvo,
+): Promise<void> {
+  if (modulo.nuncaDesliga) return;
+  await interruptores?.exigirModulo(modulo, contexto.fuso);
+  if (!(await desativadoPelaPessoa(contexto, modulo.id))) return;
+  const { desativacao } = modulo;
+  if (alvo && desativacao?.desativavel && (await desativacao.segue?.(contexto, alvo))) return;
+  throw new Desativado();
 }

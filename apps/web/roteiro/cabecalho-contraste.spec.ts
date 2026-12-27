@@ -219,3 +219,37 @@ test("tabela de contraste do título e da data longa em todas as larguras", asyn
   }
   expect(falhas, JSON.stringify(falhas)).toEqual([]);
 });
+
+test("as ações do canto não cobrem a saudação nem ficam cobertas", async ({ page, app, casca }) => {
+  test.skip(casca !== "memoria", "A geometria é a mesma nas duas cascas.");
+  await app.abrir();
+  await expect(page.locator(".painel-cabecalho h1 span")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const largura of [320, 390, 720, 768, 999, 1000, 1280, 1440]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const botoes = await page.locator(".painel-cabecalho").evaluate((raiz) => {
+      const titulo = raiz.querySelector("h1");
+      const texto = titulo?.querySelector("span");
+      if (!titulo || !texto) throw new Error("Cabeçalho ausente.");
+      texto.textContent = "Boa tarde, Maximilianosupercomprido.";
+      const saudacao = titulo.getBoundingClientRect();
+      return [...raiz.querySelectorAll(".painel-acoes button")].map((botao) => {
+        const caixa = botao.getBoundingClientRect();
+        const meio = caixa.left + caixa.width / 2;
+        return {
+          sobreASaudacao:
+            caixa.left < saudacao.right &&
+            caixa.right > saudacao.left &&
+            caixa.top < saudacao.bottom &&
+            caixa.bottom > saudacao.top,
+          coberto: [caixa.top + 4, caixa.bottom - 4].some(
+            (y) => !botao.contains(document.elementFromPoint(meio, y)),
+          ),
+        };
+      });
+    });
+    expect(botoes.length, `${largura} px`).toBeGreaterThan(0);
+    for (const botao of botoes)
+      expect(botao, `${largura} px`).toEqual({ sobreASaudacao: false, coberto: false });
+  }
+});

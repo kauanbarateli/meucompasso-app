@@ -1,6 +1,7 @@
 "use client";
 
 /** A tela Finanças e o bloco "Contas a pagar" do Painel. */
+import "./lib/cartao.css";
 import "./lib/financas.css";
 import "./lib/gastos.css";
 import "./lib/orcamento.css";

@@ -89,6 +89,7 @@ function useLeituraDoBloco() {
 
 export const blocoDeOrcamento = {
   id: "orcamento",
+  modulo: "financas",
   titulo: TITULO,
   Bloco: OrcamentoDoPainel,
   lugar: { coluna: "estreita" as const, ordem: 4 },

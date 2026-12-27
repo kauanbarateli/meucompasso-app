@@ -500,7 +500,27 @@ describe("o aceite dos textos", () => {
           AND has_table_privilege('app_person', c.confrelid, 'DELETE')`,
     );
 
-    expect(caminhos).toEqual([]);
+    const permitidos = [
+      {
+        pai: "google_calendars",
+        filha: "google_events",
+        motivo: "Eventos são cópias do calendário e podem ser refeitos na próxima sincronização.",
+      },
+      {
+        pai: "google_calendars",
+        filha: "google_event_loads",
+        motivo: "Uma carga incompleta é temporária e pode recomeçar pela origem.",
+      },
+    ];
+    for (const { pai, filha } of permitidos) {
+      expect(caminhos).toContainEqual({ pai, filha });
+    }
+    expect(
+      caminhos.filter(
+        ({ pai, filha }) =>
+          !permitidos.some((permitido) => permitido.pai === pai && permitido.filha === filha),
+      ),
+    ).toEqual([]);
   });
 
   it("a exclusão da conta leva os aceites junto", async () => {

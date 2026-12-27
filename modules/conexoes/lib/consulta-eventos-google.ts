@@ -44,6 +44,8 @@ async function registrarLeitura(fontes: FontesDoModulo, contexto: Contexto, cone
       .where("entity_type", "=", SINCRONIZAR_EVENTOS)
       .where("connection_id", "=", id)
       .where("status", "=", "pending")
+      // Pedido em repetição depois de um erro também tem a espera dele.
+      .where("attempts", "=", 0)
       .where("run_at", ">", agora)
       .execute();
     await planejarEventos(fontes, contexto, id);

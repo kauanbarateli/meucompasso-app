@@ -1,6 +1,6 @@
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
-import type { Alvo, Contexto, Trabalho } from "@app/servidor/modulo";
+import { type Alvo, type Contexto, reabrirCancelados, type Trabalho } from "@app/servidor/modulo";
 import { LIMITES } from "../contrato.ts";
 import {
   aceitaResultado,
@@ -18,6 +18,7 @@ import {
   publicarCalendariosDoGoogle,
 } from "./calendarios-google.ts";
 import {
+  desistirDosEventos,
   type EventosPreparados,
   gravarEventos,
   planejarEventos,
@@ -28,7 +29,7 @@ import { em, planejar, temTrabalhoVivo } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { GOOGLE, LISTAR_CALENDARIOS } from "./google-constantes.ts";
 import { ESPERAS_MINUTOS, MINUTO_MS, PRAZO_DE_REVOGACAO_NA_EXCLUSAO_DIAS } from "./limites.ts";
-import { gravarConexao, type LinhaDeConexao, lerConexao } from "./linhas.ts";
+import { gravarConexao, type LinhaDeConexao, lerConexao, listarConexoes } from "./linhas.ts";
 import { type Credencial, chamar, lerCredencial, respostaDaRenovacao } from "./provedor.ts";
 import {
   gravarRetencao,
@@ -42,6 +43,7 @@ import {
   compensarCredencial,
   confirmarRevogacao,
   destinarCredencial,
+  exclusaoDesde,
   gravarRevogacao,
   prepararRevogacao,
   REVOGAR_CONCESSAO,
@@ -481,6 +483,7 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
       if (tipo === REVOGAR_CONCESSAO) {
         return gravarRevogacao(fontes, contexto, id, { tipo, resultado: "incerta" });
       }
+      if (tipo === SINCRONIZAR_EVENTOS) return desistirDosEventos(fontes, contexto, id);
       if (tipo !== APAGAR_COPIA) return;
       const conexao = await lerConexao(contexto, id, "escrita");
       if (!conexao || !aindaApaga(conexao, contexto.agora)) return;
@@ -489,4 +492,23 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
       await planejar(fontes, contexto, APAGAR_COPIA, id, em(contexto.agora, 360 * MINUTO_MS));
     },
   };
+}
+
+/**
+ * Conexões reativadas pela pessoa (ADR 0095): o que foi cancelado volta, e cada conta ativa tem a
+ * renovação e a lista de calendários marcadas outra vez, mesmo com a fila já limpa.
+ */
+export async function retomarConexoes(fontes: FontesDoModulo, contexto: Contexto) {
+  await reabrirCancelados(contexto, "conexoes");
+  for (const conexao of await listarConexoes(contexto)) {
+    if (conexao.situacao !== "ativa") continue;
+    if (!(await temTrabalhoVivo(contexto, conexao.id, RENOVAR)))
+      await renovarCredencialAtual(fontes, contexto, conexao.id);
+    if (conexao.servico === GOOGLE) await planejarListaDoGoogle(fontes, contexto, conexao.id);
+  }
+}
+
+/** Com Conexões desativadas seguem a cópia vencida a apagar e o que a exclusão da conta pede. */
+export async function segueDesativado(contexto: Pick<Contexto, "banco" | "titular">, alvo: Alvo) {
+  return alvo.tipo === APAGAR_COPIA || (await exclusaoDesde(contexto)) !== null;
 }

@@ -2057,5 +2057,164 @@
         "mes": "2026-12"
       }
     }
+  },
+  {
+    "caso": "a página pede a miniatura da própria cópia",
+    "recusa": null,
+    "pedido": { "contract": "ponte-mac/v1", "type": "copia", "action": "capaLer" }
+  },
+  {
+    "caso": "a página não escolhe a conta da miniatura",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "capaLer",
+      "account": "outra"
+    }
+  },
+  {
+    "caso": "a página entrega miniatura limitada para a cópia da conta ativa",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "capaGuardar",
+      "image_id": "01990000-0000-7000-8000-000000000001",
+      "version": 1,
+      "focus_x": 2500,
+      "focus_y": 7500,
+      "mime": "image/jpeg",
+      "bytes": "/9j/2Q=="
+    }
+  },
+  {
+    "caso": "a miniatura não aceita foco fora do intervalo",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "capaGuardar",
+      "image_id": "01990000-0000-7000-8000-000000000001",
+      "version": 1,
+      "focus_x": 10001,
+      "focus_y": 5000,
+      "mime": "image/jpeg",
+      "bytes": "/9j/2Q=="
+    }
+  },
+  {
+    "caso": "a página não escolhe a conta da miniatura que grava",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "capaGuardar",
+      "image_id": "01990000-0000-7000-8000-000000000001",
+      "version": 1,
+      "focus_x": 5000,
+      "focus_y": 5000,
+      "mime": "image/jpeg",
+      "bytes": "/9j/2Q==",
+      "account": "outra"
+    }
+  },
+  {
+    "caso": "recorte de capa em proporção larga",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_painel"
+    }
+  },
+  {
+    "caso": "recorte recusa bytes da página",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_painel",
+      "bytes": "imagem"
+    }
+  },
+  {
+    "caso": "recorte não atravessa a borda",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "recortarImagem",
+      "selection_id": "11111111-1111-4111-8111-111111111111",
+      "x": 0.5,
+      "y": 0,
+      "width": 1,
+      "height": 0.5,
+      "purpose": "capa_painel"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: situacao",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "situacao"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: pedir",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "pedir"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: desligar",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "desligar"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: mostrarTitulo",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "mostrarTitulo"
+    }
+  },
+  {
+    "caso": "alertas com ação fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "agendar"
+    }
+  },
+  {
+    "caso": "alertas em que a página escolhe o texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "ligar",
+      "texto": "R$ 1"
+    }
   }
 ]

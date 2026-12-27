@@ -5,6 +5,7 @@ export const ENDERECOS = {
   habitos: "/habitos",
   financas: "/financas",
   agenda: "/agenda",
+  projetos: "/projetos",
   biblioteca: "/biblioteca",
   drive: "/drive",
   ajustes: "/ajustes",

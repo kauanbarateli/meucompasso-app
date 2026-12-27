@@ -18,6 +18,10 @@ O procedimento executável é um [ensaio local](../../infra/recuperacao/README.m
 3. Na rotina parada, o primeiro comando deve recusar o ponto de 130 minutos. O segundo confirma a volta após aceitar esse atraso.
 4. Leia `aprovado`, `perdaDeDados` e `tempoForaDoAr`. `aprovado` indica que as conferências do cenário bateram, inclusive as recusas esperadas. `dentroDos60Minutos` informa se a volta respeitou a meta. Em caso de interrupção, repita o comando desde o início.
 
+## Restaurar um acervo existente
+
+`node infra/recuperacao/restaurar.ts`, com a pasta do acervo, o arquivo da chave e a identidade da origem ([parâmetros](../../infra/recuperacao/README.md#restaurar-um-acervo-que-já-existe)). Restaura em um contêiner descartável e entrega o relatório; não abre o serviço.
+
 ## Preparar uma recuperação
 
 1. Registre a hora da falha. Preserve a cópia e o armazenamento que sobreviveu.
@@ -41,7 +45,8 @@ O procedimento executável é um [ensaio local](../../infra/recuperacao/README.m
 1. Leia a contagem de linhas sem arquivo atual, versões antigas sem arquivo e arquivos sem linha por conta. Registre só identificadores e totais. `owner_id: null` indica que o inventário não conseguiu identificar a conta. Preserve as sobras para a limpeza autorizada.
 2. Confirme que exclusões e revogações seguem válidas e que uma sessão antiga falha. **Todas as sessões, tokens e códigos foram derrubados.** As pessoas entram de novo no navegador e em cada aparelho. Senha e e-mail trocados depois do ponto voltam ao valor anterior. Avise as pessoas afetadas e informe o ponto restaurado.
 3. Confira os trabalhos pendentes antes de religar o agendador. Avise que envios de arquivo interrompidos precisam ser enviados de novo.
-4. Faça uma cópia completa da base restaurada. Os aplicativos ainda precisam de suporte à mudança de época do diário para refazer a carga sem descartar pendências.
+4. Faça uma cópia completa da base restaurada. A época do diário muda na restauração, e o aplicativo refaz a cópia local; o que ainda não tinha sido enviado continua na fila dele. Esse caminho ainda não foi exercitado com o aplicativo de verdade.
+5. Os avisos já vencidos na hora da restauração não saem de novo por e-mail. Se algum não tinha saído antes da falha, ele continua só na central.
 
 ## O que falta para valer no serviço
 

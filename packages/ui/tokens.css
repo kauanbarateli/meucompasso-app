@@ -37,6 +37,8 @@
   --mc-altura-marca: var(--mc-n-35);
   --mc-altura-assinatura: 35.2381px;
   --mc-largura-nome-conta: 109px;
+  --mc-largura-previa-capa-estreita: 320px;
+  --mc-altura-foto-capa: 198px;
   --mc-altura-faixa-painel: 150px;
   --mc-altura-foto-painel: 157px;
   --mc-sobreposicao-painel: 30px;
@@ -329,6 +331,9 @@
   --mc-texto-apoio: var(--mc-cor-526074);
   --mc-texto-discreto: var(--mc-cor-5f6a7a);
   --mc-superficie-janela: var(--mc-cor-f5f6f6);
+  --mc-capa-tema: claro;
+  --mc-capa-texto: #000000;
+  --mc-capa-nevoa: #ffffff;
   --mc-filtro-foto-painel: none;
   --mc-nevoa-vertical-painel: linear-gradient(180deg, #f5f6f654 0%, #f5f6f600 60%, #f5f6f6 100%);
   --mc-nevoa-painel: linear-gradient(
@@ -378,6 +383,9 @@
   --mc-texto-apoio: var(--mc-cor-c5c6ca);
   --mc-texto-discreto: var(--mc-cor-b7b8bd);
   --mc-superficie-janela: var(--mc-cor-151618);
+  --mc-capa-tema: grafite;
+  --mc-capa-texto: #ffffff;
+  --mc-capa-nevoa: #000000;
   --mc-filtro-foto-painel: grayscale(1);
   --mc-nevoa-vertical-painel: linear-gradient(180deg, #15161855 0%, #15161811 60%, #151618 100%);
   --mc-nevoa-painel: linear-gradient(90deg, #151618 0%, #151618ed 24%, #15161822 80%);
@@ -422,6 +430,9 @@
     --mc-texto-apoio: var(--mc-cor-c5c6ca);
     --mc-texto-discreto: var(--mc-cor-b7b8bd);
     --mc-superficie-janela: var(--mc-cor-151618);
+    --mc-capa-tema: grafite;
+    --mc-capa-texto: #ffffff;
+    --mc-capa-nevoa: #000000;
     --mc-filtro-foto-painel: grayscale(1);
     --mc-nevoa-vertical-painel: linear-gradient(180deg, #15161855 0%, #15161811 60%, #151618 100%);
     --mc-nevoa-painel: linear-gradient(90deg, #151618 0%, #151618ed 24%, #15161822 80%);

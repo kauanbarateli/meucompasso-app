@@ -146,6 +146,43 @@ export function validarAutorizacao(entrada: unknown) {
   return lerObjeto(manual, entrada);
 }
 
+export const pedidoDeTranscricao = z.strictObject({ id: idDaPublicacao });
+export const pedidoDeTrechos = z.strictObject({
+  id: idDaPublicacao,
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+
+export const cabecalhoDaLeitura = z.strictObject({
+  title: z.string(),
+  startedAt: z.iso.datetime(),
+  durationMs: tempoMs,
+  speakers: z.array(falante),
+});
+export const blocoDaLeitura = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("fala"),
+    id: idDaPublicacao,
+    speakerId: falanteId,
+    startMs: tempoMs,
+    endMs: tempoMs,
+    text: z.string(),
+    flags,
+    part: inteiro.min(0),
+    parts: inteiro.min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("lacuna"),
+    startMs: tempoMs,
+    endMs: tempoMs,
+    gapKind: z.enum(["missing", "interrupted"]),
+  }),
+]);
+export const paginaDaLeitura = z.strictObject({
+  items: z.array(blocoDaLeitura),
+  nextOffset: inteiro.min(0).nullable(),
+});
+export type CabecalhoDaLeitura = z.infer<typeof cabecalhoDaLeitura>;
+export type BlocoDaLeitura = z.infer<typeof blocoDaLeitura>;
 export const respostaConexoesDeTranscricao = z.strictObject({
   devices: z.array(
     z.strictObject({

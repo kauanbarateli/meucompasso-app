@@ -562,6 +562,8 @@
       "confirmarCofre",
       "criarNota",
       "salvarNota",
+      "guardarVersaoDaNota",
+      "escolherVersaoDaNota",
       "organizarNota",
       "excluirNota",
       "restaurarNota",
@@ -4527,6 +4529,105 @@
     }
   },
   {
+    "caso": "a capa da própria conta traz a imagem e o foco",
+    "consulta": "capaDoPainel",
+    "status": 200,
+    "servico": {
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "version": 2,
+        "cover": {
+          "image_id": "00000000-0000-4000-8000-000000000002",
+          "focus_x": 2500,
+          "focus_y": 7500,
+          "segredo": "não passa"
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "version": 2,
+        "cover": {
+          "image_id": "00000000-0000-4000-8000-000000000002",
+          "focus_x": 2500,
+          "focus_y": 7500
+        }
+      }
+    }
+  },
+  {
+    "caso": "o Mac aceita o recibo aplicado de alterarCapaDoPainel",
+    "comandos": ["alterarCapaDoPainel"],
+    "pedido": "pedido.alterar-capa.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 3,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 3,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece que a imagem do Painel ainda não está pronta",
+    "comandos": ["alterarCapaDoPainel"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "capa_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "capa_indisponivel",
+        "message": "Esta imagem ainda não está pronta.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
     "caso": "o perfil traz nome e atalhos da própria conta",
     "consulta": "perfilDaConta",
     "status": 200,
@@ -5122,6 +5223,19 @@
             "adiado": false,
             "atrasado": false,
             "visto": false
+          },
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+            "version": 1,
+            "tipo": "compromisso",
+            "item": "0198f5c2-7a10-8c3e-ab1a-2f4c6d8e0b04",
+            "titulo": "Compromisso às 10h",
+            "horario": "2026-12-28T12:50:00.000Z",
+            "devido": "2026-12-28T12:50:00.000Z",
+            "adiado": false,
+            "atrasado": false,
+            "visto": false,
+            "dia": "2026-12-28"
           }
         ],
         "historico": [],
@@ -5152,6 +5266,19 @@
             "adiado": false,
             "atrasado": false,
             "visto": false
+          },
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+            "version": 1,
+            "tipo": "compromisso",
+            "item": "0198f5c2-7a10-8c3e-ab1a-2f4c6d8e0b04",
+            "titulo": "Compromisso às 10h",
+            "horario": "2026-12-28T12:50:00.000Z",
+            "devido": "2026-12-28T12:50:00.000Z",
+            "adiado": false,
+            "atrasado": false,
+            "visto": false,
+            "dia": "2026-12-28"
           }
         ],
         "historico": [],
@@ -5186,6 +5313,7 @@
         "proximo": "2026-12-28T12:00:00.000Z",
         "ligado": true,
         "fuso": "America/Sao_Paulo",
+        "geral": "10_minutos",
         "owner_id": "texto-do-servico"
       }
     },
@@ -5203,7 +5331,8 @@
         },
         "proximo": "2026-12-28T12:00:00.000Z",
         "ligado": true,
-        "fuso": "America/Sao_Paulo"
+        "fuso": "America/Sao_Paulo",
+        "geral": "10_minutos"
       }
     }
   },
@@ -5214,29 +5343,57 @@
     "servico": {
       "request_id": "r",
       "data": {
+        "emailDisponivel": true,
+        "emailConfirmado": false,
         "tipos": [
           {
             "tipo": "tarefa",
             "rotulo": "Tarefas",
             "ligado": true,
+            "emailLigado": false,
             "id": null,
             "version": null
+          },
+          {
+            "tipo": "compromisso",
+            "rotulo": "Compromissos",
+            "ligado": true,
+            "emailLigado": false,
+            "id": null,
+            "version": null,
+            "antecedencia": "10_minutos",
+            "atualizadoEm": "2026-12-27T12:30:00.000Z"
           }
         ],
-        "owner_id": "texto-do-servico"
+        "owner_id": "texto-do-servico",
+        "fuso": "America/Sao_Paulo"
       }
     },
     "pagina": {
       "dados": {
+        "emailDisponivel": true,
+        "emailConfirmado": false,
         "tipos": [
           {
             "tipo": "tarefa",
             "rotulo": "Tarefas",
             "ligado": true,
+            "emailLigado": false,
             "id": null,
             "version": null
+          },
+          {
+            "tipo": "compromisso",
+            "rotulo": "Compromissos",
+            "ligado": true,
+            "emailLigado": false,
+            "id": null,
+            "version": null,
+            "antecedencia": "10_minutos",
+            "atualizadoEm": "2026-12-27T12:30:00.000Z"
           }
-        ]
+        ],
+        "fuso": "America/Sao_Paulo"
       }
     }
   },
@@ -5298,7 +5455,17 @@
       "restaurarMeta",
       "registrarAporte",
       "excluirAporte",
-      "restaurarAporte"
+      "restaurarAporte",
+      "criarCartao",
+      "editarCartao",
+      "criarCompra",
+      "excluirCompra",
+      "restaurarCompra",
+      "lancarNaFatura",
+      "excluirItemDaFatura",
+      "restaurarItemDaFatura",
+      "pagarFatura",
+      "desfazerPagamentoDeFatura"
     ],
     "status": 200,
     "servico": {
@@ -6370,6 +6537,7 @@
             "notebook_name": "Caderno sintético",
             "changed_at": "2026-12-27T12:00:00.000Z",
             "archived": false,
+            "versoes": 1,
             "first_line": "Linha sintética",
             "owner_id": "fora-do-contrato"
           }
@@ -6388,6 +6556,7 @@
             "notebook_name": "Caderno sintético",
             "changed_at": "2026-12-27T12:00:00.000Z",
             "archived": false,
+            "versoes": 1,
             "first_line": "Linha sintética"
           }
         ],
@@ -6409,6 +6578,7 @@
         "notebook_name": "Caderno sintético",
         "changed_at": "2026-12-27T12:00:00.000Z",
         "archived": false,
+        "versoes": 1,
         "content": "{\"version\":1,\"blocks\":[]}",
         "created_at": "2026-12-27T12:00:00.000Z",
         "owner_id": "fora-do-contrato"
@@ -6423,6 +6593,7 @@
         "notebook_name": "Caderno sintético",
         "changed_at": "2026-12-27T12:00:00.000Z",
         "archived": false,
+        "versoes": 1,
         "content": "{\"version\":1,\"blocks\":[]}",
         "created_at": "2026-12-27T12:00:00.000Z"
       }
@@ -6880,6 +7051,878 @@
         "result": "rejected",
         "code": "aporte_no_futuro",
         "message": "A data do aporte não pode ser no futuro.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo cartao_indisponivel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "cartao_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "cartao_indisponivel",
+        "message": "Este cartão não está disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo fatura_ja_paga leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "fatura_ja_paga",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "fatura_ja_paga",
+        "message": "Esta fatura já recebeu pagamento. Desfaça o pagamento para mudar.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo compra_ja_paga leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "compra_ja_paga",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "compra_ja_paga",
+        "message": "Esta compra já tem parcela paga. Registre um estorno.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo fatura_mudou leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "fatura_mudou",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "fatura_mudou",
+        "message": "A fatura mudou. Confira o valor em aberto.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo pagamento_acima leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "pagamento_acima",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "pagamento_acima",
+        "message": "O valor passa do que está em aberto.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo lancamento_indisponivel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "lancamento_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "lancamento_indisponivel",
+        "message": "Este lançamento não serve para este pagamento.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo lancamento_da_fatura leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "lancamento_da_fatura",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "lancamento_da_fatura",
+        "message": "Este lançamento é um pagamento de fatura. Desfaça o pagamento pelo cartão.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "cartoes sai só com os campos dele",
+    "consulta": "cartoes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "temContasBancarias": true,
+        "cartoes": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b07",
+            "version": 1,
+            "nome": "Cartão sintético",
+            "fechamento": 25,
+            "vencimento": 5,
+            "proxima": {
+              "mes": "2027-01",
+              "vence": "2027-01-05",
+              "aberto": 30000,
+              "vencidas": 0
+            },
+            "credito": 0
+          }
+        ],
+        "faltaPagar": 30000,
+        "saldoApos": 70000,
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "temContasBancarias": true,
+        "cartoes": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b07",
+            "version": 1,
+            "nome": "Cartão sintético",
+            "fechamento": 25,
+            "vencimento": 5,
+            "proxima": {
+              "mes": "2027-01",
+              "vence": "2027-01-05",
+              "aberto": 30000,
+              "vencidas": 0
+            },
+            "credito": 0
+          }
+        ],
+        "faltaPagar": 30000,
+        "saldoApos": 70000
+      }
+    }
+  },
+  {
+    "caso": "faturasDoCartao sai só com os campos dele",
+    "consulta": "faturasDoCartao",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "cartao": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b07",
+          "version": 1,
+          "nome": "Cartão sintético",
+          "fechamento": 25,
+          "vencimento": 5
+        },
+        "totalAberto": 25000,
+        "faturas": [
+          {
+            "mes": "2027-01",
+            "fecha": "2026-12-25",
+            "vence": "2027-01-05",
+            "situacao": "parcial",
+            "total": 30000,
+            "pago": 5000,
+            "aberto": 25000,
+            "credito": 0,
+            "abertos": [
+              {
+                "categoria": "outros",
+                "valor": 25000
+              }
+            ],
+            "itens": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b08",
+                "version": 1,
+                "tipo": "parcela",
+                "descricao": "Compra sintética",
+                "categoria": "outros",
+                "valor": 30000,
+                "dia": "2026-12-10",
+                "parcela": 1,
+                "parcelas": 3,
+                "compra": {
+                  "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b09",
+                  "version": 1
+                }
+              }
+            ],
+            "pagamentos": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b0a",
+                "version": 1,
+                "dia": "2026-12-20",
+                "valor": 5000
+              }
+            ]
+          }
+        ],
+        "contasBancarias": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b0b",
+            "nome": "Conta sintética"
+          }
+        ],
+        "lancamentos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b0c",
+            "descricao": "Saída sintética",
+            "dia": "2026-12-20",
+            "valor": 25000
+          }
+        ],
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "cartao": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b07",
+          "version": 1,
+          "nome": "Cartão sintético",
+          "fechamento": 25,
+          "vencimento": 5
+        },
+        "totalAberto": 25000,
+        "faturas": [
+          {
+            "mes": "2027-01",
+            "fecha": "2026-12-25",
+            "vence": "2027-01-05",
+            "situacao": "parcial",
+            "total": 30000,
+            "pago": 5000,
+            "aberto": 25000,
+            "credito": 0,
+            "abertos": [
+              {
+                "categoria": "outros",
+                "valor": 25000
+              }
+            ],
+            "itens": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b08",
+                "version": 1,
+                "tipo": "parcela",
+                "descricao": "Compra sintética",
+                "categoria": "outros",
+                "valor": 30000,
+                "dia": "2026-12-10",
+                "parcela": 1,
+                "parcelas": 3,
+                "compra": {
+                  "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b09",
+                  "version": 1
+                }
+              }
+            ],
+            "pagamentos": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b0a",
+                "version": 1,
+                "dia": "2026-12-20",
+                "valor": 5000
+              }
+            ]
+          }
+        ],
+        "contasBancarias": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b0b",
+            "nome": "Conta sintética"
+          }
+        ],
+        "lancamentos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b0c",
+            "descricao": "Saída sintética",
+            "dia": "2026-12-20",
+            "valor": 25000
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "as duas versões de uma nota",
+    "consulta": "versoesDaNota",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "nota": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d02",
+          "version": 3,
+          "title": "Nota sintética",
+          "content": "{\"version\":1,\"blocks\":[]}",
+          "changed_at": "2026-12-27T12:00:00.000Z",
+          "changed_channel": "web"
+        },
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 1,
+            "title": "Nota sintética",
+            "content": "{\"version\":1,\"blocks\":[]}",
+            "written_channel": "mac",
+            "created_at": "2026-12-27T12:00:00.000Z",
+            "owner_id": "fora-do-contrato"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "nota": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d02",
+          "version": 3,
+          "title": "Nota sintética",
+          "content": "{\"version\":1,\"blocks\":[]}",
+          "changed_at": "2026-12-27T12:00:00.000Z",
+          "changed_channel": "web"
+        },
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 1,
+            "title": "Nota sintética",
+            "content": "{\"version\":1,\"blocks\":[]}",
+            "written_channel": "mac",
+            "created_at": "2026-12-27T12:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o que sobrou de uma escolha",
+    "consulta": "sobrasDeVersoes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 2,
+            "title": "",
+            "first_line": "Linha sintética",
+            "resolved_at": "2026-12-27T12:00:00.000Z",
+            "owner_id": "fora-do-contrato"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 2,
+            "title": "",
+            "first_line": "Linha sintética",
+            "resolved_at": "2026-12-27T12:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a nota excluída não guarda a versão",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "nota_excluida",
+        "message": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
+        "version": 3,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [
+          {
+            "field": "title",
+            "current": "Outro título",
+            "segredo": "texto-do-servico"
+          }
+        ],
+        "last_change": {
+          "channel": "web",
+          "at": "2026-12-26T13:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "nota_excluida",
+        "message": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
+        "version": 3,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [
+          {
+            "field": "title",
+            "current": "Outro título"
+          }
+        ],
+        "last_change": {
+          "channel": "web",
+          "at": "2026-12-26T13:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega o cabeçalho da transcrição",
+    "consulta": "detalheDaTranscricao",
+    "status": 200,
+    "servico": {
+      "data": {
+        "title": "Reunião sintética",
+        "startedAt": "2026-03-16T14:00:00Z",
+        "durationMs": 5000,
+        "speakers": [
+          {
+            "id": "s1",
+            "label": "Pessoa 1",
+            "labelStatus": "provisional"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "title": "Reunião sintética",
+        "startedAt": "2026-03-16T14:00:00Z",
+        "durationMs": 5000,
+        "speakers": [
+          {
+            "id": "s1",
+            "label": "Pessoa 1",
+            "labelStatus": "provisional"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega trechos de transcrição como texto",
+    "consulta": "trechosDaTranscricao",
+    "status": 200,
+    "servico": {
+      "data": {
+        "items": [
+          {
+            "kind": "fala",
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "speakerId": "s1",
+            "startMs": 0,
+            "endMs": 2000,
+            "text": "Texto sintético <em>literal</em>.",
+            "flags": ["uncertainVoice"],
+            "part": 0,
+            "parts": 1
+          },
+          {
+            "kind": "lacuna",
+            "startMs": 2000,
+            "endMs": 3000,
+            "gapKind": "missing"
+          }
+        ],
+        "nextOffset": null
+      }
+    },
+    "pagina": {
+      "dados": {
+        "items": [
+          {
+            "kind": "fala",
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "speakerId": "s1",
+            "startMs": 0,
+            "endMs": 2000,
+            "text": "Texto sintético <em>literal</em>.",
+            "flags": ["uncertainVoice"],
+            "part": 0,
+            "parts": 1
+          },
+          {
+            "kind": "lacuna",
+            "startMs": 2000,
+            "endMs": 3000,
+            "gapKind": "missing"
+          }
+        ],
+        "nextOffset": null
+      }
+    }
+  },
+  {
+    "caso": "escolhasDeModulos sai só com os campos dele",
+    "consulta": "escolhasDeModulos",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "modulos": [
+          {
+            "modulo": "habitos",
+            "nome": "Hábitos",
+            "id": null,
+            "version": null,
+            "oculto": false,
+            "desativado": false,
+            "desativavel": true,
+            "motivo": null,
+            "para": {
+              "conexoes": [],
+              "avisos": [],
+              "trabalhos": []
+            },
+            "antes": null
+          }
+        ],
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "modulos": [
+          {
+            "modulo": "habitos",
+            "nome": "Hábitos",
+            "id": null,
+            "version": null,
+            "oculto": false,
+            "desativado": false,
+            "desativavel": true,
+            "motivo": null,
+            "para": {
+              "conexoes": [],
+              "avisos": [],
+              "trabalhos": []
+            },
+            "antes": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "recibo aplicado vale para os comandos das áreas",
+    "comandos": ["criarEscolhaDeModulo", "mudarEscolhaDeModulo"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": 1
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": 1
+      }
+    }
+  },
+  {
+    "caso": "área desativada pela pessoa",
+    "consulta": "tarefasDeHoje",
+    "status": 409,
+    "servico": {
+      "error": {
+        "code": "modulo_desativado",
+        "message": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "codigo": "modulo_desativado",
+      "mensagem": "Você desativou esta área. Reative em Ajustes para voltar a usar. O que estava salvo continua salvo."
+    }
+  },
+  {
+    "caso": "recibo modulo_desconhecido leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "modulo_desconhecido",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "modulo_desconhecido",
+        "message": "Esta área não existe.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo nao_desativavel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "nao_desativavel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "nao_desativavel",
+        "message": "Esta área não pode ser desativada.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo escolha_existente leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "escolha_existente",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "escolha_existente",
+        "message": "Esta área já foi ajustada. Atualize a tela.",
         "version": null,
         "change_number": null,
         "recorded_at": "2026-12-27T13:00:00.000Z",

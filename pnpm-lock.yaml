@@ -368,6 +368,9 @@ importers:
       '@app/painel':
         specifier: workspace:*
         version: link:../../modules/painel
+      '@app/projetos':
+        specifier: workspace:*
+        version: link:../../modules/projetos
       '@app/reunioes':
         specifier: workspace:*
         version: link:../../modules/reunioes
@@ -844,6 +847,43 @@ importers:
         specifier: 19.3.4
         version: 19.3.4
 
+  modules/projetos:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
   modules/reunioes:
     dependencies:
       '@app/base':
@@ -918,6 +958,9 @@ importers:
       '@app/base':
         specifier: workspace:*
         version: link:../base
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@tanstack/react-query':
         specifier: 5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)

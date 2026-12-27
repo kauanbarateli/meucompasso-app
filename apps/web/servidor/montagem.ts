@@ -23,11 +23,13 @@ import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import {
   contaNoServidor,
   contaPodeReceberAviso,
+  emailConfirmadoDaConta,
   enderecoDaContaParaAviso,
 } from "@app/conta/servidor";
 import { contaAPagarAindaAvisa, criarFinancasNoServidor } from "@app/financas/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { notasNoServidor } from "@app/notas/servidor";
+import { projetosNoServidor } from "@app/projetos/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
 import {
   type Api,
@@ -38,7 +40,7 @@ import {
 } from "@app/servidor/api";
 import { versaoDasAcoes } from "@app/servidor/atividade";
 import { type Banco, criarBanco } from "@app/servidor/banco";
-import { criarRecebimentoDeDiagnostico } from "@app/servidor/diagnostico";
+import { criarRecebimentoDeDiagnostico, type EnviarAlerta } from "@app/servidor/diagnostico";
 import {
   type Correio,
   conferirEnvio,
@@ -49,7 +51,8 @@ import {
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import { criarInterruptores } from "@app/servidor/interruptores";
-import type { ModuloNoServidor } from "@app/servidor/modulo";
+import { agendar, type ModuloDeclarado, type ModuloNoServidor } from "@app/servidor/modulo";
+import { criarEscolhasDeModulos } from "@app/servidor/modulos-da-pessoa";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
 import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
@@ -62,6 +65,7 @@ import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
+import { compromissos } from "./fonte-de-compromissos.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
@@ -80,6 +84,26 @@ const origemDaRede = (pedido: Request) => {
 const agendaNoServidor = criarAgendaNoServidor(registrar);
 const capturaNoServidor = criarCapturaNoServidor(DESTINOS_DA_CAPTURA);
 
+/** Como o aviso de desligamento e os Ajustes chamam cada alvo (ADR 0076 e 0095). */
+export const NOMES_DOS_ALVOS = {
+  tarefas: "Tarefas",
+  projetos: "Projetos",
+  habitos: "Hábitos",
+  agenda: "Agenda",
+  financas: "Finanças",
+  avisos: "Avisos",
+  captura: "Captura",
+  notas: "Notas",
+  biblioteca: "Biblioteca",
+  arquivos: "Drive",
+  reunioes: "Reuniões",
+  conexoes: "Conexões",
+  cofre: "Cofre",
+  assistente: "Assistente",
+  conta: "Conta",
+  google: "A conexão com o Google",
+} as const;
+
 export const CONTA = contaNoServidor;
 export function cofreLiberado(titular: string): boolean {
   return (process.env.COFRE_CONTAS_DE_TESTE ?? "")
@@ -87,7 +111,8 @@ export function cofreLiberado(titular: string): boolean {
     .some((id) => id.trim().toLowerCase() === titular);
 }
 
-export function definirModulos<const M extends readonly ModuloNoServidor[]>(modulos: M): M {
+/** No registro do produto, todo módulo declara o que a pessoa pode fazer com ele (ADR 0095). */
+export function definirModulos<const M extends readonly ModuloDeclarado[]>(modulos: M): M {
   if (modulos.some((modulo) => modulo.id === "cofre" && versaoDasAcoes([modulo]))) {
     throw new Error("O Cofre não declara ações úteis.");
   }
@@ -97,10 +122,11 @@ export function definirModulos<const M extends readonly ModuloNoServidor[]>(modu
 export const MODULOS = definirModulos([
   contaNoServidor,
   tarefasNoServidor,
+  projetosNoServidor,
   habitosNoServidor,
   criarFinancasNoServidor({ ids }),
   agendaNoServidor,
-  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, ids }),
+  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar }),
   bibliotecaNoServidor,
   capturaNoServidor,
   notasNoServidor,
@@ -125,24 +151,12 @@ export const MODULOS = definirModulos([
     ],
     conexoes: [],
   }),
+  criarEscolhasDeModulos({
+    // O tipo dito aqui: o registro se refere a si mesmo, e sem ele tudo viraria `any`.
+    modulos: (): readonly ModuloNoServidor[] => MODULOS,
+    nomes: NOMES_DOS_ALVOS,
+  }),
 ] as const);
-/** Como o aviso chama cada alvo do interruptor de operação (ADR 0076). */
-export const NOMES_DOS_ALVOS = {
-  tarefas: "Tarefas",
-  habitos: "Hábitos",
-  agenda: "Agenda",
-  financas: "Finanças",
-  avisos: "Avisos",
-  captura: "Captura",
-  notas: "Notas",
-  biblioteca: "Biblioteca",
-  arquivos: "Drive",
-  reunioes: "Reuniões",
-  conexoes: "Conexões",
-  cofre: "Cofre",
-  assistente: "Assistente",
-  google: "A conexão com o Google",
-} as const;
 
 /** O app instalado mais antigo que o serviço ainda atende. Só muda aqui. */
 export const VERSOES_MINIMAS = { app: "0.1.0", contrato: 1 } as const;
@@ -206,7 +220,10 @@ interface Montagem {
   origem: string;
 }
 
-export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Montagem {
+export function montar(
+  receberDiagnostico?: (registro: Diagnostico) => void,
+  enviarAlerta?: EnviarAlerta,
+): Montagem {
   // O endereço é o do papel do serviço. Com o papel que migra, a API recusa atender.
   const connectionString = exigirAmbiente("BANCO_SERVICO_URL");
   const banco = criarBanco({ connectionString });
@@ -253,20 +270,15 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     ids,
     retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
     registrar,
-  });
-  const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
-  const modulos = comConfigurados(MODULOS, [
-    conexoes.modulo,
-    criarArquivosNoServidor({
-      disponivel: Boolean(armazenamento),
-      ...(armazenamento && {
-        banco: bancoDoExecutor,
-        armazenamento: armazenamento.porta,
+    // O calendário mudou: os avisos de compromisso voltam a olhar.
+    aoMudarEventos: (contexto) =>
+      agendar(contexto, {
+        id: ids.novo(),
+        modulo: "avisos",
+        tipo: "compromissos",
+        entidade: contexto.titular,
       }),
-    }),
-  ]);
-  const diagnostico = montarDiagnostico({ connectionString, modulos, relogio });
-  const registrarDaOperacao = receberDiagnostico ?? diagnostico.registrar;
+  });
   const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
   const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
   // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
@@ -275,6 +287,34 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   if (envio && "desligado" in envio) {
     registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
   }
+  const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
+  const modulos: ModuloNoServidor[] = comConfigurados(MODULOS, [
+    conexoes.modulo,
+    // A pausa e a retomada são as dos módulos já configurados.
+    criarEscolhasDeModulos({ modulos: () => modulos, nomes: NOMES_DOS_ALVOS }),
+    criarAvisosNoServidor({
+      fontes: FONTES_DE_AVISOS,
+      compromissos,
+      ids,
+      registrar,
+      emailDisponivel: Boolean(envio && "segredo" in envio),
+      emailConfirmado: emailConfirmadoDaConta,
+    }),
+    criarArquivosNoServidor({
+      disponivel: Boolean(armazenamento),
+      ...(armazenamento && {
+        banco: bancoDoExecutor,
+        armazenamento: armazenamento.porta,
+      }),
+    }),
+  ]);
+  const diagnostico = montarDiagnostico({
+    connectionString,
+    modulos,
+    relogio,
+    ...(enviarAlerta && { enviarAlerta }),
+  });
+  const registrarDaOperacao = receberDiagnostico ?? diagnostico.registrar;
   let correio: Correio | null = null;
   let bancoDoCorreio: Banco | null = null;
   if (caixaDeEmail && envio && "segredo" in envio) {
@@ -288,15 +328,32 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
       agora: relogio.agora,
       registrar,
       async conferirAviso(conexao, titular, ocorrencia, endereco, resumos, agora) {
+        if (
+          (await interruptores.desligado("module", "avisos")) ||
+          (await interruptores.desligado("module", "financas"))
+        )
+          return "adiar";
         const consultar = (consulta: string, parametros: readonly unknown[]) =>
           conexao.query(consulta, [...parametros]);
         if (!(await contaPodeReceberAviso(consultar, titular, endereco, resumos, agora)))
           return false;
         await conexao.query("SET LOCAL ROLE app_person");
         await conexao.query("SELECT set_config('app.owner_id', $1, true)", [titular]);
-        const aviso = await conferirAvisoParaEmail(consultar, titular, ocorrencia);
-        const permitido =
-          aviso && (await contaAPagarAindaAvisa(consultar, titular, aviso.item, aviso.marca));
+        // E-mail já na fila não sai de área que a pessoa desativou depois.
+        const { rows: desativadas } = await consultar(
+          "SELECT 1 FROM module_settings WHERE owner_id = $1 AND module IN ('avisos', 'financas') AND disabled",
+          [titular],
+        );
+        const avisos = desativadas.length
+          ? []
+          : await conferirAvisoParaEmail(consultar, titular, ocorrencia);
+        let permitido = false;
+        for (const aviso of avisos) {
+          if (await contaAPagarAindaAvisa(consultar, titular, aviso.item, aviso.marca)) {
+            permitido = true;
+            break;
+          }
+        }
         await conexao.query("RESET ROLE");
         return Boolean(permitido);
       },
@@ -318,42 +375,64 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     if (!fila || !banco || !envio || !("segredo" in envio)) return Promise.resolve();
     const assinador = criarCancelamentoDeEmail(envio.segredo);
     return acompanhar(async () => {
+      await fila.despachar();
+      if (
+        (await interruptores.desligado("module", "avisos")) ||
+        (await interruptores.desligado("module", "financas"))
+      )
+        return;
       for (let lote = 0; lote < 20; lote++) {
         const pendentes = await banco.comoExecutor(avisosComEmailPendente);
-        for (const { owner_id, id } of pendentes) {
-          const consultar = (consulta: string, parametros: readonly unknown[]) =>
-            banco.conexoes.query(consulta, [...parametros]);
-          const endereco = await enderecoDaContaParaAviso(consultar, owner_id);
-          if (!endereco) {
-            await banco.comoPessoa(identificador(owner_id), (transacao) =>
-              descartarAvisoSemEndereco(transacao, owner_id, id),
-            );
-            continue;
-          }
-          const cancelamento = new URL("/api/cancelar-avisos", origem);
-          cancelamento.searchParams.set("codigo", assinador.emitir(owner_id, "contaapagar"));
-          await fila.enfileirar(
-            {
-              tipo: "aviso",
-              para: endereco,
-              conta: owner_id,
-              ocorrencia: id,
-              link: new URL("/financas", origem).href,
-              cancelamento: cancelamento.href,
-              ...modeloDeEmail("aviso"),
-            },
-            async (conexao) => {
-              await conexao.query("SET LOCAL ROLE app_person");
-              await conexao.query("SELECT set_config('app.owner_id', $1, true)", [owner_id]);
-              const transferida = await transferirAvisoParaEmail(
-                (consulta, parametros) => conexao.query(consulta, [...parametros]),
-                owner_id,
-                id,
+        for (const { owner_id, horario: instanteDoAviso } of pendentes) {
+          try {
+            const horario = new Date(instanteDoAviso).toISOString();
+            if (Date.parse(relogio.agora()) - Date.parse(horario) > 24 * 60 * 60_000) {
+              await banco.comoPessoa(identificador(owner_id), (transacao) =>
+                descartarAvisoSemEndereco(transacao, owner_id, horario),
               );
-              await conexao.query("RESET ROLE");
-              return transferida;
-            },
-          );
+              continue;
+            }
+            const consultar = (consulta: string, parametros: readonly unknown[]) =>
+              banco.conexoes.query(consulta, [...parametros]);
+            const endereco = await enderecoDaContaParaAviso(consultar, owner_id);
+            if (!endereco) {
+              await banco.comoPessoa(identificador(owner_id), (transacao) =>
+                descartarAvisoSemEndereco(transacao, owner_id, horario),
+              );
+              continue;
+            }
+            const cancelamento = new URL("/api/cancelar-avisos", origem);
+            cancelamento.searchParams.set("codigo", assinador.emitir(owner_id, "contaapagar"));
+            await fila.enfileirar(
+              {
+                tipo: "aviso",
+                para: endereco,
+                conta: owner_id,
+                ocorrencia: horario,
+                link: new URL("/financas", origem).href,
+                cancelamento: cancelamento.href,
+                ...modeloDeEmail("aviso"),
+              },
+              async (conexao) => {
+                await conexao.query("SET LOCAL ROLE app_person");
+                await conexao.query("SELECT set_config('app.owner_id', $1, true)", [owner_id]);
+                const transferida = await transferirAvisoParaEmail(
+                  (consulta, parametros) => conexao.query(consulta, [...parametros]),
+                  owner_id,
+                  horario,
+                );
+                await conexao.query("RESET ROLE");
+                return transferida;
+              },
+            );
+          } catch {
+            registrar({
+              evento: "email",
+              tipo: "aviso",
+              codigo: "transferencia_indisponivel",
+              contagem: 1,
+            });
+          }
         }
         await fila.despachar();
         if (pendentes.length < 20) return;
@@ -403,7 +482,11 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     origem,
     chave,
     registrar: registrarDaOperacao,
-    ...(receberDiagnostico && { registrarFalhaDePapel: receberDiagnostico }),
+    medirConsumo: diagnostico.ativo,
+    registrarFalhaDePapel: (registro: Diagnostico) => {
+      receberDiagnostico?.(registro);
+      diagnostico.registrarFalhaDePapel(registro);
+    },
     diagnostico: diagnostico.metadados,
     gatilho: () => after(() => Promise.all([executor.disparar(), despacharEmails()])),
     ...(armazenamento && { armazenamento: armazenamento.porta }),
@@ -426,6 +509,7 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     registrar: registrarDaOperacao,
     diagnostico: diagnostico.metadados,
     manterDiagnostico: diagnostico.manter,
+    ...(diagnostico.diagnosticoDaFila && { diagnosticoDaFila: diagnostico.diagnosticoDaFila }),
     ...(diagnostico.enviarAlerta && { enviarAlerta: diagnostico.enviarAlerta }),
     interruptores,
     ...(armazenamento && { armazenamento: armazenamento.porta }),

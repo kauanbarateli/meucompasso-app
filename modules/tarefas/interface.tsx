@@ -29,14 +29,17 @@ import {
   type Tarefa,
   type TarefaDoDia,
 } from "./dominio.ts";
-import type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+import type { AcaoRegistradaDaTarefa, ColunaRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
 import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
 import type { PedidoDaTarefa } from "./lib/salvamento.ts";
 import "./lib/tarefas.css";
 
-export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+export type {
+  AcaoRegistradaDaTarefa,
+  ColunaRegistradaDaTarefa,
+} from "./lib/acoes-registradas.tsx";
 export { RascunhoRecuperado, ResolverConflito } from "./lib/conflito-de-sincronizacao.tsx";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
 /** Para quem sai da conta: os identificadores de envio guardados neste navegador. */
@@ -408,6 +411,7 @@ function useEstadoDeTarefas(
 
 interface AcoesExtras {
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
+  colunaExtra?: ColunaRegistradaDaTarefa | undefined;
 }
 
 const ContextoDeTarefas = createContext<
@@ -422,6 +426,7 @@ export function ProvedorDeTarefas({
   somenteLeitura = false,
   motivoIndisponivel,
   acoesExtras,
+  colunaExtra,
   escrita,
 }: {
   children: ReactNode;
@@ -432,7 +437,7 @@ export function ProvedorDeTarefas({
 } & AcoesExtras) {
   const estado = useEstadoDeTarefas(retomar, somenteLeitura, escrita);
   return (
-    <ContextoDeTarefas.Provider value={{ ...estado, acoesExtras, motivoIndisponivel }}>
+    <ContextoDeTarefas.Provider value={{ ...estado, acoesExtras, colunaExtra, motivoIndisponivel }}>
       {children}
     </ContextoDeTarefas.Provider>
   );
@@ -702,6 +707,7 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     erro,
     tentarDeNovo,
     acoesExtras: acoesDoProvedor,
+    colunaExtra,
     escrita,
     corrigir,
     mostrar,
@@ -719,6 +725,7 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     <>
       <ListaDeTarefasInterna
         acoesExtras={acoesExtras ?? acoesDoProvedor}
+        colunaExtra={colunaExtra}
         avisoDoEnvio={
           escrita
             ? (tarefa) =>

@@ -8,21 +8,20 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it("a sonda mostra apenas disponibilidade e a operação continua fechada", async () => {
+it("a sonda externa não consulta o banco, mesmo que esteja indisponível", async () => {
   vi.stubEnv("BANCO_SERVICO_URL", "postgresql://localhost/teste");
-  const consultar = vi.spyOn(pg.Pool.prototype, "query");
-  consultar.mockImplementationOnce(async () => ({ rows: [] }) as never);
-  consultar.mockImplementationOnce(async () => {
+  const consultar = vi.spyOn(pg.Pool.prototype, "query").mockImplementation(() => {
     throw new Error("MARCADOR");
   });
   const pedido = new Request("https://exemplo.invalid/api/operacao", {
     headers: { cookie: "sessao=MARCADOR" },
   });
-  const saudavel = await vivo();
-  expect(saudavel.status).toBe(204);
-  expect(saudavel.headers.get("cache-control")).toBe("no-store");
-  const indisponivel = await vivo();
-  expect(indisponivel.status).toBe(503);
-  expect(await indisponivel.text()).toBe("");
+  for (let i = 0; i < 2; i++) {
+    const resposta = await vivo();
+    expect(resposta.status).toBe(204);
+    expect(resposta.headers.get("cache-control")).toBe("no-store");
+    expect(await resposta.text()).toBe("");
+  }
+  expect(consultar).not.toHaveBeenCalled();
   expect(painel(pedido).status).toBe(404);
 });

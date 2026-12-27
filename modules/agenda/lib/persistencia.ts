@@ -165,6 +165,19 @@ export const compromissosNaJanela = (contexto: Contexto, desde: DiaCivil, ate: D
     .orderBy("id")
     .execute();
 
+/** Há evento ou reserva de hoje em diante: enquanto houver, os avisos voltam a olhar. */
+export const temCompromissoAdiante = async (contexto: Contexto, dia: DiaCivil) =>
+  (await linhas(contexto)
+    .select("id")
+    .where("deleted_at", "is", null)
+    .where((e) => e.or([e("last_on", "is", null), e("last_on", ">=", dia)]))
+    .limit(1)
+    .executeTakeFirst()) !== undefined;
+
+/** O evento próprio ainda existe: só ele pode ter antecedência sua. */
+export const eventoProprioExiste = async (contexto: Contexto, id: Id) =>
+  (await eventoAtivo(contexto, id).select("id").executeTakeFirst()) !== undefined;
+
 function camposDoEvento(gravada: DefinicaoGravada, versao: number): Campos {
   const { title, category, location, description, exceptions } = definicaoNormalizada(gravada);
   const porDia = exceptions.map(({ original_date, replacement }) => [

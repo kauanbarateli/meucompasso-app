@@ -124,6 +124,15 @@ button.conexoes-linha:hover {
   flex: none;
 }
 
+/* Uma linha por calendário atrasado, abaixo da situação da conta. */
+.conexoes-atraso {
+  grid-column: 2 / -1;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+  overflow-wrap: anywhere;
+}
+
 .conexoes-acao {
   margin-top: var(--mc-space-18);
 }

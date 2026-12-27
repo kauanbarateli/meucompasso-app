@@ -106,6 +106,7 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let habito: HabitoEmCopia?
     public let caderno: CadernoEmCopia?
     public let nota: NotaEmCopia?
+    public let versaoDeNota: VersaoEmCopia?
 
     private enum Campo: String, CodingKey { case type, entity_id, version, operation, fields }
 
@@ -119,6 +120,8 @@ public struct MudancaDaCopia: Codable, Sendable {
         habito = type == "habito" ? try campos.decodeIfPresent(HabitoEmCopia.self, forKey: .fields) : nil
         caderno = type == "caderno" ? try campos.decodeIfPresent(CadernoEmCopia.self, forKey: .fields) : nil
         nota = type == "nota" ? try campos.decodeIfPresent(NotaEmCopia.self, forKey: .fields) : nil
+        versaoDeNota = type == "versao_de_nota"
+            ? try campos.decodeIfPresent(VersaoEmCopia.self, forKey: .fields) : nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -131,6 +134,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encodeIfPresent(habito, forKey: .fields)
         try campos.encodeIfPresent(caderno, forKey: .fields)
         try campos.encodeIfPresent(nota, forKey: .fields)
+        try campos.encodeIfPresent(versaoDeNota, forKey: .fields)
     }
 
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
@@ -139,6 +143,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         "habito": { $0.habito?.valido == true },
         "nota": { $0.nota?.valido == true },
         "tarefa": { $0.fields.map(validarTarefa) ?? false },
+        "versao_de_nota": { $0.versaoDeNota?.valido == true },
     ]
     static var tiposConhecidos: [String] { formatos.keys.sorted() }
 
@@ -163,7 +168,8 @@ public struct MudancaDaCopia: Codable, Sendable {
               entity_id.range(of: Self.identificador, options: .regularExpression) != nil
         else { return false }
         switch operation {
-        case "delete": return fields == nil && habito == nil && caderno == nil && nota == nil
+        case "delete":
+            return fields == nil && habito == nil && caderno == nil && nota == nil && versaoDeNota == nil
         case "upsert": return validar(self)
         default: return false
         }

@@ -15,6 +15,7 @@
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 
+exigir_sistema
 exigir_destino_sem_link
 exigir_app_fechado
 trancar

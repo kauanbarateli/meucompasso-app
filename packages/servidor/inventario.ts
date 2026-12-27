@@ -74,7 +74,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
     para: "Permitir que você retome o rascunho no navegador autorizado.",
-    prazo: `A escolha e a chave vencem após trinta dias; a linha sai com a conta ou na limpeza em até ${PRAZOS_CUMPRIDOS.vencidos} dias após vencer.`,
+    prazo: `A escolha e a chave vencem após trinta dias sem uso; a linha sai com a conta ou na limpeza em até ${PRAZOS_CUMPRIDOS.vencidos} dias após vencer.`,
     recebe: RECEBE,
   },
   {
@@ -90,7 +90,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     tabela: "operation_diagnostics.account_usage",
     colunas: colunas({ tecnico: "day account_ref event count" }),
     guarda:
-      "Contagens diárias de consultas e comandos por uma referência trocada da conta, sem conteúdo ou código de pedido.",
+      "As contagens diárias de consultas e comandos, associadas a uma referência trocada da conta, sem conteúdo ou código de pedido.",
     para: "Estimar o consumo de recursos e planejar as cotas do serviço.",
     prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
     recebe: RECEBE,
@@ -221,9 +221,10 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   },
   {
     tabela: "identity.email_suppression",
-    colunas: colunas({ identificacao: "address_hash", tecnico: "reason expires_at" }),
-    guarda: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
-    para: "Parar de enviar para esse endereço.",
+    colunas: colunas({ identificacao: "address_hash", tecnico: "reason expires_at notice_only" }),
+    guarda:
+      "Um resumo do endereço que devolveu uma mensagem ou reclamou dela, e se a reclamação é só dos avisos.",
+    para: "Parar de enviar para esse endereço ou só desligar os avisos.",
     prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
     recebe: RECEBE,
   },

@@ -16,6 +16,21 @@ import {
 export const ANTECEDENCIAS = ["na_hora", "10_minutos", "1_hora", "1_dia"] as const;
 export type Antecedencia = (typeof ANTECEDENCIAS)[number];
 
+/** Antes de um compromisso: a preferência geral e a escolha de um evento próprio. */
+export const ANTECEDENCIAS_DE_COMPROMISSO = [
+  "5_minutos",
+  "10_minutos",
+  "15_minutos",
+  "30_minutos",
+] as const;
+export type AntecedenciaDeCompromisso = (typeof ANTECEDENCIAS_DE_COMPROMISSO)[number];
+/** A antecedência de quem nunca mexeu: o aviso começa ligado. */
+export const ANTECEDENCIA_DE_PARTIDA: AntecedenciaDeCompromisso = "10_minutos";
+/** Até onde se marca aviso de compromisso. Uma série não enche a central de meses à frente. */
+export const HORIZONTE_DE_COMPROMISSOS_MS = 48 * 60 * 60_000;
+/** `padrao`: o evento próprio voltou a seguir a preferência geral. */
+export type AntecedenciaGravada = Antecedencia | AntecedenciaDeCompromisso | "padrao";
+
 export const ADIAMENTOS = ["10_minutos", "1_hora", "amanha_9h"] as const;
 export type Adiamento = (typeof ADIAMENTOS)[number];
 
@@ -41,7 +56,7 @@ export interface Item {
 /** O que a pessoa pediu para um item: a distância até o prazo, e não um momento. */
 export interface Escolha {
   /** Nula: a pessoa tirou o aviso. */
-  antecedencia: Antecedencia | null;
+  antecedencia: AntecedenciaGravada | null;
   hora: string | null;
   definidaEm: Instante;
 }
@@ -165,6 +180,83 @@ export function planejar({
   return plano;
 }
 
+/** Uma ocorrência com hora, já juntada entre contas, que ainda pode avisar. */
+export interface Compromisso {
+  /** O mesmo para o mesmo compromisso e a mesma ocorrência, venha de que conta vier. */
+  item: string;
+  inicio: Instante;
+  /** Nula: este evento próprio ficou sem aviso. */
+  antecedencia: AntecedenciaDeCompromisso | null;
+}
+
+/** A marca prende o aviso ao começo, e não à antecedência: trocar esta não repete o aviso. */
+export const marcaDoCompromisso = (inicio: Instante) => `${inicio}|inicio`;
+export const comecoDaMarca = (marca: string) => marca.slice(0, marca.indexOf("|")) as Instante;
+
+const MINUTOS_ANTES: Record<AntecedenciaDeCompromisso, number> = {
+  "5_minutos": 5,
+  "10_minutos": 10,
+  "15_minutos": 15,
+  "30_minutos": 30,
+};
+
+interface Marcacao {
+  item: string;
+  marca: string;
+  horario: Instante;
+}
+
+/**
+ * O que fazer com os avisos de compromisso, pelo retrato de agora. `compromissos` traz tudo o que
+ * começa daqui até o horizonte: o que não está nele (cancelado, recusado, movido, apagado ou de
+ * conta desconectada) perde o aviso que ainda não tocou.
+ */
+export function planejarCompromissos({
+  compromissos,
+  avisos,
+  preferencia,
+  agora,
+}: {
+  compromissos: readonly Compromisso[];
+  avisos: readonly (Aviso & { item: string })[];
+  preferencia: Preferencia;
+  agora: Instante;
+}) {
+  const desejados = new Map<string, Marcacao>();
+  for (const { item, inicio, antecedencia } of preferencia.desligado ? [] : compromissos) {
+    // Compromisso que já começou não gera aviso atrasado.
+    if (!antecedencia || inicio <= agora) continue;
+    const horario = instante(
+      new Date(Date.parse(inicio) - MINUTOS_ANTES[antecedencia] * MINUTO).toISOString(),
+    );
+    desejados.set(item, { item, marca: marcaDoCompromisso(inicio), horario });
+  }
+
+  const criar: Marcacao[] = [];
+  const marcar: Marcacao[] = [];
+  const cancelar: { item: string; marca: string }[] = [];
+  for (const aviso of avisos) {
+    // O que tocou ou foi visto é história.
+    if (aviso.cancelado || aviso.tocadoEm || aviso.vistoEm) continue;
+    const desejado = desejados.get(aviso.item);
+    if (desejado?.marca !== aviso.marca) {
+      // Quem adiou pediu para ser lembrado mesmo com o compromisso já começado.
+      if (aviso.adiadoAte && !preferencia.desligado && comecoDaMarca(aviso.marca) <= agora) {
+        continue;
+      }
+      cancelar.push({ item: aviso.item, marca: aviso.marca });
+    } else if (!aviso.adiadoAte && desejado.horario !== aviso.horario) marcar.push(desejado);
+  }
+  for (const desejado of desejados.values()) {
+    const existente = avisos.find(
+      ({ item, marca }) => item === desejado.item && marca === desejado.marca,
+    );
+    if (!existente) criar.push(desejado);
+    else if (existente.cancelado && !existente.tocadoEm) marcar.push(desejado);
+  }
+  return { criar, marcar, cancelar };
+}
+
 /** Na hora de tocar, com o plano já aplicado: o que continua de pé e venceu, toca. */
 export const podeTocar = (aviso: Aviso, agora: Instante) =>
   !aviso.cancelado && !aviso.tocadoEm && devidoEm(aviso) <= agora;
@@ -197,6 +289,9 @@ export function previaDoFuso<A extends Aviso>(avisos: readonly A[], novo: Fuso, 
   return central(avisos, agora).proximos.map((aviso) => ({
     aviso,
     antes: devidoEm(aviso),
-    depois: aviso.adiadoAte ?? horarioDaMarca(aviso.marca, novo),
+    // O compromisso é um instante marcado: o fuso da conta não o muda.
+    depois:
+      aviso.adiadoAte ??
+      (aviso.marca.endsWith("|inicio") ? aviso.horario : horarioDaMarca(aviso.marca, novo)),
   }));
 }

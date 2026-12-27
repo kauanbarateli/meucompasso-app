@@ -16,7 +16,11 @@ interface Tentativa {
 }
 
 /** Os identificadores de uma tentativa só vivem na memória da conta que abriu a página. */
-export function criarFotosDoPerfil(conta: string, novoId: () => string): PortaDeFotoDoPerfil {
+export function criarFotosDoPerfil(
+  conta: string,
+  novoId: () => string,
+  finalidade: "foto_perfil" | "capa_painel" = "foto_perfil",
+): PortaDeFotoDoPerfil {
   const porta = criarPorta(conta);
   const tentativas = new Map<string, Tentativa>();
   return {
@@ -38,7 +42,7 @@ export function criarFotosDoPerfil(conta: string, novoId: () => string): PortaDe
           (await porta.pedir(
             {
               operation_id: tentativa.pedido,
-              purpose: "foto_perfil",
+              purpose: finalidade,
               name: arquivo.name,
               size: arquivo.size,
               sha256: resumo,

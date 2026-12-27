@@ -387,11 +387,13 @@ export function TelaDoDrive({
   navegacao,
   fuso,
   offline = false,
+  abrirTranscricao,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
   offline?: boolean;
+  abrirTranscricao?: (id: string) => void;
 }) {
   if (offline)
     return (
@@ -401,17 +403,26 @@ export function TelaDoDrive({
         icone="offline"
       />
     );
-  return <DriveOnline arquivos={arquivos} navegacao={navegacao} fuso={fuso} />;
+  return (
+    <DriveOnline
+      arquivos={arquivos}
+      navegacao={navegacao}
+      fuso={fuso}
+      abrirTranscricao={abrirTranscricao}
+    />
+  );
 }
 
 function DriveOnline({
   arquivos,
   navegacao,
   fuso,
+  abrirTranscricao,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
+  abrirTranscricao?: ((id: string) => void) | undefined;
 }) {
   const cliente = useCliente();
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
@@ -573,6 +584,10 @@ function DriveOnline({
     definirErro(null);
     if (item.kind === "folder") {
       navegacao.irPara(item.id);
+      return;
+    }
+    if (item.origin === "timbro" && abrirTranscricao) {
+      abrirTranscricao(item.id);
       return;
     }
     try {
@@ -872,7 +887,7 @@ function DriveOnline({
                     {prontos.map((item) => (
                       <tr key={item.id}>
                         <th scope="row">
-                          {item.origin === "timbro" ? (
+                          {item.origin === "timbro" && !abrirTranscricao ? (
                             <span className="drive-nome">
                               <span className="drive-tipo-icone" data-cor={cor(item.id)}>
                                 <Icone nome="arquivo" tamanho={19} />

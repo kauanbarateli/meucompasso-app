@@ -544,3 +544,20 @@ async function marcarProxima(contexto: Contexto, ids: GeradorDeIds, serie: Serie
     .where("id", "=", serie.id)
     .execute();
 }
+
+/** Área reativada: cada regra em uso é olhada agora, e a fila marca a próxima geração. */
+export async function retomarRepeticoes(contexto: Contexto, ids: GeradorDeIds) {
+  const { rows } = await sql<{ id: Id }>`
+    UPDATE bill_series SET next_run_on = NULL
+     WHERE owner_id = ${contexto.titular} AND NOT paused
+    RETURNING id
+  `.execute(contexto.banco);
+  for (const { id } of rows) {
+    await agendar(contexto, {
+      id: ids.novo(),
+      modulo: "financas",
+      tipo: TIPO_DA_SERIE,
+      entidade: id,
+    });
+  }
+}

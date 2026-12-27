@@ -1,13 +1,16 @@
 "use client";
 
+import { usePortaDeRascunhos } from "@app/cliente/rascunhos-interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
-import { Botao, Campo, CampoSenha } from "@app/ui";
-import { createContext, type FormEvent, useContext, useState } from "react";
+import { Botao, Campo, CampoSenha, Selecao } from "@app/ui";
+import { createContext, type FormEvent, useContext, useState, useSyncExternalStore } from "react";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 import { FormularioDeSair } from "./saida.tsx";
 import "./entrada.css";
 
+const naoObservar = () => () => {};
+const zero = () => 0;
 const ContaDoPerfil = createContext<string | null>(null);
 export const ContextoDoPerfilWeb = ContaDoPerfil.Provider;
 
@@ -20,6 +23,12 @@ export function MeuPerfilWeb() {
   const [falhaEmail, setFalhaEmail] = useState("");
   const [emailSolicitado, setEmailSolicitado] = useState(false);
   const { tentarDeNovo } = useMinhaConta();
+  const rascunhos = usePortaDeRascunhos();
+  useSyncExternalStore(rascunhos?.observar ?? naoObservar, rascunhos?.versao ?? zero, zero);
+  const [alterandoRascunhos, setAlterandoRascunhos] = useState(false);
+  const [erroRascunhos, setErroRascunhos] = useState<string | null>(null);
+  const [escolhaPendente, setEscolhaPendente] = useState<boolean | null>(null);
+  const [chavePendente, setChavePendente] = useState(false);
 
   async function trocarEndereco(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -53,6 +62,11 @@ export function MeuPerfilWeb() {
     enviar(true);
     concluir(false);
     falhar(undefined);
+    if (rascunhos && !(await rascunhos.prepararTrocaDeSenha())) {
+      enviar(false);
+      falhar("Não foi possível preparar seus rascunhos. Tente de novo.");
+      return;
+    }
     const resposta = await pedirSobreSenha(
       "/api/trocar-senha",
       {
@@ -61,11 +75,17 @@ export function MeuPerfilWeb() {
       },
       conta,
     );
-    enviar(false);
     if (resposta.ok) {
       formulario.reset();
-      concluir(true);
+      const protegido = await rascunhos?.atualizarDepoisDaSenha();
+      if (protegido === false) {
+        setChavePendente(true);
+        falhar(
+          "Senha trocada. Não foi possível atualizar a proteção dos rascunhos; mantenha esta aba aberta e tente de novo.",
+        );
+      } else concluir(true);
     } else falhar(resposta.mensagem);
+    enviar(false);
   }
 
   if (!conta) return <MeuPerfil Previa={PreviaNaTroca} />;
@@ -73,6 +93,40 @@ export function MeuPerfilWeb() {
   return (
     <MeuPerfil Previa={PreviaNaTroca}>
       <div className="conta-acoes-do-perfil">
+        {rascunhos && (
+          <section aria-label="Rascunhos neste navegador">
+            <Selecao
+              rotulo="Este navegador é meu"
+              checked={escolhaPendente ?? rascunhos.estado() === "ligado"}
+              disabled={alterandoRascunhos}
+              onChange={(evento) => {
+                const ligar = evento.currentTarget.checked;
+                setEscolhaPendente(ligar);
+                setAlterandoRascunhos(true);
+                setErroRascunhos(null);
+                void (ligar ? rascunhos.ligar() : rascunhos.desligar())
+                  .then((ok) => {
+                    if (!ok)
+                      setErroRascunhos(
+                        rascunhos.motivo() ?? "Outra aba mudou a escolha. Confira e tente de novo.",
+                      );
+                  })
+                  .finally(() => {
+                    setEscolhaPendente(null);
+                    setAlterandoRascunhos(false);
+                  });
+              }}
+            />
+            <p>
+              Com esta escolha, rascunhos ficam cifrados neste navegador. Sem ela, dependem da aba
+              aberta.
+            </p>
+            {alterandoRascunhos && (
+              <p role="status">Aguardando confirmação. Até lá, o texto depende da aba aberta.</p>
+            )}
+            {erroRascunhos && <p role="alert">{erroRascunhos}</p>}
+          </section>
+        )}
         <form method="post" className="entrada-formulario" onSubmit={trocar}>
           <CampoSenha
             id="senha-atual"
@@ -92,6 +146,22 @@ export function MeuPerfilWeb() {
             <span role="alert" className="erro">
               {falha}
             </span>
+          )}
+          {chavePendente && rascunhos && (
+            <Botao
+              type="button"
+              onClick={() => {
+                void rascunhos.atualizarDepoisDaSenha().then((ok) => {
+                  if (ok) {
+                    setChavePendente(false);
+                    falhar(undefined);
+                    concluir(true);
+                  }
+                });
+              }}
+            >
+              Tentar proteger rascunhos de novo
+            </Botao>
           )}
           {trocada && (
             <span role="status">

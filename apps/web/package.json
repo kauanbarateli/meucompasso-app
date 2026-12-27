@@ -36,6 +36,7 @@
     "@app/habitos": "workspace:*",
     "@app/notas": "workspace:*",
     "@app/painel": "workspace:*",
+    "@app/projetos": "workspace:*",
     "@app/reunioes": "workspace:*",
     "@app/servidor": "workspace:*",
     "@app/tarefas": "workspace:*",

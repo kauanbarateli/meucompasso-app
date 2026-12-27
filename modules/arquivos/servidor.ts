@@ -15,6 +15,7 @@ import {
   type Entidade,
   type Impedimento,
   parteDaContaPorId,
+  SO_COMANDOS_E_BLOCOS,
   type Trabalho,
   type Transacao,
 } from "@app/servidor/modulo";
@@ -347,6 +348,67 @@ function nomeDisponivel(itens: readonly EntradaDaArvore[], nome: string) {
   return candidato;
 }
 
+/** Lê apenas um documento ativo do titular; não devolve texto na listagem. */
+export async function cabecalhoDaTranscricao(banco: Transacao, titular: Id, id: string) {
+  const { rows } = await sql<{ dados: unknown }>`
+    SELECT jsonb_build_object(
+      'title', t.content->'title', 'startedAt', t.content->'startedAt',
+      'durationMs', t.content->'durationMs', 'speakers', t.content->'speakers'
+    ) AS dados
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+    WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
+  `.execute(banco);
+  return rows[0]?.dados ?? null;
+}
+
+/** Cada página cabe na ponte, inclusive quando uma fala ocupa o corpo inteiro da publicação. */
+export async function trechosDaTranscricaoNoDrive(
+  banco: Transacao,
+  titular: Id,
+  id: string,
+  offset: number,
+) {
+  const existe = await cabecalhoDaTranscricao(banco, titular, id);
+  if (!existe) return null;
+  const { rows } = await sql<{ bloco: unknown }>`
+    WITH documento AS (
+      SELECT t.content FROM drive_transcripts t
+      JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+      WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
+    ), trechos AS (
+      SELECT (fala.valor->>'startMs')::bigint AS tempo, 0 AS classe, fala.ordem, parte.numero AS parte,
+        jsonb_build_object(
+          'kind', 'fala', 'id', fala.valor->'id', 'speakerId', fala.valor->'speakerId',
+          'startMs', fala.valor->'startMs', 'endMs', fala.valor->'endMs', 'flags', fala.valor->'flags',
+          'text', substring(fala.valor->>'text' FROM parte.numero * 8192 + 1 FOR 8192),
+          'part', parte.numero, 'parts', greatest(1, (char_length(fala.valor->>'text') + 8191) / 8192)
+        ) AS bloco
+      FROM documento d CROSS JOIN LATERAL jsonb_array_elements(d.content->'utterances')
+        WITH ORDINALITY AS fala(valor, ordem)
+      CROSS JOIN LATERAL generate_series(0, greatest(0, (char_length(fala.valor->>'text') - 1) / 8192)) AS parte(numero)
+      UNION ALL
+      SELECT (lacuna.valor->>'startMs')::bigint, 1, lacuna.ordem, 0,
+        jsonb_build_object('kind', 'lacuna', 'startMs', lacuna.valor->'startMs',
+          'endMs', lacuna.valor->'endMs', 'gapKind', lacuna.valor->'kind')
+      FROM documento d CROSS JOIN LATERAL jsonb_array_elements(d.content->'gaps')
+        WITH ORDINALITY AS lacuna(valor, ordem)
+    )
+    SELECT bloco FROM trechos ORDER BY tempo, classe, ordem, parte OFFSET ${offset} LIMIT 201
+  `.execute(banco);
+  const items: unknown[] = [];
+  let bytes = 0;
+  for (const { bloco } of rows) {
+    const serializado = JSON.stringify(bloco);
+    if (serializado === undefined) throw new Error("Bloco de transcrição inválido.");
+    const tamanho = Buffer.byteLength(serializado, "utf8") + 1;
+    if (items.length >= 200 || bytes + tamanho > 700_000) break;
+    items.push(bloco);
+    bytes += tamanho;
+  }
+  if (rows.length && !items.length) throw new Error("Trecho acima do limite da ponte.");
+  return { items, nextOffset: items.length < rows.length ? offset + items.length : null };
+}
+
 export async function existeTranscricaoNoDrive(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql`
     SELECT id FROM drive_transcripts WHERE owner_id = ${titular} AND id = ${id}
@@ -451,7 +513,7 @@ async function carregarDrive({ banco, titular }: Contexto): Promise<ConsultaDoDr
     LEFT JOIN stored_objects o ON o.owner_id = e.owner_id AND o.id = e.object_id
     LEFT JOIN stored_versions v ON v.owner_id = o.owner_id AND v.id = o.current_version_id
     WHERE e.owner_id = ${titular}
-    ORDER BY e.name, e.id
+    ORDER BY CASE WHEN t.id IS NOT NULL THEN (t.content->>'startedAt')::timestamptz END DESC NULLS LAST, e.name, e.id
   `.execute(banco);
   const {
     rows: [uso],
@@ -634,6 +696,8 @@ export function criarArquivosNoServidor(opcoes?: {
 }) {
   return definirServidor({
     id: "arquivos",
+    // A fila do Drive só apaga o que já foi excluído: continua.
+    desativacao: { ...SO_COMANDOS_E_BLOCOS, segue: async () => true },
     inventario: [...inventario, inventarioDeTranscricoes],
     rotulosDeCapacidade: {
       [LER]: "Ler o Drive",

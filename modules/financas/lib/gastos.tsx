@@ -270,7 +270,9 @@ function Categorias({ categorias }: { categorias: SomaDosGastos["categorias"] })
           <li key={categoria ?? "sem"}>
             <span>{nomeDaCategoria(categoria)}</span>
             <strong>{formatarReais(valor)}</strong>
-            <span className="gastos-parte">{porcentagemEscrita(porcentagem)}</span>
+            <span className="gastos-parte">
+              {valor < 0 ? "estorno" : porcentagemEscrita(porcentagem)}
+            </span>
           </li>
         ))}
       </ul>
@@ -332,7 +334,7 @@ function JanelaDoDia({
       ) : (
         <ul className="gastos-categorias" aria-label="Gastos do dia">
           {lido.lancamentos.map((lancamento) => (
-            <li key={lancamento.id}>
+            <li key={`${lancamento.id}-${lancamento.categoria}`}>
               <span>{lancamento.descricao}</span>
               <strong>{formatarReais(lancamento.valor)}</strong>
               <span className="gastos-parte">{nomeDaCategoria(lancamento.categoria)}</span>

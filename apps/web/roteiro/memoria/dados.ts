@@ -424,8 +424,13 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           tipos: [{ tipo: "tarefa", rotulo: "Tarefas", ligado: true }],
         };
       }
+      // Ninguém ocultou nem desativou nada.
+      if (nome === "escolhasDeModulos") return { modulos: [] };
       if (nome === "preferenciasDeAvisos") {
         return {
+          fuso: estado.fuso,
+          emailDisponivel: true,
+          emailConfirmado: false,
           tipos: [
             {
               tipo: "tarefa",
@@ -519,6 +524,22 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (nome === "metasDaConta") {
         return { oculto: false, versaoDaPreferencia: 1, hoje: "2026-03-16", metas: [] };
+      }
+      // Sem projeto em memória: o bloco diz que não há, e a tarefa fica sem coluna preenchida.
+      if (nome === "projetos") return { hoje: "2026-03-16", projetos: [], entregas: [] };
+      if (nome === "projetosDasTarefas") return { vinculos: [] };
+      if (nome === "projetoDaTarefa") return { version: 1, projeto: null, projetos: [] };
+      // Sem cartão em memória: a faixa não aparece.
+      if (nome === "cartoes") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          temContasBancarias: false,
+          cartoes: [],
+          faltaPagar: 0,
+          saldoApos: null,
+        };
       }
       if (nome === "gastosDoPeriodo") {
         return {
@@ -679,6 +700,44 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
+      if (nome === "detalheDaTranscricao" || nome === "trechosDaTranscricao") {
+        const curta = "00000000-0000-4000-8000-000000000101";
+        const longa = "00000000-0000-4000-8000-000000000102";
+        if (parametros?.id !== curta && parametros?.id !== longa)
+          throw new FalhaDeDados("nao_encontrado", "Transcrição não encontrada.");
+        const quantidade = parametros.id === longa ? 3600 : 2;
+        if (nome === "detalheDaTranscricao")
+          return {
+            title:
+              parametros.id === longa
+                ? "Reunião sintética de quatro horas"
+                : "Reunião sintética curta",
+            startedAt: "2026-03-16T14:00:00Z",
+            durationMs: parametros.id === longa ? 14_400_000 : 15_000,
+            speakers: [
+              { id: "s1", label: "Pessoa 1", labelStatus: "confirmed" },
+              { id: "s2", label: "Pessoa 2", labelStatus: "suggested" },
+            ],
+          };
+        const offset = Number(parametros.offset ?? "0");
+        const limite = Math.min(offset + 200, quantidade);
+        const items = Array.from({ length: Math.max(0, limite - offset) }, (_, i) => {
+          const posicao = offset + i;
+          return {
+            kind: "fala",
+            id: `00000000-0000-4000-8000-${String(posicao + 1).padStart(12, "0")}`,
+            speakerId: posicao % 2 ? "s2" : "s1",
+            startMs: posicao * 4000,
+            endMs: posicao * 4000 + 1000,
+            text:
+              posicao === 0 ? "<script>texto sintético</script>" : `Fala sintética ${posicao + 1}.`,
+            flags: posicao === 1 ? ["uncertainVoice"] : [],
+            part: 0,
+            parts: 1,
+          };
+        });
+        return { items, nextOffset: limite < quantidade ? limite : null };
+      }
       if (nome === "drive") {
         return (
           controle.drive ?? { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false }

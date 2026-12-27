@@ -36,3 +36,7 @@ O roteiro da Agenda Google fica em `apps/web/roteiro-conexoes/google.spec.ts`. E
 A sincronização de eventos recebe uma página por trabalho e guarda a geração em área transitória isolada por titular. A cópia publicada e o cursor só mudam quando a última página chega; desligar a Agenda apaga também a carga transitória.
 
 A cópia guarda o identificador comum do convite, horário original, local, link HTTPS sem credenciais, resposta própria e, de cada participante, somente nome, endereço e resposta. A lista pode estar incompleta. Esses dados acompanham a retenção e a exclusão do evento; a resposta de disponibilidade isolada não os expõe.
+
+Para os avisos de compromisso, `eventosGoogleDoIntervalo` e `calendariosGoogleLidos` leem, no trabalho, só de conta ativa, com a permissão de eventos ligada e calendário visível. `aoMudarEventos`, opcional, é chamada na transação que publica uma leitura com mudança.
+
+A falha de um calendário tem espera própria e não segura os outros; o atraso aparece em Conexões com o nome e desde quando, e reconectar recomeça só os calendários daquela conta ([ADR 0069](../../docs/adr/0069-sincronizacao-google-por-calendario.md)).

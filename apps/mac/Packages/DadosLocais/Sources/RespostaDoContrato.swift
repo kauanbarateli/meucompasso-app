@@ -25,6 +25,7 @@ enum RespostaDoContrato {
         "app_desatualizado": "Atualize o app para continuar.",
         "indisponivel": "Não foi possível concluir agora. Tente de novo.",
         "modulo_desligado": "Esta área está fora do ar por um tempo. O que estava salvo continua salvo.",
+        "modulo_desativado": "Você desativou esta área. Reative em Ajustes para voltar a usar. O que estava salvo continua salvo.",
     ]
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
@@ -32,8 +33,10 @@ enum RespostaDoContrato {
         "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
         "documento_invalido": "Não foi possível guardar esta formatação.",
         "nota_vazia": "Escreva alguma coisa para guardar a nota.",
+        "nota_excluida": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
         "caderno_indisponivel": "Este caderno não existe mais.",
         "foto_indisponivel": "Esta foto ainda não está pronta.",
+        "capa_indisponivel": "Esta imagem ainda não está pronta.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "cofre_ja_existe": "O Cofre já foi configurado.",
         "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
@@ -75,6 +78,13 @@ enum RespostaDoContrato {
         "lancamento_invalido": "Confira as contas escolhidas neste lançamento.",
         "orcamento_do_mes_ja_existe": "Este mês já ganhou limites. Feche, confira e salve de novo.",
         "meta_indisponivel": "Esta meta não está disponível.",
+        "cartao_indisponivel": "Este cartão não está disponível.",
+        "fatura_ja_paga": "Esta fatura já recebeu pagamento. Desfaça o pagamento para mudar.",
+        "compra_ja_paga": "Esta compra já tem parcela paga. Registre um estorno.",
+        "fatura_mudou": "A fatura mudou. Confira o valor em aberto.",
+        "pagamento_acima": "O valor passa do que está em aberto.",
+        "lancamento_indisponivel": "Este lançamento não serve para este pagamento.",
+        "lancamento_da_fatura": "Este lançamento é um pagamento de fatura. Desfaça o pagamento pelo cartão.",
         "aporte_no_futuro": "A data do aporte não pode ser no futuro.",
         "tipo_sem_aviso": "Este tipo de item não tem aviso.",
         "item_indisponivel": "Este item não está mais disponível.",
@@ -83,12 +93,16 @@ enum RespostaDoContrato {
         "horario_passado": "Esse horário já passou. Escolha outro.",
         "ainda_nao_tocou": "Este aviso ainda não chegou.",
         "ja_existe": "Este tipo já tem a preferência gravada. Atualize a tela.",
+        "modulo_desconhecido": "Esta área não existe.",
+        "nao_desativavel": "Esta área não pode ser desativada.",
+        "escolha_existente": "Esta área já foi ajustada. Atualize a tela.",
     ]
 
     indirect enum Formato: Sendable {
         case texto
         /// De zero para cima.
         case inteiro
+        case inteiroAte(Int)
         case numero(ClosedRange<Double>)
         /// De um para cima: versão e número de mudança.
         case positivo
@@ -109,6 +123,8 @@ enum RespostaDoContrato {
             switch self {
             case .texto: return valor as? String
             case .inteiro: return Self.inteiro(valor, aPartirDe: 0)
+            case .inteiroAte(let maximo):
+                return Self.inteiro(valor, aPartirDe: 0).flatMap { $0 <= maximo ? $0 : nil }
             case .numero(let limites):
                 guard !Self.ehSimOuNao(valor), let numero = valor as? NSNumber,
                     limites.contains(numero.doubleValue)
@@ -274,7 +290,7 @@ enum RespostaDoContrato {
     private static let camposDaNota: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto,
         "notebook_id": .nulavel(identificador), "notebook_name": .nulavel(.texto),
-        "changed_at": instante, "archived": .logico,
+        "changed_at": instante, "archived": .logico, "versoes": .inteiro,
     ]
     private static let notaNaLista = Formato.objeto(camposDaNota.merging(["first_line": .texto]) { $1 })
     private static let notaAberta = Formato.objeto(
@@ -282,6 +298,20 @@ enum RespostaDoContrato {
     private static let notaExcluida = Formato.objeto([
         "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
         "deleted_at": instante, "notebook_name": .nulavel(.texto), "notebook_deleted": .logico,
+    ])
+    private static let versoesDaNota = Formato.objeto([
+        "nota": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "title": .texto, "content": .nulavel(.texto),
+            "changed_at": instante, "changed_channel": .texto,
+        ])),
+        "items": .lista(.objeto([
+            "id": identificador, "version": .positivo, "title": .texto, "content": .nulavel(.texto),
+            "written_channel": .texto, "created_at": instante,
+        ])),
+    ])
+    private static let sobraDeVersao = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
+        "resolved_at": instante,
     ])
 
     private static let mes = Formato.como(#"\d{4}-(0[1-9]|1[0-2])"#)
@@ -305,6 +335,11 @@ enum RespostaDoContrato {
     private static let categoriaDoDinheiro = Formato.um([
         "alimentacao", "moradia", "transporte", "saude", "educacao", "lazer", "trabalho", "outros",
     ])
+    /// Na soma dos gastos entram também os juros da fatura.
+    private static let categoriaDoGasto = Formato.um([
+        "alimentacao", "moradia", "transporte", "saude", "educacao", "lazer", "trabalho", "outros",
+        "juros",
+    ])
     private static let gastoDoDia: [String: Formato] = [
         "dia": dia, "gasto": centavos, "acumulado": centavos,
     ]
@@ -315,7 +350,7 @@ enum RespostaDoContrato {
         ]),
         "dias": .lista(.objeto(gastoDoDia.merging(["anterior": .nulavel(.objeto(gastoDoDia))]) { $1 })),
         "categorias": .lista(.objeto([
-            "categoria": .nulavel(categoriaDoDinheiro), "valor": centavos, "porcentagem": .inteiro,
+            "categoria": .nulavel(categoriaDoGasto), "valor": centavos, "porcentagem": .inteiro,
         ])),
     ])
     private static let contaBancaria = Formato.objeto([
@@ -342,7 +377,7 @@ enum RespostaDoContrato {
         "limites": limitesPorCategoria, "anterior": limitesPorCategoria,
         "limite": centavos, "gasto": centavos, "porcentagem": .nulavel(.inteiro),
         "linhas": .lista(.objeto([
-            "categoria": .nulavel(categoriaDoDinheiro), "gasto": centavos,
+            "categoria": .nulavel(categoriaDoGasto), "gasto": centavos,
             "limite": .nulavel(.positivo), "porcentagem": .nulavel(.inteiro),
         ])),
     ])
@@ -353,24 +388,82 @@ enum RespostaDoContrato {
             "id": identificador, "version": .positivo, "valor": .positivo, "dia": dia,
         ])),
     ])
+    private static let identidadeDoCartao: [String: Formato] = [
+        "id": identificador, "version": .positivo, "nome": .texto, "fechamento": .positivo,
+        "vencimento": .positivo,
+    ]
+    private static let cartaoNaFaixa = Formato.objeto(
+        identidadeDoCartao.merging([
+            "proxima": .nulavel(.objeto([
+                "mes": mes, "vence": dia, "aberto": quantia, "vencidas": quantia,
+            ])),
+            "credito": quantia,
+        ]) { $1 })
+    private static let itemDaFatura = Formato.objeto([
+        "id": identificador, "version": .positivo,
+        "tipo": .um(["parcela", "estorno", "juros", "ajuste"]), "descricao": .texto,
+        "categoria": categoriaDoGasto, "valor": quantia, "dia": dia, "parcela": .nulavel(.positivo),
+        "parcelas": .nulavel(.positivo),
+        "compra": .nulavel(.objeto(["id": identificador, "version": .positivo])),
+    ])
+    private static let fatura = Formato.objeto([
+        "mes": mes, "fecha": dia, "vence": dia,
+        "situacao": .um(["aberta", "fechada", "parcial", "vencida", "paga"]), "total": quantia,
+        "pago": quantia, "aberto": quantia, "credito": quantia,
+        "abertos": .lista(.objeto(["categoria": categoriaDoGasto, "valor": centavos])),
+        "itens": .lista(itemDaFatura),
+        "pagamentos": .lista(.objeto([
+            "id": identificador, "version": .positivo, "dia": dia, "valor": quantia,
+        ])),
+    ])
     private static let tipoDeAviso = Formato.como("[a-z]{1,40}")
     private static let linhaDoAviso = Formato.objeto([
         "id": identificador, "version": .positivo, "tipo": tipoDeAviso, "item": identificador,
         "titulo": .nulavel(.texto), "horario": instante, "devido": instante, "adiado": .logico,
         "atrasado": .logico, "visto": .logico,
+    ], opcionais: ["dia": dia])
+    private static let antesDoCompromisso = Formato.um([
+        "5_minutos", "10_minutos", "15_minutos", "30_minutos",
     ])
     private static let escolhaDeAviso = Formato.objeto([
         "version": .positivo,
-        "antecedencia": .nulavel(.um(["na_hora", "10_minutos", "1_hora", "1_dia"])),
+        "antecedencia": .nulavel(.um([
+            "na_hora", "5_minutos", "10_minutos", "15_minutos", "30_minutos", "1_hora", "1_dia",
+            "padrao",
+        ])),
         "hora": .nulavel(hora),
     ])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "detalheDaTranscricao": .objeto([
+            "title": .texto, "startedAt": instante, "durationMs": .inteiro,
+            "speakers": .lista(.objeto([
+                "id": .como("s[1-9][0-9]{0,5}"), "label": .texto,
+                "labelStatus": .um(["provisional", "suggested", "confirmed"]),
+            ])),
+        ]),
+        "trechosDaTranscricao": .objeto([
+            "items": .lista(.alternativas([
+                .objeto([
+                    "kind": .um(["fala"]), "id": identificador, "speakerId": .como("s[1-9][0-9]{0,5}"),
+                    "startMs": .inteiro, "endMs": .inteiro, "text": .texto,
+                    "flags": .lista(.um(["inaudible", "overlap", "uncertainVoice"])),
+                    "part": .inteiro, "parts": .positivo,
+                ]),
+                .objeto([
+                    "kind": .um(["lacuna"]), "startMs": .inteiro, "endMs": .inteiro,
+                    "gapKind": .um(["missing", "interrupted"]),
+                ]),
+            ])),
+            "nextOffset": .nulavel(.inteiro),
+        ]),
         "cadernos": .objeto(["items": .lista(caderno), "quick_total": .inteiro, "total": .inteiro]),
         "notas": .objeto(["items": .lista(notaNaLista), "mais": .logico]),
         "nota": .nulavel(notaAberta),
         "notasExcluidas": .objeto(["items": .lista(notaExcluida), "mais": .logico]),
+        "versoesDaNota": versoesDaNota,
+        "sobrasDeVersoes": .objeto(["items": .lista(sobraDeVersao)]),
         "conexoesDeTranscricao": .objeto([
             "devices": .lista(.objeto([
                 "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
@@ -416,7 +509,7 @@ enum RespostaDoContrato {
                 "dia": dia,
                 "lancamentos": .lista(.objeto([
                     "id": identificador, "descricao": .texto,
-                    "categoria": .nulavel(categoriaDoDinheiro), "valor": centavos,
+                    "categoria": .nulavel(categoriaDoGasto), "valor": centavos,
                 ])),
             ]) { $1 }),
         "extratoDoMes": .objeto(
@@ -431,6 +524,20 @@ enum RespostaDoContrato {
             ]) { $1 }),
         "metasDaConta": .objeto(
             valoresDaConta.merging(["hoje": dia, "metas": .lista(metaDeEconomia)]) { $1 }),
+        "cartoes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "temContasBancarias": .logico, "cartoes": .lista(cartaoNaFaixa),
+                "faltaPagar": quantia, "saldoApos": quantia,
+            ]) { $1 }),
+        "faturasDoCartao": .nulavel(.objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "cartao": .objeto(identidadeDoCartao), "totalAberto": quantia,
+                "faturas": .lista(fatura),
+                "contasBancarias": .lista(.objeto(["id": identificador, "nome": .texto])),
+                "lancamentos": .lista(.objeto([
+                    "id": identificador, "descricao": .texto, "dia": dia, "valor": quantia,
+                ])),
+            ]) { $1 })),
         "centralDeAvisos": .objeto([
             "agora": instante, "fuso": fuso, "proximos": .lista(linhaDoAviso),
             "historico": .lista(linhaDoAviso), "naoVistos": .inteiro,
@@ -440,12 +547,23 @@ enum RespostaDoContrato {
             "escolha": .nulavel(escolhaDeAviso),
             "item": .nulavel(.objeto(["temPrazo": .logico, "temHora": .logico, "ativo": .logico])),
             "proximo": .nulavel(instante), "ligado": .logico, "fuso": fuso,
-        ])),
-        "preferenciasDeAvisos": .objeto([
-            "tipos": .lista(.objeto([
-                "tipo": tipoDeAviso, "rotulo": .texto, "ligado": .logico,
-                "id": .nulavel(identificador), "version": .nulavel(.positivo),
+        ], opcionais: ["geral": antesDoCompromisso])),
+        "escolhasDeModulos": .objeto([
+            "modulos": .lista(.objeto([
+                "modulo": .texto, "nome": .texto, "id": .nulavel(identificador), "version": .nulavel(.positivo),
+                "oculto": .logico, "desativado": .logico, "desativavel": .logico, "motivo": .nulavel(.texto),
+                "para": .nulavel(.objeto([
+                    "conexoes": .lista(.texto), "avisos": .lista(.texto), "trabalhos": .lista(.texto),
+                ])),
+                "antes": .nulavel(.texto),
             ])),
+        ]),
+        "preferenciasDeAvisos": .objeto([
+            "emailDisponivel": .logico, "emailConfirmado": .logico, "fuso": fuso,
+            "tipos": .lista(.objeto([
+                "tipo": tipoDeAviso, "rotulo": .texto, "ligado": .logico, "emailLigado": .logico,
+                "id": .nulavel(identificador), "version": .nulavel(.positivo),
+            ], opcionais: ["antecedencia": antesDoCompromisso, "atualizadoEm": .nulavel(instante)])),
         ]),
         "previaDosAvisos": .objeto([
             "avisos": .lista(.objeto(["titulo": .nulavel(.texto), "antes": instante, "depois": instante])),
@@ -492,6 +610,11 @@ enum RespostaDoContrato {
             "nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "trocaEmailPendente": .logico, "fuso": fuso,
             "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
                                   "transparency": .logico, "reduce_motion": .logico, "version": .positivo]),
+        ])),
+        "capaDoPainel": .nulavel(.objeto([
+            "id": identificador, "version": .positivo,
+            "cover": .objeto(["image_id": .nulavel(identificador),
+                              "focus_x": .inteiroAte(10000), "focus_y": .inteiroAte(10000)]),
         ])),
         "perfilDaConta": .nulavel(.objeto([
             "id": identificador, "version": .positivo, "name": .texto, "email": .nulavel(.texto), "fuso": fuso,

@@ -308,9 +308,12 @@ async function emTransacaoDeExclusao(conexao: pg.Client, apagar: () => Promise<b
 
 /** As outras tabelas com titular, das que ninguém mais aponta para as que todas apontam. */
 async function tabelasDoTitular(conexao: pg.Client): Promise<string[]> {
+  // Só tabelas. As visões da cópia do Mac também têm titular: apagar por elas falha quando há
+  // junção e, quando não há, apaga o registro fora da ordem das referências.
   const { rows: tabelas } = await conexao.query(`
-    SELECT table_name AS nome FROM information_schema.columns
-     WHERE table_schema = 'public' AND column_name = 'owner_id' ORDER BY 1`);
+    SELECT c.relname AS nome FROM pg_class c
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'owner_id' AND NOT a.attisdropped
+     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') ORDER BY 1`);
   const { rows: referencias } = await conexao.query(`
     SELECT f.relname AS de, p.relname AS para
       FROM pg_constraint c

@@ -16,7 +16,39 @@ export const CONTA_B = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15";
 const segredo = (nome: string) => `${nome}-${randomBytes(24).toString("base64url")}`;
 const resumo = (texto: string) => createHash("sha256").update(texto).digest("base64url");
 
-export function servicoDeMentira(porta: number) {
+/** A primeira carga de muitas tarefas, em páginas como as do serviço. As três primeiras venceram. */
+function paginaDoVolume(total: number, cursor: string | null) {
+  const inicio = cursor === null ? 0 : Number(cursor.split(":")[1]);
+  const fim = Math.min(inicio + 500, total);
+  const dia = (desvio: number) =>
+    new Date(Date.now() + desvio * 86_400_000).toISOString().slice(0, 10);
+  const changes = Array.from({ length: Math.max(fim - inicio, 0) }, (_, posicao) => {
+    const numero = inicio + posicao + 1;
+    return {
+      type: "tarefa",
+      entity_id: `01990000-0000-7000-8000-${numero.toString(16).padStart(12, "0")}`,
+      version: 1,
+      operation: "upsert",
+      fields: {
+        title: `Tarefa local ${String(numero).padStart(5, "0")}`,
+        description: "",
+        due_on: numero <= 3 ? dia(-2) : numero % 2 ? null : dia(30),
+        due_time: null,
+        status: "open",
+        completed_at: null,
+      },
+    };
+  });
+  return {
+    // Depois da carga, o cursor não traz mais nada.
+    snapshot: inicio < total,
+    changes,
+    cursor: `carga:${fim}`,
+    has_more: fim < total,
+  };
+}
+
+export function servicoDeMentira(porta: number, { tarefas = 0 } = {}) {
   // O adaptador em memória foi feito para o navegador: aqui ganha o pouco que lê dele.
   Object.defineProperty(globalThis, "location", { configurable: true, value: { search: "" } });
   const guardado = new Map<string, string>();
@@ -55,6 +87,8 @@ export function servicoDeMentira(porta: number) {
     instalacoes: [] as string[],
     enderecos: [] as string[],
     renovacoes: 0,
+    /** Até onde a carga com volume já foi pedida. */
+    entregues: 0,
   };
   const codigos = new Map<string, { desafio: string; retorno: string; conta: string }>();
   const acessos = new Map<string, string>();
@@ -159,6 +193,26 @@ export function servicoDeMentira(porta: number) {
     }
     if (estado.aceitesPendentes.has(conta)) {
       return falha(403, "aceite_pendente", "Há um texto novo para aceitar.");
+    }
+    if (tarefas && url.pathname === "/api/v1/sync/recebimento") {
+      const { request_id, cursor } = JSON.parse(corpo) as {
+        request_id: string;
+        cursor: string | null;
+      };
+      const pagina = paginaDoVolume(tarefas, cursor);
+      estado.entregues = Math.max(estado.entregues, Number(pagina.cursor.split(":")[1]));
+      return responder(
+        resposta,
+        200,
+        JSON.stringify({
+          contract: "sync/v1",
+          request_id,
+          status: "ok",
+          server_time: new Date().toISOString(),
+          epoch: "1",
+          ...pagina,
+        }),
+      );
     }
     try {
       if (url.pathname.startsWith("/api/v1/consultas/")) {

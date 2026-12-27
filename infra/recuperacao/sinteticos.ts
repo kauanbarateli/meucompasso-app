@@ -121,6 +121,7 @@ export async function excluirConta(servidor: Servidor, titular: string) {
       "DELETE FROM meeting_publications WHERE owner_id = $1",
       "DELETE FROM drive_transcripts WHERE owner_id = $1",
       "DELETE FROM drive_entries WHERE owner_id = $1",
+      "UPDATE account_profiles SET photo_id = NULL, panel_cover_id = NULL WHERE owner_id = $1",
       "DELETE FROM stored_versions WHERE owner_id = $1",
       "DELETE FROM stored_keys WHERE owner_id = $1",
       "DELETE FROM stored_objects WHERE owner_id = $1",
@@ -330,7 +331,14 @@ export async function enviarArquivo(
     conteudo,
     objeto,
     confirmar = true,
-  }: { email: string; conteudo: Buffer; objeto?: string; confirmar?: boolean },
+    finalidade = "documento",
+  }: {
+    email: string;
+    conteudo: Buffer;
+    objeto?: string;
+    confirmar?: boolean;
+    finalidade?: "documento" | "capa_painel";
+  },
 ) {
   const { conexao, identidade, segredo } = servico(banco);
   try {
@@ -385,8 +393,8 @@ export async function enviarArquivo(
     const pedido = await enviar("pedir", {
       operation_id: ids.novo(),
       ...(objeto ? { object_id: objeto } : {}),
-      purpose: "documento",
-      name: "sintetico.pdf",
+      purpose: finalidade,
+      name: finalidade === "documento" ? "sintetico.pdf" : "sintetico.png",
       size: conteudo.length,
       sha256: createHash("sha256").update(conteudo).digest("hex"),
     });

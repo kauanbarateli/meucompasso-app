@@ -21,3 +21,6 @@ export const ACESSOS_DESCARTADOS_NA_RESTAURACAO: readonly string[] = [
   // Leva links de acesso ainda por enviar.
   "identity.email_outbox",
 ];
+
+/** A restauração muda de propósito: com a época nova, o aplicativo refaz a cópia local. */
+export const MUDADAS_NA_RESTAURACAO: readonly string[] = ["sync_meta.journal_epoch"];

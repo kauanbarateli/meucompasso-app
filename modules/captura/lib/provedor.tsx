@@ -51,14 +51,16 @@ function avisoDoFeito(feito: Feito, texto: string | null, origem: HTMLElement | 
         ? `Salvo neste Mac. Vira ${destino.tipo.rotulo.toLowerCase()} quando for enviado.`
         : virou,
       origem,
-      desfazer: {
-        comando: desfazerConversao(
-          { id: captura.id, version: captura.version + 1 },
-          { type: destino.tipo.tipo, id: destino.id },
-        ),
-        feito: "Conversão desfeita. A captura voltou para as pendentes.",
-        consultas,
-      },
+      ...(!destino.tipo.semDesfazer && {
+        desfazer: {
+          comando: desfazerConversao(
+            { id: captura.id, version: captura.version + 1 },
+            { type: destino.tipo.tipo, id: destino.id },
+          ),
+          feito: "Conversão desfeita. A captura voltou para as pendentes.",
+          consultas,
+        },
+      }),
     };
   }
   const salvo = nesteAparelho ? "Salvo neste Mac." : "Captura salva.";
@@ -148,7 +150,16 @@ export function ProvedorDeCaptura({
         return;
       }
     }
-    avisar(avisoDoFeito(feito, antes, origem));
+    const aviso = avisoDoFeito(feito, antes, origem);
+    avisar(
+      feito.falhaAoLimpar
+        ? {
+            ...aviso,
+            texto: `${aviso.texto} Não foi possível apagar o rascunho deste navegador.`,
+            erro: true,
+          }
+        : aviso,
+    );
   }
 
   function fecharAviso(origem: HTMLElement | null | undefined) {

@@ -292,9 +292,113 @@
   outline-offset: var(--mc-stroke-1);
 }
 
+.notas-cartao-versoes {
+  grid-column: 2 / -1;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-acao);
+}
+
+.nota-versoes {
+  display: grid;
+  gap: var(--mc-space-12);
+  min-width: 0;
+  font: var(--mc-type-corpo);
+}
+
+.nota-versoes h2,
+.nota-versoes p {
+  margin: 0;
+}
+
+.nota-versoes h2 {
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+
+.nota-lados {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mc-space-12);
+  align-items: start;
+}
+
+.nota-lado {
+  display: grid;
+  gap: var(--mc-space-8);
+  min-width: 0;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  border-radius: var(--mc-radius-12);
+}
+
+.nota-lado h3 {
+  margin: 0;
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+}
+
+.nota-lado-detalhe {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+
+.nota-lado-titulo {
+  font: var(--mc-type-linha-forte);
+  overflow-wrap: anywhere;
+}
+
+.nota-lado ul {
+  display: grid;
+  gap: var(--mc-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nota-linha-texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.nota-linha[data-tipo="heading"] .nota-linha-texto {
+  font: var(--mc-type-linha-forte);
+}
+
+.nota-linha[data-tipo="quote"] {
+  padding-inline-start: var(--mc-space-12);
+  border-left: var(--mc-stroke-2) solid var(--mc-controle-contorno);
+}
+
+/* A diferença nunca é só cor: rótulo com sinal na linha e sublinhado na palavra. */
+.nota-marca {
+  display: block;
+  font: var(--mc-type-acao);
+}
+
+.nota-difere {
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-alerta);
+  text-decoration: underline;
+}
+
+.nota-escolhas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+
+.nota-versoes h2:focus-visible {
+  outline: var(--mc-stroke-2) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-stroke-1);
+}
+
 /* Estreita: lista e nota se alternam. */
 @media (max-width: 719px) {
   .notas-colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nota-lados {
     grid-template-columns: minmax(0, 1fr);
   }
 

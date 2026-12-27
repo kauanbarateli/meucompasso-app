@@ -11,14 +11,14 @@ async function assumirTitular(conexao: PoolClient, titular: string) {
 export async function trocarChaveDoNavegador(
   conexao: PoolClient,
   titular: string,
-  resumo: string | null,
+  resumos: string[],
 ) {
   // Sem o cookie, não é possível recuperar a chave antiga nem tocar a dos outros navegadores.
-  if (!resumo) return;
+  if (!resumos.length) return;
   await assumirTitular(conexao, titular);
   await conexao.query(
-    "UPDATE public.draft_keys SET key_bytes = $3, version = version + 1 WHERE owner_id = $1 AND browser_hash = $2",
-    [titular, resumo, randomBytes(32)],
+    "UPDATE public.draft_keys SET key_bytes = $3, version = version + 1 WHERE owner_id = $1 AND browser_hash = ANY($2::text[])",
+    [titular, resumos, randomBytes(32)],
   );
   await conexao.query("RESET ROLE");
 }

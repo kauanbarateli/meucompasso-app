@@ -56,6 +56,7 @@ function aparelho() {
       }
       return corpo.receipt;
     },
+    novaVersao: () => ambiente.novoId(),
     aoMudar() {},
   });
   const escrever = async (texto: string, title = "") => {

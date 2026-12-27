@@ -1,9 +1,9 @@
 /** As que saíram da lista: arquivadas, que abrem como as outras, e Excluídas, por 30 dias. */
 import { useCliente, useConsulta, useRevalidar } from "@app/cliente/interface";
 import { Botao, Esqueleto } from "@app/ui";
-import { type ReactNode, useEffect, useState } from "react";
-import { type NotaNaLista, respostaExcluidas, respostaNotas } from "../contrato.ts";
-import { restaurarNota, useComando } from "./comandos.ts";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type NotaNaLista, respostaExcluidas, respostaNotas, respostaSobras } from "../contrato.ts";
+import { escolherVersao, restaurarNota, useComando } from "./comandos.ts";
 import { quando, tituloNaLista } from "./textos.ts";
 
 /** `marca` muda quando a lista comum muda: é quando vale ler de novo. */
@@ -109,6 +109,73 @@ export function Excluidas({
         })}
       </ul>
       {dados.mais && <p>Aparecem as excluídas há menos tempo.</p>}
+      <Sobras agora={agora} fuso={fuso} aoRecuperar={aoRestaurar} />
+    </>
+  );
+}
+
+/** O que não ficou de uma escolha entre duas versões: volta como nota, por 30 dias. */
+function Sobras({
+  agora,
+  fuso,
+  aoRecuperar,
+}: {
+  agora: () => string;
+  fuso: string | undefined;
+  aoRecuperar: (aviso: string) => void;
+}) {
+  const { ids } = useCliente();
+  const revalidar = useRevalidar();
+  const { dados, erro, tentarDeNovo } = useConsulta("sobrasDeVersoes", {
+    mudaComDia: false,
+    validar: (valor) => respostaSobras.parse(valor),
+  });
+  const { enviar, enviando } = useComando();
+  /** Uma nota nova por versão: repetir o pedido sem resposta não cria duas. */
+  const novas = useRef(new Map<string, string>());
+
+  if (erro && !dados) {
+    return (
+      <>
+        <p role="alert">Não foi possível ler as versões que sobraram.</p>
+        <Botao variante="contorno" onClick={tentarDeNovo}>
+          Tentar de novo
+        </Botao>
+      </>
+    );
+  }
+  if (!dados?.items.length) return null;
+  return (
+    <>
+      <h3>Versões que não ficaram</h3>
+      <ul className="notas-cartoes" aria-label="Versões que não ficaram">
+        {dados.items.map((versao) => {
+          const titulo = tituloNaLista(versao.title, versao.first_line);
+          return (
+            <li key={versao.id} className="notas-excluida">
+              <span className="notas-cartao-titulo">{titulo}</span>
+              <span className="notas-cartao-caderno">
+                escolhida {quando(versao.resolved_at, agora(), fuso)}
+              </span>
+              <Botao
+                variante="contorno"
+                aria-label={`Salvar ${titulo} como nota`}
+                carregando={enviando}
+                onClick={() => {
+                  const nova = novas.current.get(versao.id) ?? ids.novo();
+                  novas.current.set(versao.id, nova);
+                  void enviar(escolherVersao(versao, "duas", null, nova)).then((motivo) => {
+                    revalidar(["cadernos", "notas", "sobrasDeVersoes"]);
+                    aoRecuperar(motivo ?? "A versão voltou como nota.");
+                  });
+                }}
+              >
+                Salvar como nota
+              </Botao>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

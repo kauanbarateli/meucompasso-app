@@ -73,6 +73,32 @@ export async function criarConta(
   }
 }
 
+/**
+ * O código que iria no e-mail de recuperação, emitido pelo caminho do serviço: o link fica preso
+ * ao endereço que o pediu, e uma linha gravada à mão no banco não vale.
+ */
+export async function emitirRecuperacao(email: string): Promise<string> {
+  const endereco = ambiente("BANCO_SERVICO_URL");
+  exigirBancoLocal(endereco);
+  const banco = criarBanco({ connectionString: endereco });
+  const identidade = criarIdentidade({
+    conexoes: banco.conexoes,
+    segredo: ambiente("SESSAO_SEGREDO"),
+    origem: ambiente("APP_ORIGEM"),
+  });
+  try {
+    const token = await identidade.senhas.emitirRecuperacao(
+      email,
+      instante(new Date().toISOString()),
+      3600,
+    );
+    if (!token) throw new Error("A conta sintética não aceitou recuperação.");
+    return token;
+  } finally {
+    await banco.fechar();
+  }
+}
+
 export async function entrar(page: Page, { email, senha }: Acesso) {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill(email);

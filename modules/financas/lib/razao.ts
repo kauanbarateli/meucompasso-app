@@ -11,6 +11,7 @@ import {
   recusaDoLancamento,
   type TipoDeConta,
 } from "../dominio.ts";
+import { lancamentoDePagamentoDesfeito, temPagamentoDeFatura } from "./cartao-dados.ts";
 import { tabelas } from "./tabelas.ts";
 
 export async function contasBancariasDoTitular(contexto: Contexto, id?: Id) {
@@ -253,6 +254,7 @@ export const lancamentoParaRestaurar: Entidade = {
     const [lido] = await lancamentosDoTitular(contexto, { id, comExcluidos: true });
     // O pagamento desfeito só volta pagando de novo. O excluído junto da conta volta por aqui.
     if (!lido || (lido.daBaixa && (await baixaDesfeita(contexto, id)))) return null;
+    if (await lancamentoDePagamentoDesfeito(contexto, id)) return null;
     const limite = Date.parse(contexto.agora) - DIAS_PARA_DESFAZER_EXCLUSAO * 86_400_000;
     if (lido.excluidoEm && new Date(lido.excluidoEm).getTime() <= limite) return null;
     return {
@@ -315,6 +317,12 @@ const recusaDaBaixa = (tipo: Movimento | undefined) =>
         message: "Este lançamento veio de uma conta a pagar. Desfaça o pagamento por lá.",
       };
 
+/** O lançamento de um pagamento de fatura: valor, dia e categoria são do pagamento. */
+const recusaDaFatura = {
+  code: "lancamento_da_fatura",
+  message: "Este lançamento é um pagamento de fatura. Desfaça o pagamento pelo cartão.",
+};
+
 /** Na criação e na edição: os dois lados da transferência, e as contas que existem. */
 export async function impedimentoDoLancamento(
   contexto: Contexto,
@@ -328,6 +336,14 @@ export async function impedimentoDoLancamento(
       (campos.occurred_on !== undefined && campos.occurred_on !== antes.dia) ||
       (campos.destination_id !== undefined && campos.destination_id !== null);
     if (mudaDoPagamento) return recusaDaBaixa(antes.tipo);
+  }
+  if (antes && (await temPagamentoDeFatura(contexto, id))) {
+    const mudaDaFatura =
+      (campos.amount_cents !== undefined && campos.amount_cents !== antes.valor) ||
+      (campos.occurred_on !== undefined && campos.occurred_on !== antes.dia) ||
+      (campos.category !== undefined && campos.category !== antes.categoria) ||
+      (campos.destination_id !== undefined && campos.destination_id !== null);
+    if (mudaDaFatura) return recusaDaFatura;
   }
   const depois = {
     tipo: (campos.kind as Movimento | undefined) ?? antes?.tipo ?? "saida",
@@ -346,6 +362,7 @@ export async function impedimentoDaExclusao(
   contexto: Contexto,
   id: Id,
 ): Promise<Impedimento | null> {
+  if (await temPagamentoDeFatura(contexto, id)) return recusaDaFatura;
   if (!(await baixasComConta(contexto, [id])).has(id)) return null;
   const [antes] = await lancamentosDoTitular(contexto, { id });
   return recusaDaBaixa(antes?.tipo);

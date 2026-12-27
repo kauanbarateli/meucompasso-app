@@ -1,14 +1,18 @@
 /** Como a tela apresenta cada destino de uma captura. O serviço registra os mesmos nomes. */
 import { recusaDoNovoLivro } from "@app/biblioteca/contrato";
 import type { DestinoNaTela } from "@app/captura/interface";
+import { lerValor, TAMANHO_DO_NOME } from "@app/financas/dominio";
 
 const TITULO_DO_LIVRO = 200;
 
-/** A primeira linha, quando ela cabe num título; maior que isso, a pessoa escreve. */
-function tituloDoLivro(texto: string) {
+/** A primeira linha, quando ela cabe; maior que isso, a pessoa escreve. */
+function primeiraLinha(texto: string, teto: number) {
   const linha = (texto.split("\n").find((parte) => parte.trim()) ?? "").trim();
-  return [...linha].length <= TITULO_DO_LIVRO ? linha : "";
+  return [...linha].length <= teto ? linha : "";
 }
+
+const tituloDoLivro = (texto: string) => primeiraLinha(texto, TITULO_DO_LIVRO);
+const nomeDaConta = (texto: string) => primeiraLinha(texto, TAMANHO_DO_NOME);
 
 export const DESTINOS_NA_TELA: readonly DestinoNaTela[] = [
   {
@@ -28,6 +32,35 @@ export const DESTINOS_NA_TELA: readonly DestinoNaTela[] = [
     excluido: "A nota foi excluída.",
     campos: [],
     consultas: ["notas", "cadernos"],
+  },
+  {
+    tipo: "contaapagar",
+    rotulo: "Conta a pagar",
+    icone: "carteira",
+    endereco: "/financas",
+    excluido: "A conta a pagar foi excluída.",
+    // Excluir a conta é comando de Finanças, que nenhuma conversão leva junto (ADR 0058).
+    semDesfazer: true,
+    campos: [
+      {
+        nome: "name",
+        rotulo: "Nome da conta",
+        tipo: "texto",
+        obrigatorio: true,
+        maximo: TAMANHO_DO_NOME,
+        inicial: nomeDaConta,
+      },
+      {
+        nome: "amount_cents",
+        rotulo: "Valor em R$",
+        tipo: "dinheiro",
+        obrigatorio: true,
+        ler: lerValor,
+        erro: "Digite um valor de R$ 0,01 a R$ 9.999.999,99.",
+      },
+      { nome: "due_on", rotulo: "Vencimento", tipo: "data", obrigatorio: true },
+    ],
+    consultas: ["contasDoMes", "contasDoPainel", "previsaoDoMes"],
   },
   {
     tipo: "livro",

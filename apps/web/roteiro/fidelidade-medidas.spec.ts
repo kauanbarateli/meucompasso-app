@@ -70,9 +70,16 @@ for (const largura of [1280, 1440, 1728]) {
   });
 }
 
-test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ page, app }) => {
+test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ page, app, casca }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
+  // O quadro é o do Painel sem o aviso de e-mail, que toda conta nova vê até confirmar. Antes de
+  // o React ligar, o clique que o dispensa não faz nada.
+  if (casca === "next") await expect(page.locator("html[data-vigia]")).toBeAttached();
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await aviso.getByRole("button", { name: "Dispensar aviso" }).click();
+  await expect(aviso).toHaveCount(0);
+  await expect(page.getByText("Carregando prioridades…")).toHaveCount(0);
   const cabecalho = page.locator(".painel-cabecalho");
   await expect(cabecalho.locator("h1 span").first()).toBeVisible();
   await expect(cabecalho.locator("p").first()).toBeVisible();
@@ -202,6 +209,8 @@ test("contador e trilha seguem as medidas com um, dois e três algarismos", asyn
       }, imagem);
       expect(`rgb(${pixel.join(", ")})`).toBe(cor);
       if (quantidade === 1) {
+        // Com tarefa atrasada, o Seu dia fica antes do bloco: a trilha se acha onde ela está.
+        await expect(page.getByText("Carregando prioridades…")).toHaveCount(0);
         const caixa = await trilha.boundingBox();
         if (!caixa) throw new Error("Trilha ausente.");
         const captura = (await page.screenshot()).toString("base64");
@@ -224,7 +233,7 @@ test("contador e trilha seguem as medidas com um, dois e três algarismos", asyn
               ).slice(0, 3),
             );
           },
-          { dados: captura, x: caixa.x + caixa.width / 2, y: 150 },
+          { dados: captura, x: caixa.x + caixa.width / 2, y: Math.round(caixa.y) },
         );
         const canais = (cor.match(/\d+/g) ?? []).map(Number);
         const escala = linhas.length / 6;

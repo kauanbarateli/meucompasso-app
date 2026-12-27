@@ -5,7 +5,12 @@ import { ProvedorDeCaptura } from "@app/captura/interface";
 import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import { useCliente, useDiaDeHoje } from "@app/cliente/interface";
 import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
-import { Estrutura, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
+import {
+  Estrutura,
+  type SecaoDeAjustes,
+  type TelaRegistrada,
+  useAreas,
+} from "@app/painel/interface";
 import { ProvedorDeTarefas } from "@app/tarefas/interface";
 import { TelaEstado } from "@app/ui";
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
@@ -13,7 +18,7 @@ import { paginaTemNonce } from "../nonce-da-pagina.ts";
 import { Assinatura } from "./assinatura.tsx";
 import { DESTINOS_NA_TELA } from "./destinos-na-tela.ts";
 import { ENDERECOS } from "./enderecos.ts";
-import { ACOES_DAS_TAREFAS, CAPTURAS, SECOES, TELAS } from "./painel.ts";
+import { ACOES_DAS_TAREFAS, CAPTURAS, COLUNA_DAS_TAREFAS, SECOES, TELAS } from "./painel.ts";
 
 class FronteiraDoProvedor extends Component<
   { children: ReactNode; reserva: ReactNode },
@@ -83,6 +88,7 @@ export function EstruturaDaCasca({
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
   useDiaDeHoje(dados?.fuso ?? null);
+  const semCaptura = useAreas().desativadas.has("captura");
   const nasCapturas = navegacao.endereco === ENDERECOS.capturas;
   const comCofre = abrirCofre ? [...telas, COFRE] : telas;
   const estrutura = (
@@ -101,6 +107,7 @@ export function EstruturaDaCasca({
       <ProvedorDeTarefas
         retomar={navegacao.endereco !== "/primeiro-acesso"}
         acoesExtras={ACOES_DAS_TAREFAS}
+        colunaExtra={COLUNA_DAS_TAREFAS}
       >
         {navegacao.endereco === "/primeiro-acesso" ? (
           estrutura
@@ -109,6 +116,7 @@ export function EstruturaDaCasca({
             destinos={DESTINOS_NA_TELA}
             // O Painel e Capturas têm o botão no cabeçalho; no Cofre ele não entra.
             flutuante={
+              !semCaptura &&
               ![ENDERECOS.painel, ENDERECOS.capturas, "/cofre"].includes(navegacao.endereco)
             }
           >

@@ -76,7 +76,7 @@ export interface FontesDoCorreio {
     endereco: string,
     resumos: readonly string[],
     agora: Instante,
-  ) => Promise<boolean>;
+  ) => Promise<boolean | "adiar">;
 }
 
 export type Retorno = "devolvido" | "reclamacao";
@@ -93,7 +93,7 @@ export interface Correio {
   /** Envia o que venceu. Só lança se o banco não responder. */
   despachar(): Promise<void>;
   /** A devolução e a reclamação que o provedor avisa: o endereço para de receber. */
-  registrarRetorno(endereco: string, retorno: Retorno): Promise<void>;
+  registrarRetorno(endereco: string, retorno: Retorno, tipo?: TipoDeEmail): Promise<void>;
   /** Para o alerta de cota: o que aconteceu no dia (`AAAA-MM-DD`, em UTC). */
   contagemDoDia(dia: string): Promise<Record<string, number>>;
 }
@@ -236,13 +236,13 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
       contagem: 1,
     });
 
-  const suprimido = async (conexao: Pool | PoolClient, endereco: string) =>
+  const suprimido = async (conexao: Pool | PoolClient, endereco: string, tipo: TipoDeEmail) =>
     Boolean(
       (
         await conexao.query(
           "SELECT 1 FROM identity.email_suppression" +
-            " WHERE address_hash = ANY($1) AND expires_at > $2",
-          [resumos(endereco), agora()],
+            " WHERE address_hash = ANY($1) AND expires_at > $2 AND (NOT notice_only OR $3 = 'aviso')",
+          [resumos(endereco), agora(), tipo],
         )
       ).rowCount,
     );
@@ -353,7 +353,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     // apaga a linha, o cancela. O link só sai para quem ainda é o dono do endereço.
     const semDono = !AVISOS.includes(linha.kind) && !conteudo.declarada;
     if (semDono && rows[0]?.dono !== linha.owner_id) return "cancelado";
-    if (await suprimido(conexoes, conteudo.para)) return "suprimido";
+    if (await suprimido(conexoes, conteudo.para, linha.kind)) return "suprimido";
     if (
       (linha.kind === "recuperacao" || linha.kind === "disputa") &&
       !(await linkVale(linha, conteudo.link ?? ""))
@@ -453,44 +453,58 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
           "UPDATE identity.email_outbox SET lease_until = $2, lease_number = lease_number + 1" +
             " WHERE id = (SELECT id FROM identity.email_outbox WHERE next_attempt_at <= $1" +
             " AND (lease_until IS NULL OR lease_until <= $1)" +
-            " ORDER BY kind = ANY($3) DESC, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)" +
+            " ORDER BY (kind = 'aviso') ASC, kind = ANY($3) DESC, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)" +
             " RETURNING *",
           [agora(), depois(LIMITES_DE_EMAIL.posseMs), AVISOS],
         );
         const linha = rows[0];
-        if (linha?.kind !== "aviso") return { linha, cancelada: false };
+        if (linha?.kind !== "aviso") return { linha, cancelada: false, adiada: false };
         const conteudo = abrir(linha);
-        const permitida =
-          conteudo?.ocorrencia &&
-          fontes.conferirAviso &&
-          (await fontes.conferirAviso(
-            conexao,
-            linha.owner_id,
-            conteudo.ocorrencia,
-            conteudo.para,
-            resumos(conteudo.para),
-            agora(),
-          ));
-        if (permitida) return { linha, cancelada: false };
+        let permitida: boolean | "adiar" = false;
+        await conexao.query("SAVEPOINT conferir_aviso");
+        try {
+          if (conteudo?.ocorrencia && fontes.conferirAviso) {
+            permitida = await fontes.conferirAviso(
+              conexao,
+              linha.owner_id,
+              conteudo.ocorrencia,
+              conteudo.para,
+              resumos(conteudo.para),
+              agora(),
+            );
+          }
+        } catch {
+          await conexao.query("ROLLBACK TO SAVEPOINT conferir_aviso");
+          permitida = "adiar";
+        }
+        await conexao.query("RELEASE SAVEPOINT conferir_aviso");
+        if (permitida === "adiar") {
+          await conexao.query(
+            "UPDATE identity.email_outbox SET lease_until = NULL, next_attempt_at = $2 WHERE id = $1",
+            [linha.id, depois(MINUTO)],
+          );
+          return { linha, cancelada: true, adiada: true };
+        }
+        if (permitida) return { linha, cancelada: false, adiada: false };
         await conexao.query("DELETE FROM identity.email_outbox WHERE id = $1", [linha.id]);
-        return { linha, cancelada: true };
+        return { linha, cancelada: true, adiada: false };
       });
       if (!resultado.cancelada) return resultado.linha;
-      anotar("aviso", "cancelado");
+      anotar("aviso", resultado.adiada ? "adiado" : "cancelado");
     }
   }
 
-  async function suprimir(para: string, motivo: Retorno) {
+  async function suprimir(para: string, motivo: Retorno, soAviso = false) {
     const retiradas = await emTransacao(conexoes, async (conexao) => {
       await conexao.query(
-        "INSERT INTO identity.email_suppression (address_hash, reason, expires_at)" +
-          " VALUES ($1, $2, $3) ON CONFLICT (address_hash)" +
-          " DO UPDATE SET reason = excluded.reason, expires_at = excluded.expires_at",
-        [resumo(para), motivo, depois(LIMITES_DE_EMAIL.supressaoMs)],
+        "INSERT INTO identity.email_suppression (address_hash, reason, expires_at, notice_only)" +
+          " VALUES ($1, $2, $3, $4) ON CONFLICT (address_hash)" +
+          " DO UPDATE SET reason = excluded.reason, expires_at = excluded.expires_at, notice_only = identity.email_suppression.notice_only AND excluded.notice_only",
+        [resumo(para), motivo, depois(LIMITES_DE_EMAIL.supressaoMs), soAviso],
       );
       const { rows } = await conexao.query<{ kind: TipoDeEmail }>(
-        "DELETE FROM identity.email_outbox WHERE address_hash = ANY($1) RETURNING kind",
-        [resumos(para)],
+        "DELETE FROM identity.email_outbox WHERE address_hash = ANY($1) AND (NOT $2::boolean OR kind = 'aviso') RETURNING kind",
+        [resumos(para), soAviso],
       );
       await contar(conexao, motivo);
       for (const _ of rows) await contar(conexao, "suprimido");
@@ -554,7 +568,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
           if (!owner_id) return anotar(mensagem.tipo, "sem_conta");
           if (mensagem.tipo === "aviso" && (!conta || !ocorrencia || !cancelamento)) return;
           if (aoGravar && !(await aoGravar(conexao))) return;
-          if (await suprimido(conexao, para)) {
+          if (await suprimido(conexao, para, mensagem.tipo)) {
             await contar(conexao, "suprimido");
             return anotar(mensagem.tipo, "suprimido");
           }
@@ -627,7 +641,8 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
       return emCurso;
     },
 
-    registrarRetorno: (endereco, retorno) => suprimir(normalizar(endereco), retorno),
+    registrarRetorno: (endereco, retorno, tipo) =>
+      suprimir(normalizar(endereco), retorno, retorno === "reclamacao" && tipo === "aviso"),
 
     async contagemDoDia(dia) {
       const { rows } = await conexoes.query<{ outcome: string; total: string }>(

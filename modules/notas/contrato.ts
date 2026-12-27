@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { LIMITES_DO_DOCUMENTO } from "./dominio.ts";
 
-export const LIMITES = { titulo: 200, nomeDoCaderno: 80, lista: 200 } as const;
+export const LIMITES = { titulo: 200, nomeDoCaderno: 80, lista: 200, versoes: 20 } as const;
 
 /**
  * O corpo de um comando que leva o documento. O documento vai como texto dentro do JSON do
@@ -15,6 +15,8 @@ export const CODIGOS = {
   documentoInvalido: "documento_invalido",
   notaVazia: "nota_vazia",
   cadernoIndisponivel: "caderno_indisponivel",
+  notaExcluida: "nota_excluida",
+  versaoAntiga: "versao_antiga",
 } as const;
 
 const id = z.uuid().toLowerCase();
@@ -57,6 +59,19 @@ export const exclusaoDeCaderno = z.strictObject({
   notes_to: z.union([z.literal("quick"), z.literal("trash"), id]),
 });
 
+const versao = z.number().int().positive();
+
+/** O texto que o serviço recusou porque a nota tinha mudado, guardado até a escolha. */
+export const novaVersaoDaNota = z.strictObject({ note_id: id, title: titulo, content: conteudo });
+/** `nota`: fica o que está na nota. `recusada`: fica o outro. `duas`: o outro vira nota. */
+export const ESCOLHAS_DE_VERSAO = ["nota", "recusada", "duas"] as const;
+export const escolhaDeVersao = z.strictObject({
+  escolha: z.enum(ESCOLHAS_DE_VERSAO),
+  /** A versão da nota que a pessoa comparou. Nula ao recuperar o que sobrou de uma escolha. */
+  nota_vista: versao.nullable(),
+  nova_nota_id: id.nullable(),
+});
+
 export const semEntrada = z.strictObject({});
 export const notaPedida = z.strictObject({ id });
 export const filtroDeNotas = z.strictObject({
@@ -65,7 +80,6 @@ export const filtroDeNotas = z.strictObject({
   archived: z.enum(["true", "false"]).optional(),
 });
 
-const versao = z.number().int().positive();
 export const respostaCadernos = z.object({
   items: z.array(z.object({ id, version: versao, name: z.string(), total: z.number() })),
   quick_total: z.number().int().nonnegative(),
@@ -82,6 +96,8 @@ const notaNaLista = z.object({
   notebook_name: z.string().nullable(),
   changed_at: z.string(),
   archived: z.boolean(),
+  /** Quantas versões esperam escolha. */
+  versoes: z.number().int().nonnegative(),
 });
 export const respostaNotas = z.object({ items: z.array(notaNaLista), mais: z.boolean() });
 
@@ -110,6 +126,45 @@ export const respostaExcluidas = z.object({
   mais: z.boolean(),
 });
 
+/** A nota e o que espera escolha, lidos juntos: a escolha leva a versão que foi mostrada. */
+export const respostaVersoes = z.object({
+  nota: z
+    .object({
+      id,
+      version: versao,
+      title: z.string(),
+      content: z.string().nullable(),
+      changed_at: z.string(),
+      changed_channel: z.string(),
+    })
+    .nullable(),
+  items: z.array(
+    z.object({
+      id,
+      version: versao,
+      title: z.string(),
+      content: z.string().nullable(),
+      written_channel: z.string(),
+      created_at: z.string(),
+    }),
+  ),
+});
+
+/** O que sobrou de uma escolha e ainda pode voltar como nota. */
+export const respostaSobras = z.object({
+  items: z.array(
+    z.object({
+      id,
+      version: versao,
+      title: z.string(),
+      first_line: z.string(),
+      resolved_at: z.string(),
+    }),
+  ),
+});
+
+export type VersoesDaNota = z.infer<typeof respostaVersoes>;
+export type Sobras = z.infer<typeof respostaSobras>;
 export type ResumoDosCadernos = z.infer<typeof respostaCadernos>;
 export type NotaNaLista = z.infer<typeof notaNaLista>;
 export type NotaLida = z.infer<typeof respostaNota>;

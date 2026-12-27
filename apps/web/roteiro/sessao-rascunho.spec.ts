@@ -123,6 +123,8 @@ test("Ajustes antes de o vigia ligar: esconder, trocar de conta e voltar não mo
   await irEVoltar(page);
 
   await expect(page.getByText(pessoa.email)).toBeHidden();
+  // Nem na árvore que o leitor de tela lê sobra algo da primeira conta.
+  expect(await page.locator("body").ariaSnapshot()).not.toContain(pessoa.email);
 });
 
 test("consulta sem sessão não tira ninguém da tela, com ou sem texto", async ({ page, casca }) => {

@@ -5,11 +5,12 @@ import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import { sql } from "kysely";
 import type { FontesDaApi } from "./api.ts";
 import type { Banco } from "./banco.ts";
+import { exigirModuloLigado } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { finalizarArquivo } from "./lib/arquivos-finalizar.ts";
 import { pedirArquivo } from "./lib/arquivos-pedir.ts";
 import { type Diagnostico, descreverFalha } from "./lib/diagnostico.ts";
-import { finalidadesDosModulos } from "./lib/finalidades-de-arquivo.ts";
+import { donoDaFinalidade, finalidadesDosModulos } from "./lib/finalidades-de-arquivo.ts";
 import { LIMITES } from "./lib/limites.ts";
 import { Recusa } from "./lib/recusa.ts";
 import { codigoPorVersao } from "./lib/versao.ts";
@@ -166,6 +167,12 @@ export function criarApiDeArquivos(
             if (typeof corpo.purpose !== "string" || !Object.hasOwn(finalidades, corpo.purpose))
               throw new Recusa("invalido");
             const finalidade = finalidades[corpo.purpose];
+            // Envio novo é escrita do módulo dono da finalidade; ler o que já existe continua.
+            const dono = donoDaFinalidade(fontes.modulos, corpo.purpose);
+            if (dono)
+              await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
+                exigirModuloLigado(fontes.interruptores, dono, { banco, titular: sessao.titular }),
+              );
             if (
               !finalidade ||
               !Number.isSafeInteger(finalidade.tamanhoMaximo) ||

@@ -9,10 +9,12 @@
     "./http": "./http.ts",
     "./interface": "./interface.tsx",
     "./mac": "./mac.ts",
-    "./rascunho": "./rascunho.ts"
+    "./rascunho": "./rascunho.ts",
+    "./rascunhos-interface": "./rascunhos-interface.tsx"
   },
   "dependencies": {
     "@app/base": "workspace:*",
+    "@app/ui": "workspace:*",
     "@tanstack/react-query": "5.108.9"
   },
   "peerDependencies": {

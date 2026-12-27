@@ -5,14 +5,19 @@ import type { Canal, Contexto, Entidade, Impedimento } from "@app/servidor/modul
 import { sql } from "kysely";
 import {
   type Adiamento,
+  ANTECEDENCIAS,
+  ANTECEDENCIAS_DE_COMPROMISSO,
   type Antecedencia,
+  type AntecedenciaDeCompromisso,
+  type AntecedenciaGravada,
   adiar,
   horarioDaMarca,
   jaTocou,
   marcaDoAviso,
 } from "../dominio.ts";
 import { avisosDoTitular, escolhasDoTitular } from "./leitura.ts";
-import { acordarEm, type Meios, reconciliar } from "./reconciliar.ts";
+import { acordarEm, type Meios } from "./meios.ts";
+import { reconciliar } from "./reconciliar.ts";
 import { tabelas } from "./tabelas.ts";
 
 const semRemocao = async () => {
@@ -51,7 +56,7 @@ export function entidades(meios: Meios) {
     async inserir(contexto, id, { versao, campos, agora, canal }) {
       const { item_type, lead, hour } = campos as {
         item_type: string;
-        lead: Antecedencia | null;
+        lead: AntecedenciaGravada | null;
         hour: string | null;
       };
       await tabelas(contexto)
@@ -70,7 +75,10 @@ export function entidades(meios: Meios) {
       await reconciliar(contexto, meios, item_type, id, canal);
     },
     async atualizar(contexto, id, { versao, campos, agora, canal }) {
-      const { lead, hour } = campos as { lead?: Antecedencia | null; hour?: string | null };
+      const { lead, hour } = campos as {
+        lead?: AntecedenciaGravada | null;
+        hour?: string | null;
+      };
       const { item_type } = await tabelas(contexto)
         .updateTable("notice_choices")
         .set({
@@ -99,7 +107,21 @@ export function entidades(meios: Meios) {
     const tipo = (campos.item_type as string | undefined) ?? antes?.tipo ?? "";
     const fonte = meios.fontes.get(tipo);
     const antecedencia =
-      campos.lead === undefined ? antes?.antecedencia : (campos.lead as Antecedencia | null);
+      campos.lead === undefined ? antes?.antecedencia : (campos.lead as AntecedenciaGravada | null);
+    if (tipo === meios.compromissos?.tipo) {
+      // Só o evento próprio tem antecedência sua; o convite segue a geral.
+      if (!(await meios.compromissos.eventoProprio(contexto, id))) {
+        return recusa("item_indisponivel", "Este item não está mais disponível.");
+      }
+      const aceita =
+        !antecedencia ||
+        antecedencia === "padrao" ||
+        (ANTECEDENCIAS_DE_COMPROMISSO as readonly string[]).includes(antecedencia);
+      return aceita ? null : recusa("tipo_sem_aviso", "Este tipo de item não tem aviso.");
+    }
+    if (antecedencia && !(ANTECEDENCIAS as readonly string[]).includes(antecedencia)) {
+      return recusa("tipo_sem_aviso", "Este tipo de item não tem aviso.");
+    }
     // Quem leva a hora do aviso no próprio item não recebe pedido à parte.
     if (!fonte || fonte.escolha) {
       return recusa("tipo_sem_aviso", "Este tipo de item não tem aviso.");
@@ -111,7 +133,11 @@ export function entidades(meios: Meios) {
     if (!item.prazo) return recusa("sem_prazo", "Defina um prazo para marcar o aviso.");
     if (!item.ativo) return recusa("item_parado", "Este item não está em andamento.");
     const hora = campos.hour === undefined ? (antes?.hora ?? null) : (campos.hour as string | null);
-    const marca = marcaDoAviso(item, { antecedencia, hora, definidaEm: contexto.agora });
+    const marca = marcaDoAviso(item, {
+      antecedencia: antecedencia as Antecedencia,
+      hora,
+      definidaEm: contexto.agora,
+    });
     if (marca && horarioDaMarca(marca, contexto.fuso) < contexto.agora) {
       return recusa("horario_passado", "Esse horário já passou. Escolha outro.");
     }
@@ -167,6 +193,10 @@ export function entidades(meios: Meios) {
 
   /** Ligar ou desligar um tipo refaz os avisos de cada item dele. O histórico fica. */
   async function refazerTipo(contexto: Contexto, tipo: string, canal: Canal) {
+    if (tipo === meios.compromissos?.tipo) {
+      await reconciliar(contexto, meios, tipo, contexto.titular, canal);
+      return;
+    }
     for (const { item } of await escolhasDoTitular(contexto, { tipo })) {
       await reconciliar(contexto, meios, tipo, item, canal);
     }
@@ -188,16 +218,18 @@ export function entidades(meios: Meios) {
           item_type: linha.item_type,
           enabled: linha.enabled,
           email_enabled: linha.email_enabled,
+          lead: linha.lead,
         },
         alteradoEm: instante(new Date(linha.changed_at).toISOString()),
         canal: linha.changed_channel,
       };
     },
     async inserir(contexto, id, { versao, campos, agora, canal }) {
-      const { item_type, enabled, email_enabled } = campos as {
+      const { item_type, enabled, email_enabled, lead } = campos as {
         item_type: string;
         enabled: boolean;
         email_enabled?: boolean;
+        lead?: AntecedenciaDeCompromisso;
       };
       await tabelas(contexto)
         .insertInto("notice_types")
@@ -208,6 +240,7 @@ export function entidades(meios: Meios) {
           item_type,
           enabled,
           email_enabled: email_enabled ?? false,
+          lead: lead ?? null,
           changed_at: agora,
           changed_channel: canal,
         })
@@ -222,6 +255,7 @@ export function entidades(meios: Meios) {
           ...(campos.email_enabled !== undefined && {
             email_enabled: campos.email_enabled as boolean,
           }),
+          ...(campos.lead !== undefined && { lead: campos.lead as AntecedenciaDeCompromisso }),
           version: versao,
           changed_at: agora,
           changed_channel: canal,
@@ -242,7 +276,10 @@ export function entidades(meios: Meios) {
     campos: Record<string, unknown>,
   ): Promise<Impedimento | null> {
     if (campos.item_type === undefined) return null;
-    if (!meios.fontes.has(campos.item_type as string)) {
+    if (
+      !meios.fontes.has(campos.item_type as string) &&
+      campos.item_type !== meios.compromissos?.tipo
+    ) {
       return recusa("tipo_sem_aviso", "Este tipo de item não tem aviso.");
     }
     const outra = await tabelas(contexto)

@@ -4,6 +4,7 @@ import {
   type Contexto,
   definirServidor,
   type Entidade,
+  SO_COMANDOS_E_BLOCOS,
 } from "@app/servidor/modulo";
 import { z } from "zod";
 import { pedidoDeConfiguracao, pedidoDeConfirmacao } from "./contrato.ts";
@@ -145,6 +146,10 @@ const confirmarCofre: ComandoComImpedimento = {
 export function criarCofreNoServidor(liberado: (titular: string) => boolean = () => false) {
   return definirServidor({
     id: "cofre",
+    desativacao: {
+      ...SO_COMANDOS_E_BLOCOS,
+      antes: "O Cofre fecha antes: a chave não fica guardada em nenhum lugar.",
+    },
     liberado,
     comandos: { configurarCofre, confirmarCofre },
     consultas: {

@@ -242,7 +242,7 @@ export function janelasDeGasto(periodo: Periodo, hoje: DiaCivil) {
 /** O que saiu num dia numa categoria: é o que o banco devolve. */
 export interface Soma {
   dia: DiaCivil;
-  categoria: Categoria | null;
+  categoria: CategoriaDeGasto | null;
   valor: Centavos;
 }
 
@@ -263,19 +263,23 @@ function porcentagens(valores: readonly Centavos[]): number[] {
 
 /** O gasto de cada categoria entre dois dias, da maior para a menor. */
 export function gastosPorCategoria(somas: readonly Soma[], de: DiaCivil, ate: DiaCivil) {
-  const porCategoria = new Map<Categoria | null, Centavos>();
+  const porCategoria = new Map<CategoriaDeGasto | null, Centavos>();
   for (const { dia, categoria, valor } of somas) {
     if (dia < de || dia > ate) continue;
     porCategoria.set(categoria, somar([porCategoria.get(categoria) ?? 0, valor]));
   }
-  const rotulo = (categoria: Categoria | null) =>
-    categoria ? ROTULOS_DAS_CATEGORIAS[categoria] : "Sem categoria";
-  return [...porCategoria]
-    .map(([categoria, valor]) => ({ categoria, valor }))
-    .sort(
-      (a, b) =>
-        b.valor - a.valor || rotulo(a.categoria).localeCompare(rotulo(b.categoria), "pt-BR"),
-    );
+  const rotulo = (categoria: CategoriaDeGasto | null) =>
+    categoria ? ROTULOS_DOS_GASTOS[categoria] : "Sem categoria";
+  return (
+    [...porCategoria]
+      .map(([categoria, valor]) => ({ categoria, valor }))
+      // Categoria que o crédito zerou não aparece.
+      .filter(({ valor }) => valor !== 0)
+      .sort(
+        (a, b) =>
+          b.valor - a.valor || rotulo(a.categoria).localeCompare(rotulo(b.categoria), "pt-BR"),
+      )
+  );
 }
 
 /**
@@ -305,7 +309,10 @@ export function gastosDoPeriodo(periodo: Periodo, hoje: DiaCivil, somas: readonl
   });
 
   const categorias = gastosPorCategoria(somas, janelas.de, janelas.ate);
-  const partes = porcentagens(categorias.map(({ valor }) => valor));
+  const partes = porcentagens(
+    // Categoria que o estorno deixou negativa não tem parte no todo.
+    categorias.map(({ valor }) => Math.max(0, valor)),
+  );
 
   const ultimoComparado = dias[janelas.comparaveis - 1] as (typeof dias)[number];
   return {
@@ -337,6 +344,204 @@ export function degrauDaEscala(maximo: Centavos): Centavos {
     .find((degrau) => degrau >= alvo) as Centavos;
 }
 
+/** Dia 29 a 31 em mês curto é o último dia do mês. */
+export function noMes(mes: string, dia: number): DiaCivil {
+  const ultimo = Number(limitesDoMes(mes).ate.slice(8));
+  return `${mes}-${String(Math.min(dia, ultimo)).padStart(2, "0")}` as DiaCivil;
+}
+
+// Cartão, parcelas e fatura (MC19-03). Compra não é gasto: o gasto nasce do pagamento. Nenhum
+// total é guardado: a fatura se calcula dos itens e das partes dos pagamentos.
+
+export const PARCELAS_NO_MAXIMO = 48;
+export const TAMANHO_DO_NOME_DO_CARTAO = 60;
+export const TIPOS_DE_ITEM = ["parcela", "estorno", "juros", "ajuste"] as const;
+export type TipoDeItem = (typeof TIPOS_DE_ITEM)[number];
+export const ROTULOS_DOS_TIPOS_DE_ITEM: Readonly<Record<TipoDeItem, string>> = {
+  parcela: "Parcela",
+  estorno: "Estorno",
+  juros: "Juros",
+  ajuste: "Ajuste",
+};
+
+/** Juros têm categoria própria, que só a fatura usa. */
+export const CATEGORIAS_DE_GASTO = [...CATEGORIAS, "juros"] as const;
+export type CategoriaDeGasto = (typeof CATEGORIAS_DE_GASTO)[number];
+export const ROTULOS_DOS_GASTOS: Readonly<Record<CategoriaDeGasto, string>> = {
+  ...ROTULOS_DAS_CATEGORIAS,
+  juros: "Juros",
+};
+
+export interface DiasDoCartao {
+  fechamento: number;
+  vencimento: number;
+}
+
+export interface DatasDaFatura {
+  /** O mês em que vence, que dá o nome à fatura. */
+  mes: string;
+  fecha: DiaCivil;
+  vence: DiaCivil;
+}
+
+export function datasDaFatura(mes: string, { fechamento, vencimento }: DiasDoCartao) {
+  // Vencimento antes do fechamento no calendário é do mês seguinte ao do fechamento.
+  const mesDoFechamento = vencimento > fechamento ? mes : somarMeses(mes, -1);
+  return {
+    mes,
+    fecha: noMes(mesDoFechamento, fechamento),
+    vence: noMes(mes, vencimento),
+  } satisfies DatasDaFatura;
+}
+
+/** O mês da fatura de uma compra. No dia do fechamento ela já vai para a seguinte. */
+export function faturaDaCompra(dia: DiaCivil, { fechamento, vencimento }: DiasDoCartao): string {
+  const mes = dia.slice(0, 7);
+  const mesDoFechamento = dia < noMes(mes, fechamento) ? mes : somarMeses(mes, 1);
+  return vencimento > fechamento ? mesDoFechamento : somarMeses(mesDoFechamento, 1);
+}
+
+export interface ValorPorCategoria {
+  categoria: CategoriaDeGasto;
+  valor: Centavos;
+}
+
+const porMaiorValor = (a: ValorPorCategoria, b: ValorPorCategoria) =>
+  b.valor - a.valor ||
+  ROTULOS_DOS_GASTOS[a.categoria].localeCompare(ROTULOS_DOS_GASTOS[b.categoria], "pt-BR");
+
+/**
+ * Divide `valor` na proporção do que está em aberto. `valor` não passa da soma, e os abertos são
+ * positivos. O centavo que sobra vai para a de maior valor em aberto e, no empate, para a primeira
+ * em ordem alfabética; se sobram mais, um para cada uma, nessa ordem.
+ */
+export function ratear(valor: Centavos, abertos: readonly ValorPorCategoria[]) {
+  const total = BigInt(somar(abertos.map((aberto) => aberto.valor)));
+  if (!total) return [];
+  const partes = [...abertos].sort(porMaiorValor).map(({ categoria, valor: aberto }) => ({
+    categoria,
+    // O produto passa do inteiro seguro: a conta é feita com inteiros grandes.
+    valor: Number((BigInt(valor) * BigInt(aberto)) / total),
+  }));
+  const resto = valor - somar(partes.map((parte) => parte.valor));
+  return partes
+    .map((parte, posicao) => (posicao < resto ? { ...parte, valor: parte.valor + 1 } : parte))
+    .filter((parte) => parte.valor !== 0);
+}
+
+export interface LancadoNaFatura extends ValorPorCategoria {
+  mes: string;
+}
+
+export interface FaturaCalculada {
+  mes: string;
+  /** A soma dos itens. Negativa quando há mais estorno que compra. */
+  total: Centavos;
+  /** A soma das partes dos pagamentos. */
+  pago: Centavos;
+  /** O que falta pagar, já descontado o crédito das anteriores. Nunca negativo. */
+  aberto: Centavos;
+  /** O que falta por categoria. As negativas são crédito, usado no primeiro pagamento. */
+  abertos: ValorPorCategoria[];
+  /** O crédito que passa para a fatura seguinte, em valor positivo. */
+  credito: Centavos;
+  /** O que o crédito quitou: conta como gasto no vencimento, e soma zero. */
+  cobertas: ValorPorCategoria[];
+}
+
+/** As faturas de um cartão, da mais antiga para a mais nova, com o crédito passando adiante. */
+export function calcularFaturas(
+  itens: readonly LancadoNaFatura[],
+  partes: readonly LancadoNaFatura[],
+): FaturaCalculada[] {
+  const meses = [...new Set([...itens, ...partes].map(({ mes }) => mes))].sort();
+  let credito: ValorPorCategoria[] = [];
+  return meses.map((mes) => {
+    const porCategoria = new Map<CategoriaDeGasto, Centavos>();
+    const juntar = ({ categoria, valor }: ValorPorCategoria, sinal = 1) =>
+      porCategoria.set(categoria, somar([porCategoria.get(categoria) ?? 0, sinal * valor]));
+    const dosItens = itens.filter((item) => item.mes === mes);
+    const dasPartes = partes.filter((parte) => parte.mes === mes);
+    for (const valor of credito) juntar(valor);
+    for (const item of dosItens) juntar(item);
+    for (const parte of dasPartes) juntar(parte, -1);
+    const sobra = [...porCategoria]
+      .map(([categoria, valor]) => ({ categoria, valor }))
+      .filter(({ valor }) => valor !== 0)
+      .sort(porMaiorValor);
+    const soma = somar(sobra.map(({ valor }) => valor));
+    let cobertas: ValorPorCategoria[] = [];
+    credito = [];
+    if (soma <= 0) {
+      const devidas = sobra.filter(({ valor }) => valor > 0);
+      const negativas = sobra
+        .filter(({ valor }) => valor < 0)
+        .map(({ categoria, valor }) => ({ categoria, valor: -valor }));
+      const usado = ratear(somar(devidas.map(({ valor }) => valor)), negativas);
+      cobertas = [...devidas, ...usado.map((u) => ({ ...u, valor: -u.valor }))];
+      credito = negativas
+        .map(({ categoria, valor }) => ({
+          categoria,
+          valor: (usado.find((u) => u.categoria === categoria)?.valor ?? 0) - valor,
+        }))
+        .filter(({ valor }) => valor !== 0);
+    }
+    return {
+      mes,
+      total: somar(dosItens.map(({ valor }) => valor)),
+      pago: somar(dasPartes.map(({ valor }) => valor)),
+      aberto: Math.max(0, soma),
+      abertos: soma > 0 ? sobra : [],
+      credito: Math.max(0, -soma),
+      cobertas,
+    };
+  });
+}
+
+/**
+ * As partes de um pagamento, da fatura mais antiga para a mais nova. A soma delas é sempre o valor
+ * pago. Nulo: o valor passa do que está em aberto.
+ */
+export function partesDoPagamento(
+  faturas: readonly Pick<FaturaCalculada, "mes" | "aberto" | "abertos">[],
+  valor: Centavos,
+): LancadoNaFatura[] | null {
+  let resta = valor;
+  const partes: LancadoNaFatura[] = [];
+  for (const { mes, aberto, abertos } of [...faturas].sort((a, b) => a.mes.localeCompare(b.mes))) {
+    if (aberto <= 0 || resta <= 0) continue;
+    const quita = Math.min(resta, aberto);
+    const creditos = abertos.filter((a) => a.valor < 0);
+    const usado = -somar(creditos.map((a) => a.valor));
+    const devidas = abertos.filter((a) => a.valor > 0);
+    partes.push(...[...creditos, ...ratear(quita + usado, devidas)].map((p) => ({ ...p, mes })));
+    resta -= quita;
+  }
+  return resta ? null : partes;
+}
+
+export const SITUACOES_DA_FATURA = ["aberta", "fechada", "parcial", "vencida", "paga"] as const;
+export type SituacaoDaFatura = (typeof SITUACOES_DA_FATURA)[number];
+export const ROTULOS_DAS_SITUACOES: Readonly<Record<SituacaoDaFatura, string>> = {
+  aberta: "Aberta",
+  fechada: "Fechada",
+  parcial: "Paga em parte",
+  vencida: "Vencida",
+  paga: "Paga",
+};
+
+/** Zerada por crédito, sem dinheiro, conta como paga no vencimento: é só leitura. */
+export function situacaoDaFatura(
+  { aberto, pago }: { aberto: Centavos; pago: Centavos },
+  { fecha, vence }: Pick<DatasDaFatura, "fecha" | "vence">,
+  hoje: DiaCivil,
+): SituacaoDaFatura {
+  if (aberto <= 0 && (pago > 0 || hoje >= vence)) return "paga";
+  if (aberto > 0 && hoje > vence) return "vencida";
+  if (aberto > 0 && pago > 0) return "parcial";
+  return hoje >= fecha ? "fechada" : "aberta";
+}
+
 // Orçamento e metas (MC19-02). O gasto é o do MC19-01: a mesma soma, por categoria.
 
 export const TAMANHO_DO_NOME_DA_META = 80;
@@ -354,14 +559,17 @@ export const porcentagemUsada = (gasto: Centavos, limite: Centavos) =>
  */
 export function calcularOrcamento(limites: Limites, gastos: ReturnType<typeof gastosPorCategoria>) {
   const porCategoria = new Map(gastos.map(({ categoria, valor }) => [categoria, valor]));
+  // Categoria com limite aparece mesmo sem gasto.
   const comLimite = CATEGORIAS.flatMap((categoria) => {
     const limite = limites[categoria];
     if (!limite) return [];
     const gasto = porCategoria.get(categoria) ?? 0;
     return [{ categoria, gasto, limite, porcentagem: porcentagemUsada(gasto, limite) }];
   }).sort((a, b) => b.limite - a.limite);
+  // Os juros da fatura contam no gasto, e não têm limite a definir.
+  const limitadas = new Set<CategoriaDeGasto | null>(comLimite.map((linha) => linha.categoria));
   const semLimite = gastos
-    .filter(({ categoria }) => !categoria || !limites[categoria])
+    .filter(({ categoria }) => !limitadas.has(categoria))
     .map(({ categoria, valor }) => ({ categoria, gasto: valor, limite: null, porcentagem: null }));
   const limite = somar(comLimite.map((linha) => linha.limite));
   const gasto = somar(gastos.map(({ valor }) => valor));
@@ -378,3 +586,5 @@ export function progressoDaMeta(alvo: Centavos, aportes: readonly Centavos[]) {
   const separado = somar(aportes);
   return { separado, porcentagem: Math.floor((separado * 100) / alvo) };
 }
+
+export { type LinhaDoOfx, lerExtratoOfx } from "./lib/ofx.ts";

@@ -914,7 +914,9 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     await expect(page.getByText("Nenhum hábito ainda.")).toBeVisible();
     await expect(page.getByRole("list", { name: "Dias da semana" })).toBeVisible();
     await expect(page.getByText("Nenhuma conta a pagar.")).toBeVisible();
+    await expect(page.getByText("Carregando o orçamento…")).toHaveCount(0);
     const antes = await consultas(page);
+    expect(antes.orcamentoDoMes).toBe(1);
 
     await page.clock.runFor("15:00");
     expect(await consultas(page)).toEqual(antes);
@@ -930,6 +932,8 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
       agendaDoSeuDia: (antes.agendaDoSeuDia ?? 0) + 1,
       // "Vence hoje" muda com o dia. O sino não entra: ele segue a hora do próximo aviso.
       contasDoPainel: (antes.contasDoPainel ?? 0) + 1,
+      // O mês do orçamento sai do dia: na virada, lê uma vez. Metas não têm bloco no Painel.
+      orcamentoDoMes: 2,
     });
   });
 

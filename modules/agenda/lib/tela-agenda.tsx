@@ -9,7 +9,7 @@ import type { JanelaAberta } from "./edicao.ts";
 import { eventoPendente } from "./eventos-pendentes.ts";
 import { envioIncerto } from "./falhas-de-envio.ts";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
-import { JanelaDaAgenda } from "./janela-evento.tsx";
+import { JanelaDaAgenda, type NoEvento } from "./janela-evento.tsx";
 import {
   diaCurto,
   diaPorExtenso,
@@ -26,7 +26,7 @@ export function solicitarAberturaDoPainel(conta: string, ocorrencia: HorarioDaSe
   aberturaDoPainel = { conta, ocorrencia };
 }
 
-function TelaAgenda() {
+function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
   const cliente = useCliente();
   const { dados, erro, reler, irPara } = useSemanaDaAgenda();
   const [agora, setAgora] = useState(() => cliente.relogio.agora());
@@ -207,6 +207,7 @@ function TelaAgenda() {
           {janela && (
             <JanelaDaAgenda
               key={janela.numero}
+              noEvento={noEvento}
               janela={janela.dados}
               fuso={dados.time_zone}
               focoAlternativo={acaoNova}

@@ -12,12 +12,15 @@ import {
   respostaDoMes,
 } from "../contrato.ts";
 import { somarMeses } from "../dominio.ts";
+import { type AbrirDoCartao, Cartoes } from "./cartoes.tsx";
 import { useDesfazer } from "./desfazer.tsx";
 import { Gastos } from "./gastos.tsx";
 import type { Desfazivel } from "./janela.tsx";
 import { JanelaDaConta } from "./janela.tsx";
+import { JanelaDaFatura } from "./janela-da-fatura.tsx";
 import { JanelaDeBanco } from "./janela-de-banco.tsx";
 import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
+import { JanelaDaCompra, JanelaDoCartao } from "./janelas-do-cartao.tsx";
 import { Lancamentos, Resumo } from "./lancamentos.tsx";
 import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
 import { Linhas } from "./linha.tsx";
@@ -105,6 +108,7 @@ type Janela = { acionador: HTMLElement } & (
   | { de: "conta"; id: string | null; sentido?: "receber" }
   | { de: "lancamento"; id: string | null; transferencia: boolean }
   | { de: "banco"; id: string | null }
+  | AbrirDoCartao
 );
 
 const OPCOES = [
@@ -112,9 +116,11 @@ const OPCOES = [
   ["Valor a receber", { de: "conta", id: null, sentido: "receber" }],
   ["Lançamento", { de: "lancamento", id: null, transferencia: false }],
   ["Transferência", { de: "lancamento", id: null, transferencia: true }],
+  ["Cartão", { de: "cartao", cartao: null }],
+  ["Compra no cartão", { de: "compra", cartao: null }],
 ] as const;
 
-/** Uma ação de criar, com as três opções escritas. */
+/** Uma ação de criar, com as opções escritas. */
 function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
   const caixa = useRef<HTMLDetailsElement>(null);
   const acionador = useRef<HTMLElement>(null);
@@ -215,6 +221,10 @@ export function TelaFinancas() {
             adicionarBanco={(acionador) => setJanela({ de: "banco", id: null, acionador })}
             editarBanco={(id, acionador) => setJanela({ de: "banco", id, acionador })}
           />
+          <Cartoes
+            extrato={mostrar.extrato}
+            abrir={(aberta, acionador) => setJanela({ ...aberta, acionador })}
+          />
           <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
           <Previsao dados={mostrar.previsao} abrir={abrirConta} />
           <div className="financas-acompanhamento">
@@ -282,6 +292,30 @@ export function TelaFinancas() {
           acionador={janela.acionador}
           aoFechar={fecharJanela}
           aoMudar={recarregar}
+        />
+      )}
+      {janela?.de === "cartao" && (
+        <JanelaDoCartao
+          cartao={janela.cartao}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
+          aoMudar={recarregar}
+        />
+      )}
+      {janela?.de === "compra" && (
+        <JanelaDaCompra
+          cartao={janela.cartao}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
+          aoMudar={recarregar}
+        />
+      )}
+      {janela?.de === "faturas" && (
+        <JanelaDaFatura
+          cartao={janela.cartao}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
+          aoMudar={mudouOsPlanos}
         />
       )}
     </section>

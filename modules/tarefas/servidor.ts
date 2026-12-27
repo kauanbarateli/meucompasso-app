@@ -10,6 +10,7 @@ import {
   definirServidor,
   parteDaContaPorId,
 } from "@app/servidor/modulo";
+import { sql } from "kysely";
 import {
   cancelamentoDeTarefa,
   conclusaoDeTarefa,
@@ -279,6 +280,54 @@ export async function lerTitulosDeTarefas(
   return new Map(linhas.map(({ id, title }) => [id as Id, title]));
 }
 
+export interface ResumoDaTarefa {
+  id: Id;
+  version: number;
+  title: string;
+  status: Situacao;
+  due_on: string | null;
+  due_time: string | null;
+}
+
+const resumos = (contexto: Contexto) =>
+  tarefasDoTitular(contexto)
+    .clearSelect()
+    .select([
+      "id",
+      "tasks.version",
+      "title",
+      "status",
+      sql<string | null>`due_on::text`.as("due_on"),
+      sql<string | null>`to_char(due_time, 'HH24:MI')`.as("due_time"),
+    ]);
+
+/**
+ * Tarefas visíveis do titular, para Projetos: as pedidas ou, sem pedido, até 500 em aberto pela
+ * ordem do prazo. A excluída e a de outra conta não vêm.
+ */
+export async function lerResumosDeTarefas(
+  contexto: Contexto,
+  ids?: readonly Id[],
+): Promise<ResumoDaTarefa[]> {
+  if (!ids) {
+    const linhas = await resumos(contexto)
+      .where("status", "in", ["open", "in_progress", "paused"])
+      .orderBy("due_on")
+      .orderBy("id")
+      .limit(500)
+      .execute();
+    return linhas as ResumoDaTarefa[];
+  }
+  const lidas: ResumoDaTarefa[] = [];
+  for (let inicio = 0; inicio < ids.length; inicio += 500) {
+    const linhas = await resumos(contexto)
+      .where("id", "in", ids.slice(inicio, inicio + 500))
+      .execute();
+    lidas.push(...(linhas as ResumoDaTarefa[]));
+  }
+  return lidas;
+}
+
 /** Identificadores de tarefas abertas do titular, para reservas em Seu dia. */
 export async function lerTarefasAbertas(
   contexto: Contexto,
@@ -301,6 +350,10 @@ export async function lerTarefasAbertas(
 
 export const tarefasNoServidor = definirServidor({
   id: "tarefas",
+  desativacao: {
+    desativavel: false,
+    motivo: "Tarefas sustenta o Painel e não pode ser desativada.",
+  },
   inventario,
   rotulosDeCapacidade: { [LER]: "Ler tarefas", [ESCREVER]: "Criar e alterar tarefas" },
   comandos: {

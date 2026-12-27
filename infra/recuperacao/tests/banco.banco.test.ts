@@ -134,6 +134,47 @@ describe("cópia completa", () => {
   });
 });
 
+it("recupera a imagem privada e o foco do Painel na cópia completa", async () => {
+  const origem = await cenario.origem();
+  const [titular] = await titulares(origem.servidor);
+  if (!titular) throw new Error("Conta sintética ausente.");
+  const conteudo = readFileSync(
+    new URL("../../../apps/web/tests/fixtures/imagem-larga.png", import.meta.url),
+  );
+  const imagem = await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
+    email: "a@exemplo.invalid",
+    conteudo,
+    finalidade: "capa_painel",
+  });
+  await cenario.sql(
+    origem.base,
+    "UPDATE account_profiles SET panel_cover_id = $1, panel_focus_x = 2500, panel_focus_y = 7500 WHERE owner_id = $2",
+    [imagem.objeto, titular],
+  );
+  const { armazem } = destino();
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+  const alvo = await restaurarEmBaseNova(armazem);
+  expect(
+    await cenario.sql(
+      alvo,
+      "SELECT panel_cover_id, panel_focus_x, panel_focus_y FROM account_profiles WHERE owner_id = $1",
+      [titular],
+    ),
+  ).toEqual([{ panel_cover_id: imagem.objeto, panel_focus_x: 2500, panel_focus_y: 7500 }]);
+  expect(
+    await cenario.sql(
+      alvo,
+      "SELECT id, current_version_id FROM stored_objects WHERE owner_id = $1 AND id = $2",
+      [titular, imagem.objeto],
+    ),
+  ).toEqual([{ id: imagem.objeto, current_version_id: imagem.versao }]);
+});
+
 async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
   const papel = `leitor_da_copia_${randomBytes(6).toString("hex")}`;
   const admin = await origem.servidor.administrar();
@@ -647,6 +688,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO task_positions (owner_id, task_id, position)
        SELECT owner_id, id, repeat('4', 32) FROM tasks ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO projects (owner_id, id, name, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Projeto sintético', now(), now(), 'web'
+         FROM tasks ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO project_tasks (owner_id, task_id, project_id, version, changed_at, changed_channel)
+       SELECT t.owner_id, t.id, p.id, 2, now(), 'web'
+         FROM tasks t JOIN projects p ON p.owner_id = t.owner_id ORDER BY t.id LIMIT 1`,
     `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
        SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
     `INSERT INTO external_operations
@@ -675,6 +722,10 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO habit_goals (owner_id, habit_id, effective_from, weekly_target)
        SELECT owner_id, id, '2026-03-16', 3 FROM habits`,
+    `INSERT INTO module_settings (owner_id, id, module, hidden, disabled, created_at, changed_at,
+         changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'habitos', TRUE, FALSE, now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO habit_marks (owner_id, habit_id, marked_on, created_at)
        SELECT owner_id, id, '2026-03-18', now() FROM habits`,
     `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
@@ -693,6 +744,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, gen_random_uuid(), 1, id, 'Nota sintética', '{"version":1,"blocks":[]}', '',
               now(), now(), 'web'
          FROM notebooks LIMIT 1`,
+    `INSERT INTO note_versions
+         (owner_id, id, version, note_id, title, content, written_channel, created_at, changed_at,
+          changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, id, 'Versão sintética', '{"version":1,"blocks":[]}',
+              'web', now(), now(), 'web'
+         FROM notes LIMIT 1`,
     `INSERT INTO notices (owner_id, id, item_type, item_id, mark, due_at, created_at, changed_at,
          changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefa', gen_random_uuid(), '2026-03-18T09:00|na_hora',
@@ -737,6 +794,28 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          created_at, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), id, 5000, '2026-03-17', now(), now(), 'web'
          FROM savings_goals`,
+    `INSERT INTO credit_cards (owner_id, id, name, closing_day, due_day, created_at, changed_at,
+         changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Cartão sintético', 25, 5, now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO card_purchases (owner_id, id, card_id, description, category, amount_cents,
+         installments, bought_on, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'Compra sintética', 'outros', 30000, 1,
+              '2026-03-10', now(), now(), 'web'
+         FROM credit_cards`,
+    `INSERT INTO card_items (owner_id, id, card_id, purchase_id, kind, installment, installments,
+         description, category, amount_cents, invoice_month, closes_on, due_on, occurred_on,
+         created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), card_id, id, 'parcela', 1, 1, description, category,
+              amount_cents, '2026-04', '2026-03-25', '2026-04-05', bought_on, now(), now(), 'web'
+         FROM card_purchases`,
+    `INSERT INTO card_payments (owner_id, id, card_id, ledger_id, linked, amount_cents, paid_on,
+         created_at, changed_at, changed_channel)
+       SELECT c.owner_id, gen_random_uuid(), c.id, l.id, TRUE, 5000, l.occurred_on, now(), now(),
+              'web'
+         FROM credit_cards c JOIN ledger_entries l USING (owner_id) LIMIT 1`,
+    `INSERT INTO card_payment_parts (owner_id, payment_id, invoice_month, category, amount_cents)
+       SELECT owner_id, id, '2026-04', 'outros', amount_cents FROM card_payments`,
     `INSERT INTO money_preferences (owner_id, version, hidden, changed_at, changed_channel)
        SELECT owner_id, 2, TRUE, now(), 'web' FROM accounts ORDER BY owner_id LIMIT 1`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
@@ -1366,6 +1445,43 @@ describe("exclusões e revogações posteriores à cópia", () => {
         "SELECT deleted_active FROM activity_private.active_people_daily WHERE series = repeat('a', 64) AND deleted_active > 0",
       ),
     ).toEqual([{ deleted_active: 1 }]);
+  });
+
+  it("apagam a conta com nota em caderno, sem passar pelas visões da cópia", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      `WITH caderno AS (
+         INSERT INTO notebooks (owner_id, id, version, name, created_at, changed_at, changed_channel)
+         VALUES ($1, gen_random_uuid(), 1, 'Caderno', $2, $2, 'web') RETURNING id
+       )
+       INSERT INTO notes (owner_id, id, version, notebook_id, title, content, first_line,
+         created_at, changed_at, changed_channel)
+       SELECT $1, gen_random_uuid(), 1, id, 'Nota', '{}', '', $2, $2, 'web' FROM caderno`,
+      [titular, AGORA],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(armazem, { kind: "account", owner_id: titular }, DEPOIS(5));
+
+    const base = await restaurarEmBaseNova(armazem, 20);
+
+    expect(
+      await cenario.sql(
+        base,
+        `SELECT (SELECT count(*) FROM notes WHERE owner_id = $1)::int AS notas,
+                (SELECT count(*) FROM notebooks WHERE owner_id = $1)::int AS cadernos,
+                (SELECT count(*) FROM accounts WHERE owner_id = $1)::int AS contas`,
+        [titular],
+      ),
+    ).toEqual([{ notas: 0, cadernos: 0, contas: 0 }]);
   });
 
   it("não reaparecem, mesmo com o banco perdido", async () => {

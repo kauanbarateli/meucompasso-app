@@ -13,6 +13,7 @@
     "./interruptores": "./interruptores.ts",
     "./inventario": "./inventario.ts",
     "./modulo": "./modulo.ts",
+    "./modulos-da-pessoa": "./modulos-da-pessoa.ts",
     "./operacoes": "./operacoes.ts",
     "./trabalhos": "./trabalhos.ts",
     "./arquivos": "./arquivos.ts",

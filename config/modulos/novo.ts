@@ -82,7 +82,7 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   criarArquivo(
     raiz,
     `${pasta}/servidor.ts`,
-    `import { definirServidor } from "@app/servidor/modulo";\n\nexport const ${nome}NoServidor = definirServidor({\n  id: "${id}",\n  comandos: {},\n  consultas: {},\n  inventario: [],\n  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },\n});\n`,
+    `import { definirServidor, SO_COMANDOS_E_BLOCOS } from "@app/servidor/modulo";\n\nexport const ${nome}NoServidor = definirServidor({\n  id: "${id}",\n  desativacao: SO_COMANDOS_E_BLOCOS,\n  comandos: {},\n  consultas: {},\n  inventario: [],\n  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },\n});\n`,
   );
   criarArquivo(
     raiz,
@@ -124,14 +124,14 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   substituir(
     raiz,
     "apps/web/servidor/montagem.ts",
-    "  }),\n] as const;",
-    `  }),\n  ${nome}NoServidor,\n] as const;`,
+    "export const MODULOS = definirModulos([\n",
+    `export const MODULOS = definirModulos([\n  ${nome}NoServidor,\n`,
   );
   substituir(
     raiz,
     "apps/web/telas/painel.ts",
-    'import { createElement } from "react";',
-    `import { ${chave} } from "@app/${id}/interface";\nimport { createElement } from "react";`,
+    'import { createElement, Fragment } from "react";',
+    `import { ${chave} } from "@app/${id}/interface";\nimport { createElement, Fragment } from "react";`,
   );
   substituir(
     raiz,

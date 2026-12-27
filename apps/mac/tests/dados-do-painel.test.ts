@@ -126,6 +126,71 @@ describe("dados do Painel do Mac", () => {
   });
 });
 
+describe("capa guardada no Mac", () => {
+  it("usa a miniatura da conta ativa sem rede, mas não após recusa de sessão", async () => {
+    let codigo = "sem_internet";
+    const pedidos: Record<string, unknown>[] = [];
+    const canal: CanalDaPonte = {
+      async postMessage(mensagem) {
+        const pedido = mensagem as Record<string, unknown>;
+        pedidos.push(pedido);
+        if (pedido.type === "conta") return { ...contrato, ok: true, account: id };
+        if (pedido.type === "copia" && pedido.action === "capaLer")
+          return {
+            ...contrato,
+            ok: true,
+            data: {
+              account: id,
+              image_id: id,
+              version: 2,
+              focus_x: 2500,
+              focus_y: 7500,
+              type: "image/png",
+              bytes: "aW1hZ2Vt",
+            },
+          };
+        return falha(codigo);
+      },
+    };
+    const dados = await abrirDadosDoMac({ canal: canalComCopia(canal, agora) });
+    await expect(dados.consultar("capaDoPainel")).resolves.toEqual({
+      id,
+      version: 2,
+      cover: { image_id: id, focus_x: 2500, focus_y: 7500 },
+    });
+    const antes = pedidos.length;
+    codigo = "sem_sessao";
+    await expect(dados.consultar("capaDoPainel")).rejects.toMatchObject({ codigo });
+    expect(pedidos.slice(antes).some((pedido) => pedido.action === "capaLer")).toBe(false);
+  });
+
+  it("não entrega uma miniatura guardada para outra conta", async () => {
+    const canal: CanalDaPonte = {
+      async postMessage(mensagem) {
+        const pedido = mensagem as Record<string, unknown>;
+        if (pedido.type === "conta") return { ...contrato, ok: true, account: id };
+        if (pedido.type === "copia")
+          return {
+            ...contrato,
+            ok: true,
+            data: {
+              account: "outra-conta",
+              image_id: id,
+              version: 1,
+              focus_x: 5000,
+              focus_y: 5000,
+              type: "image/png",
+              bytes: "aW1hZ2Vt",
+            },
+          };
+        return falha("sem_internet");
+      },
+    };
+    const dados = await abrirDadosDoMac({ canal: canalComCopia(canal, agora) });
+    await expect(dados.consultar("capaDoPainel")).rejects.toMatchObject({ codigo: "sem_resposta" });
+  });
+});
+
 describe("retomada do serviço sem depender da cópia", () => {
   it("aumenta a espera e encerra as sondas após o serviço responder", async () => {
     vi.useFakeTimers();

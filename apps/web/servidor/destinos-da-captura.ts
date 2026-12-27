@@ -4,6 +4,8 @@ import { novoLivro } from "@app/biblioteca/contrato";
 import { lerTitulosDeLivros } from "@app/biblioteca/servidor";
 import { tituloDoTexto } from "@app/captura/dominio";
 import type { DestinosDaCaptura } from "@app/captura/servidor";
+import { contaNova } from "@app/financas/contrato";
+import { lerTitulosDeContas } from "@app/financas/servidor";
 import { documentoDoTexto } from "@app/notas/dominio";
 import { lerTitulosDeNotas } from "@app/notas/servidor";
 import { LIMITES as LIMITES_DA_TAREFA } from "@app/tarefas/contrato";
@@ -50,6 +52,26 @@ export const DESTINOS_DA_CAPTURA: DestinosDaCaptura = {
     }),
     desfazer: (id) => ({ comando: "desfazerCriacaoDeNota", entityId: id, observedVersion: 1 }),
     titulos: lerTitulosDeNotas,
+  },
+  contaapagar: {
+    rotulo: "Conta a pagar",
+    capacidade: "financas.escrever",
+    capacidadeDeLer: "financas.ler",
+    reservadoAoAplicativo: true,
+    // O valor e o vencimento são confirmados pela pessoa; o texto fica na captura.
+    campos: z.strictObject({
+      name: contaNova.shape.name,
+      amount_cents: contaNova.shape.amount_cents,
+      due_on: contaNova.shape.due_on,
+    }),
+    criar: (id, campos) => ({
+      comando: "criarContaAPagar",
+      entityId: id,
+      // Sem horário, a conta não avisa: a pessoa liga o aviso em Finanças.
+      changes: comoCriacao({ ...campos, alert_time: null }),
+    }),
+    // Sem desfazer: excluir a conta é comando de Finanças, que nenhuma junta alcança (ADR 0058).
+    titulos: lerTitulosDeContas,
   },
   livro: {
     rotulo: "Livro",

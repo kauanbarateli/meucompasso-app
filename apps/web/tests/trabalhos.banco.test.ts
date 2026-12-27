@@ -95,6 +95,8 @@ describe("agendamento da hospedagem", () => {
   });
 
   it("parado e com a fila vazia por uma hora, só a reserva consulta, três vezes", async () => {
+    // A contagem e o diagnóstico estão ligados também durante o repouso.
+    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
     // Só o relógio e os temporizadores: a rede continua de verdade.
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "setInterval"] });
     vi.setSystemTime(new Date("2026-03-16T12:00:00Z"));
@@ -126,6 +128,71 @@ describe("agendamento da hospedagem", () => {
     // Uma conexão por visita. Aos sete comandos da tomada somam-se os quatro da transação
     // que procura chaves de arquivos sem titular: begin, papel do executor, busca e commit.
     expect(visitas).toEqual(Array.from({ length: 3 }, () => ({ conexoes: 1, consultas: 11 })));
+  });
+
+  it("a reserva existente abre e encerra o alerta de fila atrasada", async () => {
+    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "setInterval"] });
+    vi.setSystemTime(new Date("2026-03-16T12:00:00Z"));
+    const { agendador } = await aplicacao();
+    const id = ambiente.novoId();
+    await ambiente.comoAdmin(
+      "UPDATE operation_diagnostics.episodes SET active = false WHERE code = 'fila_atrasada'",
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+       VALUES ($1, $2, 'sem_executor_sintetico', 'tarefa', $2, '2026-03-16T10:00:00Z')`,
+      [a.titular, id],
+    );
+    const contagem = async () =>
+      (
+        await ambiente.comoAdmin<{ total: number }>(
+          "SELECT count(*)::int AS total FROM operation_diagnostics.alerts WHERE code = 'fila_atrasada'",
+        )
+      )[0]?.total ?? 0;
+    try {
+      const antes = await contagem();
+      expect((await agendador()).status).toBe(204);
+      expect(await contagem()).toBe(antes + 1);
+      expect((await agendador()).status).toBe(204);
+      expect(await contagem()).toBe(antes + 1);
+      await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1 AND id = $2", [a.titular, id]);
+      expect((await agendador()).status).toBe(204);
+      expect(
+        await ambiente.comoAdmin(
+          "SELECT active FROM operation_diagnostics.episodes WHERE code = 'fila_atrasada'",
+        ),
+      ).toEqual([{ active: false }]);
+    } finally {
+      await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1 AND id = $2", [a.titular, id]);
+      await ambiente.comoAdmin(
+        "UPDATE operation_diagnostics.episodes SET active = false WHERE code = 'fila_atrasada'",
+      );
+    }
+  });
+
+  it("falha do diagnóstico não impede a visita da fila", async () => {
+    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "setInterval"] });
+    vi.setSystemTime(new Date("2026-03-16T12:00:00Z"));
+    const { agendador } = await aplicacao();
+    const id = ambiente.novoId();
+    await ambiente.comoAdmin(
+      `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+       VALUES ($1, $2, 'sem_executor_sintetico', 'tarefa', $2, '2026-03-16T10:00:00Z')`,
+      [a.titular, id],
+    );
+    await ambiente.comoAdmin(
+      "REVOKE UPDATE (active) ON operation_diagnostics.episodes FROM app_worker",
+    );
+    try {
+      expect((await agendador()).status).toBe(204);
+    } finally {
+      await ambiente.comoAdmin(
+        "GRANT UPDATE (active) ON operation_diagnostics.episodes TO app_worker",
+      );
+      await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1 AND id = $2", [a.titular, id]);
+    }
   });
 
   it("o agendador desperta o correio vencido e deixa a mensagem futura", async () => {

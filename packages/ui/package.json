@@ -5,6 +5,7 @@
   "exports": {
     ".": "./interface.tsx",
     "./estilos.css": "./estilos.css",
+    "./recorte-de-imagem": "./recorte-de-imagem.tsx",
     "./confirmacao": "./confirmacao.tsx",
     "./confirmacao.css": "./confirmacao.css"
   },

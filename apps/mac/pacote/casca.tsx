@@ -30,6 +30,7 @@ import {
   type ReferenciaDaLeitura,
   type SecaoDeAjustes,
   type TelaRegistrada,
+  useAreas,
 } from "@app/painel/interface";
 import {
   type EscritaDeTarefasNoPainel,
@@ -51,6 +52,7 @@ import {
 } from "react";
 import { AvisoDeAtualizacao } from "./atualizacao.tsx";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
+import { CapaDoMac } from "./capa.tsx";
 import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
@@ -318,6 +320,7 @@ function Telas({
   const { dados } = useMinhaConta();
   const cofre = useCofreLiberado();
   useDiaDeHoje(dados?.fuso ?? null);
+  const semCaptura = useAreas().desativadas.has("captura");
   if (location.pathname === "/cofre" && !cofre) {
     return (
       <main className="painel">
@@ -371,7 +374,9 @@ function Telas({
           ) : (
             <ProvedorDeCaptura
               destinos={DESTINOS_DA_CAPTURA}
-              flutuante={!["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)}
+              flutuante={
+                !semCaptura && !["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)
+              }
             >
               {estrutura}
             </ProvedorDeCaptura>
@@ -859,6 +864,8 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
+    // A edição de nota que a fila levou e voltou recusada vira a outra versão ao fim do envio.
+    ligacao.observar(() => void dados.retomar().catch(() => {}));
     const habitos = ligarHabitosAoMotor(
       { ...ligacao, dados },
       relogio,
@@ -959,18 +966,20 @@ function Aplicacao({
             aceitesConfirmados={anunciados}
           >
             <GerenteDaTransparenciaDoMac />
-            <EnviosDoMac>
-              <ProvedorDaReferenciaDoPainel value={referencia}>
-                <ContextoDoEnvio value={tarefasLocais?.envio}>
-                  <Telas
-                    {...registro}
-                    somenteLeitura={somenteLeitura}
-                    escrita={escrita}
-                    escritaDosHabitos={filaDisponivel ? habitosLocais?.escrita : undefined}
-                  />
-                </ContextoDoEnvio>
-              </ProvedorDaReferenciaDoPainel>
-            </EnviosDoMac>
+            <CapaDoMac canal={canal} conta={cliente.dados.conta}>
+              <EnviosDoMac>
+                <ProvedorDaReferenciaDoPainel value={referencia}>
+                  <ContextoDoEnvio value={tarefasLocais?.envio}>
+                    <Telas
+                      {...registro}
+                      somenteLeitura={somenteLeitura}
+                      escrita={escrita}
+                      escritaDosHabitos={filaDisponivel ? habitosLocais?.escrita : undefined}
+                    />
+                  </ContextoDoEnvio>
+                </ProvedorDaReferenciaDoPainel>
+              </EnviosDoMac>
+            </CapaDoMac>
             {lendo && (
               <LeituraDoAceite
                 conferir={conferirAceite}

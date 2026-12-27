@@ -32,7 +32,11 @@ import { confirmacaoDeEmail } from "./lib/confirmacao-de-email.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
 import { disputaDeEndereco } from "./lib/disputa-de-endereco.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
-import { navegadorDoCookie, resumoDoNavegador } from "./lib/navegador-rascunho.ts";
+import {
+  navegadorDoCookie,
+  resumoAntigoDoNavegador,
+  resumoDoNavegador,
+} from "./lib/navegador-rascunho.ts";
 import { trocarChaveDoNavegador } from "./lib/rascunhos-sessao.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
 import { trocaDeEmail } from "./lib/troca-de-email.ts";
@@ -1027,7 +1031,9 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
             await trocarChaveDoNavegador(
               conexao,
               acesso.user.id,
-              navegador ? resumoDoNavegador(navegador) : null,
+              navegador
+                ? [resumoDoNavegador(navegador, acesso.user.id), resumoAntigoDoNavegador(navegador)]
+                : [],
             );
             await conexao.query('DELETE FROM identity."session" WHERE id = $1 AND "userId" = $2', [
               acesso.session.id,

@@ -5,7 +5,8 @@ import {
   type Contexto,
   definirServidor,
   type Ler,
-  type ModuloNoServidor,
+  type ModuloDeclarado,
+  SEM_PENDENCIAS,
 } from "@app/servidor/modulo";
 import {
   concluir,
@@ -20,11 +21,18 @@ import {
   consultaDeCalendariosDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./lib/calendarios-google.ts";
-import { informarOcorrencia, type OcorrenciaDoConector, trabalhoDasConexoes } from "./lib/ciclo.ts";
+import {
+  informarOcorrencia,
+  type OcorrenciaDoConector,
+  retomarConexoes,
+  segueDesativado,
+  trabalhoDasConexoes,
+} from "./lib/ciclo.ts";
 import { consultaDeContas } from "./lib/consulta.ts";
 import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
 
 export { eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
+export { calendariosGoogleLidos, eventosGoogleDoIntervalo } from "./lib/leitura-para-avisos.ts";
 
 import {
   type AlvoDoConteudo,
@@ -121,6 +129,17 @@ function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {
 function definirModulo(fontes: FontesDoModulo) {
   return definirServidor({
     id: "conexoes",
+    desativacao: {
+      desativavel: true,
+      para: {
+        conexoes: ["Leitura das agendas e dos eventos do Google"],
+        avisos: [],
+        trabalhos: ["Sincronização dos calendários", "Renovação do acesso às contas ligadas"],
+      },
+      pausar: SEM_PENDENCIAS,
+      retomar: (contexto) => retomarConexoes(fontes, contexto),
+      segue: segueDesativado,
+    },
     rotulosDeCapacidade: {
       "agenda.detalhes": "Ver detalhes e participantes dos eventos conectados",
     },
@@ -149,7 +168,7 @@ function definirModulo(fontes: FontesDoModulo) {
   });
 }
 
-export function moduloDeConexoes(dados: CadastroDoModulo): ModuloNoServidor {
+export function moduloDeConexoes(dados: CadastroDoModulo): ModuloDeclarado {
   return definirModulo(fontesDoModulo(dados));
 }
 

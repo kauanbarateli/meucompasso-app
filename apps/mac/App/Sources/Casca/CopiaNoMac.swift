@@ -15,6 +15,23 @@ public protocol CopiaNaCasca: AnyObject {
     func apagar(de titular: String) async throws
     func situacao(tela: Int) -> RespostaDoServico
     func responder(_ pedido: PedidoDaCopiaNaPonte, tela: Int) async -> RespostaDoServico
+    /// A relação dos alertas previstos, guardada cifrada com a cópia da conta.
+    func guardarPrevistos(_ dados: Data, de titular: String)
+    func previstos(de titular: String) -> Data?
+    func apagarPrevistos(de titular: String)
+    /// Nulo quando a cópia não se lê.
+    func tarefasNoMac(de titular: String) -> TarefasNoMac?
+    /// Passados os 30 dias sem o serviço responder.
+    func trancadaPorPrazo(de titular: String) -> Bool
+}
+
+/// Sem cópia em disco, não há relação guardada nem o que conferir.
+extension CopiaNaCasca {
+    public func guardarPrevistos(_ dados: Data, de titular: String) {}
+    public func previstos(de titular: String) -> Data? { nil }
+    public func apagarPrevistos(de titular: String) {}
+    public func tarefasNoMac(de titular: String) -> TarefasNoMac? { nil }
+    public func trancadaPorPrazo(de titular: String) -> Bool { false }
 }
 
 /// Coordena uma cópia por conta da janela. A rede continua sendo o primeiro lugar que dá os dados.
@@ -171,6 +188,30 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         (try? copiaDe(titular, abertas: ChavesAbertas()))?.pendenciasGuardadas()
     }
 
+    /// A cópia da sessão já abriu as chaves; a de outra conta é montada só para a operação.
+    private func copiaDosAlertas(_ titular: String) -> CopiaPorTitular? {
+        if let ativa, ativa.copia.titular == titular { return ativa.copia }
+        return try? copiaDe(titular, abertas: ChavesAbertas())
+    }
+
+    func guardarPrevistos(_ dados: Data, de titular: String) {
+        do { try copiaDosAlertas(titular)?.guardarPrevistos(dados) }
+        catch { registro.error("alertas previstos não foram guardados") }
+    }
+
+    func previstos(de titular: String) -> Data? { copiaDosAlertas(titular)?.previstos() }
+
+    func apagarPrevistos(de titular: String) { copiaDosAlertas(titular)?.apagarPrevistos() }
+
+    func tarefasNoMac(de titular: String) -> TarefasNoMac? {
+        guard let geracao = try? copiaDosAlertas(titular)?.abrir() else { return nil }
+        return try? ArmazemDoMotor(geracao: geracao, criar: false).tarefasNoMac()
+    }
+
+    func trancadaPorPrazo(de titular: String) -> Bool {
+        copiaDosAlertas(titular)?.prazoVenceu(agora()) ?? false
+    }
+
     func apagar(de titular: String) async throws {
         // Primeiro param a carga e a leitura da conta: nada grava depois de apagado.
         if ativa?.copia.titular == titular { contaMudou(de: titular, para: nil) }
@@ -205,6 +246,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 let voltou = sessao.offline
                 if sessao.recebeuDados(do: pedido) {
                     if nome == "tarefasDeHoje" || nome == "minhaConta" { guardarFuso(dados, sessao) }
+                    if nome == "capaDoPainel" { reconciliarCapa(dados, na: sessao) }
                     atualizar(sessao, agora: voltou)
                 } else if let recusa = sessao.recusa {
                     return Self.responderRecusa(recusa, de: sessao)
@@ -314,6 +356,23 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         return Self.dados(Situacao(situacao: "carregando", aviso: aviso))
     }
 
+    private struct CapaDaConta: Decodable {
+        struct Capa: Decodable { let image_id: String?; let focus_x: Int; let focus_y: Int }
+        let id: String
+        let version: Int
+        let cover: Capa
+    }
+
+    /// Uma leitura confirmada descarta miniatura de imagem antiga e atualiza seu foco.
+    private func reconciliarCapa(_ dados: Data, na sessao: Sessao) {
+        guard let lida = try? JSONDecoder().decode(CapaDaConta.self, from: dados),
+              lida.id == sessao.copia.titular,
+              let geracao = try? sessao.copia.abrir(),
+              let banco = try? geracao.abrirCopia() else { return }
+        try? CapaEmCopia(banco: banco).reconciliar(id: lida.cover.image_id.flatMap(UUID.init(uuidString:)),
+            versao: lida.version, focoX: lida.cover.focus_x, focoY: lida.cover.focus_y)
+    }
+
     func responder(_ pedido: PedidoDaCopiaNaPonte, tela: Int) async -> RespostaDoServico {
         if case .situacao = pedido {
             guard let sessao = ativa, await corresponde(sessao, tela: tela) else {
@@ -334,6 +393,53 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         }
         switch pedido {
         case .situacao: return situacao(tela: tela)
+        case .capaGuardar(let id, let versao, let focoX, let focoY, let tipo, let bytes):
+            let resposta = await consultar("capaDoPainel", parametros: [:], tela: tela)
+            if case .falha = resposta.resultado { return resposta }
+            if case .falhaDoPedido = resposta.resultado { return resposta }
+            guard await corresponde(sessao, tela: tela), !sessao.coberta, sessao.recusa == nil,
+                  case .dados(let dados) = resposta.resultado,
+                  let lida = try? JSONDecoder().decode(CapaDaConta.self, from: dados),
+                  lida.id == sessao.copia.titular, lida.version == versao,
+                  lida.cover.image_id == id.uuidString.lowercased(),
+                  lida.cover.focus_x == focoX, lida.cover.focus_y == focoY else {
+                return Self.falha("sem_resposta", "Não foi possível conferir a imagem da conta.")
+            }
+            do {
+                guard let geracao = try sessao.copia.abrir() else {
+                    return Self.falha("sem_resposta", "A cópia deste Mac ainda não está disponível.")
+                }
+                let registro = CapaEmCopia.Registro(id: id, versao: versao, focoX: focoX, focoY: focoY,
+                                                  tipo: tipo, miniatura: bytes)
+                try CapaEmCopia(banco: geracao.abrirCopia()).guardar(registro)
+                return RespostaDoServico(.dados(Data("null".utf8)))
+            } catch {
+                anotarFalhaLocal(error, na: sessao)
+                return Self.falha("sem_resposta", "Não foi possível guardar a miniatura.")
+            }
+        case .capaLer:
+            await conferirPrazo(sessao, tela: tela)
+            guard await corresponde(sessao, tela: tela) else {
+                return Self.falha("sem_sessao", "Entre de novo para continuar.")
+            }
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
+            guard !sessao.coberta else { return Self.falha("sem_sessao", "Entre de novo para continuar.") }
+            do {
+                guard let geracao = try sessao.copia.abrir(),
+                      let registro = try CapaEmCopia(banco: geracao.abrirCopia()).ler() else {
+                    return RespostaDoServico(.dados(Data("null".utf8)))
+                }
+                let valor: [String: Any] = [
+                    "account": sessao.copia.titular,
+                    "image_id": registro.id.uuidString.lowercased(), "version": registro.versao,
+                    "focus_x": registro.focoX, "focus_y": registro.focoY,
+                    "type": registro.tipo, "bytes": registro.miniatura.base64EncodedString(),
+                ]
+                return RespostaDoServico(.dados(try JSONSerialization.data(withJSONObject: valor)))
+            } catch {
+                anotarFalhaLocal(error, na: sessao)
+                return Self.falha("sem_resposta", "A cópia deste Mac ainda não está disponível.")
+            }
         case .motor(let pedido):
             return await atenderMotor(pedido, na: sessao, tela: tela)
         case .recuperar:

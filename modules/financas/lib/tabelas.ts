@@ -1,6 +1,13 @@
 import type { Canal, Contexto } from "@app/servidor/modulo";
 import type { Generated, Kysely } from "kysely";
-import type { Categoria, Limites, Movimento, TipoDeConta } from "../dominio.ts";
+import type {
+  Categoria,
+  CategoriaDeGasto,
+  Limites,
+  Movimento,
+  TipoDeConta,
+  TipoDeItem,
+} from "../dominio.ts";
 
 interface Tabelas {
   bills: {
@@ -52,6 +59,76 @@ interface Tabelas {
     paid_on: string;
     created_at: Date | string;
     undone_at: Generated<Date | string | null>;
+  };
+  credit_cards: {
+    owner_id: string;
+    id: string;
+    version: number;
+    name: string;
+    closing_day: number;
+    due_day: number;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+  };
+  card_purchases: {
+    owner_id: string;
+    id: string;
+    version: number;
+    card_id: string;
+    description: string;
+    category: CategoriaDeGasto;
+    amount_cents: number;
+    installments: number;
+    bought_on: string;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+    deleted_at: Generated<Date | string | null>;
+  };
+  card_items: {
+    owner_id: string;
+    id: string;
+    version: Generated<number>;
+    card_id: string;
+    purchase_id: string | null;
+    kind: TipoDeItem;
+    installment: number | null;
+    installments: number | null;
+    description: string;
+    category: CategoriaDeGasto;
+    amount_cents: number;
+    invoice_month: string;
+    closes_on: string;
+    due_on: string;
+    occurred_on: string;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+    deleted_at: Generated<Date | string | null>;
+  };
+  card_payments: {
+    owner_id: string;
+    id: string;
+    version: number;
+    card_id: string;
+    ledger_id: string;
+    linked: boolean;
+    amount_cents: number;
+    paid_on: string;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+    undone_at: Generated<Date | string | null>;
+  };
+  card_payment_parts: {
+    owner_id: string;
+    payment_id: string;
+    invoice_month: string;
+    category: CategoriaDeGasto;
+    version: Generated<number>;
+    // bigint: o banco devolve como texto.
+    amount_cents: number | string;
   };
   bank_accounts: {
     owner_id: string;

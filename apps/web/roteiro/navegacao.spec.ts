@@ -282,18 +282,29 @@ for (const resposta of ["nula", "ausente", "vazia"] as const) {
   });
 }
 
-test("fuso desconhecido da conta preserva nome e tarefas e isola o perfil", async ({
+test("fuso desconhecido da conta abre com a reserva, avisa e deixa trocar", async ({
   page,
   casca,
 }) => {
   test.skip(casca !== "memoria", "A resposta malformada é sintética.");
   await page.goto(`${ENDERECOS.painel}?contaInvalida=fuso`);
-  await expect(page.getByRole("heading", { name: "Olá.", exact: true })).toBeVisible();
+  // ADR 0040: a conta continua abrindo com o fuso de reserva, e o nome segue à vista.
+  await expect(
+    page.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Clara\.$/ }),
+  ).toBeVisible();
   await expect(page.locator(".painel-cabecalho")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
   await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
   await page.getByRole("link", { name: "Clara Sintética — Minha conta" }).click();
-  await expect(page.getByText("Não foi possível carregar seu perfil.")).toBeVisible();
+  const aviso = page.getByText("O sistema não reconhece mais este fuso. Escolha outro.");
+  await expect(aviso).toBeVisible();
+  await page.getByRole("button", { name: "Fuso horário: Fuso/Desconhecido. Trocar" }).click();
+  const janela = page.getByRole("dialog", { name: "Trocar o fuso horário" });
+  await janela.getByLabel("Cidade").fill("toquio");
+  await janela.getByRole("radio", { name: "Tóquio (UTC+9)" }).check();
+  await janela.getByRole("button", { name: "Usar este fuso" }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(aviso).toHaveCount(0);
 });
 
 for (const resposta of ["vazia", "fuso"] as const) {

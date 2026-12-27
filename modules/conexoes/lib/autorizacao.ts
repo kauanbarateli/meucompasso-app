@@ -14,6 +14,7 @@ import {
   vagasGoogle,
 } from "./calendarios-google.ts";
 import { comValidade, garantirRevogacao, planejarRenovacao } from "./ciclo.ts";
+import { recomecarEventos } from "./eventos-google.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { Fontes, FontesDoModulo } from "./fontes.ts";
 import { CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
@@ -463,7 +464,10 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         anterior,
       });
       await planejarRenovacao(fontes, contexto, id, credencial);
-      if (servico === GOOGLE) await substituirListaDoGoogle(fontes, contexto, id);
+      if (servico === GOOGLE) {
+        await substituirListaDoGoogle(fontes, contexto, id);
+        await recomecarEventos(fontes, contexto, id);
+      }
 
       return {
         resultado: faltando.length ? "conectado_em_parte" : "conectado",

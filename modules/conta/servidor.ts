@@ -23,6 +23,7 @@ import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./d
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
 import { mudarAparencia } from "./lib/aparencia-servidor.ts";
+import { alterarCapaDoPainel, lerCapa, montarCapa } from "./lib/capa-servidor.ts";
 import { conta } from "./lib/entidade.ts";
 import { fusoDaConta } from "./lib/fuso-da-conta.ts";
 import { inventario } from "./lib/inventario.ts";
@@ -31,6 +32,14 @@ import { editarPerfil, lerPerfil } from "./lib/perfil.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
 import { tabelas } from "./lib/tabelas.ts";
+
+/** Estado visível nos Ajustes; não substitui a conferência na reserva. */
+export async function emailConfirmadoDaConta(contexto: Contexto): Promise<boolean> {
+  const { rows } = await sql<{
+    confirmado: boolean;
+  }>`SELECT current_owner_email_confirmed() AS confirmado`.execute(contexto.banco);
+  return rows[0]?.confirmado === true;
+}
 
 /** Endereço atual para preparar o envio; a autorização é conferida na reserva. */
 export async function enderecoDaContaParaAviso(
@@ -107,23 +116,31 @@ async function criar(banco: Transacao, { titular, fuso: regiao }: Conta, agora: 
 
 async function lerPerfilParaCopia(contexto: Parameters<typeof lerPerfil>[0]) {
   const perfil = await lerPerfil(contexto);
-  return perfil ? { name: perfil.name, photo_id: perfil.photo_id } : null;
+  return perfil
+    ? {
+        name: perfil.name,
+        photo_id: perfil.photo_id,
+        panel_cover_id: perfil.panel_cover_id,
+        panel_focus_x: perfil.panel_focus_x,
+        panel_focus_y: perfil.panel_focus_y,
+      }
+    : null;
 }
 
 /** Remove os dados deste módulo; a exclusão da conta é responsabilidade do fluxo completo. */
 export async function excluirDoTitular({ banco, titular }: Pick<Contexto, "banco" | "titular">) {
   await sql`DELETE FROM account_profiles WHERE owner_id = ${titular}`.execute(banco);
   await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
-    WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(banco);
+    WHERE owner_id = ${titular} AND purpose IN ('foto_perfil', 'capa_painel')`.execute(banco);
   await sql`DELETE FROM stored_versions WHERE owner_id = ${titular} AND object_id IN
-    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose IN ('foto_perfil', 'capa_painel'))`.execute(
     banco,
   );
   await sql`DELETE FROM stored_keys WHERE owner_id = ${titular} AND object_id IN
-    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose IN ('foto_perfil', 'capa_painel'))`.execute(
     banco,
   );
-  await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(
+  await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND purpose IN ('foto_perfil', 'capa_painel')`.execute(
     banco,
   );
 }
@@ -139,6 +156,10 @@ const editarConta = (campos: Comando["campos"]): Comando => ({
 export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
+    desativacao: {
+      desativavel: false,
+      motivo: "A Conta guarda o seu acesso e não pode ser desativada.",
+    },
     nuncaDesliga: true,
     inventario,
     rotulosDeCapacidade: {
@@ -146,6 +167,13 @@ export const contaNoServidor = {
       "conta.escrever": "Alterar os dados e dispositivos da conta",
     },
     finalidadesDeArquivo: {
+      capa_painel: {
+        tamanhoMaximo: 10_000_000,
+        imagem: true,
+        tipos: ["image/jpeg", "image/png"],
+        ladoMaximo: 4096,
+        larguraMinima: 1224,
+      },
       foto_perfil: {
         tamanhoMaximo: 10_000_000,
         imagem: true,
@@ -155,6 +183,7 @@ export const contaNoServidor = {
     },
     comandos: {
       mudarAparencia,
+      alterarCapaDoPainel,
       editarPerfil,
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
@@ -162,6 +191,13 @@ export const contaNoServidor = {
     consultas: {
       minhaConta,
       fusoDaConta,
+      capaDoPainel: {
+        soNoAplicativo: true,
+        capacidadeDoAplicativo: "conta.ler",
+        entrada: semEntrada,
+        carregar: lerCapa,
+        montar: montarCapa,
+      },
       perfilDaConta: {
         soNoAplicativo: true,
         entrada: semEntrada,
@@ -230,6 +266,9 @@ export const contaNoServidor = {
           campos: {
             name: { rotulo: "Nome de exibição" },
             photo_id: { rotulo: "Foto", formato: "arquivo-da-copia" },
+            panel_cover_id: { rotulo: "Imagem do Painel", formato: "arquivo-da-copia" },
+            panel_focus_x: { rotulo: "Foco horizontal da imagem" },
+            panel_focus_y: { rotulo: "Foco vertical da imagem" },
           },
         },
         atalhos: {

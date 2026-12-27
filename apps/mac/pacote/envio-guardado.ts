@@ -29,6 +29,7 @@ export function criarEnvioGuardado({
   temTexto,
   textoParado,
   emOrdem = false,
+  aoRecusar,
 }: {
   base: PortaDeDados;
   motor: MotorDoEnvio;
@@ -40,6 +41,14 @@ export function criarEnvioGuardado({
   textoParado: string;
   /** Um registro depende do outro: com algum por sair, o próximo entra atrás dele. */
   emOrdem?: boolean;
+  /**
+   * O serviço respondeu que o registro mudou, e a operação ainda está guardada. Devolve o recibo
+   * quando o texto já foi posto a salvo por outro comando; nulo para seguir como antes.
+   */
+  aoRecusar?: (
+    operacao: Parameters<PortaDeDados["enviar"]>[0],
+    recibo: Awaited<ReturnType<PortaDeDados["enviar"]>>,
+  ) => Promise<Awaited<ReturnType<PortaDeDados["enviar"]>> | null>;
 }) {
   const ehDaqui = (comando: string) => Object.hasOwn(comandos, comando);
   /** Os registros que este instante está enviando direto: a retomada não os toca. */
@@ -171,6 +180,15 @@ export function criarEnvioGuardado({
     if (!naFila) {
       try {
         const recibo = await base.enviar(operacao);
+        if (recibo.result === "conflict" && aoRecusar) {
+          try {
+            const feito = await aoRecusar(operacao, recibo);
+            if (feito) return feito;
+          } catch {
+            // Sem pôr o texto a salvo, o recusado fica na fila para a tentativa seguinte.
+            return recibo;
+          }
+        }
         await retirar();
         return recibo;
       } catch (erro) {
@@ -189,6 +207,7 @@ export function criarEnvioGuardado({
   return {
     retomar,
     tentarSoltar,
+    soltar,
     async enviar(operacao: Parameters<PortaDeDados["enviar"]>[0]) {
       if (!ehDaqui(operacao.command) || !aceitaDadosLocais()) return base.enviar(operacao);
       await tentarSoltar();

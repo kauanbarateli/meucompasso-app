@@ -14,6 +14,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private var casca: Casca?
     private var janela: NSWindow?
     private var encerrando = false
+    private var notificacoes: NotificacoesDoSistema?
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -82,6 +83,19 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         }
         casca.marcaDaSaida = SaidaEmAndamento(pasta: pastaDeDados())
         casca.atualizacao = atualizacao()
+        // O ensaio não toca na central de notificações: o relatório dele não pede permissão a ninguém.
+        #if !ENSAIO
+            let notificacoes = NotificacoesDoSistema()
+            let alertas = AlertasNoMac(central: notificacoes, preferencias: .standard)
+            alertas.explicar = { [weak casca] in await ConfirmacaoDeAlertas.explicar(na: casca?.webView.window) }
+            notificacoes.aoClicar = { [weak self] tipo, item, conta in
+                self?.mostrar()
+                guard let casca = self?.casca else { return }
+                Task { await casca.abrirAlerta(tipo: tipo, item: item, conta: conta) }
+            }
+            casca.alertas = alertas
+            self.notificacoes = notificacoes
+        #endif
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
@@ -134,6 +148,20 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Menus
+
+    /// O "Sobre" diz também o que o app pede do Mac: é o mesmo mínimo que o macOS confere.
+    @objc func sobre(_ sender: Any?) {
+        let minimo = pacoteDoApp.object(forInfoDictionaryKey: "LSMinimumSystemVersion") as? String ?? ""
+        let requisito = "Requer macOS \(minimo) ou mais novo, em Mac com chip Apple."
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(
+                string: requisito,
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                    .foregroundColor: NSColor.secondaryLabelColor,
+                ])
+        ])
+    }
 
     @objc func recarregar(_ sender: Any?) {
         mostrar()

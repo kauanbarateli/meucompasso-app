@@ -9,6 +9,7 @@ final class EnvioNativoDoDrive {
     let id = UUID()
     let escolha: DriveNoMac.Escolha
     let pasta: UUID?
+    var finalidade: String?
     var nome: String
     var item: UUID?
     var registro: Data?
@@ -120,7 +121,7 @@ extension DriveNoMac {
             envio.bytes = 0
             var campos: [String: Any] = [
                 "operation_id": idDoDrive(envio.pedido),
-                "purpose": envio.escolha.tipo == .pdf ? "drive_pdf" : "drive_imagem",
+                "purpose": envio.finalidade ?? (envio.escolha.tipo == .pdf ? "drive_pdf" : "drive_imagem"),
                 "name": envio.escolha.nome,
                 "size": tamanho,
                 "sha256": copia.resumo,
@@ -133,7 +134,7 @@ extension DriveNoMac {
             guard let item = UUID(uuidString: reserva.id), UUID(uuidString: reserva.version_id) != nil,
                 envio.item == nil || envio.item == item
             else { throw FalhaDoDrive.integridade }
-            if envio.item == nil {
+            if envio.item == nil && envio.finalidade == nil {
                 let operacao = try envio.registro ?? envelope(
                     "registrarEnvioDoDrive", item: item, versao: nil,
                     mudancas: ["name": ["next": envio.nome], "parent_id": ["next": envio.pasta.map(idDoDrive) as Any? ?? NSNull()]])
@@ -168,6 +169,7 @@ extension DriveNoMac {
             "id": reserva.id, "version_id": reserva.version_id, "operation_id": idDoDrive(envio.finalizacao),
         ])
         _ = try FalhaDoDrive.doServico(await cliente.arquivo(.finalizar(corpo), tela: tela))
+        if envio.finalidade != nil { envio.item = UUID(uuidString: reserva.id) }
     }
 
     func cancelar(_ id: UUID, tela: Int, geracao atual: UUID) async throws {
@@ -187,7 +189,7 @@ extension DriveNoMac {
                 ["nome_repetido", "pasta_cheia", "destino_invalido", "profundidade", "envio_invalido"].contains(falha.codigo)
             {}
         }
-        if let item {
+        if let item, envio.finalidade == nil {
             let exclusao: Data
             if let pronta = envio.exclusao {
                 exclusao = pronta

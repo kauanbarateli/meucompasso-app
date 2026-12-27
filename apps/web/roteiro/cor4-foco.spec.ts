@@ -5,13 +5,18 @@ test("ao fechar tarefa aberta pelo Painel, o foco volta para a linha", async ({ 
   await app.abrir();
   await app.tarefaDeOntem(titulo);
   // A tarefa foi criada fora da tela: a retomada pede ao Painel a leitura atualizada.
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await page.getByRole("button", { name: titulo, exact: true }).press("Enter");
+  // Antes de a página ligar ninguém ouve o evento: repete até a linha chegar.
+  const linha = page.getByRole("button", { name: titulo, exact: true });
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(linha).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+  await linha.press("Enter");
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(titulo);
   await page.keyboard.press("Escape");
   await expect(detalhe).toBeHidden();
-  await expect(page.getByRole("button", { name: titulo, exact: true })).toBeFocused();
+  await expect(linha).toBeFocused();
 });
 
 test("ao mover novamente um evento, o foco continua nele", async ({ page, app }) => {

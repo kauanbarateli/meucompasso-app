@@ -1,5 +1,10 @@
 import { instante } from "@app/base/tempo";
-import { type Consulta, definirServidor, type Excluidos } from "@app/servidor/modulo";
+import {
+  type Consulta,
+  definirServidor,
+  type Excluidos,
+  SEM_PENDENCIAS,
+} from "@app/servidor/modulo";
 import { type AjustesDaIa, formatoDaFonte, semEntrada } from "./contrato.ts";
 import { reservarNoTeto, validarFontesDoAssistente } from "./dominio.ts";
 import { type AmbienteDaIa, executarIa, type PedidoDaIa } from "./lib/executar.ts";
@@ -77,6 +82,16 @@ export function moduloDoAssistente(politica: PoliticaDaIa) {
   validarFontesDoAssistente(politica.fontes);
   return definirServidor({
     id: "assistente",
+    desativacao: {
+      desativavel: true,
+      para: {
+        conexoes: ["Uso dos seus dados pela inteligência artificial"],
+        avisos: [],
+        trabalhos: [],
+      },
+      pausar: SEM_PENDENCIAS,
+      retomar: SEM_PENDENCIAS,
+    },
     inventario,
     comandos: comandosDaIa(politica),
     consultas: { ajustesDeIa: ajustesDaIa(politica) },

@@ -16,6 +16,7 @@ beforeAll(async () => {
   const banco = ambiente.novoId();
   conta = ambiente.novoId();
   const meta = ambiente.novoId();
+  const cartao = ambiente.novoId();
   for (const [comando, entity_id, campos] of [
     ["criarContaBancaria", banco, { name: "Corrente", kind: "corrente", initial_cents: 7654321 }],
     [
@@ -43,6 +44,19 @@ beforeAll(async () => {
       ambiente.novoId(),
       { goal_id: meta, amount_cents: 1357913, contributed_on: "2026-03-16" },
     ],
+    ["criarCartao", cartao, { name: "Cartão", closing_day: 25, due_day: 5 }],
+    [
+      "criarCompra",
+      ambiente.novoId(),
+      {
+        card_id: cartao,
+        description: "Geladeira",
+        category: "outros",
+        amount_cents: 8642097,
+        installments: 1,
+        bought_on: "2026-03-16",
+      },
+    ],
   ] as const) {
     const feito = await a.comando(comando, { entity_id, changes: novos(campos) });
     expect(feito.corpo.receipt.result, comando).toBe("applied");
@@ -52,7 +66,7 @@ afterAll(() => ambiente?.fechar());
 
 /** Os valores e as somas, em centavos e escritos. */
 const NUMEROS =
-  /7654321|2345678|1234567|5308643|3456789|4567891|1357913|76\.543|23\.456|12\.345|53\.086|34\.567|45\.678|13\.579/;
+  /7654321|2345678|1234567|5308643|3456789|4567891|1357913|76\.543|23\.456|12\.345|53\.086|34\.567|45\.678|13\.579|8642097|86\.420/;
 const CONSULTAS = [
   "contasDoMes",
   "contasDoPainel",
@@ -61,6 +75,7 @@ const CONSULTAS = [
   "previsaoDoMes",
   "orcamentoDoMes",
   "metasDaConta",
+  "cartoes",
   "centralDeAvisos",
   "preferenciasDeAvisos",
 ] as const;

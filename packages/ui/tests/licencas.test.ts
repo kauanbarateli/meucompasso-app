@@ -25,7 +25,8 @@ describe("licenças das dependências da interface", () => {
       ),
       ...[web, cofre, notas].flatMap((raiz) =>
         Object.keys(manifesto(join(raiz, "package.json")).dependencies ?? {})
-          .filter((nome) => !nome.startsWith("@app/"))
+          // Notas declara banco e editor no mesmo manifesto; Kysely só entra pela porta de servidor.
+          .filter((nome) => !nome.startsWith("@app/") && !(raiz === notas && nome === "kysely"))
           .map((nome) => pacote(nome, raiz)),
       ),
     ];

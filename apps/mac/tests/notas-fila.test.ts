@@ -3,7 +3,12 @@
  * é um simulador que aplica na ordem em que recebe.
  */
 import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
-import { respostaCadernos, respostaNota, respostaNotas } from "@app/notas/contrato";
+import {
+  respostaCadernos,
+  respostaNota,
+  respostaNotas,
+  respostaVersoes,
+} from "@app/notas/contrato";
 import { documentoDoTexto } from "@app/notas/dominio";
 import { catalogoLocalDeNotas } from "@app/notas/local";
 import { armazemEmMemoria } from "@app/sync/memoria";
@@ -247,4 +252,78 @@ it("a fila que não solta aparece como erro, e não como guardada", async () => 
   await expect(porta.enviar(salvar(id, "Escrito no avião"))).rejects.toMatchObject({
     codigo: "envio_parado",
   });
+});
+
+/** A mesma nota mudada no navegador enquanto este Mac ainda partia da versão 1. */
+const mudarNoNavegador = (notas: ReturnType<typeof mac>["notas"], id: string) =>
+  notas.set(id, { version: 2, content: documentoDoTexto("No navegador") });
+
+const guardadas = (recebidos: readonly Qualquer[]) =>
+  recebidos.filter(({ command }) => command === "guardarVersaoDaNota");
+
+it("recusada com internet, o texto vira outra versão na fila antes de a edição sair dela", async () => {
+  const id = novoId();
+  const { porta, motor, rede, recebidos, notas, voltarARede } = await macComNotasNaCopia(id);
+  mudarNoNavegador(notas, id);
+
+  await expect(porta.enviar(salvar(id, "No Mac"))).resolves.toMatchObject({
+    result: "conflict",
+    code: "guardada_a_parte",
+  });
+
+  // O app fecha antes de o segundo comando sair: ele está na fila, e a edição recusada, não.
+  expect((await motor.visao()).pendencias.map(({ command }) => command)).toEqual([
+    "guardarVersaoDaNota",
+  ]);
+  rede.fora = true;
+  expect(respostaVersoes.parse(await porta.consultar("versoesDaNota", { id })).items).toMatchObject(
+    [{ content: documentoDoTexto("No Mac") }],
+  );
+  expect(respostaNotas.parse(await porta.consultar("notas")).items).toMatchObject([
+    { id, versoes: 1 },
+  ]);
+
+  await voltarARede();
+
+  expect(guardadas(recebidos)).toMatchObject([
+    { changes: { note_id: { next: id }, content: { next: documentoDoTexto("No Mac") } } },
+  ]);
+  expect(notas.get(id)?.content).toBe(documentoDoTexto("No navegador"));
+});
+
+it("editada sem internet e mudada no navegador, as duas chegam ao serviço", async () => {
+  const id = novoId();
+  const { porta, motor, rede, recebidos, notas, voltarARede } = await macComNotasNaCopia(id);
+  rede.fora = true;
+  await porta.enviar(salvar(id, "No Mac")).catch(() => {});
+  mudarNoNavegador(notas, id);
+
+  await voltarARede();
+  // O que o app faz quando a rodada termina.
+  await porta.retomar();
+  await motor.sincronizar();
+
+  expect(guardadas(recebidos)).toMatchObject([
+    { changes: { content: { next: documentoDoTexto("No Mac") } } },
+  ]);
+  expect(notas.get(id)?.content).toBe(documentoDoTexto("No navegador"));
+});
+
+it("queda no meio da conversão não perde o texto nem cria duas versões", async () => {
+  const id = novoId();
+  const { porta, motor, rede, recebidos, notas, voltarARede } = await macComNotasNaCopia(id);
+  rede.fora = true;
+  await porta.enviar(salvar(id, "No Mac")).catch(() => {});
+  mudarNoNavegador(notas, id);
+  await voltarARede();
+
+  // A versão entra na fila, e a saída da edição recusada falha.
+  vi.spyOn(motor, "resolver").mockRejectedValueOnce(new Error("O app fechou."));
+  await porta.retomar();
+  await motor.sincronizar();
+  await porta.retomar();
+  await motor.sincronizar();
+
+  expect(guardadas(recebidos)).toHaveLength(1);
+  expect((await motor.visao()).pendencias.filter((p) => p.command === "salvarNota")).toEqual([]);
 });

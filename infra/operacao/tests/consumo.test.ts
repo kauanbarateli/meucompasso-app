@@ -184,3 +184,33 @@ it("inclui a estimativa de horas e ordena quem mais acordou sem conectar ao banc
   });
   expect(relatorio.comparacao_completa).toBe(true);
 });
+
+it("lê os totais em uma única consulta e os incorpora sem inventar uso compartilhado", async () => {
+  const { lerTotaisDaVisita, acrescentarTotaisDaVisita } = await import("../consumo.ts");
+  const banco = {
+    query: vi.fn(async (_texto: string, _valores: string[]) => ({
+      rows: [
+        { referencia: pessoas[0]?.referencia ?? "", consultas: "5", comandos: "2" },
+        { referencia: pessoas[1]?.referencia ?? "", consultas: "3", comandos: "1" },
+      ],
+    })),
+  };
+  const totais = await lerTotaisDaVisita(banco, amostra);
+  expect(banco.query).toHaveBeenCalledTimes(1);
+  expect(banco.query.mock.calls[0]?.[1]).toEqual(["2026-12-04", "2026-12-10"]);
+  expect(totais).toEqual([
+    { referencia: pessoas[0]?.referencia, consultas: 5, comandos: 2 },
+    { referencia: pessoas[1]?.referencia, consultas: 3, comandos: 1 },
+  ]);
+  const combinada = acrescentarTotaisDaVisita(amostra, totais);
+  expect(combinada.medidas.at(-1)).toMatchObject({
+    recurso: "vercel_chamadas_funcoes",
+    atual: null,
+    compartilhado: null,
+    natureza: "estimado",
+    por_pessoa: [
+      { referencia: pessoas[0]?.referencia, quantidade: 7 },
+      { referencia: pessoas[1]?.referencia, quantidade: 4 },
+    ],
+  });
+});

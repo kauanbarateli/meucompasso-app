@@ -21,6 +21,9 @@ package final class DriveNoMac {
     let relogio = ContinuousClock()
     var escolhas: [UUID: Escolha] = [:]
     var transferencias: [UUID: EnvioNativoDoDrive] = [:]
+    var imagemEscolhida: (id: UUID, imagem: ImagemParaRecorte)?
+    var versaoDaImagem = UUID()
+    var prazoDaImagem: Task<Void, Never>?
     private var consultas: [ContinuousClock.Instant] = []
     private var painelEmUso = false
     private var painel: NSSavePanel?
@@ -61,6 +64,7 @@ package final class DriveNoMac {
         painel?.cancel(nil)
         abrir?.cancel()
         escolhas.removeAll()
+        descartarImagem()
         for envio in transferencias.values {
             if let tarefa = envio.tarefa { tarefa.cancel() }
             else { envio.soltarCopia() }
@@ -81,6 +85,14 @@ package final class DriveNoMac {
             let valor: Any
             expirar()
             switch pedido {
+            case .escolherImagem:
+                valor = try await escolherImagem(janela: janela, geracao: atual)
+            case .descartarImagem(let id):
+                if imagemEscolhida?.id == id { descartarImagem() }
+                valor = NSNull()
+            case .recortarImagem(let selecao, let x, let y, let largura, let altura, let finalidade):
+                valor = try await recortarImagem(selecao, x: x, y: y, largura: largura, altura: altura,
+                    finalidade: finalidade, tela: tela, geracao: atual)
             case .escolher(let varios):
                 valor = try await escolher(varios: varios, janela: janela, geracao: atual)
             case .iniciar(let selecao, let pasta, let item, let nome):
@@ -182,7 +194,7 @@ package final class DriveNoMac {
         painelEmUso = false
     }
 
-    private func escolher(varios: Bool, janela: NSWindow?, geracao atual: UUID) async throws -> [[String: Any]] {
+    func escolher(varios: Bool, janela: NSWindow?, geracao atual: UUID, somenteImagens: Bool = false) async throws -> [[String: Any]] {
         try ocuparPainel(janela)
         defer { liberarPainel() }
         guard let janela else { throw FalhaDoDrive.painel }
@@ -192,7 +204,7 @@ package final class DriveNoMac {
         painel.treatsFilePackagesAsDirectories = false
         painel.allowsMultipleSelection = varios
         painel.resolvesAliases = true
-        painel.allowedContentTypes = [.pdf, .jpeg, .png]
+        painel.allowedContentTypes = somenteImagens ? [.jpeg, .png] : [.pdf, .jpeg, .png]
         self.painel = painel
         guard await painel.beginSheetModal(for: janela) == .OK, geracao == atual else { return [] }
         try CotaDoDrive.conferirSelecao(painel.urls.count)

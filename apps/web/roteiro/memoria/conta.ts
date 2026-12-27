@@ -22,7 +22,7 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
   const daConta = {
     id: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a41",
     version: 1,
-    fuso: fuso ?? "America/Sao_Paulo",
+    fuso: contaInvalida === "fuso" ? ("Fuso/Desconhecido" as Fuso) : (fuso ?? "America/Sao_Paulo"),
     recusados: [] as string[],
   };
   const conhecido = () => regiaoConhecida(daConta.fuso);
@@ -33,6 +33,12 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
         return new Promise((resolve) =>
           setTimeout(() => resolve({ texto: "Chegou depois" }), 5500),
         );
+      if (nome === "capaDoPainel")
+        return Promise.resolve({
+          id: perfil.id,
+          version: perfil.version,
+          cover: { image_id: null, focus_x: 5000, focus_y: 5000 },
+        });
       if (nome === "fusoDaConta")
         return Promise.resolve({
           ...daConta,

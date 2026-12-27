@@ -32,8 +32,8 @@ export default {
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
         },
         {
-          nome: "Seu perfil, foto e atalhos pessoais",
-          paraQue: "Mostrar seu nome e sua foto e abrir os atalhos que você escolheu.",
+          nome: "Seu perfil, foto, imagem do Painel e atalhos pessoais",
+          paraQue: "Mostrar seu nome, sua foto, a imagem do Painel e os atalhos que você escolheu.",
           prazo:
             "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
         },
@@ -133,7 +133,7 @@ export default {
           paraQue:
             "Permitir que você retome o que escreveu no navegador que autorizou. O texto fica cifrado no navegador; o serviço guarda só o resumo de um número aleatório desse navegador.",
           prazo:
-            "A escolha e a chave vencem após trinta dias. A linha sai com a conta ou na limpeza em até 3 dias após vencer.",
+            "A escolha e a chave vencem após trinta dias sem uso. A linha sai com a conta ou na limpeza em até 3 dias após vencer.",
         },
         {
           nome: "Que você entrou",
@@ -208,6 +208,7 @@ export default {
         "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos e notas, para você ler sem internet. A chave fica no Chaveiro do Mac.",
         "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
         "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
+        "Com os alertas ligados, o app guarda ali, cifrada, a relação dos seus próximos avisos, e o macOS guarda a hora de cada um e o texto: “Você tem um aviso”, ou o título, se você escolher mostrar. Os alertas agendados saem quando você sai da conta, quando outra conta entra ou quando você os desliga.",
       ],
     },
     {
@@ -251,7 +252,7 @@ export default {
           nome: "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
           paraQue: "Permitir que você retome o rascunho no navegador autorizado.",
           prazo:
-            "A escolha e a chave vencem após trinta dias; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
+            "A escolha e a chave vencem após trinta dias sem uso; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
         },
         {
           nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
@@ -286,8 +287,8 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
-          nome: "O nome de exibição, a referência à foto e os atalhos pessoais.",
-          paraQue: "Mostrar seu perfil e os atalhos que você escolheu.",
+          nome: "O nome de exibição, as referências à foto e à imagem do Painel, o foco da imagem e os atalhos pessoais.",
+          paraQue: "Mostrar seu perfil, a imagem do Painel e os atalhos que você escolheu.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -296,7 +297,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Contagens diárias de consultas e comandos por uma referência trocada da conta, sem conteúdo ou código de pedido.",
+          nome: "As contagens diárias de consultas e comandos, associadas a uma referência trocada da conta, sem conteúdo ou código de pedido.",
           paraQue: "Estimar o consumo de recursos e planejar as cotas do serviço.",
           prazo:
             "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
@@ -343,6 +344,22 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
         },
         {
+          nome: "A outra versão de uma nota que você mudou em dois lugares, e o que sobrou depois da sua escolha.",
+          paraQue: "Não perder texto seu quando a mesma nota muda em dois lugares.",
+          prazo:
+            "Até a sua escolha. Depois dela, o que sobrou pode ser recuperado até o 30º dia e a limpeza diária o apaga em até 33 dias. Excluir a nota leva junto as versões dela.",
+        },
+        {
+          nome: "Os seus projetos: o nome, se está arquivado e o dia em que começou.",
+          paraQue: "Mostrar os projetos que você criou e quanto falta em cada um.",
+          prazo: "Enquanto a conta existir. Excluído, por mais 30 dias, para desfazer.",
+        },
+        {
+          nome: "Em que projeto você colocou cada tarefa.",
+          paraQue: "Contar o progresso de cada projeto pelas tarefas dele.",
+          prazo: "Enquanto a tarefa e a conta existirem.",
+        },
+        {
           nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
           paraQue: "Mostrar e organizar os hábitos que você criou.",
           prazo: "Enquanto a conta existir. Arquivar um hábito não o apaga.",
@@ -364,7 +381,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Os seus avisos: quando cada um toca, quando tocou e se você viu.",
+          nome: "Os seus avisos: quando cada um toca, quando tocou e se você viu. No de compromisso, a hora em que ele começa.",
           paraQue: "Avisar na hora que você pediu e mostrar o que já passou.",
           prazo:
             "Saem na limpeza diária, em até 93 dias depois da hora do aviso, ou na exclusão da conta.",
@@ -375,12 +392,12 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Que tipos de aviso você ligou ou desligou, inclusive por e-mail.",
+          nome: "Que tipos de aviso você ligou ou desligou, inclusive por e-mail, e com que antecedência avisar dos compromissos.",
           paraQue: "Não avisar do que você desligou.",
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "As suas contas a pagar: o nome, o valor, o vencimento e a hora do aviso.",
+          nome: "As suas contas a pagar e a receber: o nome, o valor, o vencimento e a hora do aviso.",
           paraQue: "Mostrar o que falta pagar e avisar na hora que você escolheu.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
@@ -423,6 +440,34 @@ export default {
           paraQue: "Somar o que já foi separado. O registro é manual e não muda saldo.",
           prazo:
             "Enquanto a meta existir. Um aporte excluído pode ser restaurado até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os cartões que você cadastrou: o nome, o dia do fechamento e o do vencimento.",
+          paraQue: "Montar as faturas. Nenhum banco ou operadora é consultado.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As compras no cartão: descrição, categoria, valor, parcelas e dia.",
+          paraQue: "Distribuir as parcelas pelas faturas.",
+          prazo:
+            "Enquanto a conta existir. Você pode desfazer a exclusão de uma compra até o 30º dia. A limpeza diária apaga a compra em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "O que entra em cada fatura: parcelas, estornos, juros e ajustes.",
+          paraQue: "Calcular o total e o que falta pagar de cada fatura.",
+          prazo:
+            "Enquanto a conta existir. A limpeza diária apaga o item em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os pagamentos de fatura que você registrou, com o valor e o dia, e os que desfez.",
+          paraQue: "Saber o que já foi pago. O registro é manual, e nenhum dinheiro é movido.",
+          prazo:
+            "Enquanto a conta existir. A limpeza diária apaga o pagamento desfeito em até 33 dias.",
+        },
+        {
+          nome: "Quanto de cada pagamento foi para cada categoria de cada fatura.",
+          paraQue: "Contar o gasto no mês do pagamento, na categoria da compra.",
+          prazo: "Enquanto o pagamento existir.",
         },
         {
           nome: "Se você deixou os valores ocultos.",
@@ -514,8 +559,8 @@ export default {
           prazo: "Apagado na limpeza diária, em até 3 dias.",
         },
         {
-          nome: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
-          paraQue: "Parar de enviar para esse endereço.",
+          nome: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela, e se a reclamação é só dos avisos.",
+          paraQue: "Parar de enviar para esse endereço ou só desligar os avisos.",
           prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
         },
         {

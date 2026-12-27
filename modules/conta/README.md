@@ -60,3 +60,5 @@ A exportação da conta inclui os próprios dias e séries de atividade ainda gu
 
 Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.
 A aparência é da conta e pode ser alterada nos Ajustes das duas cascas. A leitura ao voltar ao foco busca a escolha atual; sem rede permanece a última aparência aplicada, e a gravação pede conexão. A primeira pintura usa somente as escolhas guardadas no aparelho. Exclusão com prazo chega em ticket próprio. Testar: `pnpm vitest run modules/conta apps/web`.
+
+A capa do Painel pertence à conta, usa imagem privada conferida e foco normalizado; a alteração só aponta para arquivo pronto do titular. A herança por perfil e os limites estão no [ADR 0085](../../docs/adr/0085-imagem-do-painel.md).

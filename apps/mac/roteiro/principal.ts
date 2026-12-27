@@ -55,6 +55,8 @@ const ponteSimulada = {
   semSessao: false,
   /** Vencido o prazo sem contato: o app cobre pedindo internet. */
   semContato: false,
+  /** O que o app diz dos alertas deste Mac. */
+  alertas: { permissao: "indefinida", ligados: true, titulo: false },
   /** O que o app contaria na fila ao sair da conta. Enviar, aqui, é o roteiro baixar o número. */
   pendencias: 0 as number | null,
   saidas: [] as (number | null)[],
@@ -124,6 +126,10 @@ type Mensagem =
   | { type: "conta" }
   | { type: "saida"; action: "situacao" | "sair"; pendencias?: number | null }
   | { type: "atualizacao"; action: "situacao" | "atualizar" | "adiar" }
+  | {
+      type: "alertas";
+      action: "situacao" | "pedir" | "ligar" | "desligar" | "mostrarTitulo" | "esconderTitulo";
+    }
   | { type: "consultar"; name: string; params?: Record<string, string> }
   | { type: "enviar"; operation: Operacao };
 
@@ -157,6 +163,15 @@ async function atender(mensagem: Mensagem) {
     ponteSimulada.acessar({ status: "entrada" });
   if (["acesso", "entrar", "cancelarEntrada", "abrirAceite"].includes(mensagem.type)) {
     return { ...sobreOAcesso, access: lerAcesso() };
+  }
+  if (mensagem.type === "alertas") {
+    const { alertas } = ponteSimulada;
+    if (mensagem.action === "pedir") alertas.permissao = "concedida";
+    if (mensagem.action === "ligar") alertas.ligados = true;
+    if (mensagem.action === "desligar") alertas.ligados = false;
+    if (mensagem.action === "mostrarTitulo") alertas.titulo = true;
+    if (mensagem.action === "esconderTitulo") alertas.titulo = false;
+    return { ...sobreOAcesso, data: { ...alertas } };
   }
   if (mensagem.type === "atualizacao") {
     // Como no app: "Depois" adia, e um impedimento volta como erro, com a frase.

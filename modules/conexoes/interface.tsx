@@ -68,14 +68,16 @@ const AVISOS = {
   indisponivel: { texto: "Não foi possível concluir a autorização. Tente de novo.", tipo: "erro" },
 } as const satisfies Record<Resultado, Omit<Aviso, "id">>;
 
-function ultima(atualizadaEm: string | null, fuso: Fuso) {
-  if (!atualizadaEm) return "Ainda sem atualização";
-  const hora = new Intl.DateTimeFormat("pt-BR", {
+const dataCurta = (momento: string, fuso: Fuso) =>
+  new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: fuso,
-  }).format(new Date(atualizadaEm));
-  return `Última atualização: ${hora}`;
+  }).format(new Date(momento));
+
+function ultima(atualizadaEm: string | null, fuso: Fuso) {
+  if (!atualizadaEm) return "Ainda sem atualização";
+  return `Última atualização: ${dataCurta(atualizadaEm, fuso)}`;
 }
 
 interface Propriedades {
@@ -532,6 +534,11 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
                         <Icone nome={SITUACOES[conexao.situacao][1]} tamanho={16} />
                         {SITUACOES[conexao.situacao][0]} · {ultima(conexao.atualizadaEm, fuso)}
                       </span>
+                      {conexao.calendariosAtrasados?.map(({ nome, desde }) => (
+                        <span className="conexoes-atraso" key={`${nome}:${desde}`}>
+                          Calendário {nome} atrasado desde {dataCurta(desde, fuso)}.
+                        </span>
+                      ))}
                       <Icone nome="avancar" tamanho={18} className="conexoes-avancar" />
                     </button>
                   </li>

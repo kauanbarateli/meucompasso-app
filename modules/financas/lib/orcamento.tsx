@@ -3,7 +3,7 @@ import { formatarReais } from "@app/base/dinheiro";
 import { Bloco, Botao, Esqueleto, Icone, type NomeIcone } from "@app/ui";
 import { useState } from "react";
 import { type ExtratoLido, type MesDoOrcamento, respostaDoOrcamento } from "../contrato.ts";
-import type { Categoria } from "../dominio.ts";
+import type { CategoriaDeGasto } from "../dominio.ts";
 import { Barra } from "./barra.tsx";
 import type { Desfazivel } from "./janela.tsx";
 import { JanelaDeLimites } from "./janela-de-orcamento.tsx";
@@ -12,7 +12,7 @@ import { Coberto } from "./quantia.tsx";
 import { nomeDaCategoria } from "./textos-de-gastos.ts";
 
 /** As três categorias do quadro têm ícone e cor próprios; as outras, o padrão. */
-const APARENCIA: Partial<Record<Categoria, { icone: NomeIcone; tom: string }>> = {
+const APARENCIA: Partial<Record<CategoriaDeGasto, { icone: NomeIcone; tom: string }>> = {
   moradia: { icone: "house", tom: "horizonte" },
   educacao: { icone: "capelo", tom: "estudo" },
   alimentacao: { icone: "talheres", tom: "confirmado" },

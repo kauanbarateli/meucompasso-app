@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
-import { capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
+import { capturasDoMotor, criarConta, emitirRecuperacao, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "Entrada e saída usam a casca web.");
 
@@ -237,19 +237,12 @@ for (const tema of ["light", "dark"] as const) {
     // A caixa de e-mail é provada no processo da API. O navegador recebe um link da conta
     // sintética, com o mesmo formato e prazo, na base descartável do roteiro.
     const pessoa = await criarConta();
-    const token = randomBytes(32).toString("base64url");
-    const banco = process.env.BANCO_SERVICO_URL ?? "";
     await prepararBancoDoRoteiro(
-      banco,
+      process.env.BANCO_SERVICO_URL ?? "",
       'UPDATE identity."user" SET "emailVerified" = true WHERE id = $1',
       [pessoa.titular],
     );
-    await prepararBancoDoRoteiro(
-      banco,
-      "INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at) " +
-        "VALUES ($1, $2, now() + interval '1 hour')",
-      [createHash("sha256").update(token).digest("base64url"), pessoa.titular],
-    );
+    const token = await emitirRecuperacao(pessoa.email);
     const link = `/nova-senha#${token}`;
     const vencido = randomBytes(32).toString("base64url");
     await page.goto(`/nova-senha#${vencido}`);

@@ -17,7 +17,7 @@ public final class Casca: NSObject {
     let dados: WKWebsiteDataStore
     /// A conta da última página que a perguntou.
     var conta: String?
-    private let servico: any Servico
+    let servico: any Servico
     let copia: (any CopiaNaCasca)?
     let entrada: any PortaDeEntrada
     /// Onde fica anotada a saída começada. Sem ela, uma queda no meio não é retomada.
@@ -41,6 +41,12 @@ public final class Casca: NSObject {
             }
         }
     }
+    /// Nulo no app de ensaio: ele não toca na central de notificações do macOS.
+    var alertas: AlertasNoMac?
+    var rodadaDeAlertas: Task<Void, Never>?
+    var pedidoDeAlertas: Bool?
+    /// A última relação lida, para replanejar sem rede antes de a cópia existir.
+    var previstosLidos: (titular: String, dados: Data)?
     /// Envios da fila que o serviço ainda não respondeu.
     var enviando = 0
     var avisarSemNovidade: @MainActor (AtualizacaoNoMac.Busca, NSWindow?) async -> Void = AvisoDeVersao.semNovidade
@@ -56,7 +62,7 @@ public final class Casca: NSObject {
     private var espera: (numero: Int, responder: @MainActor (Largada) -> Void)?
     private var pedidos = 0
     /// Quantos documentos já foram carregados na janela.
-    private var tela = 0
+    private(set) var tela = 0
     private let registro = Logger(subsystem: Identidade.identificador, category: "ponte")
 
     public init(
@@ -235,14 +241,23 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(let pedido) where recusaDuranteASaida(pedido) != nil:
             return (recusaDuranteASaida(pedido).map { responder($0) }, nil)
         case .success(.consultar(let nome, let parametros)):
-            return (responder(await servico.consultar(nome, parametros: parametros, tela: tela)), nil)
+            let resposta = await servico.consultar(nome, parametros: parametros, tela: tela)
+            await observarRecusa(resposta.resultado)
+            return (responder(resposta), nil)
         case .success(.conta):
             let resposta = await servico.conta(tela: tela)
             if case .conta(let atual) = resposta.resultado { seguir(atual, de: quemPediu) }
             return (responder(resposta), nil)
         case .success(.copia(let pedido)):
             guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
-            return (responder(await copia.responder(pedido, tela: tela)), nil)
+            let resposta = await copia.responder(pedido, tela: tela)
+            await observarRecusa(resposta.resultado)
+            // A leitura do serviço leva a relação junto; a gravação local só replaneja.
+            if case .dados = resposta.resultado, case .motor(let motor) = pedido {
+                if case .receber = motor { acompanharAlertas(consultando: true) }
+                if case .gravar = motor { acompanharAlertas(consultando: false) }
+            }
+            return (responder(resposta), nil)
         case .success(.drive(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             guard let drive else {
@@ -255,13 +270,18 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.diagnostico(let aviso)):
             await servico.diagnosticar(aviso, tela: tela)
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
+        case .success(.alertas(let pedido)):
+            return (responder(await atenderOsAlertas(pedido)), nil)
         case .success(.atualizacao(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             return (responder(await atenderAAtualizacao(pedido)), nil)
         case .success(.enviar(let operacao)):
             enviando += 1
             defer { enviando -= 1 }
-            return (responder(await servico.enviar(operacao, tela: tela)), nil)
+            let resposta = await servico.enviar(operacao, tela: tela)
+            await observarRecusa(resposta.resultado)
+            if case .recibo = resposta.resultado { acompanharAlertas(consultando: true) }
+            return (responder(resposta), nil)
         case .success(.acesso):
             return await responder(await entrada.situacao(), a: quemPediu)
         case .success(.entrar):
@@ -290,8 +310,17 @@ extension Casca: WKScriptMessageHandlerWithReply {
         guard quemPediu === webView else { return }
         let anterior = conta
         conta = atual
+        // Antes de qualquer outra coisa da conta nova, nada da anterior toca.
+        if let anterior, anterior != atual { esquecerAlertas(de: anterior) }
         if anterior != atual { copia?.contaMudou(de: anterior, para: atual) }
         if let anterior, anterior != atual { descartarAPagina() }
+        // Ao abrir: o que sobrou de outra conta sai, e a relação desta é lida.
+        if anterior != atual, let alertas {
+            Task { [weak self] in
+                await alertas.manterSoDa(conta: atual)
+                self?.acompanharAlertas(consultando: true)
+            }
+        }
     }
 
     func registrarFalhaDaSaida() {

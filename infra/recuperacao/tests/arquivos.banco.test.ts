@@ -285,6 +285,101 @@ describe("arquivos no ponto", () => {
   });
 });
 
+describe("o que a restauração confere e prepara antes de abrir", () => {
+  const naPastaDoDrive = (base: string, titular: string, objeto: string, nome: string) =>
+    cenario.sql(
+      base,
+      `INSERT INTO drive_entries (owner_id, id, object_id, name, origin, modified_at, channel)
+        VALUES ($1, $2, $2, $3, 'envio', now(), 'web')`,
+      [titular, objeto, nome],
+    );
+
+  it("confere cada referência pelo resumo e não mostra nome nem conteúdo", async () => {
+    const m = await montagem();
+    const [titular] = (await titulares(m.origem.servidor)) as [string];
+    const pronto = await m.enviar(pdf("conteúdo reservado"));
+    const chegando = await m.enviar(pdf("ainda chegando"), { confirmar: false });
+    await naPastaDoDrive(m.origem.base, titular, pronto.objeto, "nome-reservado.pdf");
+    await naPastaDoDrive(m.origem.base, titular, chegando.objeto, "outro-reservado.pdf");
+    await m.copiar();
+
+    const { volta } = await m.voltar();
+
+    expect(volta.referencias).toEqual({
+      conferidas: 1,
+      semConteudo: 0,
+      semVersaoPronta: 1,
+      porTabela: [
+        { tabela: "public.drive_entries", conferidas: 1, semConteudo: 0, semVersaoPronta: 1 },
+      ],
+      porConta: [{ owner_id: titular, semConteudo: 0, semVersaoPronta: 1 }],
+    });
+    expect(JSON.stringify(volta)).not.toMatch(/reservado|chegando/);
+  });
+
+  it("com a falta aceita, conta a referência que ficou sem conteúdo", async () => {
+    const m = await montagem();
+    const [titular] = (await titulares(m.origem.servidor)) as [string];
+    const enviado = await m.enviar(pdf("a estragar"));
+    await naPastaDoDrive(m.origem.base, titular, enviado.objeto, "sintetico.pdf");
+    await m.copiar();
+    const arquivo = join(m.pasta, m.armazem.listar("arquivos/")[0] as string);
+    const bytes = readFileSync(arquivo);
+    bytes[bytes.length - 1] = (bytes[bytes.length - 1] as number) ^ 1;
+    writeFileSync(arquivo, bytes);
+
+    const { volta } = await m.voltar({ aceitarFaltas: true });
+
+    expect(volta.referencias).toMatchObject({ conferidas: 0, semConteudo: 1 });
+    expect(volta.arquivos).toMatchObject({ linhasSemArquivo: 1 });
+  });
+
+  it("troca a época do diário e não deixa o aviso vencido sair por e-mail de novo", async () => {
+    const m = await montagem();
+    const [titular] = (await titulares(m.origem.servidor)) as [string];
+    await cenario.sql(
+      m.origem.base,
+      `INSERT INTO notice_types (owner_id, id, item_type, enabled, email_enabled, changed_at, changed_channel)
+        VALUES ($1, gen_random_uuid(), 'contaapagar', true, true, $2, 'web')`,
+      [titular, DEPOIS(-60)],
+    );
+    // Um esperando o correio, um vencido ainda por tocar e um que só vence amanhã.
+    for (const [mark, vence, pendente] of [
+      ["pendente", DEPOIS(-30), true],
+      ["vencido", DEPOIS(-5), false],
+      ["futuro", DEPOIS(24 * 60), false],
+    ] as const) {
+      await cenario.sql(
+        m.origem.base,
+        `INSERT INTO notices (owner_id, id, item_type, item_id, mark, due_at, created_at,
+           changed_at, changed_channel, email_pending, email_requested)
+         VALUES ($1, gen_random_uuid(), 'contaapagar', gen_random_uuid(), $2, $3, $4, $4, 'web', $5, $5)`,
+        [titular, mark, vence, DEPOIS(-60), pendente],
+      );
+    }
+    const epoca = async (base: string) =>
+      (await cenario.sql<{ epoch: string }>(base, "SELECT epoch FROM sync_meta.journal_epoch"))[0]
+        ?.epoch;
+    const antes = await epoca(m.origem.base);
+    await m.copiar();
+
+    const { base, volta } = await m.voltar();
+
+    expect(await epoca(base)).not.toBe(antes);
+    expect(volta.correiosCalados).toBe(2);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT mark, email_pending, email_requested FROM notices ORDER BY mark",
+      ),
+    ).toEqual([
+      { mark: "futuro", email_pending: false, email_requested: false },
+      { mark: "pendente", email_pending: false, email_requested: true },
+      { mark: "vencido", email_pending: false, email_requested: true },
+    ]);
+  });
+});
+
 describe("interrupção e integridade da restauração", () => {
   it("retoma em outra base sem regravar o que voltou antes da interrupção", async () => {
     const m = await montagem();

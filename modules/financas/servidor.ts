@@ -1,13 +1,24 @@
 /** Comandos, consultas e dados da conta a pagar. */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import { type Comando, type ComandoComImpedimento, definirServidor } from "@app/servidor/modulo";
+import type { Id } from "@app/base/identificadores";
+import {
+  type Comando,
+  type ComandoComImpedimento,
+  type Contexto,
+  definirServidor,
+  SEM_PENDENCIAS,
+} from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
   aporteNovo,
+  cartaoEditado,
+  cartaoNovo,
+  compraNova,
   contaBancariaEditada,
   contaBancariaNova,
   contaEditada,
   contaNova,
+  itemNovo,
   lancamentoEditado,
   lancamentoNovo,
   metaEditada,
@@ -17,6 +28,8 @@ import {
   orcamentoEditado,
   orcamentoNovo,
   pagamento,
+  pagamentoDaFatura,
+  pagamentoDaFaturaDesfeito,
   pagamentoDesfeito,
   repeticaoDividida,
   repeticaoMudada,
@@ -26,13 +39,27 @@ import {
 } from "./contrato.ts";
 import {
   CATEGORIAS,
+  CATEGORIAS_DE_GASTO,
   DIAS_PARA_DESFAZER_EXCLUSAO,
   MOVIMENTOS,
   ROTULOS_DAS_CATEGORIAS,
+  ROTULOS_DOS_GASTOS,
   ROTULOS_DOS_TIPOS_DE_CONTA,
+  ROTULOS_DOS_TIPOS_DE_ITEM,
   TIPOS_DE_CONTA,
+  TIPOS_DE_ITEM,
 } from "./dominio.ts";
+import {
+  cartao,
+  entidadesDoCartao,
+  impedimentoDaExclusaoDaCompra,
+  impedimentoDaExclusaoDoItem,
+  impedimentoDoCartaoCitado,
+  impedimentoDoPagamentoDaFatura,
+  pagamentoDeFatura,
+} from "./lib/cartao.ts";
 import { consultas } from "./lib/consultas.ts";
+import { consultasDeCartao } from "./lib/consultas-de-cartao.ts";
 import { consultasDeGastos } from "./lib/consultas-de-gastos.ts";
 import { consultasDeOrcamento } from "./lib/consultas-de-orcamento.ts";
 import { entidades, impedimentoDaEdicao, impedimentoDoPagamento } from "./lib/entidades.ts";
@@ -59,6 +86,7 @@ import {
   impedimentoDaDivisao,
   impedimentoDaGeracao,
   ocorrencia,
+  retomarRepeticoes,
   serie,
   serieDividida,
   TIPO_DA_SERIE,
@@ -81,13 +109,28 @@ export async function contaAPagarAindaAvisa(
   const { rows } = await consultar(
     `SELECT EXISTS (
       SELECT 1 FROM bills b WHERE b.owner_id = $1 AND b.id = $2 AND b.deleted_at IS NULL
-        AND b.alert_time IS NOT NULL
+        AND b.direction = 'pagar' AND b.alert_time IS NOT NULL
         AND to_char(b.due_on, 'YYYY-MM-DD') || 'T' || b.alert_time || '|na_hora' = $3
         AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.owner_id = b.owner_id AND p.bill_id = b.id AND p.undone_at IS NULL)
     ) AS ativa`,
     [titular, item, marca],
   );
   return rows[0]?.ativa === true;
+}
+
+/** O nome de cada conta que ainda existe, para quem guarda só o identificador dela. */
+export async function lerTitulosDeContas(
+  contexto: Contexto,
+  ids: readonly Id[],
+): Promise<ReadonlyMap<Id, string>> {
+  const linhas = await tabelas(contexto)
+    .selectFrom("bills")
+    .select(["id", "name"])
+    .where("owner_id", "=", contexto.titular)
+    .where("id", "in", ids)
+    .where("deleted_at", "is", null)
+    .execute();
+  return new Map(linhas.map((linha) => [linha.id as Id, linha.name]));
 }
 
 const ESCREVER = "financas.escrever";
@@ -176,6 +219,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
   };
   const criarOrcamento: ComandoComImpedimento = {
     operacao: "criar",
+    acaoUtil: true,
     entidade: orcamento,
     ...ESCRITA,
     campos: orcamentoNovo,
@@ -184,6 +228,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
   };
   const registrarAporte: ComandoComImpedimento = {
     operacao: "criar",
+    acaoUtil: true,
     entidade: aporte,
     ...ESCRITA,
     campos: aporteNovo,
@@ -197,15 +242,83 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     campos: restauracao,
   });
 
+  const doCartao = entidadesDoCartao(ids);
+  const noCartao = { ...ESCRITA, sigilosos: [...sigilosos, "open_cents"] };
+  const criarCompra: ComandoComImpedimento = {
+    operacao: "criar",
+    acaoUtil: true,
+    entidade: doCartao.compra,
+    ...noCartao,
+    campos: compraNova,
+    impedimento: impedimentoDoCartaoCitado,
+    regra: (dados) => {
+      const { amount_cents, installments } = dados as {
+        amount_cents: number;
+        installments: number;
+      };
+      return amount_cents < installments ? "Cada parcela precisa de pelo menos um centavo." : null;
+    },
+  };
+  const lancarNaFatura: ComandoComImpedimento = {
+    operacao: "criar",
+    acaoUtil: true,
+    entidade: doCartao.item,
+    ...noCartao,
+    campos: itemNovo,
+    impedimento: impedimentoDoCartaoCitado,
+    regra: (dados) => {
+      const { kind, category, amount_cents } = dados as {
+        kind: string;
+        category: string;
+        amount_cents: number;
+      };
+      if (!amount_cents || (kind !== "ajuste" && amount_cents < 0)) return "Informe o valor.";
+      return (kind === "juros") === (category === "juros")
+        ? null
+        : "A categoria Juros é dos juros, e só deles.";
+    },
+  };
+  const excluirCompra: ComandoComImpedimento = {
+    operacao: "excluir",
+    entidade: doCartao.compra,
+    ...ESCRITA,
+    impedimento: impedimentoDaExclusaoDaCompra,
+  };
+  const excluirItemDaFatura: ComandoComImpedimento = {
+    operacao: "excluir",
+    entidade: doCartao.item,
+    ...ESCRITA,
+    impedimento: impedimentoDaExclusaoDoItem,
+  };
+  const pagarFatura: ComandoComImpedimento = {
+    operacao: "criar",
+    acaoUtil: true,
+    entidade: pagamentoDeFatura,
+    ...noCartao,
+    campos: pagamentoDaFatura,
+    impedimento: impedimentoDoPagamentoDaFatura,
+  };
+
   return definirServidor({
     id: "financas",
+    desativacao: {
+      desativavel: true,
+      para: {
+        conexoes: [],
+        avisos: ["Avisos de contas a pagar, no app e por e-mail"],
+        trabalhos: ["Geração das contas que se repetem"],
+      },
+      pausar: SEM_PENDENCIAS,
+      retomar: (contexto) => retomarRepeticoes(contexto, ids),
+    },
     inventario,
     rotulosDeCapacidade: {
       [LER]: "Ver finanças",
       [ESCREVER]: "Lançar, pagar e alterar as finanças",
     },
     comandos: {
-      criarContaAPagar: { ...naConta("criar", contaNova), acaoUtil: true },
+      // A captura o leva junto ao virar conta a pagar.
+      criarContaAPagar: { ...naConta("criar", contaNova), acaoUtil: true, podeSerJunto: true },
       editarContaAPagar,
       pagarConta,
       desfazerPagamento: naConta("editar", pagamentoDesfeito),
@@ -252,12 +365,20 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       criarOrcamento,
       editarOrcamento: {
         operacao: "editar",
+        acaoUtil: true,
         entidade: orcamento,
         ...ESCRITA,
         campos: orcamentoEditado,
         sigilosos,
       },
-      criarMeta: { operacao: "criar", entidade: meta, ...ESCRITA, campos: metaNova, sigilosos },
+      criarMeta: {
+        operacao: "criar",
+        acaoUtil: true,
+        entidade: meta,
+        ...ESCRITA,
+        campos: metaNova,
+        sigilosos,
+      },
       editarMeta: {
         operacao: "editar",
         entidade: meta,
@@ -270,8 +391,50 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       registrarAporte,
       excluirAporte: { operacao: "excluir", entidade: aporte, ...ESCRITA },
       restaurarAporte: restaurar(aporteParaRestaurar),
+      criarCartao: {
+        operacao: "criar",
+        acaoUtil: true,
+        entidade: cartao,
+        ...noCartao,
+        campos: cartaoNovo,
+      },
+      editarCartao: {
+        operacao: "editar",
+        acaoUtil: true,
+        entidade: cartao,
+        ...noCartao,
+        campos: cartaoEditado,
+      },
+      criarCompra,
+      excluirCompra,
+      restaurarCompra: {
+        operacao: "editar",
+        entidade: doCartao.compraParaRestaurar,
+        ...ESCRITA,
+        campos: restauracao,
+      },
+      lancarNaFatura,
+      excluirItemDaFatura,
+      restaurarItemDaFatura: {
+        operacao: "editar",
+        entidade: doCartao.itemParaRestaurar,
+        ...ESCRITA,
+        campos: restauracao,
+      },
+      pagarFatura,
+      desfazerPagamentoDeFatura: {
+        operacao: "editar",
+        entidade: pagamentoDeFatura,
+        ...ESCRITA,
+        campos: pagamentoDaFaturaDesfeito,
+      },
     },
-    consultas: { ...consultas, ...consultasDeGastos, ...consultasDeOrcamento },
+    consultas: {
+      ...consultas,
+      ...consultasDeGastos,
+      ...consultasDeOrcamento,
+      ...consultasDeCartao,
+    },
     // A regra que muda vira um trabalho, na mesma transação.
     acompanha: [TIPO_DA_SERIE],
     trabalho: trabalhoDaRepeticao(ids),
@@ -299,6 +462,35 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
           .where("owner_id", "=", contexto.titular)
           .where("deleted_at", "<", limite)
           .where("removed_by_series", "=", false)
+          .execute();
+        // O pagamento desfeito aponta para o lançamento: sai antes dele.
+        await banco
+          .deleteFrom("card_payment_parts")
+          .where("owner_id", "=", contexto.titular)
+          .where(
+            "payment_id",
+            "in",
+            banco
+              .selectFrom("card_payments")
+              .select("id")
+              .where("owner_id", "=", contexto.titular)
+              .where("undone_at", "<", limite),
+          )
+          .execute();
+        await banco
+          .deleteFrom("card_payments")
+          .where("owner_id", "=", contexto.titular)
+          .where("undone_at", "<", limite)
+          .execute();
+        await banco
+          .deleteFrom("card_items")
+          .where("owner_id", "=", contexto.titular)
+          .where("deleted_at", "<", limite)
+          .execute();
+        await banco
+          .deleteFrom("card_purchases")
+          .where("owner_id", "=", contexto.titular)
+          .where("deleted_at", "<", limite)
           .execute();
         await banco
           .deleteFrom("ledger_entries")
@@ -461,6 +653,85 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             deleted_at: { rotulo: "Exclusão", formato: "instante" },
           },
         },
+        cartoes: {
+          titulo: "Cartões",
+          arquivo: "cartoes",
+          campos: {
+            name: { rotulo: "Nome" },
+            closing_day: { rotulo: "Dia do fechamento" },
+            due_day: { rotulo: "Dia do vencimento" },
+            created_at: { rotulo: "Criado em", formato: "instante" },
+          },
+        },
+        compras_no_cartao: {
+          titulo: "Compras no cartão",
+          arquivo: "compras-no-cartao",
+          campos: {
+            card_id: { rotulo: "Identificador do cartão" },
+            description: { rotulo: "Descrição" },
+            category: {
+              rotulo: "Categoria",
+              codigos: CATEGORIAS,
+              valores: ROTULOS_DAS_CATEGORIAS,
+            },
+            amount_cents: { rotulo: "Valor em centavos" },
+            installments: { rotulo: "Parcelas" },
+            bought_on: { rotulo: "Dia da compra", formato: "dia" },
+            created_at: { rotulo: "Registrada em", formato: "instante" },
+            deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
+        itens_de_fatura: {
+          titulo: "Itens das faturas",
+          arquivo: "itens-das-faturas",
+          campos: {
+            card_id: { rotulo: "Identificador do cartão" },
+            purchase_id: { rotulo: "Identificador da compra" },
+            kind: { rotulo: "Tipo", codigos: TIPOS_DE_ITEM, valores: ROTULOS_DOS_TIPOS_DE_ITEM },
+            installment: { rotulo: "Parcela" },
+            installments: { rotulo: "Parcelas" },
+            description: { rotulo: "Descrição" },
+            category: {
+              rotulo: "Categoria",
+              codigos: CATEGORIAS_DE_GASTO,
+              valores: ROTULOS_DOS_GASTOS,
+            },
+            amount_cents: { rotulo: "Valor em centavos" },
+            invoice_month: { rotulo: "Fatura do mês" },
+            closes_on: { rotulo: "Fechamento", formato: "dia" },
+            due_on: { rotulo: "Vencimento", formato: "dia" },
+            occurred_on: { rotulo: "Dia", formato: "dia" },
+            created_at: { rotulo: "Registrado em", formato: "instante" },
+            deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
+        pagamentos_de_fatura: {
+          titulo: "Pagamentos de fatura",
+          arquivo: "pagamentos-de-fatura",
+          campos: {
+            card_id: { rotulo: "Identificador do cartão" },
+            ledger_id: { rotulo: "Identificador do lançamento" },
+            linked: { rotulo: "Lançamento já existia" },
+            amount_cents: { rotulo: "Valor em centavos" },
+            paid_on: { rotulo: "Dia do pagamento", formato: "dia" },
+            created_at: { rotulo: "Registrado em", formato: "instante" },
+            undone_at: { rotulo: "Desfeito em", formato: "instante" },
+          },
+        },
+        partes_de_pagamento: {
+          titulo: "Partes dos pagamentos de fatura",
+          arquivo: "partes-dos-pagamentos-de-fatura",
+          campos: {
+            payment_id: { rotulo: "Identificador do pagamento" },
+            invoice_month: { rotulo: "Fatura do mês" },
+            category: {
+              rotulo: "Categoria",
+              codigos: CATEGORIAS_DE_GASTO,
+              valores: ROTULOS_DOS_GASTOS,
+            },
+            amount_cents: { rotulo: "Valor em centavos" },
+          },
+        },
         preferencia: {
           titulo: "Preferência de valores",
           arquivo: "preferencia-de-valores",
@@ -581,6 +852,82 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .where("owner_id", "=", contexto.titular)
             .orderBy("id")
             .execute(),
+          cartoes: await banco
+            .selectFrom("credit_cards")
+            .select(["id", "version", "name", "closing_day", "due_day", "created_at"])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          compras_no_cartao: await banco
+            .selectFrom("card_purchases")
+            .select([
+              "id",
+              "version",
+              "card_id",
+              "description",
+              "category",
+              "amount_cents",
+              "installments",
+              sql<string>`bought_on::text`.as("bought_on"),
+              "created_at",
+              "deleted_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          itens_de_fatura: await banco
+            .selectFrom("card_items")
+            .select([
+              "id",
+              "version",
+              "card_id",
+              "purchase_id",
+              "kind",
+              "installment",
+              "installments",
+              "description",
+              "category",
+              "amount_cents",
+              "invoice_month",
+              sql<string>`closes_on::text`.as("closes_on"),
+              sql<string>`due_on::text`.as("due_on"),
+              sql<string>`occurred_on::text`.as("occurred_on"),
+              "created_at",
+              "deleted_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          pagamentos_de_fatura: await banco
+            .selectFrom("card_payments")
+            .select([
+              "id",
+              "version",
+              "card_id",
+              "ledger_id",
+              "linked",
+              "amount_cents",
+              sql<string>`paid_on::text`.as("paid_on"),
+              "created_at",
+              "undone_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          partes_de_pagamento: await banco
+            .selectFrom("card_payment_parts")
+            .select([
+              "version",
+              "payment_id",
+              "invoice_month",
+              "category",
+              sql<number>`amount_cents::float8`.as("amount_cents"),
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("payment_id")
+            .orderBy("invoice_month")
+            .orderBy("category")
+            .execute(),
           preferencia: await banco
             .selectFrom("money_preferences")
             .select(["hidden", "changed_at"])
@@ -590,6 +937,11 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       },
       async excluir(contexto) {
         for (const tabela of [
+          "card_payment_parts",
+          "card_payments",
+          "card_items",
+          "card_purchases",
+          "credit_cards",
           "goal_contributions",
           "savings_goals",
           "budgets",

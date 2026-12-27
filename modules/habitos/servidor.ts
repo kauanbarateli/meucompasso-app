@@ -6,6 +6,7 @@ import {
   type ComandoComImpedimento,
   type Consulta,
   definirServidor,
+  SO_COMANDOS_E_BLOCOS,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
@@ -103,6 +104,7 @@ const detalheDoHabito: Consulta<{ id: string }, unknown> = {
 
 export const habitosNoServidor = definirServidor({
   id: "habitos",
+  desativacao: SO_COMANDOS_E_BLOCOS,
   inventario,
   rotulosDeCapacidade: { [LER]: "Ver hábitos", [ESCREVER]: "Criar e alterar hábitos" },
   comandos: {

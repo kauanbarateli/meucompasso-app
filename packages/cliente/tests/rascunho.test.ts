@@ -51,6 +51,189 @@ const rascunho = {
 };
 
 describe("depósito de rascunhos", () => {
+  it("abre espaço quando 256 marcas antigas de descarte ocupam o depósito", async () => {
+    const memoria = armazenamento();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    for (let i = 0; i < 256; i++) {
+      const dado = {
+        ...rascunho,
+        tela: "detalhe-tarefa" as const,
+        registro: `sintetico-${i}`,
+        versao: 1,
+      };
+      expect(await deposito.gravar(dado)).toBe(true);
+      expect(await deposito.remover(dado.tela, dado.registro)).toBe(true);
+    }
+    expect(await deposito.gravar(rascunho)).toBe(true);
+    expect(await deposito.ler(rascunho.tela, null)).toEqual(rascunho);
+  });
+
+  it("invalida uma aba antiga ao retirar uma marca descartada", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chave = await gerarChave();
+    const fontes = {
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: coordenacao,
+      agora,
+    };
+    const principal = criarDepositoDeRascunhos(fontes);
+    const antiga = criarDepositoDeRascunhos(fontes);
+    const primeiro = {
+      ...rascunho,
+      tela: "detalhe-tarefa" as const,
+      registro: "sintetico-0",
+      versao: 1,
+    };
+    expect(await antiga.ler(primeiro.tela, primeiro.registro)).toBeNull();
+    for (let i = 0; i < 256; i++) {
+      const dado = { ...primeiro, registro: `sintetico-${i}` };
+      expect(await principal.gravar(dado)).toBe(true);
+      expect(await principal.remover(dado.tela, dado.registro)).toBe(true);
+    }
+    expect(await principal.gravar(rascunho)).toBe(true);
+    expect(await antiga.gravar(primeiro)).toBe(false);
+    expect(await principal.ler(rascunho.tela, null)).toEqual(rascunho);
+  });
+
+  it("troca a chave sem perder os textos e invalida abas antigas", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chaveAntiga = await gerarChave();
+    const chaveNova = await gerarChave();
+    const fontes = {
+      armazenamento: memoria,
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: coordenacao,
+      agora,
+    };
+    const ativa = criarDepositoDeRascunhos({ ...fontes, chave: chaveAntiga });
+    const antiga = criarDepositoDeRascunhos({ ...fontes, chave: chaveAntiga });
+    expect(await ativa.gravar(rascunho)).toBe(true);
+    expect(await antiga.ler(rascunho.tela, null)).toEqual(rascunho);
+    expect(await ativa.trocarChave(chaveNova)).toBe(true);
+    expect(await antiga.gravar({ ...rascunho, titulo: "texto antigo" })).toBe(false);
+    const nova = criarDepositoDeRascunhos({ ...fontes, chave: chaveNova });
+    expect(await nova.ler(rascunho.tela, null)).toEqual(rascunho);
+  });
+
+  it("separa captura e compromisso por tela, registro e versão", async () => {
+    const memoria = armazenamento();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    const captura = {
+      ...rascunho,
+      tela: "nova-captura" as const,
+      titulo: "",
+      descricao: "Captura sintética",
+    };
+    const evento = {
+      ...rascunho,
+      tela: "detalhe-compromisso" as const,
+      registro: "evento-sintetico",
+      versao: 2,
+      descricao: "Conteúdo sintético",
+    };
+    expect(await deposito.gravar(captura)).toBe(true);
+    expect(await deposito.gravar(evento)).toBe(true);
+    expect(await deposito.ler(captura.tela, null)).toEqual(captura);
+    expect(await deposito.ler(evento.tela, evento.registro)).toEqual(evento);
+    await expect(
+      deposito.gravar({ ...captura, senha: "não guardar" } as typeof captura),
+    ).rejects.toThrow();
+  });
+
+  it("entrada atrasada não avança a geração assumida por outra sessão", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const fontes = {
+      armazenamento: memoria,
+      trava: coordenacao,
+      cifra: webcrypto as unknown as Crypto,
+    };
+    const anterior = await reservarGeracaoDeRascunhos({ ...fontes, autorizado: true });
+    const nova = await avancarGeracaoDeRascunhos(fontes);
+    expect(nova).not.toBe(anterior);
+    expect(await avancarGeracaoDeRascunhos({ ...fontes, geracaoEsperada: anterior })).toBeNull();
+    expect(await capturarGeracaoDeRascunhos(fontes)).toBe(nova);
+  });
+
+  it("guarda os valores vistos da tarefa para comparar uma alteração posterior", async () => {
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: armazenamento(),
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    const detalhe = {
+      ...rascunho,
+      tela: "detalhe-tarefa" as const,
+      registro: "tarefa-sintetica",
+      versao: 2,
+      base: { titulo: "Original", descricao: "", prazo: null, hora: null },
+    };
+    expect(await deposito.gravar(detalhe)).toBe(true);
+    expect(await deposito.ler(detalhe.tela, detalhe.registro)).toEqual(detalhe);
+    await expect(
+      deposito.gravar({
+        ...detalhe,
+        base: { ...detalhe.base, senha: "não guardar" },
+      } as typeof detalhe),
+    ).rejects.toThrow();
+  });
+
+  it("aba reaberta após a troca de chave conserva a revisão observada", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const antiga = await gerarChave();
+    const nova = await gerarChave();
+    const fontes = {
+      armazenamento: memoria,
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: coordenacao,
+      agora,
+    };
+    const a = criarDepositoDeRascunhos({ ...fontes, chave: antiga });
+    const b = criarDepositoDeRascunhos({ ...fontes, chave: antiga });
+    expect(await a.gravar(rascunho)).toBe(true);
+    expect(await b.ler(rascunho.tela, null)).toEqual(rascunho);
+    expect(await a.trocarChave(nova)).toBe(true);
+    const retomada = criarDepositoDeRascunhos({
+      ...fontes,
+      chave: nova,
+      observacoesIniciais: b.observacoes(),
+    });
+    const atualizado = { ...rascunho, titulo: "Texto sintético da outra aba" };
+    expect(await retomada.gravar(atualizado)).toBe(true);
+    const stale = criarDepositoDeRascunhos({
+      ...fontes,
+      chave: nova,
+      observacoesIniciais: b.observacoes(),
+    });
+    expect(await stale.gravar({ ...rascunho, titulo: "Edição antiga" })).toBe(false);
+    expect(await retomada.ler(rascunho.tela, null)).toEqual(atualizado);
+  });
+
   it("não guarda nada com a autorização desligada por padrão", async () => {
     const memoria = armazenamento();
     const deposito = criarDepositoDeRascunhos({

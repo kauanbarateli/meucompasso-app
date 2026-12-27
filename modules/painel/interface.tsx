@@ -32,16 +32,28 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ItemDoDia, montarCabecalho, selecionarPrioridadesDoDia } from "./dominio.ts";
+import {
+  calcularVeu,
+  enquadrarCapa,
+  type ItemDoDia,
+  montarCabecalho,
+  selecionarPrioridadesDoDia,
+} from "./dominio.ts";
+import { AreasDoMenu, useAreas } from "./lib/areas.tsx";
+
 import foto from "./lib/ceu.webp";
 import "./lib/painel.css";
+
+export { AjustesDeAreas, CONSULTA_DAS_AREAS, SeAtiva, useAreas } from "./lib/areas.tsx";
 
 export function CabecalhoDoPainel({
   pessoa,
   agora,
   erro,
   acoes,
+  capa,
 }: {
+  capa?: { imagem: string | null; foco: { focus_x: number; focus_y: number } };
   pessoa: { nome: string; fuso: Fuso } | null;
   agora: Instante;
   erro: boolean;
@@ -49,9 +61,132 @@ export function CabecalhoDoPainel({
   acoes?: ReactNode;
 }) {
   const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
+  const fotoRef = useRef<HTMLImageElement>(null);
+  const [posicao, definirPosicao] = useState({ x: 50, y: 50 });
+  const [veu, definirVeu] = useState(1);
+  useEffect(() => {
+    const elemento = fotoRef.current;
+    if (!elemento || !capa?.imagem) return;
+    const atualizar = () => {
+      if (
+        !elemento.naturalWidth ||
+        !elemento.naturalHeight ||
+        !elemento.clientWidth ||
+        !elemento.clientHeight
+      )
+        return;
+      const largura = elemento.naturalWidth;
+      const altura = elemento.naturalHeight;
+      const recorte = enquadrarCapa(largura, altura, elemento.clientWidth, elemento.clientHeight, {
+        x: capa.foco.focus_x / 10000,
+        y: capa.foco.focus_y / 10000,
+      });
+      definirPosicao({
+        x: largura === recorte.largura ? 50 : (recorte.x * 100) / (largura - recorte.largura),
+        y: altura === recorte.altura ? 50 : (recorte.y * 100) / (altura - recorte.altura),
+      });
+    };
+    const observador = new ResizeObserver(atualizar);
+    observador.observe(elemento);
+    elemento.addEventListener("load", atualizar);
+    atualizar();
+    return () => {
+      observador.disconnect();
+      elemento.removeEventListener("load", atualizar);
+    };
+  }, [capa?.imagem, capa?.foco.focus_x, capa?.foco.focus_y]);
+  useLayoutEffect(() => {
+    const elemento = fotoRef.current;
+    const cabeca = elemento?.parentElement;
+    if (!elemento || !cabeca || !capa?.imagem) return;
+    definirVeu(1);
+    const atualizar = () => {
+      if (
+        !elemento.naturalWidth ||
+        !elemento.naturalHeight ||
+        !elemento.clientWidth ||
+        !elemento.clientHeight
+      )
+        return;
+      try {
+        const tema =
+          getComputedStyle(cabeca).getPropertyValue("--mc-capa-tema").trim() === "grafite"
+            ? "grafite"
+            : "claro";
+        const quadro = document.createElement("canvas");
+        quadro.width = elemento.clientWidth;
+        quadro.height = elemento.clientHeight;
+        const ctx = quadro.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.fillStyle = tema === "claro" ? "white" : "black";
+        ctx.fillRect(0, 0, quadro.width, quadro.height);
+        const recorte = enquadrarCapa(
+          elemento.naturalWidth,
+          elemento.naturalHeight,
+          quadro.width,
+          quadro.height,
+          {
+            x: capa.foco.focus_x / 10000,
+            y: capa.foco.focus_y / 10000,
+          },
+        );
+        ctx.drawImage(
+          elemento,
+          recorte.x,
+          recorte.y,
+          recorte.largura,
+          recorte.altura,
+          0,
+          0,
+          quadro.width,
+          quadro.height,
+        );
+        const pixels = ctx.getImageData(0, 0, quadro.width, quadro.height).data;
+        // O extremo de cada canal cobre até combinações piores que as presentes na imagem.
+        const extremo: [number, number, number] = tema === "claro" ? [255, 255, 255] : [0, 0, 0];
+        for (let i = 0; i < pixels.length; i += 4) {
+          for (let canal = 0; canal < 3; canal++) {
+            const atual = extremo[canal] ?? 0;
+            const valor = pixels[i + canal] ?? atual;
+            extremo[canal] = tema === "claro" ? Math.min(atual, valor) : Math.max(atual, valor);
+          }
+        }
+        definirVeu(Math.min(1, Math.ceil(calcularVeu([extremo], tema) * 1000) / 1000));
+      } catch {
+        definirVeu(1);
+      }
+    };
+    const observador = new ResizeObserver(atualizar);
+    observador.observe(elemento);
+    const tema = new MutationObserver(atualizar);
+    tema.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-mc-theme"],
+    });
+    const sistema = matchMedia("(prefers-color-scheme: dark)");
+    sistema.addEventListener("change", atualizar);
+    elemento.addEventListener("load", atualizar);
+    atualizar();
+    return () => {
+      observador.disconnect();
+      tema.disconnect();
+      sistema.removeEventListener("change", atualizar);
+      elemento.removeEventListener("load", atualizar);
+    };
+  }, [capa?.imagem, capa?.foco.focus_x, capa?.foco.focus_y]);
   return (
-    <header className="painel-cabecalho" aria-busy={!pessoa && !erro}>
-      <img className="painel-foto" src={typeof foto === "string" ? foto : foto.src} alt="" />
+    <header
+      className={`painel-cabecalho${capa?.imagem ? " painel-cabecalho--capa" : ""}`}
+      aria-busy={!pessoa && !erro}
+      style={{ "--opacidade-capa": veu }}
+    >
+      <img
+        ref={fotoRef}
+        className="painel-foto"
+        src={capa?.imagem ?? (typeof foto === "string" ? foto : foto.src)}
+        alt=""
+        style={{ "--foco-capa-x": posicao.x, "--foco-capa-y": posicao.y }}
+      />
       <h1 tabIndex={-1}>
         <span>{cabecalho?.saudacao ?? "Olá."}</span>
       </h1>
@@ -70,6 +205,8 @@ export type ReferenciaDaLeitura = { origem: "servico" | "copia"; hora: Instante 
 
 export interface BlocoDoPainel {
   id: string;
+  /** O módulo dono, quando não tem o mesmo nome do bloco. */
+  modulo?: string;
   titulo: string;
   Bloco: ComponentType;
   lugar: { coluna: "larga" | "estreita"; ordem: number };
@@ -89,6 +226,8 @@ export interface BlocoDoPainel {
 
 export interface TelaRegistrada {
   id: string;
+  /** O módulo dono, quando não tem o mesmo nome da tela. */
+  modulo?: string;
   titulo: string;
   endereco: string;
   icone: NomeIcone;
@@ -467,7 +606,10 @@ export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fus
   }, [falhouTarefa]);
 
   const agora = relogio.agora();
-  const declarados = fontes.flatMap((fonte) => fonte.itens);
+  // Área desativada não propõe o que fazer hoje. Cada fonte leva o nome do seu módulo.
+  const { desativadas } = useAreas();
+  const ativas = fontes.filter((fonte) => !desativadas.has(fonte.id));
+  const declarados = ativas.flatMap((fonte) => fonte.itens);
   const restituiuNaFonte =
     restituido !== null && declarados.some((item) => item.registro === restituido.registro);
   useEffect(() => {
@@ -483,8 +625,8 @@ export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fus
       return acao ? { ...item, concluir: acao } : item;
     });
   const itens = fuso ? selecionarPrioridadesDoDia(itensComAcoes, agora, fuso, 4) : [];
-  const falhas = fontes.filter((fonte) => fonte.erro);
-  const carregando = fontes.some((fonte) => fonte.carregando);
+  const falhas = ativas.filter((fonte) => fonte.erro);
+  const carregando = ativas.some((fonte) => fonte.carregando);
   const vazio = !itens.length && !falhas.length && !carregando && !desfazer;
   useLayoutEffect(() => {
     if (!vazio && alturaGuardada.current !== null && regiao.current) {
@@ -611,10 +753,17 @@ export function Painel({
     if (lugares.has(chave)) throw new Error(`Dois blocos ocupam o mesmo lugar: ${chave}.`);
     lugares.add(chave);
   }
-  const larga = blocos
+  return <Colunas blocos={blocos} seuDia={seuDia} />;
+}
+
+function Colunas({ blocos, seuDia }: { blocos: readonly BlocoDoPainel[]; seuDia?: ReactNode }) {
+  // Ocultar é só do menu: o bloco sai apenas com a área desativada.
+  const { desativadas } = useAreas();
+  const ativos = blocos.filter((bloco) => !desativadas.has(bloco.modulo ?? bloco.id));
+  const larga = ativos
     .filter((bloco) => bloco.lugar.coluna === "larga")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
-  const estreita = blocos
+  const estreita = ativos
     .filter((bloco) => bloco.lugar.coluna === "estreita")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
   const classe =
@@ -740,6 +889,11 @@ export function Estrutura({
     };
   }, [endereco]);
   const atual = telas.find((tela) => tela.endereco === endereco);
+  const { desativadas, foraDoMenu } = useAreas();
+  // Fora do menu, o endereço continua abrindo a tela: a lista completa serve ao conteúdo.
+  const noMenu = telas.filter((tela) => !foraDoMenu.has(tela.modulo ?? tela.id));
+  const areasDoMenu = new Set(telas.map((tela) => tela.modulo ?? tela.id));
+  const atualDesativada = atual && desativadas.has(atual.modulo ?? atual.id);
   const ajustes = endereco === "/ajustes" || idDaSecao !== undefined;
   const tituloDaAba =
     endereco === "/primeiro-acesso"
@@ -774,7 +928,7 @@ export function Estrutura({
         <FronteiraDaParte
           reserva={
             <nav aria-label="Navegação principal">
-              {telas.map((tela) => (
+              {noMenu.map((tela) => (
                 <a
                   key={tela.id}
                   href={tela.endereco}
@@ -794,7 +948,7 @@ export function Estrutura({
             marca={marca}
             rotuloNavegacao="Navegação principal"
             navegacao={LinkDoMenu}
-            itens={telas.map((tela) => ({
+            itens={noMenu.map((tela) => ({
               href: tela.endereco,
               rotulo: tela.titulo,
               icone: tela.icone,
@@ -830,10 +984,21 @@ export function Estrutura({
           <span>Esta janela é estreita. Você pode continuar.</span>
         </div>
         <AvisosDeDesligamento />
+        {atualDesativada && !ajustes && (
+          <p className="aviso-desligado" role="status">
+            <Icone nome="aviso" tamanho={20} />
+            <span>Você desativou {atual.titulo}. Aqui dá para ler, mas não para mudar.</span>
+            <Botao variante="texto" onClick={() => navegacao.irPara("/ajustes/areas")}>
+              Reativar em Ajustes
+            </Botao>
+          </p>
+        )}
         {endereco === "/primeiro-acesso" && primeiroAcesso ? (
           primeiroAcesso
         ) : ajustes ? (
-          <Ajustes secoes={secoes} semInternet={semInternet} />
+          <AreasDoMenu.Provider value={areasDoMenu}>
+            <Ajustes secoes={secoes} semInternet={semInternet} />
+          </AreasDoMenu.Provider>
         ) : atual ? (
           <FronteiraDaTela
             key={atual.id}

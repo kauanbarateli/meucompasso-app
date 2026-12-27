@@ -9,7 +9,11 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   { nome: "notas.ler", texto: "Ver os seus cadernos e notas" },
   { nome: "notas.escrever", texto: "Escrever e organizar as suas notas" },
   { nome: "conta.ler", texto: "Ver os dados da sua conta" },
-  { nome: "conta.escrever", texto: "Alterar a aparência e os dispositivos conectados à sua conta" },
+  {
+    nome: "conta.escrever",
+    texto:
+      "Alterar a aparência, a imagem do Painel, as áreas que você usa e os dispositivos conectados à sua conta",
+  },
   { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
   { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
   { nome: "agenda.ler", texto: "Ver os seus compromissos na Agenda" },

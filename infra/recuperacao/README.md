@@ -14,11 +14,24 @@ Monta uma origem sintética em ambiente descartável com banco e arquivos, copia
 
 O alvo é um **nome** (`recuperacao-ensaio`, com sufixo opcional). O Docker precisa usar seu contexto local canônico, `desktop-linux` no Mac com Docker Desktop ou `default` com o soquete padrão. Variáveis que trocam contexto ou endereço são recusadas. Os contêineres de 512 MB usam as portas 55051 e 55052. Um contêiner já presente é recusado. A remoção confere o ID criado e a marca aleatória gravada nele durante a rodada.
 
+## Restaurar um acervo que já existe
+
+```sh
+node infra/recuperacao/restaurar.ts --alvo recuperacao-ensaio --acervo <pasta> --chave <arquivo> --origem <identidade> [--ponto <número>] [--aceitar-atraso <frase>] [--aceitar-faltas] [--saida <arquivo>]
+```
+
+Restaura em um contêiner próprio de 512 MB, na porta 55053, removido no fim, com os arquivos no armazenamento de faz de conta. O arquivo de `--chave` guarda os 32 bytes em base64. O relatório é um JSON com a idade do ponto, o tempo de cada etapa, as exclusões reaplicadas, os arquivos e as referências conferidos pelo resumo e as faltas por conta, sem nome nem conteúdo. Sai 0 com tudo conferido, 1 com alguma falta e 2 recusado.
+
+## Antes de o serviço poder conectar
+
+Além de reaplicar as exclusões e repor os arquivos, a restauração derruba os acessos, vence as operações externas confirmadas, **troca a época do diário**, para o aplicativo do Mac refazer a cópia local, e marca os avisos já vencidos para não saírem por e-mail de novo. As tabelas que apontam para arquivo são achadas pelas chaves estrangeiras, então módulo novo entra na conferência sem mudar o código.
+
 ## Portas
 
 | Arquivo | Promete |
 |---|---|
 | `copia.ts` | `copiar`: completa ou trecho, conforme o que o destino tem. `consolidar`: o ponto do dia, montado no destino sem ler a origem |
+| `restaurar.ts` | o roteiro de linha de comando sobre um acervo existente |
 | `restauracao.ts` | `restaurar`: uma base nova e os arquivos a partir de um ponto, com as exclusões reaplicadas e os acessos derrubados. Recusa cópia velha ou incompleta |
 | `exclusoes.ts` | `registrarExclusao`: anota fora do banco o que foi apagado ou revogado, só identificadores |
 | `arquivos.ts` | que versões entram no ponto, levá-las ao destino, repor no armazenamento e contar o que não casa |

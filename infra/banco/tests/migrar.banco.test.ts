@@ -92,3 +92,12 @@ it("o grupo da cópia lê apenas as tabelas de diagnóstico sem poder alterá-la
     })),
   );
 });
+
+it("operação lê apenas os totais de consumo, sem acesso à ligação com a conta", async () => {
+  const { rows } = await conexao.query(`SELECT
+    has_schema_privilege('app_operator', 'operation_diagnostics', 'USAGE') AS esquema,
+    has_table_privilege('app_operator', 'operation_diagnostics.account_usage', 'SELECT') AS totais,
+    has_table_privilege('app_operator', 'operation_diagnostics.account_usage', 'INSERT') AS grava,
+    has_column_privilege('app_operator', 'accounts', 'diagnostic_ref', 'SELECT') AS vinculo`);
+  expect(rows).toEqual([{ esquema: true, totais: true, grava: false, vinculo: false }]);
+});

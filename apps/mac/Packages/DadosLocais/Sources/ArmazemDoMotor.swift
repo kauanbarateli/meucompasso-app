@@ -13,6 +13,19 @@ enum LinhasDoMotor {
     static let fila = "fila."
 }
 
+/// O que a cópia deste Mac, com a fila por cima, diz das tarefas.
+public struct TarefasNoMac: Equatable, Sendable {
+    /// Até quando a cópia foi lida do serviço.
+    public let hora: String?
+    public let presentes: Set<String>
+    /// Concluídas, pausadas, canceladas ou excluídas: não há o que avisar.
+    public let inativas: Set<String>
+
+    public init(hora: String?, presentes: Set<String>, inativas: Set<String>) {
+        (self.hora, self.presentes, self.inativas) = (hora, presentes, inativas)
+    }
+}
+
 /** A casca carrega as linhas cifradas por conta, e o motor decide as mudanças da transação. */
 public final class ArmazemDoMotor {
     private struct MarcosIniciais: Encodable {
@@ -147,6 +160,54 @@ public final class ArmazemDoMotor {
     private struct EstadoDaLeitura: Decodable {
         let cursor: String?
         let ultimaLeitura: String?
+    }
+
+    private struct SituacaoDaTarefa: Decodable {
+        struct Campos: Decodable { let status: String? }
+        let type: String
+        let entity_id: String
+        let fields: Campos
+    }
+
+    private struct LinhaDaFila: Decodable {
+        struct Pendencia: Decodable {
+            struct Comando: Decodable {
+                let command: String
+                let entity_id: String
+            }
+            let estado: String
+            let comando: Comando
+        }
+        let ordem: Double
+        let pendencia: Pendencia
+    }
+
+    public func tarefasNoMac() throws -> TarefasNoMac {
+        try banco.leituraConsistente {
+            var presentes: Set<String> = []
+            var inativas: Set<String> = []
+            for linha in try banco.ler(prefixo: LinhasDoMotor.copia).registros {
+                guard let tarefa = try? JSONDecoder().decode(SituacaoDaTarefa.self, from: linha.dados),
+                    tarefa.type == "tarefa"
+                else { continue }
+                presentes.insert(tarefa.entity_id)
+                if ["done", "cancelled", "paused"].contains(tarefa.fields.status ?? "") { inativas.insert(tarefa.entity_id) }
+            }
+            // O que a pessoa fez aqui e ainda não subiu vale por cima, na ordem em que foi feito.
+            let fila = try banco.ler(prefixo: LinhasDoMotor.fila).registros
+                .compactMap { try? JSONDecoder().decode(LinhaDaFila.self, from: $0.dados) }
+                .sorted { $0.ordem < $1.ordem }
+            for pendencia in fila.map(\.pendencia) where pendencia.estado != "rascunho" {
+                let id = pendencia.comando.entity_id
+                switch pendencia.comando.command {
+                case "concluirTarefa", "excluirTarefa", "cancelarTarefa", "pausarTarefa": inativas.insert(id)
+                case "reabrirTarefa", "restaurarTarefa": inativas.remove(id)
+                case "criarTarefa": presentes.insert(id)
+                default: break
+                }
+            }
+            return TarefasNoMac(hora: try horaDaLeitura(), presentes: presentes, inativas: inativas)
+        }
     }
 
     public func horaDaLeitura() throws -> String? {

@@ -189,6 +189,7 @@ function useAcompanhamento() {
 
 export const blocoDeLeituraAtual = {
   id: "leitura-atual",
+  modulo: "biblioteca",
   titulo: "Leitura atual",
   Bloco: LeituraAtual,
   lugar: { coluna: "estreita", ordem: 2 } as const,

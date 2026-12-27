@@ -17,6 +17,7 @@
     { "$ref": "#/$defs/drive" },
     { "$ref": "#/$defs/saida" },
     { "$ref": "#/$defs/atualizacao" },
+    { "$ref": "#/$defs/alertas" },
     { "$ref": "#/$defs/diagnostico" }
   ],
   "$defs": {
@@ -51,6 +52,74 @@
     },
     "drive": {
       "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "escolherImagem"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "descartarImagem"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id", "x", "y", "width", "height", "purpose"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "recortarImagem"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            },
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "purpose": {
+              "enum": ["foto_perfil", "capa_painel"]
+            }
+          }
+        },
         {
           "type": "object",
           "additionalProperties": false,
@@ -177,6 +246,23 @@
     "consultar": {
       "type": "object",
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "name": { "const": "trechosDaTranscricao" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "additionalProperties": false,
+                "required": ["id"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/id" },
+                  "offset": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,5})$" }
+                }
+              }
+            }
+          }
+        }
+      ],
       "required": ["contract", "type", "name"],
       "properties": {
         "contract": {
@@ -203,6 +289,8 @@
               "detalheDaTarefa",
               "detalheDoEvento",
               "detalheDoHabito",
+              "detalheDaTranscricao",
+              "faturasDoCartao",
               "reservasDaTarefa"
             ]
           }
@@ -236,7 +324,7 @@
         },
         "else": {
           "if": {
-            "properties": { "name": { "const": "historicoDeLeitura" } }
+            "properties": { "name": { "enum": ["historicoDeLeitura", "trechosDaTranscricao"] } }
           },
           "then": {
             "properties": {
@@ -429,6 +517,18 @@
         "contract": { "const": "ponte-mac/v1" },
         "type": { "const": "atualizacao" },
         "action": { "enum": ["situacao", "atualizar", "adiar"] }
+      }
+    },
+    "alertas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "alertas" },
+        "action": {
+          "enum": ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"]
+        }
       }
     },
     "linhaDoMotor": {

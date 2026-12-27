@@ -65,3 +65,15 @@ describe("recebe erros da interface", () => {
     expect((await atender(pedido(corpo))).status).toBe(202);
   });
 });
+
+it.each(["rascunho_criado", "rascunho_retomado", "rascunho_descartado"])(
+  "aceita só o código fixo de %s, sem texto nem identificador",
+  async (code) => {
+    const { registrar, atender } = cenario();
+    expect((await atender(pedido({ code, screen: "tarefas" }))).status).toBe(202);
+    expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ codigo: code, contagem: 1 }));
+    expect((await atender(pedido({ code, screen: "tarefas", texto: "sintético" }))).status).toBe(
+      400,
+    );
+  },
+);
