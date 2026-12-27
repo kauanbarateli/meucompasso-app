@@ -38,7 +38,22 @@ enum QuarentenaDoDrive {
             && dados?[kLSQuarantineDataURLKey as String] == nil
     }
 
-    static func salvar(_ conferido: URL, em destino: URL, substituir: Bool) throws {
+    struct DestinoEscolhido {
+        fileprivate let url: URL
+        fileprivate let original: stat?
+        var existe: Bool { original != nil }
+    }
+
+    static func guardarDestino(_ url: URL) throws -> DestinoEscolhido {
+        guard url.isFileURL else { throw Recusa.destino }
+        let original = try inspecionar(url)
+        if let original, original.st_mode & S_IFMT != S_IFREG { throw Recusa.destino }
+        return DestinoEscolhido(url: url, original: original)
+    }
+
+    static func salvar(
+        _ conferido: URL, em destino: URL, substituir: Bool, escolha: DestinoEscolhido? = nil
+    ) throws {
         guard conferido.isFileURL, destino.isFileURL else { throw Recusa.destino }
         let arquivos = FileManager.default
         let pasta: URL
@@ -58,6 +73,17 @@ enum QuarentenaDoDrive {
         catch { throw Recusa.volumeIncompativel }
 
         let original = try inspecionar(destino)
+        if let escolha {
+            guard escolha.url == destino else { throw Recusa.destino }
+            if let anterior = escolha.original {
+                guard iguais(anterior, original), anterior.st_size == original?.st_size,
+                    anterior.st_ctimespec.tv_sec == original?.st_ctimespec.tv_sec,
+                    anterior.st_ctimespec.tv_nsec == original?.st_ctimespec.tv_nsec
+                else { throw Recusa.destino }
+            } else if original != nil {
+                throw Recusa.destino
+            }
+        }
         if let original {
             guard substituir, original.st_mode & S_IFMT == S_IFREG else { throw Recusa.destino }
             if renamex_np(novo.path, destino.path, UInt32(RENAME_SWAP)) == 0 {

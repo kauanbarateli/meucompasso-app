@@ -13,6 +13,7 @@
     "situacao": "bash scripts/situacao.sh"
   },
   "dependencies": {
+    "@app/arquivos": "workspace:*",
     "@app/base": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/conta": "workspace:*",

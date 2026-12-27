@@ -216,6 +216,7 @@ package final class DriveNoMac {
         guard geracao == atual, NomeDoDrive.aceita(destino.lastPathComponent, tipo: sugerido.type)
         else { throw FalhaDoDrive.invalido }
 
+        let escolha = try QuarentenaDoDrive.guardarDestino(destino)
         let cota = try await cota()
         let reserva = try await Task.detached {
             try cota.reservar(bytes: sugerido.size, paraCopiar: false)
@@ -227,7 +228,7 @@ package final class DriveNoMac {
         try await transporte.baixar(fresco, para: reserva.arquivo)
         try Task.checkCancellation()
         guard geracao == atual else { throw FalhaDoDrive.invalido }
-        try QuarentenaDoDrive.salvar(reserva.arquivo, em: destino, substituir: true)
+        try QuarentenaDoDrive.salvar(reserva.arquivo, em: destino, substituir: escolha.existe, escolha: escolha)
     }
 
     private func leitura(_ id: UUID, tela: Int) async throws -> DriveTransporte.Leitura {

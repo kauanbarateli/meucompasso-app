@@ -231,6 +231,9 @@ importers:
 
   apps/mac:
     dependencies:
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../../modules/arquivos
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base

@@ -50,6 +50,21 @@ final class NomeDoDriveTests: XCTestCase {
         XCTAssertFalse(TipoDoDrive.jpeg.reconhece(Data([0xff, 0xd8])))
     }
 
+    func testNaoSubstituiArquivoCriadoDepoisDaSelecao() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let origem = pasta.appendingPathComponent("conferido")
+        let destino = pasta.appendingPathComponent("arquivo.pdf")
+        let escolha = try QuarentenaDoDrive.guardarDestino(destino)
+        let anterior = Data("criado por outro processo".utf8)
+        try anterior.write(to: destino)
+        try Data("conferido do Drive".utf8).write(to: origem)
+        XCTAssertThrowsError(try QuarentenaDoDrive.salvar(origem, em: destino,
+            substituir: escolha.existe, escolha: escolha))
+        XCTAssertEqual(try Data(contentsOf: destino), anterior)
+    }
+
     func testMarcaALeituraFinalECobreSubstituicao() throws {
         let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: false)

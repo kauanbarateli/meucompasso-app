@@ -11,8 +11,9 @@ import {
 import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
 import { createElement } from "react";
+import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 
-export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje];
+export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje, blocoDoDriveNoMac];
 
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
@@ -73,4 +74,5 @@ export const TELAS: readonly TelaRegistrada[] = [
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
+  { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },
 ];
