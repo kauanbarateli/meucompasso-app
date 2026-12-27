@@ -1,0 +1,11 @@
+provas/foco-leva-74-busca (a6925955c841e91aa1a567bb4c5020c3d2c34a18): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 65 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/busca-registro.test.ts(37,17): error TS2339: Property 'acompanha' does not exist on type '{ readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; } & { tipo: string; grupo: string; ordem: number; destino: { tela: string; para
+  Property 'acompanha' does not exist on type '{ readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; } & { tipo: string; grupo: string; ordem: number; destino: { tela: string; parametro: string; }; ler(contexto: Contexto, ids: ...)
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
