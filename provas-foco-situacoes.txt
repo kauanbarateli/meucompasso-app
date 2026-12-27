@@ -1,0 +1,4 @@
+provas/foco-situacoes (0f1ec5a86426e18e9a1c85b333b90118eabd557a): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 5 passaram, 0 falharam, 0 pulados
