@@ -1,10 +1,10 @@
-provas/foco-tipos-aparencia (be0788796c65df89ee9b9f58e78416fb1d52d115): VERMELHO
+provas/foco-tipos-aparencia (d40eb169dd826b9984f83262b75d2cb856b4e318): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 26 s
+tipos: failure, 20 s
   $ tsc -b
   $ biome check --error-on-warnings .
-  Checked 1101 files in 1198ms. No fixes applied.
+  Checked 1101 files in 773ms. No fixes applied.
   $ node config/fronteiras/verificar.ts
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
