@@ -1,0 +1,4 @@
+provas/foco-seudia-295 (a7207bcd3219f0c9086701b7e74c8ee0e1030b4c): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 262 s, 90 passaram, 0 falharam, 0 pulados
