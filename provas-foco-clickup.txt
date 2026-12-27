@@ -1,4 +1,4 @@
-provas/foco-clickup (fa0da1d20ba96ca3fb4eb09796fa1fcc1f6b44eb): VERDE
+provas/foco-clickup (ff27624726e444348948f970e39d12a7e23ddabb): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 43 s, 171 passaram, 0 falharam, 0 pulados
+foco: success, 42 s, 221 passaram, 0 falharam, 1 pulados
