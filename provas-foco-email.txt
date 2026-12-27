@@ -1,7 +1,4 @@
-provas/foco-email (c78ee078f069eb6a7e4e42b22d5ea12479bb97a8): VERMELHO
+provas/foco-email (a3bd432546fce4ea125234404401e62a132f7bdd): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 38 s, 3 passaram, 1 falharam, 0 pulados
-  1x só a sessão titular confirma o link, mesmo em dois cliques ⇒ AssertionError: expected 400 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/confirmacao-email.banco.test.ts:46:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meuc
-  diferença: - 200
-  diferença: + 400
+foco: success, 37 s, 155 passaram, 0 falharam, 1 pulados
