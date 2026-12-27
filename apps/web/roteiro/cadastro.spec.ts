@@ -61,12 +61,42 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
   await titulo(page).fill(TITULO);
   await expect(previa(page)).toContainText(TITULO);
   await expect(previa(page)).toContainText("Prévia da tarefa");
-  await salvar(page);
+  const [pedido] = await Promise.all([page.waitForRequest(COMANDOS), salvar(page)]);
 
   await expect(page).toHaveURL(ENDERECOS.painel);
-  await expect(linhas(page)).toHaveCount(1);
-  await expect(linhas(page)).toContainText(TITULO);
-  await expect(linhas(page)).toContainText("Hoje");
+  const inicio = Date.now();
+  const linha = linhas(page);
+  try {
+    await expect(linha).toHaveCount(1);
+    await expect(linha).toContainText(TITULO);
+  } catch (erro) {
+    const { entity_id } = pedido.postDataJSON();
+    const [apareceuEmMs, leitura] = await Promise.all([
+      linha
+        .filter({ hasText: TITULO })
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(
+          () => Date.now() - inicio,
+          () => null,
+        ),
+      page.request
+        .get("/api/v1/consultas/tarefasDeHoje", {
+          headers: { "x-app-account": pedido.headers()["x-app-account"] ?? "" },
+          timeout: 3_000,
+        })
+        .then(async (resposta) => ({
+          status: resposta.status(),
+          contemTarefa: resposta.ok()
+            ? (await resposta.json()).data.tarefas.some(({ id }: { id: string }) => id === entity_id)
+            : null,
+        }))
+        .catch(() => null),
+    ]);
+    throw new Error(`Primeira tarefa após o prazo: ${JSON.stringify({ apareceuEmMs, leitura })}`, {
+      cause: erro,
+    });
+  }
+  await expect(linha).toContainText("Hoje");
   await page.screenshot({ path: `${capturasDoMotor(CAPTURAS)}/gravacao-fim.png` });
   await page.close();
   await page.video()?.saveAs(`${capturasDoMotor(CAPTURAS)}/cadastro-ate-a-primeira-tarefa.webm`);
