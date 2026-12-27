@@ -1,0 +1,195 @@
+import { randomBytes } from "node:crypto";
+import { aceitar } from "@app/conta/servidor";
+import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { textosAtuais } from "../legal/textos.ts";
+import { CONTA, comConfigurados, MODULOS } from "../servidor/montagem.ts";
+
+let ambiente: Ambiente;
+let a: Pessoa;
+beforeAll(async () => {
+  ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+});
+beforeEach(async () => {
+  a = await ambiente.pessoa();
+  // O serviço montado pelo aplicativo só atende quem aceitou os textos (LG-03).
+  await aceitar(ambiente.banco, a.titular, textosAtuais());
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+afterAll(() => ambiente?.fechar());
+
+/** A montagem de produção, como o Next a carrega, ligada com o papel indicado. */
+async function montagemCom(papel: string) {
+  const { host, port, database } = ambiente.configuracao(papel);
+  vi.stubEnv("BANCO_SERVICO_URL", `postgresql://${papel}@${host}:${port}/${database}`);
+  vi.stubEnv("APP_ORIGEM", ORIGEM);
+  // Nas suítes, a sessão e o recibo usam o mesmo segredo sintético.
+  vi.stubEnv("SESSAO_SEGREDO", ambiente.fontes.chave);
+  vi.stubEnv("RECIBO_CHAVE", ambiente.fontes.chave);
+  const registros: {
+    evento: string;
+    nome: string | null;
+    codigo: string;
+    falha?: { tipo: string };
+  }[] = [];
+  vi.spyOn(console, "log").mockImplementation((linha) => registros.push(JSON.parse(linha)));
+  vi.resetModules();
+  const criarExecutor = vi.spyOn(await import("@app/servidor/trabalhos"), "criarExecutor");
+  const { montagem } = await import("../servidor/montagem.ts");
+  const chamar = (caminho: string, init: RequestInit = {}) =>
+    montagem().api.tratar(
+      new Request(`${ORIGEM}${caminho}`, {
+        ...init,
+        headers: { ...a.cabecalhos, ...init.headers },
+      }),
+    );
+  return { chamar, registros, criarExecutor };
+}
+
+const LISTA = "/api/v1/consultas/listaDeTarefas";
+
+describe("montagem do serviço", () => {
+  it("atende com o papel do serviço", async () => {
+    const { chamar } = await montagemCom("app_service");
+
+    expect((await chamar(LISTA)).status).toBe(200);
+  });
+
+  it("atende a consulta de conexões pela montagem do site", async () => {
+    const { chamar } = await montagemCom("app_service");
+
+    const resposta = await chamar("/api/v1/consultas/contasConectadas");
+
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({
+      data: { conexoes: [], conectando: [] },
+    });
+  });
+
+  it("registra o Google só quando há configuração, sem consultar o provedor ao listar conexões", async () => {
+    vi.stubEnv("CONEXOES_CHAVES", `1:${randomBytes(32).toString("base64")}`);
+    vi.stubEnv("GOOGLE_CLIENT_ID", "cliente-sintetico");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "segredo-sintetico");
+    const transportar = vi.fn(() => Promise.reject(new Error("A montagem não fala com o Google.")));
+    vi.stubGlobal("fetch", transportar);
+    try {
+      const { chamar } = await montagemCom("app_service");
+      const resposta = await chamar("/api/v1/consultas/contasConectadas");
+      expect(resposta.status).toBe(200);
+      await expect(resposta.json()).resolves.toMatchObject({
+        data: { servicos: [{ servico: "google", nome: "Google", descricao: "Agenda" }] },
+      });
+      expect(transportar).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("registra as operações de todos os módulos na API do site e no executor", async () => {
+    const { chamar, registros, criarExecutor } = await montagemCom("app_service");
+
+    const leitura = await chamar("/api/v1/consultas/leituraAtual");
+    expect.soft(leitura.status).toBe(200);
+
+    for (const modulo of MODULOS) {
+      for (const nome of Object.keys(modulo.consultas)) {
+        await chamar(`/api/v1/consultas/${nome}`);
+        // Uma consulta registrada pode responder 404 se os dados pedidos não existirem.
+        expect
+          .soft(
+            registros.some((registro) => registro.evento === "consulta" && registro.nome === nome),
+            nome,
+          )
+          .toBe(true);
+      }
+      for (const nome of Object.keys(modulo.comandos)) {
+        await chamar("/api/v1/comandos", {
+          method: "POST",
+          headers: { origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({
+            contract: "sync/v1",
+            command: nome,
+            operation_id: ambiente.novoId(),
+            entity_id: ambiente.novoId(),
+            observed_version: null,
+            after: null,
+            changes: {},
+            created_at: "2026-12-26T12:00:00Z",
+          }),
+        });
+        expect
+          .soft(
+            registros.some((registro) => registro.evento === "comando" && registro.nome === nome),
+            nome,
+          )
+          .toBe(true);
+      }
+    }
+
+    const configurados = criarExecutor.mock.calls[0]?.[0].modulos ?? [];
+    const operacoes = (modulos: typeof configurados) =>
+      modulos.map(({ id, consultas, comandos }) => ({
+        id,
+        consultas: Object.keys(consultas),
+        comandos: Object.keys(comandos),
+      }));
+    expect(operacoes(configurados)).toEqual(operacoes(MODULOS));
+  });
+
+  it("troca os módulos pelos ids e recusa um substituto fora do registro", () => {
+    const [conta, tarefas, biblioteca, arquivos] = MODULOS;
+    const contaConfigurada = { ...conta };
+    const arquivosConfigurados = { ...arquivos };
+    const resultado = comConfigurados(MODULOS, [arquivosConfigurados, contaConfigurada]);
+
+    expect(resultado[0]).toBe(contaConfigurada);
+    expect(resultado[1]).toBe(tarefas);
+    expect(resultado[2]).toBe(biblioteca);
+    expect(resultado[3]).toBe(arquivosConfigurados);
+    expect(() => comConfigurados(MODULOS, [{ ...conta, id: "desconhecido" }])).toThrow(
+      "Módulo configurado fora de MODULOS: desconhecido.",
+    );
+  });
+
+  it.each(["app_migrator", "postgres"])(
+    "com o papel %s, recusa antes de a identidade consultar o banco",
+    async (papel) => {
+      // Sessão apagada: se a identidade chegasse a procurar, responderia 401.
+      await ambiente.comoAdmin('DELETE FROM identity.session WHERE "userId" = $1', [a.titular]);
+      const { chamar, registros } = await montagemCom(papel);
+
+      const resposta = await chamar(LISTA);
+
+      expect(resposta.status).toBe(503);
+      // O registro diz a causa a quem opera, sem conteúdo nenhum.
+      expect(registros).toMatchObject([
+        { codigo: "indisponivel", falha: { tipo: "PapelRecusado" } },
+      ]);
+    },
+  );
+
+  it("entrega à primeira pintura a conta da sessão", async () => {
+    await montagemCom("app_service");
+    const { consultarNaPagina } = await import("../servidor/pagina.ts");
+
+    await expect(consultarNaPagina("tarefasDeHoje", a.cookie)).resolves.toMatchObject({
+      situacao: "pronta",
+      conta: a.titular,
+    });
+    await expect(consultarNaPagina("tarefasDeHoje", null)).resolves.toEqual({
+      situacao: "sem_sessao",
+    });
+  });
+
+  it("não trata a falha do serviço como sessão perdida na primeira pintura", async () => {
+    await montagemCom("app_migrator");
+    const { consultarNaPagina } = await import("../servidor/pagina.ts");
+
+    await expect(consultarNaPagina("tarefasDeHoje", a.cookie)).resolves.toEqual({
+      situacao: "indisponivel",
+    });
+  });
+});
