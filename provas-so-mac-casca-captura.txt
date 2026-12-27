@@ -1,0 +1,4 @@
+provas/so-mac-casca-captura (8b3f193a5f136efcfeb82e731e84ba3c02092492): VERDE
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 121 s, 63 passaram, 0 falharam, 0 pulados
