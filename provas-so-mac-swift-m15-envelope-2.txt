@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-envelope-2 (67a8a7455f5ec7579a4aa2c87122ec9a8d37fc2d): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 81 s, 313 passaram, 0 falharam, 3 pulados
