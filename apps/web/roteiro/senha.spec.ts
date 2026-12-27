@@ -19,6 +19,9 @@ test("troca no perfil, sai e voltar não mostra dado da conta", async ({ page })
   const nova = page.getByLabel("Nova senha", { exact: true });
   await atual.fill(pessoa.senha);
   await nova.fill("trilha sintética com uma senha nova");
+  await expect(
+    perfil.getByText("Seus outros aparelhos vão pedir para entrar de novo."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Trocar a senha" }).click();
   await expect(perfil.getByRole("status")).toHaveText(
     "Senha trocada. Os outros aparelhos vão pedir a entrada de novo.",
@@ -122,7 +125,14 @@ for (const tema of ["light", "dark"] as const) {
       [createHash("sha256").update(token).digest("base64url"), pessoa.titular],
     );
     const link = `/nova-senha#${token}`;
-    await page.goto(link);
+    const vencido = randomBytes(32).toString("base64url");
+    await page.goto(`/nova-senha#${vencido}`);
+    await expect(page.getByRole("heading", { name: "Link inválido" })).toBeVisible();
+    await expect(page).toHaveURL(/\/nova-senha$/);
+    // Colar outro fragmento na mesma aba não recarrega a tela.
+    await page.evaluate((codigo) => {
+      location.hash = codigo;
+    }, token);
     const nova = page.getByLabel("Nova senha", { exact: true });
     await expect(nova).toBeVisible();
     await expect(page).toHaveURL(/\/nova-senha$/);

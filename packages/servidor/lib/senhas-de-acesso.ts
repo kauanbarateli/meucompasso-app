@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from "pg";
 
 type ValidarSenha = (email: string) => string | null;
 type Resultado =
-  | { situacao: "trocada"; email: string | null }
+  | { situacao: "trocada"; email: string | null; cookie?: string }
   | { situacao: "link_invalido" | "senha_atual_incorreta" | "sem_sessao" }
   | { situacao: "senha_recusada"; motivo: string };
 
@@ -28,7 +28,7 @@ async function emTransacao<T>(pool: Pool, executar: (conexao: PoolClient) => Pro
   }
 }
 
-export function senhasDeAcesso(pool: Pool) {
+export function senhasDeAcesso(pool: Pool, validadeDaSessao: number) {
   type Credencial = {
     id: string;
     titular: string;
@@ -45,7 +45,6 @@ export function senhasDeAcesso(pool: Pool) {
     acesso: Credencial,
     derivado: string,
     agora: Instante,
-    preservar?: string,
   ) {
     await conexao.query(
       'UPDATE identity.account SET password = $2, "updatedAt" = $3 WHERE id = $1',
@@ -54,11 +53,13 @@ export function senhasDeAcesso(pool: Pool) {
     await conexao.query("DELETE FROM identity.password_recovery WHERE owner_id = $1", [
       acesso.titular,
     ]);
-    // O gatilho do ADR 0029 encerra os aparelhos e códigos no mesmo UPDATE da senha.
+    // A senha encerra aparelhos pelo gatilho do ADR 0029. Revogar a concessão também
+    // descarta os tokens e o aceite dos demais clientes (ADR 0019).
     await conexao.query(
-      'DELETE FROM identity."session" WHERE "userId" = $1 AND ($2::uuid IS NULL OR id <> $2)',
-      [acesso.titular, preservar ?? null],
+      "UPDATE identity.authorized_client SET revoked_at = $2 WHERE owner_id = $1 AND revoked_at IS NULL",
+      [acesso.titular, agora],
     );
+    await conexao.query('DELETE FROM identity."session" WHERE "userId" = $1', [acesso.titular]);
     return { situacao: "trocada", email: acesso.confirmado ? acesso.email : null } as const;
   }
 
@@ -140,6 +141,7 @@ export function senhasDeAcesso(pool: Pool) {
         agora: Instante;
       },
       validar: ValidarSenha,
+      emitirCookie: (token: string) => Promise<string>,
     ): Promise<Resultado> {
       const {
         rows: [acesso],
@@ -165,6 +167,8 @@ export function senhasDeAcesso(pool: Pool) {
       if (motivo) return { situacao: "senha_recusada", motivo };
       const derivado = await hashPassword(dados.senha.normalize("NFKC"));
 
+      const token = randomBytes(32).toString("base64url");
+      const cookie = await emitirCookie(token);
       return emTransacao(pool, async (conexao) => {
         // Reconfere a senha depois de tomar a trava, pois outro pedido pode tê-la trocado
         // enquanto este calculava o derivado.
@@ -179,7 +183,13 @@ export function senhasDeAcesso(pool: Pool) {
           [dados.sessao, acesso.titular, dados.agora],
         );
         if (!sessao.rowCount) return { situacao: "sem_sessao" };
-        return atualizar(conexao, acesso, derivado, dados.agora, dados.sessao);
+        const resultado = await atualizar(conexao, acesso, derivado, dados.agora);
+        await conexao.query(
+          'INSERT INTO identity."session" ("userId", token, "createdAt", "updatedAt", "expiresAt")' +
+            " VALUES ($1, $2, $3, $3, $3::timestamptz + make_interval(secs => $4))",
+          [acesso.titular, token, dados.agora, validadeDaSessao],
+        );
+        return { ...resultado, cookie };
       });
     },
   };

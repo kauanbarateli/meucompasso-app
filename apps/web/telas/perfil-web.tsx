@@ -69,6 +69,7 @@ export function MeuPerfilWeb() {
               Senha trocada. Os outros aparelhos vão pedir a entrada de novo.
             </span>
           )}
+          <p className="entrada-dica">Seus outros aparelhos vão pedir para entrar de novo.</p>
           <Botao type="submit" variante="horizonte" carregando={enviando}>
             Trocar a senha
           </Botao>

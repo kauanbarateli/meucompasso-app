@@ -709,6 +709,11 @@ button.item-lista-conteudo {
   box-shadow: var(--mc-shadow-janela);
 }
 
+.dialogo [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: os estilos de composição não podem exibir conteúdo oculto. */
+  display: none !important;
+}
+
 .dialogo form {
   display: flex;
   flex-direction: column;

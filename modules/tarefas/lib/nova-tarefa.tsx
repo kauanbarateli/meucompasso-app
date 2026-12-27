@@ -189,6 +189,7 @@ export function NovaTarefa({
               aria-describedby={aviso ? `${nome}-aviso` : undefined}
               autoComplete="off"
               value={titulo}
+              readOnly={enviando}
               onChange={(evento) => {
                 setTitulo(evento.currentTarget.value);
                 setErroDoTitulo(null);
@@ -205,7 +206,11 @@ export function NovaTarefa({
                 rotulo="Prazo"
                 variante="linha"
                 value={escolha}
-                onChange={(evento) => setEscolha(evento.currentTarget.value as EscolhaDePrazo)}
+                disabled={enviando}
+                onChange={(evento) => {
+                  if (!emAndamento.current)
+                    setEscolha(evento.currentTarget.value as EscolhaDePrazo);
+                }}
               >
                 <option value="hoje">{ROTULOS.hoje}</option>
                 <option value="amanha">

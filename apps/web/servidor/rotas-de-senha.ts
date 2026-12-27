@@ -8,6 +8,7 @@ import {
 import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
 import { temCookieDeSessao } from "@app/servidor/identidade";
+import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 
@@ -35,9 +36,8 @@ function rota(
       if (pedido.headers.get("origin") !== servico.origem)
         return recusar(403, "sem_permissao", "Este pedido precisa ser feito no aplicativo.");
       if (privada) await conferirConta(pedido, servico);
-      if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? ""))
-        return invalido();
-      const corpo: unknown = await pedido.json().catch(() => null);
+      if (!temCorpoJson(pedido)) return invalido();
+      const corpo = await lerCorpo(pedido);
       const resposta = await tratar(pedido, corpo, servico);
       if (resposta.ok) {
         console.log(
@@ -130,8 +130,11 @@ function avisoDaTroca(enviarEmail?: EnviarEmail) {
 
 function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {
   switch (resultado.situacao) {
-    case "trocada":
-      return responder(200, { data: { ok: true } });
+    case "trocada": {
+      const cabecalhos = new Headers();
+      if (resultado.cookie) cabecalhos.set("set-cookie", resultado.cookie);
+      return responder(200, { data: { ok: true } }, cabecalhos);
+    }
     case "link_invalido":
       return expirou();
     case "sem_sessao":

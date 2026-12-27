@@ -1,6 +1,7 @@
 /**
  * Abrir uma página também é uso. O proxy registra o uso para renovar o prazo no banco.
- * O cookie só é emitido na entrada, para uma resposta atrasada não mudar a conta da aba.
+ * Só a entrada e a troca de senha em Meu perfil emitem o cookie. Uma leitura atrasada
+ * não pode mudar a conta da aba.
  */
 import { instante } from "@app/base/tempo";
 import { temCookieDeSessao } from "@app/servidor/identidade";

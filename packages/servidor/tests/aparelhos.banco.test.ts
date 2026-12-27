@@ -312,10 +312,24 @@ it.each(["troca", "recuperacao", "oauth"])(
       sql`INSERT INTO accounts (owner_id, timezone, created_at)
         VALUES (${pessoa.titular}, 'America/Sao_Paulo', now())`.execute(transacao),
     );
-    const mesa = await app.entrar(pessoa);
+    const instalacaoDaMesa = instalacaoNova();
+    const mesa = await app.entrar(pessoa, instalacaoDaMesa);
     const mochila = await app.entrar(pessoa);
     const instalacao = instalacaoNova();
     const codigoGuardado = await app.codigoDe(pessoa);
+    const pessoaB = await ambiente.pessoa();
+    const outroMac = await app.entrar(pessoaB);
+    const agente = `agente-no-encerramento-${via}`;
+    await ambiente.banco.conexoes.query(
+      `INSERT INTO identity."oauthClient" ("clientId", "redirectUris")
+        VALUES ($1, '["https://agente.exemplo.invalid/retorno"]'::jsonb)`,
+      [agente],
+    );
+    await ambiente.banco.conexoes.query(
+      `INSERT INTO identity.authorized_client (owner_id, client_id, channel)
+        VALUES ($1, $3, 'agente'), ($2, $3, 'agente')`,
+      [pessoa.titular, pessoaB.titular, agente],
+    );
 
     const agora = instante(new Date().toISOString());
     if (via === "troca") {
@@ -354,6 +368,22 @@ it.each(["troca", "recuperacao", "oauth"])(
     }
     expect((await app.trocar(codigoGuardado, app.dados(instalacao))).status).toBe(400);
     expect(await aparelhos(pessoa.titular)).toHaveLength(2);
+    expect(await app.consultar(outroMac.acesso)).toBe(200);
+    if (via === "oauth") return;
+    const concessoes = await ambiente.comoAdmin<{ encerrada: boolean }>(
+      "SELECT revoked_at IS NOT NULL AS encerrada FROM identity.authorized_client WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(concessoes.map(({ encerrada }) => encerrada)).toEqual([true, true]);
+    const [deB] = await ambiente.comoAdmin<{ encerrada: boolean }>(
+      "SELECT revoked_at IS NOT NULL AS encerrada FROM identity.authorized_client WHERE owner_id = $1 AND client_id = $2",
+      [pessoaB.titular, agente],
+    );
+    expect(deB?.encerrada).toBe(false);
+    const cookieNovo = await ambiente.identidade.entrar({ email, senha: "outra frase longa" });
+    const nova = await app.entrar({ ...pessoa, cookie: cookieNovo }, instalacaoDaMesa);
+    expect(await app.consultar(nova.acesso)).toBe(200);
+    expect(await app.consultar(mesa.acesso)).toBe(401);
   },
 );
 

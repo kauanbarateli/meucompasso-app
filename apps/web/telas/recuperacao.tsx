@@ -70,6 +70,7 @@ export function NovaSenha({ nome }: { nome: string }) {
   const formulario = useRef<HTMLFormElement>(null);
   const [estado, mostrar] = useState<EstadoDoLink>("conferindo");
   const consulta = useRef<AbortController>(null);
+  const troca = useRef<AbortController>(null);
   const [enviando, enviar] = useState(false);
   const [falha, falhar] = useState<string>();
 
@@ -96,26 +97,40 @@ export function NovaSenha({ nome }: { nome: string }) {
   }, []);
 
   useEffect(() => {
-    // O fragmento nunca chega ao servidor e só passa à memória. Limpe a entrada atual
-    // antes de abrir outro endereço a partir da página.
-    if (window.location.hash) {
-      token.current = window.location.hash.slice(1);
+    const limparFormulario = () => {
+      troca.current?.abort();
+      formulario.current?.reset();
+      enviar(false);
+      falhar(undefined);
+    };
+    const lerLink = () => {
+      const hash = window.location.hash.slice(1);
+      if (!hash) return;
+      // O fragmento só passa à memória, mesmo quando se cola outro link nesta aba.
       window.history.replaceState(null, "", window.location.pathname);
-    }
-    void conferir();
+      token.current = hash;
+      limparFormulario();
+      void conferir();
+    };
+    if (window.location.hash) lerLink();
+    else void conferir();
+
     const esquecer = () => {
       token.current = null;
-      formulario.current?.reset();
+      limparFormulario();
       mostrar("vencido");
       consulta.current?.abort();
     };
     const aoVoltar = (evento: PageTransitionEvent) => {
       if (evento.persisted) esquecer();
     };
+    window.addEventListener("hashchange", lerLink);
     window.addEventListener("pagehide", esquecer);
     window.addEventListener("pageshow", aoVoltar);
     return () => {
       consulta.current?.abort();
+      troca.current?.abort();
+      window.removeEventListener("hashchange", lerLink);
       window.removeEventListener("pagehide", esquecer);
       window.removeEventListener("pageshow", aoVoltar);
     };
@@ -129,7 +144,16 @@ export function NovaSenha({ nome }: { nome: string }) {
     const senha = String(new FormData(campos).get("senha"));
     enviar(true);
     falhar(undefined);
-    const resposta = await pedirSobreSenha("/api/nova-senha", { token: codigo, senha });
+    const abortar = new AbortController();
+    troca.current = abortar;
+    const resposta = await pedirSobreSenha(
+      "/api/nova-senha",
+      { token: codigo, senha },
+      undefined,
+      abortar.signal,
+    );
+    if (abortar.signal.aborted) return;
+    troca.current = null;
     enviar(false);
     if (resposta.ok || resposta.codigo === "link_invalido") {
       campos.reset();

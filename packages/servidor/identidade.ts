@@ -9,9 +9,10 @@ import { type Id, identificador } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
 import { oauthProvider, verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
-import { getSessionCookie } from "better-auth/cookies";
+import { getCookies, getSessionCookie } from "better-auth/cookies";
 import { hashPassword } from "better-auth/crypto";
 import { jwt } from "better-auth/plugins";
+import { serializeSignedCookie } from "better-call";
 import { Kysely, PostgresDialect } from "kysely";
 import type { Pool } from "pg";
 import {
@@ -27,6 +28,7 @@ import {
 } from "./lib/aparelhos.ts";
 import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
+import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
 import type { Canal } from "./modulo.ts";
 
@@ -114,6 +116,7 @@ export interface FontesDaIdentidade {
 }
 
 const DIA = 60 * 60 * 24;
+const VALIDADE_DA_SESSAO = 30 * DIA;
 // O navegador guarda o identificador emitido na entrada. A validade deslizante de 30 dias é
 // controlada no banco, para nenhuma leitura atrasada poder recolocar o cookie de outra conta.
 const IDADE_DO_COOKIE = 400 * DIA;
@@ -155,21 +158,20 @@ async function comDerivadoPronto<T>(senha: string, criar: () => Promise<T>): Pro
 }
 
 export function opcoesDeLogin({ conexoes, segredo, origem }: FontesDaIdentidade) {
-  // biome-ignore lint/suspicious/noExplicitAny: as tabelas são da biblioteca.
-  const banco = new Kysely<any>({ dialect: new PostgresDialect({ pool: conexoes }) });
+  const banco = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: conexoes }) });
   return {
     // Sem a transação, uma queda no meio do cadastro deixa o acesso pela metade, e o e-mail sem saída.
-    database: { db: banco.withSchema("identity"), type: "postgres" as const, transaction: true },
+    database: bancoComProvaDaSenha(banco),
     secret: segredo,
     baseURL: origem,
     basePath: "/oauth",
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
-      password: { hash: derivar },
+      password: { hash: derivar, verify: verificarSenha },
     },
     // Trinta dias sem uso, como o Mac sem contato.
-    session: { expiresIn: 30 * DIA, updateAge: DIA },
+    session: { expiresIn: VALIDADE_DA_SESSAO, updateAge: DIA },
     advanced: { database: { generateId: "uuid" as const } },
     // Nada sai da máquina, e o registro da biblioteca levaria e-mail.
     telemetry: { enabled: false },
@@ -208,7 +210,14 @@ async function sessaoAberta(resposta: Response): Promise<SessaoAberta> {
 }
 
 export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
-  const login = betterAuth(opcoesDeLogin(fontes));
+  const opcoes = opcoesDeLogin(fontes);
+  const login = betterAuth(opcoes);
+  const cookieDaEntrada = getCookies(opcoes).sessionToken;
+  const emitirCookie = (token: string) =>
+    serializeSignedCookie(cookieDaEntrada.name, token, fontes.segredo, {
+      ...cookieDaEntrada.attributes,
+      maxAge: IDADE_DO_COOKIE,
+    });
   // Erro inesperado para aqui: o que sobe até o servidor é impresso com o detalhe do banco.
   const protegida =
     <P extends unknown[]>(porta: (...argumentos: P) => Promise<Response>) =>
@@ -444,7 +453,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     }
   }
 
-  const senhas = senhasDeAcesso(fontes.conexoes);
+  const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
     senhas: {
       ...senhas,
@@ -460,6 +469,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         return senhas.trocarSenha(
           { ...dados, titular: acesso.user.id, sessao: acesso.session.id },
           validar,
+          emitirCookie,
         );
       },
     },
@@ -483,7 +493,10 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       if (url.pathname === "/oauth/oauth2/revoke") return new Response(null, { status: 404 });
       if (pedido.method === "POST" && url.pathname === "/oauth/oauth2/token")
         return tratarToken(pedido, agora);
-      const resposta = await login.handler(pedido);
+      const resposta =
+        url.pathname === "/oauth/sign-in/email"
+          ? await comProvaDaSenha(() => login.handler(pedido))
+          : await login.handler(pedido);
       return pedido.method === "GET" ? semCookieDeSessao(resposta) : resposta;
     },
     async tratarEntrada(pedido) {
@@ -519,16 +532,22 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       const senha = formulario.get("senha");
       if (typeof email !== "string" || typeof senha !== "string")
         return new Response("Não foi possível entrar", { status: 400 });
-      const resposta = await login.handler(
-        new Request(new URL("/oauth/sign-in/email", fontes.origem), {
-          method: "POST",
-          headers: {
-            origin: fontes.origem,
-            "content-type": "application/json",
-            accept: "application/json",
-          },
-          body: JSON.stringify({ email, password: naFormaGuardada(senha), oauth_query: consulta }),
-        }),
+      const resposta = await comProvaDaSenha(() =>
+        login.handler(
+          new Request(new URL("/oauth/sign-in/email", fontes.origem), {
+            method: "POST",
+            headers: {
+              origin: fontes.origem,
+              "content-type": "application/json",
+              accept: "application/json",
+            },
+            body: JSON.stringify({
+              email,
+              password: naFormaGuardada(senha),
+              oauth_query: consulta,
+            }),
+          }),
+        ),
       );
       if (!resposta.ok)
         return new Response("Não foi possível entrar", { status: 401, headers: cabecalhos });
@@ -772,10 +791,12 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       throw new Error("Não foi possível criar o acesso.");
     },
     async abrirSessao({ email, senha }) {
-      const resposta = await login.api.signInEmail({
-        body: { email, password: naFormaGuardada(senha) },
-        asResponse: true,
-      });
+      const resposta = await comProvaDaSenha(() =>
+        login.api.signInEmail({
+          body: { email, password: naFormaGuardada(senha) },
+          asResponse: true,
+        }),
+      );
       if (resposta.status === 401) return null;
       if (!resposta.ok) throw new Error("Não foi possível entrar.");
       return sessaoAberta(resposta);
@@ -792,14 +813,10 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       );
       return identificador(user.id);
     },
-    async entrar({ email, senha }) {
-      const resposta = await login.api.signInEmail({
-        body: { email, password: naFormaGuardada(senha) },
-        asResponse: true,
-      });
-      const cookies = resposta.headers.getSetCookie().map((cookie) => cookie.split(";")[0]);
-      if (!resposta.ok || !cookies.length) throw new Error("Não foi possível entrar.");
-      return cookies.join("; ");
+    async entrar(dados) {
+      const sessao = await portas.abrirSessao(dados);
+      if (!sessao?.cookies.length) throw new Error("Não foi possível entrar.");
+      return sessao.cookies.map((cookie) => cookie.split(";")[0]).join("; ");
     },
   };
 

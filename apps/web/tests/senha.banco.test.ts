@@ -1,10 +1,12 @@
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { POST as conferir } from "../app/api/conferir-recuperacao/route.ts";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
 import { POST as redefinir } from "../app/api/nova-senha/route.ts";
 import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
 import { POST as trocar } from "../app/api/trocar-senha/route.ts";
+import { GET as oauthGet, POST as oauthPost } from "../app/oauth/[...caminho]/route.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -76,6 +78,11 @@ const caixa = async (email: string) => {
 };
 const definir = (token: string, senha = NOVA) => enviar(redefinir, "nova-senha", { token, senha });
 const logar = (email: string, senha: string) => enviar(entrar, "entrar", { email, senha });
+const lerCookies = (resposta: Response) =>
+  resposta.headers
+    .getSetCookie()
+    .map((item) => item.split(";")[0])
+    .join("; ");
 
 async function obterLink(email: string) {
   expect((await pedir(email)).status).toBe(200);
@@ -161,7 +168,7 @@ const consultarConta = (cabecalhos: Record<string, string>) =>
   );
 
 it.each(["troca", "recuperação"])(
-  "encerra as outras sessões e avisa por e-mail na %s",
+  "encerra todas as sessões antigas e avisa por e-mail na %s",
   async (via) => {
     const { email, cabecalhos } = await conta();
     const outra = await logar(email, SENHA);
@@ -179,7 +186,15 @@ it.each(["troca", "recuperação"])(
 
     expect(resposta.status).toBe(200);
     expect((await consultarConta(outraSessao)).status).toBe(401);
-    expect((await consultarConta(cabecalhos)).status).toBe(via === "troca" ? 200 : 401);
+    expect((await consultarConta(cabecalhos)).status).toBe(401);
+    if (via === "troca") {
+      const novo = lerCookies(resposta);
+      expect(resposta.headers.getSetCookie()).toHaveLength(1);
+      expect(novo !== cabecalhos.cookie).toBe(true);
+      expect((await consultarConta({ ...cabecalhos, cookie: novo })).status).toBe(200);
+    } else {
+      expect(resposta.headers.getSetCookie()).toHaveLength(0);
+    }
     expect((await consultarConta(pessoaB.cabecalhos)).status).toBe(200);
     expect(await caixa(email)).toEqual([
       {
@@ -318,4 +333,108 @@ it("solicitação aguarda a gravação do link, e o e-mail falho tem diagnóstic
     enviarEmail.mockRestore();
     diagnostico.mockRestore();
   }
+});
+
+async function prepararEntradaOAuth() {
+  const parametros = new URLSearchParams({
+    response_type: "code",
+    client_id: "app-mac",
+    redirect_uri: "http://127.0.0.1/retorno",
+    scope: "openid",
+    state: "entrada-sintetica",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256",
+  });
+  const inicio = await oauthGet(new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`));
+  const endereco = new URL(inicio.headers.get("location") ?? "", ORIGEM);
+  expect(endereco.pathname).toBe("/oauth/entrada");
+  return (email: string, senha: string) =>
+    oauthPost(
+      new Request(endereco, {
+        method: "POST",
+        headers: { origin: ORIGEM },
+        body: new URLSearchParams({ email, senha }),
+      }),
+    );
+}
+
+it.each([
+  ["web", "troca"],
+  ["web", "recuperação"],
+  ["OAuth", "troca"],
+  ["OAuth", "recuperação"],
+] as const)(
+  "entradas concorrentes via %s com a senha anterior não sobrevivem à %s",
+  { timeout: 45_000 },
+  async (canal, via) => {
+    const rodadas = process.env.MEDIR_CORRIDA === "1" ? 10 : 2;
+    for (let rodada = 0; rodada < rodadas; rodada++) {
+      const { email, cabecalhos } = await conta();
+      const token = via === "recuperação" ? await obterLink(email) : null;
+      const fazerEntrada = canal === "web" ? logar : await prepararEntradaOAuth();
+      const sucesso = canal === "web" ? 200 : 303;
+      let terminou = false;
+      const mudar = (
+        token
+          ? definir(token)
+          : enviar(trocar, "trocar-senha", { senhaAtual: SENHA, senha: NOVA }, cabecalhos)
+      ).finally(() => {
+        terminou = true;
+      });
+      const cicloDeEntrada = async () => {
+        const respostas: Response[] = [];
+        do {
+          respostas.push(await fazerEntrada(email, SENHA));
+        } while (!terminou);
+        return respostas;
+      };
+      const [mudanca, primeira, segunda] = await Promise.all([
+        mudar,
+        cicloDeEntrada(),
+        cicloDeEntrada(),
+      ]);
+      expect(mudanca.status).toBe(200);
+      for (const entrada of [...primeira, ...segunda]) {
+        if (entrada.status === 401) continue;
+        expect(entrada.status).toBe(sucesso);
+        const cookie = lerCookies(entrada);
+        expect(Boolean(cookie)).toBe(true);
+        expect((await consultarConta({ ...cabecalhos, cookie })).status).toBe(401);
+      }
+      const entradaNova = await fazerEntrada(email, NOVA);
+      expect(entradaNova.status).toBe(sucesso);
+      const cookie = lerCookies(entradaNova);
+      expect((await consultarConta({ ...cabecalhos, cookie })).status).toBe(200);
+    }
+  },
+);
+
+it.each(["troca", "recuperação"] as const)(
+  "pedido novo mantém os links anteriores, mas a %s invalida todos os links daquela conta",
+  async (via) => {
+    const { email, cabecalhos } = await conta();
+    const primeira = await obterLink(email);
+    const segunda = await obterLink(email);
+    const pessoaB = await conta();
+    const linkDeB = await obterLink(pessoaB.email);
+    const consultar = (token: string) =>
+      enviar(conferir, "conferir-recuperacao", { token }).then((resposta) => resposta.status);
+
+    expect(await Promise.all([primeira, segunda, linkDeB].map(consultar))).toEqual([200, 200, 200]);
+    const mudanca =
+      via === "troca"
+        ? await enviar(trocar, "trocar-senha", { senhaAtual: SENHA, senha: NOVA }, cabecalhos)
+        : await definir(segunda);
+    expect(mudanca.status).toBe(200);
+    expect(await Promise.all([primeira, segunda, linkDeB].map(consultar))).toEqual([410, 410, 200]);
+  },
+);
+
+it("rejeita um corpo acima de 8 KB mesmo quando o campo extra seria ignorado", async () => {
+  const { email } = await conta();
+
+  const resposta = await enviar(recuperar, "recuperar-senha", { email, sobra: "x".repeat(8192) });
+
+  expect(resposta.status).toBe(400);
+  expect(await caixa(email)).toEqual([]);
 });

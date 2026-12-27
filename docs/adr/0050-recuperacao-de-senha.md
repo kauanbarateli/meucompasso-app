@@ -8,17 +8,19 @@ No Postgres local, o teste de API intercalou 100 pedidos com conta e 100 sem con
 
 ## Segredo e reuso
 
-O serviço sorteia o token e registra só o resumo, o titular e o vencimento de uma hora. Com a credencial travada, consome o link, grava o derivado da nova senha e cancela os demais links da conta na mesma transação. Se a transação falhar, o link ainda vale. O endereço do link vem da configuração do serviço e o token fica no fragmento, que a tela retira assim que o lê. A aplicação o envia no corpo do pedido à própria origem.
+O serviço sorteia o token e registra só o resumo, o titular e o vencimento de uma hora. Um novo pedido mantém os links anteriores para que terceiros não consigam derrubá-los. A troca em Meu perfil e a recuperação gravam o derivado e cancelam todos os links pendentes da conta na mesma transação, com a credencial travada. Se a transação falhar, os links mantêm o prazo original. O endereço do link vem da configuração do serviço e o token fica no fragmento, que a tela retira assim que o lê. A aplicação o envia no corpo do pedido à própria origem.
 
-As páginas de recuperação e as rotas de pedir, conferir e definir a nova senha são públicas para quem está sem acesso. Pedir tem a mesma resposta para qualquer endereço. Conferir e definir exigem o token, entregue só ao e-mail confirmado. A troca em Meu perfil confere a sessão e o aceite vigente antes de ler o corpo.
+As páginas de recuperação e as rotas de pedir, conferir e definir a nova senha são públicas para quem está sem acesso. Pedir tem a mesma resposta para qualquer endereço. Conferir e definir exigem o token, entregue só ao e-mail confirmado. A troca em Meu perfil confere a sessão e o aceite vigente antes de ler o corpo. As rotas de senha limitam a leitura de JSON a 8 KB, como o cadastro.
 
 A cópia de segurança leva o resumo, o titular e a validade conforme o catálogo. A liberação da restauração esvazia essa tabela junto com os outros acessos temporários. A pessoa precisa pedir outro link, mesmo que o prazo do anterior ainda esteja aberto.
 
 ## Sessões
 
-A troca autenticada conserva a sessão que a autorizou. A recuperação encerra todas. O gatilho de senha encerra os aparelhos e códigos em trânsito na mesma transação. Os tokens dos aparelhos continuam sujeitos ao [ADR 0029](0029-aparelho-com-vida-propria.md).
+A entrada por senha, incluindo a tela de autorização OAuth, confere o derivado verificado sob uma trava compartilhada e grava a sessão na mesma transação. O cálculo do derivado fica fora da trava. A troca toma a trava exclusiva e apaga todas as sessões anteriores, inclusive a que autorizou a troca. Em Meu perfil, a resposta entrega um novo identificador de sessão ao navegador. Na recuperação, a pessoa entra com a senha nova.
 
-Uma resposta de leitura atrasada podia repor o cookie da conta A após a entrada da conta B. Só a entrada emite o identificador de sessão. Leituras renovam o prazo exclusivamente no banco. O cookie HttpOnly fica disponível para até 400 dias. O serviço recusa a sessão depois de 30 dias sem uso e a limpeza retira a linha após a folga de um dia. O prazo do cookie limita também uma sessão de uso contínuo. Cookies emitidos antes da mudança mantêm o vencimento com que chegaram ao navegador.
+As duas formas de troca encerram as concessões OAuth da conta conforme o [ADR 0019](0019-autorizacao-unica-de-clientes.md). A mesma transação encerra os aparelhos e os códigos em trânsito conforme o [ADR 0029](0029-aparelho-com-vida-propria.md). A próxima ação que precisa de sessão pede nova entrada no Mac, que conserva a tela atual e a fila local conforme o fluxo existente.
+
+Uma resposta de leitura atrasada podia repor o cookie da conta A após a entrada da conta B. A entrada e a troca em Meu perfil emitem um identificador de sessão. Leituras renovam o prazo exclusivamente no banco. O cookie HttpOnly fica disponível para até 400 dias. O serviço recusa a sessão depois de 30 dias sem uso e a limpeza retira a linha após a folga de um dia. O prazo do cookie limita também uma sessão de uso contínuo. Cookies emitidos antes da mudança mantêm o vencimento com que chegaram ao navegador.
 
 ## Entrega e repetição
 
