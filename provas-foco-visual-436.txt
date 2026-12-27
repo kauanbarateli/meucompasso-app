@@ -1,0 +1,13 @@
+provas/foco-visual-436 (dbeb56ff69ba1b786a9daf0b3ada7d14a774ea9f): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 70 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/cor2-quadro.spec.ts(57,45): error TS2379: Argument of type '{ name: string | undefined; exact: true; }' is not assignable to parameter of type '{ checked?: boolean; description?: string | RegExp; disabled?: boolean; exact?: boolean; expanded?: boolean; includeHidden?: boolean; level?: number
+  Types of property 'name' are incompatible.
+  Type 'string | undefined' is not assignable to type 'string | RegExp'.
+  Type 'undefined' is not assignable to type 'string | RegExp'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
