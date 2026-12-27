@@ -1,0 +1,4 @@
+provas/foco-publicacao-2 (10e5bb1ca6069b7406daead72a8e061a096d2a23): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 288 s, 710 passaram, 0 falharam, 0 pulados
