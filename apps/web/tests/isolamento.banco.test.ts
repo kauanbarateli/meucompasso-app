@@ -377,6 +377,21 @@ describe("toda tabela com dado de pessoa", () => {
         banco,
       ),
     );
+    await contexto(a, async ({ banco }) => {
+      const documento = ambiente.novoId();
+      await sql`
+        INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+        VALUES (${a.titular}, ${documento}, 'Transcrição sintética', now(), 'timbro')
+      `.execute(banco);
+      await sql`
+        INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+        VALUES (${a.titular}, ${documento}, '{}'::jsonb, 2)
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+        VALUES (${a.titular}, 'cliente-sintetico', ${ambiente.novoId()}, ${publicacao}, now())
+      `.execute(banco);
+    });
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);

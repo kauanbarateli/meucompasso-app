@@ -496,6 +496,9 @@ importers:
 
   modules/reunioes:
     dependencies:
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../arquivos
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor

@@ -1,4 +1,5 @@
 import type { Id } from "@app/base/identificadores";
+import { limparNomeDeArquivo } from "@app/base/nome-de-arquivo";
 import type { Instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import type { Banco } from "@app/servidor/banco";
@@ -8,6 +9,7 @@ import {
   type Canal,
   type ComandoComImpedimento,
   type Contexto,
+  type DeclaracaoDeTabela,
   definirServidor,
   type Entidade,
   type Impedimento,
@@ -61,10 +63,12 @@ interface Entrada extends EntradaDaArvore {
 async function arvore({ banco, titular }: Contexto): Promise<Entrada[]> {
   return (
     await sql<Entrada>`
-    SELECT id, name, parent_id, object_id, version, modified_at, channel, trash_id,
-      CASE WHEN object_id IS NULL THEN 'folder' ELSE 'file' END AS kind
-    FROM drive_entries WHERE owner_id = ${titular}
-    ORDER BY id
+    SELECT e.id, e.name, e.parent_id, e.object_id, e.version, e.modified_at, e.channel, e.trash_id,
+      CASE WHEN e.object_id IS NULL AND t.id IS NULL THEN 'folder' ELSE 'file' END AS kind
+    FROM drive_entries e
+    LEFT JOIN drive_transcripts t ON t.owner_id = e.owner_id AND t.id = e.id
+    WHERE e.owner_id = ${titular}
+    ORDER BY e.id
   `.execute(banco)
   ).rows;
 }
@@ -244,9 +248,80 @@ async function apagarObjetos({ banco, titular }: Contexto, ids: string[]) {
   );
 }
 
-async function travarDrive({ banco, titular }: Contexto) {
+export async function travarDrive({ banco, titular }: Contexto) {
   await sql`INSERT INTO change_counters (owner_id) VALUES (${titular})
     ON CONFLICT (owner_id) DO UPDATE SET last_change = change_counters.last_change`.execute(banco);
+}
+
+/** A publicação já está na transação do titular e usa a mesma trava das mudanças do Drive. */
+export async function registrarTranscricaoNoDrive(
+  contexto: Contexto,
+  documento: { id: Id; pasta: Id; titulo: string; json: string; bytes: number },
+) {
+  const { banco, titular, agora } = contexto;
+  const entradas: EntradaDaArvore[] = await arvore(contexto);
+  const raiz = entradas.filter((item) => item.parent_id === null && !item.trash_id);
+  const nomeDaPasta = nomeDisponivel(
+    raiz.filter((item) => item.kind === "file"),
+    "Reuniões",
+  );
+  const reunioes = raiz.find((item) => chaveDoNome(item.name) === chaveDoNome(nomeDaPasta));
+  const pasta = reunioes?.id ?? documento.pasta;
+  if (!reunioes) {
+    const novaPasta: EntradaDaArvore = {
+      id: pasta,
+      parent_id: null,
+      name: nomeDaPasta,
+      kind: "folder",
+      trash_id: null,
+    };
+    if (verificarDestino(entradas, novaPasta)) return false;
+    await sql`
+      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+      VALUES (${titular}, ${pasta}, ${nomeDaPasta}, ${agora}, 'timbro')
+    `.execute(banco);
+    entradas.push(novaPasta);
+  }
+
+  const filhos = entradas.filter((item) => item.parent_id === pasta && !item.trash_id);
+  const prefixo = limparNomeDeArquivo(documento.titulo).slice(0, 230);
+  const base = (prefixo.isWellFormed() ? prefixo : prefixo.slice(0, -1)).trimEnd();
+  const nome = nomeDisponivel(filhos, base || "Transcrição");
+  const falta = verificarDestino(entradas, {
+    id: documento.id,
+    parent_id: pasta,
+    name: nome,
+    kind: "file",
+    trash_id: null,
+  });
+  if (falta) return false;
+  await sql`
+    INSERT INTO drive_entries (owner_id, id, parent_id, name, modified_at, channel)
+    VALUES (${titular}, ${documento.id}, ${pasta}, ${nome}, ${agora}, 'timbro')
+  `.execute(banco);
+  await sql`
+    INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+    VALUES (${titular}, ${documento.id}, ${documento.json}::jsonb, ${documento.bytes})
+  `.execute(banco);
+  return true;
+}
+
+const chaveDoNome = (nome: string) => nome.normalize("NFC").trim().toLowerCase();
+
+function nomeDisponivel(itens: readonly EntradaDaArvore[], nome: string) {
+  const chaves = new Set(itens.map((item) => chaveDoNome(item.name)));
+  let candidato = nome;
+  for (let numero = 2; chaves.has(chaveDoNome(candidato)); numero++) {
+    candidato = `${nome} (${numero})`;
+  }
+  return candidato;
+}
+
+export async function existeTranscricaoNoDrive(banco: Transacao, titular: Id, id: string) {
+  const { rows } = await sql`
+    SELECT id FROM drive_transcripts WHERE owner_id = ${titular} AND id = ${id}
+  `.execute(banco);
+  return rows.length === 1;
 }
 
 async function agendarRemocoes(
@@ -284,6 +359,11 @@ async function agendarRemocoes(
 async function apagarItens(contexto: Contexto, modo: "tudo" | "lixeira", corte: Instante | null) {
   const { banco, titular } = contexto;
   await travarDrive(contexto);
+  await sql`
+    DELETE FROM drive_transcripts t USING drive_entries e
+    WHERE t.owner_id = ${titular} AND e.owner_id = t.owner_id AND e.id = t.id
+      AND (${modo} = 'tudo' OR (e.deleted_at IS NOT NULL AND (${corte}::timestamptz IS NULL OR e.deleted_at <= ${corte})))
+  `.execute(banco);
   const apagados = await sql<{ object_id: string | null }>`
     DELETE FROM drive_entries WHERE owner_id = ${titular}
       AND (${modo === "tudo"} OR (deleted_at IS NOT NULL AND (${corte}::timestamptz IS NULL OR deleted_at <= ${corte})))
@@ -331,10 +411,11 @@ async function carregarDrive({ banco, titular }: Contexto): Promise<ConsultaDoDr
   const itens = await sql<ItemDoDrive>`
     SELECT e.id, e.parent_id, e.name, e.origin, e.version, e.trash_id, e.deleted_at,
       e.deleted_at + ${PRAZO_LIXEIRA} * interval '24 hours' AS expires_at,
-      CASE WHEN e.object_id IS NULL THEN 'folder' ELSE 'file' END AS kind,
+      CASE WHEN e.object_id IS NULL AND t.id IS NULL THEN 'folder' ELSE 'file' END AS kind,
       CASE WHEN e.object_id IS NULL OR v.id IS NOT NULL THEN 'ready' ELSE 'pending' END AS status,
-      v.media_type, greatest(e.modified_at, v.finished_at) AS modified_at
+      CASE WHEN t.id IS NOT NULL THEN 'application/json' ELSE v.media_type END AS media_type, greatest(e.modified_at, v.finished_at) AS modified_at
     FROM drive_entries e
+    LEFT JOIN drive_transcripts t ON t.owner_id = e.owner_id AND t.id = e.id
     LEFT JOIN stored_objects o ON o.owner_id = e.owner_id AND o.id = e.object_id
     LEFT JOIN stored_versions v ON v.owner_id = o.owner_id AND v.id = o.current_version_id
     WHERE e.owner_id = ${titular}
@@ -343,12 +424,18 @@ async function carregarDrive({ banco, titular }: Contexto): Promise<ConsultaDoDr
   const {
     rows: [uso],
   } = await sql<{ total_bytes: string; trash_bytes: string }>`
-    SELECT coalesce(sum(v.stored_size), 0) AS total_bytes,
-      coalesce(sum(v.stored_size) FILTER (WHERE e.trash_id IS NOT NULL), 0) AS trash_bytes
-    FROM drive_entries e
-    JOIN stored_versions v ON v.owner_id = e.owner_id AND v.object_id = e.object_id AND v.status = 'ready'
-    JOIN stored_keys k ON k.owner_id = v.owner_id AND k.storage_key = v.final_key AND k.removed_at IS NULL
-    WHERE e.owner_id = ${titular}
+    SELECT coalesce(sum(stored_size), 0) AS total_bytes,
+      coalesce(sum(stored_size) FILTER (WHERE trash_id IS NOT NULL), 0) AS trash_bytes
+    FROM (
+      SELECT v.stored_size, e.trash_id FROM drive_entries e
+      JOIN stored_versions v ON v.owner_id = e.owner_id AND v.object_id = e.object_id AND v.status = 'ready'
+      JOIN stored_keys k ON k.owner_id = v.owner_id AND k.storage_key = v.final_key AND k.removed_at IS NULL
+      WHERE e.owner_id = ${titular}
+      UNION ALL
+      SELECT t.stored_size, e.trash_id FROM drive_entries e
+      JOIN drive_transcripts t ON t.owner_id = e.owner_id AND t.id = e.id
+      WHERE e.owner_id = ${titular}
+    ) guardados
   `.execute(banco);
   return {
     items: itens.rows,
@@ -399,6 +486,21 @@ async function lerEntradaDeArquivo(banco: Transacao, titular: Id, objeto: Id) {
   return rows[0] ?? null;
 }
 
+const inventarioDeTranscricoes: DeclaracaoDeTabela = {
+  tabela: "public.drive_transcripts",
+  colunas: {
+    owner_id: "identificacao",
+    id: "tecnico",
+    version: "tecnico",
+    content: "texto",
+    stored_size: "tecnico",
+  },
+  guarda: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
+  para: "Guardar a transcrição da reunião no Drive.",
+  prazo: "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
+  recebe: ["hospedagem", "banco"],
+};
+
 export function criarArquivosNoServidor(opcoes?: {
   disponivel?: boolean;
   banco?: Banco;
@@ -406,7 +508,7 @@ export function criarArquivosNoServidor(opcoes?: {
 }) {
   return definirServidor({
     id: "arquivos",
-    inventario,
+    inventario: [...inventario, inventarioDeTranscricoes],
     finalidadesDeArquivo: {
       drive_pdf: { ...FINALIDADES_DRIVE.drive_pdf, lerEntrada: lerEntradaDeArquivo },
       drive_imagem: { ...FINALIDADES_DRIVE.drive_imagem, lerEntrada: lerEntradaDeArquivo },
@@ -456,7 +558,12 @@ export function criarArquivosNoServidor(opcoes?: {
           ORDER BY o.id, v.sequence
         `.execute(banco)
         ).rows;
-        return { ...drive, versions };
+        const transcripts = (
+          await sql`
+          SELECT id, content FROM drive_transcripts WHERE owner_id = ${titular} ORDER BY id
+        `.execute(banco)
+        ).rows;
+        return { ...drive, versions, transcripts };
       },
       excluir: (contexto: Contexto) => apagarItens(contexto, "tudo", null),
     },

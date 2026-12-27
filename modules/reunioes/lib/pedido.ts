@@ -11,6 +11,34 @@ export class FalhaDePublicacao extends Error {
   }
 }
 
+/** O JSON já foi analisado. Aqui só conferimos nomes repetidos que o parse descartaria. */
+function temChaveDuplicada(texto: string): boolean {
+  const objetos: Set<string>[] = [];
+  const sinais = /[{}":]/g;
+  let chave = "";
+  for (let sinal = sinais.exec(texto); sinal !== null; sinal = sinais.exec(texto)) {
+    const [caractere] = sinal;
+    if (caractere === "{") {
+      objetos.push(new Set());
+    } else if (caractere === "}") {
+      objetos.pop();
+    } else if (caractere === '"') {
+      let fim = sinais.lastIndex;
+      while (fim < texto.length && texto[fim] !== '"') {
+        fim += texto[fim] === "\\" ? 2 : 1;
+      }
+      chave = texto.slice(sinal.index, fim + 1);
+      sinais.lastIndex = fim + 1;
+    } else {
+      const atual = objetos.at(-1);
+      const nome = chave.includes("\\") ? (JSON.parse(chave) as string) : chave.slice(1, -1);
+      if (atual?.has(nome)) return true;
+      atual?.add(nome);
+    }
+  }
+  return false;
+}
+
 export async function lerPedido(
   pedido: Request,
   contar: (bytes: number) => void,
@@ -43,7 +71,10 @@ export async function lerPedido(
       pedacos.push(decodificador.decode(value, { stream: true }));
     }
     pedacos.push(decodificador.decode());
-    return JSON.parse(pedacos.join(""));
+    const texto = pedacos.join("");
+    const dados: unknown = JSON.parse(texto);
+    if (temChaveDuplicada(texto)) throw new FalhaDePublicacao(400, "chave_json_duplicada");
+    return dados;
   } catch (erro) {
     // A fonte pode demorar para cancelar. A resposta não depende dela.
     void leitor.cancel().catch(() => {});

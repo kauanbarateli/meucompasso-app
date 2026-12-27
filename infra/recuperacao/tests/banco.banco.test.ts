@@ -10,6 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import transcricaoSintetica from "../../../contracts/timbro/v1/transcricao.exemplo.json" with {
+  type: "json",
+};
 import { conteiner } from "../../banco/conteiner.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
@@ -509,6 +512,36 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
+
+  await cenario.sql(
+    origem.base,
+    `
+    WITH entrada AS (
+      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+      VALUES ($1, gen_random_uuid(), 'Transcrição sintética da recuperação', now(), 'timbro')
+      RETURNING owner_id, id
+    ), documento AS (
+      INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+      SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
+      RETURNING owner_id, id
+    ), publicacao AS (
+      INSERT INTO meeting_publications
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
+      SELECT owner_id, $3, $4, 'timbro-sintetico', 'manual', '1', now(), id,
+             decode(repeat('01', 32), 'hex')
+      FROM documento
+      RETURNING owner_id, client_id, id
+    )
+    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+    SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
+  `,
+    [
+      a,
+      JSON.stringify(transcricaoSintetica),
+      transcricaoSintetica.publicationId,
+      transcricaoSintetica.sessionId,
+    ],
+  );
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,

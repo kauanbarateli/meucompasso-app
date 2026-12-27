@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
+import { fuso } from "@app/base/tempo";
 import { criarApiDoTimbro } from "@app/reunioes/servidor";
+import type { Contexto } from "@app/servidor/modulo";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import casos from "../../../contracts/timbro/v1/casos.json" with { type: "json" };
 import exemplo from "../../../contracts/timbro/v1/transcricao.exemplo.json" with { type: "json" };
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
@@ -71,12 +74,19 @@ const manual = (sessionId = exemplo.sessionId) => ({
   noticeVersion: "1",
 });
 
-function enviar(metodo: string, caminho: string, token: string | null, dados?: unknown) {
+function enviar(
+  metodo: string,
+  caminho: string,
+  token: string | null,
+  dados?: unknown,
+  chave?: string,
+) {
   return api.tratar(
     new Request(`${ORIGEM}${caminho}`, {
       method: metodo,
       headers: {
         "content-type": "application/json",
+        ...(chave ? { "idempotency-key": chave } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       ...(dados === undefined ? {} : { body: JSON.stringify(dados) }),
@@ -124,4 +134,419 @@ it("recusa ausência de sessão ou capacidade e veda tarefas e Drive ao Timbro",
     );
     expect(resposta.status).toBe(403);
   }
+});
+
+const publicar = (dados: typeof exemplo, chave = ambiente.novoId(), token = tokenA) =>
+  enviar("PUT", `/api/v1/timbro/transcripts/${dados.sessionId}`, token, dados, chave);
+
+async function prepararTranscricao(token = tokenA) {
+  const dados = { ...exemplo, sessionId: ambiente.novoId(), publicationId: ambiente.novoId() };
+  const autorizada = await enviar(
+    "PUT",
+    caminho(dados.publicationId),
+    token,
+    manual(dados.sessionId),
+  );
+  expect(autorizada.status).toBe(200);
+  return dados;
+}
+
+it.each(casos)("$name no serviço", async ({ kind, body, code }) => {
+  const dados = { ...body, sessionId: ambiente.novoId() };
+  const publicationId = ambiente.novoId();
+  if (kind === "transcript") {
+    const autorizada = await enviar("PUT", caminho(publicationId), tokenA, manual(dados.sessionId));
+    expect(autorizada.status).toBe(200);
+  }
+
+  const resposta =
+    kind === "transcript"
+      ? await publicar({ ...dados, publicationId } as typeof exemplo)
+      : await enviar("PUT", caminho(publicationId), tokenA, dados);
+  expect(resposta.status).toBe(code === "calendario_indisponivel" ? 403 : code ? 422 : 200);
+  const corpo = await resposta.json();
+  if (code) {
+    expect(corpo).toEqual({ code, requestId: expect.any(String) });
+    const estado = await enviar("GET", caminho(publicationId), tokenA);
+    if (kind === "transcript") {
+      expect(await estado.json()).toMatchObject({ status: "authorized" });
+    } else {
+      expect(estado.status).toBe(404);
+    }
+  } else {
+    expect(corpo).toMatchObject({ publicationId, sessionId: dados.sessionId });
+  }
+});
+
+it.each([true, false])(
+  "publica uma vez com pedidos concorrentes (mesma chave: %s)",
+  async (mesmaChave) => {
+    const dados = await prepararTranscricao();
+    const antes = await a.consulta("drive");
+    const documentosAntes = new Set<string>(
+      antes.corpo.data.items.map(({ id }: { id: string }) => id),
+    );
+    const chave = ambiente.novoId();
+    const outra = mesmaChave ? chave : ambiente.novoId();
+    const respostas = await Promise.all([
+      publicar(dados, chave),
+      publicar(Object.fromEntries(Object.entries(dados).reverse()) as typeof dados, outra),
+    ]);
+    const recibos = [];
+    for (const resposta of respostas) {
+      expect(resposta.status).toBe(200);
+      recibos.push(await resposta.json());
+    }
+    expect(recibos[0]).toEqual(recibos[1]);
+    const esperado = {
+      sessionId: dados.sessionId,
+      publicationId: dados.publicationId,
+      documentId: expect.any(String),
+      revision: 1,
+      status: "received",
+    };
+    expect(recibos[0]).toEqual(esperado);
+    expect(await (await publicar(dados, chave)).json()).toEqual(recibos[0]);
+    expect(await (await publicar(dados)).json()).toEqual(recibos[0]);
+    expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json()).toEqual(
+      recibos[0],
+    );
+    const drive = await a.consulta("drive");
+    expect(
+      drive.corpo.data.items.filter(
+        ({ id, kind }: { id: string; kind: string }) => kind === "file" && !documentosAntes.has(id),
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        id: recibos[0].documentId,
+        kind: "file",
+        status: "ready",
+        media_type: "application/json",
+      }),
+    ]);
+    expect(
+      await ambiente.comoAdmin(
+        "SELECT status, entity_id FROM jobs WHERE owner_id = $1 AND entity_id = $2",
+        [a.titular, recibos[0].documentId],
+      ),
+    ).toEqual([{ status: "pending", entity_id: recibos[0].documentId }]);
+  },
+);
+
+it("distingue divergência de chave, de conteúdo e de sessão sem expor a mensagem", async () => {
+  const dados = await prepararTranscricao();
+  const chave = ambiente.novoId();
+  const primeiro = await publicar(dados, chave);
+  expect(primeiro.status).toBe(200);
+  const outro = { ...dados, title: "Texto sintético alterado" };
+  for (const id of [chave, ambiente.novoId()]) {
+    const resposta = await publicar(outro, id);
+    expect(resposta.status).toBe(409);
+    expect(await resposta.json()).toEqual({
+      code: "conteudo_diferente",
+      requestId: expect.any(String),
+    });
+  }
+  const publicacaoAlheia = await publicar(dados, ambiente.novoId(), tokenB);
+  expect(publicacaoAlheia.status).toBe(404);
+  expect(JSON.stringify(ambiente.diagnosticos)).not.toContain(outro.title);
+  expect(JSON.stringify(ambiente.diagnosticos)).not.toContain(exemplo.utterances[0]?.text);
+  const atual = await enviar("GET", caminho(dados.publicationId), tokenA);
+  expect(await atual.json()).toEqual(await primeiro.json());
+});
+
+it("interrompe o fluxo ao ultrapassar o teto sem comprimento declarado", async () => {
+  const dados = await prepararTranscricao();
+  let leituras = 0;
+  let cancelado = false;
+  const corpo = new ReadableStream<Uint8Array>({
+    pull(controlador) {
+      leituras++;
+      controlador.enqueue(new Uint8Array(1_000_001).fill(32));
+    },
+    cancel() {
+      cancelado = true;
+    },
+  });
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${tokenA}`,
+        "content-type": "application/json",
+        "idempotency-key": ambiente.novoId(),
+      },
+      body: corpo,
+      duplex: "half",
+    } as RequestInit),
+  );
+  expect(resposta.status).toBe(413);
+  expect(await resposta.json()).toEqual({
+    code: "tamanho_excedido",
+    requestId: expect.any(String),
+  });
+  expect(cancelado).toBe(true);
+  expect(leituras).toBeLessThanOrEqual(5);
+  expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json()).toMatchObject({
+    status: "authorized",
+  });
+});
+
+it("recebe no serviço quatro horas de fala sintética", async () => {
+  const dados = await prepararTranscricao();
+  const amostra = {
+    ...dados,
+    durationMs: 14_400_000,
+    gaps: [],
+    utterances: Array.from({ length: 3600 }, (_, indice) => ({
+      id: `00000000-0000-4000-8000-${indice.toString(16).padStart(12, "0")}`,
+      speakerId: "s1",
+      startMs: indice * 4000,
+      endMs: (indice + 1) * 4000,
+      text: "A revisão do plano segue amanhã; cada área terá um ponto de atenção sintético. ",
+      flags: [],
+    })),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(amostra)).byteLength;
+  const inicio = performance.now();
+  const resposta = await publicar(amostra);
+  const duracao = Math.round(performance.now() - inicio);
+  expect(resposta.status).toBe(200);
+  expect(bytes).toBe(736_436);
+  console.info(JSON.stringify({ bytes, duracao_ms: duracao, reuniao_ms: amostra.durationMs }));
+});
+
+it("o Drive e a publicação respeitam exportação, exclusão e a conta de origem", async () => {
+  const pessoa = await ambiente.pessoa();
+  const token = await clienteDa(pessoa, "timbro-dados-da-conta");
+  const dados = await prepararTranscricao(token);
+  const envio = await publicar(dados, ambiente.novoId(), token);
+  expect(envio.status).toBe(200);
+  const { documentId } = await envio.json();
+  const arquivos = MODULOS.find(({ id }) => id === "arquivos");
+  const reunioes = MODULOS.find(({ id }) => id === "reunioes");
+  if (!arquivos || !reunioes) throw new Error("Falta módulo na montagem.");
+
+  const comoPessoa = <T>(pessoa: Pessoa, acao: (contexto: Contexto) => Promise<T>) =>
+    ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+      acao({ banco, titular: pessoa.titular, fuso: fuso("UTC"), agora: ambiente.relogio.agora() }),
+    );
+  const dadosDe = async (titular: Pessoa) => ({
+    arquivos: await comoPessoa(titular, arquivos.dadosDaConta.exportar),
+    reunioes: await comoPessoa(titular, reunioes.dadosDaConta.exportar),
+  });
+  expect(await dadosDe(pessoa)).toMatchObject({
+    arquivos: { transcripts: [{ id: documentId, content: dados }] },
+    reunioes: {
+      publications: [
+        { id: dados.publicationId, document_id: documentId, mode: "manual", notice_version: "1" },
+      ],
+    },
+  });
+  expect(await dadosDe(b)).toMatchObject({
+    arquivos: { transcripts: [] },
+    reunioes: { publications: [] },
+  });
+
+  await comoPessoa(pessoa, async (contexto) => {
+    await arquivos.dadosDaConta.excluir(contexto);
+    await reunioes.dadosDaConta.excluir(contexto);
+  });
+  expect(await dadosDe(pessoa)).toMatchObject({
+    arquivos: { transcripts: [] },
+    reunioes: { publications: [] },
+  });
+  expect((await enviar("GET", caminho(dados.publicationId), token)).status).toBe(404);
+});
+
+it("pode suspender o recebimento enquanto preserva o estado de publicações anteriores", async () => {
+  const dados = await prepararTranscricao();
+  expect((await publicar(dados)).status).toBe(200);
+  const desligada = criarApiDoTimbro(ambiente.fontes, { recebimentoAtivo: false });
+  const pedido = new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+    method: "PUT",
+    headers: {
+      authorization: `Bearer ${tokenA}`,
+      "content-type": "application/json",
+      "idempotency-key": ambiente.novoId(),
+    },
+    body: JSON.stringify(dados),
+  });
+  expect((await desligada.tratar(pedido)).status).toBe(503);
+  const estado = await desligada.tratar(
+    new Request(`${ORIGEM}${caminho(dados.publicationId)}`, {
+      headers: { authorization: `Bearer ${tokenA}` },
+    }),
+  );
+  expect(await estado.json()).toMatchObject({ status: "received" });
+});
+
+it("recupera o recibo quando a simulação derruba a resposta após gravar", async () => {
+  const dados = await prepararTranscricao();
+  const { comFalhasProgramadas } = await import("@app/reunioes/servidor");
+  const perda = comFalhasProgramadas(api.tratar, ["resposta_perdida"]);
+  const chave = ambiente.novoId();
+  const pedido = () =>
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${tokenA}`,
+        "content-type": "application/json",
+        "idempotency-key": chave,
+      },
+      body: JSON.stringify(dados),
+    });
+  await expect(perda(pedido())).rejects.toThrow(TypeError);
+  const consulta = await enviar("GET", caminho(dados.publicationId), tokenA);
+  const reenvio = await perda(pedido());
+  expect(reenvio.status).toBe(200);
+  expect(await reenvio.json()).toEqual(await consulta.json());
+});
+
+it("a cópia eliminada da lixeira do Drive não retorna num reenvio antigo", async () => {
+  const dados = await prepararTranscricao();
+  const chave = ambiente.novoId();
+  const primeira = await publicar(dados, chave);
+  expect(primeira.status).toBe(200);
+  const { documentId } = await primeira.json();
+  const descarte = await a.comando("excluirItemDoDrive", {
+    entity_id: documentId,
+    observed_version: 1,
+  });
+  expect(descarte.corpo.receipt.result).toBe("applied");
+  const esvaziar = await a.comando("esvaziarLixeiraDoDrive", {
+    entity_id: documentId,
+    observed_version: 2,
+  });
+  expect(esvaziar.corpo.receipt.result).toBe("applied");
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM jobs WHERE owner_id = $1 AND entity_id = $2", [
+      a.titular,
+      documentId,
+    ]),
+  ).toEqual([]);
+  const reenvio = await publicar(dados, chave);
+  expect(reenvio.status).toBe(410);
+  expect(await reenvio.json()).toMatchObject({ code: "publicacao_retirada" });
+  const estado = await enviar("GET", caminho(dados.publicationId), tokenA);
+  const repetida = await enviar(
+    "PUT",
+    caminho(dados.publicationId),
+    tokenA,
+    manual(dados.sessionId),
+  );
+  const estadoAtual = await estado.json();
+  expect(await repetida.json()).toEqual(estadoAtual);
+  expect(estadoAtual).toEqual({
+    publicationId: dados.publicationId,
+    sessionId: dados.sessionId,
+    status: "revoked",
+  });
+});
+
+it("reutiliza o destino do Drive quando um arquivo ocupa o nome Reuniões", async () => {
+  const pessoa = await ambiente.pessoa();
+  const token = await clienteDa(pessoa, "timbro-destino-ocupado");
+  const primeiro = await prepararTranscricao(token);
+  const publicada = await publicar(primeiro, ambiente.novoId(), token);
+  expect(publicada.status).toBe(200);
+  const { documentId } = await publicada.json();
+  const drive = await pessoa.consulta("drive");
+  const pasta = drive.corpo.data.items.find(
+    (item: { kind: string; name: string }) => item.kind === "folder" && item.name === "Reuniões",
+  );
+  const renomear = await pessoa.comando("editarItemDoDrive", {
+    entity_id: pasta.id,
+    observed_version: 1,
+    changes: { name: { seen: "Reuniões", next: "Origem sintética" } },
+  });
+  expect(renomear.corpo.receipt.result).toBe("applied");
+  const mover = await pessoa.comando("editarItemDoDrive", {
+    entity_id: documentId,
+    observed_version: 1,
+    changes: {
+      name: { seen: primeiro.title, next: "Reuniões" },
+      parent_id: { seen: pasta.id, next: null },
+    },
+  });
+  expect(mover.corpo.receipt.result).toBe("applied");
+
+  const recebidos: string[] = [];
+  for (let vez = 0; vez < 2; vez++) {
+    const dados = await prepararTranscricao(token);
+    const resposta = await publicar(dados, ambiente.novoId(), token);
+    expect(resposta.status).toBe(200);
+    recebidos.push((await resposta.json()).documentId);
+  }
+  const final = await pessoa.consulta("drive");
+  const pais = new Set(
+    final.corpo.data.items
+      .filter((item: { id: string }) => recebidos.includes(item.id))
+      .map((item: { parent_id: string }) => item.parent_id),
+  );
+  expect(pais.size).toBe(1);
+});
+
+it("usa um nome compatível com o Drive quando o título contém caracteres suplementares", async () => {
+  const dados = { ...(await prepararTranscricao()), title: "📘".repeat(256) };
+  const resposta = await publicar(dados);
+  expect(resposta.status).toBe(200);
+  const { documentId } = await resposta.json();
+  const drive = await a.consulta("drive");
+  const item = drive.corpo.data.items.find(({ id }: { id: string }) => id === documentId);
+  expect(item.name.length).toBeLessThanOrEqual(255);
+  expect(item.name.isWellFormed()).toBe(true);
+});
+
+it("recusa chaves repetidas no JSON antes de gravar", async () => {
+  const dados = await prepararTranscricao();
+  const corpo = JSON.stringify(dados).replace('"revision":1', '"revision":1,"revision":1');
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${tokenA}`,
+        "content-type": "application/json",
+        "idempotency-key": ambiente.novoId(),
+      },
+      body: corpo,
+    }),
+  );
+  expect(resposta.status).toBe(400);
+  expect(await resposta.json()).toEqual({
+    code: "chave_json_duplicada",
+    requestId: expect.any(String),
+  });
+  const estado = await enviar("GET", caminho(dados.publicationId), tokenA);
+  expect(await estado.json()).toMatchObject({ status: "authorized" });
+});
+
+it("cobra o aceite também com uma credencial Timbro válida", async () => {
+  const dados = await prepararTranscricao();
+  const sobAceite = criarApiDoTimbro({ ...ambiente.fontes, aceitesExigidos: { termos: 1 } });
+  const publicacao = caminho(dados.publicationId);
+  const envio = `/api/v1/timbro/transcripts/${dados.sessionId}`;
+  const headers = {
+    authorization: `Bearer ${tokenA}`,
+    "content-type": "application/json",
+    "idempotency-key": ambiente.novoId(),
+  };
+  for (const pedido of [
+    new Request(`${ORIGEM}${publicacao}`, { headers }),
+    new Request(`${ORIGEM}${publicacao}`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(manual(dados.sessionId)),
+    }),
+    new Request(`${ORIGEM}${envio}`, { method: "PUT", headers, body: JSON.stringify(dados) }),
+  ]) {
+    const resposta = await sobAceite.tratar(pedido);
+    expect(resposta.status).toBe(403);
+    expect(await resposta.json()).toEqual({
+      code: "aceite_pendente",
+      requestId: expect.any(String),
+    });
+  }
+  const atual = await enviar("GET", publicacao, tokenA);
+  expect(await atual.json()).toMatchObject({ status: "authorized" });
 });

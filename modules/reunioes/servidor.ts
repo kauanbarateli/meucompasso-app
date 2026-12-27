@@ -1,12 +1,33 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  existeTranscricaoNoDrive,
+  registrarTranscricaoNoDrive,
+  travarDrive,
+} from "@app/arquivos/servidor";
 import { contaComAceite, type Diagnostico, type FontesDaApi, Recusa } from "@app/servidor/api";
 import type { Sessao } from "@app/servidor/identidade";
-import { type Contexto, definirServidor, type Transacao } from "@app/servidor/modulo";
+import { agendar, type Contexto, definirServidor, type Transacao } from "@app/servidor/modulo";
 import { sql } from "kysely";
-import { type AutorizacaoManual, idDaPublicacao, validarAutorizacao } from "./contrato.ts";
+import {
+  type AutorizacaoManual,
+  idDaPublicacao,
+  type Transcricao,
+  validarAutorizacao,
+  validarTranscricao,
+} from "./contrato.ts";
 import { inventario } from "./lib/inventario.ts";
 import { FalhaDePublicacao, lerPedido } from "./lib/pedido.ts";
 
 export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
+
+const PUBLICACOES = "/api/v1/timbro/publications";
+const TRANSCRICOES = "/api/v1/timbro/transcripts";
+export const CAMINHOS_DO_TIMBRO = [PUBLICACOES, TRANSCRICOES] as const;
+
+function idNoCaminho(caminho: string, prefixo: string) {
+  const id = caminho.slice(prefixo.length + 1);
+  return caminho.startsWith(`${prefixo}/`) && !id.includes("/") ? id : undefined;
+}
 
 interface Publicacao {
   id: string;
@@ -14,6 +35,7 @@ interface Publicacao {
   notice_version: string;
   document_id: string | null;
   version: number;
+  digest: Buffer | null;
 }
 
 type TitularDaPublicacao = Pick<Sessao, "titular" | "cliente">;
@@ -22,7 +44,7 @@ async function lerPublicacao(banco: Transacao, sessao: TitularDaPublicacao, id: 
   const {
     rows: [publicacao],
   } = await sql<Publicacao>`
-    SELECT id, session_id, notice_version, document_id, version
+    SELECT id, session_id, notice_version, document_id, version, digest
     FROM meeting_publications
     WHERE owner_id = ${sessao.titular} AND client_id = ${sessao.cliente} AND id = ${id}
   `.execute(banco);
@@ -40,6 +62,20 @@ function estado(publicacao: Publicacao) {
   };
 }
 
+async function estadoAtual(banco: Transacao, titular: Sessao["titular"], publicacao: Publicacao) {
+  if (
+    publicacao.document_id &&
+    !(await existeTranscricaoNoDrive(banco, titular, publicacao.document_id))
+  ) {
+    return {
+      publicationId: publicacao.id,
+      sessionId: publicacao.session_id,
+      status: "revoked",
+    };
+  }
+  return estado(publicacao);
+}
+
 async function autorizar(
   { banco, agora }: Contexto,
   sessao: TitularDaPublicacao,
@@ -47,8 +83,8 @@ async function autorizar(
   dados: AutorizacaoManual,
 ) {
   const { numAffectedRows } = await sql`
-    INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at)
-    VALUES (${sessao.titular}, ${id}, ${dados.sessionId}, ${sessao.cliente}, ${dados.noticeVersion}, ${agora})
+    INSERT INTO meeting_publications (owner_id, id, session_id, client_id, mode, notice_version, authorized_at)
+    VALUES (${sessao.titular}, ${id}, ${dados.sessionId}, ${sessao.cliente}, ${dados.mode}, ${dados.noticeVersion}, ${agora})
     ON CONFLICT DO NOTHING
   `.execute(banco);
   if (!numAffectedRows) {
@@ -66,15 +102,87 @@ async function autorizar(
   if (atual.session_id !== dados.sessionId || atual.notice_version !== dados.noticeVersion) {
     throw new FalhaDePublicacao(409, "autorizacao_diferente");
   }
-  return estado(atual);
+  return estadoAtual(banco, sessao.titular, atual);
 }
 
-export function criarApiDoTimbro(fontes: FontesDaApi) {
+async function publicar(
+  contexto: Contexto,
+  sessao: TitularDaPublicacao,
+  dados: Transcricao,
+  chave: string,
+  fontes: Pick<FontesDaApi, "chave" | "ids">,
+) {
+  const { banco, titular, agora } = contexto;
+  await travarDrive(contexto);
+  const atual = await lerPublicacao(banco, sessao, dados.publicationId);
+  if (atual.session_id !== dados.sessionId) throw new Recusa("nao_encontrado");
+  if (dados.revision !== 1) throw new FalhaDePublicacao(409, "revisao_indisponivel");
+
+  // O validador devolve os campos na ordem do esquema, preservando a ordem das listas.
+  const json = JSON.stringify(dados);
+  const digest = createHmac("sha256", fontes.chave)
+    .update(JSON.stringify([titular, sessao.cliente]))
+    .update(json)
+    .digest();
+  const {
+    rows: [repeticao],
+  } = await sql<{ publication_id: string }>`
+    SELECT publication_id FROM meeting_delivery_keys
+    WHERE owner_id = ${titular} AND client_id = ${sessao.cliente} AND id = ${chave}
+  `.execute(banco);
+  if (
+    (repeticao && repeticao.publication_id !== dados.publicationId) ||
+    (atual.digest && !timingSafeEqual(atual.digest, digest))
+  ) {
+    throw new FalhaDePublicacao(409, "conteudo_diferente");
+  }
+
+  let documento = atual.document_id;
+  if (documento) {
+    if (!(await existeTranscricaoNoDrive(banco, titular, documento))) {
+      throw new FalhaDePublicacao(410, "publicacao_retirada");
+    }
+  } else {
+    const id = fontes.ids.novo();
+    const registrado = await registrarTranscricaoNoDrive(contexto, {
+      id,
+      pasta: fontes.ids.novo(),
+      titulo: dados.title,
+      json,
+      bytes: Buffer.byteLength(json, "utf8"),
+    });
+    if (!registrado) throw new FalhaDePublicacao(409, "drive_indisponivel");
+    documento = id;
+    await sql`
+      UPDATE meeting_publications SET document_id = ${documento}, digest = ${digest}
+      WHERE owner_id = ${titular} AND id = ${atual.id} AND client_id = ${sessao.cliente}
+    `.execute(banco);
+    // A fila só toma o trabalho quando o módulo de indexação estiver instalado.
+    await agendar(contexto, {
+      id: fontes.ids.novo(),
+      modulo: "reunioes",
+      tipo: "transcricao",
+      entidade: id,
+    });
+  }
+  if (!repeticao) {
+    await sql`
+      INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+      VALUES (${titular}, ${sessao.cliente}, ${chave}, ${atual.id}, ${agora})
+    `.execute(banco);
+  }
+  return estado({ ...atual, document_id: documento });
+}
+
+export function criarApiDoTimbro(
+  fontes: FontesDaApi,
+  { recebimentoAtivo = true }: { recebimentoAtivo?: boolean } = {},
+) {
   return {
     async tratar(pedido: Request): Promise<Response> {
       const inicio = performance.now();
       const consulta = pedido.method === "GET";
-      const nota: Diagnostico = {
+      const nota: Diagnostico & { revisao?: number } = {
         evento: consulta ? "consulta" : "comando",
         nome: "publicacaoDeTranscricao",
         canal: null,
@@ -84,11 +192,6 @@ export function criarApiDoTimbro(fontes: FontesDaApi) {
       };
       const headers = { "cache-control": "no-store" };
       try {
-        const caminho = new URL(pedido.url).pathname;
-        const id = /^\/api\/v1\/timbro\/publications\/([^/]+)$/.exec(caminho)?.[1];
-        if (!id || !["GET", "PUT", "DELETE"].includes(pedido.method)) {
-          throw new Recusa("nao_encontrado");
-        }
         const sessao = await fontes.sessoes.sessaoDe(pedido, fontes.relogio.agora(), {
           renovar: false,
         });
@@ -99,40 +202,63 @@ export function criarApiDoTimbro(fontes: FontesDaApi) {
           sessao.capacidades === "todas" ||
           !sessao.capacidades.has(CAPACIDADE_DE_PUBLICACAO)
         ) {
+          await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
+            contaComAceite(fontes, banco, sessao.titular),
+          );
           throw new Recusa("sem_permissao");
+        }
+        const caminho = new URL(pedido.url).pathname;
+        const publicacao = idNoCaminho(caminho, PUBLICACOES);
+        const envio = pedido.method === "PUT" ? idNoCaminho(caminho, TRANSCRICOES) : undefined;
+        const id = envio ?? publicacao;
+        if (!id || !["GET", "PUT", "DELETE"].includes(pedido.method)) {
+          throw new Recusa("nao_encontrado");
         }
         if (!idDaPublicacao.safeParse(id).success) {
           throw new FalhaDePublicacao(400, "mensagem_invalida");
         }
-        if (pedido.method === "PUT") {
-          const entrada = validarAutorizacao(
-            await lerPedido(pedido, (bytes) => {
-              nota.contagem = bytes;
-            }),
+        const ler = () =>
+          lerPedido(pedido, (bytes) => {
+            nota.contagem = bytes;
+          });
+        const gravar = <T>(acao: (contexto: Contexto) => Promise<T>) =>
+          fontes.banco.comoPessoa(sessao.titular, async (banco) => {
+            const { fuso } = await contaComAceite(fontes, banco, sessao.titular);
+            return acao({ banco, titular: sessao.titular, agora: fontes.relogio.agora(), fuso });
+          });
+
+        if (envio) {
+          if (!recebimentoAtivo) throw new Recusa("indisponivel");
+          const chave = idDaPublicacao.safeParse(pedido.headers.get("idempotency-key"));
+          if (!chave.success) throw new FalhaDePublicacao(400, "chave_invalida");
+          const entrada = validarTranscricao(await ler());
+          if (entrada.code !== undefined) throw new FalhaDePublicacao(422, entrada.code);
+          const dados = entrada.dados;
+          nota.revisao = dados.revision;
+          if (dados.sessionId !== id) throw new FalhaDePublicacao(422, "sessao_diferente");
+          const resposta = await gravar((contexto) =>
+            publicar(contexto, sessao, dados, chave.data, fontes),
           );
+          return Response.json(resposta, { headers });
+        }
+        if (pedido.method === "PUT") {
+          const entrada = validarAutorizacao(await ler());
           if (!("dados" in entrada) || !entrada.dados) {
             const status = entrada.code === "calendario_indisponivel" ? 403 : 422;
             throw new FalhaDePublicacao(status, entrada.code);
           }
           const dados = entrada.dados;
-          const resposta = await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
-            const conta = await contaComAceite(fontes, banco, sessao.titular);
-            return autorizar(
-              { banco, titular: sessao.titular, agora: fontes.relogio.agora(), fuso: conta.fuso },
-              sessao,
-              id,
-              dados,
-            );
-          });
+          const resposta = await gravar((contexto) => autorizar(contexto, sessao, id, dados));
           return Response.json(resposta, { headers });
         }
 
         const atual = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
           await contaComAceite(fontes, banco, sessao.titular);
-          return lerPublicacao(banco, sessao, id);
+          const publicacao = await lerPublicacao(banco, sessao, id);
+          return estadoAtual(banco, sessao.titular, publicacao);
         });
         if (!consulta) throw new FalhaDePublicacao(501, "retirada_indisponivel");
-        return Response.json(estado(atual), { headers });
+        return Response.json(atual, { headers });
       } catch (erro) {
         const falha =
           erro instanceof FalhaDePublicacao
@@ -161,13 +287,16 @@ export const reunioesNoServidor = definirServidor({
   dadosDaConta: {
     async exportar({ banco, titular }: Contexto) {
       const { rows } = await sql`
-        SELECT id, session_id, client_id, notice_version, authorized_at, version, document_id
+        SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id
         FROM meeting_publications WHERE owner_id = ${titular} ORDER BY id
       `.execute(banco);
       return { publications: rows };
     },
     async excluir({ banco, titular }: Contexto) {
+      await sql`DELETE FROM meeting_delivery_keys WHERE owner_id = ${titular}`.execute(banco);
       await sql`DELETE FROM meeting_publications WHERE owner_id = ${titular}`.execute(banco);
     },
   },
 });
+
+export { comFalhasProgramadas, type FalhaSimulada } from "./lib/simulacao.ts";
