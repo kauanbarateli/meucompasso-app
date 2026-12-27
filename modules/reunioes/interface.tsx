@@ -1,0 +1,409 @@
+"use client";
+
+import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { useCliente, useConsulta } from "@app/cliente/interface";
+import { Bloco, Botao, Campo, TelaEstado } from "@app/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type BlocoDaLeitura,
+  type CabecalhoDaLeitura,
+  cabecalhoDaLeitura,
+  paginaDaLeitura,
+  respostaConexoesDeTranscricao,
+} from "./contrato.ts";
+import "./lib/leitura.css";
+
+type Fala = Extract<BlocoDaLeitura, { kind: "fala" }>;
+type Linha = Fala | Extract<BlocoDaLeitura, { kind: "lacuna" }>;
+
+function reunir(blocos: readonly BlocoDaLeitura[]): Linha[] {
+  const linhas: Linha[] = [];
+  for (const bloco of blocos) {
+    if (bloco.kind === "fala" && bloco.part > 0) {
+      const anterior = linhas.at(-1);
+      if (anterior?.kind !== "fala" || anterior.id !== bloco.id || anterior.part + 1 !== bloco.part)
+        throw new Error("Trechos da fala fora de ordem.");
+      anterior.text += bloco.text;
+      anterior.part = bloco.part;
+    } else linhas.push({ ...bloco });
+  }
+  for (const linha of linhas) {
+    if (linha.kind === "fala" && linha.part + 1 !== linha.parts)
+      throw new Error("Fala incompleta.");
+  }
+  return linhas;
+}
+
+function tempo(ms: number) {
+  const segundos = Math.floor(ms / 1000);
+  const hora = Math.floor(segundos / 3600);
+  const minuto = Math.floor((segundos % 3600) / 60);
+  const segundo = String(segundos % 60).padStart(2, "0");
+  return hora ? `${hora}:${String(minuto).padStart(2, "0")}:${segundo}` : `${minuto}:${segundo}`;
+}
+
+const SITUACAO = {
+  provisional: "Falante provisório",
+  suggested: "Nome sugerido por voz",
+  confirmed: "Nome confirmado",
+} as const;
+const MARCAS = {
+  inaudible: "Trecho inaudível",
+  overlap: "Falas sobrepostas",
+  uncertainVoice: "Voz incerta: a identificação pode estar incorreta.",
+} as const;
+
+function Item({ linha, pessoas }: { linha: Linha; pessoas: CabecalhoDaLeitura["speakers"] }) {
+  if (linha.kind === "lacuna")
+    return (
+      <li className="transcricao-lacuna">
+        {linha.gapKind === "missing" ? "Trecho ausente" : "Gravação interrompida"} ·{" "}
+        {tempo(linha.startMs)}–{tempo(linha.endMs)}
+      </li>
+    );
+  const pessoa = pessoas.find(({ id }) => id === linha.speakerId);
+  const nome = pessoa?.label ?? "Falante não identificado";
+  const iniciais = nome
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((palavra) => Array.from(palavra)[0] ?? "")
+    .join("")
+    .toUpperCase();
+  return (
+    <li className="transcricao-fala">
+      <span className="transcricao-avatar" aria-hidden="true">
+        {iniciais}
+      </span>
+      <div className="transcricao-texto">
+        <div className="transcricao-pessoa">
+          <strong>{nome}</strong>
+          <time>{tempo(linha.startMs)}</time>
+        </div>
+        <small
+          className="transcricao-situacao"
+          data-situacao={pessoa?.labelStatus ?? "provisional"}
+        >
+          {pessoa ? SITUACAO[pessoa.labelStatus] : "Identidade indisponível"}
+        </small>
+        {linha.flags.length > 0 && (
+          <p className="transcricao-marcas">
+            {linha.flags.map((marca) => MARCAS[marca]).join(" · ")}
+          </p>
+        )}
+        <p className="transcricao-conteudo">{linha.text}</p>
+      </div>
+    </li>
+  );
+}
+
+function Janela({
+  linhas,
+  pessoas,
+  integral,
+}: {
+  linhas: Linha[];
+  pessoas: CabecalhoDaLeitura["speakers"];
+  integral: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visivel, definirVisivel] = useState(false);
+  const [altura, definirAltura] = useState(linhas.length * 90);
+  useEffect(() => {
+    const alvo = ref.current;
+    if (!alvo || integral) return;
+    if (typeof IntersectionObserver === "undefined") {
+      definirVisivel(true);
+      return;
+    }
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (!entrada) return;
+        if (!entrada.isIntersecting && alvo.firstElementChild)
+          definirAltura(alvo.getBoundingClientRect().height);
+        definirVisivel(entrada.isIntersecting);
+      },
+      { rootMargin: "500px" },
+    );
+    observador.observe(alvo);
+    return () => observador.disconnect();
+  }, [integral]);
+  return (
+    <div ref={ref} style={integral || visivel ? undefined : { minHeight: altura }}>
+      {(integral || visivel) && (
+        <ol className="transcricao-falas">
+          {linhas.map((linha, indice) => (
+            <Item
+              key={linha.kind === "fala" ? linha.id : `lacuna-${linha.startMs}-${indice}`}
+              linha={linha}
+              pessoas={pessoas}
+            />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+export function TelaDeTranscricao({
+  id,
+  fuso,
+  voltar,
+}: {
+  id: string;
+  fuso: string;
+  voltar(): void;
+}) {
+  const { dados: porta } = useCliente();
+  const [carregada, definir] = useState<{ cabecalho: CabecalhoDaLeitura; linhas: Linha[] } | null>(
+    null,
+  );
+  const [erro, definirErro] = useState<string | null>(null);
+  const [tentativa, tentar] = useState(0);
+  const [busca, buscar] = useState("");
+  const [integral, mostrarIntegral] = useState(false);
+  useEffect(() => {
+    let cancelada = false;
+    definir(null);
+    definirErro(null);
+    if (tentativa > 0) buscar("");
+    async function carregar() {
+      try {
+        const cabecalho = cabecalhoDaLeitura.parse(
+          await porta.consultar("detalheDaTranscricao", { id }),
+        );
+        const blocos: BlocoDaLeitura[] = [];
+        let offset = 0;
+        do {
+          const pagina = paginaDaLeitura.parse(
+            await porta.consultar("trechosDaTranscricao", { id, offset: String(offset) }),
+          );
+          blocos.push(...pagina.items);
+          if (pagina.nextOffset === null) break;
+          if (pagina.nextOffset <= offset) throw new Error("A leitura não avançou.");
+          offset = pagina.nextOffset;
+        } while (!cancelada);
+        if (!cancelada) definir({ cabecalho, linhas: reunir(blocos) });
+      } catch (falha) {
+        if (!cancelada) definirErro(falha instanceof FalhaDeDados ? falha.codigo : "indisponivel");
+      }
+    }
+    void carregar();
+    return () => {
+      cancelada = true;
+    };
+  }, [id, porta, tentativa]);
+  const filtradas = useMemo(() => {
+    if (!carregada) return [];
+    const termo = busca.trim().toLowerCase();
+    return termo
+      ? carregada.linhas.filter(
+          (linha) => linha.kind === "fala" && linha.text.toLowerCase().includes(termo),
+        )
+      : carregada.linhas;
+  }, [busca, carregada]);
+  if (erro)
+    return (
+      <TelaEstado
+        titulo="Transcrição"
+        icone={erro === "sem_permissao" ? "permissao" : "erro"}
+        descricao={
+          erro === "nao_encontrado"
+            ? "Transcrição não encontrada."
+            : erro === "sem_permissao" || erro === "sem_sessao"
+              ? "Este acesso não permite ler a transcrição."
+              : "Não foi possível carregar a transcrição."
+        }
+      >
+        <Botao onClick={voltar} variante="contorno">
+          Voltar ao Drive
+        </Botao>
+        {!["nao_encontrado", "sem_permissao", "sem_sessao"].includes(erro) && (
+          <Botao onClick={() => tentar(tentativa + 1)}>Tentar de novo</Botao>
+        )}
+      </TelaEstado>
+    );
+  if (!carregada)
+    return (
+      <div className="transcricao">
+        <h1>Transcrição</h1>
+        <p role="status">Carregando transcrição…</p>
+      </div>
+    );
+  const { cabecalho, linhas } = carregada;
+  const inicio = new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: fuso,
+  }).format(new Date(cabecalho.startedAt));
+  const grupos: { inicio: number; linhas: Linha[] }[] = [];
+  for (let i = 0; i < filtradas.length; i += 40)
+    grupos.push({ inicio: i, linhas: filtradas.slice(i, i + 40) });
+  return (
+    <div className="transcricao">
+      <h1>{cabecalho.title}</h1>
+      <p>
+        <Botao variante="texto" onClick={voltar}>
+          Drive / Reuniões
+        </Botao>
+      </p>
+      <p>
+        Início: <time dateTime={cabecalho.startedAt}>{inicio}</time> · Duração:{" "}
+        {tempo(cabecalho.durationMs)}
+      </p>
+      <div className="transcricao-grade">
+        <Bloco titulo="Transcrição" icone="lista">
+          <p>Só texto, sem áudio.</p>
+          <Campo
+            id="busca-transcricao"
+            rotulo="Buscar na transcrição"
+            value={busca}
+            onChange={(evento) => buscar(evento.currentTarget.value)}
+          />
+          <p>
+            {filtradas.length} de {linhas.length} trechos
+          </p>
+          <Botao variante="texto" onClick={() => mostrarIntegral(!integral)}>
+            {integral
+              ? "Usar leitura por partes"
+              : "Mostrar tudo para busca do navegador e leitor de tela"}
+          </Botao>
+          {filtradas.length === 0 ? (
+            <p>Nenhum trecho encontrado.</p>
+          ) : (
+            grupos.map((grupo) => (
+              <Janela
+                key={`${busca}-${grupo.inicio}`}
+                linhas={grupo.linhas}
+                pessoas={cabecalho.speakers}
+                integral={integral}
+              />
+            ))
+          )}
+        </Bloco>
+        <Bloco titulo="Participantes" icone="perfil">
+          {cabecalho.speakers.length === 0 ? (
+            <p>Nenhum falante identificado.</p>
+          ) : (
+            <ul className="transcricao-participantes">
+              {cabecalho.speakers.map((pessoa) => (
+                <li key={pessoa.id}>
+                  <strong>{pessoa.label}</strong>
+                  <span className="transcricao-situacao" data-situacao={pessoa.labelStatus}>
+                    {SITUACAO[pessoa.labelStatus]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Bloco>
+      </div>
+    </div>
+  );
+}
+
+function data(valor: string | null) {
+  return valor
+    ? `${new Intl.DateTimeFormat("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }).format(new Date(valor))} UTC`
+    : "Ainda não houve recebimento";
+}
+
+export function DispositivosDeTranscricao() {
+  const cliente = useCliente();
+  const consulta = useConsulta("conexoesDeTranscricao", {
+    mudaComDia: false,
+    validar: respostaConexoesDeTranscricao.parse,
+  });
+  const [escolhido, escolher] = useState<string | null>(null);
+  const [ocupado, ocupar] = useState(false);
+  const [mensagem, informar] = useState("");
+  const pendente = useRef<{ aparelho: string; operacao: Operacao } | null>(null);
+
+  async function encerrar(id: string) {
+    if (ocupado) return;
+    if (pendente.current?.aparelho !== id) {
+      pendente.current = {
+        aparelho: id,
+        operacao: criarOperacao(
+          {
+            command: "encerrarConexaoDeTranscricao",
+            entity_id: cliente.ids.novo(),
+            observed_version: null,
+            changes: { device_id: { next: id } },
+          },
+          cliente,
+        ),
+      };
+    }
+    ocupar(true);
+    informar("");
+    try {
+      const recibo = await cliente.dados.enviar(pendente.current.operacao);
+      pendente.current = null;
+      if (recibo.result !== "applied") {
+        informar(recibo.message ?? "Não foi possível encerrar a conexão.");
+      } else {
+        escolher(null);
+        informar("Conexão encerrada. As transcrições continuam no Drive.");
+      }
+      await consulta.revalidar();
+    } catch {
+      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } finally {
+      ocupar(false);
+    }
+  }
+
+  const proibida =
+    consulta.erro instanceof FalhaDeDados &&
+    ["sem_sessao", "sem_permissao"].includes(consulta.erro.codigo);
+  return (
+    <Bloco titulo="Dispositivos" icone="permissao">
+      {consulta.erro ? (
+        <p role="alert">
+          {proibida
+            ? "Esta sessão não pode ver os dispositivos."
+            : "Não foi possível carregar os dispositivos."}
+        </p>
+      ) : !consulta.dados ? (
+        <p role="status">Carregando dispositivos…</p>
+      ) : consulta.dados.devices.length === 0 ? (
+        <p>Nenhum dispositivo de transcrição conectado.</p>
+      ) : (
+        <ul>
+          {consulta.dados.devices.map((item) => (
+            <li key={item.id}>
+              <strong>{item.name}</strong>
+              <p>
+                Timbro · versão {item.app_version} ·{" "}
+                {item.access_expired ? "Acesso vencido" : "Conectado"}
+              </p>
+              <p>Último contato: {data(item.last_contact_at)}</p>
+              <p>Último recebimento nesta conta: {data(item.last_received_at)}</p>
+              {escolhido === item.id ? (
+                <div>
+                  <p>Encerrar impede novos envios. As transcrições recebidas continuam no Drive.</p>
+                  <Botao disabled={ocupado} onClick={() => void encerrar(item.id)}>
+                    Confirmar encerramento
+                  </Botao>
+                  <Botao variante="texto" disabled={ocupado} onClick={() => escolher(null)}>
+                    Cancelar
+                  </Botao>
+                </div>
+              ) : (
+                <Botao variante="contorno" onClick={() => escolher(item.id)}>
+                  Encerrar conexão
+                </Botao>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {mensagem && <p role="status">{mensagem}</p>}
+    </Bloco>
+  );
+}
