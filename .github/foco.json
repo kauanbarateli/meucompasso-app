@@ -1,1 +1,1 @@
-{"testes": ["modules/arquivos/tests/exportacao-escala.banco.test.ts"]}
+{"testes": ["apps/web/tests/exportacao-escala.banco.test.ts"]}
