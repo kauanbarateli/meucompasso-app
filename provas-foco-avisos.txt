@@ -1,0 +1,15 @@
+provas/foco-avisos (f370197d7aa8bea4546efbcc757921f5e22448ec): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 321 s, 402 passaram, 4 falharam, 30 pulados
+  1x [memoria] painel.spec.ts › o Painel aberto vira o dia sozinho › na virada relê Tarefas e Agenda uma vez; antes dela não consulta ⇒ linha 922: Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 1 Object { "agendaDoPainel": 1, - "centralDeAvisos": 1, + "centralDeAvisos": 16, "drive": 1, "leituraAtual": 1, "rotinaDeHabitos": 1, "tarefasDeHoje": 1, }
+  1x a política de agora promete o prazo que a limpeza cumpre, e não o que ela usa de corte ⇒ AssertionError: expected '[{"titulo":"Em poucas palavras","para…' not to match /(?<!\d)(30|90|91|31|92|32) dias/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:84:57 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ Array(16) ] to deeply equal [ Array(13) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:205:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x quando a trilha não basta recusa copiar uma tabela nova sem anotação, em vez de sair sem ela ⇒ AssertionError: expected [ 'cabecas/exclusoes' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:1981:32 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  diferença: +   "aviso",
+  diferença: +   "escolha_de_aviso",
+  diferença: +   "preferencia_de_aviso",
+  diferença: - []
+  diferença: + [
+  diferença: +   "cabecas/exclusoes",
+  diferença: + ]
