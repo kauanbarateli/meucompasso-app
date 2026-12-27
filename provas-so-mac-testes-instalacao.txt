@@ -1,4 +1,4 @@
-provas/so-mac-testes-instalacao (10e04a4a4fc7338f339a54d76036304071088dff): VERMELHO
-minutos: 0
+provas/so-mac-testes-instalacao (3c5e63d38ac80ce7dc50b9b34522b2f0d0f24be9): VERDE
+minutos: 9
 Só o Mac (testes-mac): o Linux não rodou nesta rodada
-sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+testes-mac: success, 496 s, 136 passaram, 0 falharam, 54 pulados
