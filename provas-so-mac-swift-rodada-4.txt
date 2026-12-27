@@ -1,11 +1,4 @@
-provas/so-mac-swift-rodada-4 (6494312ba1bd8f2d2913237a34c6aac1daf83aa5): VERMELHO
-minutos: 2
+provas/so-mac-swift-rodada-4 (bff1f1f831a8357a4e8140c2b8be4fed4cf9ad36): VERDE
+minutos: 3
 Só o Mac (swift): o Linux não rodou nesta rodada
-swift: failure, 103 s
-  error: SwiftCompile normal arm64 apps/mac/Packages/DadosLocais/Tests/CopiaDoDriveTests.swift failed with a nonzero exit code. Command line:     cd apps
-  apps/mac/Packages/DadosLocais/Tests/CopiaDoDriveTests.swift:157:48: [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
-  [0;36m|[0;0m                                                `- [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
-  apps/mac/Packages/DadosLocais/Tests/CopiaDoDriveTests.swift:167:52: [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
-  [0;36m|[0;0m                                                    `- [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
-  error: Build failed
-  error: fatalError
+swift: success, 124 s, 159 passaram, 0 falharam, 0 pulados
