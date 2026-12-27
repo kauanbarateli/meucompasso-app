@@ -1,0 +1,4 @@
+provas/foco-fila-2 (f7e97f8d403286317c26b4d45748412886c44677): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 59 s, 161 passaram, 0 falharam, 0 pulados
