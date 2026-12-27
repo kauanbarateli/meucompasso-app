@@ -1,0 +1,5 @@
+provas/foco-impasse-exclusao (02a9c881de1fad37f9b9861e41b7644ba11cf391): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 45 s, 0 passaram, 3 falharam, 0 pulados
+  3x a exclusão espera a fila sem travar o link que a fila precisa soltar ⇒ error: permission denied to set role "app_eraser" at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompas
