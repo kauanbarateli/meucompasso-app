@@ -1,0 +1,15 @@
+provas/foco-chave-roteiro-509 (02d093a077f890dfcf9cdca4bfd530466b69e9a7): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 288 s, 35 passaram, 1 falharam, 0 pulados
+  1x [claro] ajustes.spec.ts › só o provedor escolhido indica a espera da autorização ⇒ linha 262: Error: expect(locator).toHaveText(expected) failed Locator: getByRole('dialog', { name: 'Conectar serviço' }).getByRole('status') Expected: "Aguardando autorização de Agenda simulada." Error: strict mode violation: getByRole('dialog', { name: 'Conectar serviço' }).getByRole('status') reso
+  medida 1x caiu fim da mensagem: { name: 'Conectar serviço' }).getByRole('status') resolved to 2 elements: 1) <span role="status" class="leitor">Aguardando autorização de Agenda simulada.</span> aka getByText('Aguardando autorização de') 2) <span role="status" class="leitor"></span> aka getByRole('dialog').getByRole('status').filter({ hasText: /^$/ }) Call log: - Expect "toHaveText" getByRole('dialog', { name: 'Conectar serviço' }).getByRole('status') with timeout 5000ms - waiting for getByRole('dialog', { name: 'Conectar serviço' }).getByRole('status') 260 | await expect(tarefas).toBeDisabled(); 261 | await expect(tarefas).not.toHaveAttribute("aria-busy", "true"); > 262 | await expect(seletor.getByRole("status")).toHaveText( | ^ 263 | "Aguardando autorização de Agenda simulada.", 264 | ); 265 | await conferirRespiro(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro-conexoes/ajustes.spec.ts:262:47
+  fase: [clickup] 13.9 s: tarefa trazida e aberta
+  fase: [clickup] 19.2 s: alteração descartada
+  fase: [clickup] 20.7 s: anotação guardada e comentário escrito
+  fase: [clickup] 23.6 s: comentário publicado
+  fase: [clickup] 24.6 s: envio que falhou e cancelamento
+  fase: [clickup] 27.3 s: duas versões da anotação
+  fase: [clickup] 28.4 s: leitura que falhou e pendência
+  fase: [clickup] 29.3 s: pessoas que mudaram
+  fase: [clickup] 30.2 s: criação revista, fim
