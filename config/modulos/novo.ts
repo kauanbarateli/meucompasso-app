@@ -124,8 +124,8 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   substituir(
     raiz,
     "apps/web/servidor/montagem.ts",
-    "  tarefasNoServidor,\n] as const;",
-    `  tarefasNoServidor,\n  ${nome}NoServidor,\n] as const;`,
+    "  }),\n] as const;",
+    `  }),\n  ${nome}NoServidor,\n] as const;`,
   );
   substituir(
     raiz,

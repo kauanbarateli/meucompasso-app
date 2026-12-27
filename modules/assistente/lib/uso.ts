@@ -99,6 +99,31 @@ export async function cancelarReserva({ banco, titular }: Contexto, id: Id) {
 }
 
 export const dadosDoAssistente: DadosDaConta = {
+  leitura: {
+    permissoes: {
+      titulo: "Permissões de inteligência artificial",
+      arquivo: "permissoes-de-ia",
+      campos: {
+        source_module: { rotulo: "Fonte" },
+        connection_id: { rotulo: "Conexão" },
+        policy: { rotulo: "Política" },
+        enabled: { rotulo: "Permissão ativa" },
+        changed_at: { rotulo: "Alterada em", formato: "instante" },
+      },
+    },
+    uso: {
+      titulo: "Uso de inteligência artificial",
+      arquivo: "uso-de-ia",
+      campos: {
+        requested_at: { rotulo: "Pedido em", formato: "instante" },
+        dispatched_at: { rotulo: "Enviado em", formato: "instante" },
+        sources: { rotulo: "Fontes" },
+        tokens: { rotulo: "Tokens" },
+        reserved_cents: { rotulo: "Reserva em centavos" },
+        cost_cents: { rotulo: "Custo em centavos" },
+      },
+    },
+  },
   async exportar({ banco, titular }) {
     const permissoes = await banco
       .selectFrom("ai_permissions")

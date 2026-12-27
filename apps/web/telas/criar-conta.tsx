@@ -3,10 +3,23 @@
 /** Criar conta. Não há quadro no Figma: só componentes do pacote, como a entrada. */
 import { type Fuso, instante, opcoesDeFuso, fuso as regiaoValida } from "@app/base/tempo";
 import { SENHA } from "@app/conta/dominio";
-import { Bloco, Botao, Campo, CampoEscolha, CampoSenha, Selecao } from "@app/ui";
+import {
+  Bloco,
+  Botao,
+  Campo,
+  CampoEscolha,
+  CampoSenha,
+  Selecao,
+  useAdotarCampo,
+  useHidratado,
+} from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import "./entrada.css";
 import { CascaDaEntrada } from "./entrada.tsx";
+import fusos from "./fusos.json";
+
+const marcaAceite = { "data-protecao-aceite": "" };
+const ACEITE = `document.addEventListener("click",function(e){var c=e.target;if(e.isTrusted&&c instanceof HTMLInputElement&&c.name==="aceite")c.setAttribute("data-marcado-pela-pessoa","")},true);window.addEventListener("pagehide",function(){var c=document.querySelector('input[name="aceite"]');if(c)c.removeAttribute("data-marcado-pela-pessoa")});window.addEventListener("pageshow",function(){var c=document.querySelector('input[name="aceite"]');if(c&&!c.hasAttribute("data-marcado-pela-pessoa"))c.checked=false});`;
 
 export interface DadosDoCadastro {
   nome: string;
@@ -31,11 +44,13 @@ export class CadastroRecusado extends Error {
 }
 
 export function CriarConta({
+  numero,
   nome,
   frase,
   textos,
   criar,
 }: {
+  numero?: string | undefined;
   nome: string;
   /** Nulo enquanto a frase prometer o que não existe. */
   frase: string | null;
@@ -44,12 +59,22 @@ export function CriarConta({
   /** Resolve quando a sessão existe. Recusa com `CadastroRecusado`. */
   criar(dados: DadosDoCadastro): Promise<void>;
 }) {
+  const hidratado = useHidratado();
   const formulario = useRef<HTMLFormElement>(null);
+  const campoFuso = useRef<HTMLSelectElement>(null);
+  const campoAceite = useRef<HTMLInputElement>(null);
   const emAndamento = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<CadastroRecusado | null>(null);
-  const [opcoes, setOpcoes] = useState<{ fuso: Fuso; nome: string }[]>([]);
+  const [opcoes, setOpcoes] = useState<{ fuso: string; nome: string }[]>(() =>
+    fusos.map((fuso) => ({ fuso, nome: fuso.replaceAll("_", " ") })),
+  );
   const [fuso, setFuso] = useState("");
+  useAdotarCampo(campoFuso, setFuso);
+  useAdotarCampo(campoAceite, () => {
+    const campo = campoAceite.current;
+    if (campo && !campo.hasAttribute("data-marcado-pela-pessoa")) campo.checked = false;
+  });
 
   // Só no navegador: a lista e o palpite são os dele, não os do servidor.
   useEffect(() => {
@@ -62,7 +87,7 @@ export function CriarConta({
     const conhecidos = Intl.supportedValuesOf("timeZone") as Fuso[];
     const regioes = conhecidos.includes(doNavegador) ? conhecidos : [doNavegador, ...conhecidos];
     setOpcoes(opcoesDeFuso(regioes, instante(new Date().toISOString())));
-    setFuso(doNavegador);
+    setFuso((escolhido) => escolhido || doNavegador);
   }, []);
 
   // Depois de desenhar o erro, o foco vai para o campo dele.
@@ -106,6 +131,9 @@ export function CriarConta({
     <CascaDaEntrada nome={nome} frase={frase} rodapeEmOutraAba>
       <Bloco titulo="Criar conta">
         {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
+        {/* A restauração do navegador não é aceite: só um gesto nesta página conta. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo deste arquivo. */}
+        <script nonce={numero} {...marcaAceite} dangerouslySetInnerHTML={{ __html: ACEITE }} />
         <form
           ref={formulario}
           method="post"
@@ -137,6 +165,7 @@ export function CriarConta({
             </p>
           )}
           <CampoEscolha
+            ref={campoFuso}
             id="fuso"
             name="fuso"
             rotulo="Fuso horário"
@@ -144,6 +173,7 @@ export function CriarConta({
             onChange={(evento) => setFuso(evento.currentTarget.value)}
             erro={erroDe("fuso")}
           >
+            {!fuso && <option value="">Escolha o fuso horário</option>}
             {opcoes.map((opcao) => (
               <option key={opcao.fuso} value={opcao.fuso}>
                 {opcao.nome}
@@ -152,7 +182,9 @@ export function CriarConta({
           </CampoEscolha>
           <div className="entrada-aceite">
             <Selecao
+              ref={campoAceite}
               name="aceite"
+              autoComplete="off"
               rotulo="Li e aceito os termos de uso e a política de privacidade."
               aria-invalid={erroDe("aceite") ? true : undefined}
               aria-describedby={erroDe("aceite") ? "aceite-erro" : undefined}
@@ -178,7 +210,12 @@ export function CriarConta({
               {falha.emailEmUso && <a href="/entrar">Entrar</a>}
             </p>
           )}
-          <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!fuso}>
+          <Botao
+            type="submit"
+            variante="horizonte"
+            carregando={enviando}
+            disabled={!hidratado || !fuso}
+          >
             Criar conta
           </Botao>
         </form>

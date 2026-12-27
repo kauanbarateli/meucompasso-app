@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FontesDaOperacao, PortaDeDados } from "./dados.ts";
+import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "./dados.ts";
 
 export interface PortaDeNavegacao {
   endereco: string;
@@ -29,8 +29,12 @@ export interface Cliente extends FontesDaOperacao {
   segurarJanelas?: boolean | (() => boolean);
   /** A casca compartilha o mesmo registro com a porta que trata o aceite. */
   registroDeJanelas?: RegistroDeJanelas;
+  /** A casca incrementa quando o aceite é confirmado sem desmontar a tela. */
+  aceitesConfirmados?: number;
   dados: PortaDeDados;
   navegacao: PortaDeNavegacao;
+  /** Abre a entrada ao perder a sessão em uma consulta, quando a tela pode sair. */
+  abrirEntradaAoPerderSessao?: boolean;
 }
 
 interface SinalDaJanela {
@@ -539,15 +543,18 @@ export function useConsulta<Dados>(
     validade = 0,
     mudaComDia = true,
     relerAoMontar = true,
+    segurarEntrada = false,
     validar,
   }: {
     validade?: number;
     mudaComDia?: boolean;
     relerAoMontar?: boolean;
+    /** Com a entrada automática ligada, mantém na tela o texto que ainda precisa ser salvo. */
+    segurarEntrada?: boolean;
     validar?: (valor: unknown) => Dados;
   } = {},
 ) {
-  const { dados: porta } = useCliente();
+  const { dados: porta, navegacao, abrirEntradaAoPerderSessao = false } = useCliente();
   // É preciso registrar durante o desenho: ele pode lançar antes de montar efeitos.
   useRegistrarConsultaDoBloco(nome);
   const consultas = useQueryClient();
@@ -571,8 +578,13 @@ export function useConsulta<Dados>(
     const prazo = setTimeout(() => setDemorado(true), 3_000);
     return () => clearTimeout(prazo);
   }, [consulta.isFetching]);
-  // Sessão recusada não é daqui: quem monta a porta decide o que fazer, e a tela não sai.
   const erro = consulta.error;
+  const faltaSessao = erro instanceof FalhaDeDados && erro.codigo === "sem_sessao";
+  useEffect(() => {
+    if (abrirEntradaAoPerderSessao && faltaSessao && !segurarEntrada) {
+      navegacao.irPara("entrada");
+    }
+  }, [abrirEntradaAoPerderSessao, faltaSessao, navegacao, segurarEntrada]);
 
   const revalidar = useCallback(
     () => consultas.invalidateQueries({ queryKey: [nome] }),

@@ -60,6 +60,19 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertTrue(Servidor.pedidos.isEmpty)
     }
 
+    func testSoGetAdotaARenovacaoQueDevolveSemRedeNaPrimeiraFalha() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        await portador.falhar(.semInternet)
+
+        _ = await cliente.consultar("tarefasDeHoje", tela: 1)
+        _ = await cliente.enviar(Data("{}".utf8), tela: 1)
+        _ = await cliente.receberCopia(PedidoDeCopia(cursor: nil, titular: "conta-a"), tela: 1)
+
+        let credenciaisParaLeitura = await portador.credenciaisParaLeitura
+        XCTAssertEqual(credenciaisParaLeitura, 1)
+    }
+
     func testTokenRecusadoRenovaERepeteUmaVez() async throws {
         Servidor.semSessao()
         Servidor.responder(200, Servidor.reciboAplicado)
@@ -72,6 +85,16 @@ final class ClienteComAcessoTests: XCTestCase {
             Servidor.pedidos.map { $0.cabecalhos["authorization"] }, ["Bearer acesso-1", "Bearer acesso-2"])
         let encerrados = await portador.encerrados
         XCTAssertEqual(encerrados, [])
+    }
+
+    func testRecusaRealDaLeituraPrevaleceSeARedeCaiNaRenovacao() async throws {
+        Servidor.semSessao()
+        let portador = PortadorDeMentira(semRedeAoRenovarLeitura: true)
+
+        let resultado = try await cliente(portador).consultar("tarefasDeHoje", tela: 1).resultado
+
+        guard case .falha("sem_sessao", _) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertEqual(Servidor.pedidos.count, 1)
     }
 
     func testRecusadoTambemOTokenNovoOAcessoAcabou() async throws {
@@ -152,9 +175,13 @@ actor PortadorDeMentira: Portador {
     private var contaAtual: String? = "conta-a"
     private var falha: FalhaDeAcesso?
     private(set) var encerrados: [String] = []
+    private(set) var credenciaisParaLeitura = 0
 
-    init(descartarTokenAoEncerrar: Bool = false) {
+    private let semRedeAoRenovarLeitura: Bool
+
+    init(descartarTokenAoEncerrar: Bool = false, semRedeAoRenovarLeitura: Bool = false) {
         self.descartarTokenAoEncerrar = descartarTokenAoEncerrar
+        self.semRedeAoRenovarLeitura = semRedeAoRenovarLeitura
     }
 
     func pausar() { (contaAtual, falha) = (nil, .semSessao) }
@@ -172,9 +199,19 @@ actor PortadorDeMentira: Portador {
         return Credencial(token: "acesso-\(numero)", conta: contaAtual)
     }
 
+    func credencialParaLeitura() async throws -> Credencial {
+        credenciaisParaLeitura += 1
+        return try credencial()
+    }
+
     func recusada(_ token: String) throws -> Credencial {
         if token == "acesso-\(numero)" { numero += 1 }
         return try credencial()
+    }
+
+    func recusadaParaLeitura(_ token: String) async throws -> Credencial {
+        if semRedeAoRenovarLeitura { throw FalhaDeAcesso.semInternet }
+        return try recusada(token)
     }
 
     func encerrado(_ token: String) {

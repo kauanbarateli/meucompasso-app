@@ -1,5 +1,6 @@
+import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
-import type { Provedor } from "@app/conexoes/servidor";
+import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
 import type { ProvedorDeDesenvolvimento } from "./registro-provedores.ts";
 
 const SERVICOS = [
@@ -31,10 +32,29 @@ const SERVICOS = [
 ] as const satisfies readonly Omit<Provedor, "autorizador">[];
 
 export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvolvimento[] {
-  return SERVICOS.map((servico) => ({
+  const genericos = SERVICOS.map((servico) => ({
     ...servico,
     autorizador: criarProvedorSimulado({
       endereco: `${origem}/simulacao-conexoes/${servico.servico}`,
     }),
   }));
+  const google = criarGoogleSimulado({
+    endereco: `${origem}/simulacao-conexoes/google`,
+    calendarios: (identidade) =>
+      identidade === "conta-1"
+        ? [
+            { id: "pessoal", nome: "Agenda pessoal" },
+            {
+              id: "comprido",
+              nome: "Calendário com um nome comprido para conferir a quebra na janela",
+            },
+            { id: "reunioes", nome: "Reuniões" },
+            { id: "viagens", nome: "Viagens" },
+            { id: "aulas", nome: "Aulas" },
+            { id: "aniversarios", nome: "Aniversários" },
+            { id: "consultas", nome: "Consultas" },
+          ]
+        : [],
+  });
+  return [...genericos, { ...provedorDoGoogle(google, google.transportar), autorizador: google }];
 }

@@ -52,6 +52,9 @@ export default defineConfig({
   build: {
     // O WebKit do macOS 13.3, o mais antigo que o app aceita.
     target: "safari16.4",
+    // Capas pequenas via data: cabem na política do pacote e dispensam um tipo no leitor nativo.
+    assetsInlineLimit: (arquivo, dados) =>
+      arquivo.endsWith(".webp") && dados.length <= 16 * 1024 ? true : undefined,
     outDir: aqui("../../dist/mac/pacote"),
     emptyOutDir: true,
     rollupOptions: { input: { index: pagina("index"), vitrine: pagina("vitrine") } },

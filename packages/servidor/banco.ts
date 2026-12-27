@@ -10,7 +10,11 @@ import pg, { type PoolConfig } from "pg";
 import type { Transacao } from "./modulo.ts";
 
 export interface Banco {
-  comoPessoa<T>(titular: Id, trabalho: (banco: Transacao) => Promise<T>): Promise<T>;
+  comoPessoa<T>(
+    titular: Id,
+    trabalho: (banco: Transacao) => Promise<T>,
+    opcoes?: { retrato?: boolean },
+  ): Promise<T>;
   /** O mesmo, em transação que não escreve nem trava linha. */
   lerComoPessoa<T>(titular: Id, trabalho: (banco: Transacao) => Promise<T>): Promise<T>;
   /** O papel que atravessa contas, e só enxerga a fila e as datas do que vence. */
@@ -95,11 +99,16 @@ export function criarBanco(configuracao: PoolConfig): Banco {
   // biome-ignore lint/suspicious/noExplicitAny: o serviço não conhece as tabelas dos módulos.
   const banco = new Kysely<any>({ dialect: new PostgresDialect({ pool }) });
 
-  const comoPessoa: Banco["comoPessoa"] = async (titular, trabalho) => {
+  const comoPessoa: Banco["comoPessoa"] = async (titular, trabalho, { retrato = false } = {}) => {
     const anotacao: Anotacao = {};
+    const transacao = banco.transaction();
+    // O isolamento e a proteção contra escrita entram antes de a sessão adquirir o retrato.
+    const comIsolamento = retrato
+      ? transacao.setIsolationLevel("repeatable read").setAccessMode("read only")
+      : transacao;
     try {
       return await emCurso.run(anotacao, () =>
-        banco.transaction().execute(async (transacao) => {
+        comIsolamento.execute(async (transacao) => {
           await sql`SET LOCAL ROLE app_person`.execute(transacao);
           await sql`
             SELECT set_config('app.owner_id', ${titular}, true),
