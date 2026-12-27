@@ -1,0 +1,13 @@
+provas/foco-base-158 (c1ead592173a082f0de94f50a28b43728d29f6e3): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 401 s, 438 passaram, 4 falharam, 0 pulados
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(160) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(159) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: Sem diagnóstico: /estudos: expected [ '/estudos' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:36:65 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ Array(131) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x B não lê, não altera e não escolhe o curso de A ⇒ AssertionError: expected undefined to be null at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:473:65 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modu
+  diferença: +   "desligarGmailDoGoogle",
+  diferença: - []
+  diferença: + [
+  diferença: +   "/estudos",
+  diferença: + ]
