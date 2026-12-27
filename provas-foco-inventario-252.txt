@@ -1,0 +1,13 @@
+provas/foco-inventario-252 (3e0ad21aa13532dc0521e34a84e87448f3718010): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 28 s, 4 passaram, 5 falharam, 0 pulados
+  1x o catálogo migrado e o inventário têm as mesmas tabelas e colunas ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:40:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_j
+  1x a conferência acusa tabela sem declaração ⇒ AssertionError: expected [ …(2) ] to deeply equal [ 'public.tasks: sem declaração' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:61:39 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite
+  1x a conferência acusa tabela declarada duas vezes ⇒ AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:65:71 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa tabela declarada que não existe ⇒ AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:72:61 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa coluna nova sem classificação, e coluna declarada que saiu ⇒ AssertionError: expected [ …(3) ] to deeply equal [ …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:83:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.assistant_proposals.agent_generation: coluna sem declaração",
+  diferença: + ]
