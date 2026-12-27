@@ -1,4 +1,50 @@
-provas/foco-tipos-cofre (ec88df21722c98ce68fc404681ea2bc3d3973f8c): VERDE
+provas/foco-tipos-cofre (e4d366cc75457455c383e80153b6710feaf9b60e): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 23 s
+tipos: failure, 27 s
+  $ tsc -b
+  apps/mac/tests/contrato-dos-modulos.test.ts(148,17): error TS2339: Property 'privadas' does not exist on type 'ModuloNoServidor | { id: "conta"; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; rotulosDeCapacidade: { readonly "conta.ler": "Ler os dados da conta"; readonly "conta.escrev
+    Property 'privadas' does not exist on type '{ id: "conta"; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; rotulosDeCapacidade: { readonly "conta.ler": "Ler os dados da conta"; readonly "conta.escrever": "Alterar os dados e dispositivos da conta"; }; ... 5 more ...; criar: ...; }'.
+  apps/mac/tests/contrato-dos-modulos.test.ts(150,12): error TS18046: 'acesso' is of type 'unknown'.
+  apps/mac/tests/contrato-dos-modulos.test.ts(150,39): error TS18046: 'acesso' is of type 'unknown'.
+  apps/mac/tests/contrato-dos-modulos.test.ts(150,77): error TS18046: 'acesso' is of type 'unknown'.
+  apps/mac/tests/contrato-dos-modulos.test.ts(161,46): error TS2339: Property 'privadas' does not exist on type 'ModuloNoServidor | { id: "conta"; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; rotulosDeCapacidade: { readonly "conta.ler": "Ler os dados da conta"; readonly "conta.escrev
+    Property 'privadas' does not exist on type '{ id: "conta"; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; rotulosDeCapacidade: { readonly "conta.ler": "Ler os dados da conta"; readonly "conta.escrever": "Alterar os dados e dispositivos da conta"; }; ... 5 more ...; criar: ...; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  contracts/ponte-mac/v1/pedido.schema.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       25  25 │         "type": "object",
+       26  26 │         "additionalProperties": false,
+       27     │ - ······"required":·[
+       28     │ - ········"contract",
+       29     │ - ········"type",
+       30     │ - ········"name",
+       31     │ - ········"input"
+       32     │ - ······],
+           27 │ + ······"required":·["contract",·"type",·"name",·"input"],
+       33  28 │         "properties": {
+       34  29 │           "contract": {
+      ······· │
+       50  45 │         "type": "object",
+       51  46 │         "additionalProperties": false,
+       52     │ - ······"required":·[
+       53     │ - ········"contract",
+       54     │ - ········"type",
+       55     │ - ········"operation"
+       56     │ - ······],
+           47 │ + ······"required":·["contract",·"type",·"operation"],
+       57  48 │         "properties": {
+       58  49 │           "contract": {
+      ······· │
+       96  87 │           },
+       97  88 │           "observed_version": {
+       98     │ - ··········"type":·[
+       99     │ - ············"integer",
+      100     │ - ············"null"
+      101     │ - ··········],
+           89 │ + ··········"type":·["integer",·"null"],
+      102  90 │             "minimum": 1
+      103  91 │           },
+      ······· │
+      121 109 │               "type": "object",
