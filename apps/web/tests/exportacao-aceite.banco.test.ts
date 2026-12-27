@@ -68,7 +68,13 @@ const PROJECOES = [
       deletion_started_at: "Relógio interno da revogação durante a exclusão da conta.",
       events_read_at: "Relógio técnico da última leitura de eventos pela tela.",
     },
-    complementares: ["permissions", "service_name", "permission_names"],
+    complementares: [
+      "permissions",
+      "disabled_permissions",
+      "service_name",
+      "permission_names",
+      "disabled_permission_names",
+    ],
   },
   {
     modulo: "conexoes",

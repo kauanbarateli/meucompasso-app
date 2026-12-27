@@ -26,6 +26,11 @@ const projecao = parteDaContaPorId(
         WHERE p.owner_id = connections.owner_id AND p.connection_id = connections.id AND p.granted
         ORDER BY p.permission
       )`.as("permissions"),
+        sql<string[]>`ARRAY(
+        SELECT p.permission FROM connection_permissions p
+        WHERE p.owner_id = connections.owner_id AND p.connection_id = connections.id AND p.disabled_at IS NOT NULL
+        ORDER BY p.permission
+      )`.as("disabled_permissions"),
       ])
       .where("owner_id", "=", titular),
   "id",
@@ -34,7 +39,7 @@ const projecao = parteDaContaPorId(
     leitura: {
       titulo: "Contas e conexões",
       arquivo: "conexoes",
-      omitir: ["service", "permissions"],
+      omitir: ["service", "permissions", "disabled_permissions"],
       campos: {
         service_name: { rotulo: "Serviço" },
         label: { rotulo: "Conta conectada" },
@@ -53,6 +58,7 @@ const projecao = parteDaContaPorId(
           valores: { expired: "Expirada", refused: "Recusada", revoked: "Revogada" },
         },
         permission_names: { rotulo: "Permissões concedidas" },
+        disabled_permission_names: { rotulo: "Serviços desligados no aplicativo" },
         connected_at: { rotulo: "Conectada em", formato: "instante" },
         needs_since: { rotulo: "Precisa reconectar desde", formato: "instante" },
         updated_at: { rotulo: "Atualizada em", formato: "instante" },
@@ -90,6 +96,11 @@ export function conexoesNaCopia(provedores: ReadonlyMap<string, Provedor>): Part
             ...linha,
             service_name: provedor?.nome ?? "Serviço sem descrição",
             permission_names: linha.permissions.map(
+              (id) =>
+                provedor?.permissoes.find((permissao) => permissao.id === id)?.nome ??
+                "Permissão sem descrição",
+            ),
+            disabled_permission_names: linha.disabled_permissions.map(
               (id) =>
                 provedor?.permissoes.find((permissao) => permissao.id === id)?.nome ??
                 "Permissão sem descrição",

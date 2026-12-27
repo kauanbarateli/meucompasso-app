@@ -181,7 +181,7 @@ it("conserva regra, ocorrência movida e cancelamento de uma série", async () =
     {
       external_id: "cancelada",
       series_id: "serie",
-      original_start: { dia: "2026-10-15" },
+      original_start: { date: "2026-10-15" },
       cancelled: true,
     },
     {
@@ -477,6 +477,23 @@ it("ler a cópia adia o registro por dez minutos e adianta sem duplicar uma conf
       [pessoa.titular, conexao],
     );
   const primeiraLeitura = await registros();
+  const parte = bancada.conexoes.modulo.dadosDaConta.partes?.find(
+    (item) => item.tipo === "conexoes",
+  );
+  if (!parte) throw new Error("Faltou a parte das conexões.");
+  const copia = await bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    parte.ler(
+      {
+        banco,
+        titular: pessoa.titular,
+        fuso: fuso("America/Sao_Paulo"),
+        agora: bancada.ambiente.relogio.agora(),
+      },
+      null,
+      20,
+    ),
+  );
+  expect(JSON.stringify(copia)).not.toContain("events_read_at");
   const pendentes = async () =>
     bancada.ambiente.comoAdmin(
       "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
