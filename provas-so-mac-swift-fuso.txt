@@ -1,11 +1,4 @@
-provas/so-mac-swift-fuso (122a22fa701746ba2a9a63e91d6db503628888d7): VERMELHO
-minutos: 1
+provas/so-mac-swift-fuso (77b9dba1a6019e788bf9ef0e0f9afe370ce25312): VERDE
+minutos: 4
 Só o Mac (swift): o Linux não rodou nesta rodada
-swift: failure, 57 s
-  error: SwiftCompile normal arm64 apps/mac/Packages/DadosLocais/Sources/ClienteDaAPI.swift failed with a nonzero exit code. Command line:     cd apps
-  apps/mac/Packages/DadosLocais/Sources/ClienteDaAPI.swift:197:24: [1;31merror: [1;39mcannot assign value of type '(conta: String?, resposta: RespostaDoServico)' to type 'RespostaDoServico'[0;0m
-  [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot assign value of type '(conta: String?, resposta: RespostaDoServico)' to type 'RespostaDoServico'[0;0m
-  apps/mac/Packages/DadosLocais/Sources/ClienteDaAPI.swift:199:24: [1;31merror: [1;39mcannot assign value of type '(conta: String?, resposta: RespostaDoServico)' to type 'RespostaDoServico'[0;0m
-  apps/mac/Packages/DadosLocais/Sources/ClienteDaAPI.swift:202:24: [1;31merror: [1;39mcannot assign value of type '(conta: String?, resposta: RespostaDoServico)' to type 'RespostaDoServico'[0;0m
-  error: Build failed
-  error: fatalError
+swift: success, 212 s, 241 passaram, 0 falharam, 1 pulados
