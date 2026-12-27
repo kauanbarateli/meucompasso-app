@@ -1,0 +1,6 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "diagnostico",
+  "code": "falha_interface",
+  "screen": "tarefas"
+}
