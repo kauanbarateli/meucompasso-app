@@ -1,0 +1,3 @@
+ALTER TABLE stored_versions VALIDATE CONSTRAINT stored_versions_status_v2;
+ALTER TABLE stored_versions VALIDATE CONSTRAINT stored_versions_content_v2;
+ALTER TABLE stored_versions VALIDATE CONSTRAINT stored_versions_checking_v2;
