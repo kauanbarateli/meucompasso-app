@@ -1,0 +1,7 @@
+provas/foco-recarga-opus (07d2a46c7bdd215bea86264dbeaca29c160145f5): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 125 s, 10 passaram, 10 falharam, 0 pulados
+  10x [next-safari] tarefas-recarga-foco.spec.ts › sonda do foco depois de recarregar com a folha aberta ⇒ linha 46: Error: expect(received).toBe(expected) // Object.is equality Expected: "Descrição sintética" Received: ""
+  medida 10x passou {"valor":"Descrição sintética","eventos":["à vista","coberta","abrir coberta","aberta, ativo body:","à vista","escrever","focusin textarea:descricao","focusout textarea:descricao","focusin button:Fechar","input textarea:descricao","focusout button:Fechar","focusin textarea:descricao"]}
+  medida 10x caiu {"valor":"","eventos":["à vista","coberta","abrir coberta","aberta, ativo body:","à vista","escrever","focusin textarea:descricao","focusout textarea:descricao","focusin button:Fechar"]}
