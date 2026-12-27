@@ -1,0 +1,9 @@
+provas/foco-telas-109b (e2ee5e48de6e5eeb57e544d49bb543f1d7cbafd2): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 190 s, 70 passaram, 5 falharam, 15 pulados
+  1x [next] agenda-google.spec.ts › o filtro por conta funciona pelo teclado, esconde a conta e diz quando nada sobra ⇒ linha 146: Error: locator.uncheck: Clicking the checkbox did not change its state Call log: - waiting for getByRole('group', { name: 'Contas exibidas' }).getByRole('checkbox').first() - locator resolved to <input checked type="checkbox"/> - attempting click action - waiting for element to be visible
+  1x [next] agenda-google.spec.ts › o compromisso conectado abre o detalhe de leitura e devolve o foco ⇒ linha 64: Error: apiResponse.json: Response has been disposed
+  1x [next] pasta-de-projeto.spec.ts › a pasta abre e fecha pelo teclado e permite escolher e remover a capa ⇒ linha 19: Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Projeto sintético' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Projeto sintético' }) with timeout 5000ms - waiting for getB
+  1x [next] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (light) ⇒ linha 198: Error: Painel: foco em Painel Painel: foco em Painel expect(received).toBe(expected) // Object.is equality Expected: true Received: false Call Log: - Timeout 5000ms exceeded while waiting on the predicate
+  1x [next] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (dark) ⇒ linha 198: Error: Painel: foco em Painel Painel: foco em Painel expect(received).toBe(expected) // Object.is equality Expected: true Received: false Call Log: - Timeout 5000ms exceeded while waiting on the predicate
