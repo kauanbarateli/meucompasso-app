@@ -25,6 +25,7 @@ import {
   projetarSemana,
   type ReservaDeTempo,
 } from "@app/agenda/dominio";
+import type { ConsultaDoDrive } from "@app/arquivos/contrato";
 import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { diaCivil, diaCivilDe, type Fuso, instante, somarDias } from "@app/base/tempo";
@@ -60,6 +61,7 @@ export interface Controle {
   segurar: boolean;
   soltar(fim?: DesfechoDoEnvio): void;
   derrubarConsultas: boolean;
+  drive?: ConsultaDoDrive;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
@@ -483,8 +485,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
-      if (nome === "drive")
-        return { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false };
+      if (nome === "drive") {
+        return (
+          controle.drive ?? { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false }
+        );
+      }
       if (nome !== "tarefasDeHoje") throw new FalhaDeDados("nao_encontrado", "Sem consulta.");
       if (controle.tarefasInvalidas === "vazia") return {};
       const resposta = montarTarefasDeHoje({
