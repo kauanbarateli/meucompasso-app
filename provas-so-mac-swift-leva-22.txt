@@ -1,0 +1,11 @@
+provas/so-mac-swift-leva-22 (b98429a5c71a7b49423d62f537c5701ac84c7246): VERMELHO
+minutos: 1
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 53 s
+  error: SwiftCompile normal arm64 apps/mac/Packages/DadosLocais/Sources/ArmazemDaCopia.swift failed with a nonzero exit code. Command line:     cd apps
+  apps/mac/Packages/DadosLocais/Sources/ArmazemDaCopia.swift:63:48: [1;31merror: [1;39mcannot find 'lerRegistros' in scope[0;0m
+  [0;36m|[0;0m                                                `- [1;31merror: [1;39mcannot find 'lerRegistros' in scope[0;0m
+  apps/mac/Packages/DadosLocais/Sources/ArmazemDaCopia.swift:113:36: [1;31merror: [1;39mcannot find 'lerRegistros' in scope[0;0m
+  [0;36m|[0;0m                                    `- [1;31merror: [1;39mcannot find 'lerRegistros' in scope[0;0m
+  error: Build failed
+  error: fatalError
