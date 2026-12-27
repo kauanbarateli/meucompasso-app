@@ -1,0 +1,13 @@
+provas/rodada-3 (10e947183b2ccef721e0fe3ee5f182c961076b04): VERMELHO
+minutos: 36
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 24 s
+roteiro-1de4: success, 463 s (preparo 78 s), 225 passaram, 0 falharam, 94 pulados
+roteiro-2de4: success, 387 s (preparo 75 s), 203 passaram, 0 falharam, 110 pulados
+roteiro-3de4: success, 334 s (preparo 53 s), 194 passaram, 0 falharam, 138 pulados
+roteiro-4de4: failure, 376 s (preparo 64 s), 220 passaram, 2 falharam, 123 pulados
+  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie ⇒ Error: expect(received).toBeGreaterThan(expected) Expected: > 1800840445.395 Received: 1800754045.33 Call Log: - Timeout 10000ms exceeded while waiting on the predicate
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+testes-1de2: success, 148 s (preparo 17 s), 1216 passaram, 0 falharam, 79 pulados
+testes-2de2: success, 172 s (preparo 25 s), 1246 passaram, 0 falharam, 98 pulados
+tipos: success, 19 s
