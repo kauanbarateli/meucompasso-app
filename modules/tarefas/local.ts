@@ -6,13 +6,6 @@ import type { Catalogo } from "@app/sync/protocolo";
 import { filtroDeTarefas } from "./contrato.ts";
 import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "./dominio.ts";
 
-export {
-  type CampoEmConflito,
-  type ConflitoDeTarefa,
-  escolhasDaFila,
-  type RascunhoDeTarefa,
-} from "./lib/escolhas-da-fila.ts";
-
 /** Leitura já aberta na cópia do titular. O armazém entrega as linhas decifradas. */
 export interface LeituraLocalDeTarefas {
   listar(): Promise<readonly TarefaDoDia[]>;
@@ -80,9 +73,10 @@ export async function detalheDaTarefa(leitura: LeituraLocalDeTarefas, { id }: { 
   return { ...campos, ...(completed_at && { completed_at }) };
 }
 
-/** Só as três operações que o Painel do Mac pode gravar sem rede. */
+/** Operações da fila local; editar preserva correções de um envio sem resposta. */
 export const catalogoLocalDeTarefas: Catalogo = {
   criarTarefa: { type: "tarefa", acao: "criar", campos: ["title", "description", "due_on"] },
+  editarTarefa: { type: "tarefa", acao: "editar" },
   concluirTarefa: { type: "tarefa", acao: "editar" },
   reabrirTarefa: { type: "tarefa", acao: "editar" },
 };

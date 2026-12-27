@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./dados": "./dados.ts",
+    "./envio": "./envio.ts",
     "./http": "./http.ts",
     "./interface": "./interface.tsx",
     "./mac": "./mac.ts"

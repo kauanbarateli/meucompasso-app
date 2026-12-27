@@ -2,9 +2,10 @@
  * O que a tela do Mac sabe do envio: em que pé a fila está e o que espera uma escolha. Lê a visão
  * do motor e devolve a escolha como comando novo; nada se descarta antes dela.
  */
+import type { RascunhoNaFila } from "@app/cliente/envio";
 import type { CicloDeSincronizacao } from "@app/sync/ciclo";
 import type { Motor, Resultado, Visao } from "@app/sync/motor";
-import { type ConflitoDeTarefa, escolhasDaFila, type RascunhoDeTarefa } from "@app/tarefas/local";
+import { type ConflitoParaResolver, escolhasDaFila } from "./escolhas-da-fila.ts";
 
 export type SituacaoDoEnvio =
   "em_dia" | "sem_internet" | "enviando" | "esperando" | "precisa_de_voce";
@@ -15,8 +16,8 @@ export interface ResumoDoEnvio {
   esperando: number;
   ultimaLeitura: string | null;
   proximaTentativa: number | null;
-  conflitos: ConflitoDeTarefa[];
-  rascunhos: (RascunhoDeTarefa & { titulo: string | null })[];
+  conflitos: ConflitoParaResolver[];
+  rascunhos: (RascunhoNaFila & { titulo: string | null })[];
   /** Tarefas paradas que se resolvem na própria lista. */
   paradas: number;
 }
@@ -29,7 +30,7 @@ export interface EnvioNaTela {
   observar(ouvir: () => void): () => void;
   tentarAgora(): void;
   resolverConflito(
-    conflito: ConflitoDeTarefa,
+    conflito: ConflitoParaResolver,
     escolhas: Record<string, "meu" | "outro">,
   ): Promise<void>;
   descartarRascunho(id: string): Promise<void>;
