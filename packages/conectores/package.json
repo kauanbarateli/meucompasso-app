@@ -1,0 +1,26 @@
+{
+  "name": "@app/conectores",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ia": "./ia.ts",
+    "./simulador-ia": "./simulador-ia.ts",
+    "./operacao": "./operacao.ts",
+    "./desafio": "./desafio.ts",
+    "./simulador-desafio": "./simulador-desafio.ts",
+    "./email": "./email.ts",
+    "./simulador-email": "./simulador-email.ts",
+    "./simulador": "./simulador.ts",
+    "./armazenamento": "./armazenamento.ts",
+    "./autorizacao": "./autorizacao.ts",
+    "./simulador-autorizacao": "./simulador-autorizacao.ts",
+    "./simulador-armazenamento": "./simulador-armazenamento.ts",
+    "./google/autorizacao": "./google/autorizacao.ts",
+    "./google/calendarios": "./google/calendarios.ts",
+    "./google/eventos": "./google/eventos.ts",
+    "./google/simulador": "./google/simulador.ts"
+  },
+  "dependencies": {
+    "aws4fetch": "1.0.20"
+  }
+}

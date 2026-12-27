@@ -1,0 +1,885 @@
+/** A fila de envio (ADR 0063), pela porta, com o provedor sintético. */
+import { instante } from "@app/base/tempo";
+import { simularProvedorDeEmail } from "@app/conectores/simulador-email";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Ambiente } from "../../testes/ambiente.ts";
+import { criarCorreio, LIMITES_DE_EMAIL } from "../email.ts";
+import { abrirAnotacoes } from "./apoio.ts";
+
+const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
+const SEGREDO = `1:${"s".repeat(43)}`;
+const NOVO = `2:${"n".repeat(43)}`;
+const REMETENTE = "nao-responda@exemplo.invalid";
+
+let ambiente: Ambiente;
+let adiantado = 0;
+let provedor: ReturnType<typeof simularProvedorDeEmail>;
+let registros: object[] = [];
+
+const agora = () => instante(new Date(Date.now() + adiantado).toISOString());
+const correio = (segredo = SEGREDO, prazoDoEnvioMs?: number) =>
+  criarCorreio({
+    ...(prazoDoEnvioMs && { prazoDoEnvioMs }),
+    conexoes: ambiente.banco.conexoes,
+    segredo,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+  });
+
+beforeAll(async () => {
+  ambiente = await abrirAnotacoes();
+});
+beforeEach(async () => {
+  await ambiente.comoAdmin(
+    "DELETE FROM identity.email_outbox; DELETE FROM identity.email_sent;" +
+      " DELETE FROM identity.email_suppression; DELETE FROM identity.email_count",
+  );
+  adiantado = 0;
+  registros = [];
+  provedor = simularProvedorDeEmail();
+});
+afterAll(() => ambiente?.fechar());
+
+/** Uma conta sintética com o e-mail confirmado. */
+async function conta() {
+  const { titular } = await ambiente.pessoa();
+  const [linha] = await ambiente.comoAdmin<{ email: string }>(
+    'UPDATE identity."user" SET "emailVerified" = true WHERE id = $1 RETURNING email',
+    [titular],
+  );
+  return { titular, email: (linha as { email: string }).email };
+}
+
+async function recuperacao(email: string) {
+  const token = await ambiente.identidade.senhas.emitirRecuperacao(email, agora(), 3600);
+  const link = `https://exemplo.invalid/nova-senha#${token}`;
+  return { tipo: "recuperacao" as const, para: email, assunto: "", texto: "", link };
+}
+
+const avisar = ({ email, titular }: { email: string; titular: string }) =>
+  correio().enfileirar({
+    tipo: "senha_trocada",
+    para: email,
+    conta: titular,
+    assunto: "",
+    texto: "",
+  });
+const confirmacao = ({ email }: { email: string }) => ({
+  tipo: "confirmacao" as const,
+  para: email,
+  assunto: "",
+  texto: "",
+  link: "https://exemplo.invalid/confirmar#sintetico",
+  codigo: "000000",
+});
+/** Manda confirmações que enchem a hora do endereço. */
+async function encherDeConfirmacoes(email: string) {
+  for (let n = 0; n < LIMITES_DE_EMAIL.porHoraEEndereco; n++) {
+    await correio().enfileirar(confirmacao({ email }));
+    await correio().despachar();
+  }
+}
+const trocarSenha = (titular: string) =>
+  ambiente.comoAdmin("DELETE FROM identity.password_recovery WHERE owner_id = $1", [titular]);
+const chegaram = () => provedor.entregues.map((e) => e.mensagem.tipo);
+
+/** Enche a hora do endereço com links que ainda valem. */
+async function encher(email: string) {
+  for (let n = 0; n < LIMITES_DE_EMAIL.porHoraEEndereco; n++) {
+    await pedir(email);
+    await correio().despachar();
+  }
+}
+
+async function pedir(email: string) {
+  const mensagem = await recuperacao(email);
+  await correio().enfileirar(mensagem);
+  return mensagem;
+}
+
+const fila = () =>
+  ambiente.comoAdmin<{ tudo: string }>(
+    "SELECT row_to_json(f)::text || encode(sealed, 'escape') AS tudo FROM identity.email_outbox f",
+  );
+const links = () => provedor.entregues.map((e) => (e.mensagem as { link?: string }).link);
+
+describe("a fila de envio", () => {
+  it("o link só existe cifrado, sai uma vez, e a linha some", async () => {
+    const a = await conta();
+    const { link } = await pedir(a.email);
+
+    const [guardada] = await fila();
+    expect(guardada?.tudo).not.toContain(new URL(link).hash.slice(1));
+    expect(guardada?.tudo).not.toContain(a.email);
+
+    await correio().despachar();
+    await correio().despachar();
+
+    expect(links()).toEqual([link]);
+    expect(provedor.entregues[0]?.envio.de.endereco).toBe(REMETENTE);
+    expect(await fila()).toEqual([]);
+    expect(JSON.stringify(registros)).not.toContain(a.email);
+  });
+
+  it("endereço sem conta não é guardado, e quebra de linha não vira cabeçalho", async () => {
+    const mensagem = {
+      tipo: "recuperacao" as const,
+      assunto: "",
+      texto: "",
+      link: "https://exemplo.invalid/nova-senha#sintetico",
+    };
+
+    await correio().enfileirar({ ...mensagem, para: "ninguem@exemplo.invalid" });
+    await correio().enfileirar({ ...mensagem, para: "a@exemplo.invalid\r\nBcc: b@x.invalid" });
+
+    expect(await fila()).toEqual([]);
+    expect(() =>
+      criarCorreio({
+        conexoes: ambiente.banco.conexoes,
+        segredo: SEGREDO,
+        provedor,
+        remetente: "a@b\r\nBcc: c@d",
+        agora,
+        registrar: () => {},
+      }),
+    ).toThrow(/remetente/);
+  });
+
+  it("com o provedor fora do ar, fica na fila e sai quando ele volta, com a mesma chave", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    provedor.programar("fora_do_ar");
+
+    await correio().despachar();
+    await correio().despachar();
+    expect(provedor.pedidos).toHaveLength(1);
+
+    adiantado = MINUTO;
+    await correio().despachar();
+
+    expect(provedor.entregues).toHaveLength(1);
+    expect(provedor.pedidos[1]?.envio.chave).toBe(provedor.pedidos[0]?.envio.chave);
+  });
+
+  it.each([
+    [true, 1],
+    [false, 2],
+  ])("resposta perdida, com o provedor reconhecendo a chave: %s", async (reconhece, chegam) => {
+    provedor = simularProvedorDeEmail({ reconheceRepeticao: reconhece });
+    const a = await conta();
+    await pedir(a.email);
+    provedor.programar("resposta_perdida");
+
+    await correio().despachar();
+    adiantado = MINUTO;
+    await correio().despachar();
+
+    expect(provedor.entregues).toHaveLength(chegam);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("após resposta perdida e espera longa, envia outro link ainda válido", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    provedor.programar("resposta_perdida");
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(1);
+    adiantado = 2 * HORA;
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(2);
+    expect(provedor.pedidos[0]?.envio.chave).not.toBe(provedor.pedidos[1]?.envio.chave);
+    const link = links().at(-1);
+    expect(link).toBeDefined();
+    expect(
+      await ambiente.identidade.senhas.conferirRecuperacao(
+        new URL(link as string).hash.slice(1),
+        agora(),
+      ),
+    ).toBe(true);
+  });
+
+  it("dois executores não enviam a mesma", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    const resposta = Promise.withResolvers<void>();
+    provedor.programar({ esperar: resposta.promise });
+
+    const primeiro = correio().despachar();
+    // O segundo só entra com o primeiro já dentro do provedor.
+    await vi.waitFor(() => expect(provedor.pedidos).toHaveLength(1));
+    await correio().despachar();
+    resposta.resolve();
+    await primeiro;
+
+    expect(provedor.pedidos).toHaveLength(1);
+  });
+
+  it("a confirmação que venceu na fila não sai", async () => {
+    const a = await conta();
+    await correio().enfileirar(confirmacao(a));
+    adiantado = HORA + MINUTO;
+
+    await correio().despachar();
+
+    expect(provedor.pedidos).toEqual([]);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("a troca de senha derruba o link que ainda estava na fila", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    await ambiente.comoAdmin("DELETE FROM identity.password_recovery WHERE owner_id = $1", [
+      a.titular,
+    ]);
+
+    await correio().despachar();
+
+    expect(provedor.pedidos).toEqual([]);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("o pedido novo tira o antigo que não saiu", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    const { link } = await pedir(a.email);
+
+    await correio().despachar();
+
+    expect(links()).toEqual([link]);
+  });
+
+  it.each([
+    ["excluída", "DELETE FROM accounts WHERE owner_id = $1"],
+    ["com o endereço trocado", `UPDATE identity."user" SET email = 'novo-' || email WHERE id = $1`],
+  ])("conta %s não recebe", async (_caso, mudanca) => {
+    const a = await conta();
+    await pedir(a.email);
+    await ambiente.comoAdmin(mudanca, [a.titular]);
+
+    await correio().despachar();
+
+    expect(provedor.pedidos).toEqual([]);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("o que é de uma conta não abre na linha de outra", async () => {
+    const [a, b] = [await conta(), await conta()];
+    await pedir(a.email);
+    await pedir(b.email);
+    await ambiente.comoAdmin(
+      "UPDATE identity.email_outbox SET sealed = (SELECT sealed FROM identity.email_outbox" +
+        " WHERE owner_id = $2) WHERE owner_id = $1",
+      [a.titular, b.titular],
+    );
+
+    await correio().despachar();
+
+    expect(provedor.entregues.map((e) => e.mensagem.para)).toEqual([b.email]);
+  });
+
+  it("passado o limite da hora, espera a vaga, e o dono ainda recebe o último pedido", async () => {
+    const a = await conta();
+    for (let n = 0; n < LIMITES_DE_EMAIL.porHoraEEndereco; n++) {
+      await pedir(a.email);
+      await correio().despachar();
+    }
+    adiantado = MINUTO;
+    const { link } = await pedir(a.email);
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(LIMITES_DE_EMAIL.porHoraEEndereco);
+
+    adiantado = HORA + 1_000;
+    await correio().despachar();
+
+    expect(links().at(-1)).toBe(link);
+  });
+
+  it("a recuperação adiada sai com link válido mesmo após o prazo do pedido", async () => {
+    const a = await conta();
+    await encher(a.email);
+    const anterior = await pedir(a.email);
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(LIMITES_DE_EMAIL.porHoraEEndereco);
+
+    adiantado = 2 * HORA;
+    expect(
+      await ambiente.identidade.senhas.conferirRecuperacao(
+        new URL(anterior.link).hash.slice(1),
+        agora(),
+      ),
+    ).toBe(false);
+    await correio().despachar();
+
+    expect(provedor.entregues).toHaveLength(LIMITES_DE_EMAIL.porHoraEEndereco + 1);
+    const link = links().at(-1);
+    expect(link).toBeDefined();
+    const token = new URL(link as string).hash.slice(1);
+    expect(await ambiente.identidade.senhas.conferirRecuperacao(token, agora())).toBe(true);
+  });
+
+  it("a recuperação ainda aguardando mais de um dia nasce válida no envio", async () => {
+    const a = await conta();
+    const { link } = await pedir(a.email);
+    adiantado = 26 * HORA;
+    expect(
+      await ambiente.identidade.senhas.conferirRecuperacao(new URL(link).hash.slice(1), agora()),
+    ).toBe(false);
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(1);
+    const recebido = links().at(-1);
+    expect(recebido).toBeDefined();
+    expect(
+      await ambiente.identidade.senhas.conferirRecuperacao(
+        new URL(recebido as string).hash.slice(1),
+        agora(),
+      ),
+    ).toBe(true);
+  });
+
+  it("um pedido com token inválido não retira recuperação válida da fila", async () => {
+    const a = await conta();
+    const anterior = await pedir(a.email);
+    await correio().enfileirar({
+      tipo: "recuperacao",
+      para: a.email,
+      assunto: "",
+      texto: "",
+      link: "https://exemplo.invalid/nova-senha#token-sintetico-invalido",
+    });
+    await correio().despachar();
+    expect(links()).toEqual([anterior.link]);
+  });
+
+  it("não renova recuperação revogada pela troca de senha enquanto aguardava", async () => {
+    const a = await conta();
+    await encher(a.email);
+    await pedir(a.email);
+    await correio().despachar();
+    await trocarSenha(a.titular);
+    adiantado = 2 * HORA;
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(LIMITES_DE_EMAIL.porHoraEEndereco);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("o aviso de senha trocada sai na hora, mesmo com o limite cheio", async () => {
+    const a = await conta();
+    await encher(a.email);
+
+    await avisar(a);
+    await correio().despachar();
+
+    expect(chegaram().at(-1)).toBe("senha_trocada");
+  });
+
+  it("a troca de senha mata os links e libera a recuperação", async () => {
+    const a = await conta();
+    await encher(a.email);
+    await trocarSenha(a.titular);
+
+    const { link } = await pedir(a.email);
+    await correio().despachar();
+
+    expect(links().at(-1)).toBe(link);
+  });
+
+  it("o aviso vai ao endereço que era da conta, e o seguinte não o tira da fila", async () => {
+    const a = await conta();
+    await avisar(a);
+    await ambiente.comoAdmin(`UPDATE identity."user" SET email = 'novo-' || email WHERE id = $1`, [
+      a.titular,
+    ]);
+    await avisar({ ...a, email: `novo-${a.email}` });
+
+    await correio().despachar();
+
+    expect(provedor.entregues.map((e) => e.mensagem.para).sort()).toEqual(
+      [a.email, `novo-${a.email}`].sort(),
+    );
+  });
+
+  it("a conta excluída leva o aviso junto", async () => {
+    const a = await conta();
+    await avisar(a);
+    await ambiente.comoAdmin("DELETE FROM accounts WHERE owner_id = $1", [a.titular]);
+
+    await correio().despachar();
+
+    expect(provedor.pedidos).toEqual([]);
+  });
+
+  it("numa rajada ninguém espera a trava, e sai uma mensagem só", async () => {
+    const a = await conta();
+    const ocupante = await ambiente.banco.conexoes.connect();
+    try {
+      await ocupante.query("BEGIN");
+      await ocupante.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        `email|${a.titular}|recuperacao`,
+      ]);
+      // Com a trava ocupada, os pedidos terminam do mesmo jeito.
+      for (let n = 0; n < 3; n++) await pedir(a.email);
+    } finally {
+      await ocupante.query("COMMIT");
+      ocupante.release();
+    }
+    const { link } = await pedir(a.email);
+
+    await correio().despachar();
+
+    expect(links()).toEqual([link]);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("o aviso de segurança só é desistido pelo prazo de um dia", async () => {
+    const a = await conta();
+    await avisar(a);
+    provedor.programar(...Array.from({ length: 60 }, () => "fora_do_ar" as const));
+
+    for (let meiaHora = 0; meiaHora <= 46; meiaHora++) {
+      adiantado = meiaHora * 30 * MINUTO;
+      await correio().despachar();
+    }
+
+    expect(provedor.pedidos.length).toBeGreaterThan(LIMITES_DE_EMAIL.tentativas);
+    expect(await fila()).toHaveLength(1);
+
+    adiantado = 24 * HORA + MINUTO;
+    await correio().despachar();
+
+    expect(await fila()).toEqual([]);
+    expect(await correio().contagemDoDia(agora().slice(0, 10))).toEqual({ desistencia: 1 });
+  });
+
+  it("passado o teto do dia, a recuperação sai uma por hora, e o aviso passa assim mesmo", async () => {
+    const a = await conta();
+    await encher(a.email);
+    adiantado = HORA + MINUTO;
+    await encher(a.email);
+
+    adiantado = HORA + 10 * MINUTO;
+    const { link } = await pedir(a.email);
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(LIMITES_DE_EMAIL.porDiaEEndereco);
+    await avisar(a);
+    await correio().despachar();
+    expect(chegaram().at(-1)).toBe("senha_trocada");
+
+    // Uma hora depois do último envio de recuperação, e não um dia depois do primeiro.
+    adiantado = 2 * HORA + 2 * MINUTO;
+    await correio().despachar();
+    expect(links().at(-1)).toBe(link);
+  });
+
+  it("a confirmação tem a sua conta, e o descarte pelo teto diz o motivo", async () => {
+    const a = await conta();
+    await encherDeConfirmacoes(a.email);
+    adiantado = HORA + MINUTO;
+    await encherDeConfirmacoes(a.email);
+    adiantado = 2 * HORA + 2 * MINUTO;
+
+    await correio().enfileirar(confirmacao(a));
+    await correio().despachar();
+    const { link } = await pedir(a.email);
+    await correio().despachar();
+
+    expect(chegaram().filter((tipo) => tipo === "confirmacao")).toHaveLength(
+      LIMITES_DE_EMAIL.porDiaEEndereco,
+    );
+    expect(links().at(-1)).toBe(link);
+    expect(registros).toContainEqual(expect.objectContaining({ codigo: "limite_do_dia" }));
+    expect((await correio().contagemDoDia(agora().slice(0, 10))).limite_do_dia).toBe(1);
+  });
+
+  it("o aviso guarda a conta declarada, mesmo que o endereço mude antes", async () => {
+    const a = await conta();
+    await ambiente.comoAdmin(`UPDATE identity."user" SET email = 'novo-' || email WHERE id = $1`, [
+      a.titular,
+    ]);
+
+    await avisar(a);
+    await correio().despachar();
+
+    expect(provedor.entregues.map((e) => e.mensagem.para)).toEqual([a.email]);
+  });
+
+  it("na troca do segredo, a versão anterior ainda lê a fila e a supressão", async () => {
+    const [a, b] = [await conta(), await conta()];
+    await correio().registrarRetorno(a.email, "reclamacao");
+    await pedir(b.email);
+
+    const emTroca = correio(`${NOVO},${SEGREDO}`);
+    await emTroca.enfileirar(await recuperacao(a.email));
+    await emTroca.despachar();
+
+    expect(provedor.entregues.map((e) => e.mensagem.para)).toEqual([b.email]);
+  });
+
+  it("o que não abre é desistido, e aparece no registro e na contagem", async () => {
+    const a = await conta();
+    await pedir(a.email);
+
+    await correio(NOVO).despachar();
+
+    expect(provedor.pedidos).toEqual([]);
+    expect(await fila()).toEqual([]);
+    expect(registros).toContainEqual(expect.objectContaining({ codigo: "ilegivel" }));
+    expect(await correio().contagemDoDia(agora().slice(0, 10))).toEqual({ desistencia: 1 });
+  });
+
+  it("o envio que passa do prazo é largado, e o prazo cabe dentro da posse", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    provedor.programar({ esperar: Promise.withResolvers<void>().promise });
+
+    await correio(SEGREDO, 50).despachar();
+
+    expect(registros).toContainEqual(expect.objectContaining({ codigo: "envio_indisponivel" }));
+    expect(provedor.pedidos[0]?.envio.sinal?.aborted).toBe(true);
+    expect(LIMITES_DE_EMAIL.prazoDoEnvioMs).toBeLessThan(LIMITES_DE_EMAIL.posseMs);
+  });
+
+  it("quem perdeu a posse não encurta a espera nem faz a tentativa voltar", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    const lento = Promise.withResolvers<void>();
+    provedor.programar({ esperar: lento.promise }, { limite: 1800 });
+    const atrasado = correio().despachar();
+    await vi.waitFor(() => expect(provedor.pedidos).toHaveLength(1));
+    adiantado = 2 * MINUTO;
+    await correio().despachar();
+    const estado = () =>
+      ambiente.comoAdmin(
+        "SELECT next_attempt_at, attempts, lease_number FROM identity.email_outbox",
+      );
+    const antes = await estado();
+
+    lento.reject(new Error("sem resposta"));
+    await atrasado;
+
+    expect(await estado()).toEqual(antes);
+    expect(antes).toEqual([expect.objectContaining({ attempts: 0, lease_number: 2 })]);
+  });
+
+  it("dois envios da mesma mensagem contam uma vez", async () => {
+    provedor = simularProvedorDeEmail({ reconheceRepeticao: false });
+    const a = await conta();
+    await pedir(a.email);
+    const lento = Promise.withResolvers<void>();
+    provedor.programar({ esperar: lento.promise });
+    const atrasado = correio().despachar();
+    await vi.waitFor(() => expect(provedor.pedidos).toHaveLength(1));
+    adiantado = 2 * MINUTO;
+    await correio().despachar();
+    lento.resolve();
+    await atrasado;
+
+    expect(provedor.entregues).toHaveLength(2);
+    expect(await correio().contagemDoDia(agora().slice(0, 10))).toEqual({ enviado: 1 });
+    expect(await fila()).toEqual([]);
+  });
+
+  it("a conta declarada leva a confirmação ao endereço novo e o aviso ao anterior", async () => {
+    const a = await conta();
+    const vazio = { assunto: "", texto: "" };
+
+    await correio().enfileirar({
+      ...vazio,
+      tipo: "confirmacao",
+      para: `novo-${a.email}`,
+      link: "https://exemplo.invalid/confirmar#sintetico",
+      codigo: "000000",
+      conta: a.titular,
+    });
+    await correio().enfileirar({
+      ...vazio,
+      tipo: "email_trocado",
+      para: `anterior-${a.email}`,
+      conta: a.titular,
+    });
+    await correio().despachar();
+
+    expect(provedor.entregues.map((e) => [e.mensagem.tipo, e.mensagem.para]).sort()).toEqual([
+      ["confirmacao", `novo-${a.email}`],
+      ["email_trocado", `anterior-${a.email}`],
+    ]);
+  });
+
+  it("nada é descartado sem registro", async () => {
+    const a = await conta();
+    await correio().enfileirar({
+      tipo: "email_trocado",
+      para: a.email,
+      assunto: "",
+      texto: "",
+      conta: crypto.randomUUID(),
+    });
+    await correio().enfileirar({
+      tipo: "recuperacao",
+      para: "ninguem@exemplo.invalid",
+      assunto: "",
+      texto: "",
+      link: "https://exemplo.invalid/nova-senha#sintetico",
+    });
+    await pedir(a.email);
+    await pedir(a.email);
+
+    const codigos = registros.map((r) => (r as { codigo: string }).codigo);
+    expect(codigos).toEqual(["sem_conta", "sem_conta", "substituido"]);
+  });
+
+  it("o limite do provedor adia sem gastar tentativa", async () => {
+    const a = await conta();
+    await pedir(a.email);
+    provedor.programar({ limite: 600 });
+
+    await correio().despachar();
+    adiantado = 5 * MINUTO;
+    await correio().despachar();
+    expect(provedor.pedidos).toHaveLength(1);
+
+    adiantado = 11 * MINUTO;
+    await correio().despachar();
+    expect(provedor.entregues).toHaveLength(1);
+  });
+
+  it.each(["devolvido", "reclamacao", "recusado no envio"] as const)(
+    "endereço %s deixa de receber",
+    async (motivo) => {
+      const a = await conta();
+      if (motivo === "recusado no envio") {
+        provedor.programar("endereco_inexistente");
+        await pedir(a.email);
+        await correio().despachar();
+      } else {
+        await correio().registrarRetorno(a.email.toUpperCase(), motivo);
+      }
+      const antes = provedor.pedidos.length;
+
+      await pedir(a.email);
+      adiantado = 10 * MINUTO;
+      await correio().despachar();
+
+      expect(provedor.pedidos).toHaveLength(antes);
+      expect(provedor.entregues).toEqual([]);
+      expect(await fila()).toEqual([]);
+      expect(registros).toContainEqual(
+        expect.objectContaining({ tipo: "recuperacao", codigo: "suprimido", contagem: 1 }),
+      );
+      expect((await correio().contagemDoDia(agora().slice(0, 10))).suprimido).toBe(1);
+    },
+  );
+
+  it("conta o que saiu e o que voltou no dia, sem endereço", async () => {
+    const [a, b] = [await conta(), await conta()];
+    await pedir(a.email);
+    await correio().despachar();
+    await correio().registrarRetorno(b.email, "reclamacao");
+
+    expect(await correio().contagemDoDia(agora().slice(0, 10))).toEqual({
+      enviado: 1,
+      reclamacao: 1,
+    });
+    const linhas = await ambiente.comoAdmin("SELECT * FROM identity.email_count");
+    expect(JSON.stringify(linhas)).not.toContain("@");
+  });
+});
+
+it("a fila entrega disputa válida e cancela a que já não vale", async () => {
+  const pessoa = await ambiente.pessoa();
+  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [pessoa.titular],
+  );
+  if (!perfil) throw new Error("Falta endereço sintético.");
+  const token = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!token) throw new Error("Falta link sintético.");
+  const mensagem = {
+    tipo: "disputa" as const,
+    para: perfil.email,
+    assunto: "",
+    texto: "",
+    link: `https://exemplo.invalid/recuperar-conta#${token}`,
+  };
+  await correio().enfileirar(mensagem);
+  await correio().despachar();
+  expect(chegaram()).toEqual(["disputa"]);
+  const outro = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!outro) throw new Error("Falta segundo link sintético.");
+  await correio().enfileirar({
+    ...mensagem,
+    link: `https://exemplo.invalid/recuperar-conta#${outro}`,
+  });
+  await ambiente.comoAdmin('UPDATE identity."user" SET "emailVerified" = true WHERE id = $1', [
+    pessoa.titular,
+  ]);
+  await correio().despachar();
+  expect(chegaram()).toEqual(["disputa"]);
+});
+
+it("confirmações não consomem a cota da disputa na fila", async () => {
+  const pessoa = await ambiente.pessoa();
+  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [pessoa.titular],
+  );
+  if (!perfil) throw new Error("Falta endereço sintético.");
+  await encherDeConfirmacoes(perfil.email);
+  const token = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!token) throw new Error("Falta link sintético de disputa.");
+  await correio().enfileirar({
+    tipo: "disputa",
+    para: perfil.email,
+    assunto: "",
+    texto: "",
+    link: `https://exemplo.invalid/recuperar-conta#${token}`,
+  });
+  await correio().despachar();
+  expect(chegaram().filter((tipo) => tipo === "disputa")).toHaveLength(1);
+});
+
+it("aviso usa a mesma chave nas tentativas e confere a reserva", async () => {
+  const { titular, email } = await conta();
+  const conferir = vi.fn(async () => true);
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: conferir,
+  });
+  const mensagem = {
+    tipo: "aviso" as const,
+    para: email,
+    conta: titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  };
+  await filaDeAvisos.enfileirar(mensagem);
+  provedor.programar("resposta_perdida");
+  await filaDeAvisos.despachar();
+  adiantado = MINUTO;
+  await filaDeAvisos.despachar();
+  expect(conferir).toHaveBeenCalledTimes(2);
+  expect(provedor.entregues).toHaveLength(1);
+  expect(provedor.pedidos[0]?.envio.chave).toBe(provedor.pedidos[1]?.envio.chave);
+  expect(provedor.entregues[0]?.mensagem.assunto).toBe("Você tem um aviso no aplicativo");
+  expect(provedor.entregues[0]?.envio.cabecalhos).toEqual({
+    "List-Unsubscribe": `<${mensagem.cancelamento}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  });
+  expect(provedor.entregues[0]?.mensagem).not.toHaveProperty("conta");
+  expect(provedor.entregues[0]?.mensagem).not.toHaveProperty("ocorrencia");
+});
+
+it("uma reserva recusada não envia e não interfere em outro tipo", async () => {
+  const { titular, email } = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async () => false,
+  });
+  await filaDeAvisos.enfileirar({
+    tipo: "aviso",
+    para: email,
+    conta: titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  });
+  await filaDeAvisos.enfileirar(confirmacao({ email }));
+  await filaDeAvisos.despachar();
+  expect(chegaram()).toEqual(["confirmacao"]);
+});
+
+it("reclamação de aviso suprime só avisos e preserva a recuperação", async () => {
+  const a = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async () => true,
+  });
+  await filaDeAvisos.enfileirar({
+    tipo: "aviso",
+    para: a.email,
+    conta: a.titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  });
+  await filaDeAvisos.registrarRetorno(a.email, "reclamacao", "aviso");
+  await filaDeAvisos.enfileirar(await recuperacao(a.email));
+  await filaDeAvisos.despachar();
+  expect(chegaram()).toEqual(["recuperacao"]);
+});
+
+it("falha na conferência de um aviso não segura outro aviso", async () => {
+  const a = await conta();
+  const b = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async (conexao, titular) => {
+      if (titular === a.titular) await conexao.query("SELECT 1 / 0");
+      return true;
+    },
+  });
+  for (const pessoa of [a, b])
+    await filaDeAvisos.enfileirar({
+      tipo: "aviso",
+      para: pessoa.email,
+      conta: pessoa.titular,
+      ocorrencia: crypto.randomUUID(),
+      link: "https://exemplo.invalid/financas",
+      cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+      assunto: "",
+      texto: "",
+    });
+  await filaDeAvisos.despachar();
+  expect(provedor.entregues.map(({ mensagem }) => mensagem.para)).toEqual([b.email]);
+});
+
+it("a disputa vencida na fila não é enviada", async () => {
+  const pessoa = await ambiente.pessoa();
+  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [pessoa.titular],
+  );
+  if (!perfil) throw new Error("Falta endereço sintético.");
+  const token = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!token) throw new Error("Falta link sintético.");
+  await correio().enfileirar({
+    tipo: "disputa",
+    para: perfil.email,
+    assunto: "",
+    texto: "",
+    link: `https://exemplo.invalid/recuperar-conta#${token}`,
+  });
+  adiantado = 26 * HORA;
+  await correio().despachar();
+  expect(chegaram()).toEqual([]);
+  expect(await fila()).toEqual([]);
+});
