@@ -9,6 +9,7 @@ export type MensagemDeEmail =
       codigo: string;
     }
   | { tipo: "recuperacao"; para: string; assunto: string; texto: string; link: string }
+  | { tipo: "disputa"; para: string; assunto: string; texto: string; link: string }
   | { tipo: "email_trocado"; para: string; assunto: string; texto: string }
   | { tipo: "senha_trocada"; para: string; assunto: string; texto: string };
 

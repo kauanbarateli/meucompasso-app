@@ -126,10 +126,14 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
             'UPDATE identity."user" SET email = $3, "emailVerified" = true, "updatedAt" = $2 WHERE id = $1',
             [titular, agora, destino],
           );
-          if (pendente.rows[0])
+          if (pendente.rows[0]) {
             await cliente.query("DELETE FROM identity.pending_email_change WHERE owner_id = $1", [
               titular,
             ]);
+            await cliente.query("DELETE FROM identity.separated_access WHERE user_id = $1", [
+              titular,
+            ]);
+          }
           await cliente.query(
             "UPDATE identity.email_confirmation SET consumed_at = $2 WHERE token_hash = $1",
             [link.token_hash, agora],

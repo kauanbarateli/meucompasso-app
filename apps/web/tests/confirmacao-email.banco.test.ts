@@ -1,7 +1,10 @@
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { POST as comecarOutra } from "../app/api/comecar-outra-conta/route.ts";
 import { POST as confirmar } from "../app/api/confirmar-email/route.ts";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
+import { POST as entrar } from "../app/api/entrar/route.ts";
+import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
 import { POST as reenviar } from "../app/api/reenviar-confirmacao/route.ts";
 import { POST as trocar } from "../app/api/trocar-email/route.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
@@ -164,4 +167,152 @@ it("pedido de troca responde igual para endereço livre ou ocupado", async () =>
     conta,
   );
   expect([primeira.status, await primeira.json()]).toEqual([segunda.status, await segunda.json()]);
+});
+
+async function apiDaPessoa(conta: string, cookie: string, caminho: string, dados?: object) {
+  const resposta = await montagem().api.tratar(
+    new Request(`${ORIGEM}/api/v1/${caminho}`, {
+      method: dados ? "POST" : "GET",
+      headers: {
+        cookie,
+        "x-app-account": conta,
+        ...(dados && { origin: ORIGEM, "content-type": "application/json" }),
+      },
+      ...(dados && { body: JSON.stringify(dados) }),
+    }),
+  );
+  return { status: resposta.status, corpo: await resposta.json() };
+}
+
+async function criarTarefa(conta: string, cookie: string, titulo: string) {
+  const resultado = await apiDaPessoa(conta, cookie, "comandos", {
+    contract: "sync/v1",
+    command: "criarTarefa",
+    operation_id: crypto.randomUUID(),
+    entity_id: crypto.randomUUID(),
+    observed_version: null,
+    after: null,
+    created_at: new Date().toISOString(),
+    changes: { title: { next: titulo }, description: { next: "" }, due_on: { next: null } },
+  });
+  expect(resultado.corpo.receipt.result).toBe("applied");
+}
+
+it("a disputa cria uma só conta vazia e conserva a conta e a sessão anteriores", async () => {
+  const antiga = await criarContaSintetica();
+  await criarTarefa(antiga.titular, antiga.cookie, "Registro anterior sintético");
+  expect((await enviar(recuperar, { email: antiga.email })).status).toBe(200);
+  const caixa: {
+    mensagem:
+      | ReturnType<NonNullable<ReturnType<typeof montagem>["caixaDeEmail"]>["retirar"]>[number]
+      | undefined;
+  } = { mensagem: undefined };
+  await expect
+    .poll(async () => {
+      caixa.mensagem = montagem()
+        .caixaDeEmail?.retirar(antiga.email)
+        .find((m) => m.tipo === "disputa");
+      return caixa.mensagem?.tipo;
+    })
+    .toBe("disputa");
+  if (caixa.mensagem?.tipo !== "disputa") throw new Error("Falta link sintético de disputa.");
+  const token = new URL(caixa.mensagem.link).hash.slice(1);
+  const pedido = {
+    token,
+    nome: "Nova pessoa sintética",
+    senha: "outra-trilha-sintetica",
+    fuso: "UTC",
+    aceite: { privacidade: 1, termos: 1 },
+  };
+  const respostas = await Promise.all([enviar(comecarOutra, pedido), enviar(comecarOutra, pedido)]);
+  expect(respostas.map((r) => r.status).sort()).toEqual([200, 400]);
+  const criada = respostas.find((r) => r.status === 200);
+  if (!criada) throw new Error("Falta a nova conta.");
+  const nova = (await criada.json()).data.conta as string;
+  const cookie = criada.headers
+    .getSetCookie()
+    .map((item) => item.split(";")[0])
+    .join("; ");
+  expect(nova).not.toBe(antiga.titular);
+  const antes = await apiDaPessoa(antiga.titular, antiga.cookie, "consultas/listaDeTarefas");
+  const depois = await apiDaPessoa(nova, cookie, "consultas/listaDeTarefas");
+  expect(JSON.stringify(antes.corpo)).toContain("Registro anterior sintético");
+  expect(JSON.stringify(depois.corpo)).not.toContain("Registro anterior sintético");
+  await criarTarefa(nova, cookie, "Registro novo sintético");
+  expect(
+    JSON.stringify(
+      (await apiDaPessoa(antiga.titular, antiga.cookie, "consultas/listaDeTarefas")).corpo,
+    ),
+  ).not.toContain("Registro novo sintético");
+  const entrada = await enviar(entrar, { email: antiga.email, senha: pedido.senha });
+  expect(entrada.status).toBe(200);
+});
+
+it.each(["confirmado", "trocado"] as const)(
+  "a disputa recusa link após endereço %s",
+  async (mudanca) => {
+    const antiga = await criarContaSintetica();
+    const token = await montagem().identidade.disputa.emitir(
+      antiga.email,
+      montagem().relogio.agora(),
+    );
+    if (!token) throw new Error("Falta link de disputa.");
+    if (mudanca === "confirmado") {
+      await ambiente.comoAdmin('UPDATE identity."user" SET "emailVerified" = true WHERE id = $1', [
+        antiga.titular,
+      ]);
+    } else {
+      await ambiente.comoAdmin('UPDATE identity."user" SET email = $2 WHERE id = $1', [
+        antiga.titular,
+        `${crypto.randomUUID()}@exemplo.invalid`,
+      ]);
+    }
+    const resposta = await enviar(comecarOutra, {
+      token,
+      nome: "Pessoa sintética",
+      senha: "outra-trilha-sintetica",
+      fuso: "UTC",
+      aceite: { privacidade: 1, termos: 1 },
+    });
+    expect(resposta.status).toBe(400);
+    const [marca] = await ambiente.comoAdmin(
+      "SELECT user_id FROM identity.separated_access WHERE user_id = $1",
+      [antiga.titular],
+    );
+    expect(marca).toBeUndefined();
+  },
+);
+
+it("interrupção entre identidade e conta se retoma pelo cadastro comum", async () => {
+  const antiga = await criarContaSintetica();
+  const token = await montagem().identidade.disputa.emitir(
+    antiga.email,
+    montagem().relogio.agora(),
+  );
+  if (!token) throw new Error("Falta link de disputa.");
+  const senha = "outra-trilha-sintetica";
+  const identidade = await montagem().identidade.disputa.comecarOutra(
+    { token, nome: "Pessoa sintética", senha, agora: montagem().relogio.agora() },
+    () => null,
+  );
+  expect(identidade.situacao).toBe("criada");
+  if (identidade.situacao !== "criada") throw new Error("Falta identidade sintética.");
+  const antes = await ambiente.comoAdmin("SELECT owner_id FROM accounts WHERE owner_id = $1", [
+    identidade.titular,
+  ]);
+  expect(antes).toEqual([]);
+  const retomada = await enviar(cadastrar, {
+    nome: "Pessoa sintética",
+    email: antiga.email,
+    senha,
+    fuso: "UTC",
+    aceite: { privacidade: 1, termos: 1 },
+  });
+  expect(retomada.status).toBe(200);
+  expect((await retomada.json()).data.conta).toBe(identidade.titular);
+  const antigaContinua = await ambiente.comoAdmin(
+    "SELECT owner_id FROM accounts WHERE owner_id = $1",
+    [antiga.titular],
+  );
+  expect(antigaContinua).toHaveLength(1);
 });

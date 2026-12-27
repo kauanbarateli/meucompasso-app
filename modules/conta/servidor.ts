@@ -128,6 +128,10 @@ const RECUSADAS = {
   has: (senha: string) => SENHAS_VAZADAS.has(senha) || ehComumNoBrasil(senha),
 };
 
+export function validarSenhaDaConta(senha: string, email: string) {
+  return recusaDaSenha(senha, email, RECUSADAS);
+}
+
 export type ResultadoDoCadastro =
   | { situacao: "entrou"; conta: Id; cookies: string[]; aceitos: Aceite[] }
   | { situacao: "sem_aceite" }

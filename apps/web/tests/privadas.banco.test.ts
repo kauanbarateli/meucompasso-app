@@ -27,6 +27,8 @@ const PUBLICAS: Record<string, string> = {
   "/recuperar-senha": "a pessoa que perdeu a senha precisa pedir um link sem sessão",
   "/nova-senha": "o link permite abrir o formulário sem sessão",
   "/confirmar-email": "mostra a orientação do link sem dados de conta",
+  "/recuperar-conta": "mostra as escolhas sem ler dados da conta anterior",
+  "/api/comecar-outra-conta": "exige a prova de posse e cria outra identidade",
   "/api/confirmar-email": "retorna a mesma recusa para link inválido ou sem sessão",
   "/api/reenviar-confirmacao": "não envia nem expõe dados sem sessão",
   "/api/trocar-email": "não altera endereço sem sessão e senha",

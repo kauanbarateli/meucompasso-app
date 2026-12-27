@@ -29,6 +29,7 @@ import {
 import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 import { confirmacaoDeEmail } from "./lib/confirmacao-de-email.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
+import { disputaDeEndereco } from "./lib/disputa-de-endereco.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
 import { trocaDeEmail } from "./lib/troca-de-email.ts";
@@ -102,6 +103,13 @@ export interface Identidade extends VerificadorDeSessao {
   };
   confirmacaoDeEmail: ReturnType<typeof confirmacaoDeEmail>;
   trocarEmail: ReturnType<typeof trocaDeEmail>;
+  disputa: {
+    emitir: ReturnType<typeof disputaDeEndereco>["emitir"];
+    comecarOutra(
+      dados: { token: string; nome: string; senha: string; agora: Instante },
+      validar: (email: string) => string | null,
+    ): ReturnType<ReturnType<typeof disputaDeEndereco>["comecarOutra"]>;
+  };
   aparelhos: {
     /** Recusa o próximo pedido dele. Falso: a conta não tem este aparelho ativo. */
     encerrar(titular: Id, cliente: string, aparelho: string): Promise<boolean>;
@@ -458,9 +466,14 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
   }
 
   const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO);
+  const disputa = disputaDeEndereco(fontes.conexoes, fontes.segredo, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
     confirmacaoDeEmail: confirmacaoDeEmail(fontes.conexoes, fontes.segredo),
     trocarEmail: trocaDeEmail(fontes.conexoes),
+    disputa: {
+      emitir: disputa.emitir,
+      comecarOutra: (dados, validar) => disputa.comecarOutra(dados, validar, emitirCookie),
+    },
     senhas: {
       ...senhas,
       async trocarSenha(pedido, dados, validar) {

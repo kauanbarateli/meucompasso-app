@@ -90,6 +90,22 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.unconfirmed_recovery",
+    colunas: colunas({ identificacao: "owner_id token_hash address_hash", tecnico: "expires_at" }),
+    guarda: "Resumo do link e do endereço e prazo de recuperação.",
+    para: "Conferir a prova do endereço ainda não confirmado.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.separated_access",
+    colunas: colunas({ identificacao: "user_id", tecnico: "separated_at expires_at expired_at" }),
+    guarda: "A separação do endereço e o prazo para informar outro.",
+    para: "Conservar o acesso anterior e marcar o prazo vencido.",
+    prazo: COM_O_ACESSO(),
+    recebe: RECEBE,
+  },
+  {
     tabela: "identity.email_confirmation",
     colunas: colunas({
       identificacao: "owner_id token_hash code_hash address_hash",
