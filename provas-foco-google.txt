@@ -1,4 +1,5 @@
-provas/foco-google (1a8ab969fb7c5479c663733c32c36ebe0cfb314f): VERDE
+provas/foco-google (90d3ea7584160e9060300fc34faf36ef2463087a): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 35 s, 26 passaram, 0 falharam, 0 pulados
+foco: failure, 58 s, 154 passaram, 1 falharam, 0 pulados
+  1x trata a troca sem sub com Google ativo: true ⇒ AssertionError: expected [ { evento: 'conexao', …(4) }, …(5) ] to deep equally contain ObjectContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/calendarios-google.banco.test.ts:336:31 at process.processTicksAndRejections (node:internal/process/task_queues:104:
