@@ -1,0 +1,91 @@
+/** A credencial do Google simulado não sai desta máquina quando o Google é o de verdade. */
+import { CredencialRejeitadaPeloGoogle } from "@app/conectores/google/calendarios";
+import { afterAll, expect, it, vi } from "vitest";
+import { register } from "../instrumentation.desenvolvimento.ts";
+import { barrarCredencialSimulada } from "../servidor/guarda-do-simulado.ts";
+import { provedoresConfigurados, transporteDoGoogle } from "../servidor/registro-provedores.ts";
+
+const SIMULADO = "segredo-simulado-renovacao-sintetica";
+const sinal = () => AbortSignal.timeout(2_000);
+
+afterAll(() => vi.unstubAllEnvs());
+
+function doGoogle() {
+  const saiu: string[] = [];
+  const [google] = provedoresConfigurados(
+    {
+      GOOGLE_CLIENT_ID: "123-sintetico.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "segredo-falso-de-teste",
+      APP_ORIGEM: "http://localhost:3227",
+    },
+    barrarCredencialSimulada(async (pedido) => {
+      saiu.push(pedido.url);
+      return new Response(null, { status: 503 });
+    }),
+    () => Date.parse("2026-12-27T12:00:00Z"),
+  );
+  if (!google?.listarCalendarios) throw new Error("Sem o Google configurado.");
+  return { google, listar: google.listarCalendarios, saiu };
+}
+
+it("a renovação pede reconexão sem chamar o Google", async () => {
+  const { google, saiu } = doGoogle();
+
+  expect(await google.autorizador.renovar(SIMULADO, sinal())).toEqual({
+    situacao: "precisa_reconectar",
+    motivo: "expirada",
+  });
+  expect(saiu).toEqual([]);
+});
+
+it("a desconexão se completa sem chamar o Google", async () => {
+  const { google, saiu } = doGoogle();
+
+  await google.autorizador.revogar(
+    { acesso: "segredo-simulado-acesso-sintetico", renovacao: SIMULADO },
+    sinal(),
+  );
+  expect(saiu).toEqual([]);
+});
+
+it("a leitura é recusada aqui, como acesso vencido", async () => {
+  const { listar, saiu } = doGoogle();
+
+  await expect(listar("segredo-simulado-acesso-sintetico", sinal())).rejects.toBeInstanceOf(
+    CredencialRejeitadaPeloGoogle,
+  );
+  expect(saiu).toEqual([]);
+});
+
+it("a credencial de verdade passa", async () => {
+  const { listar, saiu } = doGoogle();
+
+  await expect(listar("ya29.sintetico", sinal())).rejects.toThrow();
+  expect(saiu).toEqual(["https://www.googleapis.com/calendar/v3/users/me/calendarList"]);
+});
+
+it("o seletor volta para o endereço que o comando manda cadastrar", () => {
+  const endereco = doGoogle().google.seletorDrive?.endereco({
+    estado: "estado",
+    desafio: "d".repeat(43),
+  });
+
+  expect(new URL(endereco ?? "").searchParams.get("redirect_uri")).toBe(
+    "http://localhost:3227/api/conexoes/google/seletor/retorno",
+  );
+});
+
+it("onde o simulador é instalado, a guarda vai junto", async () => {
+  vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  await register();
+  const saiu = vi.fn(async () => new Response(null, { status: 503 }));
+
+  const resposta = await transporteDoGoogle(saiu)(
+    new Request("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
+      headers: { authorization: "Bearer segredo-simulado-acesso-sintetico" },
+    }),
+  );
+
+  expect(resposta.status).toBe(401);
+  expect(saiu).not.toHaveBeenCalled();
+});
