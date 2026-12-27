@@ -29,7 +29,7 @@ it("não lê orientação que o EXIF anuncia para além do próprio bloco", asyn
   // No segmento seguinte, bem onde estaria a segunda, uma orientação de 90 graus.
   const falsa = segmento(
     0xfe,
-    Buffer.from("0000000000000000" + "120103000100000006000000" + "00".repeat(16), "hex"),
+    Buffer.from(`0000000000000000120103000100000006000000${"00".repeat(16)}`, "hex"),
   );
   const adulterada = Buffer.concat([foto.subarray(0, 2), exif, falsa, foto.subarray(2)]);
 

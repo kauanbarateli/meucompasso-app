@@ -69,8 +69,9 @@ export function criarApiDeArquivos(
       };
       let status = 200;
       let resposta: object;
-      // A ordem é sessão, aceite e só depois o formato. Quem chega à conta a lê na própria
-      // transação; a recusa que sai antes disso passa pela trava aqui, sem segunda leitura.
+      // A ordem é sessão, aceite e só depois corpo e formato: de quem não aceitou não se lê um
+      // byte. Quem grava confere de novo na própria transação, porque o aceite pode mudar no meio.
+      // A recusa que sai antes disso passa pela trava aqui, sem segunda leitura.
       let titular: Id | null = null;
       let leuConta = false;
       const vigiadas: typeof fontes = {
@@ -157,6 +158,7 @@ export function criarApiDeArquivos(
             },
           };
         } else {
+          await conferirAceite();
           if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? ""))
             throw new Recusa("invalido");
           const corpo = await lerCorpo(pedido);
@@ -182,7 +184,6 @@ export function criarApiDeArquivos(
               finalidade.imagem ? LIMITES.arquivos.imagemBytes : LIMITES.arquivos.arquivoBytes,
             );
             if (corpo.size > teto) {
-              await conferirAceite();
               nota.codigo = "limite_excedido";
               status = 400;
               const megabytes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(

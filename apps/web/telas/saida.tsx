@@ -118,7 +118,9 @@ export function FormularioDeSair({ conta }: { conta: string }) {
       if (resposta.url.includes("erro=conta")) return window.location.assign(resposta.url);
       if (!resposta.ok) throw new Error("Não saiu.");
     } catch {
-      // Sem confirmação, o envio simples mostra o que aconteceu.
+      // Sem confirmação, o envio simples mostra o que aconteceu. A aba navega daqui e não
+      // volta a este código: o que ficou por enviar sai agora.
+      esquecerEnvios();
       formulario.submit();
       return;
     }

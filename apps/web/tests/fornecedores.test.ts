@@ -119,6 +119,16 @@ describe("fornecedores", () => {
     ]);
   });
 
+  it.each(["relatos/csp", "csp", "./relatos", "./relatos.php"])(
+    "report-uri é endereço a resolver: %s fica na própria origem",
+    (item) => {
+      const textos = [`content-security-policy: report-uri ${item}`];
+
+      expect(semFornecedor({ conectores: [], textos }, FORNECEDORES)).toEqual([]);
+      expect(foraDaLista(`report-uri ${item}`, FORNECEDORES)).toEqual([]);
+    },
+  );
+
   describe("o cabeçalho de uma resposta", () => {
     const retorno = "http://127.0.0.1:49152";
     const conferir = (politica: string, daPessoa: string[] = []) =>
