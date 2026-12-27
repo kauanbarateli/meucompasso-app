@@ -1,0 +1,17 @@
+provas/foco-leva-10 (fefb854f32aa3c2e7f049e54f8c1fc0aee9b19f1): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 339 s, 942 passaram, 3 falharam, 0 pulados
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro e o fuso da conta ⇒ AssertionError: expected [ 'adiarAviso', 'ajustesDeIa', …(45) ] to deeply equal [ 'adiarAviso', 'ajustesDeIa', …(45) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:20:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: Sem diagnóstico: /confirmar-email, /recuperar-conta, /situacao, /ajustes/dispositivos, /ajustes/suporte: expected [ '/confirmar-email', …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:36:65 at file:///hom
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.draft_keys: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:751:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  diferença: +   "conexoesDeTranscricao",
+  diferença: -   "conexoesDeTranscricao",
+  diferença: - []
+  diferença: + [
+  diferença: +   "/confirmar-email",
+  diferença: +   "/recuperar-conta",
+  diferença: +   "/situacao",
+  diferença: +   "/ajustes/dispositivos",
+  diferença: +   "/ajustes/suporte",
+  diferença: + ]
