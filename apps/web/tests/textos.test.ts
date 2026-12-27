@@ -69,6 +69,7 @@ describe("a política de agora", () => {
   it("promete o prazo que a limpeza cumpre, e não o que ela usa de corte", () => {
     // Corte de 90 dias, um de folga, a passagem diária e a janela em que ela pode começar.
     expect(PRAZOS_CUMPRIDOS).toEqual({
+      diagnostico: 33,
       recibos: 93,
       diario: 93,
       concluidos: 33,

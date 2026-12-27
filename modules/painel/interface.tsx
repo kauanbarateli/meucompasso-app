@@ -1,6 +1,7 @@
 "use client";
 
 import type { Fuso, Instante } from "@app/base/tempo";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 /** O Painel recebe seus pontos de extensão de quem monta o aplicativo. */
 import {
   ProvedorDeConsultasDoBloco,
@@ -100,6 +101,9 @@ class FronteiraDoBloco extends Component<
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   private tentar = async () => {
     this.setState({ tentando: true });
     await this.props.reler();
@@ -182,6 +186,9 @@ class FronteiraDaTela extends Component<
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     if (!this.state.falhou) return this.props.children;
     return (
@@ -206,6 +213,9 @@ class FronteiraDoContador extends Component<{ children: ReactNode }, { falhou: b
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     return this.state.falhou ? null : this.props.children;
   }
@@ -218,6 +228,9 @@ class FronteiraDaParte extends Component<
   override state = { falhou: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;

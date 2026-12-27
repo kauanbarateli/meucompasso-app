@@ -5,6 +5,7 @@
   "exports": {
     "./api": "./api.ts",
     "./banco": "./banco.ts",
+    "./diagnostico": "./diagnostico.ts",
     "./exportacao": "./exportacao.ts",
     "./exportacao-dados": "./exportacao-dados.ts",
     "./identidade": "./identidade.ts",

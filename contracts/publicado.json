@@ -33,6 +33,7 @@
   "ponte-mac/v1/pedido.editar-evento.exemplo.json": "12a13e2a5c4bd717f18f712ddd9364fc6c504b68f9a6654b75a86363ad5fbe8e",
   "ponte-mac/v1/pedido.editar-habito.exemplo.json": "449622a9ff73c4b1e6aad2d1dbf8b6335cb1fcda1b08ae58110f62ad08d80825",
   "ponte-mac/v1/pedido.editar-ocorrencia.exemplo.json": "030bf764affd15233fed371b86c9c8597123d369d680593d62616e21456292bc",
+  "ponte-mac/v1/pedido.diagnostico.exemplo.json": "b99836e3a20f96a0f5d7d69185389e2b03304d1d45f439208f188cd23f6018c5",
   "ponte-mac/v1/pedido.editar.exemplo.json": "d7e0ef80ad002e5ccc07e0d1ce48d1b5de1ddff0270c25308c261057f708d4ff",
   "ponte-mac/v1/pedido.entrar.exemplo.json": "10ea7c95497e41ac125dc1c3f2216d1684233f6aa03fa1dd797606309b501362",
   "ponte-mac/v1/pedido.excluir-evento.exemplo.json": "fac663a56e72e3087f19b48bfa5384ccafb3a18d1c9b7de980a206174184a0f2",
@@ -45,7 +46,6 @@
   "ponte-mac/v1/pedido.lista-filtrada.exemplo.json": "19ce5580c3969f7a29b58f5f936929e4e19ba527382f0ec1a78880b4e20a64f4",
   "ponte-mac/v1/pedido.lista-habitos.exemplo.json": "f124c0a51e5518258c5d2820912512b679b33bf97f77b4483679152c335636e1",
   "ponte-mac/v1/pedido.marcar-dia.exemplo.json": "33a3ab62a59d708241320df5ba0b5684a5af808a1d2c9762ee8126198e3d7077",
-  "ponte-mac/v1/pedido.mudar-aparencia.exemplo.json": "b1ff4de9105f807060f9daa182828e45cce6123d922e95c1ed52307ca0c75bd0",
   "ponte-mac/v1/pedido.mover-reserva.exemplo.json": "88e869bc112b4fb73ed9f347285d58a5637fa995d2792ff052ca8fa1b264b0a6",
   "ponte-mac/v1/pedido.mover-tarefa.exemplo.json": "fa2af47e6394fe12b35285a6ef52956d42e6b6219b72a624b8bd5a447ae7629d",
   "ponte-mac/v1/pedido.mover.exemplo.json": "ed7c643b7065a330feddfeb3f7f1f9c192ef3954557e4a6a606b022375cbbe8c",
@@ -70,6 +70,7 @@
   "ponte-mac/v1/resposta.conta.exemplo.json": "b1e8b48449f6df73bcf5459db53643f454848287e44853261fdf11ae8bb0e86d",
   "ponte-mac/v1/resposta.dados.exemplo.json": "aafc9ce391f395e54eccdf60f7f6a51ae276eb4a39fb2fb340215b71c2f9dfa0",
   "ponte-mac/v1/resposta.desatualizado.exemplo.json": "62120f1121b4d82891080aa7c236d69f6961a1ab652909c2049dc153391acfe9",
+  "ponte-mac/v1/resposta.falha-do-pedido.exemplo.json": "42991e2ff6e269f4bb2ce904c5a4a51428b69990c5c2319d34c47a1a73d1324f",
   "ponte-mac/v1/resposta.grande.exemplo.json": "e6613a96de8db9458eeb5b0645957e7a1363cae53d4590f311266f52e2c25ab5",
   "ponte-mac/v1/resposta.hora.exemplo.json": "6bdb96e18982ccbe5ebfebce59043a6155a7fb6a860534eb30a4f67ab6180c75",
   "ponte-mac/v1/resposta.recibo.exemplo.json": "284acb271d49f9b7a67cc61c48da9b866f8991e32aafbd647edac9fee2f73a74",
@@ -91,5 +92,6 @@
   "sync/v1/recibo.aplicado.exemplo.json": "5d7e75c209a22015a4b09690dda8991175b0377a5cb5831d2448497e26d7d0db",
   "sync/v1/recibo.conflito.exemplo.json": "c46e3313204db854cabb86328d5d6e1eea392171ab7897d8c0160e33d8828d00",
   "sync/v1/recibo.recusado.exemplo.json": "4cfac0505b9f20e0dbb16e05fa4f97b63027fdf304e570fe992cf77c83e890f8",
-  "timbro/v1/transcricao.exemplo.json": "4875d223b9d6745c903a979214aef63c7fe8a82f4138080f8b444e8dd0713456"
+  "timbro/v1/transcricao.exemplo.json": "4875d223b9d6745c903a979214aef63c7fe8a82f4138080f8b444e8dd0713456",
+  "ponte-mac/v1/pedido.mudar-aparencia.exemplo.json": "b1ff4de9105f807060f9daa182828e45cce6123d922e95c1ed52307ca0c75bd0"
 }

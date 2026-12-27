@@ -129,6 +129,7 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
       GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT app_backup_diagnostico TO ${papel};
       GRANT USAGE ON SCHEMA sync_meta TO ${papel};
       GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
@@ -174,14 +175,37 @@ it.each(["antes da cópia", "durante a leitura"] as const)(
         login: true,
         bypass_rls: true,
         create_role: false,
-        member_of: [],
+        member_of: [{ role: "app_backup_diagnostico", inherit: true, set: true }],
       });
       const leitor = await servidor.conectar();
       try {
-        const { rows } = await leitor.query(`SELECT rolname, rolsuper, rolcreaterole, rolcreatedb
+        const { rows } = await leitor.query(`SELECT rolname, rolsuper, rolcreaterole, rolcreatedb,
+          has_schema_privilege(current_user, 'operation_diagnostics', 'USAGE') AS usa_diagnostico,
+          has_table_privilege(current_user, 'operation_diagnostics.alerts', 'SELECT') AS le_alertas,
+          has_table_privilege(current_user, 'operation_diagnostics.alerts', 'INSERT') AS grava_alertas
         FROM pg_roles WHERE rolname = current_user`);
         expect(rows).toEqual([
-          { rolname: papel, rolsuper: false, rolcreaterole: false, rolcreatedb: false },
+          {
+            rolname: papel,
+            rolsuper: false,
+            rolcreaterole: false,
+            rolcreatedb: false,
+            usa_diagnostico: true,
+            le_alertas: true,
+            grava_alertas: false,
+          },
+        ]);
+        const grupo =
+          await admin.query(`SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+          FROM pg_roles WHERE rolname = 'app_backup_diagnostico'`);
+        expect(grupo.rows).toEqual([
+          {
+            rolcanlogin: false,
+            rolsuper: false,
+            rolcreaterole: false,
+            rolcreatedb: false,
+            rolbypassrls: false,
+          },
         ]);
       } finally {
         await leitor.end();
@@ -534,6 +558,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
 
   // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
   for (const sql of [
+    `INSERT INTO operation_diagnostics.events (request_id, event, code, observed_at, server_error, record)
+       VALUES (gen_random_uuid(), 'consulta', 'indisponivel', now(), true, '{}'::jsonb)`,
+    `UPDATE operation_diagnostics.episodes SET active = true WHERE code = 'erros_do_servidor'`,
+    `INSERT INTO operation_diagnostics.alerts (code, count, observed_at)
+       VALUES ('erros_do_servidor', 5, now())`,
+    `INSERT INTO operation_diagnostics.usage_totals (day, event, name, module, channel, code, count, duration_ms)
+       VALUES (current_date, 'consulta', 'listaSintetica', 'sintetico', 'web', 'ok', 1, 10)`,
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
        VALUES ('chave pública sintética', 'chave privada sintética', now())`,
     `INSERT INTO identity."oauthResource" (identifier, name)
@@ -659,6 +690,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM connection_requests WHERE owner_id = $1`,
     `INSERT INTO connection_account_deletions (owner_id, started_at)
        SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
+    `INSERT INTO appearance
+       (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
+     VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }

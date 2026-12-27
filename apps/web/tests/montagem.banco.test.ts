@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { aceitar } from "@app/conta/servidor";
+import type { Diagnostico } from "@app/servidor/api";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
@@ -22,36 +23,56 @@ afterEach(() => {
 afterAll(() => ambiente?.fechar());
 
 /** A montagem de produção, como o Next a carrega, ligada com o papel indicado. */
-async function montagemCom(papel: string) {
+async function montagemCom(papel: string, injetarRegistro = true) {
   const { host, port, database } = ambiente.configuracao(papel);
   vi.stubEnv("BANCO_SERVICO_URL", `postgresql://${papel}@${host}:${port}/${database}`);
   vi.stubEnv("APP_ORIGEM", ORIGEM);
   // Nas suítes, a sessão e o recibo usam o mesmo segredo sintético.
   vi.stubEnv("SESSAO_SEGREDO", ambiente.fontes.chave);
   vi.stubEnv("RECIBO_CHAVE", ambiente.fontes.chave);
-  const registros: {
-    evento: string;
-    nome: string | null;
-    codigo: string;
-    falha?: { tipo: string };
-  }[] = [];
-  vi.spyOn(console, "log").mockImplementation((linha) => registros.push(JSON.parse(linha)));
+  const registros: Diagnostico[] = [];
   vi.resetModules();
   const criarExecutor = vi.spyOn(await import("@app/servidor/trabalhos"), "criarExecutor");
-  const { montagem } = await import("../servidor/montagem.ts");
+  const { montar } = await import("../servidor/montagem.ts");
+  const instancia = montar(injetarRegistro ? (registro) => registros.push(registro) : undefined);
   const chamar = (caminho: string, init: RequestInit = {}) =>
-    montagem().api.tratar(
+    instancia.api.tratar(
       new Request(`${ORIGEM}${caminho}`, {
         ...init,
         headers: { ...a.cabecalhos, ...init.headers },
       }),
     );
-  return { chamar, registros, criarExecutor };
+  return { chamar, registros, criarExecutor, instancia };
 }
 
 const LISTA = "/api/v1/consultas/listaDeTarefas";
 
 describe("montagem do serviço", () => {
+  it("a referência do diagnóstico fica fora da API e da exportação da conta", async () => {
+    const [conta] = await ambiente.comoAdmin<{ referencia: string }>(
+      "SELECT diagnostic_ref AS referencia FROM accounts WHERE owner_id = $1",
+      [a.titular],
+    );
+    const referencia = conta?.referencia;
+    expect(referencia).toMatch(/^[a-f0-9-]{36}$/);
+    const { chamar, registros } = await montagemCom("app_service");
+    expect(await (await chamar("/api/v1/consultas/minhaConta")).text()).not.toContain(referencia);
+    expect(JSON.stringify(registros)).not.toContain(referencia);
+
+    const exportado = await ambiente.banco.lerComoPessoa(a.titular, async (banco) => {
+      const dados = await CONTA.ler(banco, a.titular);
+      if (!dados) throw new Error("Conta sintética ausente.");
+      return CONTA.dadosDaConta.exportar({
+        banco,
+        titular: a.titular,
+        fuso: dados.fuso,
+        agora: ambiente.fontes.relogio.agora(),
+      });
+    });
+    expect(JSON.stringify(exportado)).not.toContain(referencia);
+    expect(JSON.stringify(exportado)).not.toContain("diagnostic_ref");
+  });
+
   it("atende com o papel do serviço", async () => {
     const { chamar } = await montagemCom("app_service");
 
@@ -189,6 +210,24 @@ describe("montagem do serviço", () => {
       ]);
     },
   );
+
+  it("avisa no processo sobre papel privilegiado mesmo com a guarda ligada", async () => {
+    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
+    const saida = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { chamar, instancia } = await montagemCom("app_migrator", false);
+    const resposta = await chamar(LISTA);
+    expect(resposta.status).toBe(503);
+    expect(instancia.api.contadores().semSessao).toBe(1);
+    expect(saida).toHaveBeenCalledOnce();
+    const registro = JSON.parse(String(saida.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(registro).toMatchObject({
+      codigo: "indisponivel",
+      canal: null,
+      falha: { tipo: "PapelRecusado", sqlstate: null },
+    });
+    expect(JSON.stringify(registro)).not.toContain(a.titular);
+    expect(JSON.stringify(registro)).not.toContain(a.cookie);
+  });
 
   it("entrega à primeira pintura a conta da sessão", async () => {
     await montagemCom("app_service");

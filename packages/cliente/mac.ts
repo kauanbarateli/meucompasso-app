@@ -4,6 +4,7 @@
  */
 import { type Instante, instante } from "@app/base/tempo";
 import { FalhaDeDados, type OpcoesDaConsulta, type PortaDeDados, type Recibo } from "./dados.ts";
+import { type AvisoDeDiagnostico, idDoPedido } from "./diagnostico.ts";
 
 const CONTRATO = "ponte-mac/v1";
 const LIMITE = 1_048_576;
@@ -119,6 +120,19 @@ function parametrosValidos(valor: unknown, consulta: string): boolean {
 }
 
 /** Os pedidos sobre a entrada. A página não diz endereço, conta nem nada além do tipo. */
+const TELAS_DE_DIAGNOSTICO = [
+  "painel",
+  "tarefas",
+  "biblioteca",
+  "drive",
+  "ajustes",
+  "perfil",
+  "conexoes",
+  "entrada",
+  "nao_encontrado",
+];
+const CODIGOS_DE_DIAGNOSTICO = ["falha_interface"];
+
 const SOBRE_O_ACESSO = new Set(["acesso", "entrar", "cancelarEntrada", "abrirAceite"]);
 
 /** Confere na mesma ordem do app e devolve a mensagem como ela viaja. */
@@ -158,6 +172,13 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
         texto(mensagem.leitura, ID) &&
         Number.isSafeInteger(mensagem.pagina) &&
         (mensagem.pagina as number) > 0);
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "diagnostico") {
+    const valida =
+      campos(mensagem, ["contract", "type", "code", "screen"]) &&
+      um(CODIGOS_DE_DIAGNOSTICO, mensagem.code) &&
+      um(TELAS_DE_DIAGNOSTICO, mensagem.screen);
     return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "enviar") {
@@ -254,6 +275,16 @@ export function canalDoApp(): CanalDaPonte {
   };
 }
 
+export async function relatarDiagnosticoDoMac(canal: CanalDaPonte, aviso: AvisoDeDiagnostico) {
+  const pedido = preparar({
+    contract: CONTRATO,
+    type: "diagnostico",
+    code: aviso.code,
+    screen: aviso.screen,
+  });
+  if ("mensagem" in pedido) await canal.postMessage(pedido.mensagem);
+}
+
 export interface OrdemDaResposta {
   pedido: number;
   ultimoPedidoIniciado: number;
@@ -339,7 +370,11 @@ export async function abrirDadosDoMac({
       if (typeof code === "string" && typeof message === "string") {
         avisar({ codigo: code, mensagem: message });
         // Para a tela, não alcançar o serviço é não ter resposta: o reenvio é seguro.
-        throw new FalhaDeDados(code === "sem_internet" ? "sem_resposta" : code, message);
+        throw new FalhaDeDados(
+          code === "sem_internet" ? "sem_resposta" : code,
+          message,
+          code === "indisponivel" ? idDoPedido(conhecida.request_id) : undefined,
+        );
       }
     }
     throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);

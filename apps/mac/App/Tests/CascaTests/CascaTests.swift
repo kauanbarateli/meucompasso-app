@@ -1,4 +1,7 @@
-import Casca
+import Acesso
+@testable import Casca
+import DadosLocais
+import Foundation
 import ShellKit
 import WebKit
 import XCTest
@@ -65,6 +68,35 @@ final class CascaTests: XCTestCase {
         XCTAssertEqual((resposta as? [String: Any])?["server_time"] as? String, "2026-12-26T03:04:05Z")
         let consultas = await servico.consultas
         XCTAssertEqual(consultas, ["tarefasDeHoje"])
+    }
+
+    func testOAvisoDaInterfaceChegaPelaCopiaAoClienteNativo() async throws {
+        ServicoDoDiagnostico.limpar()
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [ServicoDoDiagnostico.self]
+        let endereco = try XCTUnwrap(URL(string: "https://diagnostico.exemplo.invalid"))
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            configuracao: ConfiguracaoDoServico(
+                endereco: endereco, email: "conta@exemplo.invalid", senha: "ensaio-sintetico"),
+            versoes: VersoesDoApp(app: "1.0.0", contrato: 1), sessao: sessao))
+        let copia = CopiaNoMac(cliente: cliente, pasta: pasta, chaveiro: CofreSemItens(), nomes: { [] })
+        casca = Casca(
+            pacote: Pacote(raiz: pasta), servico: copia, entrada: entrada,
+            dados: .nonPersistent(), copia: copia, abrirExterno: { _ in })
+        casca.abrir()
+        try await esperar("window.pronto === true")
+
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "diagnostico",
+            "code": "falha_interface", "screen": "tarefas",
+        ])
+        XCTAssertEqual((resposta as? [String: Any])?["ok"] as? Bool, true)
+
+        let aviso = try XCTUnwrap(ServicoDoDiagnostico.aviso())
+        XCTAssertEqual(aviso.caminho, "/api/operacao/diagnostico")
+        XCTAssertEqual(aviso.metodo, "POST")
+        XCTAssertEqual(aviso.campos, ["code": "falha_interface", "screen": "tarefas"])
+        XCTAssertNil(aviso.prova)
     }
 
     func testAPaginaPerguntaAContaELevaOsParametros() async throws {
@@ -494,5 +526,57 @@ actor EntradaFalsa: PortaDeEntrada {
     func cancelar() -> SituacaoDoAcesso {
         pedidos.append("cancelar")
         return situacao()
+    }
+}
+
+private struct CofreSemItens: Cofre {
+    func ler(_ nome: String) throws -> Data? { nil }
+    func lerPerguntando(_ nome: String) throws -> Data? { nil }
+    func guardar(_ dados: Data, em nome: String) throws {}
+    func apagar(_ nome: String) throws {}
+}
+
+private final class ServicoDoDiagnostico: URLProtocol, @unchecked Sendable {
+    struct Aviso: Sendable {
+        let caminho: String?
+        let metodo: String?
+        let campos: [String: String]?
+        let prova: String?
+    }
+
+    private static let porta = NSLock()
+    private nonisolated(unsafe) static var recebido: Aviso?
+
+    static func limpar() { porta.withLock { recebido = nil } }
+    static func aviso() -> Aviso? { porta.withLock { recebido } }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == "diagnostico.exemplo.invalid"
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        var dados = request.httpBody ?? Data()
+        if let fluxo = request.httpBodyStream {
+            fluxo.open()
+            var pedaco = [UInt8](repeating: 0, count: 512)
+            while case let lidos = fluxo.read(&pedaco, maxLength: pedaco.count), lidos > 0 {
+                dados.append(contentsOf: pedaco[0..<lidos])
+            }
+            fluxo.close()
+        }
+        let campos = (try? JSONSerialization.jsonObject(with: dados)) as? [String: String]
+        let aviso = Aviso(
+            caminho: request.url?.path, metodo: request.httpMethod, campos: campos,
+            prova: request.value(forHTTPHeaderField: "Authorization") ?? request.value(forHTTPHeaderField: "Cookie"))
+        Self.porta.withLock { Self.recebido = aviso }
+        if let url = request.url, let resposta = HTTPURLResponse(
+            url: url, statusCode: 202, httpVersion: nil, headerFields: nil)
+        {
+            client?.urlProtocol(self, didReceive: resposta, cacheStoragePolicy: .notAllowed)
+        }
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

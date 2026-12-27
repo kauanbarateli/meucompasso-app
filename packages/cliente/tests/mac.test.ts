@@ -97,6 +97,16 @@ const falha = async (promessa: Promise<unknown>) => {
 };
 
 describe("adaptador de dados do Mac", () => {
+  it("exibe o código do pedido que atravessou a ponte numa falha do serviço", async () => {
+    const resposta = ler("resposta.falha-do-pedido.exemplo.json");
+    const { dados } = await porta(resposta);
+    await expect(dados.consultar("tarefasDeHoje")).rejects.toMatchObject({
+      codigo: "indisponivel",
+      pedido: resposta.request_id,
+      message: expect.stringContaining(resposta.request_id),
+    });
+  });
+
   it("pergunta a conta antes de qualquer coisa, e a tela nasce com ela", async () => {
     const { dados, perguntas, enviadas } = await porta(null);
 

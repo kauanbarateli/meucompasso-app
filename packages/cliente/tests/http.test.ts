@@ -24,6 +24,25 @@ function deTamanho(bytes: number): Operacao {
 }
 
 describe("envio HTTP", () => {
+  it("leva o código do pedido até a tela quando o serviço falha", async () => {
+    const pedido = "00000000-0000-7000-8000-000000000001";
+    const dados = criarDadosHttp("conta-sintetica", {
+      buscar: async () =>
+        Response.json(
+          {
+            request_id: pedido,
+            error: { code: "indisponivel", message: "Não foi possível concluir agora." },
+          },
+          { status: 503 },
+        ),
+    });
+    await expect(dados.consultar("tarefasDeHoje")).rejects.toMatchObject({
+      codigo: "indisponivel",
+      pedido,
+      message: expect.stringContaining(pedido),
+    });
+  });
+
   it("mantém só o comando no ar e conserva a conta e o prazo", async () => {
     const buscar = vi.fn<typeof fetch>().mockImplementation(async () => recibo());
     const prazo = vi.spyOn(AbortSignal, "timeout");

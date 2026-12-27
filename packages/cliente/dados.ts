@@ -48,15 +48,19 @@ export interface PortaDeDados {
   ): Promise<unknown>;
   /** Lança `FalhaDeDados` quando não há recibo. */
   enviar(operacao: Operacao): Promise<Recibo>;
+  /** Acrescenta a correção a um envio guardado sem resposta, quando a casca oferece fila. */
+  corrigirEnvioGuardado?(operacao: Operacao, campos: Record<string, unknown>): Promise<void>;
 }
 
 /** Sem recibo e sem dado. Nada se sabe do efeito: a mesma operação pode ser reenviada. */
 export class FalhaDeDados extends Error {
   /** `sem_resposta` ou o código estável do serviço. */
   readonly codigo: string;
+  readonly pedido: string | undefined;
 
-  constructor(codigo: string, mensagem: string) {
-    super(mensagem);
+  constructor(codigo: string, mensagem: string, pedido?: string) {
+    super(pedido ? `${mensagem} Código do pedido: ${pedido}.` : mensagem);
+    this.pedido = pedido;
     this.name = "FalhaDeDados";
     this.codigo = codigo;
   }

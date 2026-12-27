@@ -1,5 +1,16 @@
 [
   {
+    "caso": "diagnóstico com texto livre",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "diagnostico",
+      "code": "falha_interface",
+      "screen": "tarefas",
+      "message": "MARCADOR"
+    }
+  },
+  {
     "caso": "texto no lugar do objeto",
     "recusa": "mensagem_invalida",
     "pedido": "consultar"

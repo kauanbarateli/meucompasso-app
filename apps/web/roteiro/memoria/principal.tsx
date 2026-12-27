@@ -1,6 +1,7 @@
 import "@app/ui/estilos.css";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
+import { observarErrosDaInterface } from "@app/cliente/diagnostico";
 import { ProvedorDoCliente } from "@app/cliente/interface";
 import { createRoot } from "react-dom/client";
 import { EstruturaDaCasca } from "../../telas/estrutura.tsx";
@@ -9,6 +10,22 @@ import { AcoesDeTarefasDeProva } from "./acoes-de-tarefas.tsx";
 import { SECOES_DE_PROVA, TELAS_DE_PROVA } from "./blocos-de-prova.tsx";
 import { comContaSintetica } from "./conta.ts";
 import { criarDadosEmMemoria } from "./dados.ts";
+
+declare global {
+  interface Window {
+    avisosDeDiagnosticoDeProva: unknown[];
+  }
+}
+if (new URLSearchParams(location.search).has("diagnosticoDeProva")) {
+  window.avisosDeDiagnosticoDeProva = [];
+  observarErrosDaInterface(
+    new EventTarget(),
+    () => "painel",
+    async (aviso) => {
+      window.avisosDeDiagnosticoDeProva.push(aviso);
+    },
+  );
+}
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const pedido = new URLSearchParams(location.search).get("fuso");

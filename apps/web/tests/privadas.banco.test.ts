@@ -44,6 +44,10 @@ const PUBLICAS: Record<string, string> = {
   "/api/recuperar-senha": "solicita o link com resposta igual para qualquer endereço",
   "/api/conferir-recuperacao": "confere só a validade do link que a pessoa já recebeu",
   "/api/nova-senha": "o link de uso único autoriza definir a senha sem sessão",
+  "/api/operacao": "fechada com 404 até existir credencial própria de operação",
+  "/api/operacao/vivo": "sonda pública sem segredo; revela apenas se o serviço está no ar ou fora",
+  "/api/operacao/diagnostico":
+    "sem segredo de sessão; recebe eventos filtrados com origem e cotas verificadas",
   "/api/entrar": "abre a sessão",
   "/api/conta": "cria a conta e abre a sessão",
   "/api/saude":

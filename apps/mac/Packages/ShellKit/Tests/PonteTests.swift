@@ -104,6 +104,17 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(Ponte.resposta(.conta(conta)) as NSDictionary, esperado as NSDictionary)
     }
 
+    func testDiagnosticoVaiEVoltaComoNosExemplos() throws {
+        let pedido = try json(pasta().appendingPathComponent("pedido.diagnostico.exemplo.json"))
+        XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: .tarefas)))
+        let esperado = try XCTUnwrap(
+            try json(pasta().appendingPathComponent("resposta.falha-do-pedido.exemplo.json")) as? [String: Any])
+        let referencia = try XCTUnwrap(esperado["request_id"] as? String)
+        let resposta = Ponte.resposta(.falhaDoPedido(
+            codigo: "indisponivel", mensagem: "Não foi possível concluir agora. Tente de novo.", pedido: referencia))
+        XCTAssertEqual(resposta as NSDictionary, esperado as NSDictionary)
+    }
+
     func testAEntradaVaiEVoltaComoNosExemplos() throws {
         for (arquivo, pedido) in [
             ("pedido.acesso.exemplo.json", PedidoDaPonte.acesso),

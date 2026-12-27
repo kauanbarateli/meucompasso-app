@@ -111,4 +111,5 @@ recibo e envia o item para a lixeira. Abertura e cancelamento devolvem `data: nu
 Mensagens de falha são fixas para cada código conhecido. A página nunca recebe caminho,
 URL de armazenamento, credencial nem bytes do arquivo.
 
+No pedido `diagnostico`, a página envia somente `code` e `screen` das listas do esquema. O app encaminha o aviso pela própria rede. Uma resposta de falha do serviço pode trazer `request_id`, que a página mostra junto do erro.
 O canal `temaDaJanela` também aceita um objeto com `theme` (`sistema`, `claro` ou `grafite`), `transparency` e `reduce_motion` (booleanos). O app valida os três campos e guarda somente essas escolhas para a primeira pintura; mensagens no formato anterior continuam aceitas.

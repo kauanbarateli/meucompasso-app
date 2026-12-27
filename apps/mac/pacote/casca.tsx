@@ -3,6 +3,7 @@ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import {
   type Cliente,
   criarRegistroDeJanelas,
@@ -37,8 +38,10 @@ import { Botao, TelaEstado } from "@app/ui";
 import {
   Component,
   type ComponentProps,
+  createContext,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -47,6 +50,8 @@ import {
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { EnviosDoMac } from "./drive.tsx";
+import type { EnvioNaTela } from "./envio.ts";
+import { IndicadorDoEnvio } from "./indicador-do-envio.tsx";
 import { ACOES_DAS_TAREFAS, ProvedorDaReferenciaDoPainel, SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
@@ -60,13 +65,15 @@ const ids = criarGeradorDeIds({
   },
 });
 
+const VOLTA_COM_A_CONEXAO = "O que depende do serviço volta quando a conexão voltar.";
+
 /** As falhas que valem para o app inteiro. As demais ficam com a tela que pediu. */
 function situacao(falha: FalhaDaPonte | null) {
   switch (falha?.codigo) {
     case "sem_internet":
       return {
         titulo: "Sem internet",
-        descricao: "O que depende do serviço volta quando a conexão voltar.",
+        descricao: VOLTA_COM_A_CONEXAO,
       };
     case "app_desatualizado":
       return { titulo: "Atualize o app", descricao: falha.mensagem };
@@ -226,6 +233,9 @@ class FronteiraDoProvedor extends Component<
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;
   }
@@ -244,6 +254,19 @@ const COFRE: TelaRegistrada = {
   icone: "permissao",
   Tela: () => (location.pathname === "/cofre" ? <TelaDoCofre /> : null),
 };
+
+/** A fila é coisa só deste app: chega ao rodapé do menu sem passar pelo Painel. */
+const ContextoDoEnvio = createContext<EnvioNaTela | undefined>(undefined);
+
+function RodapeDoMac(props: ComponentProps<typeof RodapeDaConta>) {
+  const envio = useContext(ContextoDoEnvio);
+  return (
+    <div className="casca-rodape">
+      {envio && <IndicadorDoEnvio envio={envio} />}
+      <RodapeDaConta {...props} />
+    </div>
+  );
+}
 
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
 function Telas({
@@ -269,7 +292,7 @@ function Telas({
     <Estrutura
       telas={cofre ? [...telas, COFRE] : telas}
       secoes={secoes}
-      Rodape={RodapeDaConta}
+      Rodape={RodapeDoMac}
       nome={produto.nome}
       marca={
         assinatura ? (
@@ -831,7 +854,11 @@ function Aplicacao({
       >
         <div className="casca-situacao" role="status">
           {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
-            <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+            <>
+              <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+              {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
+              <p>{VOLTA_COM_A_CONEXAO}</p>
+            </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />
           )}
@@ -846,7 +873,9 @@ function Aplicacao({
             <GerenteDaTransparenciaDoMac />
             <EnviosDoMac>
               <ProvedorDaReferenciaDoPainel value={referencia}>
-                <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+                <ContextoDoEnvio value={tarefasLocais?.envio}>
+                  <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+                </ContextoDoEnvio>
               </ProvedorDaReferenciaDoPainel>
             </EnviosDoMac>
             {lendo && (

@@ -3,12 +3,20 @@
  * publica: hoje as rotas do Next.js, depois um serviço próprio.
  */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Banco } from "./banco.ts";
 import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { executarComando } from "./lib/comando.ts";
-import { type Diagnostico, descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
+import {
+  catalogoDeDiagnostico,
+  type Diagnostico,
+  descreverFalha,
+  type MetadadosDoDiagnostico,
+  protegerRegistro,
+  type RegistrarDiagnostico,
+} from "./lib/diagnostico.ts";
 import { lerEnvelope } from "./lib/envelope.ts";
 import { consultaDoRecebimento, lerRecebimento, paginaDeRecebimento } from "./lib/recebimento.ts";
 import { Recusa } from "./lib/recusa.ts";
@@ -22,7 +30,7 @@ import type {
 } from "./modulo.ts";
 
 export type { Recibo } from "./lib/comando.ts";
-export type { Diagnostico } from "./lib/diagnostico.ts";
+export { type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
 export { contaComAceite, descreverFalha, Recusa };
 
@@ -43,6 +51,9 @@ export interface FontesDaApi {
   /** Chave do resumo de conteúdo guardado no recibo. */
   chave: string;
   registrar: RegistrarDiagnostico;
+  /** A falha de papel precisa de destino que não dependa do banco. */
+  registrarFalhaDePapel?: RegistrarDiagnostico;
+  diagnostico?: MetadadosDoDiagnostico;
   /**
    * Chamado depois de montar a resposta a quem tem sessão, para a fila rodar sem atrasar a
    * pessoa. Quem monta decide como adiar.
@@ -53,6 +64,7 @@ export interface FontesDaApi {
 }
 
 export interface Api {
+  contadores(): { semSessao: number };
   tratar(pedido: Request, opcoes?: { consultasAdicionais: readonly string[] }): Promise<Response>;
 }
 
@@ -111,6 +123,13 @@ export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Resp
 
 export function criarApi(fontes: FontesDaApi): Api {
   const { banco, sessoes, modulos, relogio } = fontes;
+  let semSessao = 0;
+  const catalogo = catalogoDeDiagnostico(modulos);
+  const registrar = protegerRegistro(fontes.registrar, catalogo, fontes.diagnostico);
+  const registrarFalhaDePapel = protegerRegistro(
+    fontes.registrarFalhaDePapel ?? ((registro) => console.error(JSON.stringify(registro))),
+    catalogo,
+  );
   /**
    * O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos, e a
    * operação só do aplicativo também é, para quem não é dele: a mesma resposta do que não existe.
@@ -119,11 +138,12 @@ export function criarApi(fontes: FontesDaApi): Api {
     registro: (modulo: ModuloNoServidor) => Record<string, T>,
     nome: string,
     sessao: Sessao,
-  ): T | undefined {
+  ): { operacao: T; modulo: string } | undefined {
     const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
     if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
     const operacao = registro(modulo)[nome];
-    return operacao?.soNoAplicativo && !sessao.doAplicativo ? undefined : operacao;
+    if (!operacao || (operacao.soNoAplicativo && !sessao.doAplicativo)) return undefined;
+    return { operacao, modulo: modulo.id };
   }
 
   /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
@@ -156,9 +176,11 @@ export function criarApi(fontes: FontesDaApi): Api {
       throw new Recusa("sem_permissao");
     const envelope = lerEnvelope(await lerCorpo(pedido));
     if (!envelope) throw new Recusa("invalido");
-    const comando = procurar((modulo) => modulo.comandos, envelope.command, sessao);
-    if (!comando) throw new Recusa("invalido");
+    const achado = procurar((modulo) => modulo.comandos, envelope.command, sessao);
+    if (!achado) throw new Recusa("invalido");
+    const { operacao: comando, modulo } = achado;
     nota.nome = envelope.command;
+    nota.modulo = modulo;
     autorizar(sessao, comando);
 
     const recibo = await comConta(sessao, (contexto) =>
@@ -185,16 +207,17 @@ export function criarApi(fontes: FontesDaApi): Api {
     };
     const consultaPrincipal = encontrar(nome);
     nota.nome = nome;
-    const preparar = (consulta: typeof consultaPrincipal, parametros: object) => {
+    nota.modulo = consultaPrincipal.modulo;
+    const preparar = (consulta: typeof consultaPrincipal.operacao, parametros: object) => {
       autorizar(sessao, consulta);
       const entrada = consulta.entrada.safeParse(parametros);
       if (!entrada.success) throw new Recusa("invalido");
       return { consulta, entrada: entrada.data };
     };
-    const principal = preparar(consultaPrincipal, Object.fromEntries(url.searchParams));
+    const principal = preparar(consultaPrincipal.operacao, Object.fromEntries(url.searchParams));
     const outras = adicionais.map((nomeAdicional) => ({
       nome: nomeAdicional,
-      ...preparar(encontrar(nomeAdicional), {}),
+      ...preparar(encontrar(nomeAdicional).operacao, {}),
     }));
     const resultado = await comConta(sessao, async (contexto) => {
       const ler = async ({ consulta, entrada }: typeof principal) =>
@@ -215,8 +238,9 @@ export function criarApi(fontes: FontesDaApi): Api {
     try {
       fontes.gatilho?.();
     } catch (erro) {
-      fontes.registrar({
+      registrar({
         evento: "fila",
+        arquivo: "api.ts",
         nome: null,
         canal: "trabalho",
         codigo: "indisponivel",
@@ -228,6 +252,7 @@ export function criarApi(fontes: FontesDaApi): Api {
   }
 
   return {
+    contadores: () => ({ semSessao }),
     async tratar(pedido, opcoes) {
       const inicio = performance.now();
       const url = new URL(pedido.url);
@@ -236,6 +261,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const recebimento = url.pathname === RECEBIMENTO;
       const nota: Diagnostico = {
         evento: escrita ? "comando" : "consulta",
+        arquivo: "api.ts",
         nome: null,
         canal: null,
         codigo: "ok",
@@ -245,6 +271,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const cabecalhos = new Headers({ "cache-control": "no-store" });
       let status = 200;
       let corpo: object;
+      let titular: Id | undefined;
       let idDoRecebimento: string | undefined;
 
       try {
@@ -265,11 +292,13 @@ export function criarApi(fontes: FontesDaApi): Api {
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
         nota.canal = sessao.canal;
+        titular = sessao.titular;
         if (recebimento) {
           const fonte = procurar((modulo) => modulo.consultas, consultaDoRecebimento, sessao);
           if (!fonte) throw new Recusa("nao_encontrado");
-          nota.nome = "recebimento";
-          autorizar(sessao, fonte);
+          nota.nome = consultaDoRecebimento;
+          nota.modulo = fonte.modulo;
+          autorizar(sessao, fonte.operacao);
           const pagina = await comConta(sessao, (contexto) => {
             if (!pedidoDeRecebimento) throw new Recusa("invalido");
             return paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave);
@@ -294,7 +323,9 @@ export function criarApi(fontes: FontesDaApi): Api {
       }
 
       nota.duracao_ms = Math.round(performance.now() - inicio);
-      fontes.registrar(nota);
+      if (!titular) semSessao++;
+      if (nota.falha?.tipo === "PapelRecusado") registrarFalhaDePapel(nota);
+      else if (titular) registrar(nota, titular);
       // O canal só existe com sessão: sem ela, ninguém faz o banco trabalhar.
       if (nota.canal) disparar(nota.request_id);
       return Response.json(
