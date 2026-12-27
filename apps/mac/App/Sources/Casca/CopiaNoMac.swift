@@ -42,8 +42,10 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         var semEspaco = false
         var offline = false
         var usaMotor = false
-        var coberta = false
+        private(set) var recusa: RecusaDaCopia?
+        var coberta: Bool { recusa != nil }
         var ultimoPedido = 0
+        var ultimoPedidoConfirmado = 0
         var pedidosAntesDaRecusa = 0
 
         func registrarPedido() -> Int {
@@ -51,16 +53,27 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             return ultimoPedido
         }
 
-        func cobrir() {
-            coberta = true
+        func cobrir(_ codigo: RecusaDaCopia, do pedido: Int) {
+            guard pedido > ultimoPedidoConfirmado else { return }
+            recusa = codigo
             pedidosAntesDaRecusa = ultimoPedido
             offline = false
             fotografia = nil
+            do { try copia.guardarRecusaDoServico(codigo) }
+            catch { Logger(subsystem: Identidade.identificador, category: "copia").error("recusa não foi guardada") }
         }
 
         func recebeuDados(do pedido: Int) -> Bool {
             guard pedido > pedidosAntesDaRecusa else { return false }
-            coberta = false
+            if recusa != nil {
+                do { try copia.limparRecusaDoServico() }
+                catch {
+                    Logger(subsystem: Identidade.identificador, category: "copia").error("recusa não pôde ser retirada")
+                    return false
+                }
+                recusa = nil
+            }
+            ultimoPedidoConfirmado = max(ultimoPedidoConfirmado, pedido)
             offline = false
             return true
         }
@@ -71,6 +84,8 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             self.chavesAbertas = chavesAbertas
             self.tela = tela
             self.fuso = fuso
+            do { recusa = try copia.recusaDoServico() }
+            catch { recusa = .semSessao }
         }
     }
 
@@ -152,21 +167,27 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 if sessao.recebeuDados(do: pedido) {
                     if nome == "tarefasDeHoje" || nome == "minhaConta" { guardarFuso(dados, sessao) }
                     atualizar(sessao, agora: voltou)
+                } else if let recusa = sessao.recusa {
+                    return Self.responderRecusa(recusa)
                 }
             case .falha("sem_internet", _):
-                sessao.offline = true
+                sessao.offline = !sessao.coberta
             default:
-                await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela)
+                await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
             }
+            return Self.manterRecusaNaQueda(resposta, recusa: sessao.recusa)
         }
         return resposta
     }
 
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
         let sessao = ativa
-        if let sessao, sessao.tela == tela, sessao.offline {
-            atualizar(sessao)
-            return Self.falha("sem_internet", "Essa ação precisa de internet.")
+        if let sessao, sessao.tela == tela {
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+            if sessao.offline {
+                atualizar(sessao)
+                return Self.falha("sem_internet", "Essa ação precisa de internet.")
+            }
         }
         let pedido = sessao?.registrarPedido()
         let resposta = await cliente.enviar(operacao, tela: tela)
@@ -174,31 +195,37 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             switch resposta.resultado {
             case .recibo:
                 if sessao.recebeuDados(do: pedido) { atualizar(sessao, agora: true) }
+                else if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
             case .falha("sem_internet", _):
-                sessao.offline = true
+                sessao.offline = !sessao.coberta
+                if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
                 return Self.falha("sem_internet", "Essa ação precisa de internet.")
             default:
-                await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela)
+                await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
             }
+            return Self.manterRecusaNaQueda(resposta, recusa: sessao.recusa)
         }
         return resposta
     }
 
-    private func cobrirSeRecusada(_ resultado: ResultadoDoServico, na sessao: Sessao, tela: Int) async {
-        guard case .falha(let codigo, _) = resultado,
-            ["sem_sessao", "aceite_pendente", "conta_suspensa", "conta_excluida", "app_desatualizado"].contains(codigo)
+    private func cobrirSeRecusada(
+        _ resultado: ResultadoDoServico, na sessao: Sessao, tela: Int, pedido: Int
+    ) async {
+        guard case .falha(let codigo, _) = resultado, let recusa = RecusaDaCopia(rawValue: codigo)
         else { return }
-        sessao.cobrir()
-        if codigo == "conta_excluida", await corresponde(sessao, tela: tela) {
+        sessao.cobrir(recusa, do: pedido)
+        if recusa == .contaExcluida, sessao.recusa == recusa, await corresponde(sessao, tela: tela) {
             do { try sessao.copia.excluirConfirmada() }
             catch { registro.error("exclusão da cópia falhou") }
         }
     }
 
     func situacao(tela: Int) -> RespostaDoServico {
-        guard let sessao = ativa, sessao.tela == tela, sessao.offline, !sessao.coberta else {
+        guard let sessao = ativa, sessao.tela == tela else {
             return Self.dados(Situacao(situacao: "ao_vivo"))
         }
+        if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+        guard sessao.offline else { return Self.dados(Situacao(situacao: "ao_vivo")) }
         atualizar(sessao)
         if let hora = sessao.ultimaHora {
             return Self.dados(Situacao(situacao: "dados_de", hora: hora, fuso: sessao.fuso))
@@ -241,6 +268,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         case .motor(let pedido):
             return await atenderMotor(pedido, na: sessao, tela: tela)
         case .recuperar:
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
             guard sessao.offline, !sessao.coberta else { return situacao(tela: tela) }
             switch sessao.chave {
             case .bloqueada(let nome):
@@ -252,6 +280,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             }
             return situacao(tela: tela)
         case .ler(let id, let pagina):
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
             guard sessao.offline, !sessao.coberta else {
                 return Self.falha("sem_resposta", "Atualize a leitura para continuar.")
             }
@@ -279,14 +308,17 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 return Self.falha("sem_sessao", "Entre de novo para continuar.")
             }
             switch resposta.resultado {
-            case .dados: _ = sessao.recebeuDados(do: pedido)
-            case .falha("sem_internet", _): sessao.offline = true
-            default: await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela)
+            case .dados:
+                if !sessao.recebeuDados(do: pedido), let recusa = sessao.recusa {
+                    return Self.responderRecusa(recusa)
+                }
+            case .falha("sem_internet", _): sessao.offline = !sessao.coberta
+            default: await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
             }
-            return resposta
+            return Self.manterRecusaNaQueda(resposta, recusa: sessao.recusa)
         }
 
-        guard !sessao.coberta else { return Self.falha("sem_sessao", "Entre de novo para continuar.") }
+        if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
         do {
             let geracao: GeracaoDaCopia
             if let ativa = try sessao.copia.abrir() { geracao = ativa }
@@ -404,10 +436,25 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             guard let self, let sessao else { return }
             defer { sessao.consulta = nil }
             let inicio = self.relogio.now
-            var paginouNaRede = false
-            let preparo = PreparoDaCopia(copia: sessao.copia) { pedido in
-                let recebimento = await cliente.receberCopia(pedido, tela: tela)
-                if case .pagina = recebimento.resposta { paginouNaRede = recebimento.titular == sessao.copia.titular }
+            let preparo = PreparoDaCopia(copia: sessao.copia) { consulta in
+                let pedido = sessao.registrarPedido()
+                let recebimento = await cliente.receberCopia(consulta, tela: tela)
+                guard !Task.isCancelled, self.ativa === sessao, sessao.tela == tela else {
+                    return RecebimentoDaConta(titular: nil, resposta: .falha(codigo: "sem_resposta"))
+                }
+                switch recebimento.resposta {
+                case .pagina, .cursorVencido:
+                    if recebimento.titular == sessao.copia.titular,
+                       !sessao.recebeuDados(do: pedido), let recusa = sessao.recusa {
+                        return RecebimentoDaConta(titular: recebimento.titular, resposta: .falha(codigo: recusa.rawValue))
+                    }
+                case .falha(let codigo):
+                    if let recusa = RecusaDaCopia(rawValue: codigo),
+                       recebimento.titular == sessao.copia.titular
+                        || (recebimento.titular == nil && [RecusaDaCopia.semSessao, .appDesatualizado].contains(recusa)) {
+                        sessao.cobrir(recusa, do: pedido)
+                    }
+                }
                 return recebimento
             }
             do {
@@ -427,17 +474,12 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 switch resultado {
                 case .pronta:
                     sessao.fotografia = nil
-                    if paginouNaRede { sessao.offline = false }
                     sessao.perdeuCopia = false
                     sessao.semEspaco = false
                     sessao.chave = .normal
                     sessao.prepararOutra = false
                     self.registrarCarga("pronta", desde: inicio)
                 case .interrompida(let codigo):
-                    if ["conta_excluida", "sem_sessao", "aceite_pendente", "conta_suspensa"].contains(codigo) {
-                        sessao.offline = false
-                        sessao.fotografia = nil
-                    }
                     self.registrarCarga(codigo, desde: inicio)
                 }
             } catch is CancellationError {
@@ -480,6 +522,25 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
     private static func dados(_ valor: some Encodable) -> RespostaDoServico {
         if let dados = try? JSONEncoder().encode(valor) { return RespostaDoServico(.dados(dados)) }
         return falha("sem_resposta", "Não foi possível abrir a cópia.")
+    }
+
+    private static func manterRecusaNaQueda(_ resposta: RespostaDoServico, recusa: RecusaDaCopia?) -> RespostaDoServico {
+        guard let recusa, case .falha(let codigo, _) = resposta.resultado,
+              ["sem_internet", "sem_resposta"].contains(codigo)
+        else { return resposta }
+        return responderRecusa(recusa)
+    }
+
+    private static func responderRecusa(_ recusa: RecusaDaCopia) -> RespostaDoServico {
+        let mensagem: String
+        switch recusa {
+        case .semSessao: mensagem = "Entre de novo para continuar."
+        case .aceitePendente: mensagem = "Há um texto novo para aceitar."
+        case .contaSuspensa: mensagem = "A conta está suspensa."
+        case .contaExcluida: mensagem = "A conta foi excluída."
+        case .appDesatualizado: mensagem = "Atualize o app para continuar."
+        }
+        return falha(recusa.rawValue, mensagem)
     }
 
     private static func falha(_ codigo: String, _ mensagem: String) -> RespostaDoServico {

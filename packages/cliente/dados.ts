@@ -33,10 +33,19 @@ export interface Recibo {
   version: number | null;
 }
 
+export interface OpcoesDaConsulta {
+  /** Usada quando a resposta decide se uma gravação pode seguir. */
+  somenteServico?: boolean;
+}
+
 export interface PortaDeDados {
   /** A conta para a qual a porta foi montada. O que a tela guarda no aparelho fica preso a ela. */
   readonly conta: string;
-  consultar(nome: string, parametros?: Record<string, string>): Promise<unknown>;
+  consultar(
+    nome: string,
+    parametros?: Record<string, string>,
+    opcoes?: OpcoesDaConsulta,
+  ): Promise<unknown>;
   /** Lança `FalhaDeDados` quando não há recibo. */
   enviar(operacao: Operacao): Promise<Recibo>;
 }

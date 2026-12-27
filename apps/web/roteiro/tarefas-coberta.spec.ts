@@ -28,7 +28,7 @@ for (const { nome, executar } of saidas) {
     await app.tarefaDeOntem("Título inicial");
     await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
     await expect(page).toHaveURL(ENDERECOS.tarefas);
-    if (nome === "duas entradas") await page.reload();
+    await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-vigia", "");
     await page.getByRole("button", { name: "Título inicial", exact: true }).click();
     const detalhe = folha(page);

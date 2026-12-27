@@ -1,7 +1,11 @@
 import { identificador } from "@app/base/identificadores";
 import { diaCivil, fuso, type Instante, instante } from "@app/base/tempo";
-import type { PortaDeDados } from "@app/cliente/dados";
-import { type CanalDaPonte, canalDoApp, recusaDoPedido } from "@app/cliente/mac";
+import {
+  type CanalDaPonte,
+  canalDoApp,
+  type PortaDeDadosDoMac,
+  recusaDoPedido,
+} from "@app/cliente/mac";
 import { filtroDeTarefas, respostaTarefasDeHoje, tarefaPedida } from "@app/tarefas/contrato";
 import type { TarefaDoDia } from "@app/tarefas/dominio";
 import {
@@ -87,8 +91,9 @@ export function canalComCopia(
   let emCurso: ReturnType<typeof lerCopia> | undefined;
   return {
     falhaOriginal: (resposta) => (objeto(resposta) ? respostasLocais.get(resposta) : undefined),
-    async postMessage(pedido) {
+    async postMessage(pedido, opcoes) {
       const resposta = await canal.postMessage(pedido);
+      if (opcoes?.somenteServico) return resposta;
       if (
         !objeto(pedido) ||
         pedido.type !== "consultar" ||
@@ -213,23 +218,23 @@ export function sondarVoltaDaRede(consultar: () => Promise<unknown>, revalidar: 
   };
 }
 
-export function useSituacaoDaCopia(ativa: boolean, dadosSemRede?: PortaDeDados) {
+export function useSituacaoDaCopia(dados: PortaDeDadosDoMac | undefined, semRede: boolean) {
   useEffect(() => {
-    if (ativa && dadosSemRede) {
+    if (dados && semRede) {
       return sondarVoltaDaRede(
-        () => dadosSemRede.consultar("minhaConta"),
+        () => dados.consultar("minhaConta"),
         () => window.dispatchEvent(new Event("focus")),
       );
     }
-  }, [ativa, dadosSemRede]);
+  }, [dados, semRede]);
   const [situacao, guardar] = useState<SituacaoDaCopia>({ situacao: "ao_vivo" });
   useEffect(() => {
-    if (!ativa) return;
+    if (!dados) return;
     let montado = true;
     let relogio: ReturnType<typeof setTimeout>;
     const conferir = async () => {
       try {
-        const lida = lerSituacao(await pedir(canalDoApp(), "situacao"));
+        const lida = lerSituacao(await dados.situacaoDaCopia());
         if (montado) guardar(lida);
       } catch {
         // A casca ainda pode mostrar o aviso da rede, mesmo sem resposta sobre a cópia.
@@ -241,7 +246,7 @@ export function useSituacaoDaCopia(ativa: boolean, dadosSemRede?: PortaDeDados) 
       montado = false;
       clearTimeout(relogio);
     };
-  }, [ativa]);
+  }, [dados]);
   return situacao;
 }
 

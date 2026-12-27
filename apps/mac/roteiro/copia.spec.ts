@@ -34,6 +34,29 @@ test("O Mac lê a cópia de Hoje e da Lista durante a queda e volta ao serviço"
   await expect(page.getByText(/Dados de /)).toHaveCount(0);
 });
 
+test("o Mac lê a cópia com a hora do serviço e só marca atualização na volta da rede", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-03-16T23:50:00Z"));
+  await page.goto("/?semInternet=sim&hora=2026-03-16T21:00:00.000Z");
+  const bloco = page.locator(".bloco-registrado").filter({ hasText: "Tarefas de hoje" });
+  await expect(bloco.getByText("Dados de 18:00", { exact: true })).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
+
+  await page.clock.setFixedTime(new Date("2026-03-17T01:05:00Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(bloco.getByText("Dados de 18:00", { exact: true })).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.horaDoServico = "2026-03-16T22:10:00.000Z";
+    window.ponteSimulada.semInternet = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(bloco.getByText("Atualizado às 19:10", { exact: true })).toBeVisible();
+  await expect(bloco.getByText(/Dados de /)).toHaveCount(0);
+});
+
 test("o Mac só lê a cópia depois de o serviço confirmar o aceite", async ({ page }) => {
   await page.goto("/?acesso=conectado&aceite=pendente");
   const aceite = page.getByRole("heading", { name: "Há um texto novo para aceitar" });

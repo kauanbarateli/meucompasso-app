@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Casca, capturasDoMotor, expect, test } from "./casca.ts";
+import { type Casca, capturasDoMotor, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
 import { COMANDOS, envios, guardado } from "./envios.ts";
 
 const TITULO = "Enviar a proposta para a Ana";
@@ -61,12 +61,44 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
   await titulo(page).fill(TITULO);
   await expect(previa(page)).toContainText(TITULO);
   await expect(previa(page)).toContainText("Prévia da tarefa");
-  await salvar(page);
+  const [pedido] = await Promise.all([page.waitForRequest(COMANDOS), salvar(page)]);
 
   await expect(page).toHaveURL(ENDERECOS.painel);
-  await expect(linhas(page)).toHaveCount(1);
-  await expect(linhas(page)).toContainText(TITULO);
-  await expect(linhas(page)).toContainText("Hoje");
+  const inicio = Date.now();
+  const linha = linhas(page);
+  try {
+    await expect(linha).toHaveCount(1);
+    await expect(linha).toContainText(TITULO);
+  } catch (erro) {
+    const { entity_id } = pedido.postDataJSON();
+    const [apareceuEmMs, leitura] = await Promise.all([
+      linha
+        .filter({ hasText: TITULO })
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(
+          () => Date.now() - inicio,
+          () => null,
+        ),
+      page.request
+        .get("/api/v1/consultas/tarefasDeHoje", {
+          headers: { "x-app-account": pedido.headers()["x-app-account"] ?? "" },
+          timeout: 3_000,
+        })
+        .then(async (resposta) => ({
+          status: resposta.status(),
+          contemTarefa: resposta.ok()
+            ? (await resposta.json()).data.tarefas.some(
+                ({ id }: { id: string }) => id === entity_id,
+              )
+            : null,
+        }))
+        .catch(() => null),
+    ]);
+    throw new Error(`Primeira tarefa após o prazo: ${JSON.stringify({ apareceuEmMs, leitura })}`, {
+      cause: erro,
+    });
+  }
+  await expect(linha).toContainText("Hoje");
   await page.screenshot({ path: `${capturasDoMotor(CAPTURAS)}/gravacao-fim.png` });
   await page.close();
   await page.video()?.saveAs(`${capturasDoMotor(CAPTURAS)}/cadastro-ate-a-primeira-tarefa.webm`);
@@ -99,6 +131,68 @@ test("fazer depois leva ao Painel vazio e útil", async ({ page }) => {
   expect(await guardado(page)).toBeNull();
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   await expect(page.getByRole("dialog", { name: "Nova tarefa" })).toBeVisible();
+});
+
+for (const acao of ["Salvar no painel", "Fazer depois"]) {
+  test(`${acao} sai com rascunho sem aviso do navegador`, async ({ page, app }) => {
+    await cadastrar(page);
+    const avisos = ouvirAvisosDeSaida(page);
+    const campo = titulo(page);
+    await campo.fill(TITULO);
+    await campo.click();
+    const liberar = acao === "Salvar no painel" ? await app.segurarEnvio() : null;
+    await page.getByRole("button", { name: acao, exact: true }).click();
+    if (liberar) {
+      try {
+        await campo.focus();
+        await campo.press("End");
+        await page.keyboard.type(" e mais texto");
+        await expect(campo).toHaveValue(TITULO);
+        await expect(campo).toHaveJSProperty("readOnly", true);
+      } finally {
+        await liberar();
+      }
+    }
+    await expect(page).toHaveURL(ENDERECOS.painel);
+    expect(avisos).toEqual([]);
+    if (liberar) await expect(linhas(page)).toContainText(TITULO);
+    else await expect(linhas(page)).toHaveCount(0);
+  });
+}
+
+test("ida interrompida ao Painel volta a proteger o texto novo", async ({ page }) => {
+  await cadastrar(page);
+  const campo = titulo(page);
+  const avisos = ouvirAvisosDeSaida(page);
+  await campo.click();
+  await campo.fill("Texto antes de sair");
+  const documento = await page.evaluate(() => performance.timeOrigin);
+  let idas = 0;
+  const painel = (url: URL) => url.pathname === ENDERECOS.painel;
+  await page.route(
+    painel,
+    async (rota) => {
+      // O navegador recebe a ida, mas a resposta sem conteúdo mantém o documento atual.
+      await rota.fulfill({ status: 204 });
+      idas++;
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Fazer depois" }).evaluate((elemento) => {
+    if (elemento instanceof HTMLButtonElement) setTimeout(() => elemento.click());
+  });
+  await expect.poll(() => idas).toBe(1);
+
+  await expect(page).toHaveURL("/primeiro-acesso");
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
+  expect(avisos).toEqual([]);
+  await expect(campo).toHaveValue("Texto antes de sair");
+  await campo.fill("Outro texto por salvar");
+  await page.evaluate(() => {
+    setTimeout(() => window.location.reload());
+  });
+  await expect.poll(() => avisos).toEqual(["beforeunload"]);
+  await expect(campo).toHaveValue("Outro texto por salvar");
 });
 
 test("o primeiro acesso oferece só o que existe", async ({ page }) => {

@@ -95,6 +95,14 @@ public struct GeracaoDaCopia: Sendable {
 
 /// O estado ativo é um identificador opaco. Preparar outra geração nunca modifica os arquivos
 /// antigos. A mudança de geração só se publica depois de uma leitura bem-sucedida.
+public enum RecusaDaCopia: String, Sendable {
+    case semSessao = "sem_sessao"
+    case aceitePendente = "aceite_pendente"
+    case contaSuspensa = "conta_suspensa"
+    case contaExcluida = "conta_excluida"
+    case appDesatualizado = "app_desatualizado"
+}
+
 public struct CopiaPorTitular {
     public let titular: String
     private let pasta: URL
@@ -113,6 +121,28 @@ public struct CopiaPorTitular {
         pasta.deletingLastPathComponent().appendingPathComponent(titular + ".excluindo", isDirectory: true)
     }
     public var nomeDoFuso: String { "fuso." + titular }
+
+    private var arquivoDaRecusa: URL { pasta.appendingPathComponent("recusa-do-servico") }
+
+    public func recusaDoServico() throws -> RecusaDaCopia? {
+        guard let dados = try lerApontador(arquivoDaRecusa) else { return nil }
+        guard let recusa = RecusaDaCopia(rawValue: String(decoding: dados, as: UTF8.self))
+        else { throw FalhaDaCopia.geracaoInvalida }
+        return recusa
+    }
+
+    public func guardarRecusaDoServico(_ recusa: RecusaDaCopia) throws {
+        guard !FileManager.default.fileExists(atPath: emExclusao.path) else {
+            throw FalhaDaCopia.exclusaoEmAndamento
+        }
+        try criarPastaDaCopia(pasta)
+        try Data(recusa.rawValue.utf8).write(to: arquivoDaRecusa, options: .atomic)
+    }
+
+    public func limparRecusaDoServico() throws {
+        do { try FileManager.default.removeItem(at: arquivoDaRecusa) }
+        catch let falha as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(falha.code) {}
+    }
 
     private var ativa: URL { pasta.appendingPathComponent("atual") }
     private var emPreparo: URL { pasta.appendingPathComponent("em-preparo") }
@@ -226,6 +256,8 @@ public struct CopiaPorTitular {
             throw FalhaDaCopia.exclusaoEmAndamento
         }
         let publicada = try lerGeracao(ativa, aceitarVazio: recuperando)
+        recolherSubstituidas(publicada: publicada)
+        var preparoSubstituido: UUID?
         if let anterior = try lerGeracao(emPreparo), anterior != publicada {
             do {
                 return try retomarGeracaoPreparada(anterior)
@@ -233,6 +265,7 @@ public struct CopiaPorTitular {
                 // A pessoa autorizou preparar outra chave e manter a geração antiga.
             } catch FalhaDaCopia.chaveInvalida where recuperando {
             } catch FalhaDaCopia.chaveRecusada where recuperando {}
+            preparoSubstituido = anterior
         }
         if !recuperando {
             // Uma leitura recusada, uma chave ausente ou uma geração órfã precisam de tratamento
@@ -243,6 +276,7 @@ public struct CopiaPorTitular {
             }
             if arquivos.fileExists(atPath: pasta.path) {
                 let conteudo = try arquivos.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)
+                    .filter { $0.lastPathComponent != arquivoDaRecusa.lastPathComponent }
                 if !conteudo.isEmpty { return try retomarCriacao(conteudo) }
                 let nomes = try nomesDasChaves()
                 if nomes.count == 1, let nome = nomes.first, let id = idDaChave(nome) {
@@ -262,7 +296,7 @@ public struct CopiaPorTitular {
             } catch FalhaDaCopia.chaveInvalida {
             } catch FalhaDaCopia.chaveRecusada {}
         }
-        return try criarGeracao()
+        return try criarGeracao(substituindo: preparoSubstituido, publicada: publicada)
     }
 
     // O apontador inválido não autoriza apagar uma geração. Com uma geração identificável,
@@ -301,16 +335,21 @@ public struct CopiaPorTitular {
         return geracao
     }
 
-    private func criarGeracao() throws -> GeracaoDaCopia {
+    private func criarGeracao(substituindo preparo: UUID? = nil, publicada: UUID? = nil) throws -> GeracaoDaCopia {
         let id = UUID()
         guard try chaves.ler(nome(id)) == nil else { throw FalhaDaCopia.geracaoInvalida }
         try criarPastaDaCopia(pasta)
         let chave = SymmetricKey(size: .bits256)
         try chaves.guardar(chave.withUnsafeBytes { Data($0) }, nome(id))
+        if let preparo {
+            let marcador = pasta.appendingPathComponent(Self.prefixoDoPreparoSubstituido + preparo.uuidString)
+            try Data().write(to: marcador, options: .atomic)
+        }
         // Com apontador e chave gravados, a próxima abertura consegue criar o diretório que faltou.
         try apontarPreparo(id)
         let diretorio = pastaDaGeracao(id)
         try criarPastaDaCopia(diretorio)
+        if preparo != nil { recolherSubstituidas(publicada: publicada) }
         return GeracaoDaCopia(id: id, titular: titular, pasta: diretorio, chave: chave)
     }
 
@@ -381,8 +420,9 @@ public struct CopiaPorTitular {
     }
 
     private static let prefixoDaLimpeza = "substituida."
+    private static let prefixoDoPreparoSubstituido = "preparo-substituido."
 
-    private func recolherSubstituidas(publicada: UUID) {
+    private func recolherSubstituidas(publicada: UUID?) {
         let arquivos = FileManager.default
         guard let conteudo = try? arquivos.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)
         else { return }
@@ -391,14 +431,18 @@ public struct CopiaPorTitular {
         catch { return }
         for marcador in conteudo {
             let nomeDoMarcador = marcador.lastPathComponent
-            guard nomeDoMarcador.hasPrefix(Self.prefixoDaLimpeza),
-                let id = UUID(uuidString: String(nomeDoMarcador.dropFirst(Self.prefixoDaLimpeza.count))),
+            let eraPreparo = nomeDoMarcador.hasPrefix(Self.prefixoDoPreparoSubstituido)
+            let prefixo = eraPreparo ? Self.prefixoDoPreparoSubstituido : Self.prefixoDaLimpeza
+            guard (eraPreparo || publicada != nil), nomeDoMarcador.hasPrefix(prefixo),
+                let id = UUID(uuidString: String(nomeDoMarcador.dropFirst(prefixo.count))),
                 id != publicada, id != reservada, contarPendencias(id) == 0
             else { continue }
             do {
+                // Um preparo dispensado conserva o diretório enquanto o Chaveiro recusa a remoção.
+                if eraPreparo { try chaves.apagar(nome(id)) }
                 do { try arquivos.removeItem(at: pastaDaGeracao(id)) }
                 catch let falha as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(falha.code) {}
-                try chaves.apagar(nome(id))
+                if !eraPreparo { try chaves.apagar(nome(id)) }
                 try arquivos.removeItem(at: marcador)
             } catch {
                 // Continua na próxima abertura, inclusive se apenas a chave ficou para trás.

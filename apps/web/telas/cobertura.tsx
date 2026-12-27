@@ -16,6 +16,16 @@ const ESCONDER = [
 
 /** Primeiro liga o que cobre; tirar a marca é o último passo. */
 const DESCOBRIR = `(function () {
+  // Precisa escutar antes do roteador, que já começa a trocar a tela no popstate.
+  if (!window.__appVoltas) {
+    var voltas = window.__appVoltas = new Set();
+    window.addEventListener("popstate", function (evento) {
+      for (var ouvir of voltas) {
+        ouvir(evento);
+        if (evento.cancelBubble) break;
+      }
+    }, true);
+  }
   var tela = document.currentScript.parentElement;
   var cobrir = function () {
     var telas = document.querySelectorAll("[data-com-conta]");
@@ -29,7 +39,10 @@ const DESCOBRIR = `(function () {
   window.addEventListener("pageshow", function (evento) {
     if (evento.persisted) cobrir();
   });
-  if (document.visibilityState === "visible") tela.removeAttribute("data-sessao-por-conferir");
+  // A página recarregada só volta a aparecer quando o cliente assentar a entrada da janela.
+  if (document.visibilityState === "visible" && !window.history?.state?.__appJanela) {
+    tela.removeAttribute("data-sessao-por-conferir");
+  }
 })();`;
 
 /** Envolve o que é da conta. `numero` é o do pedido, quando houver política de conteúdo. */

@@ -11,6 +11,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -50,7 +51,7 @@ function emAberto(abertas: number) {
 
 export interface EstadoDaTarefaNoMac {
   situacao: string;
-  corrigir: boolean;
+  acao: { tipo: "corrigir" | "conferir"; operacao: string } | null;
   motivo: string | null;
 }
 
@@ -62,11 +63,14 @@ export interface EscritaDeTarefasNoPainel {
     manterPrazo?: boolean,
   ): Promise<Tarefa>;
   concluir(tarefa: TarefaDoDia, concluida: boolean): Promise<void>;
+  confirmarReenvio(id: string, operacao: string): Promise<void>;
   estado(id: string): EstadoDaTarefaNoMac | undefined;
   observar(ouvir: () => void): () => void;
 }
 
 function textoDoEnvio(estado: EstadoDaTarefaNoMac | undefined): string | undefined {
+  if (estado?.acao?.tipo === "corrigir") return "Precisa de correção";
+  if (estado?.acao?.tipo === "conferir") return "Confira a tarefa antes de enviar.";
   switch (estado?.situacao) {
     case "salvo_neste_aparelho":
       return "Salvo neste Mac";
@@ -75,11 +79,67 @@ function textoDoEnvio(estado: EstadoDaTarefaNoMac | undefined): string | undefin
       return "Aguardando envio";
     case "recebido":
       return "Recebido";
+    case "em_conflito":
+      return "Envio em conflito";
     case "precisa_correcao":
     case "precisa_de_atencao":
-    case "em_conflito":
-      return "Precisa de correção";
+    case "defeito":
+      return "Envio interrompido";
   }
+}
+
+function AvisoDoEnvio({
+  tarefa,
+  escrita,
+  corrigir,
+}: {
+  tarefa: Tarefa;
+  escrita: EscritaDeTarefasNoPainel;
+  corrigir: (acionador: HTMLButtonElement, tarefa: Tarefa) => void;
+}) {
+  const descricao = useId();
+  const [confirmando, setConfirmando] = useState(false);
+  const [falha, setFalha] = useState(false);
+  const estado = escrita.estado(tarefa.id);
+  const texto = textoDoEnvio(estado);
+  const acao = estado?.acao;
+  if (!texto) return null;
+  if (acao?.tipo === "corrigir") {
+    return (
+      <Botao variante="texto" onClick={(evento) => corrigir(evento.currentTarget, tarefa)}>
+        {texto}
+      </Botao>
+    );
+  }
+  if (acao?.tipo !== "conferir") return <span>{texto}</span>;
+
+  async function confirmar(operacao: string) {
+    setFalha(false);
+    setConfirmando(true);
+    try {
+      await escrita.confirmarReenvio(tarefa.id, operacao);
+    } catch {
+      setFalha(true);
+    } finally {
+      setConfirmando(false);
+    }
+  }
+
+  return (
+    <span>
+      <span id={descricao} role={falha ? "alert" : undefined}>
+        {falha ? "Não foi possível confirmar. Confira a tarefa antes de enviar." : texto}
+      </span>{" "}
+      <Botao
+        variante="texto"
+        aria-describedby={descricao}
+        disabled={confirmando}
+        onClick={() => void confirmar(acao.operacao)}
+      >
+        Enviar de novo
+      </Botao>
+    </span>
+  );
 }
 
 function useEstadoDeTarefas(
@@ -459,8 +519,6 @@ export function TarefasDeHoje() {
         ) : (
           <Lista compacta aria-label={TITULO}>
             {tarefas.map((tarefa) => {
-              const estado = escrita?.estado(tarefa.id);
-              const envio = textoDoEnvio(estado);
               return (
                 <ItemLista
                   key={tarefa.id}
@@ -477,17 +535,10 @@ export function TarefasDeHoje() {
                   concluida={tarefa.status === "done"}
                   motivoIndisponivel={bloqueada ? motivoIndisponivel : undefined}
                   vinculo={
-                    envio &&
-                    (estado?.corrigir ? (
-                      <Botao
-                        variante="texto"
-                        onClick={(evento) => corrigir(evento.currentTarget, tarefa)}
-                      >
-                        {envio}
-                      </Botao>
-                    ) : (
-                      <span>{envio}</span>
-                    ))
+                    escrita &&
+                    textoDoEnvio(escrita.estado(tarefa.id)) && (
+                      <AvisoDoEnvio tarefa={tarefa} escrita={escrita} corrigir={corrigir} />
+                    )
                   }
                   {...(!bloqueada && {
                     onConcluir: (concluida: boolean) => concluir(tarefa.id, concluida),
@@ -507,7 +558,7 @@ export function TarefasDeHoje() {
           recuperada={recuperada}
           indisponivel={bloqueada}
           motivoIndisponivel={motivoIndisponivel}
-          tituloInicial={janela.corrigida?.title}
+          tarefaInicial={janela.corrigida}
           motivoDaCorrecao={janela.corrigida && escrita?.estado(janela.corrigida.id)?.motivo}
           salvarNesteMac={
             escrita && (somenteLeitura || janela.corrigida)
@@ -523,7 +574,7 @@ export function TarefasDeHoje() {
               : undefined
           }
           retorno={adicionar}
-          aoSalvar={(salva) => mostrar({ ...salva, completed_at: null })}
+          aoSalvar={(salva) => mostrar({ ...salva, completed_at: salva.completed_at ?? null })}
           aoMudar={() => void revalidar()}
           aoFechar={() => setJanela((atual) => (atual === janela ? null : atual))}
         />
@@ -560,6 +611,7 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     tentarDeNovo,
     acoesExtras: acoesDoProvedor,
     escrita,
+    corrigir,
     mostrar,
     criar,
     adicionar,
@@ -575,7 +627,16 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     <>
       <ListaDeTarefasInterna
         acoesExtras={acoesExtras ?? acoesDoProvedor}
-        textoDoEnvio={escrita ? (tarefa) => textoDoEnvio(escrita.estado(tarefa.id)) : undefined}
+        avisoDoEnvio={
+          escrita
+            ? (tarefa) =>
+                textoDoEnvio(escrita.estado(tarefa.id)) && (
+                  <span className="tarefas-envio">
+                    <AvisoDoEnvio tarefa={tarefa} escrita={escrita} corrigir={corrigir} />
+                  </span>
+                )
+            : undefined
+        }
         hoje={hoje ?? null}
         erroDoDia={erro}
         relerDia={tentarDeNovo}
@@ -593,12 +654,20 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
           acionador={janela.acionador}
           fuso={dados.fuso}
           recuperada={recuperada}
-          indisponivel={somenteLeitura}
+          indisponivel={somenteLeitura && !janela.corrigida}
           motivoIndisponivel={motivoIndisponivel}
+          tarefaInicial={janela.corrigida}
+          motivoDaCorrecao={janela.corrigida && escrita?.estado(janela.corrigida.id)?.motivo}
+          salvarNesteMac={
+            escrita && janela.corrigida
+              ? (pedido, zona, manterPrazo) =>
+                  escrita.salvar(pedido, zona, janela.corrigida, manterPrazo)
+              : undefined
+          }
           retorno={adicionar}
           aoSalvar={(salva) => {
             setCriada(salva);
-            mostrar({ ...salva, completed_at: null });
+            mostrar({ ...salva, completed_at: salva.completed_at ?? null });
           }}
           aoMudar={() => void revalidar()}
           aoFechar={() => setJanela((atual) => (atual === janela ? null : atual))}

@@ -8,6 +8,7 @@ import { diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
 import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "@app/tarefas/dominio";
 
+import { type DesfechoDoEnvio, recusaDeProva } from "../envios.ts";
 import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
 
 interface Estado {
@@ -22,7 +23,7 @@ export interface Controle {
   perderRespostas: number;
   /** O próximo envio fica no ar até alguém chamar `soltar`. */
   segurar: boolean;
-  soltar(fim?: "sem_chegar" | "sem_resposta"): void;
+  soltar(fim?: DesfechoDoEnvio): void;
   derrubarConsultas: boolean;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
@@ -210,9 +211,10 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         throw new FalhaDeDados(falha, "Leia e aceite os textos para continuar.");
       if (controle.segurar) {
         controle.segurar = false;
-        const fim = await new Promise<"sem_chegar" | "sem_resposta" | undefined>((pronto) => {
+        const fim = await new Promise<DesfechoDoEnvio | undefined>((pronto) => {
           controle.soltar = pronto;
         });
+        if (fim === "recusada") return recusaDeProva(operacao);
         if (fim === "sem_chegar") throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
         if (fim === "sem_resposta") controle.perderRespostas++;
       }

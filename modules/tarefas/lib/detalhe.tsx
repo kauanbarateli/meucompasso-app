@@ -242,7 +242,14 @@ export function Detalhe({
     try {
       await acao();
     } catch (falha) {
-      setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      if (
+        falha instanceof FalhaDeDados &&
+        ["sem_internet", "sem_resposta"].includes(falha.codigo)
+      ) {
+        setErro("Sem resposta. Confira a conexão e tente de novo.");
+      } else {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      }
     } finally {
       aguardando.current = false;
       setOcupada(false);
@@ -250,7 +257,7 @@ export function Detalhe({
   }
 
   async function ler() {
-    return (await dados.consultar("detalheDaTarefa", { id })) as Tarefa;
+    return (await dados.consultar("detalheDaTarefa", { id }, { somenteServico: true })) as Tarefa;
   }
 
   function mostrarLeitura(lida: Tarefa) {

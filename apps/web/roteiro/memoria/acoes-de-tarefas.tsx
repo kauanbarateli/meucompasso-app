@@ -31,9 +31,11 @@ const acoes: readonly AcaoRegistradaDaTarefa[] = [
 function JanelaDaAcao({
   acionador,
   aoFechar,
+  aoRemontar,
 }: {
   acionador: HTMLButtonElement;
   aoFechar: () => void;
+  aoRemontar?: (() => void) | undefined;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const aguardando = useRef(false);
@@ -82,6 +84,11 @@ function JanelaDaAcao({
           <input name="texto" required disabled={ocupada} />
         </label>
         {falha && <p role="alert">Sem resposta da ação.</p>}
+        {aoRemontar && (
+          <button type="button" onClick={aoRemontar}>
+            Remontar janela
+          </button>
+        )}
         <button type="button" onClick={fechar} disabled={ocupada}>
           Cancelar ação
         </button>
@@ -93,19 +100,28 @@ function JanelaDaAcao({
   );
 }
 
-function AcaoComJanela() {
+function AcaoComJanela({ remontavel = false }: { remontavel?: boolean }) {
   const [acionador, setAcionador] = useState<HTMLButtonElement | null>(null);
+  const [montagem, setMontagem] = useState(0);
   return (
     <>
       <button type="button" onClick={(evento) => setAcionador(evento.currentTarget)}>
         Abrir ação
       </button>
-      {acionador && <JanelaDaAcao acionador={acionador} aoFechar={() => setAcionador(null)} />}
+      {acionador && (
+        <JanelaDaAcao
+          key={montagem}
+          acionador={acionador}
+          aoFechar={() => setAcionador(null)}
+          aoRemontar={remontavel ? () => setMontagem((anterior) => anterior + 1) : undefined}
+        />
+      )}
     </>
   );
 }
 
-const acoesComJanela = [{ id: "janela", Acao: AcaoComJanela }];
+const acoesComJanela = [{ id: "janela", Acao: () => <AcaoComJanela /> }];
+const acoesComRemontagem = [{ id: "janela", Acao: () => <AcaoComJanela remontavel /> }];
 
 export function AcoesDeTarefasDeProva({ modo }: { modo: string }) {
   const { navegacao } = useCliente();
@@ -118,7 +134,9 @@ export function AcoesDeTarefasDeProva({ modo }: { modo: string }) {
   }
   return (
     <ProvedorDeTarefas>
-      {modo === "janela" ? (
+      {modo === "remontagem" ? (
+        <ListaDeTarefas acoesExtras={acoesComRemontagem} />
+      ) : modo === "janela" ? (
         <ListaDeTarefas acoesExtras={acoesComJanela} />
       ) : modo === "lista" ? (
         <ListaDeTarefas acoesExtras={acoes} />

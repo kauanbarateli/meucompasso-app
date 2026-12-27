@@ -216,7 +216,14 @@ describe("adaptador de dados do Mac", () => {
         { codigo: "aceite_pendente", mensagem },
         { pedido: 3, ultimoPedidoIniciado: 3 },
       ],
-      [null, { pedido: 2, ultimoPedidoIniciado: 3 }],
+      [
+        null,
+        {
+          pedido: 2,
+          ultimoPedidoIniciado: 3,
+          leituraDoServico: { consulta: "tarefasDeHoje", hora: null },
+        },
+      ],
     ]);
   });
 

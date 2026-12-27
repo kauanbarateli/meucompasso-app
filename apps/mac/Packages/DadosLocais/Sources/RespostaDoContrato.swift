@@ -9,6 +9,8 @@ enum RespostaDoContrato {
         "sem_sessao": "Entre de novo para continuar.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
         "nao_encontrado": "Registro não encontrado.",
         "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
         "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",

@@ -2,6 +2,7 @@ import { identificador } from "@app/base/identificadores";
 import { diaCivilDe, type Fuso } from "@app/base/tempo";
 import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "@app/cliente/dados";
 import type { CanalDaPonte, FalhaDaPonte, PortaDeDadosDoMac } from "@app/cliente/mac";
+import type { Visao } from "@app/sync/motor";
 import { prazoDaEscolha } from "@app/tarefas/dominio";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "@app/tarefas/interface";
 import {
@@ -13,6 +14,17 @@ import {
 import { criarSincronizacaoDoMac } from "./sincronizacao.ts";
 
 const CONSULTAS_LOCAIS = new Set(["tarefasDeHoje", "listaDeTarefas", "detalheDaTarefa"]);
+const ESTADOS_QUE_SEGURAM = new Set(["conflito", "corrigir", "atencao", "conferir", "defeito"]);
+
+function primeirasParadas(visao: Visao) {
+  const primeiras = new Map<string, Visao["pendencias"][number]>();
+  for (const pendencia of visao.pendencias) {
+    if (ESTADOS_QUE_SEGURAM.has(pendencia.estado) && !primeiras.has(pendencia.entityId)) {
+      primeiras.set(pendencia.entityId, pendencia);
+    }
+  }
+  return primeiras;
+}
 
 export function ligarTarefasAoMotor(
   canal: CanalDaPonte,
@@ -37,6 +49,7 @@ export function ligarTarefasAoMotor(
       if (agora === dasUltimasTarefas) return;
       dasUltimasTarefas = agora;
       temAlteracaoLocal = visao.registros.some((linha) => linha.situacao !== "em_dia");
+      const primeiras = primeirasParadas(visao);
       estados = new Map(
         visao.registros.map((linha) => {
           const anterior = estados.get(linha.entity_id)?.situacao;
@@ -44,14 +57,14 @@ export function ligarTarefasAoMotor(
           const recebidoNestaJanela =
             linha.situacao === "em_dia" && anterior !== undefined && anterior !== "em_dia";
           const situacao = recebidoNestaJanela ? "recebido" : linha.situacao;
-          const corrigir = linha.situacao === "precisa_correcao";
-          const ultimaRecusa = visao.pendencias.find(
-            (p) => p.entityId === linha.entity_id && p.estado === "corrigir",
-          );
-          return [
-            linha.entity_id,
-            { situacao, corrigir, motivo: ultimaRecusa?.recibo?.message ?? null },
-          ];
+          // O conflito da operação que veio depois não tira a saída da que segura a fila.
+          const primeira = primeiras.get(linha.entity_id);
+          const acao =
+            primeira?.estado === "conferir" ||
+            (primeira?.estado === "corrigir" && primeira.command === "criarTarefa")
+              ? { tipo: primeira.estado, operacao: primeira.operationId }
+              : null;
+          return [linha.entity_id, { situacao, acao, motivo: primeira?.recibo?.message ?? null }];
         }),
       );
       for (const ouvir of ouvintes) ouvir();
@@ -84,7 +97,8 @@ export function ligarTarefasAoMotor(
 
   const dados: PortaDeDados = {
     conta: base.conta,
-    async consultar(nome, parametros) {
+    async consultar(nome, parametros, opcoes) {
+      if (opcoes?.somenteServico) return base.consultar(nome, parametros, opcoes);
       if (aceitaDadosLocais() && (semRede() || temAlteracaoLocal)) {
         const local = await lerSeDisponivel(nome, parametros);
         if (local !== undefined) return local;
@@ -117,13 +131,16 @@ export function ligarTarefasAoMotor(
       const changes = { title, description, due_on };
       let id: string;
       if (corrigida) {
-        const pendencia = (await motor.visao()).pendencias.find(
-          (p) => p.entityId === corrigida.id && p.estado === "corrigir",
-        );
-        if (!pendencia)
+        const pendencia = primeirasParadas(await motor.visao()).get(corrigida.id);
+        if (pendencia?.estado !== "corrigir" || pendencia.command !== "criarTarefa")
           throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de corrigir.");
         id = corrigida.id;
-        await motor.resolver(id, { tipo: "enviar", visto: pendencia.atual, correcoes: changes });
+        await motor.resolver(id, {
+          tipo: "enviar",
+          operacao: pendencia.operationId,
+          visto: pendencia.atual,
+          correcoes: changes,
+        });
         void motor.retomar();
       } else {
         const criada = await motor.registrar({ command: "criarTarefa", changes });
@@ -146,6 +163,18 @@ export function ligarTarefasAoMotor(
         changes: { status: concluida ? "done" : "open" },
       });
       await atualizar();
+    },
+    async confirmarReenvio(id, operacao) {
+      const pendencia = primeirasParadas(await motor.visao()).get(id);
+      if (
+        !aceitaDadosLocais() ||
+        pendencia?.estado !== "conferir" ||
+        pendencia.operationId !== operacao
+      )
+        throw new FalhaDeDados("copia_mudou", "Não foi possível confirmar.");
+      await motor.resolver(id, { tipo: "enviar", operacao, visto: pendencia.atual });
+      await atualizar();
+      void motor.retomar();
     },
     estado(id) {
       return estados.get(id);
