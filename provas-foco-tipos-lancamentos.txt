@@ -1,0 +1,4 @@
+provas/foco-tipos-lancamentos (458cc09a2be267e6edbd1889ad4d3ba4dbd5917c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 19 s
