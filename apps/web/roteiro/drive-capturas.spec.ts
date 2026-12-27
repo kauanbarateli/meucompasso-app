@@ -1,3 +1,4 @@
+// capturas: MC21-01
 import { fileURLToPath } from "node:url";
 import type { ConsultaDoDrive, ItemDoDrive } from "@app/arquivos/contrato";
 import type { Page } from "@playwright/test";
