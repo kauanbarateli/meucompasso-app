@@ -1,0 +1,4 @@
+provas/foco-instalacao (222a32d66d1765494fb0322c8acf1d9e80bb1dac): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 17 s, 1 passaram, 0 falharam, 0 pulados
