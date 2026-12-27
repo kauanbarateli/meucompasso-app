@@ -1,28 +1,10 @@
-provas/foco-diagnostico (6883910fdc133c795bd2d41f7caf982cf5dc0e5f): VERMELHO
-minutos: 4
+provas/foco-diagnostico (545f813aafb0e38405d9f46c350ddefd995d783c): VERMELHO
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 197 s, 254 passaram, 8 falharam, 0 pulados
-  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: /aceite/baixar-dados: expected false to be true // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:30:70 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26
-  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(50) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
-  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: public.accounts: expected [ 'created_at', 'timezone' ] to deeply equal [ Array(3) ] at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:199:52) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exporta
-  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ 'identity.account', …(28) ] to deeply equal [ 'identity.account', …(32) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:710:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
-  1x montagem do serviço com o papel app_migrator, recusa antes de a identidade consultar o banco ⇒ AssertionError: expected [] to match object [ { codigo: 'indisponivel', …(1) } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/in
-  1x montagem do serviço com o papel postgres, recusa antes de a identidade consultar o banco ⇒ AssertionError: expected [] to match object [ { codigo: 'indisponivel', …(1) } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/in
-  1x a cópia mantém o último ponto quando o papel perde BYPASSRLS antes da cópia ⇒ AssertionError: expected [ { …(5) }, …(6) ] to deep equally contain { …(5) } at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:173:55 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
-  1x a cópia mantém o último ponto quando o papel perde BYPASSRLS durante a leitura ⇒ AssertionError: expected [ { …(5) }, …(6) ] to deep equally contain { …(5) } at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:173:55 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
-  diferença: - true
-  diferença: + false
-  diferença: -   "diagnostic_ref",
+foco: failure, 257 s, 268 passaram, 2 falharam, 0 pulados
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ TypeError: Cannot read properties of undefined (reading 'startsWith') at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:616:36 at Array.filter (<anonymous>) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.t
+  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ 'identity.account', …(32) ] to deeply equal [ 'identity.account', …(36) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:751:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
   diferença: -   "operation_diagnostics.alerts",
   diferença: -   "operation_diagnostics.episodes",
   diferença: -   "operation_diagnostics.events",
   diferença: -   "operation_diagnostics.usage_totals",
-  diferença: - [
-  diferença: -   {
-  diferença: -     "codigo": "indisponivel",
-  diferença: -     "falha": {
-  diferença: -       "tipo": "PapelRecusado",
-  diferença: -     },
-  diferença: -   },
-  diferença: - ]
-  diferença: + []
