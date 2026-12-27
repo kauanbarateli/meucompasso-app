@@ -1,0 +1,4 @@
+provas/foco-mc0304-a (7e6ee01b2168bfcb9daadc775c2ceb8f2e9668d5): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 60 s, 72 passaram, 0 falharam, 0 pulados
