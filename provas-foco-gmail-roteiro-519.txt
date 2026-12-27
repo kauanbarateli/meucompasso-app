@@ -1,0 +1,4 @@
+provas/foco-gmail-roteiro-519 (7fd522bfc37f4171485552c8374c24c55a931a3c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 178 s, 9 passaram, 0 falharam, 0 pulados
