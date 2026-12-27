@@ -1,0 +1,9 @@
+provas/foco-telas-ts-525 (aa6b62088b4258336bfdb21e5b6c8a35b9ba8a07): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 29 s, 564 passaram, 1 falharam, 179 pulados
+  1x não acrescenta controles nativos nas telas ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/controles-crus.test.ts:113:22 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@2
+  diferença: - []
+  diferença: + [
+  diferença: +   "modules/conexoes/lib/formulario-de-chave.tsx:fieldset: 1",
+  diferença: + ]
