@@ -1,0 +1,41 @@
+provas/foco-mc26-01 (550f6040d5ff9b7e3611fe598bce7557b37dc17c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 40 s, 340 passaram, 13 falharam, 0 pulados
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(157) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(152) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ Array(130) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a política de agora não sobra entrada: a lista completa é o inventário, sem repetir ⇒ AssertionError: expected [ Array(130) ] to have a length of 131 but got 130 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(52) ] to deeply equal [ 'aparencia', 'aporte', …(46) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:341:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(100) ] to deeply equal [ 'account_erasures', …(101) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1249:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: expected 'conflict' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1963:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-
+  1x sem cookie a rota /api/conexoes/google/seletor/retorno recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 303 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x sem cookie a rota /api/mcp recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 405 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com cookie inventado a rota /api/conexoes/google/seletor/retorno recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 303 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com cookie inventado a rota /api/mcp recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 405 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com sessão e texto por aceitar a rota /api/conexoes/google/seletor/autorizar responde aceite_pendente em todos os métodos ⇒ AssertionError: expected [ 'POST', 503, { error: { …(2) } } ] to match object [ 'POST', 403, …(1) ] (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x com sessão e texto por aceitar a rota /api/conexoes/google/seletor/retorno responde aceite_pendente em todos os métodos ⇒ SyntaxError: Unexpected end of JSON input at JSON.parse (<anonymous>) at parseJSONFromBytes (node:internal/deps/undici/undici:3226:19) at successSteps (node:internal/deps/undici/undici:7169:27) at consumeBody (node:internal/deps/undici/undici:7175:9) at Response.json (node:internal/deps/undici/undic
+  1x com sessão e texto por aceitar a rota /api/mcp responde aceite_pendente em todos os métodos ⇒ SyntaxError: Unexpected end of JSON input at JSON.parse (<anonymous>) at parseJSONFromBytes (node:internal/deps/undici/undici:3226:19) at successSteps (node:internal/deps/undici/undici:7169:27) at consumeBody (node:internal/deps/undici/undici:7175:9) at Response.json (node:internal/deps/undici/undic
+  diferença: -   "ajustesDeIa",
+  diferença: +   "ajustesDeIa",
+  diferença: +   "atalhos",
+  diferença: -   "atalhos",
+  diferença: +   "confirmarProposta",
+  diferença: +   "desfazerProposta",
+  diferença: +   "prepararProposta",
+  diferença: +   "propostasDoAssistente",
+  diferença: +   "recusarProposta",
+  diferença: -   "salvarAtalhos",
+  diferença: +   "salvarAtalhos",
+  diferença: - 131
+  diferença: + 130
+  diferença: +   "arquivoGoogle",
+  diferença: +   "atalhos_do_teclado",
+  diferença: +   "encerramentoDeAgente",
+  diferença: +   "propostaDoAssistente",
+  diferença: +   "regraDeTranscricaoPorCalendario",
+  diferença: +   "vinculoDeTranscricao",
+  diferença: -   "meeting_occurrence_refs",
+  diferença: -   401,
+  diferença: +   303,
+  diferença: +   405,
+  diferença: -   403,
