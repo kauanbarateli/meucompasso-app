@@ -1,0 +1,946 @@
+import Foundation
+
+/// O que passa do serviço para a página (`contracts/ponte-mac/v1`). De um erro, só o código de
+/// uma lista conhecida, com a frase daqui: nenhum texto do serviço. De um sucesso, só os campos
+/// do contrato, cada um no formato dele; o que vier a mais fica.
+enum RespostaDoContrato {
+    static let frases = [
+        "invalido": "Confira os campos e tente de novo.",
+        "envio_vencido": "O prazo para enviar venceu. Tente de novo.",
+        "versao_preterida": "O arquivo mudou. Tente de novo.",
+        "limite_excedido": "O arquivo passou do limite de tamanho.",
+        "imagem_grande": "A imagem é grande demais.",
+        "em_andamento": "A conferência está em andamento. Tente de novo.",
+        "envio_cancelado": "Este envio foi cancelado.",
+        "limite_envios": "Você já tem 20 envios abertos. Conclua um deles ou espere vencer.",
+        "sem_resposta": "Sem resposta. Confira a conexão e tente de novo.",
+        "sem_sessao": "Entre de novo para continuar.",
+        "sem_permissao": "Este acesso não permite essa ação.",
+        "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
+        "nao_encontrado": "Registro não encontrado.",
+        "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
+        "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",
+        "app_desatualizado": "Atualize o app para continuar.",
+        "indisponivel": "Não foi possível concluir agora. Tente de novo.",
+        "modulo_desligado": "Esta área está fora do ar por um tempo. O que estava salvo continua salvo.",
+        "modulo_desativado": "Você desativou esta área. Reative em Ajustes para voltar a usar. O que estava salvo continua salvo.",
+    ]
+
+    /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
+    private static let frasesDoRecibo = [
+        "indisponivel": "A origem da âncora está indisponível. Tente de novo.",
+        "registro_indisponivel": "Este registro não está mais disponível.",
+        "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
+        "documento_invalido": "Não foi possível guardar esta formatação.",
+        "nota_vazia": "Escreva alguma coisa para guardar a nota.",
+        "nota_excluida": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
+        "caderno_indisponivel": "Este caderno não existe mais.",
+        "foto_indisponivel": "Esta foto ainda não está pronta.",
+        "capa_indisponivel": "Esta imagem ainda não está pronta.",
+        "sem_permissao": "Este acesso não permite essa ação.",
+        "cofre_ja_existe": "O Cofre já foi configurado.",
+        "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
+        "cofre_desatualizado": "A configuração mudou. Abra o Cofre novamente.",
+        "dia_sem_marca": "Este dia não recebe marca.",
+        "nome_repetido": "Já existe um item com este nome na pasta.",
+        "pasta_cheia": "A pasta está cheia.",
+        "destino_invalido": "O destino escolhido não está disponível.",
+        "ciclo": "Escolha uma pasta fora deste item.",
+        "profundidade": "O destino está fundo demais.",
+        "envio_invalido": "Não foi possível registrar o envio.",
+        "na_lixeira": "Este item já está na lixeira.",
+        "invalido": "Confira os campos e tente de novo.",
+        "nao_encontrado": "Registro não encontrado.",
+        "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "fonte_indisponivel": "Esta fonte está indisponível.",
+        "politica_desatualizada": "As informações sobre o uso mudaram. Atualize os Ajustes para conferir.",
+        "fonte_existente": "Esta fonte já está nos Ajustes. Atualize a tela.",
+        "resumo_existente": "O resumo já está pronto ou em andamento.",
+        "resumo_em_andamento": "Aguarde a geração terminar.",
+        "custo_alterado": "O custo previsto mudou. Confira novamente.",
+        "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
+        "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
+        "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
+        "pagina_acima_do_total": "A página não pode passar do total do livro.",
+        "livro_com_registros": "Este livro já tem leitura registrada.",
+        "nota_indisponivel": "Esta nota não está disponível.",
+        "nota_ja_ligada": "Esta nota já está nesta obra.",
+        "referencia_fora_da_obra": "A posição informada não cabe nesta obra.",
+        "confirmar_volta": "Confirme que deseja voltar.",
+        "minuto_acima_da_duracao": "O minuto não pode passar da duração do filme.",
+        "episodio_fora_da_temporada": "Esse episódio passa do total da temporada.",
+        "temporada_nao_cadastrada": "Essa temporada ainda não foi cadastrada.",
+        "duracao_menor_que_o_visto": "A duração não pode ficar menor que o minuto já visto.",
+        "temporada_menor_que_o_visto": "As temporadas não podem ficar menores que o que já foi visto.",
+        "ja_convertida": "Esta captura já foi convertida.",
+        "destino_indisponivel": "Este destino não está disponível.",
+        "destino_mudou": "O que a captura virou já mudou ou foi excluído. Nada foi desfeito.",
+        "situacao_invalida": "Essa mudança de situação não está disponível.",
+        "limite_redistribuicao": "Esta coluna tem cartões demais para reorganizar de uma vez.",
+        "situacao_externa": "A situação é definida na origem.",
+        "sem_listas": "Escolha ao menos uma lista.",
+        "pagamento_no_futuro": "A data do pagamento não pode ser no futuro.",
+        "ja_paga": "Esta conta já está paga.",
+        "conta_indisponivel": "Esta conta bancária não está disponível.",
+        "valor_de_conta_paga": "Esta conta já foi paga. Para mudar o valor, desfaça o pagamento, corrija e pague de novo.",
+        "valor_ja_recebido": "Este valor já foi recebido. Para mudar, desfaça o recebimento, corrija e registre de novo.",
+        "ja_recebida": "Este valor já está recebido.",
+        "lancamento_do_recebimento": "Este lançamento veio de um valor a receber. Desfaça o recebimento por lá.",
+        "repeticao_mudou": "Esta repetição mudou. Feche e confira.",
+        "dia_fora_do_periodo": "Para esta e as próximas, o novo dia precisa ficar no mesmo período.",
+        "ocorrencia_fora_da_regra": "Esta ocorrência não está na repetição.",
+        "lancamento_da_baixa": "Este lançamento veio de uma conta a pagar. Desfaça o pagamento por lá.",
+        "lancamento_invalido": "Confira as contas escolhidas neste lançamento.",
+        "orcamento_do_mes_ja_existe": "Este mês já ganhou limites. Feche, confira e salve de novo.",
+        "meta_indisponivel": "Esta meta não está disponível.",
+        "cartao_indisponivel": "Este cartão não está disponível.",
+        "fatura_ja_paga": "Esta fatura já recebeu pagamento. Desfaça o pagamento para mudar.",
+        "compra_ja_paga": "Esta compra já tem parcela paga. Registre um estorno.",
+        "fatura_mudou": "A fatura mudou. Confira o valor em aberto.",
+        "pagamento_acima": "O valor passa do que está em aberto.",
+        "lancamento_indisponivel": "Este lançamento não serve para este pagamento.",
+        "lancamento_da_fatura": "Este lançamento é um pagamento de fatura. Desfaça o pagamento pelo cartão.",
+        "aporte_no_futuro": "A data do aporte não pode ser no futuro.",
+        "tipo_sem_aviso": "Este tipo de item não tem aviso.",
+        "item_indisponivel": "Este item não está mais disponível.",
+        "sem_prazo": "Defina um prazo para marcar o aviso.",
+        "item_parado": "Este item não está em andamento.",
+        "horario_passado": "Esse horário já passou. Escolha outro.",
+        "ainda_nao_tocou": "Este aviso ainda não chegou.",
+        "ja_existe": "Este tipo já tem a preferência gravada. Atualize a tela.",
+        "modulo_desconhecido": "Esta área não existe.",
+        "nao_desativavel": "Esta área não pode ser desativada.",
+        "escolha_existente": "Esta área já foi ajustada. Atualize a tela.",
+        "projeto_indisponivel": "Este projeto não está disponível.",
+        "ja_vinculado": "Este registro já está no projeto.",
+    ]
+
+    indirect enum Formato: Sendable {
+        case texto
+        /// De zero para cima.
+        case inteiro
+        case inteiroAte(Int)
+        case numero(ClosedRange<Double>)
+        /// De um para cima: versão e número de mudança.
+        case positivo
+        case logico
+        case nulo
+        case verdadeiro
+        case alternativas([Formato])
+        /// Texto, número, sim ou não, ou nada: o valor atual de um campo em conflito.
+        case simples
+        case como(String)
+        case um([String])
+        case nulavel(Formato)
+        case lista(Formato, quantidade: Int? = nil)
+        case objeto([String: Formato], opcionais: [String: Formato] = [:])
+
+        /// Nulo: fora do formato, e a resposta inteira não passa.
+        func ler(_ valor: Any) -> Any? {
+            switch self {
+            case .texto: return valor as? String
+            case .inteiro: return Self.inteiro(valor, aPartirDe: 0)
+            case .inteiroAte(let maximo):
+                return Self.inteiro(valor, aPartirDe: 0).flatMap { $0 <= maximo ? $0 : nil }
+            case .numero(let limites):
+                guard !Self.ehSimOuNao(valor), let numero = valor as? NSNumber,
+                    limites.contains(numero.doubleValue)
+                else { return nil }
+                return numero
+            case .positivo: return Self.inteiro(valor, aPartirDe: 1)
+            case .logico: return Self.ehSimOuNao(valor) ? valor : nil
+            case .nulo: return valor is NSNull ? valor : nil
+            case .verdadeiro:
+                return Self.ehSimOuNao(valor) && (valor as? Bool) == true ? valor : nil
+            case .simples: return valor is String || valor is NSNumber || valor is NSNull ? valor : nil
+            case .como(let expressao):
+                return (valor as? String).flatMap { texto in
+                    texto.range(of: "\\A(?:\(expressao))\\z", options: .regularExpression) != nil ? texto : nil
+                }
+            case .um(let opcoes): return (valor as? String).flatMap { opcoes.contains($0) ? $0 : nil }
+            case .nulavel(let formato): return valor is NSNull ? valor : formato.ler(valor)
+            case .lista(let formato, let quantidade):
+                guard let itens = valor as? [Any], quantidade == nil || itens.count == quantidade
+                else { return nil }
+                let lidos = itens.compactMap(formato.ler)
+                return lidos.count == itens.count ? lidos : nil
+            case .alternativas(let formatos):
+                for formato in formatos {
+                    if let lido = formato.ler(valor) { return lido }
+                }
+                return nil
+            case .objeto(let campos, let opcionais):
+                guard let objeto = valor as? [String: Any] else { return nil }
+                var lido: [String: Any] = [:]
+                for (nome, formato) in campos {
+                    guard let valor = objeto[nome].flatMap(formato.ler) else { return nil }
+                    lido[nome] = valor
+                }
+                for (nome, formato) in opcionais where objeto[nome] != nil {
+                    guard let valor = objeto[nome].flatMap(formato.ler) else { return nil }
+                    lido[nome] = valor
+                }
+                return lido
+            }
+        }
+
+        private static func inteiro(_ valor: Any, aPartirDe minimo: Int) -> Int? {
+            ehSimOuNao(valor) ? nil : (valor as? Int).flatMap { $0 >= minimo ? $0 : nil }
+        }
+
+        /// Sim ou não chega como `NSNumber` também: o tipo é o que separa.
+        private static func ehSimOuNao(_ valor: Any) -> Bool {
+            (valor as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
+        }
+    }
+
+    private static let identificador = Formato.como(
+        "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    private static let dia = Formato.como(#"\d{4}-\d{2}-\d{2}"#)
+    private static let instante = Formato.como(
+        #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})"#)
+    private static let fuso = Formato.como("[A-Za-z0-9_+/-]{1,64}")
+
+    private static let camposDaTarefa: [String: Formato] = [
+        "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
+    ]
+    private static let origemDaTarefa = Formato.objeto(
+        ["id": .texto, "name": .texto, "original_status": .texto],
+        opcionais: ["move_command": .texto, "space": .texto, "list": .texto, "url": .nulavel(.texto)])
+    /// A conclusão falta no detalhe de quem não concluiu.
+    private static let tarefa = Formato.objeto(
+        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante), "source": origemDaTarefa])
+    /// Só a lista leva a posição: é por ela que o Quadro guarda a ordem dos cartões.
+    private static let tarefaDaLista = Formato.objeto(
+        camposDaTarefa,
+        opcionais: [
+            "due_time": .nulavel(hora), "completed_at": .nulavel(instante),
+            "position": .nulavel(.como("[0-9a-f]{32}")), "source": origemDaTarefa,
+        ])
+    private static let tarefaDeHoje = Formato.objeto(
+        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
+        opcionais: ["due_time": .nulavel(hora), "source": origemDaTarefa])
+
+    private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
+    private static let baseDoHorario = ["date": dia, "time_zone": fuso]
+    private static let horarioComHora = Formato.objeto(
+        baseDoHorario.merging(["time": hora, "duration_minutes": .positivo]) { $1 })
+    private static let diaInteiro = Formato.objeto(
+        baseDoHorario.merging(["time": .nulo, "duration_minutes": .nulo]) { $1 })
+    private static let horario = Formato.alternativas([horarioComHora, diaInteiro])
+    private static let regra = Formato.nulavel(.alternativas([
+        .objeto(["frequency": .um(["daily", "monthly"]), "until": .nulavel(dia)]),
+        .objeto(["frequency": .um(["weekly"]), "until": .nulavel(dia), "weekdays": .lista(.inteiro)]),
+    ]))
+    private static let categoria = Formato.um(["meetings", "work", "study", "personal"])
+    private static let camposDoCompromisso = ["title": Formato.texto, "category": categoria, "schedule": horario]
+    private static let textosDoCompromisso = ["location": Formato.texto, "description": Formato.texto]
+    private static let compromisso = Formato.objeto(camposDoCompromisso, opcionais: textosDoCompromisso)
+    private static let substituto = Formato.nulavel(compromisso)
+    private static let quando = Formato.objeto(["schedule": horario, "recurrence": regra])
+    private static let intervalo = ["starts_at": instante, "ends_at": instante]
+    private static let convidadoGoogle = Formato.objeto([
+        "name": .nulavel(.texto), "email": .nulavel(.texto), "response": .nulavel(.texto),
+    ])
+    private static let origemGoogle = Formato.objeto([
+        "connection_id": identificador, "connection_label": .texto, "event_id": identificador,
+        "title": .nulavel(.texto), "location": .nulavel(.texto), "meeting_url": .nulavel(.texto),
+        "self_response": .nulavel(.texto), "attendees_incomplete": .logico,
+        "attendees": .lista(convidadoGoogle),
+    ])
+    private static let externoGoogle = Formato.objeto([
+        "original": .nulavel(.texto), "category_key": .texto, "category_override": .nulavel(categoria),
+        "response": .um(["aceito", "talvez", "sem_resposta", "recusado"]), "sources": .lista(origemGoogle),
+    ])
+    private static let contaGoogle = Formato.objeto([
+        "id": identificador, "label": .texto, "status": .um(["active", "needs_reconnect"]),
+        "reason": .nulavel(.texto), "updated_at": .nulavel(instante), "delayed_since": .nulavel(instante),
+    ])
+    private static let estadoGoogle = Formato.objeto([
+        "version": .positivo, "retention_start": instante,
+        "filter": .objeto(["own_visible": .logico, "hidden_connections": .lista(identificador)]),
+        "accounts": .lista(contaGoogle),
+    ])
+    private static let horarioExterno = Formato.alternativas([
+        diaInteiro,
+        .objeto(baseDoHorario.merging(["time": hora, "duration_minutes": .numero(0...1_000_000_000)]) { $1 }),
+    ])
+    private static let inicioOriginalGoogle = Formato.objeto([:], opcionais: [
+        "date": .nulavel(dia), "date_time": .nulavel(instante), "time_zone": .nulavel(.texto),
+    ])
+    private static let eventoGoogle = Formato.objeto([
+        "id": identificador, "calendar_id": identificador, "external_id": .texto, "title": .nulavel(.texto),
+        "ical_uid": .nulavel(.texto), "attendees": .lista(convidadoGoogle), "attendees_incomplete": .logico,
+        "self_response": .nulavel(.texto), "location": .nulavel(.texto), "meeting_url": .nulavel(.texto),
+        "cancelled": .logico, "start_day": .nulavel(dia), "start_at": .nulavel(instante), "start_zone": .nulavel(.texto),
+        "end_day": .nulavel(dia), "end_at": .nulavel(instante), "end_zone": .nulavel(.texto),
+        "series_id": .nulavel(.texto), "original_start": .nulavel(inicioOriginalGoogle), "recurrence": .lista(.texto),
+    ])
+    private static let ocorrencia = Formato.alternativas([
+        .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
+        .objeto(
+            intervalo.merging([
+                "event_id": identificador, "original_date": dia, "title": .texto,
+                "category": categoria, "schedule": horarioExterno, "has_description": .logico,
+            ]) { $1 }, opcionais: ["task_id": identificador, "location": .texto, "external": externoGoogle]),
+    ])
+    private static let resumoDaAgenda = [
+        "starts_on": dia, "ends_before": dia, "today": dia, "time_zone": fuso,
+        "occurrences": Formato.lista(ocorrencia),
+    ]
+
+    private static let progressoDaLeitura = Formato.objeto([
+        "pagina": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
+        "minutos": .inteiro, "lido": .logico,
+    ])
+    private static let livro = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "author": .nulavel(.texto),
+        "edition": .nulavel(.texto), "page_count": .nulavel(.positivo), "progresso": progressoDaLeitura,
+    ])
+    private static let situacaoDaObra = Formato.um(["quero_ver", "em_andamento", "concluido", "abandonado"])
+    private static let obraAssistida = Formato.objeto([
+        "id": identificador, "version": .positivo, "kind": .um(["series", "film"]), "title": .texto,
+        "release_year": .nulavel(.positivo), "season_episodes": .nulavel(.lista(.nulavel(.positivo))),
+        "duration_minutes": .nulavel(.positivo), "status": .nulavel(situacaoDaObra), "situacao": situacaoDaObra,
+        "temporada": .nulavel(.positivo), "vistos": .nulavel(.inteiro), "totalDaTemporada": .nulavel(.positivo),
+        "proximo": .nulavel(.objeto(["temporada": .positivo, "episodio": .positivo])),
+        "minuto": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
+    ])
+    private static let livroNaEstante = Formato.objeto([
+        "id": identificador, "version": .positivo, "status": .nulavel(situacaoDaObra), "situacao": situacaoDaObra,
+    ])
+    private static let notaDaObra = Formato.objeto([
+        "id": identificador, "version": .positivo,
+        "obra": .objeto(["id": identificador, "tipo": .um(["book", "series", "film"]), "titulo": .texto]),
+        "nota": .objeto(["id": identificador, "titulo": .texto, "destino": .texto]),
+        "chapter": .nulavel(.positivo), "page": .nulavel(.positivo),
+        "season": .nulavel(.positivo), "episode": .nulavel(.positivo),
+    ])
+    private static let diaDaSemanaDeLeitura = Formato.objeto([
+        "dia": dia, "minutos": .inteiro, "temRegistro": .logico,
+    ])
+    private static let semanaDeLeitura = Formato.objeto([
+        "hoje": dia, "inicio": dia, "fim": dia, "minutos": .inteiro,
+        "diasDeLeitura": .inteiro, "dias": .lista(diaDaSemanaDeLeitura, quantidade: 7),
+        "ultimaSessao": .nulavel(.positivo),
+    ])
+    private static let registroDeLeitura = Formato.objeto([
+        "id": identificador, "version": .positivo, "read_on": dia,
+        "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
+    ])
+
+    private static let progressoDoProjeto = Formato.objeto([
+        "concluidas": .inteiro, "contam": .inteiro, "canceladas": .inteiro,
+        "porcentagem": .nulavel(.inteiroAte(100)),
+    ])
+    private static let camposDoProjeto: [String: Formato] = [
+        "id": identificador, "version": .positivo, "nome": .texto, "arquivado": .logico,
+        "progresso": progressoDoProjeto, "proxima": .nulavel(dia),
+        "capa_id": .nulavel(identificador), "capa_pendente_id": .nulavel(identificador),
+        "folhas": .lista(.objeto(["id": identificador, "title": .texto])),
+    ]
+    private static let camposDaTarefaDoProjeto: [String: Formato] = [
+        "id": identificador, "version": .positivo, "title": .texto,
+        "status": .um(TarefaEmCopia.situacoesConhecidas), "due_on": .nulavel(dia),
+        "due_time": .nulavel(hora), "vinculo": .positivo,
+    ]
+    private static let tarefaDoProjeto = Formato.objeto(camposDaTarefaDoProjeto)
+    private static let tipoDeRegistro = Formato.como("[a-z][a-z_]{0,39}")
+    private static let motivoDeIndisponivel = Formato.um(["excluido", "sem_acesso"])
+    private static let itemLigado = Formato.objeto([
+        "id": identificador, "version": .positivo, "alvo": identificador, "titulo": .nulavel(.texto),
+        "situacao": .nulavel(.texto), "destino": .nulavel(.texto),
+        "indisponivel": .nulavel(motivoDeIndisponivel),
+    ])
+
+    private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
+    private static let habito = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "icone": iconeDoHabito, "inicio": dia,
+        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo])),
+        "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
+        "marcas": .lista(dia),
+    ])
+    private static let politicaDaIa = Formato.como(#"[\s\S]{1,120}"#)
+    private static let fonteDaIa = Formato.objeto([
+        "source": .alternativas([
+            .objeto(["module": .um(["tarefas", "biblioteca", "arquivos"])]),
+            .objeto(["connection_id": identificador]),
+        ]),
+        "label": .texto, "data": .texto, "authorized": .logico, "available": .logico,
+        "permission": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "enabled": .logico, "policy": politicaDaIa,
+        ])),
+    ])
+
+    private static let camposDaCaptura: [String: Formato] = [
+        "id": identificador, "version": .positivo, "text": .texto, "created_at": instante,
+    ]
+    private static let captura = Formato.objeto(camposDaCaptura)
+    private static let capturaConvertida = Formato.objeto(
+        camposDaCaptura.merging([
+            "destination": .objeto([
+                "type": .como("[a-z][a-z_]{0,31}"), "id": identificador, "title": .nulavel(.texto),
+            ])
+        ]) { $1 })
+
+    private static let caderno = Formato.objeto([
+        "id": identificador, "version": .positivo, "name": .texto, "total": .inteiro,
+    ])
+    private static let camposDaNota: [String: Formato] = [
+        "id": identificador, "version": .positivo, "title": .texto,
+        "notebook_id": .nulavel(identificador), "notebook_name": .nulavel(.texto),
+        "changed_at": instante, "archived": .logico, "versoes": .inteiro,
+    ]
+    private static let notaNaLista = Formato.objeto(camposDaNota.merging(["first_line": .texto]) { $1 })
+    private static let notaAberta = Formato.objeto(
+        camposDaNota.merging(["content": .nulavel(.texto), "created_at": instante]) { $1 })
+    private static let notaExcluida = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
+        "deleted_at": instante, "notebook_name": .nulavel(.texto), "notebook_deleted": .logico,
+    ])
+    private static let versoesDaNota = Formato.objeto([
+        "nota": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "title": .texto, "content": .nulavel(.texto),
+            "changed_at": instante, "changed_channel": .texto,
+        ])),
+        "items": .lista(.objeto([
+            "id": identificador, "version": .positivo, "title": .texto, "content": .nulavel(.texto),
+            "written_channel": .texto, "created_at": instante,
+        ])),
+    ])
+    private static let sobraDeVersao = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
+        "resolved_at": instante,
+    ])
+
+    private static let mes = Formato.como(#"\d{4}-(0[1-9]|1[0-2])"#)
+    /// Saldo e resultado passam do limite de um lançamento e podem ser negativos.
+    private static let centavos = Formato.numero(-9_000_000_000_000_000...9_000_000_000_000_000)
+    /// Nulo: oculto, e o número não sai do serviço.
+    private static let quantia = Formato.nulavel(centavos)
+    private static let valoresDaConta: [String: Formato] = [
+        "oculto": .logico, "versaoDaPreferencia": .positivo,
+    ]
+    private static let camposDaContaAPagar: [String: Formato] = [
+        "id": identificador, "version": .positivo, "nome": .texto, "valor": .nulavel(.positivo),
+        "vencimento": dia, "horaDoAviso": .nulavel(hora), "pagaEm": .nulavel(dia),
+    ]
+    private static let contaAPagar = Formato.objeto(camposDaContaAPagar)
+    private static let repeticao = Formato.objeto([
+        "id": identificador, "version": .positivo, "frequencia": .um(["semanal", "mensal", "anual"]),
+        "nome": .texto, "valor": .nulavel(.positivo), "horaDoAviso": .nulavel(hora),
+        "ate": .nulavel(dia), "pausada": .logico, "sucessora": .nulavel(identificador),
+    ])
+    private static let categoriaDoDinheiro = Formato.um([
+        "alimentacao", "moradia", "transporte", "saude", "educacao", "lazer", "trabalho", "outros",
+    ])
+    /// Na soma dos gastos entram também os juros da fatura.
+    private static let categoriaDoGasto = Formato.um([
+        "alimentacao", "moradia", "transporte", "saude", "educacao", "lazer", "trabalho", "outros",
+        "juros",
+    ])
+    private static let gastoDoDia: [String: Formato] = [
+        "dia": dia, "gasto": centavos, "acumulado": centavos,
+    ]
+    private static let somaDosGastos = Formato.objeto([
+        "de": dia, "ate": dia, "total": centavos,
+        "comparacao": .objeto([
+            "ate": dia, "atual": centavos, "anteriorDe": dia, "anteriorAte": dia, "anterior": centavos,
+        ]),
+        "dias": .lista(.objeto(gastoDoDia.merging(["anterior": .nulavel(.objeto(gastoDoDia))]) { $1 })),
+        "categorias": .lista(.objeto([
+            "categoria": .nulavel(categoriaDoGasto), "valor": centavos, "porcentagem": .inteiro,
+        ])),
+    ])
+    private static let contaBancaria = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto,
+        "tipo": .um(["corrente", "poupanca", "dinheiro", "investimento"]),
+        "saldoInicial": quantia, "saldo": quantia,
+    ])
+    private static let lancamento = Formato.objeto([
+        "id": identificador, "version": .positivo, "tipo": .um(["entrada", "saida", "transferencia"]),
+        "valor": .positivo, "dia": dia, "descricao": .texto, "categoria": .nulavel(categoriaDoDinheiro),
+        "conta": .nulavel(identificador), "destino": .nulavel(identificador), "daBaixa": .logico,
+        "daContaExcluida": .logico,
+        "previsto": .logico,
+    ])
+    /// Categoria sem limite não vem.
+    private static let limitesPorCategoria = Formato.objeto(
+        [:],
+        opcionais: [
+            "alimentacao": .positivo, "moradia": .positivo, "transporte": .positivo, "saude": .positivo,
+            "educacao": .positivo, "lazer": .positivo, "trabalho": .positivo, "outros": .positivo,
+        ])
+    private static let orcamento = Formato.objeto([
+        "registro": .nulavel(.objeto(["id": identificador, "version": .positivo])),
+        "limites": limitesPorCategoria, "anterior": limitesPorCategoria,
+        "limite": centavos, "gasto": centavos, "porcentagem": .nulavel(.inteiro),
+        "linhas": .lista(.objeto([
+            "categoria": .nulavel(categoriaDoGasto), "gasto": centavos,
+            "limite": .nulavel(.positivo), "porcentagem": .nulavel(.inteiro),
+        ])),
+    ])
+    private static let metaDeEconomia = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "alvo": .positivo, "prazo": dia,
+        "separado": centavos, "porcentagem": .inteiro,
+        "aportes": .lista(.objeto([
+            "id": identificador, "version": .positivo, "valor": .positivo, "dia": dia,
+        ])),
+    ])
+    private static let identidadeDoCartao: [String: Formato] = [
+        "id": identificador, "version": .positivo, "nome": .texto, "fechamento": .positivo,
+        "vencimento": .positivo,
+    ]
+    private static let cartaoNaFaixa = Formato.objeto(
+        identidadeDoCartao.merging([
+            "proxima": .nulavel(.objeto([
+                "mes": mes, "vence": dia, "aberto": quantia, "vencidas": quantia,
+            ])),
+            "credito": quantia,
+        ]) { $1 })
+    private static let itemDaFatura = Formato.objeto([
+        "id": identificador, "version": .positivo,
+        "tipo": .um(["parcela", "estorno", "juros", "ajuste"]), "descricao": .texto,
+        "categoria": categoriaDoGasto, "valor": quantia, "dia": dia, "parcela": .nulavel(.positivo),
+        "parcelas": .nulavel(.positivo),
+        "compra": .nulavel(.objeto(["id": identificador, "version": .positivo])),
+    ])
+    private static let fatura = Formato.objeto([
+        "mes": mes, "fecha": dia, "vence": dia,
+        "situacao": .um(["aberta", "fechada", "parcial", "vencida", "paga"]), "total": quantia,
+        "pago": quantia, "aberto": quantia, "credito": quantia,
+        "abertos": .lista(.objeto(["categoria": categoriaDoGasto, "valor": centavos])),
+        "itens": .lista(itemDaFatura),
+        "pagamentos": .lista(.objeto([
+            "id": identificador, "version": .positivo, "dia": dia, "valor": quantia,
+        ])),
+    ])
+    private static let tipoDeAviso = Formato.como("[a-z]{1,40}")
+    private static let linhaDoAviso = Formato.objeto([
+        "id": identificador, "version": .positivo, "tipo": tipoDeAviso, "item": identificador,
+        "titulo": .nulavel(.texto), "horario": instante, "devido": instante, "adiado": .logico,
+        "atrasado": .logico, "visto": .logico,
+    ], opcionais: ["dia": dia])
+    private static let antesDoCompromisso = Formato.um([
+        "5_minutos", "10_minutos", "15_minutos", "30_minutos",
+    ])
+    private static let escolhaDeAviso = Formato.objeto([
+        "version": .positivo,
+        "antecedencia": .nulavel(.um([
+            "na_hora", "5_minutos", "10_minutos", "15_minutos", "30_minutos", "1_hora", "1_dia",
+            "padrao",
+        ])),
+        "hora": .nulavel(hora),
+    ])
+
+    /// A prévia passa pelo mesmo filtro das consultas, sem conservar o arquivo.
+    static let previaDoExtrato = Formato.objeto([
+        "oculto": .logico, "versaoDaPreferencia": .positivo, "codificacao": .texto,
+        "separador": .nulavel(.um([",", ";", "\t"])),
+        "linhas": .lista(.alternativas([
+            .objeto([
+                "situacao": .um(["erro"]), "linha": .positivo,
+                "erro": .um(["coluna_ausente", "data_invalida", "descricao_invalida", "valor_invalido"]),
+            ]),
+            .objeto([
+                "situacao": .um(["conhecida", "nova", "possivel_vinculo"]), "linha": .positivo,
+                "dia": dia, "descricao": .texto, "centavos": centavos, "repeticao": .positivo,
+                "possiveis": .lista(.objeto([
+                    "id": identificador, "tipo": .um(["conta_a_pagar", "lancamento"]),
+                    "dia": dia, "centavos": centavos, "version": .positivo,
+                ])),
+            ]),
+        ])),
+    ])
+
+    /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
+    private static let tarefaEncontrada = Formato.objeto([
+        "conexao": identificador, "conta": .texto, "workspace": .texto, "id": .texto, "titulo": .texto,
+        "espaco": .texto, "lista": .texto, "responsaveis": .lista(.texto), "situacao": .texto,
+        "prazo": .nulavel(dia), "url": .nulavel(.como(#"https://app\.clickup\.com/[^\s]*"#)),
+    ])
+    private static let falhasDaBusca = Formato.lista(.objeto([
+        "conta": .texto, "motivo": .um(["reconectar", "indisponivel"]),
+    ]))
+    private static let tipoNaBusca = Formato.como("[a-z0-9_]{1,40}")
+    private static let destinoDaBusca = Formato.objeto([
+        "tela": .como("/[a-z-]*"), "parametro": .como("[a-z]{1,20}"),
+    ])
+    private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
+
+    static let consultas: [String: Formato] = [
+        "resumoDaReuniao": .objeto([
+            "revision": .positivo, "version": .nulavel(.positivo),
+            "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
+            "points": .lista(.objeto(["texto": .texto, "falas": .lista(identificador)])),
+            "availability": .um(["disponivel", "sem_fontes", "sem_teto", "teto_atingido", "indisponivel", "aceite_pendente", "fonte_repetida"]),
+            "estimated_cents": .nulavel(.inteiro), "parts": .nulavel(.positivo),
+        ]),
+        // Só o serviço responde estas duas, e nada do que vem delas é guardado.
+        "procurarNoClickUp": .objeto([
+            "tarefas": .lista(tarefaEncontrada), "continuar": .nulavel(.texto), "parcial": .logico,
+            "esperarSegundos": .nulavel(.positivo), "paginas": .inteiro, "semEspacos": .logico,
+            "falhas": falhasDaBusca,
+        ]),
+        "tarefaNoClickUp": .objeto([
+            "tarefa": .nulavel(tarefaEncontrada), "esperarSegundos": .nulavel(.positivo),
+            "falhas": falhasDaBusca,
+        ]),
+        // No Mac, a lista vem de `listaDeTarefas`; daqui só se lê se há conta conectada.
+        "tarefasClickUp": .objeto(["conectado": .logico]),
+        "catalogoClickUp": .objeto([
+            "itens": .lista(.objeto([
+                "id": identificador, "workspace_id": .texto, "kind": .um(["workspace", "space", "list"]),
+                "external_id": .texto, "space_id": .texto, "name": .texto, "selected": .logico,
+                "loaded_at": .nulavel(instante), "version": .positivo,
+            ])),
+            "situacoes": .lista(.objeto([
+                "id": identificador, "workspace_id": .texto, "original_status": .texto,
+                "local_group": .um(["open", "in_progress", "done"]), "version": .positivo,
+            ])),
+            "cargas": .lista(.objeto([
+                "workspace_id": .texto, "next_page": .inteiro, "quantidade": .inteiro,
+            ])),
+            "descobrindo": .logico, "esperando": .logico,
+        ]),
+        "perfisDoPainel": .objeto(["version": .positivo, "state": .nulavel(.texto)]),
+        "buscar": .objeto([
+            "grupos": .lista(.objeto([
+                "tipo": tipoNaBusca, "nome": .texto, "destino": destinoDaBusca, "mais": .logico,
+                "itens": .lista(.objeto([
+                    "id": identificador, "titulo": trechoComDestaque, "trecho": trechoComDestaque,
+                    "origem": .nulavel(.texto),
+                ])),
+            ])),
+            "desativados": .lista(.objeto(["nome": .texto, "por": .um(["voce", "operacao"])])),
+            "preparando": .logico, "incompleta": .logico,
+        ]),
+        "buscasRecentes": .objeto([
+            "itens": .lista(.objeto([
+                "tipo": tipoNaBusca, "grupo": .texto, "destino": destinoDaBusca, "id": identificador,
+                "titulo": .texto,
+            ])),
+        ]),
+        "detalheDaTranscricao": .objeto([
+            "title": .texto, "revision": .positivo, "startedAt": instante, "durationMs": .inteiro,
+            "speakers": .lista(.objeto([
+                "id": .como("s[1-9][0-9]{0,5}"), "label": .texto,
+                "labelStatus": .um(["provisional", "suggested", "confirmed"]),
+            ])),
+        ]),
+        "trechosDaTranscricao": .objeto([
+            "items": .lista(.alternativas([
+                .objeto([
+                    "kind": .um(["fala"]), "id": identificador, "speakerId": .como("s[1-9][0-9]{0,5}"),
+                    "startMs": .inteiro, "endMs": .inteiro, "text": .texto,
+                    "flags": .lista(.um(["inaudible", "overlap", "uncertainVoice"])),
+                    "part": .inteiro, "parts": .positivo,
+                ]),
+                .objeto([
+                    "kind": .um(["lacuna"]), "startMs": .inteiro, "endMs": .inteiro,
+                    "gapKind": .um(["missing", "interrupted"]),
+                ]),
+            ])),
+            "nextOffset": .nulavel(.inteiro),
+        ]),
+        "cadernos": .objeto(["items": .lista(caderno), "quick_total": .inteiro, "total": .inteiro]),
+        "notas": .objeto(["items": .lista(notaNaLista), "mais": .logico]),
+        "nota": .nulavel(notaAberta),
+        "notasExcluidas": .objeto(["items": .lista(notaExcluida), "mais": .logico]),
+        "versoesDaNota": versoesDaNota,
+        "sobrasDeVersoes": .objeto(["items": .lista(sobraDeVersao)]),
+        "conexoesDeTranscricao": .objeto([
+            "devices": .lista(.objeto([
+                "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
+                "access_expired": .logico, "last_contact_at": instante, "last_received_at": .nulavel(instante),
+            ])),
+        ]),
+        "capturas": .objeto([
+            "pendentes": .lista(captura), "arquivadas": .lista(captura),
+            "convertidas": .lista(capturaConvertida), "mais": .logico,
+        ]),
+        "contagemDeCapturas": .objeto(["pendentes": .inteiro]),
+        "capturaDeOrigem": .objeto([
+            "captura": .nulavel(.objeto(["id": identificador, "text": .texto, "created_at": instante])),
+        ]),
+        "contasDoMes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "fuso": fuso, "mes": mes, "contas": .lista(contaAPagar), "aPagar": quantia,
+                "vencidas": .lista(contaAPagar), "vencidasAPagar": quantia,
+            ]) { $1 }),
+        "contasDoPainel": .objeto(
+            valoresDaConta.merging([
+                "temContasBancarias": .logico, "saldo": quantia, "hoje": dia, "fuso": fuso,
+                "linhas": .lista(contaAPagar), "faltam": .inteiro,
+            ]) { $1 }),
+        "detalheDaConta": .nulavel(.objeto(
+            camposDaContaAPagar.merging(valoresDaConta) { $1 }.merging([
+                "hoje": dia, "contaBancaria": .nulavel(identificador),
+                "categoria": .nulavel(categoriaDoDinheiro),
+                "contasBancarias": .lista(.objeto(["id": identificador, "nome": .texto])),
+                "sentido": .um(["pagar", "receber"]), "repeticao": .nulavel(repeticao),
+            ]) { $1 })),
+        "previsaoDoMes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "fuso": fuso, "mes": mes, "aReceber": quantia, "aPagar": quantia,
+                "receber": .lista(contaAPagar),
+            ]) { $1 }),
+        "gastosDoPeriodo": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "periodo": .um(["semana", "mes"]), "gastos": .nulavel(somaDosGastos),
+            ]) { $1 }),
+        "gastosDoDia": .objeto(
+            valoresDaConta.merging([
+                "dia": dia,
+                "lancamentos": .lista(.objeto([
+                    "id": identificador, "descricao": .texto,
+                    "categoria": .nulavel(categoriaDoGasto), "valor": centavos,
+                ])),
+            ]) { $1 }),
+        "extratoDoMes": .objeto(
+            valoresDaConta.merging([
+                "temContasBancarias": .logico, "hoje": dia, "mes": mes,
+                "contasBancarias": .lista(contaBancaria), "saldo": quantia, "resultado": quantia,
+                "lancamentos": .lista(lancamento),
+            ]) { $1 }),
+        "orcamentoDoMes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "fuso": fuso, "mes": mes, "orcamento": .nulavel(orcamento),
+            ]) { $1 }),
+        "metasDaConta": .objeto(
+            valoresDaConta.merging(["hoje": dia, "metas": .lista(metaDeEconomia)]) { $1 }),
+        "cartoes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "temContasBancarias": .logico, "cartoes": .lista(cartaoNaFaixa),
+                "faltaPagar": quantia, "saldoApos": quantia,
+            ]) { $1 }),
+        "faturasDoCartao": .nulavel(.objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "cartao": .objeto(identidadeDoCartao), "totalAberto": quantia,
+                "faturas": .lista(fatura),
+                "contasBancarias": .lista(.objeto(["id": identificador, "nome": .texto])),
+                "lancamentos": .lista(.objeto([
+                    "id": identificador, "descricao": .texto, "dia": dia, "valor": quantia,
+                ])),
+            ]) { $1 })),
+        "centralDeAvisos": .objeto([
+            "agora": instante, "fuso": fuso, "proximos": .lista(linhaDoAviso),
+            "historico": .lista(linhaDoAviso), "naoVistos": .inteiro,
+            "tipos": .lista(.objeto(["tipo": tipoDeAviso, "rotulo": .texto, "ligado": .logico])),
+        ]),
+        "avisoDoItem": .nulavel(.objeto([
+            "escolha": .nulavel(escolhaDeAviso),
+            "item": .nulavel(.objeto(["temPrazo": .logico, "temHora": .logico, "ativo": .logico])),
+            "proximo": .nulavel(instante), "ligado": .logico, "fuso": fuso,
+        ], opcionais: ["geral": antesDoCompromisso])),
+        "escolhasDeModulos": .objeto([
+            "modulos": .lista(.objeto([
+                "modulo": .texto, "nome": .texto, "id": .nulavel(identificador), "version": .nulavel(.positivo),
+                "oculto": .logico, "desativado": .logico, "desativavel": .logico, "motivo": .nulavel(.texto),
+                "para": .nulavel(.objeto([
+                    "conexoes": .lista(.texto), "avisos": .lista(.texto), "trabalhos": .lista(.texto),
+                ])),
+                "antes": .nulavel(.texto),
+            ])),
+        ]),
+        "preferenciasDeAvisos": .objeto([
+            "emailDisponivel": .logico, "emailConfirmado": .logico, "fuso": fuso,
+            "tipos": .lista(.objeto([
+                "tipo": tipoDeAviso, "rotulo": .texto, "ligado": .logico, "emailLigado": .logico,
+                "id": .nulavel(identificador), "version": .nulavel(.positivo),
+            ], opcionais: ["antecedencia": antesDoCompromisso, "atualizadoEm": .nulavel(instante)])),
+        ]),
+        "previaDosAvisos": .objeto([
+            "avisos": .lista(.objeto(["titulo": .nulavel(.texto), "antes": instante, "depois": instante])),
+        ]),
+        "situacaoDoCofre": .alternativas([
+            .objeto(["state": .um(["empty"])]),
+            .objeto([
+                "state": .um(["unconfirmed", "confirmed"]), "vault_id": identificador,
+                "format": .inteiro, "password_salt": .texto, "revision": .positivo,
+                "generation": .positivo, "kdf": .objeto([
+                    "algorithm": .texto, "version": .inteiro, "memory_kib": .inteiro,
+                    "iterations": .inteiro, "parallelism": .inteiro, "salt_bytes": .inteiro,
+                ]),
+            ]),
+        ]),
+        "drive": .objeto([
+            "items": .lista(.objeto([
+                "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
+                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload", "timbro"])),
+                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png", "application/json"])),
+                "status": .um(["ready", "pending"]), "modified_at": instante,
+                "trash_id": .nulavel(identificador), "deleted_at": .nulavel(instante), "expires_at": .nulavel(instante),
+            ])),
+            "total_bytes": .inteiro, "trash_bytes": .inteiro,
+        ], opcionais: ["uploads_available": .logico]),
+        "projetos": .objeto([
+            "hoje": dia, "projetos": .lista(.objeto(camposDoProjeto)),
+            "entregas": .lista(.objeto(
+                camposDaTarefaDoProjeto.merging(["projeto": identificador, "nomeDoProjeto": .texto]) { $1 })),
+        ]),
+        "detalheDoProjeto": .nulavel(.objeto([
+            "hoje": dia,
+            "projeto": .objeto(camposDoProjeto.merging(["inicio": dia]) { $1 }),
+            "tarefas": .lista(tarefaDoProjeto), "semProjeto": .lista(tarefaDoProjeto),
+        ])),
+        "projetoDaTarefa": .nulavel(.objeto([
+            "version": .positivo, "projeto": .nulavel(identificador),
+            "projetos": .lista(.objeto(["id": identificador, "nome": .texto])),
+        ])),
+        "projetosDasTarefas": .objeto([
+            "vinculos": .lista(.objeto(["tarefa": identificador, "projeto": identificador, "nome": .texto])),
+        ]),
+        "itensDoProjeto": .nulavel(.objeto([
+            "grupos": .lista(.objeto([
+                "tipo": tipoDeRegistro, "titulo": .texto, "icone": .texto, "total": .inteiro,
+                "itens": .lista(itemLigado),
+            ])),
+        ])),
+        "registrosVinculaveis": .nulavel(.objeto([
+            "tipos": .lista(.objeto(["tipo": tipoDeRegistro, "titulo": .texto])),
+            "tipo": .nulavel(tipoDeRegistro),
+            "registros": .lista(.objeto([
+                "id": identificador, "titulo": .texto, "situacao": .nulavel(.texto), "ligado": .logico,
+            ])),
+        ])),
+        "projetosDoRegistro": .nulavel(.objeto([
+            "projetos": .lista(.objeto([
+                "id": identificador, "nome": .texto, "arquivado": .logico,
+                "ligacao": .nulavel(.objeto(["id": identificador, "version": .positivo])),
+            ])),
+        ])),
+        "rotinaDeHabitos": .objeto(["hoje": dia, "fuso": fuso, "habitos": .lista(habito)]),
+        "listaDeHabitos": .objeto([
+            "habitos": .lista(.objeto([
+                "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            ]))
+        ]),
+        "detalheDoHabito": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            "weekly_target": .inteiro, "paused": .logico, "archived": .logico,
+        ])),
+        "tarefasDeHoje": .objeto([
+            "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
+            "concluidas": .inteiro,
+        ]),
+        "tarefasDoSeuDia": .objeto(["hoje": dia, "fuso": fuso, "tarefas": .lista(tarefa)]),
+        "detalheDaTarefa": .nulavel(tarefa),
+        "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)], opcionais: ["sources": .lista(.objeto(["id": .texto, "name": .texto]))]),
+        "minhaConta": .nulavel(.objeto([
+            "nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "trocaEmailPendente": .logico, "fuso": fuso,
+            "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
+                                  "transparency": .logico, "reduce_motion": .logico, "version": .positivo]),
+        ])),
+        "capaDoPainel": .nulavel(.objeto([
+            "id": identificador, "version": .positivo,
+            "cover": .objeto(["image_id": .nulavel(identificador),
+                              "focus_x": .inteiroAte(10000), "focus_y": .inteiroAte(10000)]),
+        ])),
+        "perfilDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "email": .nulavel(.texto), "fuso": fuso,
+            "photo_id": .nulavel(identificador),
+            "links": .lista(.objeto(["type": .um(["portfolio", "linkedin", "instagram"]),
+                "url": .nulavel(.como(#"https://[^\s]{1,2040}"#))]), quantidade: 3),
+        ])),
+        "fusoDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "fuso": fuso, "reconhecido": .logico,
+            "recusados": .lista(fuso),
+        ])),
+        "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 },
+                                   opcionais: ["google": estadoGoogle, "google_series_pending": .logico, "unsupported_time_zone": .logico]),
+        "agendaDoPainel": .objeto(resumoDaAgenda, opcionais: ["google": estadoGoogle]),
+        "eventosDoGoogle": .lista(eventoGoogle),
+        "agendaDoSeuDia": .objeto(resumoDaAgenda),
+        "detalheDoEvento": .objeto([
+            "version": .positivo, "exceptions_version": .inteiro,
+            "definition": .objeto(
+                camposDoCompromisso.merging([
+                    "recurrence": regra,
+                    "exceptions": .lista(.objeto(["original_date": dia, "replacement": substituto])),
+                ]) { $1 }, opcionais: textosDoCompromisso),
+        ]),
+        "detalheDaReserva": .alternativas([
+            .objeto(["version": .positivo, "task_id": identificador, "title": .texto, "schedule": horarioComHora]),
+            .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
+        ]),
+        "reservasDaTarefa": .objeto([
+            "time_zone": fuso, "limited": .logico,
+            "occurrences": .lista(.objeto(intervalo.merging(["event_id": identificador]) { $1 })),
+        ]),
+        "leituraAtual": .objeto(["livro": .nulavel(livro), "fuso": fuso]),
+        "estanteDaBiblioteca": .objeto(["obras": .lista(obraAssistida), "livros": .lista(livroNaEstante)]),
+        "notasDasObras": .objeto([
+            "ligacoes": .lista(notaDaObra),
+            "disponiveis": .nulavel(.lista(.objeto(["id": identificador, "titulo": .texto]))),
+        ]),
+        "resumoDaBiblioteca": .objeto([
+            "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
+        ]),
+        "historicoDeLeitura": .nulavel(.objeto(["registros": .lista(registroDeLeitura), "mais": .logico])),
+        "respostaProntaDeHoje": .alternativas([
+            .objeto(["situacao": .um(["indisponivel"])]),
+            .objeto(["situacao": .um(["sem_permissao"]), "fonte": .texto]),
+            .objeto([
+                "situacao": .um(["encontrada"]), "fonte": .texto, "total": .inteiro,
+                "registros": .lista(.objeto([
+                    "id": identificador, "titulo": .texto, "destino": .texto, "hora": .nulavel(.texto),
+                ])),
+            ]),
+        ]),
+        "respostaProntaDeAvisos": .alternativas([
+            .objeto(["situacao": .um(["indisponivel"])]),
+            .objeto(["situacao": .um(["sem_permissao"]), "fonte": .texto]),
+            .objeto([
+                "situacao": .um(["encontrada"]), "fonte": .texto, "total": .inteiro,
+                "registros": .lista(.objeto([
+                    "id": identificador, "titulo": .texto, "destino": .texto, "hora": .nulavel(.texto),
+                ])),
+            ]),
+        ]),
+        "ajustesDeIa": .objeto([
+            "status": .um(["indisponivel", "sem_teto", "teto_atingido", "disponivel"]),
+            "policy": .nulavel(politicaDaIa), "provider": .nulavel(.texto), "retention": .nulavel(.texto),
+            "renews_at": .nulavel(instante), "timezone": fuso, "sources": .lista(fonteDaIa),
+        ]),
+    ]
+
+    private static let recibo = Formato.objeto([
+        "contract": .um(["sync/v1"]), "operation_id": identificador, "entity_id": identificador,
+        "result": .um(["applied", "conflict", "rejected"]),
+        "code": .nulavel(.texto),
+        // Lido só para exigir o formato: quem escreve a frase é `lerRecibo`.
+        "message": .nulavel(.texto),
+        "version": .nulavel(.positivo), "change_number": .nulavel(.positivo), "recorded_at": instante,
+        "conflicts": .lista(
+            .objeto(
+                ["field": .como("[a-z][a-z0-9_]{0,63}")],
+                opcionais: ["current": .alternativas([.simples, horario, quando, .objeto(["replacement": substituto])])])),
+        "last_change": .nulavel(
+            .objeto([
+                "channel": .um(["web", "mac", "timbro", "assistente", "agente", "trabalho"]), "at": instante,
+            ])),
+    ])
+
+    static func lerRecibo(_ valor: Any) -> Any? {
+        guard var lido = recibo.ler(valor) as? [String: Any] else { return nil }
+        if let codigo = lido["code"] as? String, frasesDoRecibo[codigo] == nil {
+            if lido["result"] as? String == "applied" {
+                // Um efeito já aplicado não pode ser tratado como recusado e repetido.
+                lido["code"] = NSNull()
+                lido["message"] = NSNull()
+            } else {
+                lido["result"] = "rejected"
+                lido["code"] = "invalido"
+                lido["message"] = frasesDoRecibo["invalido"] ?? NSNull()
+            }
+            return lido
+        }
+        let frase = (lido["code"] as? String).flatMap { frasesDoRecibo[$0] }
+        lido["message"] = frase ?? NSNull()
+        return lido
+    }
+}
