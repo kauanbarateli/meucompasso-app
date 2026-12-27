@@ -107,6 +107,7 @@ describe("montagem do serviço", () => {
   });
 
   it("registra as operações de todos os módulos na API do site e no executor", async () => {
+    vi.stubEnv("COFRE_CONTAS_DE_TESTE", a.titular);
     const { chamar, registros, criarExecutor } = await montagemCom("app_service");
 
     const leitura = await chamar("/api/v1/consultas/leituraAtual");

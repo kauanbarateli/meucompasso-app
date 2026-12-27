@@ -182,6 +182,22 @@ export default {
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
         {
+          nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
+          paraQue: "Guardar a transcrição da reunião no Drive.",
+          prazo:
+            "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
+        },
+        {
+          nome: "Sessão, publicação, aplicativo autorizado, versão do aviso e referência à cópia recebida.",
+          paraQue: "Conferir quem pode publicar e devolver o estado da publicação.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "O identificador de cada envio, a publicação e a data de recebimento.",
+          paraQue: "Reconhecer um reenvio e devolver o mesmo recibo.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
           nome: "Que você pediu uma cópia dos seus dados, o andamento e quando vence.",
           paraQue: "Mostrar o andamento e habilitar o download no prazo.",
           prazo: "O histórico do pedido fica enquanto a conta existir.",
@@ -436,6 +452,16 @@ export default {
           paraQue: "Concluir a autorização, usar e renovar o acesso e confirmar seu encerramento.",
           prazo:
             "O código do pedido sai ao terminar ou na limpeza diária depois de vencer. Os de acesso saem com a confirmação do encerramento ou na exclusão da conta.",
+        },
+        {
+          nome: "Situação do Cofre, chaves cifradas e resumos de conferência.",
+          paraQue: "Configurar o Cofre e separar o acesso dele da entrada na conta.",
+          prazo: "Até a substituição da configuração interrompida ou a exclusão da conta.",
+        },
+        {
+          nome: "Identificadores de configurações antigas do Cofre.",
+          paraQue: "Impedir que uma configuração antiga volte a aceitar pedidos.",
+          prazo: "Até a exclusão da conta.",
         },
       ],
     },

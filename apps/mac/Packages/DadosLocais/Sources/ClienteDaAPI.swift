@@ -191,18 +191,23 @@ public actor ClienteDaAPI: Servico {
     /// Respostas de arquivos ficam na camada nativa, inclusive os endereços assinados.
     func arquivo(_ rota: RotaDeArquivo, tela: Int) async -> RespostaDoServico {
         if let desatualizado { return RespostaDoServico(desatualizado) }
-        let resposta: RespostaDoServico
+        let respondida: (conta: String?, resposta: RespostaDoServico)
         switch rota {
         case .reservar(let corpo):
-            resposta = await autenticado(pedido("POST", "/api/v1/arquivos/pedir", corpo), tela: tela, leitura: .arquivo)
+            respondida = await autenticado(pedido("POST", "/api/v1/arquivos/pedir", corpo), tela: tela, leitura: .arquivo)
         case .finalizar(let corpo):
-            resposta = await autenticado(
+            respondida = await autenticado(
                 pedido("POST", "/api/v1/arquivos/finalizar", corpo), tela: tela, leitura: .finalizacaoDeArquivo)
         case .abrir(let id):
-            resposta = await autenticado(
+            respondida = await autenticado(
                 pedido("GET", "/api/v1/arquivos/" + id.uuidString.lowercased()), tela: tela, leitura: .arquivo)
         }
+        let (conta, resposta) = respondida
         if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
+        // O que volta de um arquivo leva endereço assinado: só segue se quem respondeu é a conta da tela.
+        if case .dados = resposta.resultado, conta == nil || conta != contaDaTela {
+            return RespostaDoServico(Self.outraTela, hora: resposta.hora)
+        }
         return resposta
     }
 

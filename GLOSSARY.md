@@ -128,6 +128,9 @@ O registro de que uma conta a pagar foi quitada. Registrar a baixa não moviment
 **Cofre**:
 O espaço individual de credenciais com desbloqueio próprio, fora da busca geral, dos vínculos e do alcance do **Assistente**.
 
+**Chave de recuperação do Cofre**:
+Chave única gerada no aparelho durante a configuração. A pessoa a guarda separada da senha do **Cofre** e confirma que guardou antes do primeiro item. Retomar uma configuração interrompida gera outra chave.
+
 ## Agenda
 
 **Evento próprio**:

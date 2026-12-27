@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { conferirCofre } from "../lib/cofre.ts";
 import { resumoDe } from "../lib/contratos.ts";
 import { conferirTokensVisuais } from "../lib/tokens-visuais.ts";
 import { REGRAS, verificarFronteiras } from "../verificar.ts";
@@ -24,6 +25,22 @@ const verificar = (nome: string) => verificarFronteiras(`${exemplos}${nome}`);
 
 /** Cada regra, o arquivo que a viola e o que ele alcança. */
 const CASOS: [regra: string, arquivo: string, alvo: string | null][] = [
+  ["cofre-isolado", "modules/tarefas/dominio.ts", "modules/cofre/dominio.ts"],
+  ["cofre-isolado", "modules/cofre/dominio.ts", "busca"],
+  ["cofre-isolado", "modules/cofre/dominio.ts", "blocos"],
+  ["cofre-isolado", "modules/cofre/dominio.ts", "vinculos"],
+  ["cofre-isolado", "modules/cofre/dominio.ts", "capacidade"],
+  ["cofre-isolado", "modules/cofre/dominio.ts", "modules/conta/dominio.ts"],
+  ["cofre-isolado", "modules/cofre/dominio.ts", "modules/vinculos/dominio.ts"],
+  ["cofre-isolado", "modules/cofre/interface.tsx", "Bloco"],
+  ["cofre-isolado", "modules/cofre/interface.tsx", "acompanhamento"],
+  ["cofre-isolado", "modules/cofre/interface.tsx", "Contador"],
+  ["cofre-isolado", "modules/cofre/servidor.ts", "trabalho"],
+  ["cofre-isolado", "modules/cofre/servidor.ts", "avisos"],
+  ["cofre-isolado", "modules/cofre/servidor.ts", "assistente"],
+  ["cofre-isolado", "modules/tarefas/servidor.ts", "acompanha: cofre"],
+  ["cofre-isolado", "modules/tarefas/servidor.ts", "vaults"],
+  ["cofre-isolado", "modules/tarefas/servidor.ts", "vault_retired_ids"],
   ["lib-privada", "modules/financas/dominio.ts", "modules/tarefas/lib/ordem.ts"],
   ["lib-privada", "apps/web/atalho.ts", "modules/tarefas/lib/ordem.ts"],
   ["camada-invertida", "modules/tarefas/dominio.ts", "apps/web/rota.ts"],
@@ -110,8 +127,172 @@ describe("fronteiras", () => {
     );
   });
 
+  it.each([
+    [
+      "todas as tabelas em lista de esquemas",
+      "infra/banco/migracoes/outro.sql",
+      'GRANT SELECT ON ALL TABLES IN SCHEMA identity, "public" TO app_service',
+      "vaults",
+    ],
+    [
+      "exclusão do esquema público",
+      "infra/banco/migracoes/outro.sql",
+      'DROP SCHEMA IF EXISTS identity, "public" CASCADE',
+      "vaults",
+    ],
+    [
+      "bloco sob demanda",
+      "apps/web/painel.ts",
+      'import { lazy } from "react"; const Bloco = lazy(() => import("@app/cofre/interface")); export const b = { id: "conta", Bloco };',
+      "Bloco",
+    ],
+    [
+      "contador embrulhado",
+      "apps/mac/painel.ts",
+      'import { lazy } from "react"; const Tela = lazy(() => import("@app/cofre/interface")); function Peca() { return Tela; } export const t = { id: "conta", Contador: Peca };',
+      "Contador",
+    ],
+    [
+      "privilégio padrão no esquema público",
+      "infra/banco/migracoes/outro.sql",
+      "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO app_service",
+      "vaults",
+    ],
+    [
+      "aspas com traços antes de SQL",
+      "infra/banco/migracoes/outro.sql",
+      "SELECT '--'; DROP TABLE vaults;",
+      "vaults",
+    ],
+    [
+      "contador sob demanda",
+      "apps/mac/painel.ts",
+      'import { lazy } from "react"; export const t = { id: "conta", Contador: lazy(() => import("@app/cofre/interface")) };',
+      "Contador",
+    ],
+    [
+      "lista de tabelas",
+      "infra/banco/migracoes/outro.sql",
+      "DROP TABLE IF EXISTS tasks, vaults",
+      "vaults",
+    ],
+    [
+      "privilégio no esquema público",
+      "infra/banco/migracoes/outro.sql",
+      "GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_service",
+      "vaults",
+    ],
+    ["cópia de tabela", "infra/banco/migracoes/outro.sql", "COPY vaults TO STDOUT", "vaults"],
+    [
+      "acompanhamento de bloco",
+      "apps/web/painel.ts",
+      'export const b = { id: "conta", acompanhamento: { consulta: "situacaoDoCofre" } };',
+      "acompanhamento",
+    ],
+    [
+      "grant",
+      "infra/banco/migracoes/outro.sql",
+      "GRANT SELECT ON public.vaults TO app_service",
+      "vaults",
+    ],
+    ["política", "infra/banco/migracoes/outro.sql", "DROP POLICY p ON public.vaults", "vaults"],
+    [
+      "gatilho",
+      "infra/banco/migracoes/outro.sql",
+      "CREATE TRIGGER t AFTER INSERT ON public.vaults",
+      "vaults",
+    ],
+    [
+      "alteração",
+      "infra/banco/migracoes/outro.sql",
+      "ALTER TABLE IF EXISTS public.vaults",
+      "vaults",
+    ],
+    [
+      "lista no FROM",
+      "modules/tarefas/servidor.ts",
+      'db.query("SELECT 1 FROM tasks, vaults")',
+      "vaults",
+    ],
+    [
+      "comentário no SQL",
+      "modules/tarefas/servidor.ts",
+      'db.query("SELECT 1 FROM /**/ vaults")',
+      "vaults",
+    ],
+    ["tabela concatenada", "modules/tarefas/servidor.ts", 'db.selectFrom("vau" + "lts")', "vaults"],
+    [
+      "constante",
+      "modules/tarefas/servidor.ts",
+      'const tipos = ["cofre"]; export const m = { acompanha: tipos };',
+      "acompanha: cofre",
+    ],
+    [
+      "atalho",
+      "modules/tarefas/servidor.ts",
+      'const acompanha = ["cofre"]; export const m = { acompanha };',
+      "acompanha: cofre",
+    ],
+    [
+      "bloco na casca",
+      "apps/web/painel.ts",
+      'import { Quadro as Q } from "@app/cofre/interface"; export const b = { id: "conta", Bloco: Q };',
+      "Bloco",
+    ],
+    [
+      "contador na casca",
+      "apps/mac/painel.ts",
+      'export const t = { id: "cofre", Contador: () => 1 };',
+      "Contador",
+    ],
+    [
+      "import concatenado",
+      "modules/tarefas/servidor.ts",
+      'import("../co" + "fre/dominio.ts")',
+      "../cofre/dominio.ts",
+    ],
+    [
+      "createRequire",
+      "modules/tarefas/servidor.ts",
+      'import { createRequire } from "node:module"; const carregar = createRequire(import.meta.url); carregar("../cofre/dominio.ts");',
+      "../cofre/dominio.ts",
+    ],
+    [
+      "operação em pacote",
+      "packages/cliente/dados.ts",
+      'cliente.consultar("situacaoDoCofre")',
+      "situacaoDoCofre",
+    ],
+  ])("isola o Cofre em %s", (_caso, arquivo, fonte, alvo) => {
+    const raiz = mkdtempSync(join(tmpdir(), "cofre-isolado-"));
+    try {
+      const caminho = join(raiz, arquivo);
+      mkdirSync(dirname(caminho), { recursive: true });
+      writeFileSync(caminho, fonte);
+      expect(conferirCofre(raiz, [arquivo])).toContainEqual({
+        regra: "cofre-isolado",
+        arquivo,
+        alvo,
+      });
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+
   it("aceita o uso legítimo", async () => {
     expect(await verificar("limpo")).toEqual([]);
+  });
+
+  it("o comando falha para cada tentativa de integrar o Cofre", () => {
+    const saida = spawnSync(process.execPath, [script, `${exemplos}cofre-isolado`], {
+      encoding: "utf8",
+    });
+    expect(saida.status).toBe(1);
+    for (const alvo of CASOS.filter(([regra]) => regra === "cofre-isolado").map(
+      ([, , alvo]) => alvo,
+    )) {
+      expect(saida.stderr).toMatch(new RegExp(`cofre-isolado: .* → ${alvo}\\n`));
+    }
   });
 
   it("confere os tipos de uma pasta nova sem ninguém precisar listá-la", () => {
