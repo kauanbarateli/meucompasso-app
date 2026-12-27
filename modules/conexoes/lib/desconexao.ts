@@ -145,7 +145,7 @@ export function dadosDasConexoes(
   fontes: FontesDoModulo,
 ): Extract<DadosDaConta, { soNoAplicativo?: never }> {
   return {
-    partes: [conexoesNaCopia],
+    partes: [conexoesNaCopia(fontes.provedores)],
     async exportar(contexto) {
       const { conexoes, permissoes } = await carregarContas(contexto);
       return {

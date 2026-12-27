@@ -18,6 +18,7 @@ import { fontesDaIdentidade } from "./lib/exportacao-identidade.ts";
 import { indiceDaCopia, leituras } from "./lib/exportacao-leitura.ts";
 import { escreverEntrada, FIM_DO_TAR, tamanhoDaEntrada } from "./lib/exportacao-tar.ts";
 import { comPastaDaExportacao } from "./lib/exportacao-temporarios.ts";
+import { abrirVinculosDoPlano } from "./lib/exportacao-vinculos.ts";
 import { finalidadesDosModulos } from "./lib/finalidades-de-arquivo.ts";
 import { LIMITES } from "./lib/limites.ts";
 import type { PosseDoTrabalho } from "./lib/posse.ts";
@@ -351,6 +352,7 @@ export function criarExportacao(
     };
     let contagem: number;
     let arquivos: number;
+    let vinculos: ReturnType<typeof abrirVinculosDoPlano> | undefined;
     try {
       if (pedido.next_source === 0) {
         const entradas = pedido.source_plan.flatMap((chave) => {
@@ -370,18 +372,21 @@ export function criarExportacao(
         fonte,
         ambiente,
         pedido.next_source,
-        async ({ banco }, objeto) => {
-          const { rows } = await sql`
-            SELECT 1 FROM account_export_file_plan
-            WHERE owner_id = ${titular} AND export_id = ${pedido.id}
-              AND metadata->>'current' = 'true' AND metadata->>'id' = ${objeto}
-          `.execute(banco);
-          return rows.length > 0;
+        async ({ banco }, objetos) => {
+          if (!vinculos) {
+            vinculos = abrirVinculosDoPlano(pasta);
+            await vinculos.carregar(banco, titular, pedido.id);
+          }
+          return vinculos.buscar(objetos);
         },
         avisarRotulo(),
       );
     } finally {
-      arquivos = await fragmentos.fechar();
+      try {
+        vinculos?.fechar();
+      } finally {
+        arquivos = await fragmentos.fechar();
+      }
     }
     for (let posicao = 1; posicao <= arquivos; posicao++) {
       await prepararChave(

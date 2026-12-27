@@ -121,11 +121,11 @@ export function fontesDaExportacao(modulos: readonly ModuloNoServidor[]): FonteD
 }
 
 /** Só o chamador publica o arquivo, depois de esta conferência terminar. */
-export async function lerRegistrosDaParte(
+export async function lerPaginasDaParte(
   parte: ParteDosDadosDaConta,
   contexto: Contexto,
   limite: number,
-  escrever: (linha: object) => Promise<void> | void,
+  escrever: (linhas: readonly object[]) => Promise<void> | void,
 ): Promise<number> {
   const esperado = await parte.contar(contexto);
   if (!Number.isSafeInteger(esperado) || esperado < 0) throw new Error("Contagem inválida.");
@@ -138,7 +138,7 @@ export async function lerRegistrosDaParte(
       throw new Error("Contagem divergente na exportação.");
     if (pagina.depois !== null && (pagina.depois === depois || !pagina.linhas.length))
       throw new Error("A leitura da exportação não avançou.");
-    for (const linha of pagina.linhas) await escrever(linha);
+    if (pagina.linhas.length) await escrever(pagina.linhas);
     depois = pagina.depois;
   } while (depois !== null);
   if (contagem !== esperado) throw new Error("Contagem divergente na exportação.");

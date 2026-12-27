@@ -50,10 +50,11 @@ for (const pasta of [estaticos, servidor]) {
   conferir(pasta, "segredo-simulado-", "O provedor simulado entrou na produção");
 }
 
-// O instalador do Mac monta um serviço local, sem publicar o site.
-if (process.env.SERVICO_AUTONOMO !== "1") {
-  const pendencias = pendenciasDePublicacao();
-  if (pendencias.length > 0) {
-    throw new Error(`Publicação bloqueada por pendências nos textos: ${pendencias.join(", ")}.`);
+const pendencias = pendenciasDePublicacao();
+if (pendencias.length > 0) {
+  const campos = pendencias.join(", ");
+  if (process.env.COMPILACAO_DE_PROVA !== "1") {
+    throw new Error(`Publicação bloqueada por pendências nos textos: ${campos}.`);
   }
+  console.warn(`Compilação de prova com pendências de publicação nos textos: ${campos}.`);
 }

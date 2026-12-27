@@ -1,7 +1,8 @@
-import { CANAIS, parteDaContaPorId } from "@app/servidor/modulo";
+import { CANAIS, type ParteDosDadosDaConta, parteDaContaPorId } from "@app/servidor/modulo";
 import { sql } from "kysely";
+import type { Provedor } from "./provedor.ts";
 
-export const conexoesNaCopia = parteDaContaPorId(
+const projecao = parteDaContaPorId(
   "conexoes",
   ({ banco, titular }) =>
     banco
@@ -9,7 +10,6 @@ export const conexoesNaCopia = parteDaContaPorId(
       .select([
         "id",
         "service",
-        "external_id",
         "label",
         "status",
         "reason",
@@ -34,17 +34,17 @@ export const conexoesNaCopia = parteDaContaPorId(
     leitura: {
       titulo: "Contas e conexões",
       arquivo: "conexoes",
+      omitir: ["service", "permissions"],
       campos: {
-        service: { rotulo: "Serviço" },
+        service_name: { rotulo: "Serviço" },
         label: { rotulo: "Conta conectada" },
-        external_id: { rotulo: "Identificador no serviço" },
         status: {
           rotulo: "Situação",
           codigos: ["active", "needs_reconnect", "disconnected"],
           valores: {
             active: "Ativa",
             needs_reconnect: "Precisa reconectar",
-            disconnected: "Desconectada",
+            disconnected: "Desconectando",
           },
         },
         reason: {
@@ -52,12 +52,12 @@ export const conexoesNaCopia = parteDaContaPorId(
           codigos: ["expired", "refused", "revoked"],
           valores: { expired: "Expirada", refused: "Recusada", revoked: "Revogada" },
         },
-        permissions: { rotulo: "Permissões concedidas" },
+        permission_names: { rotulo: "Permissões concedidas" },
         connected_at: { rotulo: "Conectada em", formato: "instante" },
         needs_since: { rotulo: "Precisa reconectar desde", formato: "instante" },
         updated_at: { rotulo: "Atualizada em", formato: "instante" },
         failed_at: { rotulo: "Última falha em", formato: "instante" },
-        disconnected_at: { rotulo: "Desconectada em", formato: "instante" },
+        disconnected_at: { rotulo: "Desconexão pedida em", formato: "instante" },
         content_deleted_at: { rotulo: "Conteúdo apagado em", formato: "instante" },
         changed_at: { rotulo: "Alterada em", formato: "instante" },
         changed_channel: {
@@ -76,3 +76,27 @@ export const conexoesNaCopia = parteDaContaPorId(
     },
   },
 );
+
+export function conexoesNaCopia(provedores: ReadonlyMap<string, Provedor>): ParteDosDadosDaConta {
+  return {
+    ...projecao,
+    async ler(contexto, depois, limite) {
+      const pagina = await projecao.ler(contexto, depois, limite);
+      return {
+        ...pagina,
+        linhas: pagina.linhas.map((linha) => {
+          const provedor = provedores.get(linha.service);
+          return {
+            ...linha,
+            service_name: provedor?.nome ?? "Serviço sem descrição",
+            permission_names: linha.permissions.map(
+              (id) =>
+                provedor?.permissoes.find((permissao) => permissao.id === id)?.nome ??
+                "Permissão sem descrição",
+            ),
+          };
+        }),
+      };
+    },
+  };
+}

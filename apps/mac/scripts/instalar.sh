@@ -284,7 +284,10 @@ mkdir -p "$versoes"
 (umask 077 && : >"$registro")
 
 compilar_servico() {
-  (cd "$raiz/apps/web" && NEXT_TELEMETRY_DISABLED=1 SERVICO_AUTONOMO=1 pnpm -s build)
+  (
+    cd "$raiz/apps/web" &&
+      NEXT_TELEMETRY_DISABLED=1 SERVICO_AUTONOMO=1 COMPILACAO_DE_PROVA=1 pnpm -s build
+  )
 }
 
 # A saída independente do Next, com os arquivos estáticos, em uma pasta que se basta.

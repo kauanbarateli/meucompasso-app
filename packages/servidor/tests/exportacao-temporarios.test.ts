@@ -21,6 +21,22 @@ it("limpa a pasta antiga mesmo se o processo novo tiver o mesmo PID", async () =
   }
 });
 
+it("remove a sobra antiga de outro PID vivo e preserva a pasta recente", async () => {
+  const raiz = await mkdtemp(join(tmpdir(), "prova-exportacao-"));
+  try {
+    const antiga = `exportacao-lg01-${process.ppid}-ABC123`;
+    const recente = `exportacao-lg01-${process.ppid}-DEF456`;
+    await mkdir(join(raiz, antiga));
+    await mkdir(join(raiz, recente));
+    const anteontem = new Date(Date.now() - 2 * 86_400_000);
+    await utimes(join(raiz, antiga), anteontem, anteontem);
+    const nova = await abrirPastaDaExportacao(raiz);
+    expect((await readdir(raiz)).sort()).toEqual([recente, basename(nova)].sort());
+  } finally {
+    await rm(raiz, { recursive: true, force: true });
+  }
+});
+
 it("volta a varrer sobras que envelheceram entre duas montagens do mesmo processo", async () => {
   const raiz = await mkdtemp(join(tmpdir(), "prova-exportacao-"));
   try {

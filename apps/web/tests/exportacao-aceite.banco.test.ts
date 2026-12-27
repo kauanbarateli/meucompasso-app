@@ -1,9 +1,12 @@
 import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
+import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
+import { moduloDeConexoes } from "@app/conexoes/servidor";
 import { aceitar } from "@app/conta/servidor";
 import { criarApi } from "@app/servidor/api";
 import { criarApiDeExportacao, criarExportacao } from "@app/servidor/exportacao";
 import { inventarioDoServico } from "@app/servidor/inventario";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
+import { criarSegredos } from "@app/servidor/segredos";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -12,7 +15,7 @@ import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { textosAtuais } from "../legal/textos.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
 import { INVENTARIO } from "../servidor/inventario.ts";
-import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { CONTA, comConfigurados, MODULOS } from "../servidor/montagem.ts";
 
 const ROTA = "/api/v1/exportacao";
 
@@ -59,11 +62,12 @@ const PROJECOES = [
     omitidas: {
       owner_id: VINCULO_INTERNO,
       version: VERSAO_INTERNA,
+      external_id: "Identificador interno que vincula a conta ao serviço conectado.",
       generation: "Descarta resultados de uma conexão que já perdeu a autorização.",
       retry_count: "Controla as tentativas de encerrar o acesso.",
       deletion_started_at: "Relógio interno da revogação durante a exclusão da conta.",
     },
-    complementares: ["permissions"],
+    complementares: ["permissions", "service_name", "permission_names"],
   },
   {
     modulo: "tarefas",
@@ -247,9 +251,12 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   const conexaoB = ambiente.novoId();
   await ambiente.comoAdmin(
     `
-    INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
-    VALUES ($1,$3,'servico-sintetico','externa-a','Conexão sintética de A',$5,$5,'web'),
-           ($2,$4,'servico-sintetico','externa-b','Conexão sintética de B',$5,$5,'mac');
+    INSERT INTO connections (
+      owner_id, id, service, external_id, label, status, disconnected_at, connected_at,
+      changed_at, changed_channel
+    )
+    VALUES ($1,$3,'servico-sintetico','externa-a','Conexão sintética de A','disconnected',$5,$5,$5,'web'),
+           ($2,$4,'servico-sintetico','externa-b','Conexão sintética de B','active',NULL,$5,$5,'mac');
   `,
     [pessoa.titular, outra.titular, conexaoA, conexaoB, instanteDaConclusao],
   );
@@ -320,11 +327,27 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     rotulosDeCapacidade: { "agenda.ler": "Ler a agenda" },
     dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
   };
+  const moduloDasConexoes = moduloDeConexoes({
+    provedores: [
+      {
+        servico: "servico-sintetico",
+        nome: "Agenda de teste",
+        descricao: "Agenda sintética",
+        permissoes: [
+          { id: "ver-a", nome: "Ver compromissos", escopos: ["agenda.ler"], acesso: "consultar" },
+        ],
+        autorizador: criarProvedorSimulado({ endereco: `${ORIGEM}/simulacao-conexoes` }),
+      },
+    ],
+    segredos: criarSegredos(null),
+    ids: ambiente.fontes.ids,
+    registrar: () => {},
+  });
   const registrar = vi.fn();
   const fontes = {
     ...ambiente.fontes,
     registrar,
-    modulos: [...ambiente.fontes.modulos, agendaSintetica],
+    modulos: [...comConfigurados(ambiente.fontes.modulos, [moduloDasConexoes]), agendaSintetica],
     aceitesExigidos: { ...textosAtuais(), privacidade: (textosAtuais().privacidade ?? 0) + 1 },
   };
   const consultaComum = await criarApi(fontes).tratar(
@@ -403,9 +426,17 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   const textoDaCopia = leitura.join("");
   expect(textoDaCopia).toContain("Mac sintético de A");
   expect(textoDaCopia).toContain("Conexão sintética de A");
+  expect(textoDaCopia).toContain("<dd>Desconectando</dd>");
+  expect(textoDaCopia).toContain("<dd>Agenda de teste</dd>");
+  expect(textoDaCopia).toContain("<dd>Ver compromissos</dd>");
+  expect(textoDaCopia).not.toContain("<dd>servico-sintetico</dd>");
+  expect(textoDaCopia).not.toContain("<dd>ver-a</dd>");
+  expect(textoDaCopia).toContain("O identificador interno da conta no serviço conectado.");
   for (const ausente of [
     "Mac sintético de B",
     "Conexão sintética de B",
+    "externa-a",
+    "externa-b",
     "ver-b",
     conexaoB,
     segredoDeTeste,

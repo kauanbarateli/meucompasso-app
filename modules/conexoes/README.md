@@ -11,7 +11,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 
 - A autorização usa PKCE e um pedido de dez minutos vinculado ao titular, serviço e sessão. Cada pedido vale para um retorno. A mesma identidade tem uma conexão por titular e serviço.
 - A credencial cifrada só passa pela porta de segredos. Troca e renovação usam o mesmo destino: a conexão em uso ou o cofre até revogar. A consulta, o recibo e a exportação carregam os dados que a pessoa pode ver.
-- A cópia dos dados pagina as conexões do titular com status e datas. As permissões concedidas saem no mesmo registro e retrato da conexão. Pedidos em curso, fila de revogação e credenciais permanecem no serviço.
+- A cópia dos dados pagina as conexões do titular com situação e datas. As permissões concedidas saem no mesmo retrato da conexão. A página usa o nome do serviço e de cada permissão fornecido pelo provedor cadastrado. Pedidos em curso, fila de revogação e credenciais permanecem no serviço. O identificador externo é usado para vincular a conta ao serviço e fica fora do pacote para evitar correlacionar contas pelo identificador.
 - A renovação corre na fila, com um trabalho vivo por conexão e tipo, garantido pelo banco. Falha temporária guarda a última atualização. Autorização perdida esconde a cópia e agenda seu apagamento em 30 dias.
 - Desconectar cancela pedidos e trabalhos e impede novas gravações da origem. Até o serviço confirmar a revogação, a conexão aparece como Desconectando. Sem confirmação, a fila agenda nova tentativa com espera de até seis horas.
 - Ao consultar a cópia, `geracaoDoConteudo` confere a permissão na transação da leitura. `publicarConteudo` exige a geração e a permissão da leitura que iniciou a chamada, na transação da gravação.

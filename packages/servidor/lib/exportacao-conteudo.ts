@@ -3,11 +3,7 @@ import type { Id } from "@app/base/identificadores";
 import type { Fuso, Instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import type { Banco } from "../banco.ts";
-import {
-  type FonteDaExportacao,
-  lerRegistrosDaParte,
-  nomeDeRegistro,
-} from "../exportacao-dados.ts";
+import { type FonteDaExportacao, lerPaginasDaParte, nomeDeRegistro } from "../exportacao-dados.ts";
 import type { Contexto, LeitorDeConta, LeituraDaCopia } from "../modulo.ts";
 import type { FragmentosDeTar } from "./exportacao-fragmentos.ts";
 import { leituras, paginaDeArquivo, paginaDeLeitura } from "./exportacao-leitura.ts";
@@ -31,12 +27,14 @@ export function noRetrato<T>(ambiente: AmbienteDoRetrato, ler: (contexto: Contex
   );
 }
 
+const REGISTROS_POR_PAGINA = 100;
+
 export async function montarRegistros(
   escrita: FragmentosDeTar,
   fonte: FonteDaExportacao,
   ambiente: AmbienteDoRetrato,
   etapa: number,
-  vinculado: (contexto: Contexto, objeto: string) => Promise<boolean>,
+  vincular: (contexto: Contexto, objetos: readonly string[]) => Promise<ReadonlySet<string>>,
   avisar: (campo: string) => void,
 ) {
   return noRetrato(ambiente, async (contexto) => {
@@ -57,28 +55,43 @@ export async function montarRegistros(
           ] as const,
       ),
     );
-    const registrar = async (tipo: string, linha: object) => {
-      const nome = `${etapa + 1}-${++ordem}`;
-      await escrita.texto(`dados/${nome}.json`, JSON.stringify({ modulo, tipo, registro: linha }));
+    const registrarPagina = async (tipo: string, linhas: readonly object[]) => {
       const leitura = paginas.get(tipo);
-      if (!leitura) {
-        if (paginas.size) throw new Error(`Tipo da cópia sem rótulos: ${modulo}.${tipo}`);
-        return;
+      if (!leitura && paginas.size) throw new Error(`Tipo da cópia sem rótulos: ${modulo}.${tipo}`);
+
+      const objetos = new Set<string>();
+      if (leitura?.vinculos.length) {
+        for (const linha of linhas) {
+          const campos = linha as Record<string, unknown>;
+          for (const campo of leitura.vinculos) {
+            const objeto = campos[campo];
+            if (typeof objeto === "string") objetos.add(objeto);
+          }
+        }
       }
-      const exibido: Record<string, unknown> = { ...linha };
-      for (const campo of leitura.vinculos) {
-        const objeto = exibido[campo];
-        exibido[campo] =
-          typeof objeto === "string" && (await vinculado(contexto, objeto)) ? objeto : null;
+      const vinculados = objetos.size ? await vincular(contexto, [...objetos]) : new Set<string>();
+
+      for (const linha of linhas) {
+        const nome = `${etapa + 1}-${++ordem}`;
+        await escrita.texto(
+          `dados/${nome}.json`,
+          JSON.stringify({ modulo, tipo, registro: linha }),
+        );
+        if (!leitura) continue;
+        const exibido: Record<string, unknown> = { ...linha };
+        for (const campo of leitura.vinculos) {
+          const objeto = exibido[campo];
+          exibido[campo] = typeof objeto === "string" && vinculados.has(objeto) ? objeto : null;
+        }
+        await leitura.pagina.adicionar(exibido);
       }
-      await leitura.pagina.adicionar(exibido);
     };
 
     const retratos: { tipo: string; contagem: number }[] = [];
     if (fonte.modo === "paginado") {
       const parte = fonte.parte;
-      const contagem = await lerRegistrosDaParte(parte, contexto, 100, (linha) =>
-        registrar(parte.tipo, linha),
+      const contagem = await lerPaginasDaParte(parte, contexto, REGISTROS_POR_PAGINA, (linhas) =>
+        registrarPagina(parte.tipo, linhas),
       );
       retratos.push({ tipo: parte.tipo, contagem });
     } else {
@@ -88,10 +101,11 @@ export async function montarRegistros(
       for (const [tipo, valor] of Object.entries(dados)) {
         if (!nomeDeRegistro(tipo)) throw new Error("Tipo de exportação inválido.");
         const linhas = valor == null ? [] : Array.isArray(valor) ? valor : [valor];
-        for (const linha of linhas) {
-          if (!linha || typeof linha !== "object")
+        for (let inicio = 0; inicio < linhas.length; inicio += REGISTROS_POR_PAGINA) {
+          const pagina = linhas.slice(inicio, inicio + REGISTROS_POR_PAGINA);
+          if (pagina.some((linha) => !linha || typeof linha !== "object"))
             throw new Error("Registro de exportação inválido.");
-          await registrar(tipo, linha);
+          await registrarPagina(tipo, pagina);
         }
         retratos.push({ tipo, contagem: linhas.length });
       }

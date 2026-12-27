@@ -6,7 +6,7 @@ import { join } from "node:path";
 const PREFIXO = "exportacao-lg01-";
 const ativas = new Set<string>();
 
-// Pastas de versões anteriores não identificam o processo que as criou.
+// O número de um processo que caiu pode ser reutilizado por outro programa.
 const IDADE_MINIMA_MS = 24 * 60 * 60 * 1000;
 
 function processoExiste(pid: number) {
@@ -29,9 +29,8 @@ async function limparPastasAntigas(raiz: string) {
     const atributos = await lstat(pasta).catch(() => null);
     if (!atributos?.isDirectory() || atributos.uid !== process.getuid?.()) continue;
     const pid = nome[1] ? Number(nome[1]) : null;
-    if (pid === null || pid === process.pid) {
-      if (atributos.mtimeMs > corte) continue;
-    } else if (processoExiste(pid)) continue;
+    if (atributos.mtimeMs > corte && (pid === null || pid === process.pid || processoExiste(pid)))
+      continue;
     await rm(pasta, { recursive: true, force: true });
   }
 }

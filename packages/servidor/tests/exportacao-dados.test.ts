@@ -3,7 +3,7 @@ import {
   conferirRotulos,
   conferirRotulosDeCapacidade,
   fontesDaExportacao,
-  lerRegistrosDaParte,
+  lerPaginasDaParte,
 } from "../exportacao-dados.ts";
 import {
   type Contexto,
@@ -86,7 +86,7 @@ it("recusa o tipo de registro quando a contagem independente excede o que veio",
     ler: async () => ({ linhas: [{ id: "primeira" }], depois: null }),
   };
   const escrever = vi.fn();
-  await expect(lerRegistrosDaParte(parte, {} as Contexto, 5, escrever)).rejects.toThrow(
+  await expect(lerPaginasDaParte(parte, {} as Contexto, 5, escrever)).rejects.toThrow(
     "Contagem divergente",
   );
 });
