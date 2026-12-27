@@ -1,0 +1,5 @@
+provas/foco-recebimento (93fa9decc520f9d505a4c2dc9b6d332cfcd23195): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 56 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: confira o pedido em foco.json)
