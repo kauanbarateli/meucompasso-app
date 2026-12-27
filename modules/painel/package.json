@@ -1,0 +1,20 @@
+{
+  "name": "@app/painel",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dominio": "./dominio.ts",
+    "./interface": "./interface.tsx"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  }
+}
