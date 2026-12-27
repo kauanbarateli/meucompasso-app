@@ -1,6 +1,7 @@
-import { confirmarEmail } from "@app/conta/contrato";
+import { confirmarEmail, trocarEmail } from "@app/conta/contrato";
 import { solicitarConfirmacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
+import { after } from "next/server.js";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -54,7 +55,7 @@ export async function enviarConfirmacao(
   );
 }
 
-async function tratar(pedido: Request, tipo: "confirmar" | "reenviar") {
+async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar") {
   const antiga = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antiga) return antiga;
   try {
@@ -63,6 +64,27 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar") {
     const conta = await titular(pedido, servico);
     if (!conta) return recusa();
     const corpo = await lerCorpo(pedido);
+    if (tipo === "trocar") {
+      const dados = trocarEmail.safeParse(corpo);
+      if (!dados.success) return recusa();
+      const aceita = await servico.identidade.trocarEmail(
+        conta,
+        dados.data.email,
+        dados.data.senhaAtual,
+        servico.relogio.agora(),
+      );
+      if (!aceita)
+        return responder(403, {
+          error: { code: "senha_atual_incorreta", message: "A senha atual está incorreta." },
+        });
+      const entregar = () => enviarConfirmacao(servico, conta).catch(() => false);
+      if (process.env.NODE_ENV === "test") setImmediate(() => void entregar());
+      else
+        after(async () => {
+          await entregar();
+        });
+      return responder(200, { data: { ok: true } });
+    }
     if (tipo === "reenviar") {
       const enviado = await enviarConfirmacao(servico, conta);
       return enviado
@@ -77,6 +99,14 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar") {
       conta,
       prova.data,
       servico.relogio.agora(),
+      (para) =>
+        servico.enviarEmail?.({
+          tipo: "email_trocado",
+          para,
+          assunto: "O e-mail da sua conta mudou",
+          texto:
+            "O endereço da sua conta foi alterado. Se não reconhece esta alteração, procure atendimento.",
+        }),
     );
     return confirmado ? responder(200, { data: { ok: true } }) : recusa();
   } catch (erro) {
@@ -88,3 +118,5 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar") {
 }
 export const confirmar = (pedido: Request) => tratar(pedido, "confirmar");
 export const reenviar = (pedido: Request) => tratar(pedido, "reenviar");
+
+export const trocar = (pedido: Request) => tratar(pedido, "trocar");

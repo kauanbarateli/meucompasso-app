@@ -56,7 +56,7 @@ const TelaPainel = () => {
       agora: relogio.agora(),
       erro: Boolean(erro || (dados && !dados.fuso)),
     }),
-    createElement(AvisoDeEmailPendente),
+    createElement(AvisoDeEmailPendente, { somenteNavegador: true }),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
@@ -81,7 +81,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/perfil",
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
-    Secao: MeuPerfil,
+    Secao: () => createElement(MeuPerfil, { somenteNavegador: true }),
   },
   {
     id: "conexoes",

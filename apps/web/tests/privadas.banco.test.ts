@@ -29,6 +29,7 @@ const PUBLICAS: Record<string, string> = {
   "/confirmar-email": "mostra a orientação do link sem dados de conta",
   "/api/confirmar-email": "retorna a mesma recusa para link inválido ou sem sessão",
   "/api/reenviar-confirmacao": "não envia nem expõe dados sem sessão",
+  "/api/trocar-email": "não altera endereço sem sessão e senha",
   "/api/recuperar-senha": "solicita o link com resposta igual para qualquer endereço",
   "/api/conferir-recuperacao": "confere só a validade do link que a pessoa já recebeu",
   "/api/nova-senha": "o link de uso único autoriza definir a senha sem sessão",

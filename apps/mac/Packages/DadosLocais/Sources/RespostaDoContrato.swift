@@ -250,7 +250,7 @@ enum RespostaDoContrato {
         ]),
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
-        "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "fuso": fuso])),
+        "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "trocaEmailPendente": .logico, "fuso": fuso])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([
