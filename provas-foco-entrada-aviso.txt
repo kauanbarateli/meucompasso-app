@@ -1,0 +1,6 @@
+provas/foco-entrada-aviso (3d408d3b9be80d9687c8465c37b957ee4fe8a76d): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 119 s, 12 passaram, 4 falharam, 0 pulados
+  2x [next] senha.spec.ts › avisa quando a resposta da troca de senha se perde ⇒ Error: expect(locator).toHaveText(expected) failed Locator: getByRole('main').getByRole('alert') Expected: "A senha pode já ter sido trocada. Se precisar entrar, use a nova." Error: strict mode violation: getByRole('main').getByRole('alert') resolved to 2 elements: 1) <span role="alert" class="erro"
+  2x [next-safari] senha.spec.ts › avisa quando a resposta da troca de senha se perde ⇒ Error: expect(locator).toHaveText(expected) failed Locator: getByRole('main').getByRole('alert') Expected: "A senha pode já ter sido trocada. Se precisar entrar, use a nova." Error: strict mode violation: getByRole('main').getByRole('alert') resolved to 2 elements: 1) <span role="alert" class="erro"
