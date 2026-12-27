@@ -8,6 +8,12 @@ Reúne registros pessoais em um painel e oferece formas diferentes de consultar 
 A identidade da pessoa no produto, responsável por suas preferências e vínculos.
 _Evitar_: usuário, perfil
 
+**Sessão**:
+O acesso aberto depois da entrada. No navegador, vence após 30 dias sem uso. Sair encerra a sessão do navegador. Trocar a senha encerra as outras sessões e os aparelhos.
+
+**Link de recuperação**:
+O endereço que chega ao e-mail confirmado para definir nova senha da conta. Vale uma hora e pode ser usado uma vez.
+
 **Conta conectada**:
 Uma identidade externa que a pessoa autorizou para fins determinados. Uma pessoa pode conectar várias contas Google sem criar outra **Conta do Meu Compasso**.
 
@@ -82,6 +88,9 @@ O aplicativo que transcreve reuniões e o personagem que o representa nas telas.
 
 **Assistente**:
 Quem conversa e propõe ações dentro do produto, independentemente do aplicativo de transcrição. Nas telas, chama-se **Timbro**.
+
+**Fonte da inteligência artificial**:
+Um módulo ou uma conta conectada que pode ter autorização própria para fornecer dados ao **Assistente**. A autorização começa desligada e pode ser retirada em Ajustes.
 
 **Transcrição autorizada**:
 O texto de uma reunião que a pessoa escolheu disponibilizar no Drive do produto. Não contém áudio.

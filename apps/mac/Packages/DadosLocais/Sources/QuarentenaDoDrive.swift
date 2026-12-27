@@ -70,6 +70,18 @@ enum QuarentenaDoDrive {
         return DestinoEscolhido(url: url, original: original)
     }
 
+    static func salvarForaDaLinhaPrincipal(_ gravar: @escaping @Sendable () throws -> Void) async throws {
+        let tarefa = Task.detached(priority: .utility) {
+            try Task.checkCancellation()
+            try gravar()
+        }
+        try await withTaskCancellationHandler {
+            try await tarefa.value
+        } onCancel: {
+            tarefa.cancel()
+        }
+    }
+
     static func salvar(
         _ conferido: URL, em destino: URL, substituir: Bool, escolha: DestinoEscolhido? = nil
     ) throws {

@@ -229,14 +229,8 @@ package final class DriveNoMac {
         try await transporte.baixar(fresco, para: reserva.arquivo)
         try Task.checkCancellation()
         guard geracao == atual else { throw FalhaDoDrive.invalido }
-        let salvamento = Task.detached(priority: .utility) {
-            try Task.checkCancellation()
+        try await QuarentenaDoDrive.salvarForaDaLinhaPrincipal {
             try QuarentenaDoDrive.salvar(reserva.arquivo, em: destino, substituir: escolha.existe, escolha: escolha)
-        }
-        try await withTaskCancellationHandler {
-            try await salvamento.value
-        } onCancel: {
-            salvamento.cancel()
         }
     }
 

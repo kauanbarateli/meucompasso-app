@@ -3,6 +3,7 @@
  * navegador e encerramento (ADR 0029).
  */
 import { createHash } from "node:crypto";
+import { instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
@@ -295,42 +296,96 @@ it("o último uso é gravado no máximo de hora em hora", async () => {
   expect(await contato()).toBe(ambiente.relogio.agora());
 });
 
-it("trocar a senha encerra todos os aparelhos, e o código ainda não trocado", async () => {
-  const email = "troca-de-senha@exemplo.invalid";
-  const senha = "uma frase longa e inventada";
-  await ambiente.identidade.criarAcesso({ nome: "Pessoa Sintética", email, senha });
-  const cookie = await ambiente.identidade.entrar({ email, senha });
-  const sessao = await ambiente.identidade.sessaoDe(
-    new Request(ORIGEM, { headers: { cookie } }),
-    ambiente.relogio.agora(),
-  );
-  const pessoa = { titular: sessao?.titular, cookie } as Pessoa;
-  await ambiente.banco.comoPessoa(pessoa.titular, (transacao) =>
-    sql`INSERT INTO accounts (owner_id, timezone, created_at)
+it.each(["troca", "recuperacao", "oauth"])(
+  "%s encerra todos os aparelhos, e o código ainda não trocado",
+  async (via) => {
+    const email = `senha-${via}@exemplo.invalid`;
+    const senha = "uma frase longa e inventada";
+    await ambiente.identidade.criarAcesso({ nome: "Pessoa Sintética", email, senha });
+    const cookie = await ambiente.identidade.entrar({ email, senha });
+    const sessao = await ambiente.identidade.sessaoDe(
+      new Request(ORIGEM, { headers: { cookie } }),
+      ambiente.relogio.agora(),
+    );
+    const pessoa = { titular: sessao?.titular, cookie } as Pessoa;
+    await ambiente.banco.comoPessoa(pessoa.titular, (transacao) =>
+      sql`INSERT INTO accounts (owner_id, timezone, created_at)
         VALUES (${pessoa.titular}, 'America/Sao_Paulo', now())`.execute(transacao),
-  );
-  const mesa = await app.entrar(pessoa);
-  const mochila = await app.entrar(pessoa);
-  const instalacao = instalacaoNova();
-  const codigoGuardado = await app.codigoDe(pessoa);
+    );
+    const instalacaoDaMesa = instalacaoNova();
+    const mesa = await app.entrar(pessoa, instalacaoDaMesa);
+    const mochila = await app.entrar(pessoa);
+    const instalacao = instalacaoNova();
+    const codigoGuardado = await app.codigoDe(pessoa);
+    const pessoaB = await ambiente.pessoa();
+    const outroMac = await app.entrar(pessoaB);
+    const agente = `agente-no-encerramento-${via}`;
+    await ambiente.banco.conexoes.query(
+      `INSERT INTO identity."oauthClient" ("clientId", "redirectUris")
+        VALUES ($1, '["https://agente.exemplo.invalid/retorno"]'::jsonb)`,
+      [agente],
+    );
+    await ambiente.banco.conexoes.query(
+      `INSERT INTO identity.authorized_client (owner_id, client_id, channel)
+        VALUES ($1, $3, 'agente'), ($2, $3, 'agente')`,
+      [pessoa.titular, pessoaB.titular, agente],
+    );
 
-  const troca = await ambiente.identidade.tratarAutorizacao(
-    new Request(`${ORIGEM}/oauth/change-password`, {
-      method: "POST",
-      headers: { cookie, origin: ORIGEM, "content-type": "application/json" },
-      body: JSON.stringify({ currentPassword: senha, newPassword: "outra frase longa" }),
-    }),
-    ambiente.relogio.agora(),
-  );
-  expect(troca.status).toBe(200);
+    const agora = instante(new Date().toISOString());
+    if (via === "troca") {
+      const troca = await ambiente.identidade.senhas.trocarSenha(
+        new Request(ORIGEM, { headers: { cookie, "x-app-account": pessoa.titular } }),
+        { senhaAtual: senha, senha: "outra frase longa", agora },
+        () => null,
+      );
+      expect(troca.situacao).toBe("trocada");
+    } else if (via === "recuperacao") {
+      await ambiente.comoAdmin('UPDATE identity."user" SET "emailVerified" = true WHERE id = $1', [
+        pessoa.titular,
+      ]);
+      const token = await ambiente.identidade.senhas.emitirRecuperacao(email, agora, 3600);
+      if (!token) throw new Error("Link ausente na recuperação sintética.");
+      const troca = await ambiente.identidade.senhas.redefinirSenha(
+        { token, senha: "outra frase longa", agora },
+        () => null,
+      );
+      expect(troca.situacao).toBe("trocada");
+    } else {
+      const troca = await ambiente.identidade.tratarAutorizacao(
+        new Request(`${ORIGEM}/oauth/change-password`, {
+          method: "POST",
+          headers: { cookie, origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({ currentPassword: senha, newPassword: "outra frase longa" }),
+        }),
+        ambiente.relogio.agora(),
+      );
+      expect(troca.status).toBe(200);
+    }
 
-  for (const aparelho of [mesa, mochila]) {
-    expect(await app.consultar(aparelho.acesso)).toBe(401);
-    expect((await app.renovar(aparelho.renovacao)).status).toBe(400);
-  }
-  expect((await app.trocar(codigoGuardado, app.dados(instalacao))).status).toBe(400);
-  expect(await aparelhos(pessoa.titular)).toHaveLength(2);
-});
+    for (const aparelho of [mesa, mochila]) {
+      expect(await app.consultar(aparelho.acesso)).toBe(401);
+      expect((await app.renovar(aparelho.renovacao)).status).toBe(400);
+    }
+    expect((await app.trocar(codigoGuardado, app.dados(instalacao))).status).toBe(400);
+    expect(await aparelhos(pessoa.titular)).toHaveLength(2);
+    expect(await app.consultar(outroMac.acesso)).toBe(200);
+    if (via === "oauth") return;
+    const concessoes = await ambiente.comoAdmin<{ encerrada: boolean }>(
+      "SELECT revoked_at IS NOT NULL AS encerrada FROM identity.authorized_client WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(concessoes.map(({ encerrada }) => encerrada)).toEqual([true, true]);
+    const [deB] = await ambiente.comoAdmin<{ encerrada: boolean }>(
+      "SELECT revoked_at IS NOT NULL AS encerrada FROM identity.authorized_client WHERE owner_id = $1 AND client_id = $2",
+      [pessoaB.titular, agente],
+    );
+    expect(deB?.encerrada).toBe(false);
+    const cookieNovo = await ambiente.identidade.entrar({ email, senha: "outra frase longa" });
+    const nova = await app.entrar({ ...pessoa, cookie: cookieNovo }, instalacaoDaMesa);
+    expect(await app.consultar(nova.acesso)).toBe(200);
+    expect(await app.consultar(mesa.acesso)).toBe(401);
+  },
+);
 
 it("a operação encerra todos os aparelhos de uma conta, e só dela", async () => {
   const [ana, beto] = [await ambiente.pessoa(), await ambiente.pessoa()];

@@ -93,6 +93,8 @@ const CASOS: [regra: string, arquivo: string, alvo: string | null][] = [
   ["camada-invertida", "packages/base/script.ts", "infra/banco/migrar.ts"],
   ["import-nao-resolvido", "modules/tarefas/dominio.ts", "./lib/nao-existe.ts"],
   ["tokens-visuais", "apps/web/tela.tsx", "style.color"],
+  ["porta-unica-da-ia", "apps/web/fora.ts", "packages/conectores/ia.ts"],
+  ["porta-unica-da-ia", "apps/web/fora.ts", "packages/conectores/ia-adaptador.ts"],
 ];
 
 describe("fronteiras", () => {

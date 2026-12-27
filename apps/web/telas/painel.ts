@@ -1,9 +1,10 @@
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
 import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
-import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import { useMinhaConta } from "@app/conta/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
@@ -21,6 +22,7 @@ import { createElement } from "react";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
+import { MeuPerfilWeb } from "./perfil-web.tsx";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
@@ -53,7 +55,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/perfil",
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
-    Secao: MeuPerfil,
+    Secao: MeuPerfilWeb,
   },
   {
     id: "conexoes",
@@ -65,7 +67,18 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     precisaDeInternet: true,
     Secao: ConexoesWeb,
   },
+  {
+    id: "inteligencia-artificial",
+    modulo: "assistente",
+    titulo: "Inteligência artificial",
+    icone: "permissao",
+    endereco: "/ajustes/inteligencia-artificial",
+    lugar: { coluna: "larga", ordem: 6 },
+    precisaDeInternet: true,
+    Secao: AjustesDeIa,
+  },
 ];
+
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: ENDERECOS.painel, icone: "painel", Tela: TelaPainel },
   {

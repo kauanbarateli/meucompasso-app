@@ -18,8 +18,9 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
   if (pagina.situacao === "sem_sessao") redirect("/entrar");
   if (pagina.situacao === "aceite_pendente") redirect("/aceite");
   if (pagina.situacao === "indisponivel") return <PainelIndisponivel />;
+  const numero = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <PaginaComConta>
+    <PaginaComConta numero={numero}>
       <PainelWeb
         conta={pagina.conta}
         agora={pagina.agora}

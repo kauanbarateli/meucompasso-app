@@ -71,7 +71,10 @@ function Compromisso({
   mover: Abrir["mover"];
   anunciar: (texto: string) => void;
 }) {
-  const [movimento, setMovimento] = useState<PosicaoNaSemana | null>(null);
+  const [movimento, setMovimento] = useState<{
+    posicao: PosicaoNaSemana;
+    ocorrencia: HorarioDaSemana;
+  } | null>(null);
   const horario = faixaEscrita(ocorrencia, fuso);
   const categoria = categoriaDoHorario(ocorrencia);
   const simultaneo = (estilo?.faixas ?? 1) > 1;
@@ -85,11 +88,11 @@ function Compromisso({
     if (tecla === " " && !evento.repeat) {
       evento.preventDefault();
       if (movimento) {
-        mover(ocorrencia, movimento, evento.currentTarget);
+        mover(movimento.ocorrencia, movimento.posicao, evento.currentTarget);
         setMovimento(null);
         anunciar("");
       } else {
-        setMovimento({ dia, minuto: minutoDaParede(local) });
+        setMovimento({ ocorrencia, posicao: { dia, minuto: minutoDaParede(local) } });
         anunciar(
           `${ocorrencia.title} selecionado. Use as setas para mover, Espaço para confirmar ou Escape para devolver.`,
         );
@@ -107,10 +110,10 @@ function Compromisso({
       const deslocamento = tecla === "ArrowLeft" ? -1 : tecla === "ArrowRight" ? 1 : 0;
       const passo = diaInteiro ? 0 : tecla === "ArrowUp" ? -15 : tecla === "ArrowDown" ? 15 : 0;
       const destino = {
-        dia: somarDias(movimento.dia, deslocamento),
-        minuto: Math.min(fimDoDia - 1, Math.max(0, movimento.minuto + passo)),
+        dia: somarDias(movimento.posicao.dia, deslocamento),
+        minuto: Math.min(fimDoDia - 1, Math.max(0, movimento.posicao.minuto + passo)),
       };
-      setMovimento(destino);
+      setMovimento({ ...movimento, posicao: destino });
       anunciar(
         `${diaPorExtenso(destino.dia)}${diaInteiro ? "" : `, ${escreverHora(destino.minuto)}`}`,
       );

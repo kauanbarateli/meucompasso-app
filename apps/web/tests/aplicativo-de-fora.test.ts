@@ -16,12 +16,22 @@ const nomes = (reservada: boolean) =>
     .map(([nome]) => nome)
     .sort();
 
-it("é só do aplicativo mexer em serviço conectado e apagar arquivo de vez", () => {
-  expect(nomes(true)).toEqual(["contasConectadas", "desconectarServico", "esvaziarLixeiraDoDrive"]);
+it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira e a organização do quadro", () => {
+  expect(nomes(true)).toEqual([
+    "ajustesDeIa",
+    "alterarFonteDaIa",
+    "autorizarFonteDaIa",
+    "contasConectadas",
+    "desconectarServico",
+    "esvaziarLixeiraDoDrive",
+    "moverTarefa",
+  ]);
 });
 
 it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
   expect(CAPACIDADES_DOS_APLICATIVOS.map((capacidade) => capacidade.nome)).toEqual([
+    "assistente.ler",
+    "assistente.escrever",
     "conta.ler",
     "tarefas.ler",
     "tarefas.escrever",
