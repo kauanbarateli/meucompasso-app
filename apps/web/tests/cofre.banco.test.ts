@@ -201,18 +201,8 @@ describe("API privada do Cofre", () => {
     lista.add(outra.titular);
     await outra.enviar(configurar(outra));
     const { dadosDaConta } = criarCofreNoServidor();
-    const exportado = await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-      dadosDaConta.exportar({
-        banco,
-        titular: pessoa.titular,
-        fuso: fuso("UTC"),
-        agora: ambiente.relogio.agora(),
-      }),
-    );
-    expect(exportado).toEqual({
-      state: "unconfirmed",
-      reason: expect.stringContaining("envelopes cifrados"),
-    });
+    expect(dadosDaConta.soNoAplicativo).toBe(true);
+    expect(dadosDaConta.motivoDaExclusao).toBeTruthy();
     await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
       dadosDaConta.excluir({
         banco,

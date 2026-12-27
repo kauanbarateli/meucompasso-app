@@ -241,8 +241,8 @@ enum RespostaDoContrato {
         "drive": .objeto([
             "items": .lista(.objeto([
                 "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
-                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload"])),
-                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png"])),
+                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload", "timbro"])),
+                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png", "application/json"])),
                 "status": .um(["ready", "pending"]), "modified_at": instante,
                 "trash_id": .nulavel(identificador), "deleted_at": .nulavel(instante), "expires_at": .nulavel(instante),
             ])),
