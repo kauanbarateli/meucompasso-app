@@ -1,0 +1,133 @@
+/**
+ * O que ainda funciona para quem tem um texto novo a aceitar: ver o que falta, aceitar e sair.
+ * Só pela web, com a sessão do cookie: um cliente autorizado não aceita pela pessoa.
+ */
+import { fuso, instante } from "@app/base/tempo";
+import { aceitar, contaNoServidor } from "@app/conta/servidor";
+import { temCookieDeSessao } from "@app/servidor/identidade";
+import { exigidos, textosAtuais, versaoAtual } from "../legal/textos.ts";
+import type { Documento } from "../legal/versao.ts";
+import { responder } from "./entrada.ts";
+import { montagem } from "./montagem.ts";
+
+async function sessaoDaWeb(pedido: Request) {
+  if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
+  const { identidade, relogio } = montagem();
+  const sessao = await identidade.sessaoDe(pedido, instante(relogio.agora()));
+  return sessao?.canal === "web" ? sessao : null;
+}
+
+/**
+ * O que o titular ainda precisa aceitar. Sem conta (o cadastro parou no meio), tudo, e a
+ * conta nasce com o aceite.
+ */
+async function pendentes(titular: Parameters<typeof aceitar>[1]) {
+  const conta = await montagem().banco.lerComoPessoa(titular, (banco) =>
+    contaNoServidor.ler(banco, titular),
+  );
+  const faltam = conta
+    ? Object.entries(exigidos()).filter(
+        ([documento, versao]) => (conta.aceitos?.[documento] ?? 0) < versao,
+      )
+    : Object.entries(textosAtuais());
+  return { semConta: !conta, faltam: faltam.map(([documento]) => documento as Documento) };
+}
+
+/** Para a tela de aceite. Nulo: sem sessão. */
+export async function aceitePendente(cookie: string | null) {
+  if (!temCookieDeSessao(cookie)) return null;
+  const sessao = await sessaoDaWeb(new Request(montagem().origem, { headers: { cookie } }));
+  if (!sessao) return null;
+  const { semConta, faltam } = await pendentes(sessao.titular);
+  return { conta: sessao.titular, semConta, textos: faltam.map(versaoAtual) };
+}
+
+const regiaoEscolhida = (valor: FormDataEntryValue | null) => {
+  try {
+    return typeof valor === "string" ? fuso(valor) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Só se volta para a tela de autorização desta origem, que confere o pedido de novo. */
+export const destinoDeVolta = (valor: unknown) =>
+  typeof valor === "string" && valor.startsWith("/oauth/aceite?") ? valor : null;
+
+const daTelaDoAceite = (parametros: Record<string, string | null>) => {
+  const consulta = new URLSearchParams(
+    Object.entries(parametros).flatMap(([nome, valor]) => (valor ? [[nome, valor]] : [])),
+  ).toString();
+  return consulta ? `/aceite?${consulta}` : "/aceite";
+};
+
+/** Para a tela de autorização: nulo se nada falta; senão, leva ao aceite e guarda a volta. */
+export async function antesDoAceite(pedido: Request): Promise<Response | null> {
+  if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
+  const sessao = await sessaoDaWeb(pedido);
+  if (!sessao || !(await pendentes(sessao.titular)).faltam.length) return null;
+  const { pathname, search } = new URL(pedido.url);
+  return para(daTelaDoAceite({ voltar: `${pathname}${search}` }));
+}
+
+const para = (destino: string, cookies: string[] = []) => {
+  const cabecalhos = new Headers({ location: destino, "cache-control": "no-store" });
+  for (const cookie of cookies) cabecalhos.append("set-cookie", cookie);
+  return new Response(null, { status: 303, headers: cabecalhos });
+};
+const recusar = (status: number, code: string) =>
+  responder(status, { error: { code, message: "Não foi possível concluir." } });
+
+/**
+ * As duas portas são formulários simples: funcionam sem JavaScript. Como todo pedido com
+ * sessão, levam a conta para a qual a tela foi montada: outra conta que entrou no mesmo
+ * navegador não herda o que a pessoa marcou na anterior.
+ */
+async function entradaDoFormulario(pedido: Request) {
+  const { origem } = montagem();
+  if (pedido.headers.get("origin") !== origem) return recusar(403, "sem_permissao");
+  const sessao = await sessaoDaWeb(pedido);
+  if (!sessao) return recusar(401, "sem_sessao");
+  const campos = await pedido.formData().catch(() => new FormData());
+  if (campos.get("conta") !== sessao.titular) {
+    const voltar = destinoDeVolta(campos.get("voltar"));
+    return para(daTelaDoAceite({ erro: "conta", voltar }));
+  }
+  return { sessao, campos };
+}
+
+export async function aceitarPelaRota(pedido: Request): Promise<Response> {
+  const entrada = await entradaDoFormulario(pedido);
+  if (entrada instanceof Response) return entrada;
+  const { sessao, campos } = entrada;
+  const { semConta, faltam } = await pendentes(sessao.titular);
+  const voltar = destinoDeVolta(campos.get("voltar"));
+  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }));
+  if (!faltam.length) return para(voltar ?? "/");
+  if (campos.get("aceite") !== "on") return tentarDeNovo("marque");
+
+  const atuais = textosAtuais();
+  // A versão que a tela mostrou tem de ser a de agora.
+  if (faltam.some((documento) => campos.get(documento) !== String(atuais[documento]))) {
+    return tentarDeNovo("mudou");
+  }
+  const regiao = semConta ? regiaoEscolhida(campos.get("fuso")) : null;
+  if (semConta && !regiao) return tentarDeNovo("fuso");
+  const gravados = await aceitar(
+    montagem().banco,
+    sessao.titular,
+    Object.fromEntries(faltam.map((documento) => [documento, atuais[documento] as number])),
+    regiao ? { fuso: regiao, agora: instante(montagem().relogio.agora()) } : undefined,
+  );
+  // Só a contagem por versão, como no cadastro.
+  for (const { documento, versao } of gravados) {
+    console.log(JSON.stringify({ evento: "aceite", documento, versao, contagem: 1 }));
+  }
+  return para(voltar ?? "/");
+}
+
+export async function sairPelaRota(pedido: Request): Promise<Response> {
+  const entrada = await entradaDoFormulario(pedido);
+  if (entrada instanceof Response) return entrada;
+  return para("/", await montagem().identidade.sair(pedido));
+}

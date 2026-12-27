@@ -1,0 +1,180 @@
+/**
+ * O SQL da fila. A posse é a linha em `running` com prazo; a versão dela sobe a cada tomada e
+ * a cada desfecho, e é o que impede o executor antigo de gravar por cima do novo.
+ */
+import type { Id } from "@app/base/identificadores";
+import type { Instante } from "@app/base/tempo";
+import { sql } from "kysely";
+import type { Transacao } from "../modulo.ts";
+import { LIMITES } from "./limites.ts";
+
+export interface Posse {
+  titular: Id;
+  id: Id;
+  versao: number;
+  modulo: string;
+  tipo: string;
+  entidade: Id;
+  tentativas: number;
+  criadoEm: Date;
+  /** Até quando a posse vale, pelo relógio de quem a tomou. */
+  venceEm: Date;
+}
+
+export const somar = (momento: Instante, ms: number) => new Date(Date.parse(momento) + ms);
+
+/**
+ * Devolve à fila o que teve a posse vencida. Quem ainda está com a linha travada não é
+ * tocado: a própria transação dele se recusa a concluir.
+ */
+export async function recuperarVencidas(banco: Transacao, agora: Instante) {
+  const esgotado = sql`attempts >= ${LIMITES.tentativas}`;
+  const { rows } = await sql<{ modulo: string; status: string; tentativas: number }>`
+    UPDATE jobs SET
+      status = CASE WHEN ${esgotado} THEN 'failed' ELSE 'pending' END,
+      finished_at = CASE WHEN ${esgotado} THEN ${agora}::timestamptz END,
+      lease_until = NULL,
+      version = version + 1,
+      error_type = 'PosseVencida',
+      error_code = NULL
+    WHERE ctid = ANY (ARRAY(
+      SELECT ctid FROM jobs
+      WHERE status = 'running' AND lease_until <= ${agora}
+      FOR UPDATE SKIP LOCKED
+    ))
+    RETURNING kind AS modulo, status, attempts AS tentativas
+  `.execute(banco);
+  return rows;
+}
+
+/**
+ * Toma, de cada módulo, os vencidos mais antigos que cabem no limite dele. De cada conta
+ * conectada, só o mais antigo, e nenhum enquanto outro dela estiver em curso.
+ */
+export function consultaDeTomada(modulos: readonly string[], agora: Instante) {
+  const vencido = (j: string) =>
+    sql`${sql.ref(`${j}.status`)} = 'pending'
+        AND coalesce(${sql.ref(`${j}.run_at`)}, ${sql.ref(`${j}.created_at`)}) <= ${agora}`;
+  return sql<{
+    titular: Id;
+    id: Id;
+    versao: number;
+    modulo: string;
+    tipo: string;
+    entidade: Id;
+    tentativas: number;
+    criadoEm: Date;
+    venceEm: Date;
+  }>`
+    WITH escolhidos AS MATERIALIZED (
+      SELECT c.linha
+      FROM unnest(${[...modulos]}::text[]) AS m (kind)
+      CROSS JOIN LATERAL (
+        SELECT j.ctid AS linha FROM jobs j
+        WHERE j.kind = m.kind AND ${vencido("j")}
+          AND (j.connection_id IS NULL OR (
+            NOT EXISTS (
+              SELECT 1 FROM jobs r
+              WHERE r.connection_id = j.connection_id AND r.status = 'running'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM jobs o
+              WHERE o.connection_id = j.connection_id AND ${vencido("o")}
+                AND (coalesce(o.run_at, o.created_at), o.id)
+                  < (coalesce(j.run_at, j.created_at), j.id)
+            )
+          ))
+        ORDER BY coalesce(j.run_at, j.created_at), j.id
+        LIMIT greatest(${LIMITES.porModulo} - (
+          SELECT count(*) FROM jobs r WHERE r.kind = m.kind AND r.status = 'running'
+        ), 0)
+        FOR UPDATE SKIP LOCKED
+      ) c
+    )
+    UPDATE jobs SET
+      status = 'running',
+      attempts = jobs.attempts + 1,
+      version = jobs.version + 1,
+      lease_until = ${somar(agora, LIMITES.posseMs)}
+    -- Pelo endereço das linhas já travadas: a junção leria a fila inteira.
+    WHERE jobs.ctid = ANY (ARRAY(SELECT linha FROM escolhidos))
+    RETURNING jobs.owner_id AS titular, jobs.id, jobs.version AS versao, jobs.kind AS modulo,
+      jobs.entity_type AS tipo, jobs.entity_id AS entidade, jobs.attempts AS tentativas,
+      jobs.created_at AS "criadoEm", jobs.lease_until AS "venceEm"
+  `;
+}
+
+/**
+ * Um tomador por vez, até confirmar: sem isso, dois contariam os mesmos em curso e passariam
+ * juntos do limite.
+ */
+export async function tomar(banco: Transacao, modulos: readonly string[], agora: Instante) {
+  await sql`SELECT pg_advisory_xact_lock(hashtext('jobs'))`.execute(banco);
+  const recuperadas = await recuperarVencidas(banco, agora);
+  const { rows } = await consultaDeTomada(modulos, agora).execute(banco);
+  return { recuperadas, posses: rows as Posse[] };
+}
+
+/** Passado o tempo, o banco encerra a conexão, e nada da transação fica. */
+export async function limitarDuracao(banco: Transacao) {
+  await sql`SELECT set_config('transaction_timeout', ${`${LIMITES.gravarMs}ms`}, true)`.execute(
+    banco,
+  );
+}
+
+/** A linha, se ainda for desta execução. */
+const daPosse = (posse: Pick<Posse, "titular" | "id" | "versao">) =>
+  sql`owner_id = ${posse.titular} AND id = ${posse.id} AND version = ${posse.versao}
+      AND status = 'running'`;
+
+/** Trava a linha até o fim da transação. Falso: a posse venceu ou passou a outro. */
+export async function travar(
+  banco: Transacao,
+  posse: Pick<Posse, "titular" | "id" | "versao">,
+  agora: Instante,
+) {
+  const { rows } = await sql`
+    SELECT 1 FROM jobs WHERE ${daPosse(posse)} AND lease_until > ${agora} FOR UPDATE
+  `.execute(banco);
+  return rows.length === 1;
+}
+
+export async function concluir(
+  banco: Transacao,
+  posse: Posse,
+  desfecho: { status: "done" | "canceled"; agora: Instante; duracaoMs: number },
+) {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = ${desfecho.status}, finished_at = ${desfecho.agora},
+      lease_until = NULL, version = version + 1, duration_ms = ${desfecho.duracaoMs},
+      error_type = NULL, error_code = NULL
+    WHERE ${daPosse(posse)} AND lease_until > ${desfecho.agora}
+  `.execute(banco);
+  return numAffectedRows === 1n;
+}
+
+export async function falhar(
+  banco: Transacao,
+  posse: Posse,
+  falha: {
+    agora: Instante;
+    /** Espera pedida pelo provedor. */
+    esperaMs: number;
+    tipo: string;
+    codigo: string | null;
+    duracaoMs: number;
+  },
+) {
+  const definitiva = posse.tentativas >= LIMITES.tentativas;
+  const espera = Math.max(LIMITES.esperasMs[posse.tentativas - 1] ?? 0, falha.esperaMs);
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = ${definitiva ? "failed" : "pending"},
+      run_at = ${definitiva ? sql`run_at` : sql`${somar(falha.agora, espera)}`},
+      finished_at = ${definitiva ? falha.agora : null},
+      lease_until = NULL, version = version + 1,
+      error_type = ${falha.tipo}, error_code = ${falha.codigo},
+      duration_ms = ${falha.duracaoMs}
+    WHERE ${daPosse(posse)} AND lease_until > ${falha.agora}
+  `.execute(banco);
+  return numAffectedRows === 1n ? (definitiva ? "falha_definitiva" : "repetir") : "posse_perdida";
+}
