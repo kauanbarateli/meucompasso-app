@@ -1,0 +1,4 @@
+provas/foco-pagina-506 (2be78bec768e87b62bc366928419de8ab409fa4c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 20 s, 22 passaram, 0 falharam, 0 pulados
