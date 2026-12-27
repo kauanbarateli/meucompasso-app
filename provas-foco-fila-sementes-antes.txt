@@ -1,0 +1,7 @@
+provas/foco-fila-sementes-antes (cc3199dfb3da0c5dfba055cce645e9eee4b503c3): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 14 s, 24 passaram, 3 falharam, 0 pulados
+  1x sequências sorteadas de falhas 120 sequências sem violar invariante, passando por cada tipo de falha ⇒ Error: semente 22: web-A manda description=A:6, que a pessoa não escolheu mac-B cria B:10 mac-B edita dca3 {"title":"B:12"} mac-B cria B:13 web-A fecha servidor recebe de mac-B (receber) mac-B recebe a resposta (receber) web-A edita 10e5 {"due_on":null} servidor recebe de web-A (receber) web-A edita
+  1x semente 1316647, 400 passos (motor: uma edição de tela antiga bifurcava a fila, e a exclusão pulava o meio) ⇒ Error: semente 1316647: mac-B manda due_on=3100-02-18, que a pessoa não escolheu sessão de mac-B revogada web grava direto em 6c79 description=A:85 Mac passa para A servidor recebe de mac-B (receber) mac-A escolhe enviar 6c79 mac-B recebe a resposta (receber) servidor recebe de web-A (receber) web g
+  1x semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) ⇒ Error: semente 3101434: web-A manda due_on=null, que a pessoa não escolheu web grava direto em 11c2 description=A:90 mac-B recebe a resposta (receber) web grava direto em 11c2 description=A:91 web-A troca de motor mac-B exclui b0e8 mac-B cria B:92 servidor recebe de mac-B (enviar) web-A exclui 67c7 
