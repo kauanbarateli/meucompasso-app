@@ -1,0 +1,29 @@
+# `@app/conexoes`
+
+Autoriza contas de serviços externos, mantém as permissões concedidas e revoga a conexão a pedido da pessoa. Cada serviço entra como um `Provedor`, com seu autorizador e a função que apaga a cópia local.
+
+| Porta | Promete |
+|---|---|
+| `dominio.ts` | Situações, passagens, uso do conteúdo e alcance concedido. |
+| `contrato.ts` | Consultas `contasConectadas` e `calendariosDoGoogle`, comandos `desconectarServico` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
+| `interface.tsx` | Seção de Ajustes com concessões, situação e horário, reconexão e confirmação de desconexão. |
+| `servidor.ts` | `criarConexoes`, autorização, trabalhos, exportação, exclusão e conferência da geração da cópia. |
+
+- A autorização usa PKCE e um pedido de dez minutos vinculado ao titular, serviço e sessão. Cada pedido vale para um retorno. A mesma identidade tem uma conexão por titular e serviço.
+- A credencial cifrada só passa pela porta de segredos. Uma credencial atribuída a uma identidade vai para a conexão em uso ou fica no cofre até revogar. A consulta, o recibo e a exportação carregam os dados que a pessoa pode ver.
+- A renovação corre na fila, com um trabalho vivo por conexão e tipo, garantido pelo banco. Falha temporária guarda a última atualização. Autorização perdida esconde a cópia e agenda seu apagamento em 30 dias.
+- Desconectar cancela pedidos e trabalhos e impede novas gravações da origem. Até o serviço confirmar a revogação, a conexão aparece como Desconectando. Sem confirmação, a fila agenda nova tentativa com espera de até seis horas.
+- Cada calendário do Google começa desmarcado. A atualização da lista conserva a escolha pelo identificador do calendário e remove os que saíram da origem. Quando vence o prazo da cópia, saem os nomes e ficam as escolhas dos calendários selecionados para a reconexão. Desconectar remove a cópia e as escolhas.
+- Ao consultar a cópia, `geracaoDoConteudo` confere a permissão na transação da leitura. `publicarConteudo` exige a geração e a permissão da leitura que iniciou a chamada, na transação da gravação.
+- `comAcessoDoConector` só entrega o acesso na função que chama a origem. `informarOcorrencia` confere a geração antes de marcar perda de autorização ou falha temporária.
+- Para excluir a conta, após a suspensão e no fim do prazo, chame `prepararExclusao` numa transação que possa confirmar. Ela devolve falso enquanto a fila tiver revogações a confirmar dentro do prazo. A proposta de sete dias no ADR 0034 limita essa espera. `dadosDaConta.excluir` recusa excluir antes da conclusão dessa etapa. A consulta e a desconexão são só do aplicativo (`soNoAplicativo`, ADR 0029): para cliente de fora elas não existem.
+
+A configuração de servidor `CONEXOES_CHAVES` é uma lista `número:base64` de chaves de 32 bytes. A primeira cifra o que for gravado. O procedimento de troca e os limites estão no [ADR 0034](../../docs/adr/0034-conexoes-de-servico.md).
+
+Para habilitar Google, configure também `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. A identidade é validada na resposta da troca de código. A revogação do Google vale para a autorização da identidade no projeto OAuth, como descreve o [ADR 0043](../../docs/adr/0043-conexao-e-calendarios-do-google.md).
+
+Testes de regra em `modules/conexoes/tests`. A autorização, a renovação, a desconexão e o isolamento passam pela API em `apps/web/tests/conexoes`, com Postgres local e dois provedores simulados.
+
+No pacote do Mac, a seção de Ajustes orienta a abrir o navegador para conectar um serviço. A abertura do provedor e o retorno da autorização usam a sessão web.
+
+No navegador, rode `pnpm --filter @app/web conexoes:testar` pela fila. `FN07_MATRIZ=1` roda Chromium e WebKit no claro e no Grafite. As capturas vão para `test-results/capturas-fn-07`. O consentimento de teste depende da configuração sintética `CONEXOES_CHAVES` e não faz chamadas externas.
