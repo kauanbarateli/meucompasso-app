@@ -1,0 +1,1 @@
+{"testes": ["modules/estudos/tests/sessao.test.ts", "modules/estudos/tests/plano.test.ts", "modules/estudos/tests/sessoes.banco.test.ts", "apps/web/tests/plano-estudos.banco.test.ts", "apps/mac/tests/captura-destinos.test.ts", "apps/mac/tests/planos-do-motor.test.ts"], "roteiros": ["estudos.spec.ts"], "projetos": ["next", "memoria"]}
