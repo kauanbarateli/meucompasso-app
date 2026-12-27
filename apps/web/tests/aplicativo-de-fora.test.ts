@@ -16,8 +16,15 @@ const nomes = (reservada: boolean) =>
     .map(([nome]) => nome)
     .sort();
 
-it("é só do aplicativo mexer em serviço conectado e apagar arquivo de vez", () => {
-  expect(nomes(true)).toEqual(["contasConectadas", "desconectarServico", "esvaziarLixeiraDoDrive"]);
+it("reserva ao aplicativo as operações do Cofre, de conexão e de esvaziar a lixeira", () => {
+  expect(nomes(true)).toEqual([
+    "configurarCofre",
+    "confirmarCofre",
+    "contasConectadas",
+    "desconectarServico",
+    "esvaziarLixeiraDoDrive",
+    "situacaoDoCofre",
+  ]);
 });
 
 it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
