@@ -1,0 +1,7 @@
+provas/foco-conexoes-308 (d631f02423e4c71ac752a51dd40536a7d015ea74): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 359 s, 18 passaram, 3 falharam, 0 pulados
+  1x [claro] agenda-confirmada.spec.ts › título: cancelar proposta após mudança no Google ⇒ linha 18: Error: "route.fetch: Test ended. Call log: - → GET http://localhost:23320/api/v1/consultas/semanaDaAgenda?date=2026-12-21 - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36 - accept: */* - accept-encoding: gzip,d
+  1x [claro] ajustes.spec.ts › só o provedor escolhido indica a espera da autorização ⇒ linha 236: Error: expect(received).toBeLessThanOrEqual(expected) Expected: <= 24 Received: 116 234 | const respiro = janela.y + janela.height - ultimo.y - ultimo.height; 235 | expect(respiro).toBeGreaterThanOrEqual(16); > 236 | expect(respiro).toBeLessThanOrEqual(24); | ^ 237 | } 238 | 239 | await e
+  1x [claro] clickup.spec.ts › conecta o simulador, escolhe o espaço e traz a tarefa atribuída ⇒ linha 34: Test timeout of 120000ms exceeded. · Error: locator.click: Test timeout of 120000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'ClickUp' }).getByRole('button', { name: 'Voltar', exact: true }) 32 | await agrupamento.selectOption("in_progress"); 33 | await expect(agrupame
