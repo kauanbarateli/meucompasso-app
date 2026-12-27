@@ -73,10 +73,14 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
           email: "clara@exemplo.invalid",
           fuso: "Fuso/Desconhecido",
         });
-      return Promise.resolve({
-        nome: perfil.name,
-        email: perfil.email,
-        fuso: conhecido() ?? "America/Sao_Paulo",
+      return porta.consultar(nome, parametros).then((valor) => {
+        const conta = valor as { fuso: string };
+        return {
+          ...conta,
+          nome: perfil.name,
+          email: perfil.email,
+          fuso: conhecido() ?? "America/Sao_Paulo",
+        };
       });
     },
     async enviar(operacao) {

@@ -71,6 +71,31 @@ export const respostaMinhaConta = z.object({
     .refine((nome) => nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
   email: z.email().max(LIMITES.email),
   fuso: z.string().min(1),
+  aparencia: z.object({
+    theme: z.enum(["sistema", "claro", "grafite"]),
+    transparency: z.boolean(),
+    reduce_motion: z.boolean(),
+    version: z.number().int().positive(),
+  }),
+});
+
+/** Formato compartilhado pelas duas cascas e pela persistência da conta. */
+export const aparencia = z
+  .object({
+    tema: z.enum(["sistema", "claro", "grafite"]),
+    transparencia: z.boolean(),
+    reduzirMovimento: z.boolean(),
+  })
+  .strict();
+
+/** Os nomes da resposta e do comando são os do formato de rede. */
+export const aparenciaDoServico = z.object({
+  theme: z.enum(["sistema", "claro", "grafite"]),
+  transparency: z.boolean(),
+  reduce_motion: z.boolean(),
+});
+export const respostaAparencia = aparenciaDoServico.extend({
+  version: z.number().int().positive(),
 });
 
 const nomeDoPerfil = z

@@ -532,6 +532,7 @@ export async function abrirCopia(op: Operacao) {
   }
 
   async function atualizarExclusoes() {
+    if (!guardado) throw new ParteIlegivel("O ponto solicitado não está disponível no acervo.");
     const recente = await abrirAcervo(op);
     const snapshot = await recente.ultimoRegistroDeExclusoes();
     const semConfirmacao = recente.avisos
