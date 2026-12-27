@@ -1,0 +1,5 @@
+provas/foco-agenda-cor4-antes (89ee813b6c82da82bb8191bfd93a8c1aea1bab1d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 16 s, 9 passaram, 1 falharam, 0 pulados
+  1x não desloca a série ao editar só o título de uma ocorrência excepcional ⇒ AssertionError: expected { …(3) } to not have property "quando" at /home/runner/work/meucompasso-app/meucompasso-app/modules/agenda/tests/edicao.test.ts:246:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.
