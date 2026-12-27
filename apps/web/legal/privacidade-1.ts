@@ -339,7 +339,7 @@ export default {
           prazo: "Até o serviço confirmar que o acesso foi encerrado ou a conta ser excluída.",
         },
         {
-          nome: "As permissões que o serviço concedeu para a conexão.",
+          nome: "As permissões que o serviço concedeu para a conexão e quando um serviço foi desligado no aplicativo.",
           paraQue: "Limitar o acesso ao que foi autorizado.",
           prazo: "Até a conexão ser removida ou o serviço informar uma mudança nas permissões.",
         },

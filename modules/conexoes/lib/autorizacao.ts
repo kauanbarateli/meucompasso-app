@@ -372,6 +372,13 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           .execute();
       }
 
+      const desligadas = await banco
+        .selectFrom("connection_permissions")
+        .select(["permission", "disabled_at"])
+        .where("owner_id", "=", titular)
+        .where("connection_id", "=", id)
+        .where("disabled_at", "is not", null)
+        .execute();
       await banco
         .deleteFrom("connection_permissions")
         .where("owner_id", "=", titular)
@@ -381,7 +388,13 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         await banco
           .insertInto("connection_permissions")
           .values(
-            concedidas.map((permission) => ({ owner_id: titular, connection_id: id, permission })),
+            concedidas.map((permission) => ({
+              owner_id: titular,
+              connection_id: id,
+              permission,
+              disabled_at:
+                desligadas.find((linha) => linha.permission === permission)?.disabled_at ?? null,
+            })),
           )
           .execute();
       }

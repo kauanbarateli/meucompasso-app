@@ -5,7 +5,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 | Porta | Promete |
 |---|---|
 | `dominio.ts` | Situações, passagens, uso do conteúdo e alcance concedido. |
-| `contrato.ts` | Consultas `contasConectadas` e `calendariosDoGoogle`, comandos `desconectarServico` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
+| `contrato.ts` | Consultas `contasConectadas` e `calendariosDoGoogle`, comandos `desconectarServico`, `desligarAgendaDoGoogle` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
 | `interface.tsx` | Seção de Ajustes com concessões, situação, reconexão, desconexão e escolha imediata dos calendários do Google. |
 | `servidor.ts` | `criarConexoes`, autorização, trabalhos, exportação, exclusão e conferência da geração da cópia. |
 
@@ -13,6 +13,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 - A autorização usa PKCE e um pedido de dez minutos vinculado ao titular, serviço e sessão. Cada pedido vale para um retorno. A mesma identidade tem uma conexão por titular e serviço.
 - A credencial cifrada só passa pela porta de segredos. Uma credencial atribuída a uma identidade vai para a conexão em uso ou fica no cofre até revogar. A consulta, o recibo e a exportação carregam os dados que a pessoa pode ver.
 - A renovação corre na fila, com um trabalho vivo por conexão e tipo, garantido pelo banco. Falha temporária guarda a última atualização. Autorização perdida esconde a cópia e agenda seu apagamento em 30 dias.
+- Desligar a Agenda cancela consultas, apaga a cópia local e preserva a concessão no Google e os outros serviços.
 - Desconectar cancela pedidos e trabalhos e impede novas gravações da origem. Até o serviço confirmar a revogação, a conexão aparece como Desconectando. Sem confirmação, a fila agenda nova tentativa com espera de até seis horas.
 - Cada calendário do Google começa desmarcado. A atualização da lista conserva a escolha pelo identificador do calendário e remove os que saíram da origem. Quando vence o prazo da cópia, saem os nomes e ficam as escolhas dos calendários selecionados para a reconexão. Desconectar remove a cópia e as escolhas.
 - Ao consultar a cópia, `geracaoDoConteudo` confere a permissão na transação da leitura. `publicarConteudo` exige a geração e a permissão da leitura que iniciou a chamada, na transação da gravação.

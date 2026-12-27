@@ -84,7 +84,7 @@ interface Propriedades {
   fuso: Fuso;
 }
 
-type Andamento = Servico | "desconexao";
+type Andamento = Servico | "desconexao" | "desligar_agenda";
 
 type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
@@ -118,7 +118,8 @@ function JanelaDeConexao({
   const operacao = useRef<ReturnType<typeof criarOperacao> | null>(null);
   const emAndamento = useRef(false);
   const ocupado = andamento !== null;
-  const autorizando = andamento === "desconexao" ? null : andamento;
+  const autorizando =
+    andamento === "desconexao" || andamento === "desligar_agenda" ? null : andamento;
   const dialogo = useRef<HTMLDialogElement>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const tituloId = useId();
@@ -130,7 +131,9 @@ function JanelaDeConexao({
   const google = item?.servico === "google";
   const temAgenda =
     google &&
-    item.permissoes.some(({ id, concedida }) => id === "consultar_calendarios" && concedida);
+    item.permissoes.some(
+      ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
+    );
   const mostraAgenda =
     temAgenda && (item.situacao === "conectado" || item.situacao === "atualizacao_atrasada");
   const podeReconectar = Boolean(
@@ -156,6 +159,33 @@ function JanelaDeConexao({
         erro instanceof FalhaDeDados
           ? erro.message
           : "Não foi possível abrir o serviço. Tente de novo.",
+      );
+    } finally {
+      marcarAndamento(null);
+    }
+  }
+
+  async function desligarAgenda(conexao: Item) {
+    if (emAndamento.current) return;
+    marcarAndamento("desligar_agenda");
+    registrarFalha(null);
+    try {
+      const operacao = criarOperacao(
+        {
+          command: "desligarAgendaDoGoogle",
+          entity_id: conexao.id,
+          observed_version: conexao.version,
+          changes: { agenda_enabled: { seen: true, next: false } },
+        },
+        cliente,
+      );
+      const recibo = await cliente.dados.enviar(operacao);
+      if (recibo.result !== "applied")
+        registrarFalha(recibo.message ?? "Não foi possível desligar a Agenda.");
+      await revalidar();
+    } catch (erro) {
+      registrarFalha(
+        erro instanceof FalhaDeDados ? erro.message : "Não foi possível desligar a Agenda.",
       );
     } finally {
       marcarAndamento(null);
@@ -259,12 +289,32 @@ function JanelaDeConexao({
               <Lista>
                 {item.permissoes.map((permissao) => (
                   <li key={permissao.id}>
-                    {permissao.nome}: {permissao.concedida ? "Sim" : "Não"}
+                    {permissao.nome}:{" "}
+                    {permissao.desligada
+                      ? "Desligada no aplicativo"
+                      : permissao.concedida
+                        ? "Sim"
+                        : "Não"}
                   </li>
                 ))}
               </Lista>
               {google && item.situacao === "conectado_em_parte" && (
                 <p>Falta permitir a consulta da agenda.</p>
+              )}
+              {temAgenda && (
+                <div>
+                  <p>
+                    Ao desligar a Agenda, a cópia daqui é apagada. O Google ainda lista a permissão;
+                    para retirá-la, desconecte a conta e conecte de novo com menos serviços.
+                  </p>
+                  <Botao
+                    variante="contorno"
+                    disabled={ocupado}
+                    onClick={() => void desligarAgenda(item)}
+                  >
+                    Desligar Agenda
+                  </Botao>
+                </div>
               )}
               {mostraAgenda && (
                 <CalendariosVisiveis

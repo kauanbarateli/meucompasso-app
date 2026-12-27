@@ -32,6 +32,7 @@ export const pedidoDeAutorizacao = z.strictObject({
 
 /** Só vai num sentido: conectar é outro caminho. */
 export const desconexao = z.object({ connected: z.literal(false) });
+export const desligarAgenda = z.object({ agenda_enabled: z.literal(false) });
 
 export const iconeDeServico = z.enum(["plug", "calendar-days", "mail"]);
 const servico = z.object({
@@ -61,7 +62,14 @@ export const respostaContas = z.object({
       motivo: z.enum(["expirada", "recusada", "revogada"]).nullable(),
       /** Do que foi concedido. Nulo: nada. */
       acesso: z.enum(["consultar", "editar", "confirmar"]).nullable(),
-      permissoes: z.array(z.object({ id: z.string(), nome: z.string(), concedida: z.boolean() })),
+      permissoes: z.array(
+        z.object({
+          id: z.string(),
+          nome: z.string(),
+          concedida: z.boolean(),
+          desligada: z.boolean().optional(),
+        }),
+      ),
       conectadaEm: z.iso.datetime(),
       atualizadaEm: z.iso.datetime().nullable(),
     }),

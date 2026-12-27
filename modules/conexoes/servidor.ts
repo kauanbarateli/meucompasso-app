@@ -29,6 +29,7 @@ import {
   publicarConteudo,
 } from "./lib/conteudo.ts";
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
+import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
@@ -117,6 +118,7 @@ function definirModulo(fontes: FontesDoModulo) {
     inventario,
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
+      desligarAgendaDoGoogle: comandoDesligarAgenda,
       escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle,
     },
     consultas: {
