@@ -40,11 +40,14 @@ function montar({ pedido, bytes, profundidade }: Caso): unknown {
 }
 
 describe("contrato da ponte em TypeScript", () => {
-  it.each(["pedido", "resposta"])("o esquema de %s aceita os exemplos", (tipo) => {
-    const valido = esquema(tipo);
-    expect(exemplos(tipo).length).toBeGreaterThan(0);
-    for (const arquivo of exemplos(tipo)) expect(valido(ler(arquivo)), arquivo).toBe(true);
-  });
+  it.each(["pedido", "resposta", "resposta-drive"])(
+    "o esquema de %s aceita os exemplos",
+    (tipo) => {
+      const valido = esquema(tipo);
+      expect(exemplos(tipo).length).toBeGreaterThan(0);
+      for (const arquivo of exemplos(tipo)) expect(valido(ler(arquivo)), arquivo).toBe(true);
+    },
+  );
 
   it("aceita os exemplos de pedido", () => {
     for (const arquivo of exemplos("pedido")) {
@@ -111,17 +114,63 @@ describe("adaptador de dados do Mac", () => {
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
   });
 
-  it.each(["lista-filtrada", "historico-leitura"])(
-    "leva os parâmetros de %s ao Mac",
+  it.each([
+    "lista-filtrada",
+    "historico-leitura",
+    "semana-agenda",
+    "detalhe-evento",
+    "detalhe-reserva",
+    "reservas-tarefa",
+  ])("leva os parâmetros de %s ao Mac", async (nome) => {
+    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+
+    await dados.consultar(pedido.name, pedido.params);
+
+    expect(enviadas).toEqual([pedido]);
+  });
+
+  it.each(["leitura-atual", "resumo-biblioteca", "agenda-painel"])(
+    "leva a consulta de %s ao Mac",
     async (nome) => {
       const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
       const pedido = ler(`pedido.${nome}.exemplo.json`);
 
-      await dados.consultar(pedido.name, pedido.params);
+      await dados.consultar(pedido.name);
 
       expect(enviadas).toEqual([pedido]);
     },
   );
+
+  it.each([
+    "criar-livro",
+    "registrar-leitura",
+    "corrigir-leitura",
+    "excluir-leitura",
+    "desfazer-exclusao-leitura",
+    "criar-evento",
+    "editar-evento",
+    "editar-ocorrencia",
+    "excluir-evento",
+    "restaurar-evento",
+    "criar-reserva",
+    "mover-reserva",
+    "excluir-reserva",
+    "restaurar-reserva",
+  ])("leva o comando de %s ao Mac e recebe seu recibo", async (nome) => {
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+    const exemplo = ler("resposta.recibo.exemplo.json");
+    const recibo = {
+      ...exemplo.receipt,
+      operation_id: pedido.operation.operation_id,
+      entity_id: pedido.operation.entity_id,
+    };
+    const { dados, enviadas } = await porta({ ...exemplo, receipt: recibo });
+
+    await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
+
+    expect(enviadas).toEqual([pedido]);
+  });
 
   const recusadas = ler("respostas-recusadas.json") as {
     caso: string;
@@ -328,5 +377,43 @@ describe("entrada do Mac pela ponte", () => {
     ["vem uma falha", ler("resposta.sem-internet.exemplo.json")],
   ])("sem acesso quando %s", async (_caso, resposta) => {
     expect((await falha(canal(resposta).acesso.entrar()))[0]).toBe("sem_resposta");
+  });
+});
+
+describe("Hábitos pela ponte do Mac", () => {
+  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito"])(
+    "leva a consulta de %s",
+    async (nome) => {
+      const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+      const pedido = ler(`pedido.${nome}.exemplo.json`);
+
+      await dados.consultar(pedido.name, pedido.params);
+
+      expect(enviadas).toEqual([pedido]);
+    },
+  );
+
+  it.each([
+    "criar-habito",
+    "editar-habito",
+    "pausar-habito",
+    "retomar-habito",
+    "arquivar-habito",
+    "desarquivar-habito",
+    "marcar-dia",
+    "desmarcar-dia",
+  ])("leva o comando de %s e recebe o recibo", async (nome) => {
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+    const exemplo = ler("resposta.recibo.exemplo.json");
+    const recibo = {
+      ...exemplo.receipt,
+      operation_id: pedido.operation.operation_id,
+      entity_id: pedido.operation.entity_id,
+    };
+    const { dados, enviadas } = await porta({ ...exemplo, receipt: recibo });
+
+    await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
+
+    expect(enviadas).toEqual([pedido]);
   });
 });

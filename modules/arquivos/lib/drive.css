@@ -210,6 +210,7 @@
 
 .drive-nome {
   display: flex;
+  gap: var(--mc-space-14);
   justify-content: start;
   min-width: 0;
   max-width: 100%;

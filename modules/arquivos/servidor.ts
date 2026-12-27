@@ -29,9 +29,9 @@ import {
 } from "./contrato.ts";
 import {
   type EntradaDaArvore,
+  ITENS_POR_PASTA,
   itensParaExcluir,
   itensParaRestaurar,
-  ITENS_POR_PASTA,
   verificarDestino,
 } from "./dominio.ts";
 
@@ -269,7 +269,11 @@ export async function registrarTranscricaoNoDrive(
   const reunioes = raiz.find((item) => chaveDoNome(item.name) === chaveDoNome(nomeDaPasta));
   async function criarPasta(name: string, parent_id: string | null) {
     const novaPasta: EntradaDaArvore = {
-      id: documento.pasta, parent_id, name, kind: "folder", trash_id: null,
+      id: documento.pasta,
+      parent_id,
+      name,
+      kind: "folder",
+      trash_id: null,
     };
     if (verificarDestino(entradas, novaPasta)) return false;
     await sql`
@@ -283,7 +287,8 @@ export async function registrarTranscricaoNoDrive(
   let pasta = reunioes?.id ?? documento.pasta;
   if (!reunioes && !(await criarPasta(nomeDaPasta, null))) return false;
 
-  const filhosDe = (id: string) => entradas.filter((item) => item.parent_id === id && !item.trash_id);
+  const filhosDe = (id: string) =>
+    entradas.filter((item) => item.parent_id === id && !item.trash_id);
   let filhos = filhosDe(pasta);
   if (filhos.length >= 400) {
     const candidatas = filhos.flatMap((item) => {
@@ -294,9 +299,11 @@ export async function registrarTranscricaoNoDrive(
       const ordem = Number(partes?.[2]);
       return partes?.[1] === documento.mes && ordem >= 2 ? [{ id: item.id, ordem }] : [];
     });
-    const disponivel = candidatas.sort((a, b) => a.ordem - b.ordem)
+    const disponivel = candidatas
+      .sort((a, b) => a.ordem - b.ordem)
       .find(({ id }) => filhosDe(id).length < ITENS_POR_PASTA);
-    if (!disponivel && !(await criarPasta(nomeDisponivel(filhos, documento.mes), pasta))) return false;
+    if (!disponivel && !(await criarPasta(nomeDisponivel(filhos, documento.mes), pasta)))
+      return false;
     pasta = disponivel?.id ?? documento.pasta;
     filhos = filhosDe(pasta);
   }

@@ -20,6 +20,8 @@ const FORMATOS = {
   device: { owner_id: UUID, client_id: NOME },
   /** Aceite retirado de uma capacidade. */
   consent: { owner_id: UUID, client_id: NOME, capability: NOME },
+  /** Autorização de IA retirada em uma versão da autorização. */
+  ai_permission: { owner_id: UUID, id: UUID, version: /^[1-9][0-9]{0,9}$/ },
   /** Registro excluído. */
   record: { table: /^[a-z_]+$/, owner_id: UUID, id: UUID, version: /^[1-9][0-9]{0,18}$/ },
 } as const;
@@ -297,6 +299,17 @@ export async function reaplicar(conexao: pg.Client, exclusoes: Exclusao[]) {
         [e.owner_id, e.client_id, e.capability],
       );
       mudou = Boolean(rowCount);
+    } else if (e.kind === "ai_permission") {
+      if (doTitular.includes("ai_permissions")) {
+        const { rowCount } = await conexao.query(
+          `UPDATE public.ai_permissions
+              SET enabled = FALSE, version = $3::integer, changed_at = now(),
+                  changed_channel = 'trabalho'
+            WHERE owner_id = $1 AND id = $2 AND version <= $3::integer AND enabled`,
+          [e.owner_id, e.id, e.version],
+        );
+        mudou = Boolean(rowCount);
+      }
     } else if (e.table === "stored_objects") {
       mudou = await emTransacaoDeExclusao(conexao, () =>
         apagarArquivos(conexao, e.owner_id, e, doTitular.includes("drive_entries")),

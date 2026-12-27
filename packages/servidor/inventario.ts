@@ -70,7 +70,18 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
       "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
     para: "Manter você conectado sem pedir a senha a cada vez.",
     prazo:
-      "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+      "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.password_recovery",
+    colunas: colunas({
+      identificacao: "owner_id token_hash",
+      tecnico: "expires_at",
+    }),
+    guarda: "O resumo do link de recuperação, a conta e o prazo.",
+    para: "Conferir o link uma vez antes de definir uma nova senha.",
+    prazo: APOS_VENCER,
     recebe: RECEBE,
   },
   {

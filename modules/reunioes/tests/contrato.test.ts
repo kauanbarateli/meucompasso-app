@@ -33,6 +33,9 @@ it.each([
 });
 
 it("recusa mais marcas do que o vocabulário permite", () => {
-  const fala = { ...exemplo.utterances[0], flags: ["inaudible", "overlap", "uncertainVoice", "overlap"] };
+  const fala = {
+    ...exemplo.utterances[0],
+    flags: ["inaudible", "overlap", "uncertainVoice", "overlap"],
+  };
   expect(validarTranscricao({ ...exemplo, utterances: [fala] })).toEqual({ code: "lista_grande" });
 });

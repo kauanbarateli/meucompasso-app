@@ -2,7 +2,12 @@ import { z } from "zod";
 import { conferirLinhaDoTempo } from "./dominio.ts";
 
 export const LIMITE_TRANSCRICAO_BYTES = 4_000_000;
-export const LIMITES_DE_LISTAS = { speakers: 512, utterances: 36_000, gaps: 3_600, flags: 3 } as const;
+export const LIMITES_DE_LISTAS = {
+  speakers: 512,
+  utterances: 36_000,
+  gaps: 3_600,
+  flags: 3,
+} as const;
 export const idDaPublicacao = z.string().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 
 const inteiro = z.number().int();
@@ -50,11 +55,7 @@ const envelope = z.strictObject({
 
 const aviso = {
   sessionId: idDaPublicacao,
-  noticeVersion: z
-    .string()
-    .min(1)
-    .refine(unicodeValido)
-    .refine(cabeEm(64)),
+  noticeVersion: z.string().min(1).refine(unicodeValido).refine(cabeEm(64)),
 };
 const manual = z.strictObject({ ...aviso, mode: z.literal("manual") });
 const calendario = z.strictObject({
@@ -105,11 +106,17 @@ export function validarTranscricao(entrada: unknown) {
     speakers.length > LIMITES_DE_LISTAS.speakers ||
     utterances.length > LIMITES_DE_LISTAS.utterances ||
     gaps.length > LIMITES_DE_LISTAS.gaps
-  ) return { code: "lista_grande" as const };
+  )
+    return { code: "lista_grande" as const };
   if (!speakers.length || !utterances.length) return { code: "mensagem_invalida" as const };
   for (const item of utterances) {
-    if (item && typeof item === "object" && "flags" in item &&
-        Array.isArray(item.flags) && item.flags.length > LIMITES_DE_LISTAS.flags) {
+    if (
+      item &&
+      typeof item === "object" &&
+      "flags" in item &&
+      Array.isArray(item.flags) &&
+      item.flags.length > LIMITES_DE_LISTAS.flags
+    ) {
       return { code: "lista_grande" as const };
     }
   }
@@ -122,7 +129,10 @@ export function validarTranscricao(entrada: unknown) {
   if (lacunas.code) return { code: lacunas.code };
 
   const dados: Transcricao = {
-    ...lido.dados, speakers: falantes.dados, utterances: falas.dados, gaps: lacunas.dados,
+    ...lido.dados,
+    speakers: falantes.dados,
+    utterances: falas.dados,
+    gaps: lacunas.dados,
   };
   const code = conferirLinhaDoTempo(dados);
   return code ? { code } : { dados };

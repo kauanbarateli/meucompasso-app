@@ -42,6 +42,18 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
+          nome: "Seus hábitos",
+          paraQue:
+            "Mostrar a sua rotina: nome, ícone, meta da semana, dias marcados e períodos pausados ou arquivados.",
+          prazo: "Enquanto a conta existir. Um dia desmarcado é apagado na hora.",
+        },
+        {
+          nome: "Seus eventos e reservas na Agenda",
+          paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Seus livros e seu histórico de leitura",
           paraQue: "Retomar o livro e acompanhar a página, o tempo e o ritmo de leitura.",
           prazo:
@@ -68,7 +80,7 @@ export default {
           nome: "Que você entrou",
           paraQue: "Manter você conectado. Não guardamos o endereço de rede nem o navegador.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+            "A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária, depois de um dia de folga.",
         },
       ],
     },
@@ -137,6 +149,7 @@ export default {
         "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
+        "Google: autorizar e consultar a lista de calendários. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso. Previsto para a publicação.",
       ],
     },
     {
@@ -190,6 +203,38 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
+          nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
+          paraQue: "Mostrar e organizar os hábitos que você criou.",
+          prazo: "Enquanto a conta existir. Arquivar um hábito não o apaga.",
+        },
+        {
+          nome: "Quantas vezes por semana é a meta de cada hábito, e desde quando.",
+          paraQue: "Dizer se cada semana foi cumprida, com a meta que valia nela.",
+          prazo:
+            "Enquanto a conta existir. Mudar a meta de novo na mesma semana troca o valor dela.",
+        },
+        {
+          nome: "Os dias em que você marcou cada hábito.",
+          paraQue: "Montar a semana, o mês e a sequência.",
+          prazo: "Até você desmarcar o dia ou excluir a conta.",
+        },
+        {
+          nome: "Os períodos em que um hábito ficou pausado ou arquivado.",
+          paraQue: "Não contar como falha o tempo em que o hábito estava parado.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "A ordem em que você organiza suas tarefas no quadro.",
+          paraQue: "Mostrar os cartões na ordem que você escolheu.",
+          prazo: "Até a tarefa ser apagada de vez ou a conta ser excluída.",
+        },
+        {
+          nome: "Título, local, descrição, categoria, horário, repetição e exceções de eventos na Agenda. Nas reservas, horário e identificador da tarefa ligada.",
+          paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Os livros que você cadastrou: título, autor, edição e total de páginas.",
           paraQue: "Organizar a Biblioteca e mostrar a sua leitura atual.",
           prazo: "Até você excluir a conta.",
@@ -216,7 +261,12 @@ export default {
           nome: "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
           paraQue: "Manter você conectado sem pedir a senha a cada vez.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+            "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+        },
+        {
+          nome: "O resumo do link de recuperação, a conta e o prazo.",
+          paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",
@@ -352,6 +402,22 @@ export default {
         {
           nome: "Quando começou a etapa de desconectar serviços na exclusão da conta.",
           paraQue: "Impedir novas conexões e controlar o prazo de encerramento dos acessos.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
+          paraQue: "Mostrar os calendários disponíveis e lembrar suas escolhas ao reconectar.",
+          prazo:
+            "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes e guardamos os identificadores dos calendários escolhidos para quando você reconectar.",
+        },
+        {
+          nome: "As fontes que você autorizou para inteligência artificial e quando mudou a escolha.",
+          paraQue: "Usar só as fontes e as condições que você aceitou.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "A data, as fontes, a quantidade e o custo do uso da inteligência artificial.",
+          paraQue: "Conferir o uso de cada fonte e respeitar o teto mensal.",
           prazo: "Até a conta ser excluída.",
         },
         {

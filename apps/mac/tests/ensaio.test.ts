@@ -3,13 +3,14 @@
  * abre o app de ensaio, conduz a página pela entrada padrão e captura só a janela dele.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fuso, instante } from "@app/base/tempo";
+import { diaCivilDe, fuso, instante } from "@app/base/tempo";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarBanco } from "@app/servidor/banco";
 import { criarIdentidade } from "@app/servidor/identidade";
@@ -33,9 +34,14 @@ const LSREGISTER =
  * Entre o app e o serviço. Com `cortar`, o envio chega e é aplicado, e a resposta se perde.
  */
 function atravessador(atras: number) {
-  const controle = { cortar: false };
+  const controle = { cortar: false, semRede: false, comandos: 0 };
   const servidor: Server = createServer((pedido, resposta) => {
     const { url: path, method, headers } = pedido;
+    if (path === "/api/v1/comandos") controle.comandos++;
+    if (controle.semRede) {
+      pedido.socket.destroy();
+      return;
+    }
     const destino = { host: "127.0.0.1", port: atras, path, method, headers };
     const ida = request(destino, (volta) => {
       if (controle.cortar && path === "/api/v1/comandos") {
@@ -220,6 +226,99 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fechar();
   });
 
+  it("abre a Biblioteca pelo menu do app e relê a página gravada pela ponte nativa", async () => {
+    const app = await abrir(instalada);
+    const atalho = `document.querySelector('nav a[href="/biblioteca"]')`;
+    const titulo = `document.querySelector("main h1")?.textContent === "Biblioteca"`;
+    const janelaAberta = `document.querySelector("dialog[open]")`;
+    const preencher = (campos: Record<string, string>) =>
+      app.js(`
+        const janela = ${janelaAberta};
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        for (const [rotulo, valor] of Object.entries(${JSON.stringify(campos)})) {
+          const rotuloDoCampo = [...janela.querySelectorAll("label")]
+            .find((label) => label.textContent.trim() === rotulo);
+          const campo = rotuloDoCampo.control;
+          set.call(campo, valor);
+          campo.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      `);
+
+    await app.ate(atalho);
+    await app.js(`${atalho}.click();`);
+    await app.ate(`${titulo} && ${comTexto("Adicione um livro para acompanhar sua leitura.")}`);
+    expect((await app.estado()).url).toBe("pacote://app/biblioteca");
+
+    await app.js(clicar("Adicionar livro"));
+    await app.ate(`${janelaAberta}?.querySelector("input")`);
+    await preencher({
+      Título: "Livro do ensaio",
+      "Página atual": "120",
+      "Total de páginas": "240",
+    });
+    await app.js(clicar("Adicionar ao painel"));
+    await app.ate(`!${janelaAberta} && ${comTexto("Página 120 de 240")}`);
+
+    await app.js(clicar("Registrar leitura"));
+    await app.ate(`${janelaAberta}?.querySelector("input")`);
+    await preencher({ "Página em que parou": "90", "Minutos lidos": "7" });
+    await app.js(clicar("Salvar leitura"));
+    // A volta exige que o recibo de confirmação atravesse o Swift e chegue ao diálogo.
+    await app.ate(`${janelaAberta}?.innerText.includes("Confirmar volta")`);
+    await app.js(clicar("Confirmar volta"));
+    await app.ate(`!${janelaAberta} && ${comTexto("Página 90 de 240")}`);
+
+    await app.js('document.documentElement.dataset.antesDeRecarregar = "sim";');
+    await app.menu("Recarregar");
+    await app.ate(`
+      !document.documentElement.dataset.antesDeRecarregar && ${titulo} &&
+      ${comTexto("Página 90 de 240")} && ${comTexto("37,5%")}
+    `);
+    await app.ate(`
+      [...document.querySelectorAll('[aria-label="Registros de leitura"] li')].some(
+        (registro) => registro.innerText.includes("Página 90") && registro.innerText.includes("7 min")
+      )
+    `);
+    expect((await app.estado()).url).toBe("pacote://app/biblioteca");
+    await app.fechar();
+  });
+
+  it("abre o Drive pelo menu, cria uma pasta e a relê ao recarregar o app", async () => {
+    const app = await abrir(instalada);
+    const nome = "Pasta do ensaio de recarga";
+    const menu = `document.querySelector('nav a[href="/drive"]')`;
+    const tela = `document.querySelector("main h1")?.textContent === "Drive"`;
+    const pasta = `[...document.querySelectorAll("main a.drive-pasta")]
+      .filter((link) => link.textContent.trim() === ${JSON.stringify(nome)})`;
+
+    await app.ate(menu);
+    await app.js(`${menu}.click();`);
+    await app.ate(`${tela} && document.querySelector(".drive-botoes")`);
+    expect((await app.estado()).url).toBe("pacote://app/drive");
+
+    await app.js(clicar("Nova pasta"));
+    await app.ate(`document.querySelector("dialog[open] #drive-nome")`);
+    await app.js(`
+      const campo = document.querySelector("dialog[open] #drive-nome");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, ${JSON.stringify(nome)});
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+      ${clicar("Criar pasta")}
+    `);
+    await app.ate(`!document.querySelector("dialog[open]") && (${pasta}).length === 1`);
+    const endereco = await app.js<string>(`return (${pasta})[0].getAttribute("href");`);
+    expect(endereco).toMatch(/^\/drive\?pasta=[0-9a-f-]{36}$/);
+
+    await app.js('document.documentElement.dataset.ensaioDrive = "antes";');
+    await app.menu("Recarregar");
+    // O marcador sumir prova que o resultado veio de outro documento.
+    await app.ate(
+      `${tela} && !document.documentElement.dataset.ensaioDrive && (${pasta}).length === 1`,
+    );
+    expect((await app.estado()).url).toBe("pacote://app/drive");
+    expect(await app.js(`return (${pasta})[0].getAttribute("href");`)).toBe(endereco);
+    await app.fechar();
+  });
+
   it("recarregada com o envio sem recibo, confirma a tarefa em vez de criar outra", async () => {
     const TITULO = "Envio que ficou sem recibo";
     const app = await abrir(instalada);
@@ -333,6 +432,137 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     expect(await app.ordem({ acao: "lerMarca" })).toEqual({ valor: "antes da troca" });
     expect(await app.js(`return localStorage.getItem("marca");`)).toBe("antes da troca");
     capturar(app, prova("nome-trocado"));
+    await app.fechar();
+  });
+
+  it("lê a tarefa em andamento da web e mantém a posição no Quadro ao recarregar", async () => {
+    const { email, senha } = lerJson(join(PASTA, "conta.json"));
+    const entrada = await fetch(`${origem}/api/entrar`, {
+      method: "POST",
+      headers: { origin: origem, "content-type": "application/json" },
+      body: JSON.stringify({ email, senha }),
+    });
+    expect(entrada.ok).toBe(true);
+    const {
+      data: { conta },
+    } = await entrada.json();
+    const cabecalhos = {
+      origin: origem,
+      cookie: entrada.headers
+        .getSetCookie()
+        .map((valor) => valor.split(";")[0])
+        .join("; "),
+      "x-app-account": conta as string,
+      "content-type": "application/json",
+    };
+    async function comandar(
+      command: string,
+      entity_id: string,
+      observed_version: number | null,
+      changes: Record<string, unknown>,
+    ): Promise<number> {
+      const resposta = await fetch(`${origem}/api/v1/comandos`, {
+        method: "POST",
+        headers: cabecalhos,
+        body: JSON.stringify({
+          contract: "sync/v1",
+          command,
+          entity_id,
+          observed_version,
+          changes,
+          operation_id: randomUUID(),
+          after: null,
+          created_at: new Date().toISOString(),
+        }),
+      });
+      expect(resposta.ok, command).toBe(true);
+      const { receipt } = await resposta.json();
+      expect(receipt.result, command).toBe("applied");
+      return receipt.version;
+    }
+
+    const hoje = diaCivilDe(instante(new Date().toISOString()), fuso("America/Sao_Paulo"));
+    const primeira = "10000000-0000-4000-8000-000000000001";
+    const segunda = "20000000-0000-4000-8000-000000000002";
+    const titulo = "Tarefa em andamento da web";
+    const outra = "Outra tarefa em andamento da web";
+    const aberta = "Tarefa a fazer da web";
+    async function criar(id: string, title: string) {
+      return comandar("criarTarefa", id, null, {
+        title: { next: title },
+        description: { next: "" },
+        due_on: { next: hoje },
+      });
+    }
+    for (const [id, title] of [
+      [primeira, outra],
+      [segunda, titulo],
+    ] as const) {
+      const versao = await criar(id, title);
+      const iniciada = await comandar("iniciarTarefa", id, versao, {
+        status: { seen: "open", next: "in_progress" },
+      });
+      if (id === segunda) {
+        // A ordem gravada é o inverso da ordem dos identificadores.
+        await comandar("moverTarefa", id, iniciada, {
+          board_move: {
+            seen: null,
+            next: { source_column: "open", column: "in_progress", before_id: primeira },
+          },
+        });
+      }
+    }
+    await criar(randomUUID(), aberta);
+
+    const app = await abrir(instalada);
+    const erroPainel = comTexto("Não foi possível carregar as tarefas.");
+    const erroLista = `(${comTexto("Sem resposta. Confira a conexão")} || ${erroPainel})`;
+    const cartoes = `[...document.querySelectorAll('[data-coluna-quadro="in_progress"] .quadro-titulo')]
+      .map((botao) => botao.textContent.trim())`;
+    await app.ate(`(${comTexto(titulo)} || ${erroPainel})`);
+    const painel = await app.texto();
+
+    await app.js(`document.querySelector('nav a[href="/tarefas"]').click();`);
+    await app.ate(`document.querySelector("main h1")?.textContent === "Tarefas" &&
+      (${comTexto(titulo)} || ${erroLista})`);
+    const lista = await app.texto();
+
+    await app.js(clicar("Quadro"));
+    await app.ate(`${cartoes}.length > 0 || ${erroLista}`);
+    const quadro = await app.js<string[]>(`return ${cartoes};`);
+    const antes = await app.texto();
+    expect.soft(painel).toContain(titulo);
+    expect.soft(painel).toContain(aberta);
+    expect.soft(lista).toContain(titulo);
+    expect.soft(lista).toContain(aberta);
+    expect.soft(quadro, antes).toEqual([titulo, outra]);
+
+    await app.js('document.documentElement.dataset.antesDeRecarregar = "sim";');
+    await app.menu("Recarregar");
+    await app.ate(`!document.documentElement.dataset.antesDeRecarregar &&
+      (${cartoes}.length > 0 || ${erroLista})`);
+    expect(await app.js(`return ${cartoes};`), await app.texto()).toEqual([titulo, outra]);
+    expect((await app.estado()).url).toBe("pacote://app/tarefas?visualizacao=quadro");
+
+    rede.controle.semRede = true;
+    try {
+      await app.js('window.dispatchEvent(new Event("focus"));');
+      await app.ate(comTexto("Conecte-se à internet para mover tarefas."));
+      const alca = `document.querySelector('[data-alca-quadro="${segunda}"]')`;
+      const controles = `[...document.querySelectorAll('[data-cartao-quadro="${segunda}"] input, [data-cartao-quadro="${segunda}"] button:not(.quadro-titulo)')]`;
+      expect(await app.js(`return ${controles}.length;`)).toBe(3);
+      expect(
+        await app.js(`return ${controles}.every((controle) => controle.disabled &&
+          document.getElementById(controle.getAttribute("aria-describedby"))?.textContent ===
+          "Conecte-se à internet para mover tarefas.");`),
+      ).toBe(true);
+      const antesDoClique = rede.controle.comandos;
+      await app.js(`${alca}.click();`);
+      expect(rede.controle.comandos).toBe(antesDoClique);
+      expect(await app.js(`return ${cartoes};`)).toEqual([titulo, outra]);
+    } finally {
+      rede.controle.semRede = false;
+    }
     await app.fechar();
   });
 

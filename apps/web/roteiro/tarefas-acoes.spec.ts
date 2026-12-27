@@ -47,6 +47,7 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=${modo}`);
     await page.getByRole("button", { name: tituloDaTarefa, exact: true }).click();
     await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(tituloDaTarefa);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const geometria = await detalhe.evaluate((folha) =>
       Object.fromEntries(
         (

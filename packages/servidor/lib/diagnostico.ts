@@ -1,3 +1,5 @@
+import { PapelRecusado } from "../banco.ts";
+
 /**
  * Só tipo, nome registrado, canal, código, duração, contagem e identificador do pedido.
  * Nenhum campo aqui aceita texto da pessoa, e o identificador dela não entra.
@@ -18,6 +20,7 @@ export interface Diagnostico {
 export type RegistrarDiagnostico = (registro: Diagnostico) => void;
 
 export function descreverFalha(erro: unknown): NonNullable<Diagnostico["falha"]> {
+  if (erro instanceof Error && erro.cause instanceof PapelRecusado) erro = erro.cause;
   const codigo = (erro as { code?: unknown } | null)?.code;
   return {
     tipo: erro instanceof Error ? erro.constructor.name : typeof erro,

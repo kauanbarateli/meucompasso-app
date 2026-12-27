@@ -1,4 +1,4 @@
-import { LIMITES_DE_LISTAS, LIMITE_TRANSCRICAO_BYTES } from "../contrato.ts";
+import { LIMITE_TRANSCRICAO_BYTES, LIMITES_DE_LISTAS } from "../contrato.ts";
 
 export class FalhaDePublicacao extends Error {
   readonly status: number;
@@ -16,7 +16,7 @@ type Nivel = Set<string> | { virgulas: number };
 /** Limita o trabalho antes de montar a árvore e preserva as chaves que JSON.parse descartaria. */
 function conferirEstrutura(texto: string) {
   const niveis: Nivel[] = [];
-  const sinais = /[{}\[\]",:]/g;
+  const sinais = /[{}[\]",:]/g;
   let chave = "";
   for (let sinal = sinais.exec(texto); sinal !== null; sinal = sinais.exec(texto)) {
     const [caractere] = sinal;

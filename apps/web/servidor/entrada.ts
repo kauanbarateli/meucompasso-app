@@ -6,7 +6,7 @@ import { LIMITES } from "@app/conta/contrato";
 import { recusarPorVersao } from "@app/servidor/api";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 
-const RECUSA = "Não foi possível entrar. Confira o e-mail e a senha e tente de novo.";
+const RECUSA = "E-mail ou senha incorretos.";
 
 export const responder = (status: number, corpo: object, cabecalhos = new Headers()) => {
   cabecalhos.set("cache-control", "no-store");

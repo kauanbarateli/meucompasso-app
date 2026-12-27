@@ -36,6 +36,7 @@ const lerAcesso = (): SituacaoSimulada => {
 };
 const ponteSimulada = {
   semSessao: false,
+  semInternet: false,
   /** A entrada no navegador terminou com uma conta que não é a da tela. */
   entrouOutraConta: false,
   pedidos: [] as string[],
@@ -99,6 +100,9 @@ async function atender(mensagem: Mensagem) {
       throw new FalhaDeDados("aceite_pendente", "Há um texto novo para aceitar.");
     }
     if (mensagem.type === "conta") return { ...feito, account: servico.conta };
+    if (ponteSimulada.semInternet) {
+      throw new FalhaDeDados("sem_internet", "Sem internet. Confira a conexão e tente de novo.");
+    }
     if (mensagem.type === "consultar") {
       return { ...feito, data: await servico.consultar(mensagem.name, mensagem.params) };
     }

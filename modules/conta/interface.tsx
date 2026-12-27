@@ -4,7 +4,7 @@ import { fuso, nomeDoFuso } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import type { MouseEventHandler } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { respostaMinhaConta } from "./contrato.ts";
 import "./lib/conta.css";
 
@@ -64,7 +64,7 @@ export function RodapeDaConta({
   );
 }
 
-export function MeuPerfil() {
+export function MeuPerfil({ children }: { children?: ReactNode }) {
   const { dados, erro, tentarDeNovo } = useMinhaConta();
   const { relogio } = useCliente();
   if ((!dados && erro) || (dados && !dados.fuso))
@@ -77,6 +77,7 @@ export function MeuPerfil() {
         <Botao variante="contorno" onClick={tentarDeNovo}>
           Tentar novamente
         </Botao>
+        {children}
       </TelaEstado>
     );
   const nomeDaRegiao = dados?.fuso && nomeDoFuso(dados.fuso, relogio.agora());
@@ -94,6 +95,7 @@ export function MeuPerfil() {
       ) : (
         <Esqueleto rotulo="Carregando perfil…" />
       )}
+      {children}
     </Bloco>
   );
 }

@@ -756,7 +756,12 @@ for (const largura of larguras) {
   }
 }
 
-test("transcrição no Drive indica origem e leitura indisponível", async ({ app, browserName, casca, page }) => {
+test("transcrição no Drive indica origem e leitura indisponível", async ({
+  app,
+  browserName,
+  casca,
+  page,
+}) => {
   const capturar = casca === "next" && browserName === "chromium";
   const combinacoes = capturar
     ? ([1440, 320] as const).flatMap((largura) => temas.map((tema) => ({ largura, tema })))
@@ -769,9 +774,13 @@ test("transcrição no Drive indica origem e leitura indisponível", async ({ ap
   await app.abrir();
   const dados = { ...dadosDoDrive(), items: [transcricao] };
   if (casca === "memoria") {
-    await page.evaluate((drive) => { window.memoria.drive = drive; }, dados);
+    await page.evaluate((drive) => {
+      window.memoria.drive = drive;
+    }, dados);
   } else {
-    await page.route("**/api/v1/consultas/drive", (rota) => rota.fulfill({ json: { data: dados } }));
+    await page.route("**/api/v1/consultas/drive", (rota) =>
+      rota.fulfill({ json: { data: dados } }),
+    );
   }
   await page.getByRole("link", { name: "Drive", exact: true }).click();
   const linha = page.getByRole("row").filter({ hasText: transcricao.name });

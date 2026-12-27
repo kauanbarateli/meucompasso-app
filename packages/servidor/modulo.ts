@@ -4,7 +4,7 @@
  */
 import type { Id } from "@app/base/identificadores";
 import type { Fuso, Instante } from "@app/base/tempo";
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import type { ZodType } from "zod";
 
 /** Por onde o comando entrou. Vem da sessão, nunca do pedido. */
@@ -19,6 +19,18 @@ export interface Contexto {
   titular: Id;
   fuso: Fuso;
   agora: Instante;
+  /** Capacidade da sessão deste pedido. Ausente vale como falso, inclusive em trabalhos. */
+  temCapacidade?(capacidade: string): boolean;
+}
+
+/** Ordena escritas do titular que também podem executar comandos na própria transação. */
+export async function travarContadorDeMudancas({ banco, titular }: Contexto): Promise<number> {
+  const contador = await sql<{ last_change: string }>`
+    INSERT INTO change_counters (owner_id) VALUES (${titular})
+    ON CONFLICT (owner_id) DO UPDATE SET last_change = change_counters.last_change
+    RETURNING last_change
+  `.execute(banco);
+  return Number(contador.rows[0]?.last_change);
 }
 
 export type Campos = Record<string, unknown>;
@@ -47,9 +59,10 @@ export interface Entidade {
   remover(contexto: Contexto, id: Id): Promise<void>;
 }
 
-/** A operação aceita uma capacidade delegável ou exige sessão completa do aplicativo. */
+/** Uma capacidade delegável ou o acesso reservado à primeira parte do aplicativo. */
 export type AcessoDaOperacao =
-  { capacidade: string; soNoAplicativo?: never } | { capacidade?: never; soNoAplicativo: true };
+  | { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never }
+  | { capacidade?: never; soNoAplicativo: true; capacidadeDoAplicativo?: string };
 
 export type Comando = AcessoDaOperacao & {
   operacao: "criar" | "editar" | "excluir";
@@ -62,11 +75,8 @@ export type Comando = AcessoDaOperacao & {
   sigilosos?: readonly string[];
 };
 
-/** Recusa decidida na mesma transação contra o que está gravado, com recibo. */
-export interface Impedimento {
-  code: string;
-  message: string;
-}
+/** Resultado da conferência do módulo contra o que está gravado, na mesma transação. */
+export type Impedimento = { code: string; message: string } | { conflito: string };
 
 export type ComandoComImpedimento = Comando & {
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
