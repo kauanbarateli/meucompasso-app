@@ -1,0 +1,11 @@
+provas/foco-estreita (ca10b3fc62e7ee3af6a2b6b42a2f13978beae9bd): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 70 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/isolamento.banco.test.ts(605,45): error TS2352: Conversion of type 'Id[]' to type '[string, string, string, string]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Target requires 4 element(s) but source may have fewer.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
