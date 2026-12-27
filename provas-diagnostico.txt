@@ -1,37 +1,16 @@
-provas/diagnostico (c3ddc89d3dc373a76a2002d3f5693d3be46d423b): VERMELHO
-minutos: 13
+provas/diagnostico (6de1a8683e76a04334599760cca703641a3d7f6d): VERMELHO
+minutos: 40
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: failure, 21 s
-  ✓ Compiled successfully in 5.2s
-    Running TypeScript ...
-  ../../packages/servidor/diagnostico.ts(47,25): error TS2304: Cannot find name 'Diagnostico'.
-  Failed to type check.
-  [ELIFECYCLE] Command failed with exit code 1.
-  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
-    × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
-roteiro-1de4: failure, 52 s
-roteiro-2de4: failure, 113 s
-roteiro-3de4: failure, 57 s
-roteiro-4de4: failure, 57 s
-testes-1de2: failure, 152 s (preparo 17 s), 1008 passaram, 2 falharam, 79 pulados
-  packages/servidor/tests/fila-limites.banco.test.ts › na hora de executar um módulo não chama o comando de outro ⇒ AssertionError: expected { …(17) } to match object { status: 'pending', …(2) } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/no
-  packages/servidor/tests/fila-posse.banco.test.ts › novas tentativas espera cada vez mais, de 1 minuto a 6 horas, e desiste na oitava ⇒ AssertionError: expected { …(17) } to match object { status: 'failed', attempts: 8, …(1) } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_ji
-testes-2de2: failure, 176 s (preparo 17 s), 1453 passaram, 8 falharam, 98 pulados
+compilacao: success, 30 s
+roteiro-1de4: failure, 552 s (preparo 58 s), 226 passaram, 1 falharam, 74 pulados
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. deve ser igual a 04f2ddc em 1280 expect(received).toBe(expected) // Object.is equality Expected: true Received: false
+roteiro-2de4: failure, 453 s (preparo 57 s), 158 passaram, 2 falharam, 121 pulados
+  [next] conta-e-painel.spec.ts › captura o caminho completo em light ⇒ Test timeout of 30000ms exceeded.
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
+roteiro-3de4: failure, 337 s (preparo 63 s), 146 passaram, 1 falharam, 124 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=6147 [pid=6147][err] Cannot parse arguments: Unknown option --lang=
+roteiro-4de4: success, 421 s (preparo 66 s), 242 passaram, 0 falharam, 88 pulados
+testes-1de2: failure, 185 s (preparo 16 s), 1112 passaram, 1 falharam, 99 pulados
   packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro ⇒ AssertionError: expected function to throw an error, but it didn't at /home/runner/work/meucompasso-app/meucompasso-app/packages/base/tests/tempo.test.ts:142:51 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-  packages/servidor/tests/fila-trava.banco.test.ts › na preparação não dá para escrever ⇒ AssertionError: expected [ '25006', '25001' ] to include null at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1794:15) at Pr
-  packages/servidor/tests/fila-trava.banco.test.ts › na preparação não dá para travar uma linha ⇒ AssertionError: expected [ '25006', '25001' ] to include null at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1794:15) at Pr
-  packages/servidor/tests/fila-trava.banco.test.ts › na preparação não dá para voltar a escrever ⇒ AssertionError: expected [ '25006', '25001' ] to include null at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1794:15) at Pr
-  packages/servidor/tests/fila-trava.banco.test.ts › na preparação a espera pedida pelo provedor reagenda como na gravação ⇒ AssertionError: expected { …(17) } to match object { status: 'pending', …(1) } (15 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/no
-  packages/servidor/tests/fila-trava.banco.test.ts › na gravação parada mais de 3 s sem consulta, perde a conexão sem derrubar o serviço ⇒ AssertionError: expected { …(17) } to match object { Object (status, attempts, ...) } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
-  packages/servidor/tests/fila-trava.banco.test.ts › na gravação a demora no banco, depois de um comando, é interrompida antes de a pessoa desistir ⇒ AssertionError: expected { …(17) } to match object { Object (status, attempts, ...) } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
-  packages/servidor/tests/fila-trava.banco.test.ts › na gravação a demora fora do banco, depois de um comando, é interrompida antes de a pessoa desistir ⇒ AssertionError: expected { …(17) } to match object { Object (status, attempts, ...) } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
-tipos: failure, 20 s
-  $ tsc -b
-  packages/servidor/diagnostico.ts(47,25): error TS2304: Cannot find name 'Diagnostico'.
-  packages/servidor/diagnostico.ts(47,25): error TS2304: Cannot find name 'Diagnostico'.
-  packages/servidor/diagnostico.ts(47,25): error TS2304: Cannot find name 'Diagnostico'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 758 files in 912ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+testes-2de2: success, 118 s (preparo 17 s), 1358 passaram, 0 falharam, 78 pulados
+tipos: success, 18 s
