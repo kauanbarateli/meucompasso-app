@@ -1,0 +1,5 @@
+provas/foco-painel-mexe-2 (a77925fbc88c99dc95596e6c12437e381f4057f7): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 80 s, 0 passaram, 1 falharam, 0 pulados
+  1x (erro fora de qualquer teste) ⇒ Error: No tests found. Make sure that arguments are regular expressions matching test files. You may need to escape symbols like "$" or "*" and quote the arguments.
