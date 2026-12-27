@@ -683,7 +683,11 @@ jobs:
             parte.passaram += total("pass");
             parte.falharam += total("fail");
             parte.pulados += total("skipped");
-            for (const [, caso] of texto.matchAll(/^\s*not ok \d+ - (.*)$/gm)) caiu(caso, /error: (.*)/.exec(texto)?.[1] ?? "");
+            for (const achado of texto.matchAll(/^\s*not ok \d+ - (.*)$/gm)) {
+              const resto = texto.slice(achado.index, achado.index + 4000);
+              const motivo = /error: (?:\|-?\s*\n)?((?:[^\n]+\n){1,4})/.exec(resto)?.[1] ?? "";
+              caiu(achado[1], `${/location: '([^']+)'/.exec(resto)?.[1]?.split("/").slice(-1)[0] ?? ""} ${motivo}`);
+            }
             // Medidas que o próprio teste publica, em JSON.
             for (const [, medida] of texto.matchAll(/^\s*# (\{.*\})$/gm)) medidas.push(`medida: ${medida.slice(0, 600)}`);
           }
