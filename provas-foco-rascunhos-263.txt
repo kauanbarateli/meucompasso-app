@@ -1,0 +1,4 @@
+provas/foco-rascunhos-263 (17574c0883fd552ebce9bb11350120a8837ec031): VERMELHO
+minutos: 0
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+sem relatório: foco (não rodou: em geral, faltou máquina da Apple; mande de novo)
