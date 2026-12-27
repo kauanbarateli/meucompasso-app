@@ -3,11 +3,17 @@ import type { Id } from "@app/base/identificadores";
 import { fuso, type Instante } from "@app/base/tempo";
 import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
-import { definirServidor, type LeitorDeConta, type Transacao } from "@app/servidor/modulo";
+import {
+  type Contexto,
+  definirServidor,
+  type LeitorDeConta,
+  type Transacao,
+} from "@app/servidor/modulo";
 import { type Kysely, sql } from "kysely";
 import { type Cadastro, RECUPERACAO_SEGUNDOS, semEntrada } from "./contrato.ts";
 import { type Conta, recusaDaSenha } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
 import { editarPerfil, lerPerfil } from "./lib/perfil.ts";
@@ -53,10 +59,34 @@ async function criar(banco: Transacao, { titular, fuso: regiao }: Conta, agora: 
   await sql`INSERT INTO account_profiles (owner_id) VALUES (${titular})`.execute(banco);
 }
 
+async function lerPerfilParaCopia(contexto: Parameters<typeof lerPerfil>[0]) {
+  const perfil = await lerPerfil(contexto);
+  return perfil ? { name: perfil.name, photo_id: perfil.photo_id } : null;
+}
+
+/** Remove os dados deste módulo; a exclusão da conta é responsabilidade do fluxo completo. */
+export async function excluirDoTitular({ banco, titular }: Pick<Contexto, "banco" | "titular">) {
+  await sql`DELETE FROM account_profiles WHERE owner_id = ${titular}`.execute(banco);
+  await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
+    WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(banco);
+  await sql`DELETE FROM stored_versions WHERE owner_id = ${titular} AND object_id IN
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_keys WHERE owner_id = ${titular} AND object_id IN
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(
+    banco,
+  );
+}
+
 export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
     inventario,
+    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
     finalidadesDeArquivo: {
       foto_perfil: {
         tamanhoMaximo: 10_000_000,
@@ -85,6 +115,50 @@ export const contaNoServidor = {
       },
     },
     dadosDaConta: {
+      partesAdicionais: [aparelhosNaCopia],
+      leitura: {
+        conta: {
+          titulo: "Conta",
+          arquivo: "conta",
+          campos: {
+            timezone: { rotulo: "Fuso horário" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        perfil: {
+          titulo: "Perfil",
+          arquivo: "perfil",
+          campos: {
+            name: { rotulo: "Nome de exibição" },
+            photo_id: { rotulo: "Foto", formato: "arquivo-da-copia" },
+          },
+        },
+        atalhos: {
+          titulo: "Atalhos pessoais",
+          arquivo: "atalhos-pessoais",
+          campos: {
+            type: {
+              rotulo: "Tipo",
+              codigos: ["portfolio", "linkedin", "instagram"],
+              valores: { portfolio: "Portfólio", linkedin: "LinkedIn", instagram: "Instagram" },
+            },
+            url: { rotulo: "Endereço" },
+          },
+        },
+        aceites: {
+          titulo: "Textos aceitos",
+          arquivo: "textos-aceitos",
+          campos: {
+            document: {
+              rotulo: "Documento",
+              codigos: ["privacidade", "termos"],
+              valores: { privacidade: "Política de privacidade", termos: "Termos de uso" },
+            },
+            text_version: { rotulo: "Versão do texto" },
+            accepted_at: { rotulo: "Aceito em", formato: "instante" },
+          },
+        },
+      },
       async exportar({ banco, titular }) {
         return {
           conta: await tabelas(banco)
@@ -99,47 +173,17 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
-          perfil: await lerPerfil({ banco, titular }),
-          fotos: (
-            await sql`
-            SELECT o.id, v.id AS version_id, v.final_key AS storage_key, v.original_name,
-              o.purpose, v.media_type, v.stored_size, v.stored_sha256,
-              coalesce(p.photo_id = o.id AND o.current_version_id = v.id, false) AS is_current,
-              CASE WHEN p.photo_id = o.id AND o.current_version_id = v.id THEN 'current' ELSE 'unverified' END AS availability
-            FROM stored_objects o
-            JOIN account_profiles p ON p.owner_id = o.owner_id
-            JOIN stored_versions v ON v.owner_id = o.owner_id AND v.object_id = o.id
-            JOIN stored_keys k ON k.owner_id = v.owner_id AND k.storage_key = v.final_key AND k.removed_at IS NULL
-            WHERE o.owner_id = ${titular} AND o.purpose = 'foto_perfil' AND v.status = 'ready'
-            ORDER BY o.id, v.sequence
-          `.execute(banco)
-          ).rows,
-          // Os aparelhos ficam no esquema de identidade: a função só mostra os desta pessoa.
-          aparelhos: (await sql`SELECT * FROM current_devices()`.execute(banco)).rows,
+          perfil: await lerPerfilParaCopia({ banco, titular }),
+          atalhos: (await lerPerfil({ banco, titular }))?.links ?? [],
         };
       },
       /**
        * Por último: os registros de todos os módulos apontam para a conta. Os aceites saem
        * juntos. A pessoa não apaga a tabela: só esta função, e só a conta da transação.
        */
-      async excluir({ banco, titular }) {
-        await sql`UPDATE account_profiles SET photo_id = NULL WHERE owner_id = ${titular}`.execute(
-          banco,
-        );
-        await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
-          WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(banco);
-        await sql`DELETE FROM stored_versions WHERE owner_id = ${titular} AND object_id IN
-          (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
-          banco,
-        );
-        await sql`DELETE FROM stored_keys WHERE owner_id = ${titular} AND object_id IN
-          (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
-          banco,
-        );
-        await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(
-          banco,
-        );
-        await sql`SELECT delete_current_account()`.execute(banco);
+      async excluir(contexto) {
+        await excluirDoTitular(contexto);
+        await sql`SELECT delete_current_account()`.execute(contexto.banco);
       },
     },
   }),

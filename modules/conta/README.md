@@ -30,6 +30,12 @@ Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha, o perfi
 - **Queda no meio do cadastro.** Usuário, credencial e sessão entram numa transação só: pela metade, o e-mail ficaria sem saída, com "já tem cadastro" e senha recusada. O derivado é calculado antes dela, para nenhuma conexão ficar presa; com o e-mail em uso, são dois cálculos por tentativa. A linha da conta vem depois (abaixo).
 - **Acesso sem conta.** Se a gravação da conta falhar depois de criado o acesso, a sessão dele só serve para a tela "Antes de continuar" e para sair ([ADR 0026](../../docs/adr/0026-aceite-no-caminho-unico.md)). Aceitar ali, ou repetir o cadastro, cria a conta e grava os aceites juntos. O acesso que passa de um dia sem conta sai na limpeza diária; quem cria a conta segura a linha antes (`hold_current_access`). Vale também para uma conta apagada cujo acesso ficou: a exclusão com prazo (LG-02) precisa tratar.
 
+A seção **Baixar meus dados** confirma a senha do navegador e mostra o andamento, o prazo e as partes da cópia. A casca entrega à seção a porta de pedido e leitura. A sessão e a senha vão na mesma requisição que pede o trabalho. A rota vincula a entrega ao titular durante os sete dias em que a cópia fica pronta. O pacote e a seção informam o que ficou de fora. A decisão sobre os retratos está no [ADR 0033](../../docs/adr/0033-retrato-da-exportacao.md).
+
+A cópia inclui os aparelhos do titular em páginas, com nome, versão do aplicativo e datas de primeiro e último contato e encerramento. O resumo da instalação e as concessões que dão acesso ficam fora do pacote. A leitura usa a projeção da identidade que só devolve os aparelhos do titular.
+
+O roteiro `apps/web/roteiro/exportacao.spec.ts` confere o pedido pelo teclado, a confirmação, as partes numeradas e o prazo. Com `CAPTURAS=1`, a casca em memória grava em `test-results/fidelidade/LG-01` os estados em Claro e Grafite, nas larguras de 1440 e 320 pixels, usando dados sintéticos.
+
 ## Recuperação de acesso
 
 O link dura uma hora e vale uma vez. A senha nova obedece à regra do cadastro. A troca em Meu perfil pede a senha atual e uma sessão web da própria conta.

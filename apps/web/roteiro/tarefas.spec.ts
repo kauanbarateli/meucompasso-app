@@ -84,7 +84,6 @@ test("o filtro conserva a escolha feita antes da página ficar viva", async ({
   await expect(page).toHaveURL(/situacao=cancelled/);
   await page.reload();
   await expect(filtro).toHaveValue("cancelled");
-
 });
 
 test("a tarefa criada pela lista aparece sem recarregar a página", async ({ page, app }) => {

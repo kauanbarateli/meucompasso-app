@@ -3,6 +3,29 @@ import Foundation
 import ShellKit
 import XCTest
 
+private actor RespostaEmEspera {
+    private var aguardandoChegar: CheckedContinuation<Void, Never>?
+    private var aguardandoSoltar: CheckedContinuation<Void, Never>?
+
+    func parar() async {
+        await withCheckedContinuation { parada in
+            aguardandoSoltar = parada
+            aguardandoChegar?.resume()
+            aguardandoChegar = nil
+        }
+    }
+
+    func esperarChegar() async {
+        if aguardandoSoltar != nil { return }
+        await withCheckedContinuation { aguardandoChegar = $0 }
+    }
+
+    func soltar() {
+        aguardandoSoltar?.resume()
+        aguardandoSoltar = nil
+    }
+}
+
 final class AcessoTests: XCTestCase {
     fileprivate var cofre = CofreNaMemoria()
     var navegador = Navegador()
@@ -14,15 +37,18 @@ final class AcessoTests: XCTestCase {
     }
 
     func acesso(
-        origem: String = "https://servico.exemplo.invalid", validade: Duration = .seconds(600)
+        origem: String = "https://servico.exemplo.invalid", validade: Duration = .seconds(600),
+        espera: Duration = .milliseconds(20), aoReceber: @escaping @Sendable () async -> Void = {},
+        aoRetomarLeitura: @escaping @Sendable () async -> Void = {}
     ) -> Acesso {
         let rede = URLSessionConfiguration.ephemeral
         rede.protocolClasses = [Emissor.self]
         let (navegador, relogio) = (navegador, relogio)
         return Acesso(
             origem: URL(string: origem)!, aparelho: Aparelho(nome: "Mac de ensaio", versao: "0.1.0"),
-            cofre: cofre, validade: validade, espera: .milliseconds(20), agora: { relogio.agora },
-            rede: rede, abrir: { navegador.abrir($0) }, voltou: { navegador.voltou() })
+            cofre: cofre, validade: validade, espera: espera, agora: { relogio.agora },
+            rede: rede, abrir: { navegador.abrir($0) }, voltou: { navegador.voltou() },
+            aoReceber: aoReceber, aoRetomarLeitura: aoRetomarLeitura)
     }
 
     /// A troca acontece depois da resposta ao navegador.
@@ -240,6 +266,119 @@ final class AcessoTests: XCTestCase {
         try await entrar(acesso)
         relogio.avancar(3600)
         return acesso
+    }
+
+    func testLeiturasSemRedeRecebemAPrimeiraFalhaECompartilhamARetomada() async throws {
+        let aviso = Anotado()
+        let acesso = acesso(espera: .milliseconds(400), aoRetomarLeitura: { aviso.anotar("retomou") })
+        try await entrar(acesso)
+        relogio.avancar(3600)
+        Emissor.mudar { $0.semRede = true }
+
+        let relogio = ContinuousClock()
+        let inicio = relogio.now
+        await withTaskGroup(of: FalhaDeAcesso?.self) { grupo in
+            for _ in 0..<8 {
+                grupo.addTask {
+                    do {
+                        _ = try await acesso.credencialParaLeitura()
+                        return nil
+                    } catch { return error as? FalhaDeAcesso }
+                }
+            }
+            for await resultado in grupo { XCTAssertEqual(resultado, .semInternet) }
+        }
+        XCTAssertEqual(Emissor.renovacoesPedidas, 1, "a cópia aparece antes da espera do segundo pedido")
+        XCTAssertLessThan(inicio.duration(to: relogio.now), .milliseconds(400))
+
+        Emissor.mudar { $0.semRede = false }
+        try await esperarAviso(aviso)
+        let credencial = try await acesso.credencialParaLeitura()
+        XCTAssertEqual(credencial.token, "acesso-2")
+        XCTAssertEqual(Emissor.renovacoesPedidas, 2)
+        let renovacoes = Emissor.pedidos.filter { $0["grant_type"] == "refresh_token" }
+        XCTAssertEqual(renovacoes.first, renovacoes.last)
+    }
+
+    private func esperarAviso(_ aviso: Anotado) async throws {
+        for _ in 0..<180 {
+            if aviso.texto == "retomou" { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("a leitura aberta não foi avisada")
+    }
+
+    func testRetomadaRecusadaAvisaALeituraEAProximaRecebeSemSessao() async throws {
+        let aviso = Anotado()
+        let acesso = acesso(espera: .milliseconds(300), aoRetomarLeitura: { aviso.anotar("retomou") })
+        try await entrar(acesso)
+        relogio.avancar(3600)
+        Emissor.mudar { $0.semRede = true }
+        do {
+            _ = try await acesso.credencialParaLeitura()
+            XCTFail("esperava falta de conexão")
+        } catch let erro as FalhaDeAcesso {
+            XCTAssertEqual(erro, .semInternet)
+        }
+
+        Emissor.mudar { estado in
+            estado.semRede = false
+            estado.renovacoes.removeAll()
+        }
+        try await esperarAviso(aviso)
+        do {
+            _ = try await acesso.credencialParaLeitura()
+            XCTFail("esperava sessão recusada")
+        } catch let erro as FalhaDeAcesso {
+            XCTAssertEqual(erro, .semSessao)
+        }
+        let situacao = await acesso.situacao()
+        XCTAssertEqual(situacao.estado, .pausado)
+        let pedidos = Emissor.pedidos.filter { $0["grant_type"] == "refresh_token" }
+        XCTAssertEqual(pedidos.count, 3)
+        XCTAssertTrue(pedidos.allSatisfy { $0 == pedidos.first })
+    }
+
+    func testLeituraEsperaUmaRenovacaoLentaQueContinuaConectada() async throws {
+        let aviso = Anotado()
+        let acesso = acesso(espera: .milliseconds(40), aoRetomarLeitura: { aviso.anotar("retomou") })
+        try await entrar(acesso)
+        relogio.avancar(3600)
+        Emissor.mudar { $0.atraso = 0.3 }
+
+        let credencial = try await acesso.credencialParaLeitura()
+
+        XCTAssertEqual(credencial.token, "acesso-2")
+        XCTAssertEqual(Emissor.renovacoesPedidas, 1)
+        XCTAssertEqual(aviso.texto, "", "a leitura aguardou a resposta")
+    }
+
+    func testRespostaDeRenovacaoDeANaoSobrepoeAEntradaDaContaB() async throws {
+        let resposta = RespostaEmEspera()
+        let acesso = acesso(aoReceber: { await resposta.parar() })
+        try await entrar(acesso)
+        relogio.avancar(3600)
+
+        let pedidoA = Task { try await acesso.credencial() }
+        await resposta.esperarChegar()
+        do {
+            try await entrar(acesso, conta: "conta-b", codigo: "codigo-2")
+        } catch {
+            await resposta.soltar()
+            throw error
+        }
+        await resposta.soltar()
+
+        switch await pedidoA.result {
+        case .success: XCTFail("o pedido antigo recebeu a credencial depois da troca")
+        case .failure(let erro): XCTAssertEqual(erro as? FalhaDeAcesso, .semSessao)
+        }
+        let naMemoria = try await acesso.credencial()
+        let noCofre = try await self.acesso().credencial()
+        XCTAssertEqual(naMemoria.conta, "conta-b")
+        XCTAssertEqual(noCofre.conta, "conta-b")
+        XCTAssertEqual(noCofre.token, "acesso-3")
+        XCTAssertEqual(Emissor.renovacoesPedidas, 1)
     }
 
     func testVariosPedidosJuntosRenovamUmaVezSo() async throws {

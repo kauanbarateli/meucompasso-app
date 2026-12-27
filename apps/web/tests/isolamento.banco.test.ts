@@ -2,11 +2,15 @@
  * A conta B não lê nem altera o que é da conta A, mesmo sabendo o identificador. Entidade
  * nova entra com uma linha em `ENTIDADES`; tabela nova é conferida sozinha.
  */
+import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { aceitar } from "@app/conta/servidor";
+import { criarExportacao } from "@app/servidor/exportacao";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
@@ -52,6 +56,30 @@ const ENTIDADES = [
       { comando: "restaurarTarefa", changes: { deleted: { seen: true, next: false } } },
       { comando: "concluirTarefa", changes: { status: { seen: "open", next: "done" } } },
       { comando: "reabrirTarefa", changes: { status: { seen: "done", next: "open" } } },
+    ],
+  },
+  {
+    tipo: "habito",
+    tabela: "habits",
+    criar: "criarHabito",
+    editar: "editarHabito",
+    /** Hábito não se exclui: arquiva-se. */
+    excluir: null,
+    detalhe: "detalheDoHabito",
+    lista: "listaDeHabitos",
+    campo: "name",
+    valor: (titulo: string) => titulo,
+    parametrosDaLista: {},
+    listaVazia: { habitos: [] },
+    camposDeExclusao: {},
+    resto: { weekly_target: { next: 3 }, icon: { next: "target" } },
+    proprios: [
+      { comando: "pausarHabito", changes: { paused: { seen: false, next: true } } },
+      { comando: "retomarHabito", changes: { paused: { seen: true, next: false } } },
+      { comando: "arquivarHabito", changes: { archived: { seen: false, next: true } } },
+      { comando: "desarquivarHabito", changes: { archived: { seen: true, next: false } } },
+      { comando: "marcarDia", changes: { day_2026_03_16: { seen: false, next: true } } },
+      { comando: "desmarcarDia", changes: { day_2026_03_16: { seen: true, next: false } } },
     ],
   },
   {
@@ -130,6 +158,7 @@ const ENTIDADES = [
 ] as const;
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
+const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -175,12 +204,26 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   expect([...registradas].sort()).toEqual(
     [
+      "calendarioDoGoogle",
       "conexao",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
+      ...ENTIDADES_DA_CONTA,
     ].sort(),
   );
+});
+
+it("B não lê nem altera o perfil de A", async () => {
+  const antes = await linhasDe("account_profiles", a.titular);
+  const resposta = await b.comando("editarPerfil", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { name: { seen: "Pessoa Sintética", next: "Nome da outra conta" } },
+  });
+  expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await linhasDe("account_profiles", a.titular)).toEqual(antes);
+  expect((await b.consulta("perfilDaConta")).corpo.data.id).toBe(b.titular);
 });
 
 it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {
@@ -224,16 +267,20 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
       observed_version: 1,
       changes: { [entidade.campo]: { seen: entidade.valor("De A"), next: entidade.valor("De B") } },
     });
-    const exclusao = await b.comando(entidade.excluir, {
-      entity_id: id,
-      observed_version: 1,
-      changes: entidade.camposDeExclusao,
-    });
+    const exclusao = entidade.excluir
+      ? [
+          await b.comando(entidade.excluir, {
+            entity_id: id,
+            observed_version: 1,
+            changes: entidade.camposDeExclusao,
+          }),
+        ]
+      : [];
     const proprios = [];
     for (const { comando, changes } of entidade.proprios) {
       proprios.push(await b.comando(comando, { entity_id: id, observed_version: 1, changes }));
     }
-    return [...consultas, edicao, exclusao, ...proprios].map(({ status, corpo }) => {
+    return [...consultas, edicao, ...exclusao, ...proprios].map(({ status, corpo }) => {
       const { request_id: _pedido, receipt, ...resto } = corpo;
       const { operation_id: _operacao, entity_id: _registro, ...recibo } = receipt ?? {};
       return { status, ...resto, recibo };
@@ -256,7 +303,11 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
             },
           ]
         : []),
-      ...[entidade.editar, entidade.excluir, ...entidade.proprios].map(() => ({
+      ...[
+        entidade.editar,
+        ...(entidade.excluir ? [entidade.excluir] : []),
+        ...entidade.proprios,
+      ].map(() => ({
         status: 200,
         recibo: expect.objectContaining({ result: "rejected", code: "nao_encontrado" }),
       })),
@@ -283,6 +334,7 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
       }
       const { data } = (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo;
       if (entidade.tipo === "reserva") return data.schedule;
+      if (entidade.tipo === "habito") return data.name;
       return (entidade.tipo === "evento" ? data.definition : data).title;
     };
     expect(await valorDoDetalhe(b)).toEqual(entidade.valor("De B"));
@@ -476,13 +528,51 @@ describe("toda tabela com dado de pessoa", () => {
           VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, '{}',
             now(), now(), 'web')`.execute(banco),
     );
+    // A marca e a pausa só nascem por comando do próprio titular.
+    const habitoDeA = ambiente.novoId();
+    for (const [comando, dados] of [
+      [
+        "criarHabito",
+        {
+          changes: { name: { next: "De A" }, weekly_target: { next: 3 }, icon: { next: "target" } },
+        },
+      ],
+      [
+        "marcarDia",
+        { observed_version: 1, changes: { day_2026_03_16: { seen: false, next: true } } },
+      ],
+      ["pausarHabito", { observed_version: 2, changes: { paused: { seen: false, next: true } } }],
+    ] as const) {
+      const feito = await a.comando(comando, { entity_id: habitoDeA, ...dados });
+      expect(feito.corpo.receipt.result).toBe("applied");
+    }
+    const armazenamento = criarArmazenamentoEmMemoria({
+      agora: () => new Date(ambiente.relogio.agora()),
+    });
+    const pacote = criarExportacao(ambiente.fontes, {
+      armazenamento,
+      exclusoes: FORA_DA_EXPORTACAO,
+    });
+    await contexto(a, pacote.pedir);
+    await criarExecutor({ ...ambiente.fontes, modulos: [pacote.modulo] }).executar();
+    // O retrato sai assim que os lotes terminam. Simule uma linha ainda em uso antes de testar B.
+    await contexto(a, ({ banco }) =>
+      sql`
+      INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+      SELECT owner_id, id, 1, '{}'::jsonb FROM account_exports WHERE owner_id = ${a.titular}
+    `.execute(banco),
+    );
     const conexao = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
           changed_at, changed_channel)
-        VALUES (${a.titular}, ${conexao}, 'x', 'x', 'x', now(), now(), 'web')`.execute(banco);
+        VALUES (${a.titular}, ${conexao}, 'google', 'x', 'x', now(), now(), 'web')`.execute(banco);
       await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
-        VALUES (${a.titular}, ${conexao}, 'x')`.execute(banco);
+        VALUES (${a.titular}, ${conexao}, 'consultar_calendarios')`.execute(banco);
+      await sql`INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        banco,
+      );
       await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
           created_at, expires_at)
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},

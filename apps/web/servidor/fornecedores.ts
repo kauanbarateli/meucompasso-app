@@ -48,6 +48,17 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     conectores: [],
     enderecos: [],
   },
+  {
+    id: "google",
+    nome: "Google",
+    papel: "Autorizar e consultar a lista de calendários",
+    pais: "Ainda será definido na publicação",
+    dados:
+      "Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso.",
+    situacao: "previsto",
+    conectores: ["google"],
+    enderecos: [],
+  },
 ];
 
 /** As diretivas que aceitam endereço: nelas, o que não for palavra reservada é endereço. */
