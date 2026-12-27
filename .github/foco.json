@@ -1,0 +1,1 @@
+{"roteiros": ["tela-estreita.spec.ts"], "projetos": ["next", "next-safari", "safari", "memoria"], "vezes": 1, "testes": ["apps/web/tests/pagina.test.tsx", "modules/conexoes/tests", "apps/mac/tests/situacoes.test.ts", "apps/mac/tests/contrato-dos-modulos.test.ts"]}
