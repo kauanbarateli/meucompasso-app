@@ -1,0 +1,4 @@
+provas/foco-mac-habitos (b1cc26c5dbc76a7cc9493368b30f8b7f092b4f5c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 30 s, 223 passaram, 0 falharam, 0 pulados
