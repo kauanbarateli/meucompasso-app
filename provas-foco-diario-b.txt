@@ -1,0 +1,7 @@
+provas/foco-diario-b (78fcd716d2826a57193e2e409b8725930317b98f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 41 s, 35 passaram, 3 falharam, 0 pulados
+  1x apagar a transcrição anota o resumo e o vínculo que saem com ela ⇒ error: inconsistent types deduced for parameter $1 at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.comoAdmin (/home/runn
+  1x apagar o calendário anota a regra e o vínculo que saem com ele ⇒ error: inconsistent types deduced for parameter $1 at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.comoAdmin (/home/runn
+  1x apagar a filha direto, como faz a exclusão da conta, não anota ⇒ error: inconsistent types deduced for parameter $1 at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.comoAdmin (/home/runn
