@@ -1,0 +1,291 @@
+/**
+ * O filtro por conta e o detalhe do compromisso conectado. A leitura da semana e o comando
+ * são respondidos aqui, com dados sintéticos: não há conta externa nem serviço de fora.
+ */
+import type { Page } from "@playwright/test";
+import { expect, test } from "./casca.ts";
+import { COMANDOS } from "./envios.ts";
+
+test.use({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+
+// A tela relê a semana depois de cada escolha: a última leitura pode estar no ar quando o caso
+// acaba, e a resposta dela seria descartada no meio da rota.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+const PESSOAL = "00000000-0000-4000-8000-00000000a001";
+const TRABALHO = "00000000-0000-4000-8000-00000000a002";
+
+interface Filtro {
+  own_visible: boolean;
+  hidden_connections: string[];
+}
+
+function compromisso(dia: string, conexao: string, conta: string, titulo: string, hora: number) {
+  const id = `00000000-0000-4000-8000-0000000000${hora}`;
+  const inicio = `${String(hora).padStart(2, "0")}:00`;
+  return {
+    event_id: id,
+    original_date: dia,
+    title: titulo,
+    category: "meetings",
+    external: {
+      original: null,
+      category_key: `chave-${hora}`,
+      category_override: null,
+      response: "aceito",
+      sources: [
+        {
+          connection_id: conexao,
+          connection_label: conta,
+          event_id: id,
+          title: titulo,
+          location: "Sala sintética",
+          meeting_url: null,
+          self_response: "accepted",
+          attendees_incomplete: true,
+          attendees: [
+            { name: "Pessoa Sintética", email: "pessoa@exemplo.invalid", response: "tentative" },
+          ],
+        },
+      ],
+    },
+    // São Paulo está três horas atrás.
+    starts_at: `${dia}T${String(hora + 3).padStart(2, "0")}:00:00.000Z`,
+    ends_at: `${dia}T${String(hora + 4).padStart(2, "0")}:00:00.000Z`,
+    schedule: { date: dia, time_zone: "America/Sao_Paulo", time: inicio, duration_minutes: 60 },
+  };
+}
+
+/** Semana com duas contas; o filtro enviado passa a valer nas leituras seguintes. */
+async function comDuasContas(page: Page) {
+  const guardado: {
+    filtro: Filtro;
+    versao: number;
+    enviados: unknown[];
+    leituraRetida?: { entrou: () => void; liberar: Promise<void>; concluiu: () => void };
+    envioRetido?: { entrou: () => void; liberar: Promise<void> };
+    recusarProximo?: boolean;
+  } = {
+    filtro: { own_visible: true, hidden_connections: [] },
+    versao: 1,
+    enviados: [],
+  };
+  await page.route("**/api/v1/consultas/semanaDaAgenda*", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    const dia: string = corpo.data.starts_on;
+    corpo.data.google = {
+      version: guardado.versao,
+      filter: guardado.filtro,
+      retention_start: "2000-01-01T00:00:00.000Z",
+      accounts: [
+        [PESSOAL, "Conta pessoal"],
+        [TRABALHO, "Conta de trabalho"],
+      ].map(([id, label]) => ({
+        id,
+        label,
+        status: "active",
+        reason: null,
+        updated_at: `${dia}T11:00:00.000Z`,
+        delayed_since: null,
+      })),
+    };
+    corpo.data.occurrences = [
+      compromisso(dia, PESSOAL, "Conta pessoal", "Consulta sintética", 10),
+      compromisso(dia, TRABALHO, "Conta de trabalho", "Revisão sintética", 14),
+    ].filter((item) =>
+      item.external.sources.every(
+        (fonte) => !guardado.filtro.hidden_connections.includes(fonte.connection_id),
+      ),
+    );
+    if (guardado.leituraRetida && guardado.versao === 2) {
+      const leitura = guardado.leituraRetida;
+      delete guardado.leituraRetida;
+      leitura.entrou();
+      await leitura.liberar;
+      await rota.fulfill({ response: resposta, json: corpo });
+      leitura.concluiu();
+      return;
+    }
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  await page.route(COMANDOS, async (rota) => {
+    const pedido = rota.request().postDataJSON();
+    if (pedido.command !== "alterarPreferenciaGoogle") return rota.fallback();
+    guardado.enviados.push(pedido.changes);
+    if (guardado.envioRetido && guardado.versao === 2) {
+      const envio = guardado.envioRetido;
+      delete guardado.envioRetido;
+      envio.entrou();
+      await envio.liberar;
+    }
+    if (guardado.recusarProximo) {
+      guardado.recusarProximo = false;
+      await rota.fulfill({
+        json: {
+          receipt: {
+            operation_id: pedido.operation_id,
+            entity_id: pedido.entity_id,
+            result: "rejected",
+            code: "invalido",
+            message: "Recusado.",
+            version: guardado.versao,
+          },
+        },
+      });
+      return;
+    }
+    if (pedido.changes.filter) guardado.filtro = pedido.changes.filter.next;
+    guardado.versao += 1;
+    await rota.fulfill({
+      json: {
+        receipt: {
+          operation_id: pedido.operation_id,
+          entity_id: pedido.entity_id,
+          result: "applied",
+          version: guardado.versao,
+        },
+      },
+    });
+  });
+  return guardado;
+}
+
+test("o filtro por conta funciona pelo teclado, esconde a conta e diz quando nada sobra", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "os eventos conectados chegam pelo serviço");
+  await app.abrir();
+  const guardado = await comDuasContas(page);
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const pessoal = page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ });
+  const trabalho = page.getByRole("button", { name: /Revisão sintética.*Conta de trabalho/ });
+  await expect(pessoal).toBeVisible();
+  await expect(trabalho).toBeVisible();
+
+  const contas = page.getByRole("button", { name: "Contas", exact: true });
+  await expect(contas).toHaveAttribute("aria-expanded", "false");
+  await contas.focus();
+  await page.keyboard.press("Enter");
+  await expect(contas).toHaveAttribute("aria-expanded", "true");
+  const lista = page.getByRole("group", { name: "Contas exibidas" });
+  await lista.getByRole("checkbox", { name: "Conta de trabalho" }).focus();
+  await page.keyboard.press("Space");
+  await expect(trabalho).toHaveCount(0);
+  await expect(pessoal).toBeVisible();
+  await expect(lista.getByRole("checkbox", { name: "Conta de trabalho" })).not.toBeChecked();
+  expect(guardado.enviados).toEqual([
+    {
+      filter: {
+        seen: { own_visible: true, hidden_connections: [] },
+        next: { own_visible: true, hidden_connections: [TRABALHO] },
+      },
+    },
+  ]);
+
+  const proprios = lista.getByRole("checkbox").first();
+  await proprios.uncheck();
+  await lista.getByRole("checkbox", { name: "Conta pessoal" }).uncheck();
+  await expect(
+    page.getByText("Nenhuma conta selecionada. Escolha uma conta para ver compromissos."),
+  ).toBeVisible();
+});
+
+test("uma leitura antiga não desfaz a escolha nova enquanto o serviço confirma", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "os eventos conectados chegam pelo serviço");
+  await app.abrir();
+  const guardado = await comDuasContas(page);
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Contas", exact: true }).click();
+  const conta = page.getByRole("checkbox", { name: "Conta de trabalho" });
+  const leituraIniciada = Promise.withResolvers<void>();
+  const liberarLeitura = Promise.withResolvers<void>();
+  const leituraConcluida = Promise.withResolvers<void>();
+  const envioIniciado = Promise.withResolvers<void>();
+  const liberarEnvio = Promise.withResolvers<void>();
+  guardado.leituraRetida = {
+    entrou: leituraIniciada.resolve,
+    liberar: liberarLeitura.promise,
+    concluiu: leituraConcluida.resolve,
+  };
+  guardado.envioRetido = { entrou: envioIniciado.resolve, liberar: liberarEnvio.promise };
+  try {
+    await conta.uncheck();
+    await leituraIniciada.promise;
+    await conta.check();
+    await envioIniciado.promise;
+    const compromisso = page.getByRole("button", { name: /Revisão sintética.*Conta de trabalho/ });
+    await expect(conta).toBeChecked();
+    await expect(compromisso).toBeVisible();
+    liberarLeitura.resolve();
+    await leituraConcluida.promise;
+    // A grade recebeu de fato a leitura anterior: ainda não há o compromisso nessa resposta.
+    await expect(compromisso).toHaveCount(0);
+    await expect(conta).toBeChecked();
+  } finally {
+    liberarLeitura.resolve();
+    liberarEnvio.resolve();
+  }
+  await expect(
+    page.getByRole("button", { name: /Revisão sintética.*Conta de trabalho/ }),
+  ).toBeVisible();
+  await expect(conta).toBeChecked();
+  expect(guardado.enviados).toHaveLength(2);
+});
+
+test("uma recusa explícita devolve a marca anterior e avisa", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "os eventos conectados chegam pelo serviço");
+  await app.abrir();
+  const guardado = await comDuasContas(page);
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Contas", exact: true }).click();
+  guardado.recusarProximo = true;
+  await page.getByRole("checkbox", { name: "Conta de trabalho" }).click();
+  await expect(
+    page.getByText("Não foi possível guardar o filtro. Confira e tente de novo."),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Conta de trabalho" })).toBeChecked();
+});
+
+test("o compromisso conectado abre o detalhe de leitura e devolve o foco", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "os eventos conectados chegam pelo serviço");
+  await app.abrir();
+  const guardado = await comDuasContas(page);
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const cartao = page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ });
+  await cartao.focus();
+  await page.keyboard.press("Enter");
+  const detalhe = page.getByRole("dialog", { name: "Consulta sintética" });
+  await expect(detalhe.getByText("Sala sintética")).toBeVisible();
+  await expect(detalhe.getByText("Pessoa Sintética", { exact: false })).toBeVisible();
+  await expect(detalhe.getByText("Lista de convidados incompleta")).toBeVisible();
+  await expect(detalhe.getByLabel("Título", { exact: true })).toHaveCount(0);
+
+  await detalhe.getByLabel("Categoria", { exact: true }).selectOption("study");
+  await expect(detalhe.getByLabel("Categoria", { exact: true })).toHaveValue("study");
+  expect(guardado.enviados).toEqual([
+    { category_change: { seen: null, next: { key: "chave-10", category: "study", seen: null } } },
+  ]);
+
+  await page.keyboard.press("Escape");
+  await expect(detalhe).toBeHidden();
+  await expect(cartao).toBeFocused();
+});
