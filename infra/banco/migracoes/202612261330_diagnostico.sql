@@ -2,7 +2,7 @@
 -- SELECT(owner_id) em accounts, sem direito de ler diagnostic_ref.
 ALTER TABLE public.accounts ADD COLUMN diagnostic_ref uuid DEFAULT gen_random_uuid();
 
--- A cópia recebe a leitura somente quando seu papel ingressa neste grupo sem login.
+-- A cópia recebe somente leitura pelo grupo sem login; ele não amplia BYPASSRLS.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_backup_diagnostico') THEN

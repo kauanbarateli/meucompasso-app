@@ -23,7 +23,7 @@ afterEach(() => {
 afterAll(() => ambiente?.fechar());
 
 /** A montagem de produção, como o Next a carrega, ligada com o papel indicado. */
-async function montagemCom(papel: string) {
+async function montagemCom(papel: string, injetarRegistro = true) {
   const { host, port, database } = ambiente.configuracao(papel);
   vi.stubEnv("BANCO_SERVICO_URL", `postgresql://${papel}@${host}:${port}/${database}`);
   vi.stubEnv("APP_ORIGEM", ORIGEM);
@@ -34,7 +34,7 @@ async function montagemCom(papel: string) {
   vi.resetModules();
   const criarExecutor = vi.spyOn(await import("@app/servidor/trabalhos"), "criarExecutor");
   const { montar } = await import("../servidor/montagem.ts");
-  const instancia = montar((registro) => registros.push(registro));
+  const instancia = montar(injetarRegistro ? (registro) => registros.push(registro) : undefined);
   const chamar = (caminho: string, init: RequestInit = {}) =>
     instancia.api.tratar(
       new Request(`${ORIGEM}${caminho}`, {
@@ -42,7 +42,7 @@ async function montagemCom(papel: string) {
         headers: { ...a.cabecalhos, ...init.headers },
       }),
     );
-  return { chamar, registros, criarExecutor };
+  return { chamar, registros, criarExecutor, instancia };
 }
 
 const LISTA = "/api/v1/consultas/listaDeTarefas";
@@ -210,6 +210,24 @@ describe("montagem do serviço", () => {
       ]);
     },
   );
+
+  it("avisa no processo sobre papel privilegiado mesmo com a guarda ligada", async () => {
+    vi.stubEnv("DIAGNOSTICO_ATIVO", "1");
+    const saida = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { chamar, instancia } = await montagemCom("app_migrator", false);
+    const resposta = await chamar(LISTA);
+    expect(resposta.status).toBe(503);
+    expect(instancia.api.contadores().semSessao).toBe(1);
+    expect(saida).toHaveBeenCalledOnce();
+    const registro = JSON.parse(String(saida.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(registro).toMatchObject({
+      codigo: "indisponivel",
+      canal: null,
+      falha: { tipo: "PapelRecusado", sqlstate: null },
+    });
+    expect(JSON.stringify(registro)).not.toContain(a.titular);
+    expect(JSON.stringify(registro)).not.toContain(a.cookie);
+  });
 
   it("entrega à primeira pintura a conta da sessão", async () => {
     await montagemCom("app_service");

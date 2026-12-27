@@ -8,11 +8,15 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       owner_id: "identificacao",
       version: "tecnico",
       timezone: "texto",
+      declined_timezones: "texto",
       created_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
       // Só o serviço usa esta correspondência para o diagnóstico. Exportá-la ligaria o UUID à conta.
       diagnostic_ref: "tecnico",
     },
-    guarda: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+    guarda:
+      "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
     para: "Saber que dia é hoje para você.",
     prazo: "Enquanto a conta existir.",
     recebe: ["hospedagem", "banco"],

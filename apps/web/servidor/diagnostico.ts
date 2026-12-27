@@ -4,8 +4,8 @@ import {
   catalogoDeDiagnostico,
   criarEntregaDiagnostica,
   criarGuardaDiagnostica,
-  filtrarDiagnostico,
   type EnviarAlerta,
+  filtrarDiagnostico,
 } from "@app/servidor/diagnostico";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { after } from "next/server.js";

@@ -71,7 +71,7 @@ export default {
             "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
         },
         {
-          nome: "Seu fuso horário e o dia em que a conta foi criada",
+          nome: "Seu fuso horário, os fusos que você recusou usar e o dia em que a conta foi criada",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },
@@ -123,6 +123,7 @@ export default {
       titulo: "O que o serviço anota para funcionar",
       paragrafos: [
         "O serviço também registra o que aconteceu em cada pedido: tipo, duração, resultado e números de identificação. Esse registro não leva o que você escreveu, nem o seu nome ou e-mail.",
+        "O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido.",
       ],
       dados: [
         {
@@ -214,12 +215,12 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
-          nome: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+          nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível. O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido.",
+          nome: "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
           paraQue:
             "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
           prazo:
@@ -301,6 +302,23 @@ export default {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
           paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+          paraQue:
+            "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+          prazo:
+            "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+          paraQue: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+          prazo: "Apagado na limpeza diária, em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+          paraQue: "Parar de enviar para esse endereço.",
+          prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",

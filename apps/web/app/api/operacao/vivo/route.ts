@@ -1,4 +1,4 @@
-import { criarBanco, type Banco } from "@app/servidor/banco";
+import { type Banco, criarBanco } from "@app/servidor/banco";
 
 let banco: Banco | undefined;
 

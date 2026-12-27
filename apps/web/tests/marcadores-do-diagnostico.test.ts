@@ -22,12 +22,19 @@ const paginas = () => {
 };
 
 it("cada página e seção registrada tem uma tela coberta pelo diagnóstico", () => {
-  for (const caminho of [
+  const caminhos = [
     ...paginas(),
     ...ENDERECOS_REGISTRADOS,
     ...SECOES.map((secao) => secao.endereco),
-  ])
-    expect(Object.hasOwn(CAMINHOS_DO_DIAGNOSTICO, caminho), caminho).toBe(true);
+  ];
+  if (caminhos.some((caminho) => caminho === undefined))
+    throw new Error("Seção registrada sem endereço de diagnóstico.");
+  const faltantes = caminhos.filter(
+    (caminho): caminho is string =>
+      caminho !== undefined && !Object.hasOwn(CAMINHOS_DO_DIAGNOSTICO, caminho),
+  );
+  expect(faltantes, `Sem diagnóstico: ${faltantes.join(", ")}`).toEqual([]);
+  expect(telaDoDiagnostico("/aceite/baixar-dados")).toBe("baixar_dados");
   expect(telaDoDiagnostico("/termos/1")).toBe("termos");
   expect(telaDoDiagnostico("/privacidade/1")).toBe("privacidade");
   expect(telaDoDiagnostico("/recuperar-senha")).toBe("recuperar_senha");

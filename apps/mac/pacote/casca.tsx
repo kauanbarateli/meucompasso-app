@@ -1,9 +1,9 @@
-import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 /** O que o Mac entrega às telas: dados pela ponte, navegação, relógio e o estado da conexão. */
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import {
   type Cliente,
   criarRegistroDeJanelas,

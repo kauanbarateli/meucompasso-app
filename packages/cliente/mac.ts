@@ -3,8 +3,8 @@
  * O formato é o de `contracts/ponte-mac/v1`; quem recusa de verdade é o app, em Swift.
  */
 import { type Instante, instante } from "@app/base/tempo";
-import { type AvisoDeDiagnostico, idDoPedido } from "./diagnostico.ts";
 import { FalhaDeDados, type OpcoesDaConsulta, type PortaDeDados, type Recibo } from "./dados.ts";
+import { type AvisoDeDiagnostico, idDoPedido } from "./diagnostico.ts";
 
 const CONTRATO = "ponte-mac/v1";
 const LIMITE = 1_048_576;
