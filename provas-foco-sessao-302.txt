@@ -1,0 +1,4 @@
+provas/foco-sessao-302 (073ca8f41b544d77a0a3984d2befd824c432d502): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 450 s, 168 passaram, 0 falharam, 36 pulados
