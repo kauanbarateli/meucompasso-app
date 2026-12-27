@@ -1,0 +1,5 @@
+provas/so-mac-swift-rodada-5 (7267e73a51a4a999de4f6f81aa628e35ae37928a): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 83 s, 167 passaram, 1 falharam, 4 pulados
+  CascaTests.JanelaPrincipalTests › testPreferenciaAdulteradaAbreNoTamanhoPadrao
