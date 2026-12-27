@@ -1,0 +1,83 @@
+provas/drive-no-mac (e2f99d2041788787ced9c09055e49a4135157c90): VERMELHO
+minutos: 15
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: failure, 24 s
+  ✓ Compiled successfully in 5.6s
+    Running TypeScript ...
+  ../../modules/arquivos/lib/envios-no-mac.ts(62,28): error TS2379: Argument of type '{ falha: string; nomeRepetido: boolean; podeTentarDeNovo: boolean; item: string | undefined; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefi
+    Types of property 'item' are incompatible.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  ../../modules/arquivos/lib/envios-no-mac.ts(78,28): error TS2379: Argument of type '{ progresso: number; mensagem: string | undefined; item: string | undefined; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the type
+    Types of property 'mensagem' are incompatible.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  ../../modules/arquivos/lib/envios-no-mac.ts(113,17): error TS2345: Argument of type '(anteriores: Envio[]) => (Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to parameter of type 'SetStateAction<Envio[]>'.
+    Type '(anteriores: Envio[]) => (Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to type '(prevState: Envio[]) => Envio[]'.
+      Type '(Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to type 'Envio[]'.
+        Type 'Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; }' is not assignable to type 'Envio' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+          Type '{ chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; }' is not assignable to type 'Envio' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+            Types of property 'item' are incompatible.
+              Type 'string | undefined' is not assignable to type 'string'.
+                Type 'undefined' is not assignable to type 'string'.
+  ../../modules/arquivos/lib/envios-no-mac.ts(124,26): error TS2379: Argument of type '{ nome?: string; falha: undefined; nomeRepetido: false; progresso: number; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types
+    Types of property 'falha' are incompatible.
+      Type 'undefined' is not assignable to type 'string'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+    × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
+roteiro-1de4: failure, 57 s
+roteiro-2de4: failure, 60 s
+roteiro-3de4: failure, 67 s
+roteiro-4de4: failure, 61 s
+testes-1de2: success, 240 s (preparo 16 s), 1006 passaram, 0 falharam, 79 pulados
+testes-2de2: failure, 161 s (preparo 20 s), 1467 passaram, 1 falharam, 98 pulados
+  apps/web/tests/aplicativo-de-fora.test.ts › o app de Mac não pede acesso a módulo que não tem tela nele ⇒ AssertionError: expected [ 'conta.ler', 'tarefas.ler', …(3) ] to deeply equal [ 'conta.ler', 'tarefas.ler', …(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:24:76 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vites
+tipos: failure, 19 s
+  $ tsc -b
+  modules/arquivos/lib/envios-no-mac.ts(62,28): error TS2379: Argument of type '{ falha: string; nomeRepetido: boolean; podeTentarDeNovo: boolean; item: string | undefined; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' t
+    Types of property 'item' are incompatible.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(78,28): error TS2379: Argument of type '{ progresso: number; mensagem: string | undefined; item: string | undefined; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of t
+    Types of property 'mensagem' are incompatible.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(113,17): error TS2345: Argument of type '(anteriores: Envio[]) => (Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to parameter of type 'SetStateAction<Envio[]>'.
+    Type '(anteriores: Envio[]) => (Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to type '(prevState: Envio[]) => Envio[]'.
+      Type '(Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to type 'Envio[]'.
+        Type 'Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; }' is not assignable to type 'Envio' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+          Type '{ chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; }' is not assignable to type 'Envio' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+            Types of property 'item' are incompatible.
+              Type 'string | undefined' is not assignable to type 'string'.
+                Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(124,26): error TS2379: Argument of type '{ nome?: string; falha: undefined; nomeRepetido: false; progresso: number; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of th
+    Types of property 'falha' are incompatible.
+      Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(62,28): error TS2379: Argument of type '{ falha: string; nomeRepetido: boolean; podeTentarDeNovo: boolean; item: string | undefined; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' t
+    Types of property 'item' are incompatible.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(78,28): error TS2379: Argument of type '{ progresso: number; mensagem: string | undefined; item: string | undefined; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of t
+    Types of property 'mensagem' are incompatible.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(113,17): error TS2345: Argument of type '(anteriores: Envio[]) => (Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to parameter of type 'SetStateAction<Envio[]>'.
+    Type '(anteriores: Envio[]) => (Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to type '(prevState: Envio[]) => Envio[]'.
+      Type '(Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; })[]' is not assignable to type 'Envio[]'.
+        Type 'Envio | { chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; }' is not assignable to type 'Envio' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+          Type '{ chave: string; nome: string; pasta: string | null; item: string | undefined; progresso: number; }' is not assignable to type 'Envio' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+            Types of property 'item' are incompatible.
+              Type 'string | undefined' is not assignable to type 'string'.
+                Type 'undefined' is not assignable to type 'string'.
+  modules/arquivos/lib/envios-no-mac.ts(124,26): error TS2379: Argument of type '{ nome?: string; falha: undefined; nomeRepetido: false; progresso: number; }' is not assignable to parameter of type 'Partial<Envio>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of th
+    Types of property 'falha' are incompatible.
+      Type 'undefined' is not assignable to type 'string'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 760 files in 808ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  ✖ contrato-incompativel: contracts/ponte-mac/v1/resposta-drive.escolha.exemplo.json → falta no registro de publicados: 6502e42815c412ad544415c62872aa8367418002bdbd51080144dda88776126b
+    Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.
+  ✖ contrato-incompativel: contracts/ponte-mac/v1/resposta-drive.estado.exemplo.json → falta no registro de publicados: 6012c2ae9ae6139658f07bc3ad64f6832cfe8f28f89aacaebeaf234b03ed2250
