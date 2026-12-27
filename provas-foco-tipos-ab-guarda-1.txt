@@ -1,0 +1,4 @@
+provas/foco-tipos-ab-guarda-1 (f179b69a97b8cac6c8d9ce63ec66e1dea576344c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
