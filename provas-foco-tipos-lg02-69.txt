@@ -1,0 +1,50 @@
+provas/foco-tipos-lg02-69 (2fef08de8a352117afd30c8b90672ae059679f71): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  apps/mac/pacote/dados-do-painel.ts(29,3): error TS2375: Type '{ version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | und
+    The types of 'source.move_command' are incompatible between these types.
+      Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+  apps/mac/pacote/notas-do-motor.ts(100,5): error TS2304: Cannot find name 'abertas'.
+  apps/mac/pacote/notas-do-motor.ts(135,60): error TS2304: Cannot find name 'versoesRecusadas'.
+  apps/mac/pacote/notas-do-motor.ts(147,30): error TS2304: Cannot find name 'versoesRecusadas'.
+  apps/mac/pacote/notas-do-motor.ts(188,21): error TS7006: Parameter 'nota' implicitly has an 'any' type.
+  apps/mac/pacote/notas-do-motor.ts(188,27): error TS7006: Parameter 'avisar' implicitly has an 'any' type.
+  apps/mac/pacote/notas-do-motor.ts(189,7): error TS2304: Cannot find name 'abertas'.
+  apps/web/servidor/montagem.ts(133,3): error TS2375: Type 'ModuloNoServidor' is not assignable to type 'ModuloDeclarado' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+    Type 'ModuloNoServidor' is not assignable to type '{ desativacao: Desativacao; }'.
+      Property 'desativacao' is optional in type 'ModuloNoServidor' but required in type '{ desativacao: Desativacao; }'.
+  modules/clickup/servidor.ts(367,7): error TS2322: Type '{ posicoes: { titulo: string; arquivo: string; campos: { task_id: { rotulo: string; }; order: { rotulo: string; }; }; }; situacoes: { titulo: string; arquivo: string; campos: { id: { rotulo: string; }; connection_id: { rotulo: string; }; worksp
+    Property 'escolhas' is incompatible with index signature.
+      Type '{ titulo: string; arquivo: string; campos: { id: { rotulo: string; }; connection_id: { rotulo: string; }; workspace_id: { rotulo: string; }; kind: { rotulo: string; }; external_id: { rotulo: string; }; space_id: { rotulo: string; }; name: { rotulo: string; }; selected: { rotulo: string; };
+        Types of property 'campos' are incompatible.
+          Type '{ id: { rotulo: string; }; connection_id: { rotulo: string; }; workspace_id: { rotulo: string; }; kind: { rotulo: string; }; external_id: { rotulo: string; }; space_id: { rotulo: string; }; name: { rotulo: string; }; selected: { rotulo: string; }; loaded_at: { rotulo: string; formato: 
+            Property 'loaded_at' is incompatible with index signature.
+              Type '{ rotulo: string; formato: string; }' is not assignable to type 'CampoDaCopia'.
+                Type '{ rotulo: string; formato: string; }' is not assignable to type '{ rotulo: string; formato?: "arquivo-da-copia" | "arquivos" | "dia" | "instante"; } & { valores: Readonly<Record<string, string>>; codigos: readonly string[]; }'.
+                  Type '{ rotulo: string; formato: string; }' is not assignable to type '{ rotulo: string; formato?: "arquivo-da-copia" | "arquivos" | "dia" | "instante"; }'.
+                    Types of property 'formato' are incompatible.
+                      Type 'string' is not assignable to type '"arquivo-da-copia" | "arquivos" | "dia" | "instante"'.
+  modules/tarefas/interface.tsx(273,10): error TS2375: Type '{ version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefi
+    Types of property 'source' are incompatible.
+      Type '{ id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | null | undefined; } | undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: stri
+        Type 'undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: string; space?: string; list?: string; url?: string | null; }'.
+  modules/tarefas/interface.tsx(273,70): error TS2375: Type 'TarefaDoDia | { version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; ... 4 more ...; url?: string | ... 1 more ... | undefined; } | undefi
+    Type '{ version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | ... 
+      Types of property 'source' are incompatible.
+        Type '{ id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | null | undefined; } | undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: st
+          Type 'undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: string; space?: string; list?: string; url?: string | null; }'.
+  modules/tarefas/interface.tsx(368,39): error TS2379: Argument of type 'TarefaDoDia | { version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; ... 4 more ...; url?: string | ... 1 more ... | undefined
+    Type '{ version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | ... 
+      Types of property 'source' are incompatible.
+        Type '{ id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | null | undefined; } | undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: st
+          Type 'undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: string; space?: string; list?: string; url?: string | null; }'.
+  modules/tarefas/interface.tsx(371,58): error TS2379: Argument of type 'TarefaDoDia | { version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; ... 4 more ...; url?: string | ... 1 more ... | undefined
+    Type '{ version: number; title: string; description: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; source?: { id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | ... 
+      Types of property 'source' are incompatible.
+        Type '{ id: string; name: string; original_status: string; move_command?: string | undefined; space?: string | undefined; list?: string | undefined; url?: string | null | undefined; } | undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: st
+          Type 'undefined' is not assignable to type '{ id: string; name: string; original_status: string; move_command?: string; space?: string; list?: string; url?: string | null; }'.
+  packages/servidor/eliminacao.ts(95,11): error TS2322: Type 'string | Fuso' is not assignable to type 'Fuso'.
+    Type 'string' is not assignable to type 'Fuso'.
