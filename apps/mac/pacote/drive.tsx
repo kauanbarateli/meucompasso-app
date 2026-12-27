@@ -1,0 +1,113 @@
+import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
+import {
+  type LugarDoDrive,
+  type PortaNativaDeArquivos,
+  TelaDoDrive,
+} from "@app/arquivos/interface";
+import { useConsulta } from "@app/cliente/interface";
+import { canalDoApp, driveDoMac } from "@app/cliente/mac";
+import { useMinhaConta } from "@app/conta/interface";
+import type { BlocoDoPainel } from "@app/painel/interface";
+import { Bloco } from "@app/ui";
+import { useSyncExternalStore } from "react";
+
+const MUDANCA = "drive:navegacao";
+const arquivos: PortaNativaDeArquivos = { modo: "mac", ...driveDoMac(canalDoApp()) };
+
+function observar(aoMudar: () => void) {
+  window.addEventListener("popstate", aoMudar);
+  window.addEventListener(MUDANCA, aoMudar);
+  return () => {
+    window.removeEventListener("popstate", aoMudar);
+    window.removeEventListener(MUDANCA, aoMudar);
+  };
+}
+
+function lugar(): LugarDoDrive {
+  const busca = new URLSearchParams(window.location.search);
+  if (busca.has("lixeira")) return "lixeira";
+  return idDoDrive.safeParse(busca.get("pasta")).data ?? null;
+}
+
+function endereco(destino: LugarDoDrive) {
+  if (destino === null) return "/drive";
+  if (destino === "lixeira") return "/drive?lixeira";
+  return `/drive?${new URLSearchParams({ pasta: destino })}`;
+}
+
+function irPara(destino: LugarDoDrive) {
+  if (destino === lugar()) return;
+  history.pushState(null, "", endereco(destino));
+  window.dispatchEvent(new Event(MUDANCA));
+}
+
+function observarConexao(aoMudar: () => void) {
+  window.addEventListener("offline", aoMudar);
+  window.addEventListener("online", aoMudar);
+  return () => {
+    window.removeEventListener("offline", aoMudar);
+    window.removeEventListener("online", aoMudar);
+  };
+}
+
+export function DriveMac() {
+  const { dados } = useMinhaConta();
+  const atual = useSyncExternalStore(observar, lugar, () => null);
+  const offline = useSyncExternalStore(
+    observarConexao,
+    () => !navigator.onLine,
+    () => false,
+  );
+  return (
+    <TelaDoDrive
+      arquivos={arquivos}
+      fuso={dados?.fuso ?? "UTC"}
+      navegacao={{ lugar: atual, endereco, irPara }}
+      offline={offline}
+    />
+  );
+}
+
+function useUsoDoDrive() {
+  return useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
+}
+
+function useAcompanhamento() {
+  const { dados, demorado, atualizadoEm, tentarDeNovo } = useUsoDoDrive();
+  const { dados: conta } = useMinhaConta();
+  return {
+    disponivel: Boolean(dados),
+    fuso: conta?.fuso ?? null,
+    demorado,
+    atualizadoEm,
+    tentarDeNovo,
+  };
+}
+
+function UsoDoDrive() {
+  const { dados, erro } = useUsoDoDrive();
+  const inteiro = new Intl.NumberFormat("pt-BR");
+  return (
+    <Bloco titulo="Drive" icone="drive">
+      {dados ? (
+        <p>
+          {inteiro.format(dados.total_bytes)} bytes usados, {inteiro.format(dados.trash_bytes)}{" "}
+          bytes na lixeira
+        </p>
+      ) : (
+        <p>{erro ? "O uso do Drive está indisponível." : "Carregando o uso do Drive…"}</p>
+      )}
+      <p>
+        <a href="/drive">Abrir Drive</a>
+      </p>
+    </Bloco>
+  );
+}
+
+export const blocoDoDriveNoMac: BlocoDoPainel = {
+  id: "drive",
+  titulo: "Drive",
+  Bloco: UsoDoDrive,
+  lugar: { coluna: "estreita", ordem: 1 },
+  acompanhamento: { consulta: "drive", useLeitura: useAcompanhamento },
+};
