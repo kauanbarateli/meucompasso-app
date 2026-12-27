@@ -7,6 +7,8 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
+| `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
+| `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
@@ -32,6 +34,7 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **`after` é do mesmo registro.** Tipo e identificador têm de bater. O cliente não se compara, porque quem entra de novo no Mac recebe outro `client_id`.
 - **Excluir com `after` só passa se a operação citada partiu do que a pessoa via.** Juntar mudança alheia, nela ou antes na cadeia, dá conflito.
 - **O que o cliente autorizado pode é conferido a cada pedido**, na concessão da pessoa: as capacidades que valem são as atuais que ela também aceitou. O token não as carrega. Cookie e `Bearer` juntos são recusados. Decisão e limites no [ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md).
+- **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
 - **Diagnóstico sem conteúdo.** Tipo, nome registrado, canal, código, duração, contagem e identificador do pedido; de erro interno, a classe e o código do banco, nunca a mensagem.
 - **A senha em claro pode ficar na memória.** Ameaça: quem lê a memória do processo a encontra depois de o cadastro terminar. Motivo: o derivado é calculado antes da transação, para nenhuma conexão ficar presa, e chega à biblioteca pelo contexto assíncrono (`identidade.ts`). Uma conexão aberta durante o próprio cadastro herda esse contexto, e a senha fica enquanto ela viver. Limite: nenhum caminho a leva a outro pedido, porque quem espera resposta dessa conexão lê o próprio contexto, e o derivado só é entregue para a mesma senha.
@@ -87,6 +90,14 @@ Consultas: `detalheDaOperacao` (com o conteúdo, enquanto existe) e `historicoDe
 
 **Limites conhecidos.** O estado que a fila muda não entra no diário de sincronização.
 
+## Credenciais de serviços de fora
+
+A tabela fica no esquema `connection_private`, com o papel próprio `app_secrets`, que o serviço assume dentro da transação da pessoa só para ler e gravar. O papel da pessoa e o da fila não a alcançam, e a política dele filtra o titular. A cifra é AES-256-GCM, presa à chave, ao titular e ao identificador: copiada para outra linha, não abre.
+
+`lerChaves` recebe `número:base64,número:base64`, com chaves de 32 bytes; a primeira é a atual. **Trocar de chave são dois passos:** primeiro a nova entra atrás da atual em todos os processos (`1:antiga,2:nova`), depois passa à frente (`2:nova,1:antiga`), e só então `trocarChave` roda. A antiga sai quando ela devolve zero trocadas e zero ilegíveis.
+
+**Ameaça.** Quem lê o ambiente do serviço e o banco abre tudo; quem lê só o banco, ou uma cópia dele, não. **Limite.** A chave fica na memória do processo, e o papel `app_service` pode assumir `app_secrets`: a separação protege de consulta errada e de exportação, não de quem executa código no serviço.
+
 ## Para um módulo entrar
 
 1. `entidade`: `ler`, `inserir`, `atualizar` e `remover`, sempre filtrando pelo titular.
@@ -104,9 +115,13 @@ Cada módulo escreve `lib/inventario.ts`, com uma entrada por tabela (`esquema.t
 Tabela com dado pessoal diz `guarda`, `para`, `prazo` (o que o código faz) e `recebe`; sem dado pessoal, diz `semDadoPessoal` com o motivo. A entrada vai, igual, para a "Lista completa" da política de privacidade (`apps/web/legal/privacidade-1.ts`, enquanto for rascunho): escreva para quem usa.
 `pnpm vitest run apps/web/tests/inventario.banco.test.ts` acusa tabela ou coluna sem declaração, repetida ou que não existe.
 
+## Aplicativos instalados
+
+A lista de aplicativos atendidos é fechada, em `lib/aplicativos.ts`; quem monta entrega as capacidades deles, com o texto da tela de aceite. Cada um é um aparelho (`identity.device`), com vida própria sem a sessão do navegador ([ADR 0029](../../docs/adr/0029-aparelho-com-vida-propria.md)). `identidade.aparelhos.encerrar` derruba um; `encerrarTodos` derruba os da conta e serve à operação.
+
 ## Ainda não existe
 
-Lote, recebimento e cursor (sincronização); conector de verdade e registro das operações no aplicativo (MC13-01 em diante); desligar módulo pela pessoa (hoje o executor aceita a função `moduloAtivo`, e ninguém a fornece); cadastro de clientes autorizados, telas finais de aceite (ADR 0019); limpeza das sessões vencidas (MC03-02); limite de pedidos; rotas de cadastro e entrada.
+Lote, recebimento e cursor (sincronização); conector de verdade e registro das operações no aplicativo (MC13-01 em diante); desligar módulo pela pessoa (hoje o executor aceita a função `moduloAtivo`, e ninguém a fornece); página Dispositivos, telas finais de aceite e cadastro de outros aplicativos além do Mac (ADR 0029); limpeza das sessões vencidas (MC03-02); limite de pedidos; rotas de cadastro e entrada.
 
 Testar: `pnpm vitest run packages/servidor` (precisa do Docker no ar).
 

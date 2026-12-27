@@ -179,7 +179,7 @@ async function decidir(
     );
   if (conflitos.length) return emConflito(atual, conflitos);
 
-  const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos);
+  const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos, atual);
   if (impedido) return impedido;
 
   return aplicado(versao, () => entidade.atualizar(contexto, id, alteracao(versao, lido.campos)));

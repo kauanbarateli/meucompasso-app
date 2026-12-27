@@ -1,4 +1,3 @@
-// capturas: MC21-01 --project=next
 import { fileURLToPath } from "node:url";
 import type { ConsultaDoDrive, ItemDoDrive } from "@app/arquivos/contrato";
 import type { Page } from "@playwright/test";

@@ -61,6 +61,8 @@ export default defineConfig<OpcoesDoRoteiro>({
       name: "next-safari",
       testMatch: [
         "aceite.spec.ts",
+        "agenda.spec.ts",
+        "reserva.spec.ts",
         "cadastro.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",

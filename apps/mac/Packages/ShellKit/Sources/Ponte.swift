@@ -24,6 +24,12 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case conta
     /// O envelope de `sync/v1`, já conferido, como JSON.
     case enviar(operacao: Data)
+    /// Onde a entrada está, e o que a página pode pedir dela: nenhum leva mais nada.
+    case acesso
+    case entrar
+    case cancelarEntrada
+    case abrirAceite
+    case drive(PedidoDoDrive)
 }
 
 public enum Ponte {
@@ -35,11 +41,15 @@ public enum Ponte {
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
+        "detalheDoEvento": ["id": formatoDeIdentificador],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
-        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"]
+        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "reservasDaTarefa": ["id": formatoDeIdentificador],
+        "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
     ]
 
     public static func ler(_ corpo: Any) -> Result<PedidoDaPonte, RecusaDaPonte> {
@@ -82,12 +92,21 @@ public enum Ponte {
         return com(["ok": true, chave: valor])
     }
 
+    public static func resposta(_ situacao: SituacaoDoAcesso) -> [String: Any] {
+        var acesso = ["status": situacao.estado.rawValue]
+        acesso["notice"] = situacao.aviso?.rawValue
+        return ["contract": contrato, "ok": true, "access": acesso]
+    }
+
     private static func conferir(_ corpo: Any) throws -> PedidoDaPonte {
         guard let pedido = corpo as? [String: Any], cabe(pedido, niveis: profundidade),
             let bytes = tamanho(pedido)
         else { throw RecusaDaPonte.mensagemInvalida }
         guard bytes <= limite else { throw RecusaDaPonte.grandeDemais }
         guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
+        if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
+            return .drive(try PedidoDoDrive.ler(tipo, pedido))
+        }
         switch pedido["type"] as? String {
         case "consultar":
             let esperados: Set<String> = ["contract", "type", "name"]
@@ -96,9 +115,11 @@ public enum Ponte {
                 let lidos = parametros(pedido["params"], de: nome)
             else { throw RecusaDaPonte.campoInvalido }
             return .consultar(nome: nome, parametros: lidos)
-        case "conta":
-            guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
-            return .conta
+        case "conta": return try semCampos(pedido, .conta)
+        case "acesso": return try semCampos(pedido, .acesso)
+        case "entrar": return try semCampos(pedido, .entrar)
+        case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
+        case "abrirAceite": return try semCampos(pedido, .abrirAceite)
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -107,6 +128,13 @@ public enum Ponte {
         default:
             throw RecusaDaPonte.tipoDesconhecido
         }
+    }
+
+    private static func semCampos(_ pedido: [String: Any], _ lido: PedidoDaPonte) throws
+        -> PedidoDaPonte
+    {
+        guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
+        return lido
     }
 
     /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.

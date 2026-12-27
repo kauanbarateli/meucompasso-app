@@ -20,6 +20,17 @@
   visibility: hidden;
 }
 
+.casca-situacao .tela-estado > .botao + .botao,
+.casca-aceite .tela-estado > .botao + .botao {
+  margin-left: var(--mc-space-12);
+}
+
+.casca-situacao .tela-estado > h3:focus-visible,
+.casca-aceite .tela-estado > h3:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
 .casca-sem-sessao {
   margin: auto;
 }

@@ -45,6 +45,18 @@ export function lerParede(texto: string): Parede | null {
   return { ano, mes, dia, hora, minuto, segundo };
 }
 
+/**
+ * O ano da parede sai do instante, e não do texto do Intl: o nome da era antes de Cristo muda
+ * com a versão do ICU, e o Node oficial de Linux nem o manda no calendário iso8601. A parede
+ * fica a menos de um mês do instante em UTC, então o ano só difere na virada.
+ */
+function anoDaParede(momento: number, mes: number): number {
+  const utc = new Date(momento);
+  const mesEmUtc = utc.getUTCMonth() + 1;
+  const virada = mes === 1 && mesEmUtc === 12 ? 1 : mes === 12 && mesEmUtc === 1 ? -1 : 0;
+  return utc.getUTCFullYear() + virada;
+}
+
 const formatos = new Map<string, Intl.DateTimeFormat>();
 
 export function paredeNoFuso(momento: number, fuso: string): Parede {
@@ -55,7 +67,6 @@ export function paredeNoFuso(momento: number, fuso: string): Parede {
       calendar: "iso8601",
       numberingSystem: "latn",
       hourCycle: "h23",
-      era: "short",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -67,10 +78,10 @@ export function paredeNoFuso(momento: number, fuso: string): Parede {
   }
   const partes = formato.formatToParts(new Date(momento));
   const campo = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? "";
-  const ano = Number(campo("year"));
+  const mes = Number(campo("month"));
   return {
-    ano: campo("era") === "BC" ? 1 - ano : ano,
-    mes: Number(campo("month")),
+    ano: anoDaParede(momento, mes),
+    mes,
     dia: Number(campo("day")),
     hora: Number(campo("hour")) % 24,
     minuto: Number(campo("minute")),

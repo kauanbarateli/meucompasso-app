@@ -69,6 +69,7 @@ describe("quem pode pedir", () => {
       titular: a.titular,
       canal: "agente",
       cliente: "agente-de-teste",
+      doAplicativo: false,
       capacidades: new Set(["anotacoes.ler"]),
     };
     const com = (capacidades: Sessao["capacidades"]) =>

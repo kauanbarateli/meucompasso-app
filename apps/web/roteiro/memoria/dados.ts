@@ -3,17 +3,43 @@
  * pela mesma regra do serviço e deixa o roteiro programar falhas.
  */
 
+import {
+  diaDaChaveDaExcecao,
+  eventoAlterado,
+  LIMITE_DE_RESERVAS_DA_TAREFA,
+  novaReserva,
+  novoEvento,
+  ocorrenciaAlterada,
+  reservaMovida,
+} from "@app/agenda/contrato";
+import {
+  aplicarMudanca,
+  type Compromisso,
+  type Evento,
+  horarioDaOcorrencia,
+  inicioDaSemana,
+  intervaloDoHorario,
+  mesmoHorario,
+  type Ocorrencia,
+  projetarIntervalo,
+  projetarSemana,
+  type ReservaDeTempo,
+} from "@app/agenda/dominio";
+import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
-import { diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
+import { diaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
 import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "@app/tarefas/dominio";
 
+import { type DesfechoDoEnvio, recusaDeProva } from "../envios.ts";
 import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
 
 interface Estado {
   biblioteca?: EstadoDaBiblioteca;
   fuso: Fuso;
   tarefas: TarefaDoDia[];
+  reservas?: ({ id: string; version?: number } & ReservaDeTempo)[];
+  eventos?: (Evento & { version: number; exceptions_version: number; excluido?: boolean })[];
   recibos: Record<string, { conteudo: string; recibo: Recibo }>;
 }
 
@@ -22,7 +48,7 @@ export interface Controle {
   perderRespostas: number;
   /** O próximo envio fica no ar até alguém chamar `soltar`. */
   segurar: boolean;
-  soltar(fim?: "sem_chegar" | "sem_resposta"): void;
+  soltar(fim?: DesfechoDoEnvio): void;
   derrubarConsultas: boolean;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
@@ -35,6 +61,7 @@ export interface Controle {
   /** Quantas leituras o serviço recebeu nesta página. */
   consultas: number;
   consultasPorNome: Record<string, number>;
+  enviosPorNome: Record<string, number>;
   tarefaDeOntem(titulo: string): void;
 }
 
@@ -82,6 +109,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     soltar() {},
     consultas: 0,
     consultasPorNome: {},
+    enviosPorNome: {},
     derrubarConsultas: sessionStorage.getItem("derrubar") === "sim",
     semSessaoDeProva: false,
     tarefasInvalidas,
@@ -101,11 +129,112 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     },
   };
 
+  function conflitoDeHorario(operacao: Operacao) {
+    const visto = operacao.changes.ocorrencia_vista?.next as
+      | Pick<Ocorrencia, "original_date" | "schedule">
+      | undefined;
+    if (!visto) return null;
+    const id = operacao.entity_id;
+    if (operacao.command === "moverReserva") {
+      const reserva = estado.reservas?.find((item) => item.id === id);
+      if (reserva && !mesmoHorario(reserva.schedule, visto.schedule)) return reserva.version ?? 1;
+    } else {
+      const evento = estado.eventos?.find((item) => item.id === id && !item.excluido);
+      const horario = evento && horarioDaOcorrencia(evento, visto.original_date);
+      if (evento && (!horario || !mesmoHorario(horario, visto.schedule))) return evento.version;
+    }
+    return null;
+  }
+
   function aplicar({ command, entity_id, observed_version, changes, after }: Operacao) {
     const atual = estado.tarefas.find((tarefa) => tarefa.id === entity_id);
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
     );
+    if (command === "criarEvento") {
+      const lido = novoEvento.safeParse(novos);
+      if (!lido.success || estado.eventos?.some(({ id }) => id === entity_id)) return null;
+      const { quando, ...texto } = lido.data;
+      estado.eventos ??= [];
+      estado.eventos.push({
+        ...texto,
+        ...quando,
+        id: entity_id,
+        version: 1,
+        exceptions_version: 0,
+        exceptions: [],
+      });
+      return 1;
+    }
+    if (command === "editarEvento") {
+      const registro = estado.eventos?.find(({ id }) => id === entity_id);
+      const lido = eventoAlterado.safeParse(novos);
+      if (!registro || registro.version !== observed_version || !lido.success) return null;
+      const { quando, exceptions_version, ocorrencia_vista: _vista, ...texto } = lido.data;
+      Object.assign(registro, texto, quando);
+      if (exceptions_version === null) registro.exceptions = [];
+      return ++registro.version;
+    }
+    if (command === "editarOcorrencia") {
+      const registro = estado.eventos?.find(({ id }) => id === entity_id);
+      const lido = ocorrenciaAlterada.safeParse(novos);
+      const chave = Object.keys(novos).find((campo) => diaDaChaveDaExcecao(campo) !== null);
+      const original_date = chave && diaDaChaveDaExcecao(chave);
+      if (
+        !registro ||
+        registro.excluido ||
+        registro.version !== observed_version ||
+        !lido.success ||
+        !chave ||
+        !original_date
+      )
+        return null;
+      const excecao = lido.data[chave] as { replacement: Compromisso | null } | null;
+      if (excecao) {
+        const { event } = aplicarMudanca(registro, {
+          scope: "one",
+          exception: { original_date, replacement: excecao.replacement },
+        });
+        if (!event) return null;
+        registro.exceptions = event.exceptions;
+      } else {
+        registro.exceptions = registro.exceptions.filter(
+          (item) => item.original_date !== original_date,
+        );
+      }
+      registro.exceptions_version = ++registro.version;
+      return registro.version;
+    }
+    if (command === "excluirEvento" || command === "restaurarEvento") {
+      const registro = estado.eventos?.find(({ id }) => id === entity_id);
+      const excluir = command === "excluirEvento";
+      if (
+        !registro ||
+        Boolean(registro.excluido) === excluir ||
+        registro.version !== observed_version
+      )
+        return null;
+      registro.excluido = excluir;
+      return ++registro.version;
+    }
+    if (command === "moverReserva") {
+      const registro = estado.reservas?.find(({ id }) => id === entity_id);
+      const lido = reservaMovida.safeParse(novos);
+      if (!registro || (registro.version ?? 1) !== observed_version || !lido.success) return null;
+      registro.schedule = lido.data.quando;
+      registro.version = (registro.version ?? 1) + 1;
+      return registro.version;
+    }
+    if (command === "criarReserva") {
+      const lido = novaReserva.safeParse(novos);
+      if (!lido.success || estado.reservas?.some(({ id }) => id === entity_id)) return null;
+      const { task_id, quando } = lido.data;
+      if (!estado.tarefas.some((tarefa) => tarefa.id === task_id && !tarefa.deleted_at))
+        return null;
+      estado.reservas ??= [];
+      estado.reservas.push({ id: entity_id, task_id: task_id as Id, schedule: quando });
+      return 1;
+    }
     if (command === "criarTarefa") {
       if (atual) return null;
       const criada = {
@@ -154,6 +283,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
         if (controle.semSessaoDeProva) throw new FalhaDeDados("sem_sessao", "Entre de novo.");
@@ -171,7 +301,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       if (nome === "detalheDaTarefa") {
         const tarefa = estado.tarefas.find(({ id }) => id === parametros?.id);
-        if (tarefa && !tarefa.deleted_at) return tarefa;
+        if (tarefa && !tarefa.deleted_at) return structuredClone(tarefa);
       }
       if (nome === "listaDeTarefas") {
         const filtro = parametros?.status;
@@ -182,6 +312,80 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
             : !tarefa.deleted_at && (!filtro || tarefa.status === filtro),
         );
         return montarListaDeTarefas(tarefas);
+      }
+      if (nome === "detalheDoEvento") {
+        const evento = estado.eventos?.find(({ id }) => id === parametros?.id);
+        if (evento && !evento.excluido) {
+          const { id, version, exceptions_version, ...definition } = evento;
+          return { id, version, exceptions_version, definition };
+        }
+      }
+      if (nome === "reservasDaTarefa") {
+        const tarefa = estado.tarefas.find(
+          ({ id, deleted_at }) => id === parametros?.id && !deleted_at,
+        );
+        if (!tarefa) throw new FalhaDeDados("nao_encontrado", "Tarefa não encontrada.");
+        const reservas = (estado.reservas ?? []).filter(({ task_id }) => task_id === tarefa.id);
+        return {
+          time_zone: estado.fuso,
+          limited: reservas.length > LIMITE_DE_RESERVAS_DA_TAREFA,
+          occurrences: reservas
+            .slice(-LIMITE_DE_RESERVAS_DA_TAREFA)
+            .reverse()
+            .map(({ id: event_id, schedule }) => ({
+              event_id,
+              ...intervaloDoHorario(schedule, estado.fuso),
+            })),
+        };
+      }
+      if (nome === "detalheDaReserva") {
+        const reserva = estado.reservas?.find(({ id }) => id === parametros?.id);
+        const tarefa = estado.tarefas.find(
+          ({ id, deleted_at }) => id === reserva?.task_id && !deleted_at,
+        );
+        if (reserva && tarefa)
+          return { ...reserva, title: tarefa.title, version: reserva.version ?? 1 };
+      }
+      if (nome === "semanaDaAgenda" || nome === "agendaDoPainel") {
+        const reservas = (estado.reservas ?? []).flatMap((reserva): Evento[] => {
+          const tarefa = estado.tarefas.find(
+            ({ id, deleted_at }) => id === reserva.task_id && !deleted_at,
+          );
+          return tarefa
+            ? [
+                {
+                  ...reserva,
+                  title: tarefa.title,
+                  category: "work",
+                  recurrence: null,
+                  exceptions: [],
+                },
+              ]
+            : [];
+        });
+        const eventos = [
+          ...(estado.eventos ?? []).filter(({ excluido }) => !excluido),
+          ...reservas,
+        ];
+        const today = hoje();
+        const painel = nome === "agendaDoPainel";
+        const date = parametros?.date ? diaCivil(parametros.date) : today;
+        const semana = painel
+          ? projetarIntervalo(eventos, today, estado.fuso, relogio.agora())
+          : projetarSemana(eventos, date, estado.fuso);
+        const starts_on = painel ? inicioDaSemana(today) : semana.starts_on;
+        const ocorrencias = painel ? semana.occurrences.slice(0, 3) : semana.occurrences;
+        return {
+          ...semana,
+          starts_on,
+          ends_before: somarDias(starts_on, 7),
+          today,
+          time_zone: estado.fuso,
+          occurrences: ocorrencias.map(({ description, ...dados }) => ({
+            ...dados,
+            has_description: Boolean(description),
+          })),
+        };
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
@@ -199,15 +403,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         : resposta;
     },
     async enviar(operacao) {
+      controle.enviosPorNome[operacao.command] =
+        (controle.enviosPorNome[operacao.command] ?? 0) + 1;
       const falha = controle.proximaFalhaDeEnvio;
       delete controle.proximaFalhaDeEnvio;
       if (falha === "aceite_pendente")
         throw new FalhaDeDados(falha, "Leia e aceite os textos para continuar.");
       if (controle.segurar) {
         controle.segurar = false;
-        const fim = await new Promise<"sem_chegar" | "sem_resposta" | undefined>((pronto) => {
+        const fim = await new Promise<DesfechoDoEnvio | undefined>((pronto) => {
           controle.soltar = pronto;
         });
+        if (fim === "recusada") return recusaDeProva(operacao);
         if (fim === "sem_chegar") throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
         if (fim === "sem_resposta") controle.perderRespostas++;
       }
@@ -218,16 +425,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
-        const version = leitura ? null : aplicar(operacao);
+        const conflito = conflitoDeHorario(operacao);
+        const version = leitura || conflito !== null ? null : aplicar(operacao);
         feito = {
           conteudo,
           recibo: leitura ?? {
             operation_id: operacao.operation_id,
             entity_id: operacao.entity_id,
-            result: version === null ? "rejected" : "applied",
-            code: version === null ? "invalido" : null,
-            message: version === null ? "Confira os campos e tente de novo." : null,
-            version,
+            result: conflito !== null ? "conflict" : version === null ? "rejected" : "applied",
+            code: version === null && conflito === null ? "invalido" : null,
+            message:
+              version === null && conflito === null ? "Confira os campos e tente de novo." : null,
+            version: conflito ?? version,
           },
         };
         estado.recibos[operacao.operation_id] = feito;

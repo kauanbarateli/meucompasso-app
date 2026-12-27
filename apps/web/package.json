@@ -11,6 +11,7 @@
     "vitrine": "vite --config vite.config.ts",
     "vitrine:build": "vite build --config vite.config.ts",
     "vitrine:testar": "playwright test --config playwright.vitrine.config.ts",
+    "conexoes:testar": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.conexoes.config.ts",
     "legal:testar": "playwright test --config playwright.legal.config.ts",
     "autorizacao:testar": "playwright test --config playwright.autorizacao.config.ts",
     "vitrine:next:build": "FN03_VITRINE=1 next build",
@@ -19,11 +20,13 @@
     "roteiro": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.roteiro.config.ts"
   },
   "dependencies": {
+    "@app/agenda": "workspace:*",
     "@app/arquivos": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/conectores": "workspace:*",
+    "@app/conexoes": "workspace:*",
     "@app/conta": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/servidor": "workspace:*",
