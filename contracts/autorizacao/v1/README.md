@@ -1,0 +1,28 @@
+# Autorização v1
+
+Como o app de Mac, e depois o Timbro e os agentes, ganham acesso a uma conta: código de uso único e PKCE no navegador do sistema. Lido pelo serviço, pelo app em Swift, pelo simulador dos ensaios e pelos testes.
+
+| Exemplo | O que é |
+|---|---|
+| `pedido.exemplo.json`, `pedido.mac.exemplo.json` | parâmetros do pedido de autorização, na URL aberta no navegador |
+| `retorno.exemplo.json` | parâmetros com que o navegador volta ao app, em `http://127.0.0.1:{porta}/retorno` |
+| `troca.exemplo.json` | corpo da troca do código, como formulário, em `/oauth/oauth2/token` |
+| `renovacao.exemplo.json` | corpo da renovação, no mesmo endereço |
+| `token.exemplo.json`, `token.mac.exemplo.json` | resposta da troca e da renovação |
+| `erro.concessao.exemplo.json` | recusa definitiva: a concessão não vale mais |
+
+## Encerrar o próprio aparelho
+
+`POST /oauth/aparelho/encerrar`, com `Authorization: Bearer <acesso>` e sem cookie nem corpo. Aceita somente o Mac e o Timbro e encerra a ligação dona daquele acesso, sem afetar outras ligações ou transcrições. `204`: encerrada, inclusive na repetição com o mesmo acesso válido. `401`: acesso inválido ou vencido, cliente de fora, corpo ou cookie presente, ou entrada mais nova no mesmo aparelho; nada muda. Com acesso vencido, o Timbro apaga sua credencial local mesmo assim; a pessoa pode encerrar a ligação pela página Dispositivos.
+
+## Regras
+
+- O cliente gera um verificador PKCE e um estado novos a cada tentativa e compara o estado antes de usar o código.
+- Endereço fica no histórico do navegador e nos registros de quem hospeda: o pedido e o retorno não levam conta, nome do computador nem identificador de aparelho.
+- `installation_id` são 256 bits que o Mac sorteia uma vez e guarda no Keychain. Vai só no corpo da troca do código, nunca na renovação nem em endereço. O serviço não o grava nem o escreve em erro, registro ou diagnóstico, e recusa o valor ausente ou malformado antes de consumir o código.
+- O serviço calcula `device_id` = base64url(SHA-256(`aparelho/v1` + LF + conta + LF + `installation_id`)), guarda só o resultado e o devolve com `account` na resposta da troca. A mesma instalação na mesma conta dá o mesmo aparelho; em outra conta, outro. O identificador não é segredo nem prova: o serviço só o procura dentro da conta.
+- `invalid_grant` é a única resposta que encerra o acesso no cliente. Sem resposta, com erro do serviço ou sem rede, o cliente guarda o que tem.
+- As capacidades são consultadas no serviço a cada pedido, nunca aceitas do cliente nem do token.
+- Código, tokens, verificadores e `installation_id` não entram em diagnóstico.
+
+Os exemplos usam só valores sintéticos. A resposta da troca segue o provedor OAuth 2.1 da versão fixada.

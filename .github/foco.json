@@ -1,0 +1,1 @@
+{"testes": ["packages/servidor/tests/saida-do-aparelho.banco.test.ts", "apps/web/tests/pareamento-timbro.banco.test.ts", "apps/web/tests/privadas.banco.test.ts"]}
