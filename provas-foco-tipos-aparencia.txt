@@ -1,4 +1,4 @@
-provas/foco-tipos-aparencia (4d0a6f8bfa2578c0298cd76a13404671ea081517): VERDE
+provas/foco-tipos-aparencia (dc69afaa65a7dce64dee0fcfa26b7fea0488d678): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 21 s
+tipos: success, 24 s
