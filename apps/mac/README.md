@@ -113,7 +113,7 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - A página só carrega o que veio no pacote, por `pacote://app/`, sem rede própria (`connect-src 'none'`). O endereço de uma tela, como `pacote://app/tarefas`, recebe a mesma página.
 - A ponte atende só o quadro principal dessa origem, com lista fechada de mensagens, campos, tipos e tamanho. O registro guarda só a classe da recusa.
 - Não há volta a um documento anterior: menu, gesto e histórico são recusados. Trocar de tela dentro da página continua valendo. Quando a conta muda, o app troca a janela web, e a página anterior e o histórico dela saem junto.
-- Link de fora abre no navegador do sistema. Não há segunda janela.
+- Link de fora abre no navegador do sistema. Não há segunda janela, e pedido de janela nova para um endereço do pacote não troca o documento, para não levar o que está escrito.
 - O dia e os prazos das telas saem do relógio do serviço, como no navegador, e não do relógio do Mac.
 - Quem fala com o serviço é o Swift. Resposta que repete um token é descartada antes de chegar à página. Com a conta de ensaio, a sessão fica só na memória; na entrada pelo navegador, o acesso fica no Chaveiro.
 - O pedido fica preso à conta da tela: com cookie ela vai em `x-app-account`; com o token do aparelho, o app confere antes de enviar. Se o acesso passar a ser de outra conta, nada da tela vai para ela.
@@ -121,7 +121,8 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - Quem já entrou antes da Biblioteca precisa entrar de novo pelo navegador e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
 - O mesmo vale para quem entrou antes de Hábitos: entra de novo e autoriza ver e mudar os hábitos.
 - Hábitos precisa de internet no app: o módulo não tem `local.ts`. Sem conexão, a tela diz que não carregou e oferece tentar de novo, e o que já estava na tela fica.
-- Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela e pausa toda a fila. A pessoa aceita no navegador. Ao voltar ao app, uma leitura real confirma o aceite antes de descobrir a tela e retomar o envio. "Já aceitei" também faz essa conferência. A trava vale igual, e só solta depois que as duas coberturas saíram. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
+- Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela e pausa toda a fila. A pessoa aceita no navegador. Ao voltar ao app, uma leitura real confirma o aceite antes de descobrir a tela e retomar o envio. "Já aceitei" também faz essa conferência. A trava vale igual, e só solta depois que as duas coberturas saíram. O link "Ler e aceitar os textos", que uma janela deixa depois do envio recusado, abre a mesma tela por cima dela, sem trocar de documento; aberta assim, Voltar, Escape e Cancelar devolvem ao rascunho. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
+- ⌘R, Ir > Painel, Encerrar e "Sair desta página" perguntam antes quando há texto por salvar; a troca de conta não pergunta. Sem resposta da página em 2 segundos, ⌘R, Ir > Painel e Encerrar seguem assim mesmo, e os dois primeiros trocam a janela web por outra: é a saída de uma tela travada, e o que a página guardava só para aquela janela se perde. Encerrar vale também para o Dock e o desligamento do Mac, que mandam o mesmo pedido; o sinal de término do processo (`kill`) encerra na hora, sem passar pela janela.
 
 ## Sem internet
 

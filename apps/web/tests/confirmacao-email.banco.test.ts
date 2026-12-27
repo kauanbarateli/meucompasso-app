@@ -244,8 +244,61 @@ it("a disputa cria uma só conta vazia e conserva a conta e a sessão anteriores
       (await apiDaPessoa(antiga.titular, antiga.cookie, "consultas/listaDeTarefas")).corpo,
     ),
   ).not.toContain("Registro novo sintético");
+  const credenciais = await ambiente.comoAdmin<{
+    vinculada: boolean;
+    provedor: string;
+    tem_senha: boolean;
+    tem_datas: boolean;
+  }>(
+    `SELECT "accountId" = "userId"::text AS vinculada, "providerId" AS provedor,
+            password IS NOT NULL AS tem_senha, "createdAt" IS NOT NULL AND "updatedAt" IS NOT NULL AS tem_datas
+       FROM identity.account WHERE "userId" = ANY($1::uuid[]) ORDER BY "userId"`,
+    [[antiga.titular, nova]],
+  );
+  expect(credenciais).toEqual([
+    { vinculada: true, provedor: "credential", tem_senha: true, tem_datas: true },
+    { vinculada: true, provedor: "credential", tem_senha: true, tem_datas: true },
+  ]);
   const entrada = await enviar(entrar, { email: antiga.email, senha: pedido.senha });
   expect(entrada.status).toBe(200);
+
+  const substituto = `${crypto.randomUUID()}@exemplo.invalid`;
+  expect(
+    (
+      await enviar(
+        trocar,
+        { email: substituto, senhaAtual: "trilha-sintetica-original" },
+        antiga.cookie,
+        antiga.titular,
+      )
+    ).status,
+  ).toBe(200);
+  expect((await enviar(reenviar, {}, antiga.cookie, antiga.titular)).status).toBe(200);
+  const caixaSubstituta: { link: string } = { link: "" };
+  await expect
+    .poll(async () => {
+      const confirmacao = montagem()
+        .caixaDeEmail?.retirar(substituto)
+        .find((m) => m.tipo === "confirmacao");
+      if (confirmacao?.tipo === "confirmacao") caixaSubstituta.link = confirmacao.link;
+      return Boolean(caixaSubstituta.link);
+    })
+    .toBe(true);
+  expect(
+    (
+      await enviar(
+        confirmar,
+        { token: new URL(caixaSubstituta.link).hash.slice(1) },
+        antiga.cookie,
+        antiga.titular,
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    await ambiente.comoAdmin("SELECT user_id FROM identity.separated_access WHERE user_id = $1", [
+      antiga.titular,
+    ]),
+  ).toEqual([]);
 });
 
 it.each(["confirmado", "trocado"] as const)(

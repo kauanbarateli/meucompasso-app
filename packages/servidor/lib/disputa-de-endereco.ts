@@ -113,7 +113,7 @@ export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao:
             [titular, dados.nome, pedido.email, dados.agora],
           );
           await cliente.query(
-            'INSERT INTO identity.account ("accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, \'credential\', $1, $2, $3, $3)',
+            'INSERT INTO identity.account ("accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1::uuid::text, \'credential\', $1::uuid, $2, $3, $3)',
             [titular, derivado, dados.agora],
           );
           await cliente.query(

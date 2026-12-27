@@ -72,7 +72,7 @@ export function NovaTarefa({
   aoMudar: () => void;
   aoFechar: () => void;
 }) {
-  const { dados, relogio } = useCliente();
+  const { dados, relogio, aceitesConfirmados = 0 } = useCliente();
   const janela = useRef<HTMLDialogElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
@@ -117,6 +117,19 @@ export function NovaTarefa({
       aoFechar();
     },
   });
+
+  // Aceitos os textos com a janela aberta, o aviso sai e o foco vai a quem salva. Nada é salvo
+  // sozinho.
+  const botaoDeSalvar = useRef<HTMLButtonElement>(null);
+  const aceitesVistos = useRef(aceitesConfirmados);
+  useEffect(() => {
+    if (aceitesVistos.current === aceitesConfirmados) return;
+    aceitesVistos.current = aceitesConfirmados;
+    if (!aceitePendente) return;
+    setAceitePendente(false);
+    setFalha(null);
+    botaoDeSalvar.current?.focus();
+  }, [aceitesConfirmados, aceitePendente]);
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -282,6 +295,7 @@ export function NovaTarefa({
               Cancelar
             </Botao>
             <Botao
+              ref={botaoDeSalvar}
               type="submit"
               variante="horizonte"
               className="dialogo-salvar"

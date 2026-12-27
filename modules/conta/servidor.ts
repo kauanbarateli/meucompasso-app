@@ -8,6 +8,7 @@ import { type Kysely, sql } from "kysely";
 import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
 import { type Conta, recusaDaSenha } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
@@ -55,11 +56,48 @@ export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
     inventario,
+    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
     comandos: {},
     consultas: { minhaConta },
     dadosDaConta: {
+      partesAdicionais: [aparelhosNaCopia],
+      leitura: {
+        conta: {
+          titulo: "Conta",
+          arquivo: "conta",
+          campos: {
+            timezone: { rotulo: "Fuso horário" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        estadoDoEmail: {
+          titulo: "Estado do e-mail",
+          arquivo: "estado-do-email",
+          campos: {
+            pending_address: { rotulo: "Novo endereço pendente" },
+            pending_at: { rotulo: "Pedido em", formato: "instante" },
+            separated_at: { rotulo: "Separada em", formato: "instante" },
+            expires_at: { rotulo: "Prazo", formato: "instante" },
+            expired_at: { rotulo: "Marcada como vencida em", formato: "instante" },
+          },
+        },
+        aceites: {
+          titulo: "Textos aceitos",
+          arquivo: "textos-aceitos",
+          campos: {
+            document: {
+              rotulo: "Documento",
+              codigos: ["privacidade", "termos"],
+              valores: { privacidade: "Política de privacidade", termos: "Termos de uso" },
+            },
+            text_version: { rotulo: "Versão do texto" },
+            accepted_at: { rotulo: "Aceito em", formato: "instante" },
+          },
+        },
+      },
       async exportar({ banco, titular }) {
         return {
+          estadoDoEmail: (await sql`SELECT * FROM current_owner_email_state()`.execute(banco)).rows,
           conta: await tabelas(banco)
             .selectFrom("accounts")
             .select(["timezone", "created_at"])
@@ -72,8 +110,6 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
-          // Os aparelhos ficam no esquema de identidade: a função só mostra os desta pessoa.
-          aparelhos: (await sql`SELECT * FROM current_devices()`.execute(banco)).rows,
         };
       },
       /**

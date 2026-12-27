@@ -26,6 +26,7 @@
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",
+    "@app/cofre": "workspace:*",
     "@app/conectores": "workspace:*",
     "@app/conexoes": "workspace:*",
     "@app/conta": "workspace:*",
@@ -37,6 +38,7 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "@app/reunioes": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
