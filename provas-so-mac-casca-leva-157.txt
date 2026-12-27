@@ -1,0 +1,7 @@
+provas/so-mac-casca-leva-157 (8526cd982c55f2bae9c0d6c6a97378ef6bc6cb52): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 186 s, 107 passaram, 3 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/consumo.spec.ts › a casca e o motor em repouso contam as chamadas à ponte de rede por oito horas ⇒ Error: Chamadas pela ponte: consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, consultar, motorReceber. Consultas: agendaDoPainel, agendaDoSeu
+  [mac-casca] ../../mac/roteiro/mc06-03-local.spec.ts › com confirmação pendente, o disco que falha na ação nova é dito ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('alert') Expected: visible Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <div role="alert">…</div> aka getByText('Falha sintética no disco.') 2) <div role="alert">…</div> aka getByText('Não foi possível conf
+  [mac-casca] ../../mac/roteiro/mc06-03-local.spec.ts › com confirmação pendente e rede, outra ação diz por que não saiu ⇒ Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Confirme a alteração anterior antes de fazer outra." Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <div role="alert">…</div> aka getByText('Confirme a alteração anteri
