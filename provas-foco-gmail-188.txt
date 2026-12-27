@@ -1,0 +1,13 @@
+provas/foco-gmail-188 (7ef40d15e6f562728f705a2f4b3bacb823c5a04b): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 66 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  servidor/montagem.ts(839,5): error TS2322: Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonl
+  Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonly trabalhos: ...; }; readonly pausar: ...; 
+  Types of property 'servicoValido' are incompatible.
+  Type '(contexto: Parameters<typeof conexoesParaIa>[0], id: Parameters<(contexto: Contexto, conexao: Id, geracao: number, ocorrencia: OcorrenciaDoConector) => Promise<boolean>>[1]) => Promise<boolean>' is not assignable to type '(contexto: Pick<Contexto, "banco" | "titular">, id: Id) => Promise<boole
+  Types of parameters 'contexto' and 'contexto' are incompatible.
+  Type 'Pick<Contexto, "banco" | "titular">' is missing the following properties from type 'Contexto': fuso, agora
+  tests/clickup-avisos.banco.test.ts(110,5): error TS2322: Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos
+  Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonly trabalhos: ...; }; readonly pausar: ...; 
