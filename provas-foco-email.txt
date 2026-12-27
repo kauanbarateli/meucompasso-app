@@ -1,10 +1,7 @@
-provas/foco-email (03b129c75eb624e07e60ce1b286e3e330d725686): VERMELHO
-minutos: 2
+provas/foco-email (c78ee078f069eb6a7e4e42b22d5ea12479bb97a8): VERMELHO
+minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 103 s, 230 passaram, 2 falharam, 2 pulados
+foco: failure, 38 s, 3 passaram, 1 falharam, 0 pulados
   1x só a sessão titular confirma o link, mesmo em dois cliques ⇒ AssertionError: expected 400 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/confirmacao-email.banco.test.ts:46:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meuc
-  1x o código limita cinco erros e o link vence em uma hora ⇒ AssertionError: expected true to be false // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/confirmacao-email.banco.test.ts:61:5 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompas
   diferença: - 200
   diferença: + 400
-  diferença: - false
-  diferença: + true
