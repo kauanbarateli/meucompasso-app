@@ -11,3 +11,4 @@ CREATE TABLE operation_diagnostics.usage_totals (
   PRIMARY KEY (day, event, name, module, channel, code)
 );
 GRANT SELECT, INSERT, UPDATE, DELETE ON operation_diagnostics.usage_totals TO app_worker;
+GRANT SELECT ON operation_diagnostics.usage_totals TO app_backup_diagnostico;

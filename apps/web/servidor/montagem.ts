@@ -8,10 +8,12 @@ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
 import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
+import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
+import { reunioesNoServidor } from "@app/reunioes/servidor";
 import {
   type Api,
   criarApi,
@@ -21,6 +23,7 @@ import {
 } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
 import { criarRecebimentoDeDiagnostico } from "@app/servidor/diagnostico";
+import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
@@ -28,6 +31,7 @@ import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
 // Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
 import { after } from "next/server.js";
+import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { exigidos } from "../legal/textos.ts";
 import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
@@ -50,6 +54,12 @@ const origemDaRede = (pedido: Request) => {
 const agendaNoServidor = criarAgendaNoServidor(registrar);
 
 export const CONTA = contaNoServidor;
+export function cofreLiberado(titular: string): boolean {
+  return (process.env.COFRE_CONTAS_DE_TESTE ?? "")
+    .split(",")
+    .some((id) => id.trim().toLowerCase() === titular);
+}
+
 export const MODULOS = [
   contaNoServidor,
   tarefasNoServidor,
@@ -57,7 +67,10 @@ export const MODULOS = [
   agendaNoServidor,
   bibliotecaNoServidor,
   arquivosNoServidor,
+  reunioesNoServidor,
+  moduloDosPacotes,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
+  criarCofreNoServidor(cofreLiberado),
   moduloDoAssistente({
     fontes: [
       {
@@ -101,6 +114,7 @@ function exigirAmbiente(nome: string): string {
 interface Montagem {
   api: Api;
   receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null;
+  apiDeExportacao: ReturnType<typeof criarApiDeExportacao>;
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb["porta"] };
   armazenamento: ArmazenamentoDaWeb | undefined;
   /**
@@ -139,6 +153,7 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;
   const simulados =
     process.env.NODE_ENV !== "production" && chaves ? provedoresDeDesenvolvimento(origem) : [];
+  const aceitesExigidos = exigidos();
   const reais = chaves
     ? provedoresConfigurados(
         process.env,
@@ -149,7 +164,7 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   const conexoes = criarConexoes({
     banco,
     conta: CONTA,
-    aceitesExigidos: exigidos(),
+    aceitesExigidos,
     provedores: [
       ...simulados.filter((p) => !reais.some((real) => real.servico === p.servico)),
       ...reais,
@@ -173,22 +188,8 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   ]);
   const diagnostico = montarDiagnostico({ connectionString, modulos, relogio });
   const registrarDaOperacao = receberDiagnostico ?? diagnostico.registrar;
-  const executor = criarExecutor({
-    // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
-    // Cabem os cinco de cada módulo e a tomada.
-    banco: bancoDoExecutor,
-    conta: CONTA,
-    modulos,
-    relogio,
-    ids,
-    chave,
-    registrar: registrarDaOperacao,
-    diagnostico: diagnostico.metadados,
-    manterDiagnostico: diagnostico.manter,
-    ...(armazenamento && { armazenamento: armazenamento.porta }),
-  });
-  const fontes = {
-    aceitesExigidos: exigidos(),
+  const fontes: Montagem["fontes"] = {
+    aceitesExigidos,
     banco,
     sessoes: identidade,
     conta: CONTA,
@@ -203,10 +204,29 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     ...(armazenamento && { armazenamento: armazenamento.porta }),
     versoesMinimas: VERSOES_MINIMAS,
   };
+  const exportacao = criarExportacao(fontes, {
+    exclusoes: FORA_DA_EXPORTACAO,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+  });
+  const executor = criarExecutor({
+    // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
+    // Cabem os cinco de cada módulo e a tomada.
+    banco: bancoDoExecutor,
+    conta: CONTA,
+    modulos: comConfigurados(modulos, [exportacao.modulo]),
+    relogio,
+    ids,
+    chave,
+    registrar: registrarDaOperacao,
+    diagnostico: diagnostico.metadados,
+    manterDiagnostico: diagnostico.manter,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+  });
+  const apiDeExportacao = criarApiDeExportacao(fontes, identidade, exportacao);
   const api = criarApi(fontes);
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
-  const rotasDeConexao = criarRotasDeConexao({ ...fontes, conexoes });
+  const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
   const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
   const enviarEmail: EnviarEmail | undefined = caixaDeEmail
     ? (mensagem) => {
@@ -246,6 +266,7 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
           },
         })
       : null,
+    apiDeExportacao,
     fontes,
     apiDaPintura,
     executor,

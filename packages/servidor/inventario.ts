@@ -50,6 +50,11 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "operation_diagnostics.usage_totals",
+    colunas: colunas({ tecnico: "day event name module channel code count duration_ms" }),
+    semDadoPessoal: `Totais de uso por operação e dia, sem referência à conta, para acompanhar quantidade e duração. Guarda de ${GUARDA_DIAS} dias; a limpeza diária em lotes remove os dados após a folga e pode atrasar se houver acúmulo.`,
+  },
+  {
     tabela: "operation_diagnostics.episodes",
     colunas: colunas({ tecnico: "code active" }),
     semDadoPessoal: "Quais alertas de operação estão em curso, sem referência à conta.",
