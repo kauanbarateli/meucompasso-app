@@ -171,6 +171,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       ...PROJECOES.filter(
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
+      "public.appearance",
       "public.connection_permissions",
       "public.account_profiles",
       "public.habits",

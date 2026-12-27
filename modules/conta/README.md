@@ -55,4 +55,4 @@ As duas formas de troca encerram as sessões anteriores, as autorizações de cl
 
 A web usa a mesma rota de saída nos Ajustes e no aceite. O serviço já expõe a porta interna `Identidade.aparelhos.encerrar` para encerrar um aparelho ativo. A decisão sobre desligar o acesso local, conservar pendências e retirar a sessão do Chaveiro cabe ao MC02-06.
 
-Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.
+A aparência é da conta e pode ser alterada nos Ajustes das duas cascas. A leitura ao voltar ao foco busca a escolha atual; sem rede permanece a última aparência aplicada, e a gravação pede conexão. A primeira pintura usa somente as escolhas guardadas no aparelho. Exclusão com prazo chega em ticket próprio. Testar: `pnpm vitest run modules/conta apps/web`.

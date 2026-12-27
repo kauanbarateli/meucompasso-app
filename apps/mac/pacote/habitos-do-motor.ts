@@ -104,9 +104,9 @@ export function ligarHabitosAoMotor(
   async function lerLocal(nome: string, parametros?: Record<string, string>) {
     if (!aceitaDadosLocais()) return;
     const visao = await motor.visao();
-    const temHabitos = visao.registros.some(({ type }) => type === "habito");
-    if (!temHabitos && !(await motor.temLeituraConferida())) return;
-    if (!aceitaDadosLocais()) return;
+    // Sem nenhum hábito, a cópia não diz que não há: logo depois de atualizar o app ela só tem
+    // tarefas. Melhor a falta de leitura do que "nenhum hábito" para quem tem.
+    if (!visao.registros.some(({ type }) => type === "habito") || !aceitaDadosLocais()) return;
     const leitura = leituraDosHabitosDoMotor(visao);
     const quando = { agora: relogio.agora(), fuso: motor.fuso() };
     if (nome === "rotinaDeHabitos") return rotinaDeHabitos(leitura, quando);

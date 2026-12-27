@@ -9,12 +9,12 @@ import { describe, expect, test } from "vitest";
 import { geradorRepetivel } from "./apoio.ts";
 
 const CATALOGO: Catalogo = {
-  criarLista: { type: "lista", acao: "criar", campos: ["nome"] },
+  criarLista: { type: "lista", acao: "criar", campos: ["nome", "proibido", "outro"] },
   marcar: { type: "lista", acao: "editar", porCampo: true },
 };
 
-/** O serviço daqui recusa o campo `proibido`, como um dia que ele não aceita. */
-const ler = (_: string, valores: Campos) => ("proibido" in valores ? null : valores);
+/** O serviço daqui recusa marcar `proibido`, como um dia que ele não aceita. */
+const ler = (_: string, valores: Campos) => (valores.proibido === true ? null : valores);
 
 async function preparar() {
   const relogio = relogioControlado(instante("2026-03-16T14:00:00.000Z"));
@@ -26,7 +26,11 @@ async function preparar() {
     ids: geradorRepetivel(relogio, 14),
     catalogo: CATALOGO,
   });
-  const { entityId } = await motor.registrar({ command: "criarLista", changes: { nome: "Dias" } });
+  // Os dias nascem sem marca: o que a tela diz ter visto é o que o serviço tem.
+  const { entityId } = await motor.registrar({
+    command: "criarLista",
+    changes: { nome: "Dias", proibido: false, outro: false },
+  });
   await motor.sincronizar();
   return { motor, entityId };
 }

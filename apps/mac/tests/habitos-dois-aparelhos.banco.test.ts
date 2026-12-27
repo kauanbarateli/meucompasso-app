@@ -6,6 +6,7 @@ import { habitosNoServidor } from "@app/habitos/servidor";
 import { armazemEmMemoria } from "@app/sync/memoria";
 import { criarMotor, type Motor } from "@app/sync/motor";
 import type { RespostaDeEnvio, RespostaDeRecebimento } from "@app/sync/protocolo";
+import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { campoDoDia } from "../../../modules/habitos/contrato.ts";
@@ -17,7 +18,8 @@ const DIA = 24 * 60 * 60 * 1000;
 let ambiente: Ambiente;
 beforeAll(async () => {
   ambiente = await abrirAmbiente({
-    modulos: [contaNoServidor, habitosNoServidor],
+    // O recebimento parte das tarefas: sem o módulo delas, a rota responde que não existe.
+    modulos: [contaNoServidor, tarefasNoServidor, habitosNoServidor],
     conta: contaNoServidor,
   });
 });
@@ -45,6 +47,8 @@ function mac(pessoa: Pessoa) {
             body: JSON.stringify({ ...pedido, types: ["tarefa", "habito"] }),
           }),
         );
+        // Um recebimento recusado deixaria a cópia vazia e o teste falharia mais adiante.
+        expect(resposta.status).toBe(200);
         return (await resposta.json()) as RespostaDeRecebimento;
       },
       async enviar(pedido) {
