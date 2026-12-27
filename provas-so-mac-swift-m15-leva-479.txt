@@ -1,0 +1,7 @@
+provas/so-mac-swift-m15-leva-479 (b9a585c4c86e0ba79a60edd7950d3c7bf30ebb63): VERMELHO
+minutos: 1
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 19 s
+  apps/mac/Packages/ShellKit/Sources/Ponte.swift:334:27: error: cannot call value of non-function type '[String : Any]'
+  |                           `- error: cannot call value of non-function type '[String : Any]'
+  error: fatalError
