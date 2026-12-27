@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/montagem.banco.test.ts", "apps/web/tests/textos.test.ts", "config/fronteiras/tests/arquivos.test.ts", "config/fronteiras/tests/consultas-locais.test.ts", "config/fronteiras/tests/sem-dialogos-nativos.test.ts", "config/fronteiras/tests/tokens-cor7.test.ts", "config/fronteiras/tests/verificar.test.ts"]}
