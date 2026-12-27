@@ -200,6 +200,30 @@ it("dez pedidos sem sessão não tiram a recuperação da dona: passado o teto, 
   }
 });
 
+it("o teto diário não impede a disputa do endereço por confirmar", {
+  timeout: 60_000,
+}, async () => {
+  const { email } = await conta(false);
+  await caixa(email);
+  const inicio = Date.now();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const pedirEDrenar = async () => {
+    expect((await pedir(email)).status).toBe(200);
+    return (await caixa(email)).map((mensagem) => mensagem.tipo);
+  };
+  for (const hora of [0, 1.02, 2.04, 3.06]) {
+    vi.setSystemTime(inicio + hora * 60 * 60_000);
+    for (let n = 0; n < 3; n++) {
+      const enviada = hora < 3 || n === 0;
+      expect(await pedirEDrenar()).toEqual(enviada ? ["disputa"] : []);
+    }
+  }
+  for (const hora of [4.2, 8, 12, 20, 24.2]) {
+    vi.setSystemTime(inicio + hora * 60 * 60_000);
+    expect(await pedirEDrenar()).toEqual(["disputa"]);
+  }
+});
+
 it("uma fila de pedidos anônimos não atrasa o aviso de segurança", async () => {
   const { email, cabecalhos } = await conta();
   await montagem().assentarEntregas();
