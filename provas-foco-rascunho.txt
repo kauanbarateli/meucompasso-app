@@ -1,12 +1,12 @@
-provas/foco-rascunho (f31e1389c8e21e13a7c68597d96eb8cf27571c24): VERMELHO
-minutos: 3
+provas/foco-rascunho (177ab6093facc8a5c01da57ea6b7e59863dcb493): VERMELHO
+minutos: 9
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 175 s, 246 passaram, 4 falharam, 1 pulados
-  1x [next] aceite.spec.ts › falha na saída mantém a tela e oferece nova tentativa ⇒ linha 105: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Não foi possível sair. Tente de novo." Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <p role="alert" class="erro">Não foi possível sair. Tente de novo.</p> 
-  1x depósito de rascunhos limpa conteúdo que a chave atual não abre, sem apagar o que ela abre ⇒ TypeError: a.limparIlegivel is not a function at /home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/tests/rascunho.test.ts:430:20 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
-  1x depósito de rascunhos uma limpeza tardia de conteúdo ilegível não apaga dados da sessão seguinte ⇒ TypeError: antiga.limparIlegivel is not a function at /home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/tests/rascunho.test.ts:470:25 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
-  1x criar conta decide os atributos do cookie: fora do alcance da página e desta origem ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:94:20 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/n
-  diferença: - []
-  diferença: + [
-  diferença: +   "__Host-draft_browser=EBftB7AFXBqpyv8GSvoq9qvv-I5NwLfEZHlmMQbmPe0; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax",
-  diferença: + ]
+foco: failure, 486 s, 326 passaram, 5 falharam, 1 pulados
+  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ 'identity.account', …(32) ] to deeply equal [ 'identity.account', …(33) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:749:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.appearance: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:667:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(54) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  1x a política de agora não sobra entrada: a lista completa é o inventário, sem repetir ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(54) ] to have a length of 58 but got 57 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vit
+  1x a política de agora promete o prazo que a limpeza cumpre, e não o que ela usa de corte ⇒ AssertionError: expected '[{"titulo":"Em poucas palavras","para…' not to match /(?<!\d)(30|90|91|31|92|32) dias/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:84:57 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
+  diferença: -   "public.draft_keys",
+  diferença: - 58
+  diferença: + 57
