@@ -1,0 +1,4 @@
+provas/foco-tipos-estudo-habito-c (8d7623b9bc6b91e50286ee2bf8ba2f96c7461f89): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 38 s
