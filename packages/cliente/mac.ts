@@ -49,6 +49,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  * Consulta fora daqui não leva nenhum. A mesma lista está no app, que é quem recusa.
  */
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  capturaDeOrigem: { id: ID },
   detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
   detalheDoEvento: { id: ID },

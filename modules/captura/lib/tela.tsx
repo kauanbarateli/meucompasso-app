@@ -90,6 +90,9 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
         <BotaoCapturar />
       </header>
 
+      {dados?.so_deste_aparelho && (
+        <p role="status">Sem internet: aqui aparece só o que foi capturado neste Mac.</p>
+      )}
       {!dados && !erro && <Esqueleto rotulo="Carregando capturas" />}
       {!dados && erro && (
         <TelaEstado

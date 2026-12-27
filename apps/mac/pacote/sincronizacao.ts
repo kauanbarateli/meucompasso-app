@@ -1,4 +1,5 @@
 import { type Fuso, fuso, instante } from "@app/base/tempo";
+import { catalogoLocalDeCaptura } from "@app/captura/local";
 import { FalhaDeDados, type FontesDaOperacao } from "@app/cliente/dados";
 import {
   type CanalDaPonte,
@@ -158,7 +159,7 @@ export function criarSincronizacaoDoMac(
   const motor = criarMotor({
     ...fontes,
     armazem,
-    catalogo: catalogoLocalDeTarefas,
+    catalogo: { ...catalogoLocalDeTarefas, ...catalogoLocalDeCaptura },
     transporte: { titular: dados.conta, enviar, receber },
   });
   const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar);

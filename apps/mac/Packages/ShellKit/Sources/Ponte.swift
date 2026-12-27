@@ -55,6 +55,7 @@ public enum Ponte {
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "capturaDeOrigem": ["id": formatoDeIdentificador],
         "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
         "detalheDoEvento": ["id": formatoDeIdentificador],

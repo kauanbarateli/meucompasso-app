@@ -2,6 +2,7 @@
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
+import { ProvedorDeCaptura } from "@app/captura/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import {
   type Cliente,
@@ -45,9 +46,17 @@ import {
   useState,
 } from "react";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
+import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
+import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
-import { ACOES_DAS_TAREFAS, ProvedorDaReferenciaDoPainel, SECOES, TELAS } from "./painel.tsx";
+import {
+  ACOES_DAS_TAREFAS,
+  CAPTURAS,
+  ProvedorDaReferenciaDoPainel,
+  SECOES,
+  TELAS,
+} from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
@@ -267,7 +276,12 @@ function Telas({
   const assinatura = produto.marca.assinatura;
   const estrutura = (
     <Estrutura
-      telas={cofre ? [...telas, COFRE] : telas}
+      telas={[
+        ...telas,
+        ...(cofre ? [COFRE] : []),
+        // Aberta pelo Painel: entra no menu só enquanto se está nela.
+        ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
+      ]}
       secoes={secoes}
       Rodape={RodapeDaConta}
       nome={produto.nome}
@@ -299,7 +313,16 @@ function Telas({
         motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
         acoesExtras={ACOES_DAS_TAREFAS}
       >
-        {estrutura}
+        {navegacao.endereco === "/primeiro-acesso" ? (
+          estrutura
+        ) : (
+          <ProvedorDeCaptura
+            destinos={DESTINOS_DA_CAPTURA}
+            flutuante={!["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)}
+          >
+            {estrutura}
+          </ProvedorDeCaptura>
+        )}
       </ProvedorDeTarefas>
     </FronteiraDoProvedor>
   );
@@ -768,7 +791,13 @@ function Aplicacao({
       () => semRede.current,
       () => (coberta.current || versaoRecusada.current ? ultimaFalhaQueCobre.current : null),
     );
-    setTarefasLocais(ligacao);
+    const dados = ligarCapturaAoMotor(
+      ligacao.dados,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+    );
+    setTarefasLocais({ ...ligacao, dados });
     return () => ligacao.encerrar();
   }, [cliente, comFilaDeTarefas, titular]);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.

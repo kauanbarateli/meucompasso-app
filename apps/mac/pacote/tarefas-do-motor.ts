@@ -54,7 +54,10 @@ export function ligarTarefasAoMotor(
       const agora = JSON.stringify(visao);
       if (agora === dasUltimasTarefas) return;
       dasUltimasTarefas = agora;
-      temAlteracaoLocal = visao.registros.some((linha) => linha.situacao !== "em_dia");
+      // Só as tarefas decidem de onde a lista delas é lida.
+      temAlteracaoLocal = visao.registros.some(
+        (linha) => linha.type === "tarefa" && linha.situacao !== "em_dia",
+      );
       const primeiras = primeirasParadas(visao);
       estados = new Map(
         visao.registros.map((linha) => {
@@ -227,6 +230,8 @@ export function ligarTarefasAoMotor(
   return {
     dados,
     escrita,
+    /** O mesmo motor atende os outros módulos: o armazém é um só. */
+    motor,
     retomar,
     encerrar() {
       encerrada = true;

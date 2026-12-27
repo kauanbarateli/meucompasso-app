@@ -51,6 +51,9 @@ enum RespostaDoContrato {
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
         "pagina_acima_do_total": "A página não pode passar do total do livro.",
         "livro_com_registros": "Este livro já tem leitura registrada.",
+        "ja_convertida": "Esta captura já foi convertida.",
+        "destino_indisponivel": "Este destino não está disponível.",
+        "destino_mudou": "O que a captura virou já mudou ou foi excluído. Nada foi desfeito.",
         "situacao_invalida": "Essa mudança de situação não está disponível.",
     ]
 
@@ -226,8 +229,27 @@ enum RespostaDoContrato {
         ])),
     ])
 
+    private static let camposDaCaptura: [String: Formato] = [
+        "id": identificador, "version": .positivo, "text": .texto, "created_at": instante,
+    ]
+    private static let captura = Formato.objeto(camposDaCaptura)
+    private static let capturaConvertida = Formato.objeto(
+        camposDaCaptura.merging([
+            "destination": .objeto([
+                "type": .como("[a-z][a-z_]{0,31}"), "id": identificador, "title": .nulavel(.texto),
+            ])
+        ]) { $1 })
+
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "capturas": .objeto([
+            "pendentes": .lista(captura), "arquivadas": .lista(captura),
+            "convertidas": .lista(capturaConvertida), "mais": .logico,
+        ]),
+        "contagemDeCapturas": .objeto(["pendentes": .inteiro]),
+        "capturaDeOrigem": .objeto([
+            "captura": .nulavel(.objeto(["id": identificador, "text": .texto, "created_at": instante])),
+        ]),
         "situacaoDoCofre": .alternativas([
             .objeto(["state": .um(["empty"])]),
             .objeto([
@@ -266,6 +288,10 @@ enum RespostaDoContrato {
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
         "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "fusoDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "fuso": fuso, "reconhecido": .logico,
+            "recusados": .lista(fuso),
+        ])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([
