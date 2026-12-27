@@ -1,12 +1,4 @@
-provas/foco-clickup (e3f62edc55d5758d8f6a584116ea60a764e3bd81): VERMELHO
+provas/foco-clickup (fa0da1d20ba96ca3fb4eb09796fa1fcc1f6b44eb): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 39 s, 162 passaram, 2 falharam, 0 pulados
-  1x mantém a preferência até a exclusão definitiva e exporta a ordem como número ⇒ AssertionError: expected { posicoes: [] } to match object { Object (tarefas) } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2
-  1x exporta a excluída, apaga na exclusão da conta e permite restauração repetida ⇒ AssertionError: expected undefined to deeply equal ArrayContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts:58:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work
-  diferença: -   "tarefas": [
-  diferença: -     {
-  diferença: -       "id": "019cf6f2-4b00-7f8d-846b-156c6a4e851d",
-  diferença: -     },
-  diferença: -   ],
-  diferença: +   "posicoes": [],
+foco: success, 43 s, 171 passaram, 0 falharam, 0 pulados
