@@ -1,0 +1,9 @@
+provas/foco-busca-223 (15ead6cd41d0585634c2f9fbd342d72a93238448): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 47 s, 166 passaram, 1 falharam, 0 pulados
+  1x achar separa por tipo, diz o projeto da tarefa e corta em cinco com Ver mais ⇒ AssertionError: expected { …(4) } to match object { …(2) } (2 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules
+  diferença: -   "id": "019cf6f2-4b00-72e2-85ba-538ea336da33",
+  diferença: -   "origem": "Aurora campanha",
+  diferença: +   "id": "019cf6f2-4b00-7d80-827f-6ced456dc0a8",
+  diferença: +   "origem": null,
