@@ -1,0 +1,16 @@
+{
+  "marca": {
+    "titular": "conta-a",
+    "geracao": "01990000-0000-7000-8000-000000000001"
+  },
+  "resumo": {
+    "version": 1,
+    "titular": "conta-a",
+    "atualizado": 1000,
+    "validoAte": 200000,
+    "abertas": 2,
+    "concluidas": 1,
+    "tarefas": [],
+    "next": null
+  }
+}
