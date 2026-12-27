@@ -1,0 +1,4 @@
+provas/foco-aceite-443 (1e91727bf43fa8134b43d8d4316e173500ba9435): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 213 s, 20 passaram, 0 falharam, 0 pulados
