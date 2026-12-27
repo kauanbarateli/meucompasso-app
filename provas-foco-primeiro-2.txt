@@ -1,0 +1,4 @@
+provas/foco-primeiro-2 (da6368f30e0f71bb12f1baf8ebca9f5ae153050a): VERDE
+minutos: 27
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 1615 s, 944 passaram, 0 falharam, 0 pulados
