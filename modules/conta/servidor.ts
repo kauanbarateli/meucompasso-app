@@ -219,3 +219,26 @@ export async function mudarSenha(
   if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
   return resultado;
 }
+
+/** Emite a prova pela identidade; falha de entrega não interfere no cadastro. */
+export async function solicitarConfirmacao(
+  {
+    identidade,
+    origem,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "confirmacaoDeEmail">;
+    origem: string;
+    agora: Instante;
+    enviar: (para: string, link: string, codigo: string) => void | Promise<void>;
+  },
+  titular: Id,
+) {
+  const prova = await identidade.confirmacaoDeEmail.emitir(titular, agora);
+  if (!prova) return false;
+  const link = new URL("/confirmar-email", origem);
+  link.hash = prova.token;
+  await enviar(prova.email, link.href, prova.codigo);
+  return true;
+}

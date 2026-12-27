@@ -74,7 +74,9 @@ async function conta(confirmada = true) {
 const pedir = (email: string) => enviar(recuperar, "recuperar-senha", { email });
 const caixa = async (email: string) => {
   await new Promise<void>((pronto) => setImmediate(pronto));
-  return montagem().caixaDeEmail?.retirar(email) ?? [];
+  return (montagem().caixaDeEmail?.retirar(email) ?? []).filter(
+    (mensagem) => mensagem.tipo !== "confirmacao",
+  );
 };
 const definir = (token: string, senha = NOVA) => enviar(redefinir, "nova-senha", { token, senha });
 const logar = (email: string, senha: string) => enviar(entrar, "entrar", { email, senha });
