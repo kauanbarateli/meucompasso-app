@@ -142,7 +142,9 @@ export default {
     },
     {
       titulo: "Cookie",
-      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
+      paragrafos: [
+        "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
+      ],
     },
     {
       titulo: "Quem recebe os seus dados",

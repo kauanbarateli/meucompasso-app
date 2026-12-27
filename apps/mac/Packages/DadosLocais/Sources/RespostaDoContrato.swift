@@ -264,7 +264,11 @@ enum RespostaDoContrato {
         ]),
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
-        "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "minhaConta": .nulavel(.objeto([
+            "nome": .texto, "email": .texto, "fuso": fuso,
+            "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
+                                  "transparency": .logico, "reduce_motion": .logico, "version": .positivo]),
+        ])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([
