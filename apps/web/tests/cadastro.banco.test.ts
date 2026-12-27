@@ -89,12 +89,17 @@ describe("criar conta", () => {
   });
 
   it("decide os atributos do cookie: fora do alcance da página e desta origem", async () => {
-    const [cookie, ...outros] = (await pedir(nova())).cookies;
-
-    expect(outros).toEqual([]);
-    expect(cookie).toMatch(/^better-auth\.session_token=/);
-    expect(cookie?.split("; ").slice(1).sort()).toEqual(
+    const cookies = (await pedir(nova())).cookies;
+    expect(cookies).toHaveLength(2);
+    const sessao = cookies.find((cookie) => cookie.startsWith("better-auth.session_token="));
+    const navegador = cookies.find((cookie) => cookie.startsWith("__Host-draft_browser="));
+    expect(sessao).toMatch(/^better-auth\.session_token=/);
+    expect(sessao?.split("; ").slice(1).sort()).toEqual(
       ["HttpOnly", "Max-Age=34560000", "Path=/", "SameSite=Lax"].sort(),
+    );
+    expect(navegador).toMatch(/^__Host-draft_browser=[A-Za-z0-9_-]{43};/);
+    expect(navegador?.split("; ").slice(1).sort()).toEqual(
+      ["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax", "Secure"].sort(),
     );
   });
 

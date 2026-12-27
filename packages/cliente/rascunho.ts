@@ -239,9 +239,21 @@ export function criarDepositoDeRascunhos({
   async function lerTudo(): Promise<Entrada[] | null> {
     const salvo = armazenamento.getItem(CHAVE);
     if (salvo === null) return [];
-    if (salvo.length > 1_000_000) return null;
+    if (salvo.length > 1_000_000) throw new Error("Rascunhos excedem o limite de leitura.");
+    const entradas = await decifrar(salvo);
+    if (!entradas) return null;
+    const ativas = entradas.filter((entrada) => entrada.vence > agora());
+    if (ativas.length !== entradas.length && permitido) {
+      if (ativas.length) await escrever(ativas);
+      else armazenamento.removeItem(CHAVE);
+    }
+    return ativas;
+  }
+  async function decifrar(salvo: string): Promise<Entrada[] | null> {
     try {
       const envelope = JSON.parse(salvo) as { versao?: unknown; iv?: unknown; dados?: unknown };
+      if (typeof envelope.versao === "number" && envelope.versao !== 1 && envelope.versao !== 2)
+        throw new Error("Versão de rascunhos não reconhecida.");
       if (
         (envelope.versao !== 1 && envelope.versao !== 2) ||
         typeof envelope.iv !== "string" ||
@@ -297,15 +309,15 @@ export function criarDepositoDeRascunhos({
           return null;
         entradas.push(item as Entrada);
       }
-      const ativas = entradas.filter((entrada) => entrada.vence > agora());
-      if (ativas.length !== entradas.length && permitido) {
-        if (ativas.length) await escrever(ativas);
-        else armazenamento.removeItem(CHAVE);
-      }
-      return ativas;
-    } catch {
-      // Chave de outra sessão e dado corrompido não revelam conteúdo nem sua origem.
-      return null;
+      return entradas;
+    } catch (erro) {
+      // Só dados inválidos ou uma chave diferente permitem descartar o conteúdo.
+      if (
+        erro instanceof Error &&
+        ["SyntaxError", "InvalidCharacterError", "OperationError"].includes(erro.name)
+      )
+        return null;
+      throw erro;
     }
   }
   async function escrever(entradas: Entrada[]) {
@@ -321,6 +333,14 @@ export function criarDepositoDeRascunhos({
     return permitido;
   }
   return {
+    limparIlegivel(): Promise<boolean> {
+      return serializar(async () => {
+        if (!permitido) return false;
+        if (armazenamento.getItem(CHAVE) !== null && (await lerTudo()) === null)
+          armazenamento.removeItem(CHAVE);
+        return true;
+      });
+    },
     gravar(rascunho: RascunhoProtegido): Promise<boolean> {
       return serializar(async () => {
         if (!permitido) return false;

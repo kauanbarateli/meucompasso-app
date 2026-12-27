@@ -102,7 +102,9 @@ test("falha na saída mantém a tela e oferece nova tentativa", async ({ page })
   );
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/aceite$/);
-  await expect(page.getByRole("alert")).toContainText("Não foi possível sair. Tente de novo.");
+  const alertasDaTela = page.getByRole("main").getByRole("alert");
+  await expect(alertasDaTela).toHaveCount(1);
+  await expect(alertasDaTela).toHaveText("Não foi possível sair. Tente de novo.");
   await expect(page.getByRole("button", { name: "Sair" })).toBeEnabled();
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(ENDERECOS.painel);

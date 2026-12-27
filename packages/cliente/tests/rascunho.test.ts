@@ -441,6 +441,62 @@ describe("depósito de rascunhos", () => {
     expect(memoria.valores.has("rascunhos")).toBe(false);
   });
 
+  it("não apaga um rascunho quando a cifra está indisponível", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chave = await gerarChave();
+    const cifra = webcrypto as unknown as Crypto;
+    const original = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    await original.gravar(rascunho);
+    const indisponivel = {
+      getRandomValues: (dados: Uint8Array) => webcrypto.getRandomValues(dados),
+      subtle: {
+        decrypt: async () => {
+          throw Object.assign(new Error("indisponível"), { name: "NotSupportedError" });
+        },
+      },
+    } as unknown as Crypto;
+    const leitor = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra: indisponivel,
+      trava: coordenacao,
+      agora,
+    });
+    await expect(leitor.limparIlegivel()).rejects.toThrow();
+    expect(await original.ler("nova-tarefa", null)).toEqual(rascunho);
+  });
+
+  it("não apaga um formato futuro que ainda não sabe ler", async () => {
+    const memoria = armazenamento();
+    const cifra = webcrypto as unknown as Crypto;
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra,
+      trava: criarTrava(),
+      agora,
+    });
+    await deposito.gravar(rascunho);
+    const anterior = memoria.valores.get("rascunhos");
+    if (!anterior) throw new Error("Falta o rascunho sintético.");
+    const futuro = { ...JSON.parse(anterior), versao: 3 };
+    memoria.valores.set("rascunhos", JSON.stringify(futuro));
+    await expect(deposito.limparIlegivel()).rejects.toThrow();
+    expect(memoria.valores.get("rascunhos")).toBe(JSON.stringify(futuro));
+    memoria.valores.set("rascunhos", anterior);
+    expect(await deposito.ler("nova-tarefa", null)).toEqual(rascunho);
+  });
+
   it("uma limpeza tardia de conteúdo ilegível não apaga dados da sessão seguinte", async () => {
     const memoria = armazenamento();
     const coordenacao = criarTrava();
