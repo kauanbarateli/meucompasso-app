@@ -1,0 +1,106 @@
+/** O texto da nota no rascunho protegido: fechar entre a recusa e o recibo, e o que passa do limite. */
+import type { Page } from "@playwright/test";
+import { ENDERECOS } from "../telas/enderecos.ts";
+import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
+
+test.skip(({ casca }) => casca !== "next", "O rascunho protegido é web.");
+
+const texto = (page: Page) => page.getByRole("textbox", { name: "Texto da nota" });
+const situacao = (page: Page) => page.locator(".nota-situacao");
+const protegido = (page: Page) => page.getByText("Rascunho protegido neste navegador.");
+
+async function entrarEAutorizar(page: Page, pessoa: Acesso) {
+  await entrar(page, pessoa);
+  await page.goto("/ajustes/perfil");
+  const escolha = page.getByLabel("Este navegador é meu");
+  await escolha.check();
+  await expect(escolha).toBeChecked();
+  await expect(escolha).toBeEnabled();
+  await page.goto(ENDERECOS.notas);
+}
+
+test("fechada entre a recusa e o recibo, a página reaberta leva as duas versões à escolha", async ({
+  page,
+  context,
+}) => {
+  // Um passo que travar diz o nome, em vez de só esgotar o caso.
+  context.setDefaultTimeout(15_000);
+  // O relógio, um só para o contexto, passa das pausas de quem escreve sem o caso parar nelas.
+  await page.clock.install();
+  const passarDaPausa = () => page.clock.fastForward(6_000);
+  const a = await criarConta();
+  const b = await criarConta();
+  await entrarEAutorizar(page, a);
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  // Digitado antes de o título ter o foco, o começo se perde.
+  await expect(page.getByRole("textbox", { name: "Título" })).toBeFocused();
+  await page.keyboard.type("Ata sintética");
+  await texto(page).click();
+  await page.keyboard.type("Fica marcada na terça");
+  await passarDaPausa();
+  await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
+
+  const outra = await context.newPage();
+  await outra.goto(ENDERECOS.notas);
+  await outra.getByRole("button", { name: /Ata sintética/ }).click();
+  await texto(outra).click();
+  await outra.keyboard.press("ControlOrMeta+a");
+  await outra.keyboard.type("Fica marcada na quinta");
+  await passarDaPausa();
+  await expect(situacao(outra)).toContainText("Salvo", { timeout: 15_000 });
+  await outra.close();
+
+  // A recusa chega, e o segundo comando não.
+  await page.route("**/api/v1/comandos", (rota) =>
+    rota.request().postData()?.includes("guardarVersaoDaNota")
+      ? rota.abort("connectionfailed")
+      : rota.continue(),
+  );
+  await texto(page).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Fica marcada na sexta");
+  await passarDaPausa();
+  await expect(page.locator(".nota-problema").first()).toContainText("não foi guardado", {
+    timeout: 15_000,
+  });
+  await expect(protegido(page)).toBeVisible();
+  await page.close({ runBeforeUnload: false });
+
+  const nova = await context.newPage();
+  await nova.goto(ENDERECOS.notas);
+  // Nada legível fica no navegador.
+  expect(await nova.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("marcada");
+  await nova.getByRole("button", { name: /Ata sintética/ }).click();
+  await expect(texto(nova)).toContainText("Fica marcada na quinta");
+  await nova.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(nova.getByRole("heading", { name: "Duas versões" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(nova.getByRole("region", { name: "A outra versão" })).toContainText("sexta");
+  await nova.getByRole("button", { name: "Ficar com a da nota" }).click();
+  await expect(nova.locator(".notas-aviso")).toContainText("Ficou a versão da nota.");
+  // Recebido o texto, o rascunho saiu: reabrir não pergunta nada.
+  await nova.reload();
+  await nova.getByRole("button", { name: /Ata sintética/ }).click();
+  await expect(texto(nova)).toContainText("quinta");
+  await expect(nova.getByText("Há um rascunho para retomar.")).toHaveCount(0);
+  await nova.close();
+
+  const deB = await context.newPage();
+  await entrar(deB, b);
+  await deB.goto(ENDERECOS.notas);
+  await deB.getByRole("button", { name: "Nova nota", exact: true }).click();
+  await expect(deB.getByText("Há um rascunho para retomar.")).toHaveCount(0);
+  await expect(texto(deB)).toHaveText("");
+});
+
+test("a nota grande demais para o rascunho avisa em vez de cortar", async ({ page }) => {
+  await entrarEAutorizar(page, await criarConta());
+  await page.route("**/api/v1/comandos", (rota) => rota.abort("connectionfailed"));
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  await texto(page).click();
+  await page.keyboard.insertText("a".repeat(210_000));
+
+  await expect(page.getByText("grande demais para o rascunho protegido")).toBeVisible();
+  await expect(protegido(page)).toHaveCount(0);
+});
