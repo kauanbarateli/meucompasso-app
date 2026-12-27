@@ -1,0 +1,4 @@
+provas/foco-sync-tipos (050fd4e850251be093cee8ddd3d2d4e3ccd58181): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 32 s, 207 passaram, 0 falharam, 0 pulados
