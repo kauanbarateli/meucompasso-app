@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-leva-motor-v4 (5eb7330a14d728983dc2f4f9d051080ab06766f6): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 191 s, 447 passaram, 0 falharam, 3 pulados
