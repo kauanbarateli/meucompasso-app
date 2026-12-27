@@ -1,0 +1,4 @@
+provas/foco-aparencia (5fa80ddd1aab9c50e84eafac60ace8d6bd9a406a): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 4 passaram, 0 falharam, 0 pulados
