@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/duracao-das-rotas.test.ts", "apps/web/tests/trabalhos.banco.test.ts", "apps/web/tests/eliminacao-da-conta.banco.test.ts", "apps/web/tests/copia-drive.banco.test.ts", "apps/web/tests/copia-drive-cota.banco.test.ts", "apps/web/tests/conexoes/copia-google.banco.test.ts", "apps/web/tests/painel-custo.banco.test.ts"]}
