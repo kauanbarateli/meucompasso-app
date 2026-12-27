@@ -1,0 +1,43 @@
+provas/so-mac-fila-offline (d41c47d1e2c518ec162c0cc81cd82e057928a508): VERMELHO
+minutos: 29
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 152 s, 46 passaram, 4 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › aceite pendente e depois sessão recusada: a trava só solta sem as duas coberturas ⇒ Error: expect(locator).toBeVisible() failed Locator: getByLabel('O que você precisa fazer?') Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" getByLabel('O que você precisa fazer?') with timeout 5000ms - waiting for getByLabel('O que você precisa fazer?') 14 × loca
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › sessão recusada e depois aceite pendente: a trava só solta sem as duas coberturas ⇒ Error: expect(locator).toBeVisible() failed Locator: getByLabel('O que você precisa fazer?') Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" getByLabel('O que você precisa fazer?') with timeout 5000ms - waiting for getByLabel('O que você precisa fazer?') 14 × loca
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › Voltar entre a resposta de Entrar de novo e a retirada da cobertura não fecha a janela ⇒ Error: expect(received).toBe(expected) // Object.is equality Expected: "true" Received: "false" Call Log: - Timeout 5000ms exceeded while waiting on the predicate
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › coberta e sem janela aberta, Voltar não troca a tela por baixo do aviso ⇒ Test timeout of 30000ms exceeded.
+roteiro-mac-chromium: failure, 570 s, 178 passaram, 15 falharam, 148 pulados
+  [mac-chromium] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Drive', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" locato
+  [mac-chromium] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › informa falta de conexão e de permissão ao abrir a Biblioteca ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › volta fecha só a janela e devolve o foco ao acionador ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › Corrigir protege alterações ao voltar, usar Escape e fechar ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › Esc repetido durante o envio mantém a janela de leitura aberta ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › aceite pendente oferece o link na janela de leitura ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › Corrigir protege a edição seguinte quando a casca barrou o fechamento ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › falha na releitura conserva o livro, o histórico e o acionador ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca.spec.ts › mostra 35%, guarda minutos sem mover a página e preserva a entrada inválida ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca.spec.ts › sem total mostra só a página e pode excluir e desfazer um registro ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página ⇒ Test timeout of 30000ms exceeded.
+  [mac-chromium] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/biblioteca"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/biblioteca"]') with timeout 5000ms - waiting for locator(
+roteiro-mac-webkit: failure, 739 s, 178 passaram, 15 falharam, 148 pulados
+  [mac-webkit] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Drive', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" locato
+  [mac-webkit] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › informa falta de conexão e de permissão ao abrir a Biblioteca ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › volta fecha só a janela e devolve o foco ao acionador ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › Corrigir protege alterações ao voltar, usar Escape e fechar ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › Esc repetido durante o envio mantém a janela de leitura aberta ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › aceite pendente oferece o link na janela de leitura ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › Corrigir protege a edição seguinte quando a casca barrou o fechamento ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › falha na releitura conserva o livro, o histórico e o acionador ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca.spec.ts › mostra 35%, guarda minutos sem mover a página e preserva a entrada inválida ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca.spec.ts › sem total mostra só a página e pode excluir e desfazer um registro ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página ⇒ Test timeout of 30000ms exceeded.
+  [mac-webkit] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/biblioteca"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/biblioteca"]') with timeout 5000ms - waiting for locator(
+swift: success, 107 s, 183 passaram, 0 falharam, 0 pulados
+testes-mac: failure, 33 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum teste vermelho; a suíte caiu fora dos testes)
