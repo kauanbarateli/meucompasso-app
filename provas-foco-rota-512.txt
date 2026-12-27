@@ -1,0 +1,4 @@
+provas/foco-rota-512 (91a36000b84c25e63e26786cbfc263727dc1417f): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 34 s, 5 passaram, 0 falharam, 0 pulados
