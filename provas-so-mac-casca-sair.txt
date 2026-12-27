@@ -1,4 +1,4 @@
-provas/so-mac-casca-sair (9d3de809a9a2b286c894bcad14601232a6a43dd2): VERDE
-minutos: 2
+provas/so-mac-casca-sair (f665bca6cf56fcfa24e2e39a854c15bd6a9a69c2): VERDE
+minutos: 3
 Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-casca: success, 111 s, 49 passaram, 0 falharam, 0 pulados
+roteiro-mac-casca: success, 126 s, 62 passaram, 0 falharam, 0 pulados
