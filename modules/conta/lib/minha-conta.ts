@@ -29,10 +29,12 @@ export const minhaConta: Consulta<object, Linhas> = {
         appearance_version: number | null;
       }
     >`
-      SELECT p.name, p.email, a.version, a.timezone, a.declined_timezones,
+      SELECT COALESCE(p.display_name, i.name) AS name, i.email,
+             a.version, a.timezone, a.declined_timezones,
              ap.theme, ap.transparency, ap.reduce_motion, ap.version AS appearance_version
-      FROM current_owner_profile() p
+      FROM current_owner_profile() i
       JOIN accounts a ON a.owner_id = ${titular}
+      LEFT JOIN account_profiles p ON p.owner_id = a.owner_id
       LEFT JOIN appearance ap ON ap.owner_id = a.owner_id`.execute(banco);
     const linha = rows[0];
     if (!linha) return { perfil: undefined, fuso, aparencia: APARENCIA_INICIAL_DO_SERVICO };

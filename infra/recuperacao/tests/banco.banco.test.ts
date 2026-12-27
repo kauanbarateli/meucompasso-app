@@ -547,6 +547,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
        SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_outbox
+         (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
+       SELECT gen_random_uuid(), owner_id, 'recuperacao', repeat('e', 43), decode('00', 'hex'),
+         now(), now() + interval '1 hour' FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_sent (id, address_hash, kind, sent_at)
+       VALUES (gen_random_uuid(), repeat('e', 43), 'recuperacao', now())`,
+    `INSERT INTO identity.email_suppression (address_hash, reason, expires_at)
+       VALUES (repeat('s', 43), 'devolvido', now() + interval '1 day')`,
+    `INSERT INTO identity.email_count (day, outcome, total) VALUES ('2026-03-16', 'enviado', 1)`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
@@ -1959,7 +1968,20 @@ describe("quando a trilha não basta", () => {
         agora: () => AGORA,
       }),
     ).rejects.toThrow(/sem anotação de mudança em public.sobra/);
-    expect(armazem.listar("")).toEqual([]);
+    // A cabeça vazia das exclusões é preparada antes da captura; não publica ponto.
+    expect(armazem.listar("")).toEqual(["cabecas/exclusoes"]);
+    expect(numeroDoUltimoPonto(armazem)).toBeNull();
+    expect(armazem.listar("pontos/")).toEqual([]);
+
+    await cenario.sql(origem.base, "DROP TABLE sobra");
+    const retomada = await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    expect(retomada.ponto).toBe(1);
+    expect(numeroDoUltimoPonto(armazem)).toBe(1);
   });
 
   it.each([
