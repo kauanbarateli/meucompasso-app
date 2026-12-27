@@ -1,4 +1,11 @@
-provas/foco-agenda-google (483db04a75443c01887862fe6a8f191b1fc832cd): VERDE
+provas/foco-agenda-google (8552af7b709193a42f455b10421eab6f879c7316): VERMELHO
 minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 249 s, 354 passaram, 0 falharam, 0 pulados
+foco: failure, 265 s, 354 passaram, 3 falharam, 1 pulados
+  1x reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro e o fuso da conta ⇒ AssertionError: expected [ 'ajustesDeIa', …(19) ] to deeply equal [ 'ajustesDeIa', …(16) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:20:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6
+  1x o app de Mac não pede acesso a módulo que não tem tela nele ⇒ AssertionError: expected [ 'assistente.ler', …(13) ] to deeply equal [ 'assistente.ler', …(12) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:42:76 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+nod
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.appearance: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:670:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  diferença: +   "editarPerfil",
+  diferença: +   "mudarAparencia",
+  diferença: +   "perfilDaConta",
+  diferença: +   "conta.escrever",
