@@ -1,0 +1,4 @@
+provas/foco-gmail-367 (27ef51b4a68081fac7e5c9948e0ba1d91adf9866): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 192 s, 9 passaram, 0 falharam, 0 pulados
