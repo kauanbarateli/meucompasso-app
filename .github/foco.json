@@ -1,0 +1,1 @@
+{"testes": ["packages/conectores/tests/gmail-envio.test.ts", "apps/web/tests/envio-gmail-sem-chamar.test.ts", "packages/conectores/tests/envio-gmail-api.test.ts"]}
