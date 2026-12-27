@@ -1,0 +1,4 @@
+provas/so-mac-swift-leva-277 (2fa2e62d17432f3343eff522b68432db6469322b): VERDE
+minutos: 3
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 178 s, 410 passaram, 0 falharam, 1 pulados
