@@ -210,7 +210,13 @@ const SEGURAM: ReadonlySet<EstadoDaPendencia> = new Set([
   "conferir",
   "defeito",
 ]);
-const PAUSAM = new Set(["app_desatualizado", "conta_excluida", "conta_suspensa", "sem_sessao"]);
+const PAUSAM = new Set([
+  "aceite_pendente",
+  "app_desatualizado",
+  "conta_excluida",
+  "conta_suspensa",
+  "sem_sessao",
+]);
 const PRAZO = LIMITES.diasAteConferir * 24 * 60 * 60 * 1000;
 const RETENCAO = LIMITES.diasDeRetencao * 24 * 60 * 60 * 1000;
 
@@ -506,7 +512,6 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       if (resposta.request_id !== pedido.request_id) return { situacao: "sem_rede" };
       if ("error" in resposta) {
         const { code } = resposta.error;
-        if (code === "aceite_pendente") return { situacao: "pausado", codigo: code };
         return parada(code);
       }
       if (resposta.status !== "ok" && resposta.status !== "cursor_expired") {
@@ -596,6 +601,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     let andou = false;
     let codigo = "indisponivel";
     let noLimite = false;
+    let pausa: string | undefined;
     const comRecibo = new Set<string>();
     for (const item of resposta.results) {
       const fila = tx.fila();
@@ -627,6 +633,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       } else {
         // Fica pendente, com o motivo à vista.
         tx.atualizar({ ...pendencia, recusa: error });
+        if (PAUSAM.has(error.code)) {
+          pausa = error.code;
+          continue;
+        }
         // O limite é da conta: insistir com os outros só o gasta.
         if (error.code === "limite") {
           noLimite = true;
@@ -637,6 +647,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       andou = true;
     }
+    if (pausa) return parada(pausa);
     if (noLimite) return parada("limite");
     return andou ? null : parada(codigo);
   }

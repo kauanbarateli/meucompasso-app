@@ -27,9 +27,14 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 | Porta | Contém |
 |---|---|
 | `motor.ts` | o motor do cliente e as portas de armazém e transporte |
+| `ciclo.ts` | disparos do motor na abertura, na gravação, no foco e na reconexão |
 | `protocolo.ts` | o que trafega em `sync/v1`, o catálogo de comandos e os limites |
 | `servidor.ts` | a lógica do servidor em memória: recibos, diário, época, retenção e tetos |
 | `memoria.ts` | armazém e transporte em memória |
+
+Em uso, uma rodada sem mudanças espera cinco minutos. Em segundo plano, sem gravação pendente,
+espera uma hora. A indisponibilidade adia a próxima tentativa. O aceite pendente pausa a fila
+inteira até a casca pedir a retomada.
 
 ## O que a tela tem de fazer
 
