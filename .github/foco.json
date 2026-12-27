@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/revisao-resumo.banco.test.ts", "apps/web/tests/sonda-mc24-03.banco.test.ts", "apps/web/tests/sugestoes-reuniao.banco.test.ts", "modules/reunioes/tests/sugestoes.test.ts", "apps/web/tests/cadastro.banco.test.ts", "apps/web/tests/conexoes/drive-na-origem.banco.test.ts", "apps/web/tests/conexoes/sonda-finalidade.banco.test.ts"]}
