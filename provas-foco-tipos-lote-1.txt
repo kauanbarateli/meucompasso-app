@@ -1,0 +1,4 @@
+provas/foco-tipos-lote-1 (c2acf0692ce9f2eb2720a1515c582db270aa47e2): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 20 s
