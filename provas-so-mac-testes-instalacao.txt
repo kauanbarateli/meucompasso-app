@@ -1,0 +1,4 @@
+provas/so-mac-testes-instalacao (10e04a4a4fc7338f339a54d76036304071088dff): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
