@@ -1,0 +1,1 @@
+{"testes": ["infra/recuperacao", "infra/banco", "infra/publicacao/tests/migracoes.test.ts", "modules/conexoes", "modules/conta", "apps/web/tests/conexoes"]}
