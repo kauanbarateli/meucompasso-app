@@ -1,0 +1,14 @@
+provas/foco-trabalhos-255 (95487aa5c0e8f11edb56edcb11b30bfa0ce3eda3): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 38 s, 11 passaram, 2 falharam, 0 pulados
+  1x a abertura acrescenta no máximo uma ida ao banco ⇒ AssertionError: antes: 8; depois: 15: expected 15 to be 9 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/painel-custo.banco.test.ts:52:69 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
+  1x gatilho depois da resposta se o Next recusar adiar, a resposta sai igual ⇒ AssertionError: expected [ 200, …(1) ] to deeply equal [ 200, { tarefas: [] } ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/trabalhos.banco.test.ts:259:61 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompa
+  diferença: - 9
+  diferença: + 15
+  diferença: +     "sources": [
+  diferença: +       {
+  diferença: +         "id": "estudos",
+  diferença: +         "name": "Estudos",
+  diferença: +       },
+  diferença: +     ],
