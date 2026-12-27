@@ -1,0 +1,20 @@
+provas/foco-tipos-mc27-03-passo (9ebae4eaf72b66d4c98e33e7da2df02cd64ed037): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  packages/servidor/tests/privadas.banco.test.ts(327,10): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/privadas.banco.test.ts(327,51): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1775 files in 1835ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
