@@ -1,0 +1,10 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "copia",
+  "action": "capaGuardar",
+  "image_id": "11111111-1111-4111-8111-111111111111",
+  "transfer_id": "22222222-2222-4222-8222-222222222222",
+  "version": 1,
+  "focus_x": 5000,
+  "focus_y": 5000
+}
