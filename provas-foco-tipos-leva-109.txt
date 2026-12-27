@@ -1,0 +1,43 @@
+provas/foco-tipos-leva-109 (d19221095388fc2f2d6e3e39da946620143b2231): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 28 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/clickup/interface.tsx:11:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort these exports.
+       9 │ import "./lib/busca.css";
+      10 │
+    > 11 │ export { buscaDoClickUp } from "./lib/busca-tela.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    > 12 │
+    > 13 │ export { AlterarNoClickUp } from "./lib/alterar.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      14 │
+      15 │ type Catalogo = ReturnType<typeof respostaCatalogo.parse>;
+    i Safe fix: Organize imports and exports (Biome)
+        9   9 │   import "./lib/busca.css";
+       10  10 │
+       11     │ - export·{·buscaDoClickUp·}·from·"./lib/busca-tela.tsx";
+       12     │ -
+       13     │ - export·{·AlterarNoClickUp·}·from·"./lib/alterar.tsx";
+           11 │ +
+           12 │ + export·{·AlterarNoClickUp·}·from·"./lib/alterar.tsx";
+           13 │ + export·{·buscaDoClickUp·}·from·"./lib/busca-tela.tsx";
+       14  14 │
+       15  15 │   type Catalogo = ReturnType<typeof respostaCatalogo.parse>;
+  Checked 1775 files in 1472ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
