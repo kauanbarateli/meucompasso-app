@@ -22,7 +22,7 @@ const PAGINAS = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
 /** O armazenamento de desenvolvimento, que só existe em casa. */
 const DE_CASA = ["http://127.0.0.1:*"];
 
-function conferir(resposta: Response | null, caminho: string) {
+function conferir(resposta: Pick<Response, "headers"> | null, caminho: string) {
   const cabecalhos = resposta?.headers() ?? {};
   const politica = cabecalhos["content-security-policy"] ?? "";
 
@@ -100,7 +100,11 @@ test("sem JavaScript a conta não aparece, e a frase de sempre sim", async ({
 
   await semJs.goto(ENDERECOS.painel);
 
-  await expect(semJs.getByText("O aplicativo precisa do JavaScript para abrir.")).toBeVisible();
+  // Pelo elemento: a busca por texto não olha dentro de `noscript`.
+  await expect(semJs.locator("noscript > p")).toHaveText(
+    "O aplicativo precisa do JavaScript para abrir.",
+  );
+  await expect(semJs.locator("noscript > p")).toBeVisible();
   await expect(semJs.getByRole("heading", { name: "Tarefas de hoje" })).toBeHidden();
   await contexto.close();
 });
@@ -125,7 +129,7 @@ test("um script embutido que não veio do serviço é barrado", async ({ page })
 
 test("a página não abre dentro da de outro site", async ({ page, baseURL }) => {
   // Outra origem, também desta máquina; a resposta é a do roteiro.
-  const FORA = "http://localhost:9/";
+  const FORA = "http://localhost:47999/";
   await page.route(FORA, (rota) =>
     rota.fulfill({
       contentType: "text/html",
@@ -133,9 +137,22 @@ test("a página não abre dentro da de outro site", async ({ page, baseURL }) =>
     }),
   );
 
-  await page.goto(FORA, { waitUntil: "load" });
+  // A resposta chegou: a moldura vazia é recusa, e não demora.
+  const pedida = page.waitForResponse(`${baseURL}/entrar`);
+  await page.goto(FORA, { waitUntil: "domcontentloaded" });
+  await pedida;
 
   await expect(page.frameLocator("iframe").getByRole("button")).toHaveCount(0);
+});
+
+test("o erro do serviço também sai com os cabeçalhos", async ({ request }) => {
+  // Um estado de rota que o Next não consegue ler: o pedido mais barato que dá 500 de verdade.
+  const resposta = await request.get("/", {
+    headers: { rsc: "1", "next-router-state-tree": "%" },
+  });
+
+  expect(resposta.status()).toBe(500);
+  conferir(resposta, "erro");
 });
 
 test("o número muda a cada pedido", async ({ page }) => {

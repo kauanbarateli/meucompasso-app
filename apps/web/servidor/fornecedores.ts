@@ -111,17 +111,14 @@ function externo(
   item: string,
   conhecida: boolean,
   emCasa: ReadonlySet<string>,
-  // Só em `report-uri`, onde o item é um endereço comum: `relatos/csp` é caminho, e não máquina.
   emRelatos = false,
 ): string | null {
   if (!item || RESERVADO.test(item) || SEM_REDE.test(item)) return null;
   // Um esquema inteiro, ou `*`, libera qualquer lugar ou outro aplicativo: também tem dono.
   if (item === "*" || /^[a-z][a-z0-9+.-]*:$/i.test(item)) return item;
   // Começando por barra ou por esquema, é uma referência; o resto é máquina, como na política.
-  // O navegador lê como caminho todo item sem esquema. O que tem ponto antes da primeira barra
-  // parece máquina escrita sem esquema e continua acusado: para um arquivo, escreve-se `./`.
-  const caminho = emRelatos && /^(\.{1,2}\/|[^./\\:]+(\/|$))/.test(item);
-  const referencia = caminho || /^([/\\]|[a-z][a-z0-9+.-]*:[/\\])/i.test(item);
+  // Em `report-uri` todo item é um endereço, que o navegador resolve contra a página.
+  const referencia = emRelatos || /^([/\\]|[a-z][a-z0-9+.-]*:[/\\])/i.test(item);
   const semCuringa = item.replace(/:\*(?=$|[/\\])/, "");
   let url: URL;
   try {

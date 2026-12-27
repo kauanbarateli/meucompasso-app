@@ -49,7 +49,11 @@ describe("fornecedores", () => {
     ["com porta", "connect-src api.exemplo.test:8443", "api.exemplo.test"],
     ["com porta qualquer e caminho", "img-src img.exemplo.test:*/fotos/", "img.exemplo.test"],
     ["para onde o formulário envia", "form-action fora.exemplo.test", "fora.exemplo.test"],
-    ["para onde vão os relatos", "report-uri relatos.exemplo.test/csp", "relatos.exemplo.test"],
+    [
+      "para onde vão os relatos",
+      "report-uri https://relatos.exemplo.test/csp",
+      "relatos.exemplo.test",
+    ],
     ["que é um esquema inteiro", "connect-src https:", "https:"],
     ["que é qualquer lugar", "default-src *", "*"],
     [
@@ -119,7 +123,7 @@ describe("fornecedores", () => {
     ]);
   });
 
-  it.each(["relatos/csp", "csp", "./relatos", "./relatos.php"])(
+  it.each(["relatos/csp", "csp", "./relatos", "relatos.php", "relatos.php/coleta"])(
     "report-uri é endereço a resolver: %s fica na própria origem",
     (item) => {
       const textos = [`content-security-policy: report-uri ${item}`];
