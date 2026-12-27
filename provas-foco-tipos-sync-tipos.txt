@@ -1,39 +1,4 @@
-provas/foco-tipos-sync-tipos (01ddf039c82a9a22cbcbbf6f5b09e3f0450cf97b): VERMELHO
+provas/foco-tipos-sync-tipos (78f02b3e60628b9c58953ea493f3d583be0daca0): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 24 s
-  $ tsc -b
-  packages/servidor/lib/recebimento.ts(259,44): error TS2379: Argument of type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; } | ...' is not assignable to param
-    Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type 'Cursor' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined
-      Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type '{ numero: string; fase: "varredura"; depois: string; } & { epoch: string;
-        Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type '{ epoch: string; tipos?: string; depoisTipo?: string; cabecaVista: { nu
-          Types of property 'depoisTipo' are incompatible.
-            Type 'string | undefined' is not assignable to type 'string'.
-              Type 'undefined' is not assignable to type 'string'.
-  packages/servidor/lib/recebimento.ts(259,44): error TS2379: Argument of type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; } | ...' is not assignable to param
-    Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type 'Cursor' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined
-      Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type '{ numero: string; fase: "varredura"; depois: string; } & { epoch: string;
-        Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type '{ epoch: string; tipos?: string; depoisTipo?: string; cabecaVista: { nu
-          Types of property 'depoisTipo' are incompatible.
-            Type 'string | undefined' is not assignable to type 'string'.
-              Type 'undefined' is not assignable to type 'string'.
-  packages/servidor/lib/recebimento.ts(259,44): error TS2379: Argument of type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; } | ...' is not assignable to param
-    Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type 'Cursor' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined
-      Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type '{ numero: string; fase: "varredura"; depois: string; } & { epoch: string;
-        Type '{ numero: string; fase: "varredura"; depois: string; epoch: string; tipos: string; depoisTipo?: string | undefined; cabecaVista: { numero: string; impressao: ImpressaoDoDiario | null; }; }' is not assignable to type '{ epoch: string; tipos?: string; depoisTipo?: string; cabecaVista: { nu
-          Types of property 'depoisTipo' are incompatible.
-            Type 'string | undefined' is not assignable to type 'string'.
-              Type 'undefined' is not assignable to type 'string'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 1173 files in 1107ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  Fronteiras: nenhuma violação.
+tipos: success, 28 s
