@@ -1,0 +1,6 @@
+provas/so-mac-casca-aparencia (09e7932f2e6423e51aa7381dc9935354ef352b0b): VERMELHO
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 142 s, 63 passaram, 2 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › o pedido do menu altera a transparência da conta fora dos Ajustes ⇒ Error: expect(locator).toHaveAttribute(expected) failed Locator: locator('html') Expected: "" Received: serializes to the same string Timeout: 5000ms Call log: - Expect "toHaveAttribute" locator('html') with timeout 5000ms - waiting for locator('html') 14 × locator resolved to <html lang="pt-BR">…</
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › o menu devolve a escolha e avisa quando está sem conexão ⇒ Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Sem resposta" Received string: "" Timeout: 5000ms Call log: - Expect "toContainText" getByRole('alert') with timeout 5000ms - waiting for getByRole('alert') 14 × locator resolved to <span role="ale
