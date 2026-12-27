@@ -8,9 +8,12 @@
  */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import {
+  closeSync,
   existsSync,
+  fsyncSync,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -18,7 +21,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout } from "node:timers/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -32,6 +35,64 @@ export class ObjetoIlegivel extends Error {
   constructor(objeto: string, motivo: "ausente" | "corrompido ou de outra chave") {
     super(`Objeto ${motivo} no destino: ${objeto}`);
     this.objeto = objeto;
+  }
+}
+
+function autenticacao(nome: string, origem: string | undefined) {
+  return Buffer.from(JSON.stringify([nome, origem ?? null]));
+}
+
+export function cifrarObjeto(nome: string, conteudo: Buffer, chave: Buffer, origem?: string) {
+  const iv = randomBytes(12);
+  const cifra = createCipheriv("aes-256-gcm", chave, iv).setAAD(autenticacao(nome, origem));
+  const corpo = Buffer.concat([cifra.update(gzipSync(conteudo)), cifra.final()]);
+  return Buffer.concat([MARCA, iv, cifra.getAuthTag(), corpo]);
+}
+
+export function decifrarObjeto(nome: string, bytes: Buffer, chave: Buffer, origem?: string) {
+  try {
+    if (!bytes.subarray(0, MARCA.length).equals(MARCA)) throw new Error("Formato inválido.");
+    const decifra = createDecipheriv("aes-256-gcm", chave, bytes.subarray(4, 16))
+      .setAAD(autenticacao(nome, origem))
+      .setAuthTag(bytes.subarray(16, CABECALHO));
+    return gunzipSync(Buffer.concat([decifra.update(bytes.subarray(CABECALHO)), decifra.final()]));
+  } catch {
+    throw new ObjetoIlegivel(nome, "corrompido ou de outra chave");
+  }
+}
+
+export function caminhoDoObjeto(pasta: string, nome: string) {
+  if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(nome)) throw new Error("Nome inválido no acervo.");
+  return join(pasta, nome);
+}
+
+export function gravarCifrado(pasta: string, nome: string, bytes: Buffer, substituir = false) {
+  const alvo = caminhoDoObjeto(pasta, nome);
+  const diretorio = resolve(dirname(alvo));
+  const primeiraPastaNova = mkdirSync(diretorio, { recursive: true });
+  const parcial = `${alvo}.${randomBytes(8).toString("hex")}.parcial`;
+  try {
+    writeFileSync(parcial, bytes, { flag: "wx", flush: true });
+    // O link cria um objeto sem sobrescrever. A troca de cabeceira é atômica.
+    if (substituir) renameSync(parcial, alvo);
+    else linkSync(parcial, alvo);
+  } finally {
+    rmSync(parcial, { force: true });
+  }
+  // O conteúdo e as entradas novas dos diretórios precisam sobreviver à queda.
+  sincronizarDiretorios(diretorio, primeiraPastaNova);
+}
+
+function sincronizarDiretorios(diretorio: string, primeiraPastaNova: string | undefined) {
+  const ate = primeiraPastaNova === undefined ? diretorio : dirname(resolve(primeiraPastaNova));
+  for (let atual = diretorio; ; atual = dirname(atual)) {
+    const fd = openSync(atual, "r");
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    if (atual === ate) break;
   }
 }
 
@@ -63,32 +124,14 @@ export function criarArmazem({
     origem = id;
   }
   if (origem !== undefined) vincularOrigem(origem);
-  const autenticacao = (nome: string) => Buffer.from(JSON.stringify([nome, origem ?? null]));
-
-  const caminho = (nome: string) => {
-    if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(nome)) throw new Error(`Nome inválido: ${nome}`);
-    return join(pasta, nome);
-  };
-
   function escrever(nome: string, conteudo: Buffer, substituir: boolean) {
-    const alvo = caminho(nome);
-    const iv = randomBytes(12);
-    const cifra = createCipheriv("aes-256-gcm", chave, iv).setAAD(autenticacao(nome));
-    const corpo = Buffer.concat([cifra.update(gzipSync(conteudo)), cifra.final()]);
-    mkdirSync(dirname(alvo), { recursive: true });
-    const parcial = `${alvo}.${randomBytes(8).toString("hex")}.parcial`;
-    try {
-      writeFileSync(parcial, Buffer.concat([MARCA, iv, cifra.getAuthTag(), corpo]), { flag: "wx" });
-      // O link cria o destino sem corrida com outra gravação para o mesmo nome.
-      if (substituir) renameSync(parcial, alvo);
-      else linkSync(parcial, alvo);
-    } finally {
-      rmSync(parcial, { force: true });
-    }
+    gravarCifrado(pasta, nome, cifrarObjeto(nome, conteudo, chave, origem), substituir);
   }
 
   async function sobTrava<T>(lista: "pontos" | "exclusoes", acao: () => T | Promise<T>) {
-    mkdirSync(pasta, { recursive: true });
+    const diretorio = resolve(pasta);
+    const primeiraPastaNova = mkdirSync(diretorio, { recursive: true });
+    if (primeiraPastaNova) sincronizarDiretorios(diretorio, primeiraPastaNova);
     // O bloqueio do SQLite é entre processos e cai quando o processo morre.
     const trava = new DatabaseSync(join(pasta, `.trava-${lista}.sqlite`));
     const prazo = performance.now() + 30_000;
@@ -119,20 +162,9 @@ export function criarArmazem({
     sobTrava,
 
     ler(nome) {
-      const alvo = caminho(nome);
+      const alvo = caminhoDoObjeto(pasta, nome);
       if (!existsSync(alvo)) throw new ObjetoIlegivel(nome, "ausente");
-      const bytes = readFileSync(alvo);
-      try {
-        if (!bytes.subarray(0, MARCA.length).equals(MARCA)) throw new Error("Formato inválido.");
-        const decifra = createDecipheriv("aes-256-gcm", chave, bytes.subarray(4, 16))
-          .setAAD(autenticacao(nome))
-          .setAuthTag(bytes.subarray(16, CABECALHO));
-        return gunzipSync(
-          Buffer.concat([decifra.update(bytes.subarray(CABECALHO)), decifra.final()]),
-        );
-      } catch {
-        throw new ObjetoIlegivel(nome, "corrompido ou de outra chave");
-      }
+      return decifrarObjeto(nome, readFileSync(alvo), chave, origem);
     },
 
     listar(prefixo) {

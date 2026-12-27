@@ -14,13 +14,17 @@ export function criarArmazenamentoSimulado(agora: () => Date = () => new Date())
   const objetos = new Map<string, ReturnType<typeof criarSimuladorS3>>();
   const gravados = new Set<string>();
   const titulares = new Map<string, string>();
+  const gravacoes = new Map<string, Date>();
 
   async function atender(pedido: Request): Promise<Response> {
     const chave = new URL(pedido.url).pathname.split("/").at(-1) as string;
     const objeto = objetos.get(chave) ?? criarSimuladorS3({ acesso, agora });
     objetos.set(chave, objeto);
     const resposta = await objeto.atender(pedido);
-    if (pedido.method === "PUT" && resposta.ok) gravados.add(chave);
+    if (pedido.method === "PUT" && resposta.ok) {
+      gravados.add(chave);
+      gravacoes.set(chave, agora());
+    }
     return resposta;
   }
 
@@ -60,11 +64,16 @@ export function criarArmazenamentoSimulado(agora: () => Date = () => new Date())
     atender,
     listar: async () => [...gravados].sort(),
     listarObjetos: async () =>
-      [...gravados].sort().map((chave) => ({ chave, titular: titulares.get(chave) ?? null })),
+      [...gravados].sort().map((chave) => ({
+        chave,
+        titular: titulares.get(chave) ?? null,
+        gravadoEm: gravacoes.get(chave),
+      })),
     perder(chave: string) {
       objetos.delete(chave);
       gravados.delete(chave);
       titulares.delete(chave);
+      gravacoes.delete(chave);
     },
   };
 }

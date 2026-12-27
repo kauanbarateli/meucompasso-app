@@ -2,7 +2,7 @@
 
 ## Ponto → teste → resultado
 
-"Guarda" são as travas de `apps/mac/tests`, com programas de mentira no lugar de Docker e compilação: `instalacao.test.ts`, `instalacao-atualizacao.test.ts`, `instalacao-recuperacao.test.ts` e `instalacao-troca-1..4.test.ts`, com os ajudantes em `instalacao-de-mentira.ts`. "Instalação N" e "atualização N" são as etapas de `instalacao-real` e `atualizacao-real`, no Docker.
+"Guarda" são as travas de `apps/mac/tests`, com programas de mentira no lugar de Docker e compilação: `instalacao.test.ts`, `instalacao-atualizacao.test.ts`, `instalacao-recuperacao`, `-versao-nova`, `-retomada`, `-operacao` e `-servico.test.ts`, `troca/*.test.ts`, um por fatia de cenário, com os ajudantes em `instalacao-de-mentira.ts`. "Instalação N" e "atualização N" são as etapas de `instalacao-real` e `atualizacao-real`, no Docker.
 
 | Ponto | Teste | Resultado |
 |---|---|---|
@@ -63,9 +63,9 @@ Fora do repositório, uma vez: instalação feita por 75c1254, atualizada com es
 | B1 uma trava só | guarda: os três casos de outra operação rodando | passa |
 | B2 corte entre o DROP e o RENAME | atualização 13c, no Postgres | passa |
 | B3 limpeza não encerra programa alheio | guarda: "a limpeza do teste não encerra programa alheio…" | passa |
-| B4 arquivos de fronteiras e partes | guarda: "há um arquivo de fronteiras para cada parte…" | passa |
+| B4 arquivos de fronteiras e partes | guarda: "há um arquivo de fronteiras para cada fatia de cada cenário…" | passa |
 | segunda conferência em encerrar | guarda: "avisado, o processo que virou outro comando não leva KILL"; sem as linhas dela, falha | passa |
-| Fronteiras, com migração pendente | guarda: TERM e KILL, na ida e na volta, em 4 partes; depois de cada corte roda o comando que a tela mandou e confere app, serviço, recibo, banco e tarefas. Com os scripts de edbeba8, a parte 1 falha nos quatro casos | passa |
+| Fronteiras, com migração pendente | guarda: TERM e KILL, na ida, na volta e na retomada, um arquivo por fatia de cenário; depois de cada corte roda o comando que a tela mandou e confere app, serviço, recibo, banco e tarefas. Com os scripts de edbeba8, a parte 1 falha nos quatro casos | passa |
 
 **Onde se corta.** Uma passagem sem corte anota um ponto a cada vez que muda o que um corte deixaria para trás: os arquivos, o banco de mentira, os serviços no ar e, no TERM, as variáveis que a arrumação lê. Cada ponto é cortado uma vez. Dois comandos seguidos com o mesmo estado contam como o mesmo corte; ninguém escolhe pontos à mão. Comandos dentro de `$(…)` e de encadeamentos não recebem corte, como antes.
 

@@ -32,6 +32,12 @@ export default {
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
         },
         {
+          nome: "Seu perfil, foto e atalhos pessoais",
+          paraQue: "Mostrar seu nome e sua foto e abrir os atalhos que você escolheu.",
+          prazo:
+            "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
+        },
+        {
           nome: "Sua senha",
           paraQue:
             "Conferir a senha quando você entra. Guardamos só um código, do qual não se volta à senha.",
@@ -216,6 +222,11 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
+          nome: "O nome de exibição, a referência à foto e os atalhos pessoais.",
+          paraQue: "Mostrar seu perfil e os atalhos que você escolheu.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
@@ -301,6 +312,23 @@ export default {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
           paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+          paraQue:
+            "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+          prazo:
+            "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+          paraQue: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+          prazo: "Apagado na limpeza diária, em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+          paraQue: "Parar de enviar para esse endereço.",
+          prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",
