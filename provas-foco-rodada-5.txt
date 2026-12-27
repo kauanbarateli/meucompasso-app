@@ -1,9 +1,4 @@
-provas/foco-rodada-5 (2bd264dc5bc443c0286791f1f16feab4008959fb): VERMELHO
+provas/foco-rodada-5 (1106f3470e88c1396501331dd6db0c86238b9f63): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 33 s, 7 passaram, 1 falharam, 0 pulados
-  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-  diferença: - []
-  diferença: + [
-  diferença: +   "tarefas.moverTarefa: falta exemplo de recibo aplicado em respostas-do-servico.json",
-  diferença: + ]
+foco: success, 15 s, 1 passaram, 0 falharam, 0 pulados
