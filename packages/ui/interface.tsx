@@ -57,12 +57,44 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 declare module "react" {
   interface CSSProperties {
     [propriedade: `--${string}`]: string | number | undefined;
   }
+}
+
+const semInscricao = () => () => {};
+
+/** O HTML mantém desativado o envio até a hidratação. */
+export function useHidratado() {
+  return useSyncExternalStore(
+    semInscricao,
+    () => true,
+    () => false,
+  );
+}
+
+/** Adota uma vez o valor que o navegador conservou antes da hidratação. */
+export function useAdotarCampo<T extends HTMLInputElement | HTMLSelectElement>(
+  campo: RefObject<T | null>,
+  adotar: (valor: T extends HTMLInputElement ? string | boolean : string) => void,
+) {
+  const atual = useRef(adotar);
+  atual.current = adotar;
+  const adotado = useRef(false);
+  useLayoutEffect(() => {
+    const elemento = campo.current;
+    if (adotado.current || !elemento) return;
+    adotado.current = true;
+    const valor =
+      elemento instanceof HTMLInputElement && elemento.type === "checkbox"
+        ? elemento.checked
+        : elemento.value;
+    atual.current(valor as T extends HTMLInputElement ? string | boolean : string);
+  }, [campo]);
 }
 
 const icones = {

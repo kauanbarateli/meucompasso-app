@@ -164,7 +164,13 @@
       "if": {
         "properties": {
           "name": {
-            "enum": ["detalheDaReserva", "detalheDaTarefa", "detalheDoEvento", "reservasDaTarefa"]
+            "enum": [
+              "detalheDaReserva",
+              "detalheDaTarefa",
+              "detalheDoEvento",
+              "detalheDoHabito",
+              "reservasDaTarefa"
+            ]
           }
         }
       },

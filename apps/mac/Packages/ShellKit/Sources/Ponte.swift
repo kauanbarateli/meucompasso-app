@@ -58,6 +58,7 @@ public enum Ponte {
         "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
         "detalheDoEvento": ["id": formatoDeIdentificador],
+        "detalheDoHabito": ["id": formatoDeIdentificador],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],

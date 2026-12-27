@@ -11,7 +11,10 @@
     "./armazenamento": "./armazenamento.ts",
     "./autorizacao": "./autorizacao.ts",
     "./simulador-autorizacao": "./simulador-autorizacao.ts",
-    "./simulador-armazenamento": "./simulador-armazenamento.ts"
+    "./simulador-armazenamento": "./simulador-armazenamento.ts",
+    "./google/autorizacao": "./google/autorizacao.ts",
+    "./google/calendarios": "./google/calendarios.ts",
+    "./google/simulador": "./google/simulador.ts"
   },
   "dependencies": {
     "aws4fetch": "1.0.20"
