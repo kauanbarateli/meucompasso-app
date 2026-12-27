@@ -1,5 +1,6 @@
 import Acesso
 import AppKit
+import Atualizacao
 import DadosLocais
 import ShellKit
 import WebKit
@@ -48,6 +49,12 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         guard let recursos = pacoteDoApp.resourceURL else { return NSApp.terminate(nil) }
         _ = try? FileManager.default.createDirectory(at: pastaDeDados(), withIntermediateDirectories: true)
 
+        // Antes de qualquer coisa tocar nos dados: uma versão anterior não mexe nos de uma nova.
+        guard FormatoDosDados.abrir(pastaDeDados()) else {
+            AvisoDeVersao.dadosDeVersaoMaisNova()
+            return NSApp.terminate(nil)
+        }
+
         var abrirExterno: @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
         #if ENSAIO
             let ensaio = Ensaio()
@@ -74,17 +81,24 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
                 raiz: pastaDeDados().appendingPathComponent("transferencias", isDirectory: true))
         }
         casca.marcaDaSaida = SaidaEmAndamento(pasta: pastaDeDados())
+        casca.atualizacao = atualizacao()
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
         let transparencia = janela.instalarAparencia(para: casca.webView)
         NSApp.mainMenu = MenuPrincipal.montar(
-            nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia)
+            nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia,
+            canalDeTeste: casca.atualizacao?.canalDeTeste)
         self.janela = janela
         if casca.temSaidaPorTerminar {
-            Task { if await casca.retomarSaida() { casca.abrir() } }
+            Task {
+                guard await casca.retomarSaida() else { return }
+                casca.abrir()
+                await casca.conferirVersao()
+            }
         } else {
             casca.abrir()
+            Task { await casca.conferirVersao() }
         }
         #if ENSAIO
             janela.orderFront(nil)
@@ -131,6 +145,18 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         casca?.pedirSaida()
     }
 
+    @objc func procurarAtualizacoes(_ sender: Any?) {
+        mostrar()
+        Task { await casca?.procurarAtualizacao() }
+    }
+
+    @objc func alternarCanalDeTeste(_ sender: Any?) {
+        guard let atualizacao = casca?.atualizacao else { return }
+        atualizacao.canalDeTeste.toggle()
+        (sender as? NSMenuItem)?.state = atualizacao.canalDeTeste ? .on : .off
+        Task { await casca?.conferirVersao() }
+    }
+
     @objc func abrirPainel(_ sender: Any?) {
         mostrar()
         casca?.irPara()
@@ -161,6 +187,19 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Dados e serviço
+
+    /// Só com endereço HTTPS e chave na compilação.
+    private func atualizacao() -> AtualizacaoNoMac? {
+        guard let configuracao = ConfiguracaoDaAtualizacao(
+            endereco: texto("ListaDeVersoes"), chave: texto("ChaveDasVersoes")),
+            let atual = Versao(
+                texto("CFBundleShortVersionString") ?? "",
+                compilacao: Int(texto("CFBundleVersion") ?? "") ?? 0)
+        else { return nil }
+        return AtualizacaoNoMac(
+            configuracao: configuracao, pasta: pastaDeDados(), atual: atual, app: pacoteDoApp.bundleURL,
+            preferencias: .standard)
+    }
 
     private func texto(_ chave: String) -> String? {
         pacoteDoApp.localizedInfoDictionary?[chave] as? String

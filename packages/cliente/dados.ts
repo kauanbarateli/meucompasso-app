@@ -31,6 +31,8 @@ export interface Recibo {
   code: string | null;
   message: string | null;
   version: number | null;
+  /** Nulo quando o pedido já estava cumprido e nada foi gravado. */
+  change_number?: number | null;
 }
 
 export interface OpcoesDaConsulta {

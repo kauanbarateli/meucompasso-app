@@ -499,6 +499,27 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           lancamentos: [],
         };
       }
+      if (nome === "orcamentoDoMes") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          fuso: "America/Sao_Paulo",
+          mes: parametros?.mes ?? "2026-03",
+          orcamento: {
+            registro: null,
+            limites: {},
+            anterior: {},
+            limite: 0,
+            gasto: 0,
+            porcentagem: null,
+            linhas: [],
+          },
+        };
+      }
+      if (nome === "metasDaConta") {
+        return { oculto: false, versaoDaPreferencia: 1, hoje: "2026-03-16", metas: [] };
+      }
       if (nome === "gastosDoPeriodo") {
         return {
           oculto: false,

@@ -25,7 +25,7 @@ it("diz quando a próxima sai: perto depois de uma falha, longe quando está em 
   expect(mudou).toHaveBeenCalledTimes(2);
 
   await vi.advanceTimersByTimeAsync(2_000);
-  expect(ciclo.proximaTentativa()).toBe(1_002_000 + 5 * 60_000);
+  expect(ciclo.proximaTentativa()).toBe(1_002_000 + 60 * 60_000);
   ciclo.encerrar();
   expect(ciclo.proximaTentativa()).toBeNull();
 });

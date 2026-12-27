@@ -14,12 +14,15 @@ import {
 import { somarMeses } from "../dominio.ts";
 import { useDesfazer } from "./desfazer.tsx";
 import { Gastos } from "./gastos.tsx";
+import type { Desfazivel } from "./janela.tsx";
 import { JanelaDaConta } from "./janela.tsx";
 import { JanelaDeBanco } from "./janela-de-banco.tsx";
 import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
 import { Lancamentos, Resumo } from "./lancamentos.tsx";
 import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
 import { Linhas } from "./linha.tsx";
+import { Metas } from "./metas.tsx";
+import { Orcamento } from "./orcamento.tsx";
 import { Coberto, Quantia } from "./quantia.tsx";
 import { Previsao } from "./receber.tsx";
 import { mesComAno, nomeDoMes } from "./textos.ts";
@@ -172,7 +175,13 @@ export function TelaFinancas() {
   function mudouOculto(oculto: boolean) {
     if (oculto) cobrir();
     // O Painel também guarda números, e mostrar faz um pedido novo.
-    void esquecer(["contasDoPainel"]);
+    void esquecer(["contasDoPainel", "orcamentoDoMes"]);
+    recarregar();
+  }
+
+  /** Limite, meta ou aporte gravado: guarda o desfazer, se houver, e relê. */
+  function mudouOsPlanos(desfazivel?: Desfazivel) {
+    guardar(desfazivel ?? null);
     recarregar();
   }
 
@@ -208,7 +217,13 @@ export function TelaFinancas() {
           />
           <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
           <Previsao dados={mostrar.previsao} abrir={abrirConta} />
-          <Gastos extrato={mostrar.extrato} />
+          <div className="financas-acompanhamento">
+            <Gastos extrato={mostrar.extrato} />
+            <div className="financas-planos">
+              <Orcamento mes={mostrar.mes.mes} extrato={mostrar.extrato} aoMudar={mudouOsPlanos} />
+              <Metas extrato={mostrar.extrato} aoMudar={mudouOsPlanos} />
+            </div>
+          </div>
           <Lancamentos
             extrato={mostrar.extrato}
             novo={(acionador) =>

@@ -57,6 +57,8 @@
     var(--mc-superficie-janela) calc(100% - var(--mc-space-32)),
     transparent
   );
+  /* Listras para o que passou de um limite: a diferença não depende só da cor. */
+  --mc-mascara-hachura: repeating-linear-gradient(135deg, #000 0 3px, transparent 3px 6px);
   --mc-mascara-nevoa-linha: linear-gradient(
     180deg,
     transparent,

@@ -102,6 +102,8 @@ const organizarNota: ComandoComImpedimento = {
   entidade: nota,
   capacidade: ESCREVER,
   campos: organizacaoDaNota,
+  // Sobe a versão: numa tela antiga, daria passe para o texto dela gravar por cima do novo.
+  semJuncao: true,
   async impedimento(contexto, _id, campos) {
     const destino = campos.notebook_id as Id | null | undefined;
     return destino && !(await cadernoExiste(contexto, destino)) ? cadernoIndisponivel : null;

@@ -27,7 +27,7 @@ import {
   useMinhaConta,
   usePessoaDoPerfil,
 } from "@app/conta/interface";
-import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
+import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import { TelaNotas } from "@app/notas/interface";
 import {
@@ -57,6 +57,7 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
   blocoDeHabitos,
   blocoDeContasAPagar,
+  blocoDeOrcamento,
   blocoDoDrive,
   blocoDeLeituraAtual,
   blocoDaAgenda,

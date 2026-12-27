@@ -596,6 +596,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `UPDATE operation_diagnostics.episodes SET active = true WHERE code = 'erros_do_servidor'`,
     `INSERT INTO operation_diagnostics.alerts (code, count, observed_at)
        VALUES ('erros_do_servidor', 5, now())`,
+    `INSERT INTO operation_diagnostics.account_usage (day, account_ref, event, count)
+       SELECT current_date, diagnostic_ref, 'consulta', 1 FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO operation_diagnostics.usage_totals (day, event, name, module, channel, code, count, duration_ms)
        VALUES (current_date, 'consulta', 'listaSintetica', 'sintetico', 'web', 'ok', 1, 10)`,
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
@@ -723,6 +725,18 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, gen_random_uuid(), 'saida', 5000, '2026-03-17', 'Almoço sintético', id,
               'manual', now(), now(), 'web'
          FROM bank_accounts`,
+    `INSERT INTO budgets (owner_id, id, month, limits, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), '2026-03', '{"moradia": 90000}', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO savings_goals (owner_id, id, name, target_cents, due_on, created_at, changed_at,
+         changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Meta sintética', 100000, '2026-12-31', now(), now(),
+              'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO goal_contributions (owner_id, id, goal_id, amount_cents, contributed_on,
+         created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 5000, '2026-03-17', now(), now(), 'web'
+         FROM savings_goals`,
     `INSERT INTO money_preferences (owner_id, version, hidden, changed_at, changed_channel)
        SELECT owner_id, 2, TRUE, now(), 'web' FROM accounts ORDER BY owner_id LIMIT 1`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'

@@ -1,10 +1,23 @@
 /** Conta que se repete e valor a receber pela tela (MC18-03). */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./casca.ts";
+import { type Casca, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "Precisa do serviço de verdade, que gera pela fila.");
 
 const abrirFinancas = (page: Page) => page.locator('nav a[href="/financas"]').first().click();
+/** O relógio aqui é o de verdade: as datas partem do dia que o serviço diz. */
+async function hojeDoServico(page: Page, app: Casca): Promise<string> {
+  const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {
+    headers: app.cabecalhos(),
+  });
+  return (await resposta.json()).data.hoje;
+}
+/** "2026-12" mais meses, e o nome do mês como a lista o escreve. */
+function mes(dia: string, adiante: number) {
+  const data = new Date(`${dia.slice(0, 7)}-01T12:00:00Z`);
+  data.setUTCMonth(data.getUTCMonth() + adiante);
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(data);
+}
 async function criar(page: Page, opcao: string) {
   await page.locator("summary", { hasText: "Criar" }).click();
   await page.getByRole("button", { name: opcao }).click();
@@ -13,20 +26,21 @@ async function criar(page: Page, opcao: string) {
 test("cria uma conta mensal, muda só um mês e a tela pergunta o alcance", async ({ page, app }) => {
   await app.abrir("America/Sao_Paulo");
   await abrirFinancas(page);
+  const hoje = await hojeDoServico(page, app);
+  const contasDe = (adiante: number) =>
+    page.getByRole("list", { name: `Contas de ${mes(hoje, adiante)}` });
   await criar(page, "Conta a pagar");
   const nova = page.getByRole("dialog", { name: "Adicionar conta" });
   await nova.getByLabel("Nome da conta").fill("Internet");
   await nova.getByLabel("Valor em R$").fill("119,90");
-  await nova.getByLabel("Vencimento").fill("2026-03-18");
+  await nova.getByLabel("Vencimento").fill(`${hoje.slice(0, 7)}-18`);
   await nova.getByLabel("Repetição").selectOption("mensal");
   await nova.getByRole("button", { name: "Salvar conta" }).click();
   await expect(nova).toHaveCount(0);
 
-  const doMes = page.getByRole("list", { name: "Contas de março" });
-  await expect(doMes.getByRole("button", { name: /Internet/ })).toBeVisible();
+  await expect(contasDe(0).getByRole("button", { name: /Internet/ })).toBeVisible();
   await page.getByRole("button", { name: "Mês seguinte" }).click();
-  await page
-    .getByRole("list", { name: "Contas de abril" })
+  await contasDe(1)
     .getByRole("button", { name: /Internet/ })
     .click();
 
@@ -39,10 +53,10 @@ test("cria uma conta mensal, muda só um mês e a tela pergunta o alcance", asyn
   await janela.getByLabel("Aplicar a mudança a").selectOption("uma");
   await janela.getByRole("button", { name: "Salvar conta" }).click();
   await expect(janela).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Contas de abril" })).toContainText("R$ 129,90");
+  await expect(contasDe(1)).toContainText("R$ 129,90");
 
   await page.getByRole("button", { name: "Mês seguinte" }).click();
-  await expect(page.getByRole("list", { name: "Contas de maio" })).toContainText("R$ 119,90");
+  await expect(contasDe(2)).toContainText("R$ 119,90");
 });
 
 test("um valor a receber fica na previsão até ser recebido", async ({ page, app }) => {
@@ -52,7 +66,8 @@ test("um valor a receber fica na previsão até ser recebido", async ({ page, ap
   const nova = page.getByRole("dialog", { name: "Adicionar valor a receber" });
   await nova.getByLabel("Nome do valor").fill("Trabalho");
   await nova.getByLabel("Valor em R$").fill("3.000");
-  await nova.getByLabel("Previsto para").fill("2026-03-14");
+  // Do mês corrente: recebido, continua na lista.
+  await nova.getByLabel("Previsto para").fill(await hojeDoServico(page, app));
   await nova.getByRole("button", { name: "Salvar valor" }).click();
   await expect(nova).toHaveCount(0);
 

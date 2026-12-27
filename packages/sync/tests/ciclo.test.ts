@@ -22,6 +22,18 @@ test("um Mac em segundo plano consulta no máximo duas vezes em uma hora sem mud
   expect(receber).toHaveBeenCalledTimes(2);
 });
 
+test("um Mac aberto e sem mudanças limita as consultas durante oito horas", async () => {
+  const mundo = cenario();
+  const receber = vi.fn();
+  const motor = motorCom(mundo, (direto) => ({
+    receber: receber.mockImplementation(direto.receber),
+  }));
+  const ciclo = criarCicloDeSincronizacao(motor);
+  await vi.advanceTimersByTimeAsync(8 * 60 * 60_000);
+  expect(receber.mock.calls.length).toBeLessThanOrEqual(12);
+  ciclo.encerrar();
+});
+
 test("retoma a mesma criação após fechar o app e perder a resposta", async () => {
   const mundo = cenario();
   const mac = mundo.aparelho("conta-a");

@@ -179,6 +179,8 @@ const PROJECOES = [
 ];
 
 const TABELAS_TECNICAS = {
+  "operation_diagnostics.account_usage":
+    "Contagens por referência técnica, fora da cópia da conta.",
   "public.google_event_loads":
     "Páginas temporárias, ainda não publicadas, de uma atualização em andamento.",
   "operation_diagnostics.events": "Falhas técnicas com referência interna, fora da cópia da conta.",
@@ -225,6 +227,9 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.bill_payments",
       "public.bank_accounts",
       "public.ledger_entries",
+      "public.budgets",
+      "public.savings_goals",
+      "public.goal_contributions",
       "public.money_preferences",
       "public.agenda_events",
       "public.task_positions",
@@ -363,6 +368,11 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   );
   expect(referencias).toHaveLength(2);
   for (const { referencia } of referencias) {
+    await ambiente.comoAdmin(
+      `INSERT INTO operation_diagnostics.account_usage (day, account_ref, event, count)
+       VALUES (current_date, $1::uuid, 'consulta', 1)`,
+      [referencia],
+    );
     await ambiente.comoAdmin(
       `INSERT INTO operation_diagnostics.events
         (request_id, event, code, observed_at, server_error, record)
@@ -865,6 +875,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
       motivo:
         "Falhas, alertas e totais técnicos da operação, que podem reunir informações de várias contas.",
       tabelas: [
+        "operation_diagnostics.account_usage",
         "operation_diagnostics.alerts",
         "operation_diagnostics.episodes",
         "operation_diagnostics.events",

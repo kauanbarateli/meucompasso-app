@@ -2,7 +2,7 @@
 import PackageDescription
 
 // ShellKit são as regras puras; Acesso cuida da entrada e do Chaveiro; DadosLocais fala com o
-// serviço; Casca é a janela e o WebKit; Principal só liga. O alvo 13.3 é o candidato medido em PR-01.
+// serviço; Atualizacao confere e guarda versões; Casca é a janela e o WebKit; Principal só liga. O alvo 13.3 é o candidato medido em PR-01.
 let package = Package(
     name: "AppDeMac",
     platforms: [.macOS("13.3")],
@@ -10,12 +10,16 @@ let package = Package(
         .target(name: "ShellKit", path: "Packages/ShellKit/Sources"),
         .target(name: "Acesso", dependencies: ["ShellKit"], path: "Packages/Acesso/Sources"),
         .target(name: "DadosLocais", dependencies: ["ShellKit"], path: "Packages/DadosLocais/Sources"),
-        .target(name: "Casca", dependencies: ["ShellKit", "Acesso", "DadosLocais"], path: "App/Sources/Casca"),
+        .target(name: "Atualizacao", path: "Packages/Atualizacao/Sources"),
+        .target(
+            name: "Casca", dependencies: ["ShellKit", "Acesso", "DadosLocais", "Atualizacao"],
+            path: "App/Sources/Casca"),
         .executableTarget(name: "Principal", dependencies: ["Casca"], path: "App/Sources/Principal"),
         .testTarget(name: "ShellKitTests", dependencies: ["ShellKit"], path: "Packages/ShellKit/Tests"),
         .testTarget(name: "AcessoTests", dependencies: ["Acesso"], path: "Packages/Acesso/Tests"),
         .testTarget(
             name: "DadosLocaisTests", dependencies: ["DadosLocais"], path: "Packages/DadosLocais/Tests"),
+        .testTarget(name: "AtualizacaoTests", dependencies: ["Atualizacao"], path: "Packages/Atualizacao/Tests"),
         .testTarget(name: "CascaTests", dependencies: ["Casca"], path: "App/Tests/CascaTests"),
     ]
 )

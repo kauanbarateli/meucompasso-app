@@ -24,9 +24,9 @@ import {
   type TarefasDeHoje,
   transicaoDaTarefa,
 } from "../dominio.ts";
-import type { EscritaDeTarefasNoPainel } from "../interface.tsx";
 import type { AcaoRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
+import type { EscritaDeTarefasNoPainel } from "./escrita-local.ts";
 import { MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";

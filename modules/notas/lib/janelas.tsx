@@ -12,7 +12,7 @@ import {
 } from "@app/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { LIMITES } from "../contrato.ts";
-import { documentoDoTexto } from "../dominio.ts";
+import { documentoDoTexto, emUmaLinha } from "../dominio.ts";
 import { criarCaderno, excluirCaderno, renomearCaderno, useComando } from "./comandos.ts";
 import type { useEdicoes } from "./edicoes.ts";
 
@@ -78,6 +78,8 @@ function Janela({
           void aoEnviar().then((entrou) => {
             if (!entrou) return;
             feito.current = true;
+            // A tela ainda não se redesenhou depois do envio, e o diálogo se seguraria aberto.
+            ocupada.current = false;
             fechar();
           });
         }}
@@ -203,6 +205,34 @@ export function JanelaDeNotaRapida({
   );
 }
 
+/** Excluir com texto por salvar pergunta antes: o que não entrou no serviço não volta. */
+export function JanelaDeTextoPorSalvar({
+  aoExcluir,
+  aoFechar,
+}: {
+  aoExcluir: () => void;
+  aoFechar: () => void;
+}) {
+  return (
+    <Janela
+      titulo="Excluir nota"
+      acao="Excluir mesmo assim"
+      sujo={false}
+      enviando={false}
+      aoFechar={aoFechar}
+      aoEnviar={async () => {
+        aoExcluir();
+        return true;
+      }}
+    >
+      <p>
+        O que você escreveu ainda não foi salvo. Se excluir agora, esse texto se perde e não volta
+        com a nota.
+      </p>
+    </Janela>
+  );
+}
+
 export interface CadernoVisto {
   id: string;
   version: number;
@@ -258,7 +288,7 @@ export function JanelaDeNome({
         value={nome}
         erro={erro ?? undefined}
         onChange={(evento) => {
-          setNome(evento.currentTarget.value);
+          setNome(emUmaLinha(evento.currentTarget.value));
           setErro(null);
         }}
       />
