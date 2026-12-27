@@ -1,0 +1,51 @@
+/** O que o app do Mac pede à conta, com o texto que a pessoa lê na tela de aceite. */
+import type { CapacidadeDoAplicativo } from "@app/servidor/identidade";
+
+export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
+  { nome: "assistente.ler", texto: "Ver as fontes autorizadas para inteligência artificial" },
+  { nome: "assistente.escrever", texto: "Dar ou retirar permissões da inteligência artificial" },
+  { nome: "captura.ler", texto: "Ver as suas capturas" },
+  { nome: "captura.escrever", texto: "Capturar ideias e decidir o destino delas" },
+  { nome: "notas.ler", texto: "Ver os seus cadernos e notas" },
+  { nome: "notas.escrever", texto: "Escrever e organizar as suas notas" },
+  { nome: "conta.ler", texto: "Ver os dados da sua conta" },
+  {
+    nome: "conta.escrever",
+    texto: "Alterar a aparência, as áreas que você usa e os dispositivos conectados à sua conta",
+  },
+  { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
+  { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
+  { nome: "agenda.ler", texto: "Ver os seus compromissos na Agenda" },
+  { nome: "agenda.detalhes", texto: "Ver os detalhes e participantes dos seus eventos conectados" },
+  { nome: "agenda.escrever", texto: "Criar e alterar os seus compromissos na Agenda" },
+  { nome: "habitos.ler", texto: "Ver os seus hábitos e os dias marcados" },
+  { nome: "habitos.escrever", texto: "Criar, alterar e marcar os seus hábitos" },
+  { nome: "financas.ler", texto: "Ver as suas finanças e contas a pagar" },
+  { nome: "financas.escrever", texto: "Lançar, pagar e alterar as suas finanças" },
+  { nome: "avisos.ler", texto: "Ver os seus avisos" },
+  { nome: "avisos.escrever", texto: "Marcar, adiar e desligar os seus avisos" },
+  { nome: "biblioteca.ler", texto: "Ver os seus livros e registros de leitura" },
+  { nome: "biblioteca.escrever", texto: "Cadastrar livros e alterar seus registros de leitura" },
+  { nome: "arquivos:ler", texto: "Ver e baixar os seus arquivos do Drive" },
+  { nome: "arquivos:escrever", texto: "Enviar e organizar os seus arquivos do Drive" },
+];
+
+/** O cliente de transcrições recebe apenas estas capacidades, separadas das do Mac. */
+export const CLIENTES_NATIVOS_DELEGADOS = {
+  timbro: {
+    tipo: "Timbro",
+    canal: "timbro",
+    capacidades: [
+      { nome: "transcricoes.publicar", texto: "Publicar transcrições confirmadas" },
+      { nome: "transcricoes.consultar", texto: "Consultar recibos das publicações" },
+      { nome: "transcricoes.retirar", texto: "Retirar publicações autorizadas" },
+    ],
+    naoEnvia: "Não envia áudio, gravações ou reuniões não confirmadas.",
+  },
+} as const;
+
+/** As mesmas definições valem para a rota OAuth e para a API montada. */
+export const OPCOES_DOS_CLIENTES = {
+  capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+  clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+} as const;
