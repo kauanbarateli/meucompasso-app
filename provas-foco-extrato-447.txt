@@ -1,0 +1,5 @@
+provas/foco-extrato-447 (5c01db51a909aa708fefd4264419cee776e696ae): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 156 s, 9 passaram, 1 falharam, 0 pulados
+  1x [next] financas-extrato.spec.ts › resposta perdida é conferida na lista sem duplicar o lote ⇒ linha ?: Test timeout of 30000ms exceeded.
