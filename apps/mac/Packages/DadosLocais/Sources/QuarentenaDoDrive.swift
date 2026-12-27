@@ -12,8 +12,9 @@ enum QuarentenaDoDrive {
     }
 
     private static let agente = Bundle.main.bundleIdentifier ?? "Drive"
+    private static let atributo = "com.apple.quarantine"
 
-    private static func marcar(_ endereco: URL) throws {
+    private static func marcar(_ endereco: URL) throws -> Data {
         var propriedades = URLResourceValues()
         propriedades.quarantineProperties = [
             kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String,
@@ -23,19 +24,37 @@ enum QuarentenaDoDrive {
         var arquivo = endereco
         do {
             try arquivo.setResourceValues(propriedades)
-            guard try marcado(arquivo) else { throw Recusa.quarentena }
+            // Foundation grava a marca. A sua leitura pode consultar o diário que o sandbox
+            // protege, por isso conferimos os bytes do atributo do próprio arquivo.
+            guard let marca = lerMarca(arquivo) else { throw Recusa.quarentena }
+            return marca
         } catch {
             throw Recusa.quarentena
         }
     }
 
-    static func marcado(_ endereco: URL) throws -> Bool {
-        var arquivo = endereco
-        arquivo.removeCachedResourceValue(forKey: .quarantinePropertiesKey)
-        let dados = try arquivo.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties
-        return dados?[kLSQuarantineTypeKey as String] as? String == kLSQuarantineTypeOtherDownload as String
-            && dados?[kLSQuarantineOriginURLKey as String] == nil
-            && dados?[kLSQuarantineDataURLKey as String] == nil
+    static func marcado(_ endereco: URL) throws -> Bool { lerMarca(endereco) != nil }
+
+    private static func lerMarca(_ endereco: URL) -> Data? {
+        let tamanho = getxattr(endereco.path, atributo, nil, 0, 0, XATTR_NOFOLLOW)
+        guard (1...1024).contains(tamanho) else { return nil }
+        var dados = Data(count: tamanho)
+        let lido = dados.withUnsafeMutableBytes { bytes in
+            getxattr(endereco.path, atributo, bytes.baseAddress, bytes.count, 0, XATTR_NOFOLLOW)
+        }
+        return lido == tamanho ? dados : nil
+    }
+
+    private static func pastaDeSubstituicao(para destino: URL) throws -> URL {
+        if let pasta = try? FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask,
+            appropriateFor: destino, create: true)
+        {
+            return pasta
+        }
+        let pasta = destino.deletingLastPathComponent()
+            .appendingPathComponent(".drive-" + UUID().uuidString, isDirectory: true)
+        guard mkdir(pasta.path, 0o700) == 0 else { throw Recusa.volumeIncompativel }
+        return pasta
     }
 
     struct DestinoEscolhido {
@@ -56,20 +75,15 @@ enum QuarentenaDoDrive {
     ) throws {
         guard conferido.isFileURL, destino.isFileURL else { throw Recusa.destino }
         let arquivos = FileManager.default
-        let pasta: URL
-        do {
-            pasta = try arquivos.url(
-                for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destino, create: true)
-        } catch {
-            throw Recusa.volumeIncompativel
-        }
+        let pasta = try pastaDeSubstituicao(para: destino)
         let novo = pasta.appendingPathComponent("novo.pdf")
         var preservarCopia = false
         defer { if !preservarCopia { try? arquivos.removeItem(at: pasta) } }
 
         do { try arquivos.copyItem(at: conferido, to: novo) }
         catch { throw Recusa.gravacao }
-        do { try marcar(novo) }
+        let marca: Data
+        do { marca = try marcar(novo) }
         catch { throw Recusa.volumeIncompativel }
 
         let original = try inspecionar(destino)
@@ -88,7 +102,7 @@ enum QuarentenaDoDrive {
             guard substituir, original.st_mode & S_IFMT == S_IFREG else { throw Recusa.destino }
             if renamex_np(novo.path, destino.path, UInt32(RENAME_SWAP)) == 0 {
                 let trocado = try? inspecionar(novo)
-                guard iguais(original, trocado), (try? marcado(destino)) == true else {
+                guard iguais(original, trocado), lerMarca(destino) == marca else {
                     if renamex_np(novo.path, destino.path, UInt32(RENAME_SWAP)) != 0 {
                         preservarCopia = true
                         throw Recusa.restauracao
@@ -106,7 +120,7 @@ enum QuarentenaDoDrive {
             }
         } else {
             if renamex_np(novo.path, destino.path, UInt32(RENAME_EXCL)) == 0 {
-                guard (try? marcado(destino)) == true else {
+                guard lerMarca(destino) == marca else {
                     _ = renamex_np(destino.path, novo.path, UInt32(RENAME_EXCL))
                     throw Recusa.quarentena
                 }
@@ -130,7 +144,7 @@ enum QuarentenaDoDrive {
         guard rename(novo.path, destino.path) == 0 else { throw Recusa.volumeIncompativel }
         do {
             // Em certos volumes, a marca precisa ser escrita novamente após o rename comum.
-            try marcar(destino)
+            _ = try marcar(destino)
         } catch {
             guard rename(reserva.path, destino.path) == 0 else { throw Recusa.restauracao }
             throw Recusa.volumeIncompativel
@@ -146,14 +160,14 @@ enum QuarentenaDoDrive {
         var criado = stat()
         guard fstat(descritor, &criado) == 0 else { throw Recusa.volumeIncompativel }
         do {
-            try marcar(destino)
+            let marca = try marcar(destino)
             let entrada = try FileHandle(forReadingFrom: novo)
             defer { try? entrada.close() }
             while let parte = try entrada.read(upToCount: 65_536), !parte.isEmpty {
                 try saida.write(contentsOf: parte)
             }
             try saida.synchronize()
-            guard iguais(criado, try inspecionar(destino)), try marcado(destino) else { throw Recusa.quarentena }
+            guard iguais(criado, try inspecionar(destino)), lerMarca(destino) == marca else { throw Recusa.quarentena }
         } catch {
             if iguais(criado, try? inspecionar(destino)) { unlink(destino.path) }
             throw Recusa.volumeIncompativel

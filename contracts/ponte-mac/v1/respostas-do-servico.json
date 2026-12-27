@@ -384,5 +384,374 @@
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
     }
+  },
+  {
+    "caso": "a consulta do Drive aceita o arquivo e retém só os campos públicos",
+    "consulta": "drive",
+    "status": 200,
+    "servico": {
+      "data": {
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "parent_id": null,
+            "name": "Prova.pdf",
+            "kind": "file",
+            "version": 1,
+            "origin": "upload",
+            "media_type": "application/pdf",
+            "status": "ready",
+            "modified_at": "2026-12-26T13:50:00.000Z",
+            "trash_id": null,
+            "deleted_at": null,
+            "expires_at": null,
+            "url": "endereco_sintetico_fora_do_contrato"
+          }
+        ],
+        "total_bytes": 24,
+        "trash_bytes": 0,
+        "uploads_available": true
+      }
+    },
+    "pagina": {
+      "dados": {
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "parent_id": null,
+            "name": "Prova.pdf",
+            "kind": "file",
+            "version": 1,
+            "origin": "upload",
+            "media_type": "application/pdf",
+            "status": "ready",
+            "modified_at": "2026-12-26T13:50:00.000Z",
+            "trash_id": null,
+            "deleted_at": null,
+            "expires_at": null
+          }
+        ],
+        "total_bytes": 24,
+        "trash_bytes": 0,
+        "uploads_available": true
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive nome_repetido",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nome_repetido",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nome_repetido",
+        "message": "Já existe um item com este nome na pasta.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive pasta_cheia",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "pasta_cheia",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "pasta_cheia",
+        "message": "A pasta está cheia.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive destino_invalido",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "destino_invalido",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "destino_invalido",
+        "message": "O destino escolhido não está disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive ciclo",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "ciclo",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "ciclo",
+        "message": "Escolha uma pasta fora deste item.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive profundidade",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "profundidade",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "profundidade",
+        "message": "O destino está fundo demais.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive envio_invalido",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "envio_invalido",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "envio_invalido",
+        "message": "Não foi possível registrar o envio.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive na_lixeira",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "na_lixeira",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "na_lixeira",
+        "message": "Este item já está na lixeira.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece o recibo do Drive nao_encontrado",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "texto do serviço",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "Registro não encontrado.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:50:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "a API nativa de arquivos reconhece limite_envios",
+    "rota": "pedir",
+    "status": 429,
+    "servico": {
+      "error": {
+        "code": "limite_envios",
+        "message": "texto do serviço"
+      }
+    },
+    "pagina": {
+      "codigo": "limite_envios",
+      "mensagem": "Você já tem 20 envios abertos. Conclua um deles ou espere vencer."
+    }
+  },
+  {
+    "caso": "a API nativa de arquivos reconhece em_andamento",
+    "rota": "finalizar",
+    "status": 409,
+    "servico": {
+      "error": {
+        "code": "em_andamento",
+        "message": "texto do serviço"
+      }
+    },
+    "pagina": {
+      "codigo": "em_andamento",
+      "mensagem": "A conferência está em andamento. Tente de novo."
+    }
+  },
+  {
+    "caso": "a API nativa de arquivos reconhece envio_cancelado",
+    "rota": "finalizar",
+    "status": 409,
+    "servico": {
+      "error": {
+        "code": "envio_cancelado",
+        "message": "texto do serviço"
+      }
+    },
+    "pagina": {
+      "codigo": "envio_cancelado",
+      "mensagem": "Este envio foi cancelado."
+    }
   }
 ]

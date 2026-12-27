@@ -25,7 +25,23 @@ it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
     "conta.ler",
     "tarefas.ler",
     "tarefas.escrever",
+    "arquivos:ler",
+    "arquivos:escrever",
   ]);
+});
+
+it("o app do Mac pede as capacidades exatas do Drive", () => {
+  const permitidas = new Set(CAPACIDADES_DOS_APLICATIVOS.map(({ nome }) => nome));
+  for (const nome of [
+    "drive",
+    "criarPasta",
+    "registrarEnvioDoDrive",
+    "editarItemDoDrive",
+    "excluirItemDoDrive",
+  ]) {
+    const operacao = operacoes.find(([registrada]) => registrada === nome)?.[1];
+    expect(permitidas.has(operacao?.capacidade ?? ""), nome).toBe(true);
+  }
 });
 
 it("o que um cliente de fora alcança é o conteúdo de Tarefas, Biblioteca, Drive e Conta", () => {

@@ -66,6 +66,8 @@ export function useEnviosNoMac(porta: PortaNativaDeArquivos | null, reler: () =>
               "sem_resposta",
               "sem_internet",
               "envio_vencido",
+              "em_andamento",
+              "limite_envios",
               "versao_preterida",
               "espaco_insuficiente",
               "copia_sem_resposta",
