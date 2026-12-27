@@ -740,7 +740,7 @@ jobs:
                 }
                 // Registro de diagnóstico que o próprio roteiro montou: inteiro, em pedaços.
                 for (const resultado of teste.results ?? []) for (const { message = "" } of resultado.errors ?? []) {
-                  const registro = /(?:Registro temporário do toque|Estado após falha): (\{.*\})/.exec(message.replace(/\u001b\[[0-9;]*m/g, ""))?.[1] ?? "";
+                  const registro = /(?:Registro temporário do toque|Estado após falha[^:]{0,30}): (\{.*\})/.exec(message.replace(/\u001b\[[0-9;]*m/g, ""))?.[1] ?? "";
                   for (let ponto = 0; ponto < Math.min(registro.length, 24000); ponto += 280) percurso.push(`registro ${String(ponto / 280).padStart(3, "0")}: ${registro.slice(ponto, ponto + 280)}`);
                 }
                 if (teste.status === "unexpected") caiu(`[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`, `linha ${(teste.results?.at(-1)?.errors ?? []).find((um) => um.location)?.location.line ?? "?"}: ${(teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · ")}`);
