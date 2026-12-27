@@ -1,28 +1,13 @@
-provas/baixar-dados-a24210d (5aac9b888a16b206af4422af808bc1e720313f78): VERMELHO
-minutos: 35
+provas/baixar-dados-a24210d (c8c9d315079a9e8759b1b46ad9bb3b0899f8c32e): VERMELHO
+minutos: 38
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: failure, 26 s
-  ƒ  (Dynamic)  server-rendered on demand
-  file:///home/runner/work/meucompasso-app/meucompasso-app/apps/web/verificar-producao.mjs:57
-      throw new Error(`Publicação bloqueada por pendências nos textos: ${pendencias.join(", ")}.`);
-            ^
-  Error: Publicação bloqueada por pendências nos textos: Fornecedor das cópias de segurança, País do processamento das cópias de segurança.
-      at file:///home/runner/work/meucompasso-app/meucompasso-app/apps/web/verificar-producao.mjs:57:11
-      at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
-      at async node:internal/modules/esm/loader:650:26
-      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
-  Node.js v26.13.0
-  [ELIFECYCLE] Command failed with exit code 1.
-  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
-    × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
-roteiro-1de4: success, 398 s (preparo 66 s), 245 passaram, 0 falharam, 82 pulados
-roteiro-2de4: success, 411 s (preparo 72 s), 155 passaram, 0 falharam, 183 pulados
-roteiro-3de4: failure, 339 s (preparo 70 s), 159 passaram, 3 falharam, 84 pulados
-  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=6258 [pid=6258][err] Cannot parse arguments: Unknown option --lang=
-  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. deve ser igual a 04f2ddc em 1280 expect(received).toBe(expected) // Object.is equality Expected: true Received: false
+compilacao: success, 26 s
+roteiro-1de4: success, 365 s (preparo 65 s), 196 passaram, 0 falharam, 60 pulados
+roteiro-2de4: success, 341 s (preparo 68 s), 189 passaram, 0 falharam, 208 pulados
+roteiro-3de4: failure, 364 s (preparo 58 s), 164 passaram, 1 falharam, 88 pulados
+  [next-safari] tarefas.spec.ts › o filtro de situação fica no endereço ⇒ Error: expect(page).toHaveURL(expected) failed Expected pattern: /situacao=cancelled/ Received string: "http://localhost:23320/tarefas" Timeout: 5000ms Call log: - Expect "toHaveURL" with timeout 5000ms 14 × locator resolved to <html lang="pt-BR" data-vigia="">…</html> - unexpected value "http://loc
+roteiro-4de4: failure, 427 s (preparo 62 s), 251 passaram, 1 falharam, 68 pulados
   [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
-roteiro-4de4: success, 398 s (preparo 67 s), 233 passaram, 0 falharam, 61 pulados
-testes-1de2: failure, 161 s (preparo 17 s), 1226 passaram, 1 falharam, 79 pulados
-  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro ⇒ AssertionError: expected function to throw an error, but it didn't at /home/runner/work/meucompasso-app/meucompasso-app/packages/base/tests/tempo.test.ts:142:51 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-testes-2de2: success, 165 s (preparo 20 s), 1278 passaram, 0 falharam, 98 pulados
-tipos: success, 19 s
+testes-1de2: success, 251 s (preparo 20 s), 1157 passaram, 0 falharam, 79 pulados
+testes-2de2: success, 130 s (preparo 18 s), 1350 passaram, 0 falharam, 98 pulados
+tipos: success, 17 s
