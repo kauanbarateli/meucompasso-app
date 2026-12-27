@@ -1,0 +1,107 @@
+/**
+ * O que um cliente que não é do aplicativo alcança, com a capacidade concedida. A lista é fechada
+ * de propósito: operação nova só entra aqui por decisão, e a reservada responde como se não
+ * existisse (ADR 0029).
+ */
+import { expect, it } from "vitest";
+import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
+import { MODULOS } from "../servidor/montagem.ts";
+
+const operacoes = MODULOS.flatMap((modulo) =>
+  Object.entries({ ...modulo.comandos, ...modulo.consultas }),
+);
+const nomes = (reservada: boolean) =>
+  operacoes
+    .filter(([, operacao]) => Boolean(operacao.soNoAplicativo) === reservada)
+    .map(([nome]) => nome)
+    .sort();
+
+it("reserva ao aplicativo Cofre, IA, conexões, lixeira e quadro", () => {
+  expect(nomes(true)).toEqual([
+    "ajustesDeIa",
+    "alterarFonteDaIa",
+    "autorizarFonteDaIa",
+    "configurarCofre",
+    "confirmarCofre",
+    "contasConectadas",
+    "desconectarServico",
+    "esvaziarLixeiraDoDrive",
+    "moverTarefa",
+    "situacaoDoCofre",
+  ]);
+});
+
+it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
+  expect(CAPACIDADES_DOS_APLICATIVOS.map((capacidade) => capacidade.nome)).toEqual([
+    "assistente.ler",
+    "assistente.escrever",
+    "conta.ler",
+    "tarefas.ler",
+    "tarefas.escrever",
+    "agenda.ler",
+    "agenda.escrever",
+    "biblioteca.ler",
+    "biblioteca.escrever",
+    "arquivos:ler",
+    "arquivos:escrever",
+  ]);
+});
+
+it("o app do Mac pede as capacidades exatas do Drive", () => {
+  const permitidas = new Set(CAPACIDADES_DOS_APLICATIVOS.map(({ nome }) => nome));
+  for (const nome of [
+    "drive",
+    "criarPasta",
+    "registrarEnvioDoDrive",
+    "editarItemDoDrive",
+    "excluirItemDoDrive",
+  ]) {
+    const operacao = operacoes.find(([registrada]) => registrada === nome)?.[1];
+    expect(permitidas.has(operacao?.capacidade ?? ""), nome).toBe(true);
+  }
+});
+
+it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Biblioteca, Drive e Conta", () => {
+  expect(nomes(false)).toEqual([
+    "agendaDoPainel",
+    "cancelarTarefa",
+    "concluirTarefa",
+    "corrigirRegistroDeLeitura",
+    "criarEvento",
+    "criarLivro",
+    "criarPasta",
+    "criarReserva",
+    "criarTarefa",
+    "desfazerExclusaoDeLeitura",
+    "detalheDaReserva",
+    "detalheDaTarefa",
+    "detalheDoEvento",
+    "drive",
+    "editarEvento",
+    "editarItemDoDrive",
+    "editarOcorrencia",
+    "editarTarefa",
+    "excluirEvento",
+    "excluirItemDoDrive",
+    "excluirRegistroDeLeitura",
+    "excluirReserva",
+    "excluirTarefa",
+    "historicoDeLeitura",
+    "iniciarTarefa",
+    "leituraAtual",
+    "listaDeTarefas",
+    "minhaConta",
+    "moverReserva",
+    "pausarTarefa",
+    "reabrirTarefa",
+    "registrarEnvioDoDrive",
+    "registrarLeitura",
+    "reservasDaTarefa",
+    "restaurarEvento",
+    "restaurarReserva",
+    "restaurarTarefa",
+    "resumoDaBiblioteca",
+    "semanaDaAgenda",
+    "tarefasDeHoje",
+  ]);
+});
