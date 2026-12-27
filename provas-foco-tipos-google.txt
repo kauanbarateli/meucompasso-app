@@ -1,41 +1,50 @@
-provas/foco-tipos-google (1db82e42ff8e073b7d33c42e3b103a39fe66848d): VERMELHO
+provas/foco-tipos-google (caa95b8ef1899fcf3e892f53534c2dec0097fae9): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 18 s
+tipos: failure, 21 s
   $ tsc -b
+  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  apps/web/tests/conexoes/prazo-calendarios.banco.test.ts:34:7 lint/correctness/noUnusedVariables  FIXABLE  ━━━━━━━━━━
-    ! This variable naConta is unused.
-      32 │ afterEach(() => bancada?.fechar());
-      33 │
-    > 34 │ const naConta = <T>(pessoa: Pessoa, fazer: (contexto: Contexto) => Promise<T>) =>
-         │       ^^^^^^^
-      35 │   bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-      36 │     fazer({
-    i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
-    i Unsafe fix: If this is intentional, prepend naConta with an underscore.
-       32  32 │   afterEach(() => bancada?.fechar());
-       33  33 │
-       34     │ - const·naConta·=·<T>(pessoa:·Pessoa,·fazer:·(contexto:·Contexto)·=>·Promise<T>)·=>
-           34 │ + const·_naConta·=·<T>(pessoa:·Pessoa,·fazer:·(contexto:·Contexto)·=>·Promise<T>)·=>
-       35  35 │     bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-       36  36 │       fazer({
-  apps/web/roteiro/google-ajustes.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  apps/mac/pacote/casca.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-       78  78 │   }
-       79  79 │
-       80     │ - for·(const·[tema,·esquema]·of·[["claro",·"light"],·["grafite",·"dark"]]·as·const)·{
-           80 │ + for·(const·[tema,·esquema]·of·[
-           81 │ + ··["claro",·"light"],
-           82 │ + ··["grafite",·"dark"],
-           83 │ + ]·as·const)·{
-       81  84 │     test.describe(tema, () => {
-       82  85 │       test.use({ colorScheme: esquema, reducedMotion: "reduce" });
-  Checked 767 files in 598ms. No fixes applied.
-  Found 1 error.
-  Found 1 warning.
-  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Some warnings were emitted while running checks.
-  [ELIFECYCLE] Command failed with exit code 1.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+      503 503 │           {cliente && (
+      504 504 │             <ProvedorDoCliente {...cliente}>
+      505     │ - ············<EnviosDoMac><Telas·{...registro}·/></EnviosDoMac>
+          505 │ + ············<EnviosDoMac>
+          506 │ + ··············<Telas·{...registro}·/>
+          507 │ + ············</EnviosDoMac>
+      506 508 │             </ProvedorDoCliente>
+      507 509 │           )}
+  apps/web/roteiro/drive-mac-retomada.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      13 13 │       ({ ITEM, SELECOES, ENVIOS }) => {
+      14 14 │         type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
+      15    │ - ······const·canal·=·(window·as·unknown·as·{
+      16    │ - ········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
+      17    │ - ······}).webkit.messageHandlers.ponte;
+         15 │ + ······const·canal·=·(
+         16 │ + ········window·as·unknown·as·{
+         17 │ + ··········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
+         18 │ + ········}
+         19 │ + ······).webkit.messageHandlers.ponte;
+      18 20 │         const original = canal.postMessage.bind(canal);
+      19 21 │         const vistos: Pedido[] = [];
+      ····· │
+      25 27 │             return ok({
+      26 28 │               items: registrado
+      27    │ - ··············?·[{·id:·ITEM,·parent_id:·null,·name:·"Primeiro.pdf",·kind:·"file",·version:·1,·origin:·"upload",
+      28    │ - ··················media_type:·null,·status:·"pending",·modified_at:·"2026-12-26T15:00:00.000Z",
+      29    │ - ··················trash_id:·null,·deleted_at:·null,·expires_at:·null·}]
+         29 │ + ··············?·[
+         30 │ + ··················{
+         31 │ + ····················id:·ITEM,
+         32 │ + ····················parent_id:·null,
+         33 │ + ····················name:·"Primeiro.pdf",
+         34 │ + ····················kind:·"file",
+         35 │ + ····················version:·1,
+         36 │ + ····················origin:·"upload",
+         37 │ + ····················media_type:·null,
+         38 │ + ····················status:·"pending",
+         39 │ + ····················modified_at:·"2026-12-26T15:00:00.000Z",
