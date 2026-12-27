@@ -1,0 +1,420 @@
+/**
+ * Os dados pessoais das tabelas do próprio serviço: identidade, recibos, diário e fila. Os
+ * prazos saem dos mesmos números que a limpeza usa.
+ */
+
+import { LIMITES, prazoCumprido } from "./lib/limites.ts";
+import { LIMITES_DE_OPERACAO } from "./lib/operacoes-regras.ts";
+import { GUARDA_DIAS } from "./lib/regras-diagnostico.ts";
+import type { DeclaracaoDeTabela, NaturezaDaColuna } from "./modulo.ts";
+
+const RECEBE = ["hospedagem", "banco"] as const;
+const COM_A_CONTA = "Enquanto a conta existir.";
+/** O que o texto promete: o prazo mais longo que a limpeza deixa um registro durar. */
+export const PRAZOS_CUMPRIDOS = {
+  diagnostico: prazoCumprido(GUARDA_DIAS),
+  recibos: prazoCumprido(LIMITES.recibosDias),
+  diario: prazoCumprido(LIMITES.diarioDias),
+  concluidos: prazoCumprido(LIMITES.concluidosDias),
+  comFalha: prazoCumprido(LIMITES.comFalhaDias),
+  /** Do que sai assim que vence, como código, token e acesso sem conta. */
+  vencidos: prazoCumprido(0),
+  /** Proposta de ação em outro serviço em que ninguém mexeu, com o texto dela. */
+  propostas: prazoCumprido(LIMITES_DE_OPERACAO.propostaDias),
+  /** O histórico das ações terminadas, sem o texto. */
+  historico: prazoCumprido(LIMITES_DE_OPERACAO.historicoDias),
+};
+/** Nada apaga arquivo por conta própria ainda: o texto não pode prometer o contrário. */
+const RETENCAO_DE_ARQUIVOS =
+  "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.";
+/** Para o que existe antes da conta: o acesso. */
+const COM_O_ACESSO = () =>
+  `${COM_A_CONTA} Um cadastro que não chega a virar conta é apagado em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`;
+const APOS_VENCER = `Apagado na limpeza diária, até ${PRAZOS_CUMPRIDOS.vencidos} dias depois de vencer.`;
+
+const colunas = (grupos: Partial<Record<NaturezaDaColuna, string>>) =>
+  Object.fromEntries(
+    Object.entries(grupos).flatMap(([natureza, nomes]) =>
+      nomes.split(" ").map((nome) => [nome, natureza as NaturezaDaColuna]),
+    ),
+  );
+
+export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
+  {
+    tabela: "operation_diagnostics.events",
+    colunas: colunas({ tecnico: "request_id event code observed_at server_error record" }),
+    guarda:
+      "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
+    para: "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "operation_diagnostics.usage_totals",
+    colunas: colunas({ tecnico: "day event name module channel code count duration_ms" }),
+    semDadoPessoal: `Totais de uso por operação e dia, sem referência à conta, para acompanhar quantidade e duração. Guarda de ${GUARDA_DIAS} dias; a limpeza diária em lotes remove os dados após a folga e pode atrasar se houver acúmulo.`,
+  },
+  {
+    tabela: "operation_diagnostics.episodes",
+    colunas: colunas({ tecnico: "code active" }),
+    semDadoPessoal: "Quais alertas de operação estão em curso, sem referência à conta.",
+  },
+  {
+    tabela: "operation_diagnostics.alerts",
+    colunas: colunas({ tecnico: "id code count observed_at" }),
+    semDadoPessoal: "Ocorrências de alertas agrupados por código, contagem e horário.",
+  },
+  {
+    tabela: "identity.user",
+    colunas: colunas({
+      identificacao: "id name email image",
+      tecnico: "emailVerified createdAt updatedAt",
+    }),
+    guarda: "O seu nome e o seu e-mail.",
+    para: "Criar o seu acesso e mostrar de quem é a conta.",
+    prazo: COM_O_ACESSO(),
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.account",
+    colunas: colunas({
+      identificacao: "id accountId userId password",
+      tecnico:
+        "providerId accessToken refreshToken idToken accessTokenExpiresAt refreshTokenExpiresAt scope createdAt updatedAt",
+    }),
+    guarda: "A sua senha, guardada só como um código do qual não se volta à senha.",
+    para: "Conferir a senha quando você entra.",
+    prazo: COM_O_ACESSO(),
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.session",
+    colunas: colunas({
+      identificacao: "userId token ipAddress userAgent",
+      tecnico: "id expiresAt createdAt updatedAt",
+    }),
+    guarda:
+      "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
+    para: "Manter você conectado sem pedir a senha a cada vez.",
+    prazo:
+      "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.password_recovery",
+    colunas: colunas({
+      identificacao: "owner_id token_hash",
+      tecnico: "expires_at",
+    }),
+    guarda: "O resumo do link de recuperação, a conta e o prazo.",
+    para: "Conferir o link uma vez antes de definir uma nova senha.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_outbox",
+    colunas: colunas({
+      identificacao: "owner_id address_hash sealed",
+      tecnico: "id kind attempts next_attempt_at lease_until lease_number expires_at queued_order",
+    }),
+    guarda:
+      "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+    para: "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+    prazo: `Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_sent",
+    colunas: colunas({ identificacao: "address_hash link_hash", tecnico: "id kind sent_at" }),
+    guarda: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+    para: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+    prazo: `Apagado na limpeza diária, em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_suppression",
+    colunas: colunas({ identificacao: "address_hash", tecnico: "reason expires_at" }),
+    guarda: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+    para: "Parar de enviar para esse endereço.",
+    prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_count",
+    colunas: colunas({ tecnico: "day outcome total" }),
+    semDadoPessoal: "Quantas mensagens saíram, voltaram ou foram desistidas em cada dia.",
+  },
+  {
+    tabela: "identity.verification",
+    colunas: colunas({
+      identificacao: "identifier value",
+      tecnico: "id expiresAt createdAt updatedAt",
+    }),
+    guarda: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",
+    para: "Confirmar o pedido uma única vez.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.jwks",
+    colunas: colunas({ tecnico: "id publicKey privateKey createdAt expiresAt alg crv" }),
+    semDadoPessoal: "Chaves do próprio serviço.",
+  },
+  {
+    tabela: "identity.oauthClient",
+    colunas: colunas({
+      identificacao: "userId contacts",
+      tecnico:
+        "id clientId clientSecret clientDiscoveryId disabled skipConsent enableEndSession subjectType scopes clientCredentialsScopes createdAt updatedAt name uri icon tos policy softwareId softwareVersion softwareStatement redirectUris postLogoutRedirectUris backchannelLogoutUri backchannelLogoutSessionRequired tokenEndpointAuthMethod applicationType jwks jwksUri grantTypes responseTypes requirePKCE dpopBoundAccessTokens referenceId metadata",
+    }),
+    semDadoPessoal:
+      "Cadastro dos aplicativos que podem se conectar, feito por quem opera. Nenhuma rota permite que uma pessoa cadastre um.",
+  },
+  {
+    tabela: "identity.oauthResource",
+    colunas: colunas({
+      tecnico:
+        "id identifier name accessTokenTtl refreshTokenTtl signingAlgorithm signingKeyId allowedScopes customClaims dpopBoundAccessTokensRequired disabled createdAt updatedAt policyVersion metadata",
+    }),
+    semDadoPessoal: "Configuração dos endereços que aceitam um aplicativo conectado.",
+  },
+  {
+    tabela: "identity.oauthClientResource",
+    colunas: colunas({ tecnico: "id clientId resourceId metadata createdAt" }),
+    semDadoPessoal: "Liga um aplicativo a um endereço que ele pode usar.",
+  },
+  {
+    tabela: "identity.oauthClientAssertion",
+    colunas: colunas({ tecnico: "id expiresAt" }),
+    semDadoPessoal: "Marca que uma prova de um aplicativo já foi usada.",
+  },
+  {
+    tabela: "identity.oauthAccessToken",
+    colunas: colunas({
+      identificacao: "userId token sessionId",
+      tecnico:
+        "id clientId referenceId authorizationCodeId resources requestedUserInfoClaims refreshId expiresAt createdAt revoked confirmation scopes",
+    }),
+    guarda: "O acesso temporário de um aplicativo que você autorizou.",
+    para: "Deixar o aplicativo autorizado usar a sua conta.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.oauthRefreshToken",
+    colunas: colunas({
+      identificacao: "userId token sessionId",
+      tecnico:
+        "id clientId referenceId authorizationCodeId resources requestedUserInfoClaims expiresAt createdAt revoked rotatedAt rotationReplayResponse rotationReplayExpiresAt authTime confirmation scopes",
+    }),
+    guarda: "O código que renova o acesso de um aplicativo que você autorizou.",
+    para: "Não pedir a sua autorização de novo e perceber uso indevido do código.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.oauthConsent",
+    colunas: colunas({
+      identificacao: "userId",
+      tecnico:
+        "id clientId referenceId resources requestedUserInfoClaims scopes createdAt updatedAt",
+    }),
+    guarda: "Quais aplicativos você autorizou e para quê.",
+    para: "Lembrar a sua escolha.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.authorized_client",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "client_id channel version revoked_at generation",
+    }),
+    guarda: "Os aplicativos ligados à sua conta e se a ligação foi desfeita.",
+    para: "Conferir, a cada pedido, se o aplicativo ainda pode entrar.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.client_capability",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "client_id capability version",
+    }),
+    guarda: "O que cada aplicativo ligado à sua conta pede para fazer.",
+    para: "Limitar o que ele faz.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.approved_client_capability",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "client_id capability version",
+    }),
+    guarda: "O que você aceitou que cada aplicativo faça.",
+    para: "Valer só o que você aceitou.",
+    prazo: "Até a ligação ser desfeita ou a conta ser excluída.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.authorization_code_grant",
+    colunas: colunas({
+      identificacao: "owner_id device_id",
+      tecnico: "code_hash client_id generation version created_at device_generation ended_at",
+    }),
+    guarda: "O vínculo entre uma autorização sua e o acesso que saiu dela.",
+    para: "Cortar o acesso quando a autorização é desfeita.",
+    prazo: `Apagado na limpeza diária, até ${PRAZOS_CUMPRIDOS.vencidos} dias depois de nenhum acesso depender dele.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.device",
+    colunas: colunas({
+      identificacao: "owner_id id name",
+      tecnico: "client_id app_version generation created_at last_contact_at ended_at",
+    }),
+    guarda:
+      "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
+    para: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.answered_consent",
+    colunas: colunas({ tecnico: "request_hash expires_at" }),
+    semDadoPessoal: "Marca que um pedido de autorização já foi respondido.",
+  },
+  {
+    tabela: "sync_meta.journal_epoch",
+    colunas: colunas({ tecnico: "singleton epoch" }),
+    semDadoPessoal: "Um identificador do histórico do diário, comum a todas as contas.",
+  },
+  {
+    tabela: "public.change_counters",
+    colunas: colunas({ identificacao: "owner_id", tecnico: "version last_change" }),
+    guarda: "A contagem de mudanças feitas na sua conta.",
+    para: "Manter as telas em dia.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.operation_receipts",
+    colunas: colunas({
+      identificacao: "owner_id",
+      // Em conflito, o recibo leva o valor atual do campo: é texto da pessoa.
+      texto: "receipt",
+      tecnico:
+        "operation_id version digest command entity_type entity_id result entity_version change_number channel client_id recorded_at applied_on_seen",
+    }),
+    guarda:
+      "Um comprovante de cada gravação. Quando duas mudanças se chocam, ele leva o valor que estava salvo, que pode ser um texto seu.",
+    para: "Não gravar a mesma coisa duas vezes quando a rede falha.",
+    prazo: `Até ${PRAZOS_CUMPRIDOS.recibos} dias. Sai na limpeza diária, mesmo que o registro já tenha sido excluído.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.change_log",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "change_number version entity_type entity_id entity_version operation_id changed_at",
+    }),
+    guarda: "Que um registro seu mudou, e quando. Sem o conteúdo.",
+    para: "Levar a mudança a outro aparelho.",
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diario} dias. Sai na limpeza diária.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.used_identifiers",
+    colunas: colunas({ identificacao: "owner_id", tecnico: "entity_type entity_id version" }),
+    guarda: "O número interno de cada registro que você já criou, mesmo excluído. Sem o conteúdo.",
+    para: "Impedir que um pedido atrasado atinja outro registro.",
+    prazo: "Sem prazo, enquanto a conta existir.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.jobs",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico:
+        "id version kind entity_type entity_id status created_at run_at connection_id attempts lease_until finished_at error_type error_code duration_ms seq",
+    }),
+    guarda: "Tarefas internas do serviço sobre os seus registros. Sem o conteúdo.",
+    para: "Fazer depois o que não precisa de você esperando.",
+    prazo: `Concluídas: até ${PRAZOS_CUMPRIDOS.concluidos} dias. Com falha: até ${PRAZOS_CUMPRIDOS.comFalha} dias. Pendentes: até serem feitas.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.stored_objects",
+    colunas: colunas({
+      identificacao: "owner_id",
+      texto: "original_name",
+      tecnico:
+        "id version purpose current_version_id current_key current_status current_sequence last_sequence created_at",
+    }),
+    guarda: "O nome e a finalidade de cada arquivo que você envia.",
+    para: "Mostrar e entregar o arquivo certo, só a você.",
+    prazo: RETENCAO_DE_ARQUIVOS,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.stored_versions",
+    colunas: colunas({
+      identificacao: "owner_id",
+      texto: "original_name",
+      tecnico:
+        "id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 media_type status created_at expires_at finished_at checking_token checking_until",
+    }),
+    guarda:
+      "De cada envio: o nome, o tipo, o tamanho, uma impressão do conteúdo e se ele foi aceito.",
+    para: "Conferir que o arquivo guardado é o que você enviou.",
+    prazo: RETENCAO_DE_ARQUIVOS,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.stored_keys",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico:
+        "object_id version_id version storage_key kind created_at cleanup_at not_before removed_at",
+    }),
+    guarda: "O endereço interno, sem nome nem sentido, de cada arquivo seu.",
+    para: "Saber o que é seu quando for preciso entregar ou apagar.",
+    prazo: RETENCAO_DE_ARQUIVOS,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "storage_private.removal_queue",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "storage_key remove_after not_before claimed_at retry_at removal_attempts",
+    }),
+    guarda:
+      "A chave interna do arquivo, os prazos e as tentativas de remoção e, enquanto existir, o titular da conta.",
+    para: "Remover os bytes no armazenamento quando a chave puder ser apagada com segurança.",
+    prazo:
+      "O titular sai da fila na remoção da chave ou na exclusão da conta. A chave sem titular fica até o armazenamento confirmar a remoção.",
+    recebe: RECEBE,
+  },
+];
+
+/**
+ * A tabela das operações externas. À parte do resto do serviço porque é o módulo delas que a
+ * declara, e ele só entra na montagem quando houver conector.
+ */
+export const inventarioDasOperacoes: readonly DeclaracaoDeTabela[] = [
+  {
+    tabela: "public.external_operations",
+    colunas: colunas({
+      identificacao: "owner_id connection_id",
+      texto: "content",
+      tecnico:
+        "id version revision kind provider status reason channel changed_channel changed_at proposed_at confirmed_at called_at effect_until claim_until uncertain_at next_check_at checks finished_at",
+    }),
+    guarda:
+      "As ações em outros serviços que pedem a sua confirmação: o que mudaria, onde e o que aconteceu.",
+    para: "Fazer só o que você confirmou, uma vez, e mostrar o histórico.",
+    prazo: `O texto: até a ação terminar. Numa proposta sem resposta, até ${PRAZOS_CUMPRIDOS.propostas} dias; num resultado em dúvida, até você resolver. O histórico, sem o texto: até ${PRAZOS_CUMPRIDOS.historico} dias depois de a ação terminar.`,
+    recebe: RECEBE,
+  },
+];
