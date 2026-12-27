@@ -1,0 +1,563 @@
+/** A tela de Notas: cadernos e notas à esquerda, a nota aberta à direita. */
+import { useCliente, useConsulta, useRevalidar } from "@app/cliente/interface";
+import { Botao, Esqueleto, Icone, type NomeIcone, TelaEstado } from "@app/ui";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type NotaNaLista, respostaCadernos, respostaNota, respostaNotas } from "../contrato.ts";
+import { escreverDocumento, lerDocumento, primeiraLinha } from "../dominio.ts";
+import { excluirNota, restaurarNota, useComando } from "./comandos.ts";
+import { Comparacao } from "./comparacao.tsx";
+import { useEdicoes } from "./edicoes.ts";
+import { Arquivadas, Excluidas } from "./guardadas.tsx";
+import {
+  type CadernoVisto,
+  JanelaDeExclusao,
+  JanelaDeNome,
+  JanelaDeNotaRapida,
+  JanelaDeTextoPorSalvar,
+} from "./janelas.tsx";
+import { type ExtraDaNota, NotaAberta, VoltaDaNota } from "./nota.tsx";
+import { quando, tituloNaLista } from "./textos.ts";
+
+/** Todas, só as sem caderno, as guardadas à parte, ou o identificador de um caderno. */
+type Filtro = "todas" | "quick" | "arquivadas" | "excluidas" | (string & {});
+const GUARDADAS = new Set<Filtro>(["arquivadas", "excluidas"]);
+
+type Janela =
+  | { tipo: "rapida" }
+  | { tipo: "novo" }
+  | { tipo: "nao-salva" }
+  | { tipo: "renomear" | "excluir"; caderno: CadernoVisto };
+
+const ESTREITA = "(max-width: 719px)";
+const observarLargura = (avisar: () => void) => {
+  const consulta = window.matchMedia(ESTREITA);
+  consulta.addEventListener("change", avisar);
+  return () => consulta.removeEventListener("change", avisar);
+};
+
+function linhaDoRascunho(conteudo: string) {
+  const lido = lerDocumento(conteudo);
+  return "documento" in lido ? primeiraLinha(lido.documento) : "";
+}
+
+export function TelaNotas({
+  fuso,
+  extras = [],
+}: {
+  fuso?: string | undefined;
+  extras?: readonly ExtraDaNota[];
+}) {
+  const { dados: porta, ids, relogio } = useCliente();
+  const revalidar = useRevalidar();
+  const cadernos = useConsulta("cadernos", {
+    mudaComDia: false,
+    validar: (valor) => respostaCadernos.parse(valor),
+  });
+  const todas = useConsulta("notas", {
+    mudaComDia: false,
+    validar: (valor) => respostaNotas.parse(valor),
+  });
+  const edicoes = useEdicoes();
+  const { enviar } = useComando();
+  const estreita = useSyncExternalStore(
+    observarLargura,
+    () => window.matchMedia(ESTREITA).matches,
+    () => false,
+  );
+
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [aberta, setAberta] = useState<string | null>(null);
+  useEffect(() => {
+    const abrirCaderno = () => {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("caderno");
+      if (!id || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return;
+      url.searchParams.delete("caderno");
+      history.replaceState(history.state, "", url);
+      setFiltro(id);
+    };
+    abrirCaderno();
+    window.addEventListener("popstate", abrirCaderno);
+    return () => window.removeEventListener("popstate", abrirCaderno);
+  }, []);
+  /** A nota cujas versões estão lado a lado no painel. */
+  const [comparando, setComparando] = useState<string | null>(null);
+  const [falha, setFalha] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void } | null>(null);
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const [recorte, setRecorte] = useState<{ filtro: Filtro; itens: NotaNaLista[] } | null>(null);
+  const cartoes = useRef(new Map<string, HTMLButtonElement>());
+  const anterior = useRef<string | null>(null);
+  const pedida = useRef<string | null>(null);
+
+  // Passado o que a primeira lista traz, o caderno é pedido ao serviço.
+  const truncada = todas.dados?.mais ?? false;
+  useEffect(() => {
+    if (filtro === "todas" || GUARDADAS.has(filtro) || !truncada) return;
+    let vigente = true;
+    void porta
+      .consultar("notas", { notebook: filtro })
+      .then((valor) => {
+        if (vigente) setRecorte({ filtro, itens: respostaNotas.parse(valor).items });
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [porta, filtro, truncada]);
+
+  // A busca e os endereços pedem uma nota por `?nota=`. O parâmetro é usado uma vez: depois de
+  // fechar a nota, recarregar a tela não a reabre.
+  const abrirPedida = useRef(abrir);
+  abrirPedida.current = abrir;
+  useEffect(() => {
+    const ler = () => {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("nota");
+      if (!id) return;
+      url.searchParams.delete("nota");
+      history.replaceState(history.state, "", url);
+      void abrirPedida.current(id);
+    };
+    ler();
+    window.addEventListener("popstate", ler);
+    return () => window.removeEventListener("popstate", ler);
+  }, []);
+
+  // Fechada a nota, o foco volta ao cartão dela.
+  useEffect(() => {
+    if (!aberta && anterior.current) cartoes.current.get(anterior.current)?.focus();
+    anterior.current = aberta;
+  }, [aberta]);
+
+  const lista = cadernos.dados?.items ?? [];
+  const lidas = todas.dados?.items ?? [];
+  const doFiltro =
+    truncada && recorte?.filtro === filtro && filtro !== "todas"
+      ? recorte.itens
+      : lidas.filter((nota) => filtro === "todas" || (nota.notebook_id ?? "quick") === filtro);
+  /** As que ainda não existem no serviço aparecem na lista, para não sumirem da vista. */
+  const novas = [...edicoes.notas.values()].filter(
+    ({ salvamento }) =>
+      salvamento.versao() === null &&
+      salvamento.pendente() &&
+      (filtro === "todas" || (salvamento.caderno() ?? "quick") === filtro),
+  );
+  const nomeDoCaderno = (id: string | null) =>
+    lista.find((caderno) => caderno.id === id)?.name ?? "Notas rápidas";
+  const agora = () => relogio.agora();
+  const cadernoAberto = lista.find((caderno) => caderno.id === filtro);
+
+  function fechar() {
+    pedida.current = null;
+    const edicao = aberta && edicoes.notas.get(aberta);
+    // Nota nova que ficou vazia não é guardada.
+    if (edicao && edicao.salvamento.versao() === null && !edicao.salvamento.pendente()) {
+      edicoes.descartar(edicao.salvamento.id);
+    }
+    setComparando(null);
+    setAberta(null);
+  }
+
+  /** O que ainda não foi salvo vale mais que o que está no serviço. */
+  async function abrir(id: string, verNota = false) {
+    setFalha(null);
+    pedida.current = id;
+    if (edicoes.notas.get(id)?.salvamento.pendente()) {
+      setComparando(null);
+      setAberta(id);
+      return;
+    }
+    try {
+      const nota = respostaNota.nullable().parse(await porta.consultar("nota", { id }));
+      // Outra foi pedida enquanto esta era lida.
+      if (pedida.current !== id) return;
+      // Com versões esperando, a nota abre na comparação.
+      if (nota && nota.versoes > 0 && !verNota) {
+        edicoes.descartar(id);
+        setComparando(id);
+        setAberta(id);
+        return;
+      }
+      if (nota?.content == null) {
+        setFalha(
+          nota
+            ? "Esta nota não abre sem internet ou não pôde ser lida."
+            : "Esta nota não existe mais.",
+        );
+        revalidar(["notas"]);
+        return;
+      }
+      edicoes.abrir({ ...nota, content: nota.content }, nota.changed_at, nota.archived);
+      setComparando(null);
+      setAberta(id);
+    } catch {
+      if (pedida.current === id) setFalha("Não foi possível abrir a nota.");
+    }
+  }
+
+  // Quem chega por uma ligação traz a nota no endereço; lida, ela sai dele.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na chegada à tela.
+  useEffect(() => {
+    const endereco = new URL(location.href);
+    const pedidaNoEndereco = endereco.searchParams.get("nota");
+    if (!pedidaNoEndereco) return;
+    endereco.searchParams.delete("nota");
+    history.replaceState(history.state, "", endereco);
+    void abrir(pedidaNoEndereco);
+  }, []);
+
+  function criar() {
+    const id = ids.novo();
+    pedida.current = id;
+    edicoes.abrir(
+      {
+        id,
+        version: null,
+        title: "",
+        content: escreverDocumento([]),
+        notebook_id: cadernoAberto?.id ?? null,
+      },
+      null,
+    );
+    setFalha(null);
+    setComparando(null);
+    setAberta(id);
+  }
+
+  async function mover(destino: string | null) {
+    const edicao = aberta && edicoes.notas.get(aberta);
+    if (!edicao) return;
+    const motivo = await edicao.salvamento.mover(destino);
+    setAviso({ texto: motivo ?? `Nota movida para ${nomeDoCaderno(destino)}.` });
+    revalidar(["cadernos", "notas"]);
+  }
+
+  async function arquivar() {
+    const edicao = aberta && edicoes.notas.get(aberta);
+    if (!edicao) return;
+    const arquivada = !edicao.arquivada;
+    const motivo = await edicao.salvamento.arquivar(arquivada);
+    if (!motivo) edicao.arquivada = arquivada;
+    setAviso({ texto: motivo ?? (arquivada ? "Nota arquivada." : "Nota desarquivada.") });
+    revalidar(["cadernos", "notas"]);
+  }
+
+  async function excluir(confirmado = false) {
+    const edicao = aberta && edicoes.notas.get(aberta);
+    if (!edicao) return;
+    const { salvamento } = edicao;
+    await salvamento.salvarJa();
+    if (!confirmado && salvamento.pendente()) {
+      setJanela({ tipo: "nao-salva" });
+      return;
+    }
+    // A que já foi excluída em outro lugar não se exclui de novo: só sai desta tela.
+    const versao = salvamento.problema()?.tipo === "excluida" ? null : salvamento.versao();
+    if (versao !== null) {
+      const motivo = await enviar(excluirNota(salvamento.id, versao));
+      if (motivo) {
+        setAviso({ texto: motivo });
+        return;
+      }
+    }
+    edicoes.descartar(salvamento.id);
+    setAberta(null);
+    revalidar(["cadernos", "notas", "notasExcluidas"]);
+    if (versao === null) return;
+    setAviso({
+      texto: "Nota em Excluídas por 30 dias.",
+      desfazer: () => {
+        void enviar(restaurarNota(salvamento.id, versao + 1)).then((motivo) => {
+          setAviso({ texto: motivo ?? "Nota restaurada." });
+          revalidar(["cadernos", "notas", "notasExcluidas"]);
+        });
+      },
+    });
+  }
+
+  if (!cadernos.dados || !todas.dados) {
+    return cadernos.erro || todas.erro ? (
+      <TelaEstado titulo="Notas" descricao="Não foi possível carregar as notas." icone="erro">
+        <Botao
+          variante="contorno"
+          onClick={() => {
+            cadernos.tentarDeNovo();
+            todas.tentarDeNovo();
+          }}
+        >
+          Tentar de novo
+        </Botao>
+      </TelaEstado>
+    ) : (
+      <Esqueleto rotulo="Carregando notas" />
+    );
+  }
+
+  const edicao = aberta && edicoes.notas.get(aberta);
+  const emComparacao = comparando !== null && comparando === aberta;
+  const versoesDaAberta = lidas.find(({ id }) => id === aberta)?.versoes ?? 0;
+  const escolher = (novo: Filtro) => () => setFiltro(novo);
+  const linhaDeCaderno = (id: Filtro, nome: string, total: number | null, icone: NomeIcone) => (
+    <li key={id}>
+      <button
+        type="button"
+        className="notas-caderno"
+        aria-pressed={filtro === id}
+        onClick={escolher(id)}
+      >
+        <Icone nome={icone} />
+        <span>{nome}</span>
+        {total !== null && <span className="notas-total">{total}</span>}
+      </button>
+    </li>
+  );
+  const cartao = (
+    id: string,
+    titulo: string,
+    caderno: string,
+    detalhe: string,
+    naoSalva: boolean,
+    versoes = 0,
+  ) => (
+    <li key={id}>
+      <button
+        type="button"
+        className="notas-cartao"
+        aria-current={aberta === id ? "true" : undefined}
+        ref={(elemento) => {
+          if (elemento) cartoes.current.set(id, elemento);
+          else cartoes.current.delete(id);
+        }}
+        onClick={() => void abrir(id)}
+      >
+        <Icone nome="arquivo" />
+        <span className="notas-cartao-titulo">{titulo}</span>
+        <span className="notas-cartao-caderno">{caderno}</span>
+        <span className="notas-cartao-data">{naoSalva ? "Não foi salvo" : detalhe}</span>
+        {versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
+      </button>
+    </li>
+  );
+
+  return (
+    <div className="notas" data-aberta={edicao || emComparacao ? "" : undefined}>
+      <header className="notas-topo">
+        <div>
+          <h1 tabIndex={-1}>Notas</h1>
+          <p>Conhecimento e cadernos</p>
+        </div>
+        <Botao data-comando="notas.nova" onClick={criar}>
+          <Icone nome="mais" /> Nova nota
+        </Botao>
+      </header>
+
+      <p className="notas-aviso" role="status">
+        {aviso?.texto}
+        {aviso?.desfazer && (
+          <Botao variante="texto" onClick={aviso.desfazer}>
+            Desfazer
+          </Botao>
+        )}
+      </p>
+
+      <div className="notas-colunas">
+        <div className="notas-indice">
+          <section className="bloco" aria-labelledby="notas-cadernos">
+            <h2 id="notas-cadernos">
+              <Icone nome="livro" /> Cadernos
+            </h2>
+            <ul className="notas-cadernos">
+              {cadernos.dados.items.map((caderno) =>
+                linhaDeCaderno(caderno.id, caderno.name, caderno.total, "livro"),
+              )}
+              {linhaDeCaderno("quick", "Notas rápidas", cadernos.dados.quick_total, "lista")}
+              {linhaDeCaderno("todas", "Todas as notas", cadernos.dados.total, "lista")}
+              {linhaDeCaderno("arquivadas", "Arquivadas", null, "arquivo")}
+              {linhaDeCaderno("excluidas", "Excluídas", null, "arquivo")}
+            </ul>
+            <div className="notas-acoes-do-caderno">
+              <Botao variante="texto" onClick={() => setJanela({ tipo: "novo" })}>
+                Novo caderno
+              </Botao>
+              {cadernoAberto && (
+                <>
+                  <Botao
+                    variante="texto"
+                    onClick={() => setJanela({ tipo: "renomear", caderno: cadernoAberto })}
+                  >
+                    Renomear caderno
+                  </Botao>
+                  <Botao
+                    variante="texto"
+                    onClick={() => setJanela({ tipo: "excluir", caderno: cadernoAberto })}
+                  >
+                    Excluir caderno
+                  </Botao>
+                </>
+              )}
+            </div>
+            {filtro === "excluidas" ? (
+              <Excluidas agora={agora} fuso={fuso} aoRestaurar={(texto) => setAviso({ texto })} />
+            ) : filtro === "arquivadas" ? (
+              <Arquivadas
+                marca={todas.dados}
+                cartao={(nota) =>
+                  cartao(
+                    nota.id,
+                    tituloNaLista(nota.title, nota.first_line),
+                    nota.notebook_name ?? "Notas rápidas",
+                    quando(nota.changed_at, agora(), fuso),
+                    false,
+                    nota.versoes,
+                  )
+                }
+              />
+            ) : (
+              <>
+                <ul className="notas-cartoes" aria-label="Notas">
+                  {novas.map(({ salvamento }) => {
+                    const { title, content } = salvamento.rascunho();
+                    return cartao(
+                      salvamento.id,
+                      tituloNaLista(title, linhaDoRascunho(content)),
+                      nomeDoCaderno(salvamento.caderno()),
+                      "Salvando",
+                      salvamento.problema() !== null,
+                    );
+                  })}
+                  {doFiltro.map((nota) => {
+                    const emEdicao = edicoes.notas.get(nota.id)?.salvamento;
+                    // O que foi digitado e ainda não voltou na lista aparece já.
+                    const rascunho = emEdicao?.pendente() ? emEdicao.rascunho() : null;
+                    return cartao(
+                      nota.id,
+                      rascunho
+                        ? tituloNaLista(rascunho.title, linhaDoRascunho(rascunho.content))
+                        : tituloNaLista(nota.title, nota.first_line),
+                      nota.notebook_name ?? "Notas rápidas",
+                      quando(nota.changed_at, agora(), fuso),
+                      Boolean(rascunho && emEdicao?.problema()),
+                      nota.versoes,
+                    );
+                  })}
+                </ul>
+                {!doFiltro.length && !novas.length && <p>Nenhuma nota aqui.</p>}
+                {todas.dados.mais && filtro === "todas" && (
+                  <p>Aparecem as notas mais recentes. Abra um caderno para ver as dele.</p>
+                )}
+              </>
+            )}
+            <Botao variante="suave" onClick={() => setJanela({ tipo: "rapida" })}>
+              <Icone nome="mais" /> Nova nota rápida
+            </Botao>
+          </section>
+        </div>
+
+        <section className="bloco notas-painel" aria-label="Nota aberta">
+          {emComparacao ? (
+            <>
+              {estreita && <VoltaDaNota aoFechar={fechar} />}
+              <Comparacao
+                key={aberta}
+                id={aberta}
+                marca={todas.dados}
+                agora={agora}
+                fuso={fuso}
+                aoVerNota={() => void abrir(aberta, true)}
+                aoEscolher={(texto, restam) => {
+                  setAviso({ texto });
+                  if (!restam) void abrir(aberta, true);
+                }}
+              />
+            </>
+          ) : edicao ? (
+            <>
+              {estreita && <VoltaDaNota aoFechar={fechar} />}
+              <NotaAberta
+                key={edicao.numero}
+                edicao={edicao}
+                rascunhoOcupado={
+                  edicao.salvamento.versao() === null &&
+                  [...edicoes.notas.values()].some(
+                    (outra) =>
+                      outra !== edicao &&
+                      outra.salvamento.versao() === null &&
+                      outra.salvamento.pendente() &&
+                      outra.noRascunho.guardadas.has("nova-nota"),
+                  )
+                }
+                nome={nomeDoCaderno(edicao.salvamento.caderno())}
+                cadernos={lista}
+                alteradaEm={lidas.find(({ id }) => id === aberta)?.changed_at ?? edicao.alteradaEm}
+                agora={agora}
+                fuso={fuso}
+                extras={extras}
+                aoMudarDeCaderno={(destino) => void mover(destino)}
+                aoExcluir={() => void excluir()}
+                aoArquivar={() => void arquivar()}
+                aoVerAtual={() => {
+                  if (!aberta) return;
+                  edicoes.descartar(aberta);
+                  setAberta(null);
+                  void abrir(aberta);
+                }}
+                aoGuardarAParte={() => {
+                  if (!aberta) return;
+                  edicoes.descartar(aberta);
+                  setComparando(aberta);
+                  revalidar(["notas"]);
+                }}
+                aoComparar={versoesDaAberta > 0 ? () => aberta && setComparando(aberta) : undefined}
+              />
+            </>
+          ) : (
+            <TelaEstado
+              titulo="Nenhuma nota aberta"
+              descricao={falha ?? "Escolha uma nota na lista ou comece outra."}
+              icone="arquivo"
+            />
+          )}
+        </section>
+      </div>
+
+      {janela?.tipo === "rapida" && (
+        <JanelaDeNotaRapida
+          edicoes={edicoes}
+          aoFechar={() => {
+            setJanela(null);
+            revalidar(["cadernos", "notas"]);
+          }}
+        />
+      )}
+      {(janela?.tipo === "novo" || janela?.tipo === "renomear") && (
+        <JanelaDeNome
+          caderno={janela.tipo === "renomear" ? janela.caderno : null}
+          aoFeito={(id) => {
+            setFiltro(id);
+            revalidar(["cadernos", "notas"]);
+          }}
+          aoFechar={() => setJanela(null)}
+        />
+      )}
+      {janela?.tipo === "nao-salva" && (
+        <JanelaDeTextoPorSalvar
+          aoExcluir={() => void excluir(true)}
+          aoFechar={() => setJanela(null)}
+        />
+      )}
+      {janela?.tipo === "excluir" && (
+        <JanelaDeExclusao
+          caderno={janela.caderno}
+          outros={lista.filter(({ id }) => id !== janela.caderno.id)}
+          aoFeito={() => {
+            setFiltro("todas");
+            setAviso({ texto: "Caderno excluído." });
+            revalidar(["cadernos", "notas", "notasExcluidas"]);
+          }}
+          aoFechar={() => setJanela(null)}
+        />
+      )}
+    </div>
+  );
+}
