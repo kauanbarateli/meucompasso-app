@@ -1,0 +1,4 @@
+provas/foco-lote-215 (add75443a5cdf051fc4ec4447b3b5fa953255b24): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 49 s, 315 passaram, 0 falharam, 0 pulados
