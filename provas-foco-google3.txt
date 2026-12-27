@@ -1,4 +1,19 @@
-provas/foco-google3 (03846354b341d2a16704c8aee7cf2fb71f26b169): VERDE
+provas/foco-google3 (400f5e3dd87c73ff104d4799b0a3dd26840a2c49): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 39 s, 16 passaram, 0 falharam, 0 pulados
+foco: failure, 39 s, 35 passaram, 1 falharam, 0 pulados
+  1x exporta e exclui os eventos somente do titular ⇒ AssertionError: expected { calendarios: [ { …(4) } ], …(2) } to match object { eventos_google: ArrayContaining{…} } (2 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.
+  diferença: -       "title": "Evento 1",
+  diferença: +       "calendar_id": "019cf6f2-4b00-795b-a161-3a77a0570c57",
+  diferença: +       "cancelled": false,
+  diferença: +       "end_at": null,
+  diferença: +       "end_day": 2026-10-01T10:00:00.000Z,
+  diferença: +       "end_zone": null,
+  diferença: +       "id": "019cf6f2-4b00-79c8-b432-70090a78f3b7",
+  diferença: +       "original_start": null,
+  diferença: +       "recurrence": [],
+  diferença: +       "series_id": null,
+  diferença: +       "start_at": null,
+  diferença: +       "start_day": 2026-09-30T10:00:00.000Z,
+  diferença: +       "start_zone": null,
+  diferença: +       "title": "Evento 3",
