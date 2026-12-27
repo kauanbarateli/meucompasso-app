@@ -1,0 +1,7 @@
+provas/foco-ab-trabalho-1 (cfe7bc3b695f7cf54f73945a928b224040e5feb7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 33 s, 10 passaram, 1 falharam, 0 pulados
+  1x alterarVinculoDaTranscricao: B não altera vínculo de A ⇒ AssertionError: alterarVinculoDaTranscricao: expected { code: 'invalido', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite
+  diferença: -   "result": "applied",
+  diferença: +   "result": "rejected",
