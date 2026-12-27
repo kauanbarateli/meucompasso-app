@@ -1,0 +1,4 @@
+provas/so-mac-swift-quadro-local (132ffcc5396e6925af0e5b3666cb092589443b04): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 189 s, 282 passaram, 0 falharam, 1 pulados
