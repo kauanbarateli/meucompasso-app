@@ -125,7 +125,9 @@ async function medir(quantidade: 4000 | 8000) {
   expect(download.status).toBe(200);
   const conteudo = Buffer.from(await download.arrayBuffer()).toString("utf8");
   expect(conteudo).toContain(`arquivo-${primeiroArquivo.id}.html`);
-  console.log(JSON.stringify({ arquivos: quantidade, tempo_ms, memoria_rss_pico_bytes: pico }));
+  process.stdout.write(
+    `${JSON.stringify({ arquivos: quantidade, tempo_ms, memoria_rss_pico_bytes: pico })}\n`,
+  );
   return { tempo_ms, memoria_rss_pico_bytes: pico };
 }
 

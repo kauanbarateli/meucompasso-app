@@ -28,6 +28,7 @@
   color: var(--mc-texto-principal);
   line-height: var(--mc-size-44);
 }
+.conta-exportacao-estado:focus,
 .conta-exportacao-partes a:focus-visible,
 .conta-exportacao-exclusoes summary:focus-visible {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);

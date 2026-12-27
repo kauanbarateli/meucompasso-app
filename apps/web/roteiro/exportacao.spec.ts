@@ -90,6 +90,10 @@ test("pede a cópia com teclado e mostra o prazo e as partes numeradas", async (
   await senha.press("Enter");
   await expect(secao.getByRole("status")).toContainText("Preparando");
   await expect(page.getByRole("dialog")).not.toBeVisible();
+  const retorno = secao.getByRole("status").locator("..");
+  await expect(retorno).toBeFocused();
+  await expect(retorno).toHaveCSS("outline-width", "3px");
+  await expect(retorno).toHaveCSS("outline-offset", "1px");
   await capturar(page, secao, "04-preparando");
 
   estado = "ready";
