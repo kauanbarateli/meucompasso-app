@@ -69,6 +69,24 @@ export function criarApiDeArquivos(
       };
       let status = 200;
       let resposta: object;
+      // A ordem é sessão, aceite e só depois o formato. Quem chega à conta a lê na própria
+      // transação; a recusa que sai antes disso passa pela trava aqui, sem segunda leitura.
+      let titular: Id | null = null;
+      let leuConta = false;
+      const vigiadas: typeof fontes = {
+        ...fontes,
+        conta: {
+          ler: (banco, quem) => {
+            leuConta = true;
+            return fontes.conta.ler(banco, quem);
+          },
+        },
+      };
+      const conferirAceite = async () => {
+        const quem = titular;
+        if (quem && !leuConta)
+          await fontes.banco.lerComoPessoa(quem, (banco) => contaComAceite(vigiadas, banco, quem));
+      };
       try {
         const sessao = await fontes.sessoes.sessaoDe(pedido, fontes.relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
@@ -80,20 +98,13 @@ export function criarApiDeArquivos(
           if (!conta) throw new Recusa("invalido");
           if (conta !== sessao.titular) throw new Recusa("sem_sessao");
         }
+        if (escrita || leitura) titular = sessao.titular;
         nota.canal = sessao.canal;
         if (escrita && sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
           throw new Recusa("sem_permissao");
         const capacidade = escrita ? "arquivos:escrever" : "arquivos:ler";
         if (sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade))
           throw new Recusa("sem_permissao");
-        // Recusa que sairia antes de qualquer transação também passa primeiro pela trava. É a
-        // única leitura do pedido: quem segue adiante lê a conta dentro da própria transação.
-        const travado = async <T>(recusa: T) => {
-          await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
-            contaComAceite(fontes, banco, sessao.titular),
-          );
-          return recusa;
-        };
         if (leitura) {
           let id: Id;
           try {
@@ -102,7 +113,7 @@ export function criarApiDeArquivos(
             throw new Recusa("nao_encontrado");
           }
           const linha = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
-            await contaComAceite(fontes, banco, sessao.titular);
+            await contaComAceite(vigiadas, banco, sessao.titular);
             const linhas = await sql<{
               current_key: string;
               media_type: string;
@@ -152,26 +163,26 @@ export function criarApiDeArquivos(
           if (!corpo) throw new Recusa("invalido");
           if (caminho.endsWith("/pedir")) {
             if (typeof corpo.purpose !== "string" || !Object.hasOwn(finalidades, corpo.purpose))
-              throw await travado(new Recusa("invalido"));
+              throw new Recusa("invalido");
             const finalidade = finalidades[corpo.purpose];
             if (
               !finalidade ||
               !Number.isSafeInteger(finalidade.tamanhoMaximo) ||
               finalidade.tamanhoMaximo < 1
             )
-              throw await travado(new Recusa("indisponivel"));
+              throw new Recusa("indisponivel");
             if (
               typeof corpo.size !== "number" ||
               !Number.isSafeInteger(corpo.size) ||
               corpo.size < 1
             )
-              throw await travado(new Recusa("invalido"));
+              throw new Recusa("invalido");
             const teto = Math.min(
               finalidade.tamanhoMaximo,
               finalidade.imagem ? LIMITES.arquivos.imagemBytes : LIMITES.arquivos.arquivoBytes,
             );
             if (corpo.size > teto) {
-              await travado(null);
+              await conferirAceite();
               nota.codigo = "limite_excedido";
               status = 400;
               const megabytes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(
@@ -185,13 +196,13 @@ export function criarApiDeArquivos(
                 },
               };
             } else {
-              if (!fontes.armazenamento) throw await travado(new Recusa("indisponivel"));
-              resposta = await pedirArquivo(fontes, sessao, corpo, fontes.armazenamento);
+              if (!fontes.armazenamento) throw new Recusa("indisponivel");
+              resposta = await pedirArquivo(vigiadas, sessao, corpo, fontes.armazenamento);
             }
           } else {
-            if (!fontes.armazenamento) throw await travado(new Recusa("indisponivel"));
+            if (!fontes.armazenamento) throw new Recusa("indisponivel");
             resposta = await finalizarArquivo(
-              fontes,
+              vigiadas,
               sessao,
               corpo,
               fontes.armazenamento,
@@ -200,8 +211,13 @@ export function criarApiDeArquivos(
           }
         }
       } catch (erro) {
-        const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
+        let recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
         if (recusa !== erro) nota.falha = descreverFalha(erro);
+        // Sem permissão continua sem permissão: só o que fala do pedido ou do serviço cede.
+        if (["invalido", "nao_encontrado", "indisponivel"].includes(recusa.codigo))
+          await conferirAceite().catch((pendente: unknown) => {
+            if (pendente instanceof Recusa) recusa = pendente;
+          });
         nota.codigo = recusa.codigo;
         status = recusa.status;
         resposta = { error: { code: recusa.codigo, message: recusa.message } };

@@ -17,7 +17,7 @@ afterAll(() => ambiente?.fechar());
 
 // Sem pessoa nenhuma: estes falham pelo atributo do papel, não por o serviço se recusar.
 describe("atributos dos papéis", () => {
-  it.each(["app_service", "app_person", "app_worker"])(
+  it.each(["app_service", "app_person", "app_worker", "app_secrets"])(
     "%s não passa por cima das políticas",
     async (papel) => {
       const [linha] = await ambiente.comoAdmin(

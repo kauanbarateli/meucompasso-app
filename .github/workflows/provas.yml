@@ -22,6 +22,7 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
@@ -431,7 +432,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -494,7 +495,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -576,7 +577,9 @@ jobs:
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
       !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-')) }}
-    runs-on: macos-26
+    # Os dois navegadores abrem o pacote do app como página comum e rodam em Linux, onde não há espera.
+    # A casca precisa do Mac. Com provas/so-mac-roteiro-, os três vão para o Mac: é a prova final.
+    runs-on: ${{ (matrix.projeto == 'mac-casca' || startsWith(github.ref_name, 'provas/so-mac-roteiro-')) && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -595,9 +598,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/Library/Caches/ms-playwright
+          path: |
+            ~/Library/Caches/ms-playwright
+            ~/.cache/ms-playwright
           key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @app/mac exec playwright install chromium webkit
+      - run: pnpm --filter @app/mac exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium webkit
       - name: roteiro do app
         env:
           PROJETO: ${{ matrix.projeto }}

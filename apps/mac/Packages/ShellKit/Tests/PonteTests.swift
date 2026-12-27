@@ -104,6 +104,24 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(Ponte.resposta(.conta(conta)) as NSDictionary, esperado as NSDictionary)
     }
 
+    func testAEntradaVaiEVoltaComoNosExemplos() throws {
+        for (arquivo, pedido) in [
+            ("pedido.acesso.exemplo.json", PedidoDaPonte.acesso),
+            ("pedido.entrar.exemplo.json", .entrar),
+            ("pedido.cancelar-entrada.exemplo.json", .cancelarEntrada),
+            ("pedido.abrir-aceite.exemplo.json", .abrirAceite),
+        ] {
+            XCTAssertEqual(try Ponte.ler(try json(pasta().appendingPathComponent(arquivo))).get(), pedido)
+        }
+        for (arquivo, situacao) in [
+            ("resposta.acesso.exemplo.json", SituacaoDoAcesso(.pausado)),
+            ("resposta.acesso-aviso.exemplo.json", SituacaoDoAcesso(.entrada, aviso: .vencida)),
+        ] {
+            let esperado = try json(pasta().appendingPathComponent(arquivo)) as? NSDictionary
+            XCTAssertEqual(Ponte.resposta(situacao) as NSDictionary, esperado, arquivo)
+        }
+    }
+
     func testAsRespostasTemOFormatoDosExemplos() throws {
         for (arquivo, resultado) in [
             ("resposta.sem-internet.exemplo.json",

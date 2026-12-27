@@ -102,6 +102,7 @@ it("recusa cliente autorizado sem a capacidade de escrever arquivos", async () =
         titular: b.pessoa.titular,
         canal: "mac",
         cliente: "sintetico",
+        doAplicativo: false,
         capacidades: new Set<string>(),
       }),
     },
@@ -304,6 +305,7 @@ it.each(["web", "mac", "agente"] as const)(
           titular: b.pessoa.titular,
           canal,
           cliente: "sintetico",
+          doAplicativo: false,
           capacidades: "todas" as const,
         }),
       },
@@ -325,6 +327,10 @@ it.each(["web", "mac", "agente"] as const)(
         { id: reserva.id, version_id: reserva.version_id, operation_id: ambiente.novoId() },
       ],
       [reserva.id, undefined],
+      // Malformado: o aceite vem antes de o formato ser olhado.
+      ["pedir", {}],
+      ["finalizar", {}],
+      ["abc", undefined],
     ] as const;
 
     for (const [caminho, corpo] of casos) {

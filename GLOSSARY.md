@@ -11,6 +11,9 @@ _Evitar_: usuário, perfil
 **Conta conectada**:
 Uma identidade externa que a pessoa autorizou para fins determinados. Uma pessoa pode conectar várias contas Google sem criar outra **Conta do Meu Compasso**.
 
+**Conexão de serviço**:
+A autorização que liga uma **Conta conectada** à conta do produto, com permissões escolhidas pela pessoa. Reconectar recupera o acesso à mesma conta de origem. Desconectar retira a autorização e apaga a cópia local do conteúdo de origem.
+
 **Aceite**:
 O registro de que a **Conta do Meu Compasso** marcou que leu uma versão dos termos ou da política de privacidade, com o **Instante**.
 _Evitar_: consentimento

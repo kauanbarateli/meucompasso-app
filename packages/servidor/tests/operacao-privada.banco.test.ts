@@ -57,13 +57,47 @@ describe("operações reservadas ao aplicativo", () => {
     >();
   });
 
+  /**
+   * Consulta, comando e adicionais respondem como o que não existe, sem gravar nem deixar o nome no
+   * diagnóstico. Quem é de fora não descobre se a conta tem o que está reservado.
+   */
+  async function comoInexistente(api: ReturnType<typeof montar>, pessoa: Pessoa) {
+    const envelope = pessoa.envelope(comandoPrivado, novaAnotacao("de fora"));
+    const inicio = ambiente.diagnosticos.length;
+    const adicionais = (nome: string) =>
+      api.tratar(consulta("listaDeAnotacoes", pessoa), { consultasAdicionais: [nome] });
+    const comparacoes = [
+      [
+        () => api.tratar(comando(pessoa, envelope)),
+        () => api.tratar(comando(pessoa, { ...envelope, command: "comandoInexistente" })),
+        400,
+      ],
+      [
+        () => api.tratar(consulta(consultaPrivada, pessoa)),
+        () => api.tratar(consulta("consultaInexistente", pessoa)),
+        404,
+      ],
+      [() => adicionais(consultaPrivada), () => adicionais("consultaInexistente"), 404],
+    ] as const;
+    for (const [privado, inexistente, status] of comparacoes) {
+      const resposta = await privado();
+      const referencia = await inexistente();
+      expect([resposta.status, referencia.status]).toEqual([status, status]);
+      expect(await resposta.text()).toBe(await referencia.text());
+    }
+    const nomes = ambiente.diagnosticos.slice(inicio).map(({ nome }) => nome);
+    expect(nomes).not.toContain(comandoPrivado);
+    expect(nomes).not.toContain(consultaPrivada);
+  }
+
   it.each(["agente", "timbro", "mac"] as const)(
-    "recusa o cliente %s mesmo com todas as capacidades nomeadas",
+    "para o cliente %s, mesmo com as capacidades nomeadas, a operação não existe",
     async (canal) => {
       const api = montar({
         titular: a.titular,
         canal,
         cliente: "sintetico",
+        doAplicativo: false,
         capacidades: new Set([
           "anotacoes.ler",
           "anotacoes.escrever",
@@ -71,38 +105,12 @@ describe("operações reservadas ao aplicativo", () => {
           comandoPrivado,
         ]),
       });
-      const respostas = await Promise.all([
-        api.tratar(consulta(consultaPrivada, a)),
-        api.tratar(comando(a, a.envelope(comandoPrivado, novaAnotacao("externa")))),
-        api.tratar(consulta("listaDeAnotacoes", a), { consultasAdicionais: [consultaPrivada] }),
-      ]);
-      for (const resposta of respostas) {
-        expect(resposta.status).toBe(403);
-        expect(await resposta.json()).toMatchObject({ error: { code: "sem_permissao" } });
-      }
+      await comoInexistente(api, a);
     },
   );
 
   it("responde à conta fora da lista como para uma operação inexistente", async () => {
-    const api = montar();
-    const envelope = fora.envelope(comandoPrivado, novaAnotacao("fora da lista"));
-    const inicio = ambiente.diagnosticos.length;
-    const comparacoes = [
-      [comando(fora, envelope), comando(fora, { ...envelope, command: "comandoInexistente" }), 400],
-      [consulta(consultaPrivada, fora), consulta("consultaInexistente", fora), 404],
-    ] as const;
-    for (const [privado, inexistente, status] of comparacoes) {
-      const resposta = await api.tratar(privado);
-      const referencia = await api.tratar(inexistente);
-      expect(resposta.status).toBe(status);
-      expect(resposta.status).toBe(referencia.status);
-      expect(await resposta.text()).toBe(await referencia.text());
-    }
-    const adicionais = (nome: string) =>
-      api.tratar(consulta("listaDeAnotacoes", fora), { consultasAdicionais: [nome] });
-    const resposta = await adicionais(consultaPrivada);
-    expect(resposta.status).toBe(404);
-    expect(await resposta.text()).toBe(await (await adicionais("consultaInexistente")).text());
+    await comoInexistente(montar(), fora);
     expect(
       await ambiente.comoAdmin("SELECT 1 FROM operation_receipts WHERE owner_id = $1", [
         fora.titular,
@@ -111,9 +119,6 @@ describe("operações reservadas ao aplicativo", () => {
     expect(
       await ambiente.comoAdmin("SELECT 1 FROM change_log WHERE owner_id = $1", [fora.titular]),
     ).toEqual([]);
-    const nomes = ambiente.diagnosticos.slice(inicio).map(({ nome }) => nome);
-    expect(nomes).not.toContain(comandoPrivado);
-    expect(nomes).not.toContain(consultaPrivada);
   });
 
   it("grava com recibo, repete sem duplicar e isola as contas liberadas", async () => {
