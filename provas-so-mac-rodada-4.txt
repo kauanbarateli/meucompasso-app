@@ -1,0 +1,8 @@
+provas/so-mac-rodada-4 (2e69c2cdfeaeb18212e40124d8a2b5e3c189cb2e): VERMELHO
+minutos: 31
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 111 s, 44 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 188 s, 216 passaram, 0 falharam, 165 pulados
+roteiro-mac-webkit: success, 753 s, 216 passaram, 0 falharam, 165 pulados
+swift: failure, 52 s
+testes-mac: success, 635 s, 135 passaram, 0 falharam, 55 pulados
