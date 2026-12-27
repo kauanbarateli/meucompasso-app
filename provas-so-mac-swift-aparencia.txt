@@ -1,5 +1,4 @@
-provas/so-mac-swift-aparencia (3f55adcb3b8b445256a4debe50a1e036d6f7dbc6): VERMELHO
+provas/so-mac-swift-aparencia (8839d2f5f01a6510c6e0d7f19b9139175d368644): VERDE
 minutos: 4
 Só o Mac (swift): o Linux não rodou nesta rodada
-swift: failure, 233 s, 241 passaram, 1 falharam, 1 pulados
-  AcessoTests.AcessoTests › testReabertoContinuaATentativaMesmoComOAcessoNoPrazo
+swift: success, 193 s, 242 passaram, 0 falharam, 1 pulados
