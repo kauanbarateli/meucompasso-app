@@ -1,0 +1,19 @@
+{
+  "contract": "sync/v1",
+  "request_id": "01990000-0000-7000-8000-000000000021",
+  "status": "ok",
+  "server_time": "2026-03-16T14:07:00.000Z",
+  "epoch": "1",
+  "snapshot": false,
+  "changes": [
+    {
+      "type": "tarefa",
+      "entity_id": "01970000-0000-7000-8000-000000000001",
+      "version": 2,
+      "operation": "upsert",
+      "fields": { "title": "Enviar a proposta", "description": "", "due_on": null }
+    }
+  ],
+  "cursor": "1:42",
+  "has_more": true
+}
