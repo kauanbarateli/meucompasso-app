@@ -1,17 +1,15 @@
-provas/quadro (158fc217da91ad3ba84bf40399e677ad7f0f09cb): VERMELHO
-minutos: 41
+provas/quadro (06f38615769f258d8e214e1d949d1b397d978f9d): VERMELHO
+minutos: 43
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: success, 32 s
-roteiro-1de4: success, 463 s (preparo 74 s), 199 passaram, 0 falharam, 105 pulados
-roteiro-2de4: failure, 520 s (preparo 62 s), 205 passaram, 1 falharam, 155 pulados
+compilacao: success, 28 s
+roteiro-1de4: success, 610 s (preparo 59 s), 218 passaram, 0 falharam, 82 pulados
+roteiro-2de4: failure, 425 s (preparo 54 s), 195 passaram, 1 falharam, 189 pulados
   [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. deve ser igual a 04f2ddc em 1280 expect(received).toBe(expected) // Object.is equality Expected: true Received: false
-roteiro-3de4: failure, 533 s (preparo 68 s), 235 passaram, 2 falharam, 132 pulados
-  [next] cadastro.spec.ts › ida interrompida ao Painel volta a proteger o texto novo ⇒ Test timeout of 30000ms exceeded.
-  [safari] tarefas-quadro.spec.ts › capturas das situações de Tarefas e medidas do menu ⇒ Test timeout of 45000ms exceeded.
-roteiro-4de4: failure, 414 s (preparo 60 s), 221 passaram, 2 falharam, 67 pulados
-  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=6850 [pid=6850][err] Cannot parse arguments: Unknown option --lang=
-  [next-safari] historico-de-janela.spec.ts › tema dark › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
-testes-1de2: failure, 159 s (preparo 20 s), 1147 passaram, 1 falharam, 98 pulados
+roteiro-3de4: failure, 471 s (preparo 57 s), 256 passaram, 1 falharam, 78 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=6108 [pid=6108][err] Cannot parse arguments: Unknown option --lang=
+roteiro-4de4: failure, 400 s (preparo 68 s), 201 passaram, 1 falharam, 118 pulados
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+testes-1de2: failure, 200 s (preparo 18 s), 1191 passaram, 1 falharam, 79 pulados
   packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro ⇒ AssertionError: expected function to throw an error, but it didn't at /home/runner/work/meucompasso-app/meucompasso-app/packages/base/tests/tempo.test.ts:142:51 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-testes-2de2: success, 135 s (preparo 21 s), 1320 passaram, 0 falharam, 79 pulados
-tipos: success, 22 s
+testes-2de2: success, 121 s (preparo 24 s), 1277 passaram, 0 falharam, 98 pulados
+tipos: success, 20 s
