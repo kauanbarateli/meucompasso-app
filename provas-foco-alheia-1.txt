@@ -1,0 +1,53 @@
+provas/foco-alheia-1 (470be36f42b638ef6a5ac4c552499d1ff5402f8e): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 71 s, 19 passaram, 1 falharam, 0 pulados
+  1x a lista de entradas sem controle positivo corresponde às exclusões observadas ⇒ AssertionError: expected [ { tipo: 'comando', …(3) }, …(196) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado.banco.test.ts:1143:49 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "modulo": "agenda",
+  diferença: +     "motivo": "sem entidade semeada na conta dona",
+  diferença: +     "nome": "alterarPreferenciaGoogle",
+  diferença: +     "tipo": "comando",
+  diferença: +   },
+  diferença: +     "motivo": "entrada alheia ou ausente inválida",
+  diferença: +     "nome": "criarEvento",
+  diferença: +     "nome": "criarReserva",
+  diferença: +     "motivo": "sem entidade compatível na conta de controle",
+  diferença: +     "nome": "editarEvento",
+  diferença: +     "nome": "editarOcorrencia",
+  diferença: +     "nome": "excluirEvento",
+  diferença: +     "nome": "excluirReserva",
+  diferença: +     "nome": "moverReserva",
+  diferença: +     "nome": "proporAgendaSemDescricao",
+  diferença: +     "nome": "proporAlteracaoAgendaGoogle",
+  diferença: +     "nome": "proporCriacaoAgendaGoogle",
+  diferença: +     "nome": "restaurarEvento",
+  diferença: +     "nome": "restaurarReserva",
+  diferença: +     "modulo": "arquivos",
+  diferença: +     "nome": "apagarRascunhoGmail",
+  medida 1x {"medida":"mc30-02","modulo":"tarefas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"clickup","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"projetos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"habitos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"estudos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"financas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"agenda","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"avisos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"biblioteca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"captura","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"notas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"arquivos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"reunioes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"exportacao","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"operacoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"conexoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"cofre","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"assistente","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"painel","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"busca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"modulos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":["public.account_erasures"],"consultas_sem_massa":[],"rotas_sem_prova":["/.well-known/oauth-authorization-server/oauth","/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/api/mcp","/api","/api/[...caminho]","/api/aceite","/api/cancelar-avisos","/api/comecar-outra-conta","/api/conexoes/[servico]/autorizar","/api/conexoes/[servico]/retorno","/api/conexoes/google/seletor/autorizar","/api/conexoes/google/seletor/retorno","/api/conferir-recuperacao","/api/confirmar-email","/api/conta","/api/entrar","/api/exclusao","/api/mcp","/api/nova-senha","/api/operacao","/api/operacao/diagnostico","/api/operacao/vivo","/api/recuperar-senha","/api/reenviar-confirmacao","/api/sair","/api/saude","/api/saude/banco","/api/trabalhos","/api/trocar-email","/api/trocar-senha","/api/v1/arquivos/[...caminho]","/api/v1/comandos","/api/v1/consultas/[nome]","/api/v1/exportacao/[[...parte]]","/api/v1/extratos/previa","/api/v1/lote-de-consultas","/api/v1/privadas/[nome]","/api/v1/rascunhos/chave","/api/v1/sync/recebimento"]}
+  medida 1x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":["/api/v1/timbro/[...caminho]","/api/webhooks/clickup/[canal]","/oauth/[...caminho]"]}
+  medida 1x {"medida":"mc30-02-controle","tipo":"consultas-corpo","aprovados":5}
