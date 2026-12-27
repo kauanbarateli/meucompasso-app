@@ -1,0 +1,6 @@
+provas/foco-gmail-315 (e69ecb4b33df2b0f6801f932e16df6923c85d475): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 171 s, 7 passaram, 2 falharam, 0 pulados
+  1x [claro] gmail.roteiro.ts › sonda: Esc não joga fora o texto escrito ⇒ linha 129: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Assunto que não pode sumir' }) 127 | if (!(await texto.isVisible())) { 128 | await abrirEscrita(page); > 129 | await page.getByRole("button", { 
+  1x [claro] gmail.roteiro.ts › sonda: dois Esc seguidos não somem com a janela e o texto ⇒ linha 185: Error: expect(locator).toBeVisible() failed Locator: getByLabel('Mensagem', { exact: true }) Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" getByLabel('Mensagem', { exact: true }) with timeout 5000ms - waiting for getByLabel('Mensagem', { exact: true }
