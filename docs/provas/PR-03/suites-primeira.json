@@ -1,0 +1,782 @@
+{
+  "preparo": {
+    "server_version": "18.7 (70668ff2)",
+    "acessoMs": 3670,
+    "migracaoMs": 3153,
+    "ligadosNoModelo": [],
+    "esperaMs": 63,
+    "copiasDoModeloMs": [
+      293,
+      122,
+      121
+    ],
+    "papeis": [
+      {
+        "rolname": "app_migrator",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": false,
+        "rolcreaterole": true
+      },
+      {
+        "rolname": "app_person",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "app_service",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "postgres",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": true,
+        "rolcreaterole": true
+      }
+    ]
+  },
+  "suites": {
+    "segundos": 134.1,
+    "passaram": 97,
+    "falharam": 2,
+    "puladas": 0,
+    "errosForaDosTestes": [],
+    "casos": [
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "toda entidade com comando tem uma linha nesta suíte",
+        "estado": "passed",
+        "ms": 2
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "tarefa > responde igual para o registro de A e para um identificador que não existe",
+        "estado": "passed",
+        "ms": 4117
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "tarefa > não aparece na lista de B, e o mesmo identificador em B é outro registro",
+        "estado": "passed",
+        "ms": 2461
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "tarefa > a mesma operação de A não devolve o recibo dela a B",
+        "estado": "passed",
+        "ms": 1900
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "tarefa > sem o filtro do código, a política do banco ainda recusa a leitura",
+        "estado": "passed",
+        "ms": 666
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "toda tabela com dado de pessoa > tem titular, versão e política por linha ligada para o papel da pessoa",
+        "estado": "passed",
+        "ms": 124
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "toda tabela com dado de pessoa > leva o titular junto em toda referência",
+        "estado": "passed",
+        "ms": 60
+      },
+      {
+        "arquivo": "apps/web/tests/isolamento.banco.test.ts",
+        "nome": "toda tabela com dado de pessoa > não mostra a B nem deixa B mexer em linha de A",
+        "estado": "passed",
+        "ms": 8298
+      },
+      {
+        "arquivo": "apps/web/tests/montagem.banco.test.ts",
+        "nome": "montagem do serviço > atende com o papel do serviço",
+        "estado": "passed",
+        "ms": 2515
+      },
+      {
+        "arquivo": "apps/web/tests/montagem.banco.test.ts",
+        "nome": "montagem do serviço > com o papel app_migrator, recusa antes de a identidade consultar o banco",
+        "estado": "passed",
+        "ms": 1729
+      },
+      {
+        "arquivo": "apps/web/tests/montagem.banco.test.ts",
+        "nome": "montagem do serviço > com o papel postgres, recusa antes de a identidade consultar o banco",
+        "estado": "passed",
+        "ms": 1386
+      },
+      {
+        "arquivo": "apps/web/tests/rotas.banco.test.ts",
+        "nome": "rotas /api/v1 > publicam o tratador, com o ambiente do processo",
+        "estado": "passed",
+        "ms": 2375
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > cria a tarefa com o identificador do cliente e devolve o recibo",
+        "estado": "passed",
+        "ms": 2874
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > edita só o campo enviado e sobe a versão",
+        "estado": "passed",
+        "ms": 3010
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > exclui a tarefa na versão vista, com número de mudança",
+        "estado": "passed",
+        "ms": 3645
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > data cada recibo e cada número de mudança com o relógio do serviço",
+        "estado": "passed",
+        "ms": 2174
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: título em branco",
+        "estado": "passed",
+        "ms": 2194
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: título com mais de 200 caracteres",
+        "estado": "passed",
+        "ms": 2118
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: descrição com mais de 10 mil",
+        "estado": "passed",
+        "ms": 2121
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: dia que não existe",
+        "estado": "passed",
+        "ms": 2151
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: caractere nulo",
+        "estado": "passed",
+        "ms": 2108
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: campo que não existe",
+        "estado": "passed",
+        "ms": 2135
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa com recibo: sem título",
+        "estado": "passed",
+        "ms": 2142
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > aceita 200 caracteres que ocupam mais unidades, como emoji",
+        "estado": "passed",
+        "ms": 2174
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa o envelope que tenta informar o titular",
+        "estado": "passed",
+        "ms": 1033
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa o envelope que tenta informar o canal",
+        "estado": "passed",
+        "ms": 1035
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "criar, editar e excluir > recusa o envelope que tenta informar o cliente",
+        "estado": "passed",
+        "ms": 1024
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "prazo nas pontas do calendário > grava 0001-01-01 e devolve igual",
+        "estado": "passed",
+        "ms": 2635
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "prazo nas pontas do calendário > grava 9999-12-31 e devolve igual",
+        "estado": "passed",
+        "ms": 2718
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "prazo nas pontas do calendário > recusa o ano zero, ao criar e ao editar, como qualquer dia que não existe",
+        "estado": "passed",
+        "ms": 3815
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "repetição > devolve o recibo original a quem perdeu a resposta, com uma tarefa só",
+        "estado": "passed",
+        "ms": 2311
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "repetição > recusa a mesma operação com outro conteúdo e não muda nada",
+        "estado": "passed",
+        "ms": 2739
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "repetição > cria uma tarefa com vinte envios simultâneos do mesmo comando",
+        "estado": "passed",
+        "ms": 34739
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "conflito > combina campos diferentes alterados em dois lugares",
+        "estado": "passed",
+        "ms": 3957
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "conflito > não grava nada quando o mesmo campo mudou, e diz o valor atual, por onde e quando",
+        "estado": "passed",
+        "ms": 3783
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "conflito > aplica quando o valor atual já é o novo",
+        "estado": "passed",
+        "ms": 3501
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "conflito > não exclui o que mudou depois do que a pessoa viu",
+        "estado": "passed",
+        "ms": 3746
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "operação anterior (after) > compara com a versão que a anterior produziu",
+        "estado": "passed",
+        "ms": 2709
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "operação anterior (after) > sem conhecer a anterior, recusa sem recibo e aceita o reenvio na ordem",
+        "estado": "passed",
+        "ms": 3696
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "operação anterior (after) > responde igual para operação de outro titular e operação inexistente",
+        "estado": "passed",
+        "ms": 3852
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "operação anterior (after) > espera a escolha da pessoa quando a anterior não teve efeito",
+        "estado": "passed",
+        "ms": 3638
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "operação anterior (after) > sem registro, a anterior sem efeito não tem última mudança a mostrar",
+        "estado": "passed",
+        "ms": 2300
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "identificador usado não volta > não recria o que foi excluído, e a exclusão atrasada não apaga registro novo",
+        "estado": "passed",
+        "ms": 4092
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "identificador usado não volta > não gasta o identificador com uma criação recusada",
+        "estado": "passed",
+        "ms": 2493
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "identificador usado não volta > vale por titular: o que A excluiu não impede B",
+        "estado": "passed",
+        "ms": 4443
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "consulta > lista por prazo, com as sem prazo no fim",
+        "estado": "passed",
+        "ms": 4136
+      },
+      {
+        "arquivo": "modules/tarefas/tests/comandos.banco.test.ts",
+        "nome": "dados da conta > exporta e exclui só o que é do titular",
+        "estado": "passed",
+        "ms": 5187
+      },
+      {
+        "arquivo": "packages/servidor/tests/anterior.banco.test.ts",
+        "nome": "operação citada em after > de outro tipo de registro é inválida, mesmo com o mesmo identificador",
+        "estado": "passed",
+        "ms": 4093
+      },
+      {
+        "arquivo": "packages/servidor/tests/anterior.banco.test.ts",
+        "nome": "operação citada em after > vale depois de uma nova entrada, com outro cliente",
+        "estado": "passed",
+        "ms": 2632
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "quem pode pedir > recusa pedido sem cookie",
+        "estado": "passed",
+        "ms": 1552
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "quem pode pedir > recusa pedido com cookie inventado",
+        "estado": "passed",
+        "ms": 938
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "quem pode pedir > recusa sessão de quem não tem conta",
+        "estado": "passed",
+        "ms": 1785
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "quem pode pedir > recusa escrita com origem \"http://outro.exemplo.invalid\"",
+        "estado": "passed",
+        "ms": 1037
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "quem pode pedir > recusa escrita com origem \"\"",
+        "estado": "passed",
+        "ms": 1087
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "quem pode pedir > recusa o que a sessão não tem capacidade de fazer, e usa o canal dela",
+        "estado": "passed",
+        "ms": 1838
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "número fora da faixa > recusa 1e999 sem recibo",
+        "estado": "passed",
+        "ms": 1055
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "número fora da faixa > recusa -1e999 sem recibo",
+        "estado": "passed",
+        "ms": 1061
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "número fora da faixa > não deixa passar por repetição de um envio com o valor vazio",
+        "estado": "passed",
+        "ms": 1732
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > corpo que não é JSON",
+        "estado": "passed",
+        "ms": 1007
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > corpo sem o tipo declarado",
+        "estado": "passed",
+        "ms": 996
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > corpo grande demais",
+        "estado": "passed",
+        "ms": 999
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > envelope vazio",
+        "estado": "passed",
+        "ms": 1004
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > comando naoExiste",
+        "estado": "passed",
+        "ms": 1003
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > comando constructor",
+        "estado": "passed",
+        "ms": 992
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > comando toString",
+        "estado": "passed",
+        "ms": 989
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > consulta naoExiste",
+        "estado": "passed",
+        "ms": 984
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > consulta constructor",
+        "estado": "passed",
+        "ms": 994
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > caminho ou método que não existe",
+        "estado": "passed",
+        "ms": 867
+      },
+      {
+        "arquivo": "packages/servidor/tests/entrada.banco.test.ts",
+        "nome": "o que se recusa antes de gravar > nunca deixa a resposta em cache",
+        "estado": "passed",
+        "ms": 1338
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão apoiada em uma edição que juntou mudança alheia > é conflito e não apaga nada",
+        "estado": "passed",
+        "ms": 4715
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão apoiada em uma edição que juntou mudança alheia > continua sendo conflito vários elos adiante",
+        "estado": "passed",
+        "ms": 5767
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão apoiada em uma edição que juntou mudança alheia > vale quando a mudança alheia entra no meio da cadeia",
+        "estado": "passed",
+        "ms": 5002
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão apoiada em uma edição que juntou mudança alheia > vale quando a mudança alheia pôs o mesmo valor",
+        "estado": "passed",
+        "ms": 4061
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão apoiada em uma edição que juntou mudança alheia > vale para o recibo gravado antes da migração",
+        "estado": "passed",
+        "ms": 2431
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão que continua passando > logo depois da criação",
+        "estado": "passed",
+        "ms": 2606
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão que continua passando > depois de edições em cadeia que não juntaram nada",
+        "estado": "passed",
+        "ms": 4303
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "exclusão que continua passando > depois de uma edição sobre a versão que a pessoa via",
+        "estado": "passed",
+        "ms": 3397
+      },
+      {
+        "arquivo": "packages/servidor/tests/exclusao.banco.test.ts",
+        "nome": "contas A e B > o recibo limpo de B não vale para a operação de A com o mesmo identificador",
+        "estado": "passed",
+        "ms": 7521
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "número de mudança > quem grava depois só aparece depois de quem gravou antes",
+        "estado": "failed",
+        "ms": 4139,
+        "erro": "expected +0 to be 1 // Object.is equality"
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "número de mudança > um leitor que acompanha gravações concorrentes não pula número nenhum",
+        "estado": "failed",
+        "ms": 60863,
+        "erro": "Test timed out in 60000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with \"testTimeout\"."
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "número de mudança > é contado por titular",
+        "estado": "passed",
+        "ms": 4047
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "mesma transação > grava um trabalho para quem acompanha o tipo, só com tipo e identificador",
+        "estado": "passed",
+        "ms": 12765
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "mesma transação > sem o trabalho, não fica registro, número nem recibo",
+        "estado": "passed",
+        "ms": 2912
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "atributos dos papéis > app_service não passa por cima das políticas",
+        "estado": "passed",
+        "ms": 64
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "atributos dos papéis > app_person não passa por cima das políticas",
+        "estado": "passed",
+        "ms": 65
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o pedido grava no papel da pessoa, por uma conexão do serviço",
+        "estado": "passed",
+        "ms": 2701
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > a consulta está sujeita às políticas do papel da pessoa",
+        "estado": "passed",
+        "ms": 2982
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > recusa atender com a conexão de app_migrator, que ignora as políticas",
+        "estado": "passed",
+        "ms": 1496
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > recusa atender com a conexão de postgres, que ignora as políticas",
+        "estado": "passed",
+        "ms": 1510
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o papel do serviço, sozinho, não lê tabela de pessoa",
+        "estado": "passed",
+        "ms": 967
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o papel da pessoa não alcança identity.user",
+        "estado": "passed",
+        "ms": 1598
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o papel da pessoa não alcança identity.session",
+        "estado": "passed",
+        "ms": 1140
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o papel da pessoa não alcança identity.account",
+        "estado": "passed",
+        "ms": 1168
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o papel da pessoa não alcança identity.verification",
+        "estado": "passed",
+        "ms": 1166
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > papel e titular não passam de um pedido para o outro na mesma conexão",
+        "estado": "passed",
+        "ms": 1902
+      },
+      {
+        "arquivo": "packages/servidor/tests/papeis.banco.test.ts",
+        "nome": "papéis do banco > o esquema da identidade é o que a biblioteca de login espera",
+        "estado": "passed",
+        "ms": 1479
+      },
+      {
+        "arquivo": "packages/servidor/tests/sem-conteudo.banco.test.ts",
+        "nome": "campo declarado sigiloso > não entra em recibo, diário, trabalho, conflito nem diagnóstico",
+        "estado": "passed",
+        "ms": 4897
+      },
+      {
+        "arquivo": "packages/servidor/tests/sem-conteudo.banco.test.ts",
+        "nome": "campo declarado sigiloso > o campo comum traz o valor atual no mesmo conflito",
+        "estado": "passed",
+        "ms": 2600
+      },
+      {
+        "arquivo": "packages/servidor/tests/sem-conteudo.banco.test.ts",
+        "nome": "diagnóstico > traz código, canal e duração, sem título nem identificador da pessoa",
+        "estado": "passed",
+        "ms": 3533
+      }
+    ]
+  },
+  "limiteDeTransacao": [
+    {
+      "caminho": "direta",
+      "caso": "um comando de 8 s",
+      "fim": "cortada: SQLSTATE 25P04: terminating connection due to transaction timeout",
+      "duracaoMs": 3000,
+      "conexaoSegue": false
+    },
+    {
+      "caminho": "direta",
+      "caso": "dez comandos de 0,8 s",
+      "fim": "cortada: SQLSTATE 25P04: terminating connection due to transaction timeout",
+      "duracaoMs": 3000,
+      "conexaoSegue": false
+    },
+    {
+      "caminho": "direta",
+      "caso": "parada 5 s sem comando",
+      "fim": "cortada: Client has encountered a connection error and is not queryable",
+      "duracaoMs": 5003,
+      "conexaoSegue": false
+    },
+    {
+      "caminho": "direta",
+      "caso": "controle de 1 s",
+      "fim": "confirmou",
+      "duracaoMs": 1120,
+      "conexaoSegue": true
+    },
+    {
+      "caminho": "direta",
+      "caso": "conexão seguinte",
+      "transaction_timeout": {
+        "transaction_timeout": "0"
+      }
+    },
+    {
+      "caminho": "compartilhada",
+      "caso": "um comando de 8 s",
+      "fim": "cortada: SQLSTATE 25P04: terminating connection due to transaction timeout",
+      "duracaoMs": 3000,
+      "conexaoSegue": false
+    },
+    {
+      "caminho": "compartilhada",
+      "caso": "dez comandos de 0,8 s",
+      "fim": "cortada: SQLSTATE 25P04: terminating connection due to transaction timeout",
+      "duracaoMs": 3001,
+      "conexaoSegue": false
+    },
+    {
+      "caminho": "compartilhada",
+      "caso": "parada 5 s sem comando",
+      "fim": "cortada: Client has encountered a connection error and is not queryable",
+      "duracaoMs": 5002,
+      "conexaoSegue": false
+    },
+    {
+      "caminho": "compartilhada",
+      "caso": "controle de 1 s",
+      "fim": "confirmou",
+      "duracaoMs": 1120,
+      "conexaoSegue": true
+    },
+    {
+      "caminho": "compartilhada",
+      "caso": "conexão seguinte",
+      "transaction_timeout": {
+        "transaction_timeout": "0"
+      }
+    }
+  ],
+  "trocaDeConexao": {
+    "rodadas": 20,
+    "conexoesDoServidor": 2,
+    "trocas": 39,
+    "sobras": 0
+  },
+  "registroDoServidor": {
+    "atuais": [
+      {
+        "name": "log_error_verbosity",
+        "setting": "terse",
+        "context": "superuser"
+      },
+      {
+        "name": "log_min_duration_statement",
+        "setting": "-1",
+        "context": "superuser"
+      },
+      {
+        "name": "log_min_error_statement",
+        "setting": "panic",
+        "context": "superuser"
+      },
+      {
+        "name": "log_min_messages",
+        "setting": "warning",
+        "context": "superuser"
+      },
+      {
+        "name": "log_parameter_max_length",
+        "setting": "-1",
+        "context": "superuser"
+      },
+      {
+        "name": "log_parameter_max_length_on_error",
+        "setting": "0",
+        "context": "user"
+      },
+      {
+        "name": "log_statement",
+        "setting": "none",
+        "context": "superuser"
+      }
+    ],
+    "tentativas": {
+      "log_parameter_max_length_on_error=0": "aceito",
+      "log_error_verbosity=terse": "SQLSTATE 42501: permission denied to set parameter \"log_error_verbosity\"",
+      "log_min_error_statement=panic": "SQLSTATE 42501: permission denied to set parameter \"log_min_error_statement\""
+    }
+  },
+  "voltaNoTempo": {
+    "depoisDeApagar": 1,
+    "voltaram": 2,
+    "comandoMs": 4383,
+    "linhaDeVoltaMs": 7062
+  },
+  "consumoNoFim": {
+    "computacao_s": 0,
+    "ativo_s": 0,
+    "saida_bytes": 0
+  }
+}
