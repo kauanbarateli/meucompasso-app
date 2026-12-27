@@ -1,0 +1,261 @@
+/**
+ * O que muda de uma casca para a outra no roteiro: como se chega a um Painel vazio e como se
+ * provocam as falhas. Os cenários são os mesmos.
+ */
+import { randomBytes } from "node:crypto";
+import { fuso, instante, somarDias } from "@app/base/tempo";
+import { aceitar, contaNoServidor } from "@app/conta/servidor";
+import { criarBanco } from "@app/servidor/banco";
+import { criarIdentidade } from "@app/servidor/identidade";
+import { exigirBancoLocal } from "@app/testes/banco-local";
+import { test as base, expect, type Page } from "@playwright/test";
+import { textosAtuais } from "../legal/textos.ts";
+import { type DesfechoDoEnvio, recusaDeProva } from "./envios.ts";
+
+/** Mantém a página se o navegador perguntar e deixa a prova conferir se isso ocorreu. */
+export function ouvirAvisosDeSaida(page: Page) {
+  const avisos: string[] = [];
+  page.on("dialog", async (aviso) => {
+    if (aviso.type() === "beforeunload") avisos.push(aviso.type());
+    await aviso.dismiss();
+  });
+  return avisos;
+}
+
+export interface OpcoesDoRoteiro {
+  casca: "next" | "memoria";
+}
+
+export interface Acesso {
+  email: string;
+  senha: string;
+  /** O identificador da conta, que os pedidos da tela levam no cabeçalho. */
+  titular: string;
+}
+
+function ambiente(nome: string): string {
+  const valor = process.env[nome];
+  if (!valor) throw new Error(`Falta ${nome}. Rode pelo comando roteiro.`);
+  return valor;
+}
+
+/** Conta sintética nova, sem tarefa, no banco descartável desta execução. */
+export async function criarConta(
+  regiao = "America/Sao_Paulo",
+  /** `semAceite` deixa a conta parada na tela do aceite. */
+  { semAceite = false, nome = "Clara Sintética" } = {},
+): Promise<Acesso> {
+  const endereco = ambiente("BANCO_SERVICO_URL");
+  exigirBancoLocal(endereco);
+  const banco = criarBanco({ connectionString: endereco });
+  const identidade = criarIdentidade({
+    conexoes: banco.conexoes,
+    segredo: ambiente("SESSAO_SEGREDO"),
+    origem: ambiente("APP_ORIGEM"),
+  });
+  try {
+    const acesso = {
+      email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+      senha: randomBytes(12).toString("hex"),
+    };
+    const titular = await identidade.criarAcesso({ ...acesso, nome });
+    await banco.comoPessoa(titular, (transacao) =>
+      contaNoServidor.criar(
+        transacao,
+        { titular, fuso: fuso(regiao) },
+        instante(new Date().toISOString()),
+      ),
+    );
+    if (!semAceite) await aceitar(banco, titular, textosAtuais());
+    return { ...acesso, titular };
+  } finally {
+    await banco.fechar();
+  }
+}
+
+/**
+ * O código que iria no e-mail de recuperação, emitido pelo caminho do serviço: o link fica preso
+ * ao endereço que o pediu, e uma linha gravada à mão no banco não vale.
+ */
+export async function emitirRecuperacao(email: string): Promise<string> {
+  const endereco = ambiente("BANCO_SERVICO_URL");
+  exigirBancoLocal(endereco);
+  const banco = criarBanco({ connectionString: endereco });
+  const identidade = criarIdentidade({
+    conexoes: banco.conexoes,
+    segredo: ambiente("SESSAO_SEGREDO"),
+    origem: ambiente("APP_ORIGEM"),
+  });
+  try {
+    const token = await identidade.senhas.emitirRecuperacao(
+      email,
+      instante(new Date().toISOString()),
+      3600,
+    );
+    if (!token) throw new Error("A conta sintética não aceitou recuperação.");
+    return token;
+  } finally {
+    await banco.fechar();
+  }
+}
+
+export async function entrar(page: Page, { email, senha }: Acesso) {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill(senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+}
+
+export interface Casca {
+  /** Chega a um Painel vazio, de uma conta nova no fuso pedido. */
+  abrir(regiao?: string): Promise<void>;
+  /** O próximo envio é aplicado e a resposta se perde no caminho. */
+  perderProximaResposta(): Promise<void>;
+  /** Deixa o próximo envio no ar. Quem solta diz o que acontece com ele. */
+  segurarEnvio(): Promise<(fim?: DesfechoDoEnvio) => Promise<void>>;
+  /**
+   * Chamada antes de recarregar: a pergunta pela tarefa de antes fica sem resposta. Devolve quem
+   * a responde.
+   */
+  segurarPergunta(): Promise<() => Promise<void>>;
+  /** Faz a ação e espera o envio que ela dispara terminar. */
+  enviando(acao: () => Promise<void>): Promise<void>;
+  /** O que a tela desta conta manda junto do cookie, para pedir à API por fora dela. */
+  cabecalhos(): Record<string, string>;
+  /** Cria, por fora da tela, uma tarefa de ontem ainda aberta. */
+  tarefaDeOntem(titulo: string): Promise<void>;
+}
+
+function cascaNext(page: Page): Casca {
+  let conta = "";
+  const cabecalhos = () => ({ "x-app-account": conta });
+  return {
+    cabecalhos,
+    async abrir(regiao) {
+      const acesso = await criarConta(regiao);
+      conta = acesso.titular;
+      await entrar(page, acesso);
+    },
+    async perderProximaResposta() {
+      await page.route(
+        "**/api/v1/comandos",
+        async (rota) => {
+          // O pedido chega ao serviço e é aplicado; só a resposta não volta.
+          await rota.fetch();
+          await rota.abort("connectionfailed");
+        },
+        { times: 1 },
+      );
+    },
+    async segurarPergunta() {
+      let soltar = () => {};
+      const solta = new Promise<void>((pronto) => {
+        soltar = pronto;
+      });
+      await page.route("**/api/v1/consultas/detalheDaTarefa**", async (rota) => {
+        await solta;
+        await rota.continue();
+      });
+      return async () => soltar();
+    },
+    async segurarEnvio() {
+      let soltar: (fim?: DesfechoDoEnvio) => void = () => {};
+      const solto = new Promise<DesfechoDoEnvio | undefined>((pronto) => {
+        soltar = pronto;
+      });
+      await page.route(
+        "**/api/v1/comandos",
+        async (rota) => {
+          const fim = await solto;
+          if (!fim) return rota.continue();
+          if (fim === "recusada") {
+            return rota.fulfill({
+              json: { receipt: recusaDeProva(rota.request().postDataJSON()) },
+            });
+          }
+          // Sem resposta: o serviço aplica, e ela se perde na volta.
+          if (fim === "sem_resposta") await rota.fetch();
+          await rota.abort("connectionfailed");
+        },
+        { times: 1 },
+      );
+      return async (fim) => soltar(fim);
+    },
+    async enviando(acao) {
+      // Depois do envio a tela lê de novo: é essa leitura que se espera.
+      const envio = page.waitForResponse("**/api/v1/comandos");
+      await acao();
+      await envio;
+    },
+    async tarefaDeOntem(titulo) {
+      const lido = await page.request.get("/api/v1/consultas/tarefasDeHoje", {
+        headers: cabecalhos(),
+      });
+      const { hoje } = (await lido.json()).data;
+      const novo = () => crypto.randomUUID();
+      const resposta = await page.request.post("/api/v1/comandos", {
+        headers: { ...cabecalhos(), origin: ambiente("APP_ORIGEM") },
+        data: {
+          contract: "sync/v1",
+          command: "criarTarefa",
+          operation_id: novo(),
+          entity_id: novo(),
+          observed_version: null,
+          after: null,
+          changes: {
+            title: { next: titulo },
+            description: { next: "" },
+            due_on: { next: somarDias(hoje, -1) },
+          },
+          created_at: new Date().toISOString(),
+        },
+      });
+      expect((await resposta.json()).receipt.result).toBe("applied");
+    },
+  };
+}
+
+function cascaEmMemoria(page: Page): Casca {
+  return {
+    // Em memória não há serviço nem conta.
+    cabecalhos: () => ({}),
+    async abrir(regiao = "America/Sao_Paulo") {
+      await page.goto(`/?fuso=${encodeURIComponent(regiao)}`);
+      await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+    },
+    async perderProximaResposta() {
+      await page.evaluate(() => {
+        window.memoria.perderRespostas = 1;
+      });
+    },
+    async segurarPergunta() {
+      await page.evaluate(() => sessionStorage.setItem("segurar_pergunta", "sim"));
+      return () => page.evaluate(() => window.memoria.responderPerguntas());
+    },
+    async segurarEnvio() {
+      await page.evaluate(() => {
+        window.memoria.segurar = true;
+      });
+      return (fim) => page.evaluate((como) => window.memoria.soltar(como), fim);
+    },
+    async enviando(acao) {
+      await acao();
+    },
+    async tarefaDeOntem(titulo) {
+      await page.evaluate((texto) => window.memoria.tarefaDeOntem(texto), titulo);
+    },
+  };
+}
+
+export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
+  casca: ["next", { option: true }],
+  app: async ({ page, casca }, usar) => {
+    await usar(casca === "next" ? cascaNext(page) : cascaEmMemoria(page));
+  },
+});
+export { expect };
+
+/** A pasta das capturas do motor em uso, para um não gravar por cima do outro. */
+export const capturasDoMotor = (pasta: string) =>
+  test.info().project.name.endsWith("safari") ? `${pasta}-safari` : pasta;
