@@ -55,13 +55,22 @@ export function transacaoSobre(
   estado: EstadoDoArmazem,
   anotar: (alteracao: AlteracaoDoArmazem) => void = () => {},
 ): Transacao {
-  const gravarRegistro = (parte: "copia" | "carga") => (registro: RegistroLocal) => {
-    estado[parte][registro.entity_id] = registro;
-    anotar({ tipo: "gravar", id: `${parte}.${registro.entity_id}`, valor: registro });
+  const chaveDoRegistro = (registro: RegistroLocal) =>
+    `${encodeURIComponent(registro.type)}~${registro.entity_id}`;
+  const apagarRegistro = (parte: "copia" | "carga") => (entityId: string, type?: string) => {
+    for (const [chave, registro] of Object.entries(estado[parte])) {
+      if (registro.entity_id !== entityId || (type !== undefined && registro.type !== type))
+        continue;
+      delete estado[parte][chave];
+      anotar({ tipo: "apagar", id: `${parte}.${chave}` });
+    }
   };
-  const apagarRegistro = (parte: "copia" | "carga") => (entityId: string) => {
-    delete estado[parte][entityId];
-    anotar({ tipo: "apagar", id: `${parte}.${entityId}` });
+  const gravarRegistro = (parte: "copia" | "carga") => (registro: RegistroLocal) => {
+    // Substitui também a chave antiga, que não incluía o tipo.
+    apagarRegistro(parte)(registro.entity_id, registro.type);
+    const chave = chaveDoRegistro(registro);
+    estado[parte][chave] = registro;
+    anotar({ tipo: "gravar", id: `${parte}.${chave}`, valor: registro });
   };
   function guardarPendencia(pendencia: Pendencia, ordem: number) {
     const id = pendencia.comando.operation_id;
@@ -70,7 +79,14 @@ export function transacaoSobre(
     anotar({ tipo: "gravar", id: `fila.${id}`, valor });
   }
   return {
-    registro: (entityId) => estado.copia[entityId],
+    registro: (entityId, type) => {
+      const encontrados = Object.values(estado.copia).filter(
+        (registro) =>
+          registro.entity_id === entityId && (type === undefined || registro.type === type),
+      );
+      if (encontrados.length > 1) throw new Error("Identificador ambíguo: informe o tipo.");
+      return encontrados[0];
+    },
     registros: () => Object.values(estado.copia),
     gravar: gravarRegistro("copia"),
     apagar: apagarRegistro("copia"),

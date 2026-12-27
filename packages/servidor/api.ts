@@ -278,19 +278,32 @@ export function criarApi(fontes: FontesDaApi): Api {
             if (!fonte) throw new Recusa("nao_encontrado");
             autorizar(sessao, fonte);
           }
-          const disponiveis = [fonteDeTarefas, ...modulos.flatMap((modulo) => modulo.copia ?? [])];
-          if (new Set(disponiveis.map((item) => item.tipo)).size !== disponiveis.length)
+          const disponiveis = [
+            {
+              fonte: fonteDeTarefas,
+              modulo: modulos.find((item) => Object.hasOwn(item.consultas, consultaDoRecebimento)),
+            },
+            ...modulos.flatMap((modulo) =>
+              (modulo.copia ?? []).map((fonte) => ({ fonte, modulo })),
+            ),
+          ];
+          if (new Set(disponiveis.map(({ fonte }) => fonte.tipo)).size !== disponiveis.length)
             throw new Error("Tipo de cópia duplicado.");
           const solicitados = pedidoDeRecebimento.types ?? [fonteDeTarefas.tipo];
-          const permitidas = disponiveis.filter((item) => {
-            if (!solicitados.includes(item.tipo)) return false;
-            const acesso = procurar((modulo) => modulo.consultas, item.consulta, sessao);
-            if (!acesso) return false;
+          const permitidas = disponiveis.flatMap(({ fonte, modulo }) => {
+            if (
+              !solicitados.includes(fonte.tipo) ||
+              !modulo ||
+              modulo.liberado?.(sessao.titular) === false
+            )
+              return [];
+            const acesso = modulo.consultas[fonte.consulta];
+            if (!acesso || (acesso.soNoAplicativo && !sessao.doAplicativo)) return [];
             try {
               autorizar(sessao, acesso);
-              return true;
+              return [fonte];
             } catch (erro) {
-              if (erro instanceof Recusa && erro.codigo === "sem_permissao") return false;
+              if (erro instanceof Recusa && erro.codigo === "sem_permissao") return [];
               throw erro;
             }
           });

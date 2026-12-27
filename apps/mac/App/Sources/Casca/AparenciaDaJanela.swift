@@ -48,6 +48,8 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
     private let vidro: NSView?
     private var observacao: AnyCancellable?
     private var motivo: String?
+    private var movimentoDaConta = false
+    var aoPedirTransparencia: ((Bool) -> Void)?
     let item = NSMenuItem(title: "Transparência", action: #selector(alternar(_:)), keyEquivalent: "")
 
     init(
@@ -83,12 +85,22 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
         atualizar()
     }
 
+    func seguirPreferencias(tema: TemaDaJanela, transparencia: Bool, reduzirMovimento: Bool) {
+        preferencias.set(transparencia, forKey: Self.chave)
+        movimentoDaConta = reduzirMovimento
+        seguir(tema)
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { motivo == nil }
 
     @objc private func alternar(_ remetente: Any?) {
         guard motivo == nil else { return }
-        preferencias.set(!ligada, forKey: Self.chave)
-        atualizar()
+        if let aoPedirTransparencia {
+            aoPedirTransparencia(!ligada)
+        } else {
+            preferencias.set(!ligada, forKey: Self.chave)
+            atualizar()
+        }
     }
 
     private var ligada: Bool { preferencias.object(forKey: Self.chave) as? Bool ?? true }
@@ -117,7 +129,7 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
                 ? NSColor(srgbRed: 21 / 255, green: 22 / 255, blue: 24 / 255, alpha: 1)
                 : NSColor(srgbRed: 245 / 255, green: 246 / 255, blue: 246 / 255, alpha: 1)
         }
-        janela?.animationBehavior = acesso.reduzirMovimento ? .none : .default
+        janela?.animationBehavior = (acesso.reduzirMovimento || movimentoDaConta) ? .none : .default
         janela?.isOpaque = !aplicarVidro
         janela?.backgroundColor = aplicarVidro ? .clear : solido
         vidro?.isHidden = !aplicarVidro
