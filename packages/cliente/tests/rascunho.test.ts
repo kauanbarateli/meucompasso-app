@@ -207,6 +207,54 @@ describe("depósito de rascunhos", () => {
     expect(await nova.ler("nova-tarefa", null)).toEqual(deB);
   });
 
+  it("uma aba antiga não recria rascunho salvo ou descartado em outra", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chave = await gerarChave();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const atual = criar();
+    const antiga = criar();
+    await atual.gravar(rascunho);
+    expect(await antiga.ler("nova-tarefa", null)).toEqual(rascunho);
+    await atual.remover("nova-tarefa", null);
+    expect(await antiga.gravar(rascunho)).toBe(false);
+    expect(await atual.ler("nova-tarefa", null)).toBeNull();
+    const novo = { ...rascunho, titulo: "Nova edição sintética" };
+    expect(await atual.gravar(novo)).toBe(true);
+    expect(await atual.ler("nova-tarefa", null)).toEqual(novo);
+  });
+
+  it("uma edição antiga não sobrescreve a edição de outra aba", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chave = await gerarChave();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const primeira = criar();
+    const segunda = criar();
+    await primeira.gravar(rascunho);
+    await segunda.ler("nova-tarefa", null);
+    const atualizado = { ...rascunho, titulo: "Edição mais recente" };
+    expect(await primeira.gravar(atualizado)).toBe(true);
+    expect(await segunda.gravar({ ...rascunho, titulo: "Edição antiga" })).toBe(false);
+    expect(await primeira.ler("nova-tarefa", null)).toEqual(atualizado);
+  });
+
   it("não retoma um rascunho depois de 30 dias", async () => {
     const memoria = armazenamento();
     let instante = 1_000_000;

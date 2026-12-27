@@ -11,7 +11,13 @@ export interface RascunhoProtegido {
 }
 
 type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-type Entrada = { rascunho: RascunhoProtegido; vence: number };
+type Entrada = {
+  tela: TelaDeRascunho;
+  registro: string | null;
+  revisao: string;
+  rascunho: RascunhoProtegido | null;
+  vence: number;
+};
 export interface TravaDeRascunhos {
   request<T>(nome: string, trabalho: () => Promise<T>): Promise<T>;
 }
@@ -78,6 +84,9 @@ export function criarDepositoDeRascunhos({
     throw new Error("A chave do rascunho precisa ser uma chave de sessão não exportável.");
   }
   let permitido = autorizado;
+  const instanciaAte = agora() + PRAZO;
+  const observadas = new Map<string, string | null>();
+  const local = (tela: TelaDeRascunho, registro: string | null) => JSON.stringify([tela, registro]);
   let geracao: string | null = null;
   const novaGeracao = () => base64(cifra.getRandomValues(new Uint8Array(16)));
   // A inscrição é pedida na criação: a saída posterior pode invalidar até uma aba ainda sem texto.
@@ -98,6 +107,10 @@ export function criarDepositoDeRascunhos({
       return trava.request(CHAVE, async () => {
         if (permitido && (!geracao || armazenamento.getItem(GERACAO) !== geracao)) {
           permitido = false;
+        } else if (permitido && agora() >= instanciaAte) {
+          // Antes de encerrar a instância, retire os textos cujo prazo venceu.
+          await lerTudo();
+          permitido = false;
         }
         return operacao();
       });
@@ -115,7 +128,7 @@ export function criarDepositoDeRascunhos({
     try {
       const envelope = JSON.parse(salvo) as { versao?: unknown; iv?: unknown; dados?: unknown };
       if (
-        envelope.versao !== 1 ||
+        (envelope.versao !== 1 && envelope.versao !== 2) ||
         typeof envelope.iv !== "string" ||
         typeof envelope.dados !== "string"
       )
@@ -127,21 +140,49 @@ export function criarDepositoDeRascunhos({
         chave,
         bytes(envelope.dados),
       );
-      const entradas: unknown = JSON.parse(new TextDecoder().decode(plano));
-      if (
-        !Array.isArray(entradas) ||
-        entradas.length > 64 ||
-        entradas.some(
-          (entrada) =>
-            !entrada ||
-            typeof entrada !== "object" ||
-            !valido(entrada.rascunho) ||
-            typeof entrada.vence !== "number" ||
-            !Number.isSafeInteger(entrada.vence),
+      const bruto: unknown = JSON.parse(new TextDecoder().decode(plano));
+      if (!Array.isArray(bruto) || bruto.length > 256) return null;
+      const entradas: Entrada[] = [];
+      for (const item of bruto) {
+        if (
+          !item ||
+          typeof item !== "object" ||
+          typeof item.vence !== "number" ||
+          !Number.isSafeInteger(item.vence)
         )
-      )
-        return null;
-      const ativas = (entradas as Entrada[]).filter((entrada) => entrada.vence > agora());
+          return null;
+        if (envelope.versao === 1) {
+          if (!valido(item.rascunho)) return null;
+          entradas.push({
+            tela: item.rascunho.tela,
+            registro: item.rascunho.registro,
+            revisao: "legado",
+            rascunho: item.rascunho,
+            vence: item.vence,
+          });
+          continue;
+        }
+        if (typeof item.revisao !== "string" || !item.revisao || item.revisao.length > 64)
+          return null;
+        const tela = item.tela;
+        const registro = item.registro;
+        const localValido =
+          (tela === "detalhe-tarefa" &&
+            typeof registro === "string" &&
+            registro.length > 0 &&
+            registro.length <= 128) ||
+          ((tela === "primeira-tarefa" || tela === "nova-tarefa") && registro === null);
+        if (!localValido) return null;
+        if (
+          item.rascunho !== null &&
+          (!valido(item.rascunho) ||
+            item.rascunho.tela !== tela ||
+            item.rascunho.registro !== registro)
+        )
+          return null;
+        entradas.push(item as Entrada);
+      }
+      const ativas = entradas.filter((entrada) => entrada.vence > agora());
       if (ativas.length !== entradas.length && permitido) {
         if (ativas.length) await escrever(ativas);
         else armazenamento.removeItem(CHAVE);
@@ -155,11 +196,12 @@ export function criarDepositoDeRascunhos({
   async function escrever(entradas: Entrada[]) {
     const iv = cifra.getRandomValues(new Uint8Array(12));
     const dados = new TextEncoder().encode(JSON.stringify(entradas));
+    if (dados.byteLength > 700_000) return false;
     const selado = await cifra.subtle.encrypt({ name: "AES-GCM", iv }, chave, dados);
     if (permitido)
       armazenamento.setItem(
         CHAVE,
-        JSON.stringify({ versao: 1, iv: base64(iv), dados: base64(new Uint8Array(selado)) }),
+        JSON.stringify({ versao: 2, iv: base64(iv), dados: base64(new Uint8Array(selado)) }),
       );
     return permitido;
   }
@@ -179,34 +221,67 @@ export function criarDepositoDeRascunhos({
         };
         const entradas = await lerTudo();
         if (!entradas) return false;
-        const demais = entradas.filter(
-          ({ rascunho: anterior }) =>
-            anterior.tela !== copia.tela || anterior.registro !== copia.registro,
+        const identificador = local(copia.tela, copia.registro);
+        const atual = entradas.find(
+          (entrada) => entrada.tela === copia.tela && entrada.registro === copia.registro,
         );
-        if (demais.length >= 64) return false;
-        return escrever([...demais, { rascunho: copia, vence: agora() + PRAZO }]);
+        if ((atual?.revisao ?? null) !== (observadas.get(identificador) ?? null)) return false;
+        const demais = entradas.filter(
+          (entrada) => entrada.tela !== copia.tela || entrada.registro !== copia.registro,
+        );
+        if (demais.length >= 256) return false;
+        const revisao = novaGeracao();
+        const gravou = await escrever([
+          ...demais,
+          {
+            tela: copia.tela,
+            registro: copia.registro,
+            revisao,
+            rascunho: copia,
+            vence: agora() + PRAZO,
+          },
+        ]);
+        if (gravou) observadas.set(identificador, revisao);
+        return gravou;
       });
     },
     ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null> {
       return serializar(async () => {
         if (!permitido) return null;
         const entradas = await lerTudo();
-        return (
-          entradas?.find(({ rascunho }) => rascunho.tela === tela && rascunho.registro === registro)
-            ?.rascunho ?? null
+        if (!entradas) return null;
+        const encontrada = entradas.find(
+          (entrada) => entrada.tela === tela && entrada.registro === registro,
         );
+        observadas.set(local(tela, registro), encontrada?.revisao ?? null);
+        return encontrada?.rascunho ?? null;
       });
     },
-    remover(tela: TelaDeRascunho, registro: string | null): Promise<void> {
+    remover(tela: TelaDeRascunho, registro: string | null): Promise<boolean> {
       return serializar(async () => {
-        if (!permitido) return;
+        if (!permitido) return false;
         const entradas = await lerTudo();
-        if (!entradas) return;
-        const demais = entradas.filter(
-          ({ rascunho }) => rascunho.tela !== tela || rascunho.registro !== registro,
+        if (!entradas) return false;
+        const identificador = local(tela, registro);
+        const atual = entradas.find(
+          (entrada) => entrada.tela === tela && entrada.registro === registro,
         );
-        if (demais.length) await escrever(demais);
-        else armazenamento.removeItem(CHAVE);
+        if (!atual) {
+          observadas.set(identificador, null);
+          return true;
+        }
+        if ((observadas.get(identificador) ?? null) !== atual.revisao) return false;
+        const demais = entradas.filter(
+          (entrada) => entrada.tela !== tela || entrada.registro !== registro,
+        );
+        const revisao = novaGeracao();
+        // A marca cifrada não guarda o texto: impede uma aba antiga de recriá-lo.
+        const apagou = await escrever([
+          ...demais,
+          { tela, registro, revisao, rascunho: null, vence: agora() + PRAZO },
+        ]);
+        if (apagou) observadas.set(identificador, revisao);
+        return apagou;
       });
     },
     apagar(): Promise<void> {
