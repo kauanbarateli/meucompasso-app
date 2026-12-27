@@ -1,0 +1,108 @@
+import { instante } from "@app/base/tempo";
+import { type Consulta, definirServidor, type Excluidos } from "@app/servidor/modulo";
+import { type AjustesDaIa, formatoDaFonte, semEntrada } from "./contrato.ts";
+import { reservarNoTeto, validarFontesDoAssistente } from "./dominio.ts";
+import { type AmbienteDaIa, executarIa, type PedidoDaIa } from "./lib/executar.ts";
+import {
+  corresponde,
+  fonteEstaAutorizada,
+  fontesDisponiveis,
+  permissoesDaIa,
+} from "./lib/fontes.ts";
+import { inventario } from "./lib/inventario.ts";
+import { comandosDaIa } from "./lib/permissoes.ts";
+import type { PoliticaDaIa } from "./lib/politica.ts";
+import { comprometido, dadosDoAssistente, limparReservasAntigas, mesDaIa } from "./lib/uso.ts";
+
+export type { PedidoDaIa, ResultadoDaIa } from "./lib/executar.ts";
+export type { ConfiguracaoDaIa, ContaRegistrada, FonteRegistrada } from "./lib/politica.ts";
+
+function proximaViradaUtc(mes: string) {
+  const proximo = new Date(`${mes}-01T00:00:00.000Z`);
+  proximo.setUTCMonth(proximo.getUTCMonth() + 1);
+  return instante(proximo.toISOString());
+}
+
+function ajustesDaIa(politica: PoliticaDaIa): Consulta<object, AjustesDaIa> {
+  return {
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "assistente.ler",
+    entrada: semEntrada,
+    async carregar(contexto) {
+      const configuracao = politica.configuracao;
+      const fontes = await fontesDisponiveis(politica, contexto);
+      const permissoes = await permissoesDaIa(contexto);
+      const teto = configuracao?.tetoEmCentavos ?? null;
+      const saldo =
+        teto === null
+          ? "sem_teto"
+          : reservarNoTeto(teto, await comprometido(contexto, mesDaIa(contexto)), 0);
+      return {
+        status: configuracao ? (saldo === "reservado" ? "disponivel" : saldo) : "indisponivel",
+        policy: configuracao?.politica ?? null,
+        provider: configuracao?.fornecedor ?? null,
+        retention: configuracao?.retencao ?? null,
+        renews_at: teto === null ? null : proximaViradaUtc(mesDaIa(contexto)),
+        timezone: contexto.fuso,
+        sources: fontes.map((disponivel) => {
+          const linha = permissoes.find((permissao) => corresponde(permissao, disponivel));
+          return {
+            source: formatoDaFonte(disponivel.fonte),
+            label: disponivel.titulo,
+            data: disponivel.dados,
+            authorized: fonteEstaAutorizada(linha, disponivel, configuracao?.politica),
+            available: Boolean(disponivel.ler),
+            permission: linha
+              ? {
+                  id: linha.id,
+                  version: linha.version,
+                  enabled: linha.enabled,
+                  policy: linha.policy,
+                }
+              : null,
+          };
+        }),
+      };
+    },
+    montar: (linhas) => linhas,
+  };
+}
+
+const reservasExcluidas: Excluidos = {
+  prazoEmDias: 0,
+  apagarAnteriores: limparReservasAntigas,
+};
+
+export function moduloDoAssistente(politica: PoliticaDaIa) {
+  validarFontesDoAssistente(politica.fontes);
+  return definirServidor({
+    id: "assistente",
+    inventario,
+    comandos: comandosDaIa(politica),
+    consultas: { ajustesDeIa: ajustesDaIa(politica) },
+    dadosDaConta: dadosDoAssistente,
+    excluidos: reservasExcluidas,
+  });
+}
+
+export function criarAssistente(ambiente: AmbienteDaIa) {
+  const config = ambiente.configuracao;
+  if (
+    config &&
+    (!config.fornecedor.trim() ||
+      !config.retencao.trim() ||
+      !config.politica.trim() ||
+      config.politica.length > 120 ||
+      (config.tetoEmCentavos !== null &&
+        (!Number.isSafeInteger(config.tetoEmCentavos) || config.tetoEmCentavos < 0)) ||
+      (config.prazoMs !== undefined &&
+        (!Number.isInteger(config.prazoMs) || config.prazoMs < 1 || config.prazoMs > 120_000)))
+  ) {
+    throw new Error("Configuração de inteligência artificial inválida.");
+  }
+
+  return {
+    modulo: moduloDoAssistente(ambiente),
+    executar: <T>(pedido: PedidoDaIa<T>) => executarIa(ambiente, pedido),
+  };
+}
