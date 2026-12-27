@@ -1,4 +1,4 @@
-provas/foco-tipos-pareamento (e996828dff69f9e25604bce797a3fb397c04fa81): VERDE
+provas/foco-tipos-pareamento (fe5c2c79dd246ab53fb0c565f2558201d4242077): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: success, 21 s
