@@ -1,0 +1,4 @@
+provas/foco-aviso-500 (337f8379915db0ec5f238dbda7cd0a9442bdc851): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 151 s, 30 passaram, 0 falharam, 0 pulados
