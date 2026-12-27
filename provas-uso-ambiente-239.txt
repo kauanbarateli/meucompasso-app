@@ -1,0 +1,5 @@
+provas/uso-ambiente-239 (0acecfad9b37c2dd2efc8bfdbf71a9bf3ecd774b): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 27 s
+uso: success, 208 s, 65 passaram, 0 falharam, 0 pulados
