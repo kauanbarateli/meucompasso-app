@@ -25,12 +25,13 @@ env:
 #   provas/so-mac-ensaio-<rótulo>         o app assinado, com tela, serviço e banco de verdade
 #   provas/so-mac-casca-<rótulo>          só a casca, numa máquina da Apple
 #   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
+#   provas/foco-<rótulo>                  prova curta: os poucos roteiros e testes de .github/foco.json
 #   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,7 +47,7 @@ jobs:
           retention-days: 1
 
   tipos:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -105,7 +106,7 @@ jobs:
 
   # Os testes de apps/mac rodam no trabalho `testes-mac`, menos os que usam banco, que rodam aqui.
   testes:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -269,7 +270,7 @@ jobs:
 
   # `build` é `next build` seguido de `verificar-producao`.
   compilacao:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -324,7 +325,7 @@ jobs:
 
   # Cada parte compila o seu: passar a compilação de um trabalho para os outros alongaria a espera.
   roteiro:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -488,6 +489,139 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: relatorio-roteiro-${{ matrix.parte }}
+          path: parte.json
+          retention-days: 1
+
+  # Prova curta: tira do computador do responsável a repetição de poucos cenários.
+  foco:
+    if: ${{ startsWith(github.ref_name, 'provas/foco-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - run: pnpm --filter @app/web roteiro:compilar
+      - name: foco
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: |
+          node --input-type=module <<'FIM'
+          import { spawnSync } from "node:child_process";
+          import { openSync, readFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { roteiros = [], projetos = [], casos, vezes = 1, testes = [], node = [] } = JSON.parse(readFileSync(".github/foco.json", "utf8"));
+          const { RUNNER_TEMP } = process.env;
+          let fim = 0;
+          if (roteiros.length > 0) {
+            const filtros = roteiros.map((nome) => `roteiro/${nome.replaceAll(".", "\\.")}$`);
+            fim ||= spawnSync(
+              "pnpm",
+              ["--filter", "@app/web", "roteiro", ...filtros, ...projetos.map((um) => `--project=${um}`),
+                ...(casos ? ["--grep", casos] : []), `--repeat-each=${vezes}`, "--workers=1", "--reporter=json"],
+              { stdio: "ignore" },
+            ).status ?? 1;
+          }
+          for (let vez = 1; testes.length > 0 && vez <= vezes; vez += 1) {
+            fim ||= spawnSync(
+              "pnpm",
+              ["vitest", "run", ...testes, "--reporter=json", `--outputFile=${join(RUNNER_TEMP, `vitest-${vez}.json`)}`],
+              { stdio: ["ignore", "ignore", openSync(join(RUNNER_TEMP, "vitest.erro"), "a")] },
+            ).status ?? 1;
+          }
+          // Provas de docs/ usam o executor do próprio Node, um arquivo por vez.
+          for (let vez = 1; node.length > 0 && vez <= vezes; vez += 1) {
+            fim ||= spawnSync("node", ["--test", "--test-concurrency=1", "--test-reporter=tap", ...node], {
+              stdio: ["ignore", openSync(join(RUNNER_TEMP, `node-${vez}.tap`), "w"), "ignore"],
+            }).status ?? 1;
+          }
+          process.exit(fim);
+          FIM
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
+          const parte = { nome: "foco", situacao: SITUACAO, segundos: Math.round(Date.now() / 1000 - Number(INICIO)), passaram: 0, falharam: 0, pulados: 0 };
+          const quantas = new Map();
+          const caiu = (nome, motivo) => {
+            const antes = quantas.get(nome) ?? { vezes: 0, motivo };
+            quantas.set(nome, { vezes: antes.vezes + 1, motivo: antes.motivo });
+          };
+          const arquivo = join(RUNNER_TEMP, "roteiro.json");
+          let rodou = false;
+          if (existsSync(arquivo)) {
+            rodou = true;
+            const { stats, errors, suites } = JSON.parse(readFileSync(arquivo, "utf8"));
+            parte.passaram += stats.expected + stats.flaky;
+            parte.falharam += stats.unexpected + errors.length;
+            parte.pulados += stats.skipped;
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) for (const teste of spec.tests) {
+                if (teste.status === "unexpected") caiu(`[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`, teste.results?.at(-1)?.error?.message ?? "");
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+            for (const erro of errors) caiu("(erro fora de qualquer teste)", erro.message ?? "");
+          }
+          for (const nome of readdirSync(RUNNER_TEMP).filter((um) => /^vitest-\d+\.json$/.test(um))) {
+            rodou = true;
+            const { numPassedTests, numFailedTests, numPendingTests, testResults } = JSON.parse(readFileSync(join(RUNNER_TEMP, nome), "utf8"));
+            parte.passaram += numPassedTests;
+            parte.falharam += numFailedTests;
+            parte.pulados += numPendingTests;
+            for (const um of testResults) {
+              for (const caso of um.assertionResults) if (caso.status === "failed") caiu(caso.fullName, caso.failureMessages?.[0] ?? "");
+              if (um.status === "failed" && um.assertionResults.length === 0) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
+            }
+          }
+          const medidas = [];
+          for (const nome of readdirSync(RUNNER_TEMP).filter((um) => /^node-\d+\.tap$/.test(um))) {
+            rodou = true;
+            const texto = readFileSync(join(RUNNER_TEMP, nome), "utf8");
+            const total = (qual) => Number(new RegExp(`^# ${qual} (\\d+)$`, "m").exec(texto)?.[1] ?? 0);
+            parte.passaram += total("pass");
+            parte.falharam += total("fail");
+            parte.pulados += total("skipped");
+            for (const [, caso] of texto.matchAll(/^\s*not ok \d+ - (.*)$/gm)) caiu(caso, /error: (.*)/.exec(texto)?.[1] ?? "");
+            // Medidas que o próprio teste publica, em JSON.
+            for (const [, medida] of texto.matchAll(/^\s*# (\{.*\})$/gm)) medidas.push(`medida: ${medida.slice(0, 600)}`);
+          }
+          parte.nomes = [...quantas].map(([nome, { vezes, motivo }]) => `${vezes}x ${umaLinha(nome)} ⇒ ${umaLinha(motivo)}`);
+          // Nada rodou é vermelho: um filtro errado não pode parecer aprovação.
+          if (!rodou || parte.passaram + parte.falharam === 0) {
+            parte.situacao = "failure";
+            parte.nomes.push("(nenhum caso rodou: confira o pedido em foco.json)");
+          }
+          for (const nome of parte.nomes.slice(0, 10)) console.log(`::error::${nome.replaceAll("%", "%25")}`);
+          parte.nomes.push(...medidas);
+          console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+          writeFileSync("parte.json", JSON.stringify(parte));
+          if (parte.situacao !== "success") process.exitCode = 1;
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-foco
           path: parte.json
           retention-days: 1
 
@@ -1023,7 +1157,7 @@ jobs:
           git push --quiet --force "https://github.com/$GITHUB_REPOSITORY.git" "capturas:refs/heads/capturas/$id"
 
   resultado:
-    needs: [plano, tipos, testes, compilacao, roteiro]
+    needs: [plano, tipos, testes, compilacao, roteiro, foco]
     if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1038,7 +1172,7 @@ jobs:
       - name: gravar
         env:
           TOKEN: ${{ github.token }}
-          ESPERADAS: tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4
+          ESPERADAS: ${{ startsWith(github.ref_name, 'provas/foco-') && 'foco' || 'tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4' }}
           DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
           # `sim` só depois que os trabalhos do Mac acabam.
           COM_O_MAC: nao

@@ -220,6 +220,42 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fechar();
   });
 
+  it("abre o Drive pelo menu, cria uma pasta e a relê ao recarregar o app", async () => {
+    const app = await abrir(instalada);
+    const nome = "Pasta do ensaio de recarga";
+    const menu = `document.querySelector('nav a[href="/drive"]')`;
+    const tela = `document.querySelector("main h1")?.textContent === "Drive"`;
+    const pasta = `[...document.querySelectorAll("main a.drive-pasta")]
+      .filter((link) => link.textContent.trim() === ${JSON.stringify(nome)})`;
+
+    await app.ate(menu);
+    await app.js(`${menu}.click();`);
+    await app.ate(`${tela} && document.querySelector(".drive-botoes")`);
+    expect((await app.estado()).url).toBe("pacote://app/drive");
+
+    await app.js(clicar("Nova pasta"));
+    await app.ate(`document.querySelector("dialog[open] #drive-nome")`);
+    await app.js(`
+      const campo = document.querySelector("dialog[open] #drive-nome");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, ${JSON.stringify(nome)});
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+      ${clicar("Criar pasta")}
+    `);
+    await app.ate(`!document.querySelector("dialog[open]") && (${pasta}).length === 1`);
+    const endereco = await app.js<string>(`return (${pasta})[0].getAttribute("href");`);
+    expect(endereco).toMatch(/^\/drive\?pasta=[0-9a-f-]{36}$/);
+
+    await app.js('document.documentElement.dataset.ensaioDrive = "antes";');
+    await app.menu("Recarregar");
+    // O marcador sumir prova que o resultado veio de outro documento.
+    await app.ate(
+      `${tela} && !document.documentElement.dataset.ensaioDrive && (${pasta}).length === 1`,
+    );
+    expect((await app.estado()).url).toBe("pacote://app/drive");
+    expect(await app.js(`return (${pasta})[0].getAttribute("href");`)).toBe(endereco);
+    await app.fechar();
+  });
+
   it("abre a Biblioteca pelo menu do app e relê a página gravada pela ponte nativa", async () => {
     const app = await abrir(instalada);
     const atalho = `document.querySelector('nav a[href="/biblioteca"]')`;
