@@ -1,4 +1,19 @@
-provas/foco-tipos-sessao (b26ad64ed4ff069b9221fa96285d092c3315f22d): VERDE
+provas/foco-tipos-sessao (7601fa4216fa67b92e68017f05c66bd70e00643f): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 22 s
+tipos: failure, 25 s
+  $ tsc -b
+  apps/web/servidor/origem-de-rede.ts(12,54): error TS2304: Cannot find name 'chave'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1097 files in 1073ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
