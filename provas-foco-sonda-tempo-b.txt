@@ -1,0 +1,12 @@
+provas/foco-sonda-tempo-b (08690a487f90f1e3f1aa9b291447cb4ca8e378a5): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 508 s, 6 passaram, 4 falharam, 0 pulados
+  4x [next-safari] estudos.spec.ts › cria o plano até a prova, mostra a prévia e fixa uma sessão ⇒ linha 500: Error: expect(locator).toContainText(expected) failed Locator: getByRole('dialog', { name: 'Plano de Cor sintética' }).locator('li[data-dia]').first().getByRole('alert') Expected substring: "Confira o relógio" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toContainText" 
+  medida 4x caiu fim da mensagem: Text(expected) failed Locator: getByRole('dialog', { name: 'Plano de Cor sintética' }).locator('li[data-dia]').first().getByRole('alert') Expected substring: "Confira o relógio" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toContainText" getByRole('dialog', { name: 'Plano de Cor sintética' }).locator('li[data-dia]').first().getByRole('alert') with timeout 5000ms - waiting for getByRole('dialog', { name: 'Plano de Cor sintética' }).locator('li[data-dia]').first().getByRole('alert') 498 | await linha.getByRole("button", { name: "Encerrar", exact: true }).click(); 499 | marca(327); > 500 | await expect(linha.getByRole("alert")).toContainText("Confira o relógio"); | ^ 501 | marca(328); 502 | await linha.getByLabel("Observação").fill("Texto com relógio incorreto"); 503 | marca(329); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/estudos.spec.ts:500:42
+  medida 1x passou {"sonda":"tempo","total":45,"lentos":["72:2600","73:2392","77:1864","161:3026","188:1233","230:2065"]}
+  medida 1x passou {"sonda":"tempo","total":40,"lentos":["161:3296","230:1903"]}
+  medida 1x passou {"sonda":"tempo","total":38,"lentos":["161:3343","230:1883"]}
+  medida 1x passou {"sonda":"tempo","total":40,"lentos":["161:3231","230:1796"]}
+  medida 1x passou {"sonda":"tempo","total":39,"lentos":["161:3272","230:1903"]}
+  medida 1x passou {"sonda":"tempo","total":38,"lentos":["161:2924","230:2077"]}
