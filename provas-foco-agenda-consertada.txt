@@ -1,0 +1,4 @@
+provas/foco-agenda-consertada (b519ddb72fadc3ac037c3e4efe09ea1fade4edc4): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 259 s, 80 passaram, 0 falharam, 0 pulados
