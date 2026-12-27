@@ -1,0 +1,32 @@
+provas/foco-lancamentos (97bd82bdccea026f22f9a168950537dc50e1f496): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 312 s, 339 passaram, 4 falharam, 30 pulados
+  1x [memoria] painel.spec.ts › o Painel aberto vira o dia sozinho › na virada relê Tarefas e Agenda uma vez; antes dela não consulta ⇒ linha 926: Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 1 @@ -1,9 +1,9 @@ Object { "agendaDoPainel": 2, "centralDeAvisos": 1, - "contasDoPainel": 1, + "contasDoPainel": 2, "drive": 1, "leituraAtual": 1, "minhaConta": 1, "rotinaDeHabitos": 2, "tarefasDeHoje":
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: criarPreferenciaDeAviso: expected 'rejected' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:796:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.appearance: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:696:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  1x o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábitos, Biblioteca, Drive e Conta ⇒ AssertionError: expected [ 'adiarAviso', …(77) ] to deeply equal [ 'agendaDoPainel', …(50) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:76:24 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26
+  diferença: +   "adiarAviso",
+  diferença: +   "avisoDoItem",
+  diferença: +   "centralDeAvisos",
+  diferença: +   "contasDoMes",
+  diferença: +   "contasDoPainel",
+  diferença: +   "criarContaAPagar",
+  diferença: +   "criarContaBancaria",
+  diferença: +   "criarLancamento",
+  diferença: +   "criarPreferenciaDeAviso",
+  diferença: +   "desfazerPagamento",
+  diferença: +   "detalheDaConta",
+  diferença: +   "editarContaAPagar",
+  diferença: +   "editarContaBancaria",
+  diferença: +   "editarLancamento",
+  diferença: +   "editarPreferenciaDeAviso",
+  diferença: +   "excluirContaAPagar",
+  diferença: +   "excluirLancamento",
+  diferença: +   "extratoDoMes",
+  diferença: +   "marcarAviso",
+  diferença: +   "marcarAvisoVisto",
+  diferença: +   "mudarAviso",
+  diferença: +   "mudarValoresOcultos",
+  diferença: +   "pagarConta",
+  diferença: +   "preferenciasDeAvisos",
