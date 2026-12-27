@@ -2,7 +2,7 @@ import { instante } from "@app/base/tempo";
 import { criarBanco } from "@app/servidor/banco";
 import { criarIdentidade, type Identidade } from "@app/servidor/identidade";
 import { antesDoAceite } from "../../../servidor/aceite.ts";
-import { CAPACIDADES_DOS_APLICATIVOS } from "../../../servidor/aplicativos.ts";
+import { OPCOES_DOS_CLIENTES } from "../../../servidor/aplicativos.ts";
 import { CAMINHOS_DA_AUTORIZACAO } from "../../../servidor/oauth.ts";
 
 let identidade: Identidade | undefined;
@@ -17,7 +17,7 @@ function obterIdentidade() {
       conexoes: banco.conexoes,
       segredo,
       origem,
-      capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+      ...OPCOES_DOS_CLIENTES,
     });
   }
   return identidade;

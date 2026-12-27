@@ -26,7 +26,7 @@ import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { after } from "next/server.js";
 import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { exigidos } from "../legal/textos.ts";
-import { CAPACIDADES_DOS_APLICATIVOS, CLIENTES_NATIVOS_DELEGADOS } from "./aplicativos.ts";
+import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
@@ -146,8 +146,7 @@ function montar(): Montagem {
     conexoes: banco.conexoes,
     segredo: exigirAmbiente("SESSAO_SEGREDO"),
     origem,
-    capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
-    clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+    ...OPCOES_DOS_CLIENTES,
   });
   const chave = exigirAmbiente("RECIBO_CHAVE");
   const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;

@@ -158,7 +158,9 @@ export function ListaDeTarefas({
 
   useLayoutEffect(() => {
     const voltar = () => {
-      setFiltro(lerParametro("situacao") ?? "");
+      const situacao = lerParametro("situacao") ?? "";
+      setFiltro(situacao);
+      if (campoFiltro.current) campoFiltro.current.value = situacao;
       setVisao(lerParametro("visualizacao") === "quadro" ? "quadro" : "lista");
       const pedida = lerParametro("tarefa");
       // A folha aberta só sai pelo histórico dela, que protege rascunho e envio.
@@ -552,7 +554,7 @@ export function ListaDeTarefas({
           id="filtro-situacao"
           rotulo="Situação"
           variante="linha"
-          value={filtro}
+          defaultValue=""
           onChange={(evento) => {
             const valor = evento.currentTarget.value;
             alterarEndereco("situacao", valor || null);
