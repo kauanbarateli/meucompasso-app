@@ -1,0 +1,5 @@
+provas/foco-seudia-291 (b64a435075accf2eb4eca2cbdb31a3d21ccdf094): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 284 s, 66 passaram, 6 falharam, 0 pulados
+  6x [safari] seu-dia.spec.ts › a chegada de Seu dia não desloca Tarefas de hoje ⇒ linha 85: Error: expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 4 83 | const depois = await hoje.boundingBox(); 84 | if (!depois) throw new Error("Tarefas de hoje sem posição depois da resposta."); > 85 | expect(Math.abs(depois.y - antes.y)).toBeLessThanOrEqual(1); | ^ 86 | 
