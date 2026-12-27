@@ -1,0 +1,61 @@
+.plano {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.plano-janela {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  padding: var(--mc-space-24);
+  overflow-y: auto;
+}
+.plano-janela > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+}
+.plano-janela form {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+.plano-janela label {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.plano-janela fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.plano-janela fieldset label {
+  display: flex;
+  align-items: center;
+}
+.plano-janela .plano-conteudo {
+  flex-direction: column;
+}
+.plano-faixa,
+.plano-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.plano-acoes {
+  justify-content: flex-end;
+}
+.plano-janela section ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plano-janela section li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding: var(--mc-space-8) 0;
+}
