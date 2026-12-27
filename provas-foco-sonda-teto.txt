@@ -1,0 +1,6 @@
+provas/foco-sonda-teto (45d903f01a04354458dbb67134b6e19b7849d961): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 26 s, 0 passaram, 2 falharam, 0 pulados
+  1x O1 dez pedidos sem sessão e uma troca de senha deixam a dona sem recuperação ⇒ Error: SONDA O1 minuto 0: recuperacao recuperacao recuperacao recuperacao recuperacao minuto 61: recuperacao recuperacao recuperacao recuperacao recuperacao troca=200 chegou=senha_trocada hora 1.1: resposta=200 chegou=nada hora 2: resposta=200 chegou=nada hora 6: resposta=200 chegou=nada hora 12: re
+  1x O2 a fila de procuras na frente do aviso de segurança ⇒ Error: SONDA O2 0 procuras: troca=200 aviso=senha_trocada em 5 ms 100 procuras: troca=200 aviso=senha_trocada em 5 ms 1000 procuras: troca=200 aviso=senha_trocada em 251 ms at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-teto.banco.test.ts:122:9 at async file:///home/runner
