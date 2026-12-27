@@ -1,0 +1,4 @@
+provas/foco-acesso-185 (35d2af0663170af204c15b884ab5750dc4004f53): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 38 s, 7 passaram, 0 falharam, 11 pulados
