@@ -1,0 +1,31 @@
+provas/so-mac-swift-m15-leva-caso-v1 (99e0474683c0dcd389241f6f33dac705260ea8d2): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 112 s, 314 passaram, 0 falharam, 3 pulados
+  parou em ShellKitTests.PonteTests › testDecideCadaCasoComoOContrato
+  caso do contrato 170, decidir: a prévia leva o pedido em texto
+  error: Exited with unexpected signal code 5
+  relatórios de queda: Retired, xctest-2026-12-27-185813.ips
+  queda: EXC_BREAKPOINT Trace/BPT trap: 5 {}
+    em Processor.cycle()
+    em static Executor._run(_:_:)
+    em static Executor._firstMatch(_:using:)
+    em static Executor.firstMatch(_:_:subjectBounds:searchBounds:)
+    em Regex.firstMatch(in:)
+    em StringProtocol.range<A>(of:options:range:locale:)
+    em static Ponte.casa(_:_:)
+    em static Ponte.parametros(_:de:)
+    em static Ponte.conferir(_:)
+    em static Ponte.ler(_:)
+    em PonteTests.testDecideCadaCasoComoOContrato()
+    em @objc PonteTests.testDecideCadaCasoComoOContrato()
+    em __invoking___
+    em -[NSInvocation invoke]
+    em +[XCTFailableInvocation invokeErrorConventionInvocation:completion:]
+    em __90+[XCTFailableInvocation invokeInvocation:withTestMethodConvention:lastObservedErrorIssue:]_block_invoke
+    em __81+[XCTFailableInvocation invokeWithAsynchronousWait:lastObservedErrorIssue:block:]_block_invoke
+    em __49+[XCTSwiftErrorObservation observeErrorsInBlock:]_block_invoke
+    em specialized static XCTSwiftErrorObservation._observeErrors(in:)
+    em @objc static XCTSwiftErrorObservation._observeErrors(in:)
+    em +[XCTSwiftErrorObservation observeErrorsInBlock:]
+    em +[XCTFailableInvocation invokeWithAsynchronousWait:lastObservedErrorIssue:block:]
