@@ -1,0 +1,4 @@
+provas/foco-tipos-postigo-1 (0147ab6041a72d0f719a44ee88de0ea970462c46): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 42 s
