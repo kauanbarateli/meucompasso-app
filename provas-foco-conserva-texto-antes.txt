@@ -1,0 +1,8 @@
+provas/foco-conserva-texto-antes (1e60fd2a61c2507ace63608357041e76aeee10b6): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 104 s, 0 passaram, 4 falharam, 0 pulados
+  1x [next] cadastro.spec.ts › cadastro conserva o texto antes de hidratar ⇒ Error: expect(locator).toBeEnabled() failed Locator: getByLabel('Nome', { exact: true }) Expected: enabled Received: disabled Timeout: 5000ms Call log: - Expect "toBeEnabled" getByLabel('Nome', { exact: true }) with timeout 5000ms - waiting for getByLabel('Nome', { exact: true }) 14 × locator resolv
+  1x [next-safari] cadastro.spec.ts › cadastro conserva o texto antes de hidratar ⇒ Error: expect(locator).toBeEnabled() failed Locator: getByLabel('Nome', { exact: true }) Expected: enabled Received: disabled Timeout: 5000ms Call log: - Expect "toBeEnabled" getByLabel('Nome', { exact: true }) with timeout 5000ms - waiting for getByLabel('Nome', { exact: true }) 14 × locator resolv
+  1x [next] cadastro.spec.ts › primeira tarefa conserva o texto antes de hidratar ⇒ Error: expect(locator).toBeEnabled() failed Locator: getByLabel('Título da tarefa') Expected: enabled Received: disabled Timeout: 5000ms Call log: - Expect "toBeEnabled" getByLabel('Título da tarefa') with timeout 5000ms - waiting for getByLabel('Título da tarefa') 14 × locator resolved to <input di
+  1x [next-safari] cadastro.spec.ts › primeira tarefa conserva o texto antes de hidratar ⇒ Error: expect(locator).toBeEnabled() failed Locator: getByLabel('Título da tarefa') Expected: enabled Received: disabled Timeout: 5000ms Call log: - Expect "toBeEnabled" getByLabel('Título da tarefa') with timeout 5000ms - waiting for getByLabel('Título da tarefa') 14 × locator resolved to <input di
