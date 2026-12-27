@@ -38,3 +38,29 @@ it("deixa uma janela protegida segurar a volta antes do roteador", () => {
 
   expect(passos).toEqual(["janela", "janela", "roteador"]);
 });
+
+it("espera o histórico de uma janela antiga antes de mostrar a página recarregada", () => {
+  const html = renderToStaticMarkup(<PaginaComConta>conteúdo</PaginaComConta>);
+  const trecho = html.match(/<script>([\s\S]+?)<\/script>/)?.[1];
+  expect(trecho).toBeDefined();
+
+  const removidas: string[] = [];
+  const tela = {
+    removeAttribute(marca: string) {
+      removidas.push(marca);
+    },
+  };
+  const documento = {
+    currentScript: { parentElement: tela },
+    visibilityState: "visible",
+    addEventListener() {},
+  };
+  const executar = (state: object | null) => {
+    const janela = Object.assign(new EventTarget(), { history: { state } });
+    runInNewContext(trecho ?? "", { document: documento, window: janela });
+  };
+  executar({ __appJanela: "da-pagina-anterior" });
+  expect(removidas).toEqual([]);
+  executar(null);
+  expect(removidas).toEqual(["data-sessao-por-conferir"]);
+});
