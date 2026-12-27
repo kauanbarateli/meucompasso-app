@@ -1,0 +1,12 @@
+provas/foco-google-antes (6ed982728f28ad4efd9a63a151dfda64c55389ab): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 39 s, 0 passaram, 4 falharam, 0 pulados
+  1x a reconexão de A com a identidade de B não revoga nem revela a conexão de B ⇒ AssertionError: expected 1 to be +0 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/parecer-google.banco.test.ts:65:35 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x repete a leitura passageiramente indisponível após a primeira espera ⇒ AssertionError: expected [] to have a length of 2 but got +0 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1864:20) at Pro
+  1x renova na hora ao receber 401 da lista e a consulta novamente ⇒ AssertionError: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/parecer-google.banco.test.ts:95:35 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso
+  1x ao voltar a permitir a Agenda espera uma lista nova antes de anunciar a atualização ⇒ AssertionError: expected '2026-03-16T14:00:00.000Z' to be null at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/parecer-google.banco.test.ts:106:63 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso
+  diferença: - 0
+  diferença: + 1
+  diferença: - 2
+  diferença: + 0
