@@ -1,3 +1,4 @@
+import { instante } from "@app/base/tempo";
 import { type Consulta, definirServidor } from "@app/servidor/modulo";
 import { type AjustesDaIa, formatoDaFonte, semEntrada } from "./contrato.ts";
 import { reservarNoTeto, validarFontesDoAssistente } from "./dominio.ts";
@@ -11,14 +12,21 @@ import {
 import { inventario } from "./lib/inventario.ts";
 import { comandosDaIa } from "./lib/permissoes.ts";
 import type { PoliticaDaIa } from "./lib/politica.ts";
-import { comprometido, dadosDoAssistente, mesDaIa } from "./lib/uso.ts";
+import { comprometido, dadosDoAssistente, limparReservasAntigas, mesDaIa } from "./lib/uso.ts";
 
 export type { PedidoDaIa, ResultadoDaIa } from "./lib/executar.ts";
 export type { ConfiguracaoDaIa, ContaRegistrada, FonteRegistrada } from "./lib/politica.ts";
 
+function proximaViradaUtc(mes: string) {
+  const proximo = new Date(`${mes}-01T00:00:00.000Z`);
+  proximo.setUTCMonth(proximo.getUTCMonth() + 1);
+  return instante(proximo.toISOString());
+}
+
 function ajustesDaIa(politica: PoliticaDaIa): Consulta<object, AjustesDaIa> {
   return {
     soNoAplicativo: true,
+    capacidadeDoAplicativo: "assistente.ler",
     entrada: semEntrada,
     async carregar(contexto) {
       const configuracao = politica.configuracao;
@@ -34,6 +42,8 @@ function ajustesDaIa(politica: PoliticaDaIa): Consulta<object, AjustesDaIa> {
         policy: configuracao?.politica ?? null,
         provider: configuracao?.fornecedor ?? null,
         retention: configuracao?.retencao ?? null,
+        renews_at: teto === null ? null : proximaViradaUtc(mesDaIa(contexto)),
+        timezone: contexto.fuso,
         sources: fontes.map((disponivel) => {
           const linha = permissoes.find((permissao) => corresponde(permissao, disponivel));
           return {
@@ -66,6 +76,7 @@ export function moduloDoAssistente(politica: PoliticaDaIa) {
     comandos: comandosDaIa(politica),
     consultas: { ajustesDeIa: ajustesDaIa(politica) },
     dadosDaConta: dadosDoAssistente,
+    excluidos: { prazoEmDias: 0, apagarAnteriores: limparReservasAntigas },
   });
 }
 

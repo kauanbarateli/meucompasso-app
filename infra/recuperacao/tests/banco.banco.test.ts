@@ -1075,6 +1075,47 @@ describe("exclusões e revogações posteriores à cópia", () => {
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
   });
 
+  it("reaplica a revogação de IA posterior à cópia, sem afetar a permissão de outro titular", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    const id = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14";
+    await cenario.sql(
+      origem.base,
+      `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version, changed_at, changed_channel)
+       VALUES ($1, $3, 'tarefas', 'prova', TRUE, 1, now(), 'web'),
+              ($2, $3, 'tarefas', 'prova', TRUE, 1, now(), 'web')`,
+      [a, b, id],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(
+      armazem,
+      { kind: "ai_permission", owner_id: a as string, id, version: "2" },
+      DEPOIS(5),
+    );
+
+    const base = await restaurarEmBaseNova(armazem);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT enabled, version FROM ai_permissions WHERE owner_id = $1 AND id = $2",
+        [a, id],
+      ),
+    ).toEqual([{ enabled: false, version: 2 }]);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT enabled, version FROM ai_permissions WHERE owner_id = $1 AND id = $2",
+        [b, id],
+      ),
+    ).toEqual([{ enabled: true, version: 1 }]);
+  });
+
   it("retira um aceite sem revogar o aparelho", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();

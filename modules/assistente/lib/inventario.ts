@@ -28,6 +28,7 @@ export const inventario = [
       version: "tecnico",
       month: "tecnico",
       requested_at: "tecnico",
+      dispatched_at: "tecnico",
       sources: "identificacao",
       tokens: "tecnico",
       reserved_cents: "tecnico",

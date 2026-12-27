@@ -28,6 +28,8 @@ export const respostaAjustesDaIa = z.strictObject({
   policy: politica.nullable(),
   provider: z.string().nullable(),
   retention: z.string().nullable(),
+  renews_at: z.iso.datetime().nullable(),
+  timezone: z.string(),
   sources: z.array(
     z.strictObject({
       source: fonte,

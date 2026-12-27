@@ -5,8 +5,10 @@ import type { Id } from "@app/base/identificadores";
 import { criarIaSimulada } from "@app/conectores/simulador-ia";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarApi } from "@app/servidor/api";
+import type { Banco } from "@app/servidor/banco";
 import type { Contexto } from "@app/servidor/modulo";
 import { ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 import { AGENDA, montarBancada } from "./conexoes/apoio.ts";
@@ -20,7 +22,10 @@ afterAll(() => bancada?.fechar());
 const tarefas = { modulo: "tarefas" } as const;
 const biblioteca = { modulo: "biblioteca" } as const;
 
-async function cenario(tetoEmCentavos: number | null = 10) {
+async function cenario(
+  tetoEmCentavos: number | null = 10,
+  opcoes: { banco?: Banco; aceitesExigidos?: Record<string, number> } = {},
+) {
   const { ambiente } = bancada;
   const simulador = criarIaSimulada();
   const a = await ambiente.pessoa();
@@ -40,7 +45,9 @@ async function cenario(tetoEmCentavos: number | null = 10) {
       },
     }));
     const assistente = criarAssistente({
-      banco: ambiente.banco,
+      banco: opcoes.banco ?? ambiente.banco,
+      conta: contaNoServidor,
+      aceitesExigidos: opcoes.aceitesExigidos ?? {},
       relogio: ambiente.relogio,
       ids: ambiente.fontes.ids,
       fontes: leitores,
@@ -299,9 +306,12 @@ it("a transação da conferência final segura a revogação até concluir a gra
   const gravacao = ia.executar(
     a,
     [tarefas],
-    vi.fn(async () => {
+    vi.fn(async ({ banco, titular }) => {
       entrou.resolve();
       await concluir.promise;
+      await sql`UPDATE change_counters SET last_change = last_change WHERE owner_id = ${titular}`.execute(
+        banco,
+      );
     }),
   );
   let revogacao: ReturnType<typeof ia.alterar> | undefined;
@@ -331,6 +341,25 @@ it("a transação da conferência final segura a revogação até concluir a gra
   expect(await gravacao).toMatchObject({ codigo: "gravado" });
   expect((await revogacao)?.receipt.result).toBe("applied");
   expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "sem_fontes" });
+});
+
+it("a revogação prossegue quando a gravação de IA ultrapassa o prazo da transação", async () => {
+  const { a, montar } = await cenario();
+  const ia = montar();
+  const permissao = await ia.autorizar(a, tarefas);
+  const entrou = Promise.withResolvers<void>();
+  const gravacao = ia.executar(a, [tarefas], async ({ banco }) => {
+    entrou.resolve();
+    await sql`SELECT pg_sleep(4)`.execute(banco);
+  });
+  await Promise.race([
+    entrou.promise,
+    gravacao.then(({ codigo }) => {
+      throw new Error(`A gravação sintética não começou: ${codigo}`);
+    }),
+  ]);
+  expect((await ia.alterar(a, permissao, false, 1)).receipt.result).toBe("applied");
+  expect(await gravacao).toMatchObject({ codigo: "indisponivel" });
 });
 
 it.each(["recusa", "demora"] as const)(
@@ -366,4 +395,81 @@ it("mantém o acerto de custo mesmo quando a gravação do resultado falha", asy
   ).toMatchObject({ codigo: "indisponivel", fontes: [tarefas] });
   simulador.reservar = () => 10_000;
   expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "gravado" });
+});
+
+it.each(["vazio", "enorme", "formato errado", "erro após cobrança"])(
+  "acerta o custo e suspende novos pedidos quando o provedor cobra além da reserva com texto %s",
+  async (tipo) => {
+    const { a, montar, simulador, ambiente } = await cenario(10);
+    const ia = montar();
+    const chamar = vi.fn(async () => {
+      const uso = { custoEmMilionesimos: 500_000, tokensEntrada: 10, tokensSaida: 5 };
+      if (tipo === "erro após cobrança") throw Object.assign(new Error("Falha sintética"), uso);
+      const texto = tipo === "vazio" ? "" : tipo === "enorme" ? "a".repeat(128_001) : [];
+      return { ...uso, texto };
+    });
+    simulador.chamar = chamar;
+    await ia.autorizar(a, tarefas);
+    expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "provedor_indisponivel" });
+    expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "teto_atingido" });
+    expect(chamar).toHaveBeenCalledTimes(1);
+    expect(ia.gravar).not.toHaveBeenCalled();
+    expect(
+      await ambiente.comoAdmin("SELECT cost_cents, tokens FROM ai_usage WHERE owner_id = $1", [
+        a.titular,
+      ]),
+    ).toEqual([{ cost_cents: "50", tokens: "15" }]);
+  },
+);
+
+it("devolve a reserva se cair antes de iniciar o transporte", async () => {
+  const real = bancada.ambiente.banco;
+  let transacoes = 0;
+  const banco: Banco = {
+    ...real,
+    comoPessoa: (titular, trabalho) =>
+      ++transacoes === 2
+        ? Promise.reject(new Error("Queda sintética."))
+        : real.comoPessoa(titular, trabalho),
+  };
+  const { a, montar, simulador } = await cenario(1, { banco });
+  const ia = montar();
+  await ia.autorizar(a, tarefas);
+  expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "indisponivel" });
+  expect(simulador.chamadas).toHaveLength(0);
+  expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "gravado" });
+  expect(simulador.chamadas).toHaveLength(1);
+});
+
+it("a limpeza devolve só a reserva antiga que ainda podia ter certeza de não enviar", async () => {
+  const { ambiente, a, montar } = await cenario(2);
+  const ia = montar();
+  const antiga = "2026-03-16T13:00:00Z";
+  await ia.autorizar(a, tarefas);
+  await ambiente.comoAdmin(
+    `INSERT INTO ai_usage (owner_id, id, month, requested_at, sources, reserved_cents, dispatched_at)
+     VALUES ($1, gen_random_uuid(), '2026-03', $2, ARRAY['modulo:tarefas'], 1, NULL),
+            ($1, gen_random_uuid(), '2026-03', $2, ARRAY['modulo:tarefas'], 1, $2)`,
+    [a.titular, antiga],
+  );
+  expect((await ia.consultar(a)).data.status).toBe("teto_atingido");
+  const agora = ambiente.relogio.agora();
+  const limpeza = ia.assistente.modulo.excluidos?.apagarAnteriores;
+  if (!limpeza) throw new Error("Falta a limpeza da IA.");
+  await ambiente.banco.comoPessoa(a.titular, (banco) =>
+    limpeza({ banco, titular: a.titular, agora, fuso: "UTC" as Contexto["fuso"] }, agora),
+  );
+  expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "gravado" });
+  expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "teto_atingido" });
+});
+
+it("recusa fonte repetida e aceite pendente antes de ler ou de chamar", async () => {
+  const { a, montar, simulador } = await cenario(10, { aceitesExigidos: { privacidade: 1 } });
+  const leu = vi.fn(async () => {});
+  const ia = montar([tarefas], leu);
+  await ia.autorizar(a, tarefas);
+  expect(await ia.executar(a, [tarefas, tarefas])).toMatchObject({ codigo: "fonte_repetida" });
+  expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "aceite_pendente" });
+  expect(leu).not.toHaveBeenCalled();
+  expect(simulador.chamadas).toEqual([]);
 });

@@ -4,7 +4,15 @@ import type { Operacao } from "@app/cliente/dados";
 
 export function ajustesDeIaDeProva(configurada: boolean): AjustesDaIa {
   if (!configurada) {
-    return { status: "indisponivel", policy: null, provider: null, retention: null, sources: [] };
+    return {
+      status: "indisponivel",
+      policy: null,
+      provider: null,
+      retention: null,
+      renews_at: null,
+      timezone: "America/Sao_Paulo",
+      sources: [],
+    };
   }
 
   return {
@@ -12,6 +20,8 @@ export function ajustesDeIaDeProva(configurada: boolean): AjustesDaIa {
     policy: "prova",
     provider: "Fornecedor de teste",
     retention: "Até 7 dias nesta simulação.",
+    renews_at: "2027-01-01T00:00:00.000Z",
+    timezone: "America/Sao_Paulo",
     sources: [
       {
         source: { module: "tarefas" },

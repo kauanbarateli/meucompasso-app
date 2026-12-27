@@ -21,12 +21,24 @@ const comandoPrivado = "criarPrivado";
 const { capacidade: _escrever, ...criacao } = anotacoes.comandos.criarAnotacao;
 const { capacidade: _ler, ...leitura } = anotacoes.consultas.listaDeAnotacoes;
 
-function montar(sessao?: Sessao) {
+function montar(sessao?: Sessao, exigirCapacidadeDoAplicativo = false) {
   const modulo = definirServidor({
     ...anotacoes,
     liberado: (titular) => titular === a.titular || titular === b.titular,
-    comandos: { [comandoPrivado]: { ...criacao, soNoAplicativo: true } },
-    consultas: { [consultaPrivada]: { ...leitura, soNoAplicativo: true } },
+    comandos: {
+      [comandoPrivado]: {
+        ...criacao,
+        soNoAplicativo: true,
+        ...(exigirCapacidadeDoAplicativo && { capacidadeDoAplicativo: "anotacoes.escrever" }),
+      },
+    },
+    consultas: {
+      [consultaPrivada]: {
+        ...leitura,
+        soNoAplicativo: true,
+        ...(exigirCapacidadeDoAplicativo && { capacidadeDoAplicativo: "anotacoes.ler" }),
+      },
+    },
   });
   return criarApi({
     ...ambiente.fontes,
@@ -108,6 +120,29 @@ describe("operações reservadas ao aplicativo", () => {
       await comoInexistente(api, a);
     },
   );
+
+  it("uma capacidade própria restringe o aparelho sem abrir a operação a outros clientes", async () => {
+    const sessao = {
+      titular: a.titular,
+      cliente: "sintetico",
+      canal: "mac",
+      doAplicativo: true,
+    } as const;
+    const ler = "anotacoes.ler";
+    const escrever = "anotacoes.escrever";
+    const envelope = a.envelope(comandoPrivado, novaAnotacao("do aplicativo"));
+    const soLeitura = montar({ ...sessao, capacidades: new Set([ler]) }, true);
+    expect((await soLeitura.tratar(consulta(consultaPrivada, a))).status).toBe(200);
+    expect((await soLeitura.tratar(comando(a, envelope))).status).toBe(403);
+    const comAceite = montar({ ...sessao, capacidades: new Set([ler, escrever]) }, true);
+    const resposta = await comAceite.tratar(comando(a, envelope));
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({ receipt: { result: "applied" } });
+    await comoInexistente(
+      montar({ ...sessao, doAplicativo: false, capacidades: new Set([ler, escrever]) }, true),
+      a,
+    );
+  });
 
   it("responde à conta fora da lista como para uma operação inexistente", async () => {
     await comoInexistente(montar(), fora);

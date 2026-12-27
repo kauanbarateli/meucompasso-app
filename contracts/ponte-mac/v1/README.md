@@ -70,7 +70,7 @@ A promessa é rejeitada com uma destas classes, sem o conteúdo da mensagem: `me
 Nada do serviço chega à página sem passar pelo formato dela. A lista é fechada, e vive em `RespostaDoContrato.swift`.
 
 - **Erro.** Só o código, se for um de: `invalido`, `sem_sessao`, `sem_permissao`, `aceite_pendente`, `nao_encontrado`, `conflito_de_recibo`, `operacao_anterior_desconhecida`, `app_desatualizado`, `indisponivel`. A frase é a do app. O texto do serviço não é lido.
-- **Consulta.** Só `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas` e `minhaConta` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** Só `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta` e `ajustesDeIa` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
 - **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 

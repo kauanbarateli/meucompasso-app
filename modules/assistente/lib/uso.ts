@@ -1,4 +1,5 @@
 import type { Id } from "@app/base/identificadores";
+import { instante } from "@app/base/tempo";
 import type { Contexto, DadosDaConta } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import type { Fonte } from "../dominio.ts";
@@ -22,6 +23,36 @@ export async function travarOrcamento({ banco, titular }: Contexto) {
   );
 }
 
+const corteDaReserva = (contexto: Contexto) =>
+  instante(new Date(Date.parse(contexto.agora) - 5 * 60_000).toISOString());
+
+/** A fila apaga só reservas que não chegaram à fronteira de despacho. */
+export async function limparReservasAntigas(contexto: Contexto) {
+  const { banco, titular } = contexto;
+  await travarOrcamento(contexto);
+  await banco
+    .deleteFrom("ai_usage")
+    .where("owner_id", "=", titular)
+    .where("dispatched_at", "is", null)
+    .where("requested_at", "<=", corteDaReserva(contexto))
+    .execute();
+}
+
+export async function marcarDespacho(contexto: Contexto, id: Id): Promise<boolean> {
+  const { banco, titular, agora } = contexto;
+  await travarOrcamento(contexto);
+  const linha = await banco
+    .updateTable("ai_usage")
+    .set((e) => ({ dispatched_at: agora, version: e("version", "+", 1) }))
+    .where("owner_id", "=", titular)
+    .where("id", "=", id)
+    .where("dispatched_at", "is", null)
+    .where("requested_at", ">", corteDaReserva(contexto))
+    .returning("id")
+    .executeTakeFirst();
+  return linha !== undefined;
+}
+
 export async function reservarUso(
   contexto: Contexto,
   id: Id,
@@ -31,7 +62,7 @@ export async function reservarUso(
 ) {
   const { banco, titular, agora } = contexto;
   const mes = mesDaIa(contexto);
-  await travarOrcamento(contexto);
+  await limparReservasAntigas(contexto);
   if (reservarNoTeto(teto, await comprometido(contexto, mes), reserva) !== "reservado") {
     return false;
   }
@@ -53,7 +84,7 @@ export async function ajustarUso(
   { banco, titular }: Contexto,
   id: Id,
   custo: number,
-  tokens: number,
+  tokens: number | null,
 ) {
   await banco
     .updateTable("ai_usage")
@@ -78,7 +109,14 @@ export const dadosDoAssistente: DadosDaConta = {
     const uso = await banco
       .selectFrom("ai_usage")
       .where("owner_id", "=", titular)
-      .select(["requested_at", "sources", "tokens", "reserved_cents", "cost_cents"])
+      .select([
+        "requested_at",
+        "dispatched_at",
+        "sources",
+        "tokens",
+        "reserved_cents",
+        "cost_cents",
+      ])
       .orderBy("id")
       .execute();
     return { permissoes, uso };

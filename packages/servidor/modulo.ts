@@ -4,7 +4,7 @@
  */
 import type { Id } from "@app/base/identificadores";
 import type { Fuso, Instante } from "@app/base/tempo";
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import type { ZodType } from "zod";
 
 /** Por onde o comando entrou. Vem da sessão, nunca do pedido. */
@@ -19,6 +19,16 @@ export interface Contexto {
   titular: Id;
   fuso: Fuso;
   agora: Instante;
+}
+
+/** Ordena escritas do titular que também podem executar comandos na própria transação. */
+export async function travarContadorDeMudancas({ banco, titular }: Contexto): Promise<number> {
+  const contador = await sql<{ last_change: string }>`
+    INSERT INTO change_counters (owner_id) VALUES (${titular})
+    ON CONFLICT (owner_id) DO UPDATE SET last_change = change_counters.last_change
+    RETURNING last_change
+  `.execute(banco);
+  return Number(contador.rows[0]?.last_change);
 }
 
 export type Campos = Record<string, unknown>;
@@ -47,9 +57,10 @@ export interface Entidade {
   remover(contexto: Contexto, id: Id): Promise<void>;
 }
 
-/** A operação aceita uma capacidade delegável ou exige sessão completa do aplicativo. */
+/** Uma capacidade delegável ou o acesso reservado à primeira parte do aplicativo. */
 export type AcessoDaOperacao =
-  { capacidade: string; soNoAplicativo?: never } | { capacidade?: never; soNoAplicativo: true };
+  | { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never }
+  | { capacidade?: never; soNoAplicativo: true; capacidadeDoAplicativo?: string };
 
 export type Comando = AcessoDaOperacao & {
   operacao: "criar" | "editar" | "excluir";

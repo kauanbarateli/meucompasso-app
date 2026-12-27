@@ -126,9 +126,9 @@ export function criarApi(fontes: FontesDaApi): Api {
 
   /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
   function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
-    if (acesso.soNoAplicativo) {
-      if (!sessao.doAplicativo) throw new Recusa("sem_permissao");
-    } else if (sessao.capacidades !== "todas" && !sessao.capacidades.has(acesso.capacidade)) {
+    if (acesso.soNoAplicativo && !sessao.doAplicativo) throw new Recusa("sem_permissao");
+    const capacidade = acesso.soNoAplicativo ? acesso.capacidadeDoAplicativo : acesso.capacidade;
+    if (capacidade && sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade)) {
       throw new Recusa("sem_permissao");
     }
   }

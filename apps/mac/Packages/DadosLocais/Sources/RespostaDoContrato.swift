@@ -21,6 +21,9 @@ enum RespostaDoContrato {
         "invalido": "Confira os campos e tente de novo.",
         "nao_encontrado": "Registro não encontrado.",
         "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "fonte_indisponivel": "Esta fonte está indisponível.",
+        "politica_desatualizada": "As informações sobre o uso mudaram. Atualize os Ajustes para conferir.",
+        "fonte_existente": "Esta fonte já está nos Ajustes. Atualize a tela.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
     ]
@@ -38,6 +41,7 @@ enum RespostaDoContrato {
         case um([String])
         case nulavel(Formato)
         case lista(Formato)
+        case alternativas([Formato])
         case objeto([String: Formato], opcionais: [String: Formato] = [:])
 
         /// Nulo: fora do formato, e a resposta inteira não passa.
@@ -58,6 +62,11 @@ enum RespostaDoContrato {
                 guard let itens = valor as? [Any] else { return nil }
                 let lidos = itens.compactMap(formato.ler)
                 return lidos.count == itens.count ? lidos : nil
+            case .alternativas(let formatos):
+                for formato in formatos {
+                    if let lido = formato.ler(valor) { return lido }
+                }
+                return nil
             case .objeto(let campos, let opcionais):
                 guard let objeto = valor as? [String: Any] else { return nil }
                 var lido: [String: Any] = [:]
@@ -98,6 +107,18 @@ enum RespostaDoContrato {
     private static let tarefaDeHoje = Formato.objeto(
         camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
 
+    private static let politicaDaIa = Formato.como(#"[\s\S]{1,120}"#)
+    private static let fonteDaIa = Formato.objeto([
+        "source": .alternativas([
+            .objeto(["module": .um(["tarefas", "biblioteca", "arquivos"])]),
+            .objeto(["connection_id": identificador]),
+        ]),
+        "label": .texto, "data": .texto, "authorized": .logico, "available": .logico,
+        "permission": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "enabled": .logico, "policy": politicaDaIa,
+        ])),
+    ])
+
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
         "tarefasDeHoje": .objeto([
@@ -107,6 +128,11 @@ enum RespostaDoContrato {
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefa)]),
         "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "ajustesDeIa": .objeto([
+            "status": .um(["indisponivel", "sem_teto", "teto_atingido", "disponivel"]),
+            "policy": .nulavel(politicaDaIa), "provider": .nulavel(.texto), "retention": .nulavel(.texto),
+            "renews_at": .nulavel(instante), "timezone": fuso, "sources": .lista(fonteDaIa),
+        ]),
     ]
 
     private static let recibo = Formato.objeto([

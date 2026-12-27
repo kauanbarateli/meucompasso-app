@@ -29,6 +29,8 @@ it("reserva ao aplicativo as permissões da IA, as conexões e o esvaziamento da
 
 it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
   expect(CAPACIDADES_DOS_APLICATIVOS.map((capacidade) => capacidade.nome)).toEqual([
+    "assistente.ler",
+    "assistente.escrever",
     "conta.ler",
     "tarefas.ler",
     "tarefas.escrever",

@@ -91,6 +91,7 @@ export function comandosDaIa(politica: PoliticaDaIa) {
 
   const autorizarFonteDaIa: ComandoComImpedimento = {
     soNoAplicativo: true,
+    capacidadeDoAplicativo: "assistente.escrever",
     operacao: "criar",
     campos: autorizarFonte,
     entidade,
@@ -108,6 +109,7 @@ export function comandosDaIa(politica: PoliticaDaIa) {
 
   const alterarFonteDaIa: ComandoComImpedimento = {
     soNoAplicativo: true,
+    capacidadeDoAplicativo: "assistente.escrever",
     operacao: "editar",
     campos: alterarFonte,
     entidade,

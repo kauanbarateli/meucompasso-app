@@ -16,7 +16,7 @@ export function validarFontesDoAssistente(fontes: readonly FonteDoModulo[]): voi
 }
 
 export function chaveDaFonte(fonte: Fonte): string {
-  return "modulo" in fonte ? `modulo:${fonte.modulo}` : `conexao:${fonte.conexao}`;
+  return "modulo" in fonte ? `modulo:${fonte.modulo}` : `conexao:${fonte.conexao.toLowerCase()}`;
 }
 
 /** Uma escolha vale só para a fonte exata e para a versão na qual foi conferida. */

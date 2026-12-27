@@ -3,8 +3,10 @@ import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Fuso } from "@app/base/tempo";
 import type { ProvedorDeIa, TrechoDaIa } from "@app/conectores/ia";
+import { contaComAceite, Recusa } from "@app/servidor/api";
 import type { Banco } from "@app/servidor/banco";
-import type { Contexto } from "@app/servidor/modulo";
+import { type Contexto, type LeitorDeConta, travarContadorDeMudancas } from "@app/servidor/modulo";
+import { sql } from "kysely";
 import { z } from "zod";
 import { centavosDoCusto, chaveDaFonte, conferirFontes, type Fonte } from "../dominio.ts";
 import {
@@ -19,6 +21,7 @@ import {
   ajustarUso,
   cancelarReserva,
   comprometido,
+  marcarDespacho,
   mesDaIa,
   reservarUso,
   travarOrcamento,
@@ -28,6 +31,8 @@ export interface AmbienteDaIa extends PoliticaDaIa {
   banco: Banco;
   relogio: Relogio;
   ids: GeradorDeIds;
+  conta: LeitorDeConta;
+  aceitesExigidos: Readonly<Record<string, number>>;
   registrar?: (registro: {
     tipo: string;
     codigo: string;
@@ -50,6 +55,8 @@ type Codigo =
   | "indisponivel"
   | "sem_teto"
   | "sem_fontes"
+  | "fonte_repetida"
+  | "aceite_pendente"
   | "descartado"
   | "teto_atingido"
   | "resposta_invalida"
@@ -91,6 +98,7 @@ function visao(
 async function montarTrechos<T>(ambiente: AmbienteDaIa, pedido: PedidoDaIa<T>) {
   return ambiente.banco.lerComoPessoa(pedido.titular, async (banco) => {
     const contexto = visao(ambiente, pedido.titular, pedido.fuso, banco);
+    await contaComAceite(ambiente, banco, pedido.titular);
     const disponiveis = await autorizadas(ambiente, contexto, false);
     const entradas = new Map(pedido.fontes.map((item) => [chaveDaFonte(item.fonte), item]));
     const selecionadas = conferirFontes(
@@ -125,17 +133,21 @@ async function continuamAutorizadas(
 
 const quantidade = z.number().int().nonnegative();
 const respostaDaIa = z.strictObject({
-  texto: z.string().min(1),
+  texto: z.string().min(1).max(128_000),
   tokensEntrada: quantidade,
   tokensSaida: quantidade,
   custoEmMilionesimos: quantidade,
 });
 
+const custoDoProvedor = z.object({ custoEmMilionesimos: quantidade });
+const tokensDoProvedor = z.object({ tokensEntrada: quantidade, tokensSaida: quantidade });
+type RespostaDoProvedor = { resposta: unknown } | { falha: unknown };
+
 async function chamar(
   provedor: ProvedorDeIa,
   trechos: readonly TrechoDaIa[],
   prazoMs: number,
-): Promise<{ resposta: unknown } | { falha: true }> {
+): Promise<RespostaDoProvedor> {
   const sinal = AbortSignal.timeout(prazoMs);
   try {
     return await new Promise((resolver, rejeitar) => {
@@ -146,8 +158,8 @@ async function chamar(
         .then((resposta) => resolver({ resposta }), rejeitar)
         .finally(() => sinal.removeEventListener("abort", parar));
     });
-  } catch {
-    return { falha: true };
+  } catch (falha) {
+    return { falha };
   }
 }
 
@@ -169,48 +181,84 @@ async function processar<T>(
   const fontes = trechos.map(({ fonte }) => fonte);
   const reserva = centavosDoCusto(configuracao.provedor.reservar(carga));
   const id = ids.novo();
-  const mes = await naConta(async (contexto) =>
-    (await reservarUso(contexto, id, fontes, teto, reserva)) ? mesDaIa(contexto) : null,
-  );
-  if (!mes) return { codigo: "teto_atingido", fontes: [] };
-
-  const chamada = await naConta(async (contexto) => {
-    await travarOrcamento(contexto);
-    const saldoExcedido = (await comprometido(contexto, mes)) > teto;
-    if (
-      saldoExcedido ||
-      !(await continuamAutorizadas(ambiente, contexto, trechos)) ||
-      mes !== ambiente.relogio.agora().slice(0, 7)
-    ) {
-      await cancelarReserva(contexto, id);
-      return { codigo: saldoExcedido ? "teto_atingido" : "descartado" } as const;
-    }
-    // Inicia sob as travas, depois de reservar e confirmar a reserva em outra transação.
-    // O objeto impede que a transação espere pela resposta do provedor.
-    return { resposta: chamar(configuracao.provedor, carga, configuracao.prazoMs ?? 10_000) };
-  });
-  if ("codigo" in chamada) return { codigo: chamada.codigo, fontes: [] };
-
-  const veio = await chamada.resposta;
-  if ("falha" in veio) return { codigo: "provedor_indisponivel", fontes };
-
-  const resposta = respostaDaIa.safeParse(veio.resposta);
-  if (!resposta.success) return { codigo: "resposta_invalida", fontes };
-  const { tokensEntrada, tokensSaida, custoEmMilionesimos, texto } = resposta.data;
-  const tokens = tokensEntrada + tokensSaida;
-  if (!Number.isSafeInteger(tokens)) return { codigo: "resposta_invalida", fontes };
-  const custo = centavosDoCusto(custoEmMilionesimos);
-
-  // O acerto registrado pelo fornecedor permanece mesmo se o destino não conseguir gravar.
-  await naConta(async (contexto) => {
-    await travarOrcamento(contexto);
-    await ajustarUso(contexto, id, custo, tokens);
-  });
-  if (custo > reserva) return { codigo: "provedor_indisponivel", fontes };
+  const despacho: { resposta?: Promise<RespostaDoProvedor> } = {};
+  let confirmado = false;
+  let cancelar = true;
   try {
-    const interpretada = pedido.interpretar(texto);
+    const mes = await naConta(async (contexto) =>
+      (await reservarUso(contexto, id, fontes, teto, reserva)) ? mesDaIa(contexto) : null,
+    );
+    if (!mes) {
+      cancelar = false;
+      return { codigo: "teto_atingido", fontes: [] };
+    }
+    // Este marcador precisa estar confirmado antes de uma chamada que o banco não desfaz.
+    if (!(await naConta((contexto) => marcarDespacho(contexto, id)))) {
+      return { codigo: "descartado", fontes: [] };
+    }
+
+    const recusa = await naConta(async (contexto) => {
+      await travarOrcamento(contexto);
+      await contaComAceite(ambiente, contexto.banco, pedido.titular);
+      if ((await comprometido(contexto, mes)) > teto) return "teto_atingido";
+      if (
+        !(await continuamAutorizadas(ambiente, contexto, trechos)) ||
+        mes !== ambiente.relogio.agora().slice(0, 7)
+      )
+        return "descartado";
+
+      // Inicia sob as travas. A transação termina sem esperar pela resposta do provedor.
+      despacho.resposta = chamar(configuracao.provedor, carga, configuracao.prazoMs ?? 10_000);
+      return null;
+    });
+    if (recusa) return { codigo: recusa, fontes: [] };
+    confirmado = true;
+  } catch (erro) {
+    // A confirmação pode falhar depois de o transporte iniciar. O custo ainda deve ser acertado.
+    if (!despacho.resposta) throw erro;
+  } finally {
+    if (cancelar && !despacho.resposta) {
+      try {
+        await naConta((contexto) => cancelarReserva(contexto, id));
+      } catch {
+        // A fila retoma as reservas antigas que ainda não chegaram ao despacho.
+      }
+    }
+  }
+  if (!despacho.resposta) return { codigo: "descartado", fontes: [] };
+
+  const veio = await despacho.resposta;
+  const dados = "falha" in veio ? veio.falha : veio.resposta;
+  const medido = custoDoProvedor.safeParse(dados);
+  if (medido.success) {
+    const custo = centavosDoCusto(medido.data.custoEmMilionesimos);
+    const quantidade = tokensDoProvedor.safeParse(dados);
+    const total = quantidade.success
+      ? quantidade.data.tokensEntrada + quantidade.data.tokensSaida
+      : null;
+    await naConta(async (contexto) => {
+      await travarOrcamento(contexto);
+      await ajustarUso(
+        contexto,
+        id,
+        custo,
+        total !== null && Number.isSafeInteger(total) ? total : null,
+      );
+    });
+    if (custo > reserva) return { codigo: "provedor_indisponivel", fontes };
+  }
+  if (!confirmado || "falha" in veio) return { codigo: "provedor_indisponivel", fontes };
+  const resposta = respostaDaIa.safeParse(dados);
+  if (!resposta.success) return { codigo: "resposta_invalida", fontes };
+  try {
+    const interpretada = pedido.interpretar(resposta.data.texto);
     if (interpretada === null) return { codigo: "resposta_invalida", fontes };
     return await naConta(async (contexto) => {
+      // A revogação já usa o contador antes das fontes. A gravação segue a mesma ordem.
+      // Uma gravação que passar do prazo não segura uma revogação até o lock_timeout da API.
+      await sql`SET LOCAL transaction_timeout = '3s'`.execute(contexto.banco);
+      await travarContadorDeMudancas(contexto);
+      await contaComAceite(ambiente, contexto.banco, pedido.titular);
       if (!(await continuamAutorizadas(ambiente, contexto, trechos))) {
         return { codigo: "descartado", fontes };
       }
@@ -230,14 +278,21 @@ export async function executarIa<T>(
   const configuracao = ambiente.configuracao;
   let resultado: ResultadoDaIa = { codigo: "indisponivel", fontes: [] };
   try {
-    if (configuracao) {
+    if (
+      new Set(pedido.fontes.map(({ fonte }) => chaveDaFonte(fonte))).size !== pedido.fontes.length
+    ) {
+      resultado = { codigo: "fonte_repetida", fontes: [] };
+    } else if (configuracao) {
       const teto = configuracao.tetoEmCentavos;
       resultado =
         teto === null
           ? { codigo: "sem_teto", fontes: [] }
           : await processar(ambiente, configuracao, pedido, teto);
     }
-  } catch {
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "aceite_pendente") {
+      resultado = { codigo: "aceite_pendente", fontes: [] };
+    }
     // Adaptadores, validadores e destinos podem carregar conteúdo nas suas exceções.
   }
   ambiente.registrar?.({

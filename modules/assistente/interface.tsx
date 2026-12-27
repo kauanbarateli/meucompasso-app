@@ -1,5 +1,6 @@
 "use client";
 
+import { fuso, instante, paredeDe } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Lista } from "@app/ui";
@@ -16,6 +17,12 @@ const SITUACOES = {
   disponivel: null,
 };
 const SEM_RESPOSTA = "Sem resposta. Confira a conexão com a internet e tente de novo.";
+
+function renovacaoDoTeto({ renews_at, timezone }: AjustesDaIa) {
+  if (!renews_at) return null;
+  const parede = paredeDe(instante(renews_at), fuso(timezone));
+  return `Renova em ${parede.slice(8, 10)}/${parede.slice(5, 7)} às ${parede.slice(11)}.`;
+}
 
 export function AjustesDeIa() {
   const cliente = useCliente();
@@ -116,6 +123,7 @@ export function AjustesDeIa() {
             </dl>
           )}
           {SITUACOES[dados.status] && <p role="status">{SITUACOES[dados.status]}</p>}
+          {dados.status === "teto_atingido" && <p>{renovacaoDoTeto(dados)}</p>}
           {dados.sources.length ? (
             <Lista className="assistente-fontes">
               {dados.sources.map((item) => {
