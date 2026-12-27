@@ -1,0 +1,4 @@
+provas/foco-motor-mac-1 (e3e5758fd092d3e194c1b614a139d8c47446d498): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 59 s, 282 passaram, 0 falharam, 174 pulados
