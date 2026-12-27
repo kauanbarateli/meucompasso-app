@@ -1,0 +1,4 @@
+provas/so-mac-swift-leva-reaberto-v1 (1541d1b8e55066918d7442e77be17cb1be9fcc81): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
