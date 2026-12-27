@@ -1,0 +1,4 @@
+provas/foco-volta-513 (9b0f25699c707bd964408918bb85dd36ee9ceffe): VERDE
+minutos: 10
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 596 s, 399 passaram, 0 falharam, 0 pulados
