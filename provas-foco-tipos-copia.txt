@@ -1,0 +1,4 @@
+provas/foco-tipos-copia (29002bffb91dc5379026a3f57b1d4456b9698264): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 26 s
