@@ -1,0 +1,25 @@
+provas/foco-motor-106 (794d9b97a36dd724bca1a558655d91532dcc2565): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 88 s, 917 passaram, 12 falharam, 200 pulados
+  1x não acrescenta armazenamento do navegador fora dos usos conhecidos ⇒ TestTimeoutError: Test timed out in 5000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(3) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:196:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x a edição local usa o que a tela mostrou e devolve a tarefa da fila ⇒ TypeError: motor.lerMetadado is not a function at Module.ligarTarefasAoMotor (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/tarefas-do-motor.ts:96:6) at abrir (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/mc06-03-escrita.test.ts:86:21) at /home/runner/work/meu
+  1x uma tela antiga não substitui a cópia nem enfileira exclusão ⇒ TypeError: motor.lerMetadado is not a function at Module.ligarTarefasAoMotor (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/tarefas-do-motor.ts:96:6) at abrir (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/mc06-03-escrita.test.ts:86:21) at /home/runner/work/meu
+  1x o detalhe sem posição ainda edita uma tarefa que tem posição no Quadro ⇒ TypeError: motor.lerMetadado is not a function at Module.ligarTarefasAoMotor (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/tarefas-do-motor.ts:96:6) at abrir (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/mc06-03-escrita.test.ts:86:21) at /home/runner/work/meu
+  1x COR4: movimento e conclusão continuam concluídos quando o navegador também concluiu ⇒ AssertionError: expected 'in_progress' to be 'done' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/cor3-mc06-03.banco.test.ts:322:40 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso
+  1x a cópia abastecida pela rota mostra os mesmos projetos que o serviço, só da conta ⇒ AssertionError: criarNota: expected 'rejected' to be 'applied' // Object.is equality at aplicar (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-projetos.banco.test.ts:103:51) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async criar (/ho
+  1x recusa assinatura inválida sem criar registro nem trabalho ⇒ AssertionError: expected 503 to be 401 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-avisos.banco.test.ts:151:93 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  1x três avisos iguais e um antigo criam uma única pista e um trabalho ⇒ AssertionError: expected 503 to be 204 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-avisos.banco.test.ts:162:86 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  1x com módulo desativado responde e ignora o aviso ⇒ AssertionError: expected 503 to be 204 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-avisos.banco.test.ts:179:58 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  1x isola canais e não aceita a assinatura da outra conta ⇒ AssertionError: expected 503 to be 401 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-avisos.banco.test.ts:189:59 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  1x diagnóstico não contém dados do aviso nem assinatura ⇒ AssertionError: expected 503 to be 204 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-avisos.banco.test.ts:207:96 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  diferença: - []
+  diferença: + [
+  diferença: +   "tarefas: falta código de recibo indisponivel em frasesDoRecibo",
+  diferença: +   "tarefas: falta exemplo do código de recibo indisponivel em respostas-do-servico.json",
+  diferença: +   "agenda.alterarPreferenciaGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: + ]
+  diferença: - 401
+  diferença: + 503
+  diferença: - 204
