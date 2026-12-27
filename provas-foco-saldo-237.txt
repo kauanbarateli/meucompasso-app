@@ -1,0 +1,10 @@
+provas/foco-saldo-237 (356d0655cfd73ad9800f8dee9fc12eff47df7a5c): VERMELHO
+minutos: 12
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 662 s, 131 passaram, 2 falharam, 1 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x não leva a chave diária de rede na cópia completa nem no trecho ⇒ TestTimeoutError: Test timed out in 20000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+
+  diferença: - []
+  diferença: + [
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta capacidade delegável em aplicativos.ts",
+  diferença: + ]
