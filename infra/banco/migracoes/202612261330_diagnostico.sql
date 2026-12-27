@@ -33,6 +33,7 @@ CREATE TABLE operation_diagnostics.episodes (
 INSERT INTO operation_diagnostics.episodes (code) VALUES ('erros_do_servidor'), ('fila_atrasada');
 
 CREATE TABLE operation_diagnostics.alerts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL REFERENCES operation_diagnostics.episodes (code),
   count integer NOT NULL CHECK (count > 0),
   observed_at timestamptz NOT NULL

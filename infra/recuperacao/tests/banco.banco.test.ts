@@ -122,9 +122,9 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
     await admin.query(`CREATE ROLE ${papel} LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS`);
     criouPapel = true;
     await admin.query(`
-      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, operation_diagnostics, storage_private, recovery TO ${papel};
+      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, operation_diagnostics, storage_private, recovery TO ${papel};
+      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, operation_diagnostics, storage_private, recovery TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
       GRANT UPDATE ON recovery.state TO ${papel};
       GRANT DELETE ON recovery.changes TO ${papel};
@@ -474,6 +474,14 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts LIMIT 1`,
     `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
        VALUES (gen_random_uuid(), now() + interval '1 day')`,
+    `INSERT INTO operation_diagnostics.events (request_id, event, code, observed_at, server_error, record)
+       SELECT id, 'consulta', 'indisponivel', now(), true,
+              jsonb_build_object('evento', 'consulta', 'nome', null, 'canal', 'web',
+                                 'codigo', 'indisponivel', 'duracao_ms', 20, 'request_id', id)
+         FROM (SELECT gen_random_uuid() AS id) AS pedido`,
+    `UPDATE operation_diagnostics.episodes SET active = true WHERE code = 'erros_do_servidor'`,
+    `INSERT INTO operation_diagnostics.alerts (code, count, observed_at)
+       VALUES ('erros_do_servidor', 5, now())`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
        WHERE name = (SELECT min(name) FROM migrations.applied)`,
   ]) {

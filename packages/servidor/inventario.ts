@@ -56,7 +56,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   },
   {
     tabela: "operation_diagnostics.alerts",
-    colunas: colunas({ tecnico: "code count observed_at" }),
+    colunas: colunas({ tecnico: "id code count observed_at" }),
     semDadoPessoal: "Ocorrências de alertas agrupados por código, contagem e horário.",
   },
   {
