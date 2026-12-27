@@ -158,6 +158,7 @@ const ENTIDADES = [
 ] as const;
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
+const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -212,6 +213,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
+      ...ENTIDADES_DA_CONTA,
     ].sort(),
   );
 });
@@ -234,6 +236,18 @@ it("B não altera a aparência de A nem obtém seu recibo", async () => {
   }
   expect(await linhasDe("appearance", a.titular)).toEqual(antes);
   expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("sistema");
+});
+
+it("B não lê nem altera o perfil de A", async () => {
+  const antes = await linhasDe("account_profiles", a.titular);
+  const resposta = await b.comando("editarPerfil", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { name: { seen: "Pessoa Sintética", next: "Nome da outra conta" } },
+  });
+  expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await linhasDe("account_profiles", a.titular)).toEqual(antes);
+  expect((await b.consulta("perfilDaConta")).corpo.data.id).toBe(b.titular);
 });
 
 it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {
