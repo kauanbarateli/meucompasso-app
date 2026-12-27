@@ -1,0 +1,25 @@
+{
+  "name": "@app/cliente",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dados": "./dados.ts",
+    "./diagnostico": "./diagnostico.ts",
+    "./envio": "./envio.ts",
+    "./http": "./http.ts",
+    "./interface": "./interface.tsx",
+    "./mac": "./mac.ts",
+    "./rascunho": "./rascunho.ts",
+    "./rascunhos-interface": "./rascunhos-interface.tsx"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@tanstack/react-query": "5.108.9"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  }
+}
