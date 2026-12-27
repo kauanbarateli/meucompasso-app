@@ -1,0 +1,13 @@
+provas/foco-rascunho-3 (4ee69e9419a139df4415bcefb25e02c5638957a7): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 68 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ../../modules/tarefas/lib/detalhe.tsx(146,21): error TS2345: Argument of type '{ id: Id; deleted_at?: Instante | null; completed_at?: Instante | null; position?: string | null; status: Situacao; version: number; title: string; description: string; due_on: Tarefa["due_on"]; due_time: Tarefa["due_time
+  Type '{ id: Id; deleted_at?: Instante | null; completed_at?: Instante | null; position?: string | null; status: Situacao; version: number; title: string; description: string; due_on: Tarefa["due_on"]; due_time: Tarefa["due_time"]; }' is not assignable to type 'Tarefa' with 'exactOptionalPropertyType
+  Types of property 'due_time' are incompatible.
+  Type 'string | null | undefined' is not assignable to type 'string | null'.
+  Type 'undefined' is not assignable to type 'string | null'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
