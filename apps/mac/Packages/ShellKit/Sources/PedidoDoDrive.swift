@@ -1,0 +1,63 @@
+import Foundation
+
+public enum PedidoDoDrive: Sendable, Equatable {
+    case escolher(varios: Bool)
+    case iniciar(selecao: UUID, pasta: UUID?, item: UUID?, nome: String?)
+    case repetir(transferencia: UUID, nome: String?)
+    case estado(UUID)
+    case cancelar(UUID)
+    case abrir(UUID)
+
+    static let tipos: Set<String> = [
+        "escolherArquivos", "iniciarEnvio", "estadoDaTransferencia", "cancelarTransferencia", "abrirArquivo",
+    ]
+
+    private static func id(_ valor: Any?) -> UUID? {
+        guard let texto = valor as? String,
+            texto.range(of: #"\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z"#,
+                options: .regularExpression) != nil
+        else { return nil }
+        return UUID(uuidString: texto)
+    }
+
+    static func ler(_ tipo: String, _ corpo: [String: Any]) throws -> PedidoDoDrive {
+        func so(_ campos: String...) -> Bool {
+            Set(corpo.keys).isSubset(of: Set(campos + ["contract", "type"]))
+        }
+        let recusa = RecusaDaPonte.campoInvalido
+        switch tipo {
+        case "escolherArquivos":
+            guard so("multiple"), let varias = corpo["multiple"] as? NSNumber,
+                CFGetTypeID(varias) == CFBooleanGetTypeID()
+            else { throw recusa }
+            return .escolher(varios: varias.boolValue)
+        case "iniciarEnvio":
+            let nome = corpo["name"] as? String
+            if corpo["name"] != nil {
+                guard let nome, (1...255).contains(nome.utf8.count),
+                    nome.rangeOfCharacter(from: .controlCharacters.union(CharacterSet(charactersIn: "/\\:"))) == nil
+                else { throw recusa }
+            }
+            if so("transfer_id", "name"), let transferencia = id(corpo["transfer_id"]) {
+                return .repetir(transferencia: transferencia, nome: nome)
+            }
+            let pasta = id(corpo["parent_id"])
+            let item = id(corpo["object_id"])
+            guard so("selection_id", "parent_id", "object_id", "name"),
+                let selecao = id(corpo["selection_id"]), pasta != nil || corpo["parent_id"] is NSNull,
+                item != nil || corpo["object_id"] == nil
+            else { throw recusa }
+            return .iniciar(selecao: selecao, pasta: pasta, item: item, nome: nome)
+        case "estadoDaTransferencia":
+            guard so("transfer_id"), let transferencia = id(corpo["transfer_id"]) else { throw recusa }
+            return .estado(transferencia)
+        case "cancelarTransferencia":
+            guard so("transfer_id"), let transferencia = id(corpo["transfer_id"]) else { throw recusa }
+            return .cancelar(transferencia)
+        case "abrirArquivo":
+            guard so("object_id"), let item = id(corpo["object_id"]) else { throw recusa }
+            return .abrir(item)
+        default: throw RecusaDaPonte.tipoDesconhecido
+        }
+    }
+}
