@@ -3,6 +3,7 @@ import { type Banco, comPrazoDaCopia, criarBanco } from "@app/servidor/banco";
 import { criarIdentidade, type Identidade } from "@app/servidor/identidade";
 import { antesDoAceite } from "../../../servidor/aceite.ts";
 import { OPCOES_DOS_CLIENTES } from "../../../servidor/aplicativos.ts";
+import { cadastroAberto } from "../../../servidor/cadastro.ts";
 import { limitarSenha } from "../../../servidor/limite-de-senha.ts";
 import { montagem } from "../../../servidor/montagem.ts";
 import { CAMINHOS_DA_AUTORIZACAO } from "../../../servidor/oauth.ts";
@@ -22,6 +23,7 @@ function obterIdentidade() {
       segredo,
       origem,
       ...OPCOES_DOS_CLIENTES,
+      criarContaNaEntrada: () => cadastroAberto(),
     });
   }
   return identidade;

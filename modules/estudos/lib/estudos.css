@@ -108,3 +108,99 @@
   display: flex;
   align-items: center;
 }
+
+.estudos-lateral {
+  display: grid;
+  gap: var(--mc-space-18);
+  align-content: start;
+  min-width: 0;
+}
+.estudos-meta,
+.estudos-proximas {
+  min-width: 0;
+  padding: var(--mc-space-24);
+}
+.estudos-meta header,
+.estudos-proximas header,
+.estudos-meta-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+}
+.estudos-meta header h2,
+.estudos-proximas header h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-10);
+  margin: 0;
+}
+.estudos-meta-linha {
+  flex-wrap: wrap;
+  margin-top: var(--mc-space-16);
+}
+.estudos-meta-linha strong {
+  font: var(--mc-type-destaque);
+}
+.estudos-meta-linha span,
+.estudos-proxima small {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.estudos-meta progress {
+  width: 100%;
+  accent-color: var(--mc-estado-confirmado);
+}
+.estudos-prova,
+.estudos-proximas ul {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  margin-top: var(--mc-space-20);
+  padding-top: var(--mc-space-16);
+}
+.estudos-prova h3,
+.estudos-proximas h3 {
+  margin: 0;
+}
+.estudos-proximas ul {
+  list-style: none;
+  padding-left: 0;
+}
+.estudos-proximas h3 {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+}
+.estudos-proximas li + li h3 {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-12);
+}
+.estudos-proxima {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto var(--mc-space-40) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-10) 0;
+  border: 0;
+  border-radius: var(--mc-radius-8);
+  color: var(--mc-texto-principal);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.estudos-proxima-icone {
+  display: grid;
+  place-items: center;
+  width: var(--mc-space-40);
+  height: var(--mc-space-40);
+  border-radius: var(--mc-radius-11);
+  background: var(--mc-superficie-estudo);
+}
+.estudos-proxima strong,
+.estudos-proxima small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.estudos-proxima:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}

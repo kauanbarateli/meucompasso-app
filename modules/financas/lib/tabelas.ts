@@ -226,10 +226,13 @@ interface Tabelas {
     ofx_account_id: Generated<string | null>;
     ofx_fitid: Generated<string | null>;
     occurred_on: string;
-    description: string;
+    /** Nula na linha revertida. */
+    description: string | null;
     amount_cents: number;
     occurrence: number;
     action: "create" | "link" | "pay";
+    assigned_account: Generated<boolean>;
+    kept_reason: Generated<"alterado" | "fatura" | "outro_extrato" | null>;
     entry_id: string | null;
     entry_version: number | null;
     bill_id: string | null;

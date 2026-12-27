@@ -37,6 +37,14 @@ import {
   PROJETO,
   pastaDeUso,
 } from "./regras.ts";
+import {
+  aplicarSenhas,
+  confiaPelaRede,
+  lerHba,
+  ligarSenha,
+  type NoBanco,
+  senhaDe,
+} from "./senha.ts";
 
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
 const WEB = fileURLToPath(new URL("../../apps/web/", import.meta.url));
@@ -87,6 +95,59 @@ function exigirDocker() {
   if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0) {
     throw new Parada(
       "O Docker está desligado. Abra o Docker Desktop, espere subir e rode de novo.",
+    );
+  }
+}
+
+const noBanco: NoBanco = (comando, entrada) => {
+  const saida = spawnSync(
+    "docker",
+    ["exec", "-i", "-u", "postgres", `${PROJETO}-banco-1`, ...comando],
+    {
+      input: entrada ?? "",
+      encoding: "utf8",
+    },
+  );
+  // Só a primeira linha: as seguintes repetem o comando que o banco recebeu.
+  if (saida.status !== 0) throw new Error(saida.stderr?.split("\n")[0] || "o Docker não respondeu");
+  return saida.stdout;
+};
+
+/**
+ * Liga o contêiner e devolve como cada papel se conecta. Com a senha já ligada, o arquivo é quem
+ * manda: um arquivo perdido ganha senhas novas, que o banco passa a ter.
+ */
+function ligarBanco() {
+  const banco = meu().ligar();
+  if (!confiaPelaRede(lerHba(noBanco))) aplicarSenhas(pasta, noBanco);
+  return (papel: string) => ({ ...banco, usuario: papel, senha: senhaDe(pasta, papel) });
+}
+
+type Endereco = NonNullable<ReturnType<ReturnType<typeof meu>["endereco"]>>;
+
+/** `null` quando entrou; senão, o erro. */
+const recusa = (banco: Endereco, papel: string, senha: string) =>
+  conectar({ ...banco, senha }, papel, BASE).then(
+    async (conexao) => {
+      await conexao.end();
+      return null;
+    },
+    (erro: Error & { code?: string }) => erro,
+  );
+
+/** Se o banco existente passa a pedir senha. Falhando, o ambiente segue como antes e avisa. */
+async function protegerBanco() {
+  try {
+    const banco = meu().ligar();
+    await ligarSenha({
+      pasta,
+      noBanco,
+      entra: async (papel, senha) => (await recusa(banco, papel, senha)) === null,
+    });
+    console.log("O banco pede senha para quem chega pela porta.");
+  } catch (erro) {
+    console.log(
+      `ATENÇÃO: a senha do banco NÃO foi ligada, e o ambiente continua entrando como antes. Motivo: ${(erro as Error).message.split("\n")[0]}`,
     );
   }
 }
@@ -175,8 +236,8 @@ async function exigirMigracoes(pedidas: readonly string[]) {
  * vazia no lugar esconderia a perda.
  */
 async function prepararBanco(migrando: boolean, emUso = existsSync(ATUAL)) {
-  const banco = meu().ligar();
-  const admin = await conectar(banco);
+  const como = ligarBanco();
+  const admin = await conectar(como("postgres"));
   let existe: boolean;
   try {
     existe =
@@ -188,10 +249,11 @@ async function prepararBanco(migrando: boolean, emUso = existsSync(ATUAL)) {
     if (emUso) {
       throw new Parada("A base deste ambiente não existe mais, e outra não é criada no lugar.");
     }
-    return criarBase(banco, BASE);
+    // Base que ainda não existe é de banco sem senha: ela só entra depois da base pronta.
+    return criarBase(como("postgres"), BASE);
   }
   if (!migrando) return;
-  const migrador = await conectar(banco, "app_migrator", BASE);
+  const migrador = await conectar(como("app_migrator"), "app_migrator", BASE);
   try {
     await migrar(migrador, { tudoOuNada: true });
   } finally {
@@ -223,8 +285,10 @@ async function ligarServico() {
 /** Visita o serviço na hora em que sobe e depois de tempos em tempos. */
 function ligarAgendador(servico: number) {
   const saida = openSync(join(pasta, "agendador.log"), "a", 0o600);
+  // Ele só visita o serviço: o endereço do banco, que leva a senha, não vai junto.
+  const { BANCO_SERVICO_URL: _, ...semBanco } = ambienteDoServico(pasta);
   const filho = spawn(process.execPath, [VISITAS, String(servico)], {
-    env: ambienteDoServico(pasta),
+    env: semBanco,
     detached: true,
     stdio: ["ignore", saida, saida],
   });
@@ -256,6 +320,8 @@ async function ligarTudo(migrando: boolean) {
   mkdirSync(pasta, { recursive: true, mode: 0o700 });
   try {
     await prepararBanco(migrando);
+    // Aqui só na primeira vez, com o banco vazio. Num ambiente em uso, é o `atualizar`, com cópia.
+    if (migrando) await protegerBanco();
     // Base pronta é ambiente em uso, mesmo que o serviço não suba.
     if (!existsSync(ATUAL)) gravar(ATUAL, atual());
     // A compilação sem a lista, de antes dela existir, passa sem a conferência.
@@ -371,10 +437,20 @@ async function parar() {
   console.log("Parado. Os dados ficam guardados.");
 }
 
-function situacao() {
+async function situacaoDaSenha(banco: Endereco) {
+  // Uma senha errada de propósito: vazia, o driver buscaria outra no terminal de quem roda.
+  const erro = await recusa(banco, "app_service", "errada");
+  if (!erro) return "desligada";
+  return erro.code === "28P01" ? "ligada" : "não conferida";
+}
+
+async function situacao() {
   exigirDocker();
   console.log(processoNoAr() ? `Serviço no ar em ${ORIGEM}.` : "Serviço parado.");
-  console.log(meu().endereco() ? "Banco no ar." : "Banco parado.");
+  const banco = meu().endereco();
+  console.log(banco ? "Banco no ar." : "Banco parado.");
+  const senha = banco ? await situacaoDaSenha(banco) : "não conferida, com o banco parado";
+  console.log(`Senha do banco: ${senha}.`);
   console.log(agendadorNoAr() ? "Agendador no ar." : "Agendador parado.");
   console.log(`Dados e registros em ${pasta}`);
 }
@@ -403,15 +479,15 @@ function copiar(): string {
 
 /** Os nomes do que já foi aplicado; vazio enquanto não há base. */
 async function migracoesAplicadas(): Promise<string> {
-  const banco = meu().ligar();
-  const admin = await conectar(banco);
+  const como = ligarBanco();
+  const admin = await conectar(como("postgres"));
   try {
     const { rowCount } = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [BASE]);
     if (rowCount !== 1) return "";
   } finally {
     await admin.end();
   }
-  const base = await conectar(banco, banco.usuario, BASE);
+  const base = await conectar(como("postgres"), "postgres", BASE);
   try {
     // A trava das migrações: quem foi cortado no meio ainda pode estar rodando no servidor.
     await base.query("SET lock_timeout = '60s'");
@@ -460,7 +536,10 @@ async function atualizar() {
       return copia;
     },
     aplicadas: migracoesAplicadas,
-    migrar: () => prepararBanco(true, jaEmUso),
+    async migrar() {
+      await prepararBanco(true, jaEmUso);
+      await protegerBanco();
+    },
     async ligarNova() {
       await ligarServico();
       console.log(`No ar em ${ORIGEM}. Os e-mails ficam em ${ORIGEM}/uso/caixa`);

@@ -259,3 +259,10 @@
   gap: var(--mc-space-12);
   padding: var(--mc-space-10) var(--mc-space-6);
 }
+
+/* Uma lista longa continua navegável por teclado e não ocupa a janela inteira. */
+.financas-extrato-item .financas-opcoes-extrato {
+  height: auto;
+  max-height: var(--mc-size-216);
+  overflow-y: auto;
+}

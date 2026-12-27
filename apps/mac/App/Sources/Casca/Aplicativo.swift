@@ -79,7 +79,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         let casca = Casca(
             pacote: Pacote(raiz: recursos.appendingPathComponent("pacote")),
             servico: servico, entrada: ligacao.entrada, aceite: ligacao.aceite,
-            copia: copia, abrirExterno: abrirExterno)
+            copia: copia, servicoLocal: ligacao.local, abrirExterno: abrirExterno)
         if let cliente = ligacao.servico as? ClienteDaAPI,
             let origem = texto("OrigemDoArmazenamento"), let bucket = texto("BucketDoArmazenamento")
         {
@@ -105,7 +105,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         self.casca = casca
         casca.widget = WidgetNoMac(grupo: pacoteDoApp.object(forInfoDictionaryKey: "GrupoDoWidget") as? String)
         casca.abrirAjustesDoWidget = { [weak self] in self?.ajustesDoWidget(nil) }
-        let status = StatusDaBarra { [weak self] in self?.voltarParaAFrente() }
+        let status = StatusDaBarra(servicoLocal: ligacao.local) { [weak self] in self?.voltarParaAFrente() }
         casca.aoMudarResumoDaBarra = { [weak self, weak status] resumo in
             status?.atualizar(resumo)
             if resumo != nil { self?.abrirTarefaDoWidgetSePermitida() }
@@ -335,6 +335,11 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         pacoteDoApp.url(forResource: "ensaio", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
     }
 
+    /// O app de verdade, montado para o serviço deste Mac, leva só o endereço.
+    private var arquivoDoServico: Data? {
+        pacoteDoApp.url(forResource: "servico", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+    }
+
     private var chaveiro: Chaveiro {
         let identificador = pacoteDoApp.bundleIdentifier ?? Identidade.identificador
         return Chaveiro(servico: Identidade.servicoDoChaveiro(para: identificador))
@@ -344,6 +349,8 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         let servico: any Servico
         let entrada: any PortaDeEntrada
         var aceite: URL?
+        /// Só no app de verdade ligado a um serviço deste Mac.
+        var local = false
     }
 
     /// Com conta de ensaio, o app entra sozinho. Só com o endereço, a entrada é pelo navegador.
@@ -354,8 +361,9 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             app: versao,
             contrato: pacoteDoApp.object(forInfoDictionaryKey: "VersaoDoContrato") as? Int ?? 0)
         let semServico = Ligacao(servico: SemServico(), entrada: SemServico())
-        guard let arquivo = arquivoDeEnsaio else { return semServico }
-        if let ensaio = try? JSONDecoder().decode(ConfiguracaoDoServico.self, from: arquivo) {
+        let deEnsaio = arquivoDeEnsaio
+        guard let arquivo = deEnsaio ?? arquivoDoServico else { return semServico }
+        if let deEnsaio, let ensaio = try? JSONDecoder().decode(ConfiguracaoDoServico.self, from: deEnsaio) {
             guard let cliente = ClienteDaAPI(configuracao: ensaio, versoes: versoes) else { return semServico }
             return Ligacao(servico: cliente, entrada: EntradaAutomatica())
         }
@@ -375,7 +383,9 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         guard let cliente = ClienteDaAPI(origem: endereco, portador: acesso, versoes: versoes) else {
             return semServico
         }
-        return Ligacao(servico: cliente, entrada: acesso, aceite: endereco.appendingPathComponent("aceite"))
+        return Ligacao(
+            servico: cliente, entrada: acesso, aceite: endereco.appendingPathComponent("aceite"),
+            local: deEnsaio == nil && ["localhost", "127.0.0.1"].contains(endereco.host))
     }
 
     /// Depois do navegador, a janela volta. No ensaio ela não toma a tela de quem usa o Mac.

@@ -120,6 +120,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case abrirAceite
     case abrirDriveGoogle
     case abrirAgendaGoogle
+    case abrirCriacaoDeConta
     case copia(PedidoDaCopiaNaPonte)
     case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
@@ -340,6 +341,27 @@ public enum Ponte {
         return resposta
     }
 
+    /// O que a pessoa lê quando o serviço é deste Mac e não responde: não é a internet.
+    public static let servicoParado =
+        "O serviço deste Mac está parado. Abra “Ligar o serviço”, na pasta Aplicativos do seu usuário, e tente de novo."
+
+    /// Troca a frase de "sem internet" da resposta, sozinha ou em lote. O código continua o mesmo:
+    /// é por ele que o app usa a cópia e guarda na fila.
+    public static func comServicoParado(_ resposta: Any?) -> Any? {
+        guard var campos = resposta as? [String: Any] else { return resposta }
+        func trocar(_ item: [String: Any]) -> [String: Any] {
+            guard var erro = item["error"] as? [String: Any], erro["code"] as? String == "sem_internet"
+            else { return item }
+            erro["message"] = servicoParado
+            var novo = item
+            novo["error"] = erro
+            return novo
+        }
+        campos = trocar(campos)
+        if let itens = campos["data"] as? [[String: Any]] { campos["data"] = itens.map(trocar) }
+        return campos
+    }
+
     public static func resposta(_ situacao: SituacaoDoAcesso) -> [String: Any] {
         var acesso = ["status": situacao.estado.rawValue]
         acesso["notice"] = situacao.aviso?.rawValue
@@ -409,6 +431,7 @@ public enum Ponte {
         case "abrirAceite": return try semCampos(pedido, .abrirAceite)
         case "abrirDriveGoogle": return try semCampos(pedido, .abrirDriveGoogle)
         case "abrirAgendaGoogle": return try semCampos(pedido, .abrirAgendaGoogle)
+        case "abrirCriacaoDeConta": return try semCampos(pedido, .abrirCriacaoDeConta)
         case "copia": return .copia(try conferirCopia(pedido))
         case "privada":
             guard campos(pedido, ["contract", "type", "name", "input"]),

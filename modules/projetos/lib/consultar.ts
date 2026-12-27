@@ -63,6 +63,7 @@ function useRegistro<Lida>(
   de = JSON.stringify(parametros),
   ativo = true,
   somenteServico = false,
+  semPermissaoComoAusente = false,
 ) {
   const { dados: porta } = useCliente();
   const [estado, setEstado] = useState<{
@@ -83,13 +84,16 @@ function useRegistro<Lida>(
       })
       .catch((erro) => {
         if (!vale) return;
-        const ausente = erro instanceof FalhaDeDados && erro.codigo === "nao_encontrado";
+        const ausente =
+          erro instanceof FalhaDeDados &&
+          (erro.codigo === "nao_encontrado" ||
+            (semPermissaoComoAusente && erro.codigo === "sem_permissao"));
         setEstado({ de, erro: ausente ? "ausente" : "falha" });
       });
     return () => {
       vale = false;
     };
-  }, [porta, nome, chave, volta, ativo, somenteServico]);
+  }, [porta, nome, chave, volta, ativo, somenteServico, semPermissaoComoAusente]);
 
   const reler = useCallback(() => setVolta((atual) => atual + 1), []);
   const vale = estado.de === de;
@@ -107,7 +111,15 @@ export const useProjeto = (id: string) =>
   useRegistro("detalheDoProjeto", { id }, respostaDoProjeto);
 
 export const useVinculoDaTarefa = (id: string, externa = false) =>
-  useRegistro("projetoDaTarefa", { id }, respostaDoVinculo, JSON.stringify({ id }), true, externa);
+  useRegistro(
+    "projetoDaTarefa",
+    { id },
+    respostaDoVinculo,
+    JSON.stringify({ id }),
+    true,
+    externa,
+    true,
+  );
 /**
  * `inteiro` é o tipo que a pessoa pediu para ver todo. O que mora num serviço de fora é pedido à
  * parte: o resto aparece sem esperar por ele, e os nomes entram quando chegam.

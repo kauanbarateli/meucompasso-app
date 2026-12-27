@@ -231,6 +231,7 @@ extension Casca {
         guard terminandoSaida else { return nil }
         switch pedido {
         case .copia, .drive, .enviar, .privada, .preverExtrato, .entrar, .abrirDriveGoogle, .abrirAgendaGoogle,
+             .abrirCriacaoDeConta,
              .saida(.sair), .atualizacao(.atualizar):
             return RespostaDoServico(
                 .falha(codigo: "indisponivel", mensagem: "O app está saindo da conta."))

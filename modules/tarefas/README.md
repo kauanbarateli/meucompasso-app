@@ -14,7 +14,7 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - A composição pode registrar origens de tarefas pela porta `servidor.ts`. Cada origem lê em sua própria transação, e falha ou demora não impede a lista própria. A origem marcada com `naTransacao` lê na transação do pedido, sem prazo do registro: ela mesma isola o que puder falhar, e um erro do banco que escape dela recusa a consulta inteira. Itens externos são identificados por origem e situação original e são somente de leitura na origem. A composição pode fornecer o comando de ordem pessoal e a gravação das posições de uma origem; o Quadro usa a mesma regra de posição para itens próprios e externos.
 `interface.tsx` entrega as duas telas do que a fila do Mac deixa para a pessoa, `ResolverConflito` e `RascunhoRecuperado`, com os tipos de `@app/cliente/envio`: quem lê a fila é a casca. Nenhum lado vem marcado, e nada se descarta antes da escolha.
 
-- `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe identificador e título; ações exclusivas de origem também podem ocupar o rodapé e pedir uma ação após o detalhe sair do histórico.
+- `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe identificador e título; ações podem ocupar o rodapé, limitar-se a tarefas concluídas e pedir uma ação após o detalhe sair do histórico.
 - `lerTitulosDeTarefas` lê até 500 títulos de tarefas visíveis do titular, incluindo concluídas.
 
 ## Invariantes

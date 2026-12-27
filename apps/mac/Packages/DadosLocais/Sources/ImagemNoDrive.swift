@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import ShellKit
 
 extension DriveNoMac {
     func descartarImagem() {
@@ -43,20 +44,26 @@ extension DriveNoMac {
             self.descartarImagem()
         }
         return ["id": idDoDrive(idDaImagem), "width": imagem.largura, "height": imagem.altura,
-            "thumbnail": "data:image/jpeg;base64," + imagem.miniatura.base64EncodedString()] as [String: Any]
+            "thumbnail": ImagemParaRecorte.emURL(imagem.miniatura)] as [String: Any]
     }
 
     func recortarImagem(_ id: UUID, x: Double, y: Double, largura: Double, altura: Double,
-        finalidade: String, tela: Int, geracao atual: UUID) async throws -> String {
+        finalidade: String, projeto: CapaDoProjeto?, tela: Int, geracao atual: UUID) async throws -> String {
         guard let escolhida = imagemEscolhida, escolhida.id == id, transferencias.count < 40,
-            ["foto_perfil", "capa_painel"].contains(finalidade),
+            ["foto_perfil", "capa_painel", "capa_projeto"].contains(finalidade),
+            (finalidade == "capa_projeto") == (projeto != nil),
             finalidade != "foto_perfil" ||
                 abs(largura * Double(escolhida.imagem.largura) - altura * Double(escolhida.imagem.altura)) <= 1
         else { throw FalhaDoDrive.invalido }
         guard finalidade != "capa_painel" || largura * Double(escolhida.imagem.largura) >= 1224 else {
             throw FalhaDoDrive.escolha
         }
-        let dados = try escolhida.imagem.recortar(x: x, y: y, largura: largura, altura: altura)
+        // Os lados e a largura mínima de cada finalidade no serviço; a capa de projeto sai no
+        // tamanho que o site manda.
+        let dados = try escolhida.imagem.recortar(x: x, y: y, largura: largura, altura: altura,
+            saida: finalidade == "capa_projeto" ? (1000, 800) : nil,
+            ladoMaximo: finalidade == "foto_perfil" ? 1024 : 4096,
+            larguraMinima: finalidade == "capa_painel" ? 1224 : 1)
         guard dados.count <= ImagemParaRecorte.limiteDeBytes else { throw FalhaDoDrive.escolha }
         let cota = try await cota()
         let reserva = try await Task.detached { try cota.reservar(bytes: dados.count, paraCopiar: false) }.value
@@ -65,10 +72,12 @@ extension DriveNoMac {
             guard imagemEscolhida?.id == id else { throw FalhaDoDrive.invalido }
             try dados.write(to: reserva.arquivo, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: reserva.arquivo.path)
-            let escolha = Escolha(url: reserva.arquivo, nome: "imagem.jpg", tipo: .jpeg, tamanho: dados.count,
+            let tipo = ImagemParaRecorte.tipo(de: dados)
+            let escolha = Escolha(url: reserva.arquivo, nome: "imagem.\(tipo.extensao)", tipo: tipo, tamanho: dados.count,
                 identidade: try CopiaDoDrive.identificar(reserva.arquivo), vence: relogio.now + .seconds(600))
             let envio = EnvioNativoDoDrive(escolha: escolha, pasta: nil, item: nil, nome: nil)
             envio.finalidade = finalidade
+            envio.capa = projeto.map(CapaEmTroca.init)
             if finalidade == "capa_painel" { envio.miniatura = try ImagemParaRecorte(dados: dados).miniatura }
             envio.copia = (cota, reserva, SHA256.hash(data: dados).map { String(format: "%02x", $0) }.joined())
             transferencias[envio.id] = envio
@@ -113,6 +122,6 @@ extension DriveNoMac {
                 limiteDeEntrada: TipoDoDrive.limiteDoArquivoGuardado).miniatura
         }.value
         try conferirGeracao(atual)
-        return "data:image/jpeg;base64," + miniatura.base64EncodedString()
+        return ImagemParaRecorte.emURL(miniatura)
     }
 }

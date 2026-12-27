@@ -30,9 +30,11 @@ Tudo vale junto com o recibo ou não vale. O reenvio devolve o recibo gravado e 
 
 ## O lote do extrato
 
-`importarExtrato` cria o registro `lote_extrato` e `reverterExtrato` o edita; os lançamentos e as contas tocados são os efeitos. O arquivo vai de novo na confirmação, e o serviço refaz a prévia sob a trava do titular: o valor gravado é o que ele mesmo leu, e o FITID não passa pelo aplicativo.
+`importarExtrato` cria o registro `lote_extrato` e `reverterExtrato` o edita; os lançamentos e as contas tocados são os efeitos. O arquivo vai de novo na confirmação, e o serviço refaz a prévia sob a trava do titular: o valor gravado é o que ele mesmo leu, e o FITID não passa pelo aplicativo. A leitura do arquivo é só conta e acontece antes da transação (`conferirAntes`); o que depende do banco fica sob a trava.
 
-O teto do lote é o do leitor, 5.000 linhas, também no OFX. Cada linha gera no máximo dois efeitos (o lançamento e, na baixa, a conta), e 5.000 linhas cabem nos 10.000 efeitos do serviço. As 10.000 linhas do ticket não entram: o leitor recusa acima de 5.000. A medida com o contador preso está em `apps/web/tests/extrato-importacao.banco.test.ts` e **ainda não rodou**; se o outro comando da pessoa não couber nos 5 segundos de espera da trava, o teto desce. A baixa grava uma conta por vez, e um lote com milhares de baixas não foi medido.
+O corpo grande é lido só para o pedido que anuncia o comando no cabeçalho `x-app-command` (`corpoPeloNome`). Sem o anúncio vale o limite de antes, e o anúncio falso cai no limite do próprio comando.
+
+O teto do lote é o do leitor, 5.000 linhas, também no OFX. Cada linha gera no máximo dois efeitos (o lançamento e, na baixa, a conta), e 5.000 linhas cabem nos 10.000 efeitos do serviço. As 10.000 linhas do ticket não entram: o leitor recusa acima de 5.000. A medida com o contador preso está em `apps/web/tests/extrato-importacao.banco.test.ts` e **ainda não rodou**; se o outro comando da pessoa não couber nos 5 segundos de espera da trava, o teto desce. A baixa grava uma conta por vez, e um lote com milhares de baixas não foi medido. A medida roda com a conta vazia e com 5.000 lançamentos anteriores, e sai numa linha JSON (`"medida":"mc20"`).
 
 ## O que não muda
 

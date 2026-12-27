@@ -87,6 +87,26 @@ final class SaidaDaContaTests: XCTestCase {
         XCTAssertEqual(pedidos, ["encerrar", "sair"])
     }
 
+    func testMudarDeContaESairEsquecemAsImagensVistas() async throws {
+        let (casca, _, _) = await montar()
+        let pedido = PedidoDoDrive.lerImagem(UUID())
+        let imagem = RespostaDoServico(.dados(Data(#""data:image/jpeg;base64,AAAA""#.utf8)))
+        let semInternet = RespostaDoServico(.falha(codigo: "sem_internet", mensagem: "x"))
+        func ver(_ resposta: RespostaDoServico) -> RespostaDoServico {
+            casca.imagensVistas.conferir(pedido, resposta, antes: "conta-a", agora: "conta-a")
+        }
+        casca.conta = "conta-a"
+        _ = ver(imagem)
+        XCTAssertEqual(ver(semInternet), imagem)
+        casca.conta = "conta-b"
+        XCTAssertEqual(ver(semInternet), semInternet)
+
+        casca.conta = "conta-a"
+        _ = ver(imagem)
+        _ = await casca.atenderASaida(.sair(vistas: 2))
+        XCTAssertEqual(ver(semInternet), semInternet)
+    }
+
     func testSemAPaginaQuemConfirmaEOMacEContinuarNaoApaga() async throws {
         let (casca, copia, _) = await montar()
         var perguntadas: [Int?] = []

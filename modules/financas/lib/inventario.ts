@@ -337,6 +337,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       amount_cents: "texto",
       occurrence: "tecnico",
       action: "tecnico",
+      assigned_account: "tecnico",
+      kept_reason: "tecnico",
       entry_id: "tecnico",
       entry_version: "tecnico",
       bill_id: "tecnico",
@@ -348,7 +350,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     guarda:
       "As linhas do extrato importado, com dia, descrição, valor, identificadores OFX e a ligação escolhida.",
     para: "Reconhecer linhas repetidas e reverter somente alterações do lote.",
-    prazo: "Enquanto a conta existir. O arquivo original não fica guardado.",
+    prazo:
+      "Enquanto a conta existir. Ao reverter a importação, a descrição e os identificadores saem das linhas desfeitas. O arquivo original não fica guardado.",
     recebe,
   },
   {

@@ -70,6 +70,9 @@ interface Estado {
 }
 
 export interface Controle {
+  /** Prévia sintética do extrato, instalada pelo roteiro da tela. */
+  previaDoExtrato?: unknown;
+  importacoesDoExtrato?: unknown;
   /** Quantos envios são aplicados sem a resposta chegar. */
   perderRespostas: number;
   /** O próximo envio fica no ar até alguém chamar `soltar`. */
@@ -102,6 +105,12 @@ export interface Controle {
 
   projetosDeProva?: unknown;
   projetoDeProva?: unknown;
+  vinculoDeProjetoDeProva?: {
+    version: number;
+    projeto: string | null;
+    projetos: { id: string; nome: string }[];
+  };
+  falhaDoProjetoDaTarefa?: "sem_permissao";
   delegacoesDeProva?: unknown;
 
   resumoDaReuniao?: ResumoDaReuniao;
@@ -537,6 +546,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
       if (nome === "sessoesDeEstudo")
         return { items: structuredClone(estado.sessoesDeEstudo ?? []) };
+      if (nome === "planos") return { items: [] };
       if (nome === "preferenciaDeEstudos") return structuredClone(estado.preferenciaDeEstudos);
       if (nome === "ligacoesDeHabito")
         return { items: structuredClone(estado.ligacoesDeHabito ?? []) };
@@ -701,14 +711,35 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           receber: [],
         };
       }
+      if (nome === "importacoesDeExtrato" && controle.previaDoExtrato)
+        return structuredClone(
+          controle.importacoesDoExtrato ?? {
+            oculto: false,
+            versaoDaPreferencia: 1,
+            formato: null,
+            lotes: [],
+          },
+        );
       if (nome === "extratoDoMes") {
+        const contas = controle.previaDoExtrato
+          ? [
+              {
+                id: "00000000-0000-4000-8000-000000000001",
+                version: 1,
+                nome: "Corrente sintética",
+                tipo: "corrente",
+                saldoInicial: 0,
+                saldo: 0,
+              },
+            ]
+          : [];
         return {
           oculto: false,
           versaoDaPreferencia: 1,
-          temContasBancarias: false,
+          temContasBancarias: contas.length > 0,
           hoje: "2026-03-16",
           mes: parametros?.mes ?? "2026-03",
-          contasBancarias: [],
+          contasBancarias: contas,
           saldo: null,
           resultado: 0,
           lancamentos: [],
@@ -744,7 +775,13 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (nome === "historicoDeDelegacoesDoProjeto")
         return structuredClone(controle.delegacoesDeProva ?? { itens: [], continuar: null });
       if (nome === "projetosDasTarefas") return { vinculos: [] };
-      if (nome === "projetoDaTarefa") return { version: 1, projeto: null, projetos: [] };
+      if (nome === "projetoDaTarefa") {
+        if (controle.falhaDoProjetoDaTarefa)
+          throw new FalhaDeDados("sem_permissao", "Sem permissão.");
+        return structuredClone(
+          controle.vinculoDeProjetoDeProva ?? { version: 1, projeto: null, projetos: [] },
+        );
+      }
       // Nulo: a nota, o compromisso e o livro em memória não mostram a parte de Projetos.
       if (nome === "projetosDoRegistro") return null;
       // Sem cartão em memória: a faixa não aparece.
@@ -1030,6 +1067,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       return controle.tarefasInvalidas === "fuso"
         ? { ...resposta, fuso: "Fuso/Desconhecido" }
         : structuredClone(resposta);
+    },
+    async consultarComCorpo(nome) {
+      if (nome !== "extratos/previa" || !controle.previaDoExtrato)
+        throw new FalhaDeDados("nao_encontrado", "Sem prévia sintética.");
+      return structuredClone(controle.previaDoExtrato);
     },
     async enviar(operacao) {
       controle.enviosPorNome[operacao.command] =

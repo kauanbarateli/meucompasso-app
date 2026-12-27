@@ -7,8 +7,9 @@ export interface AcaoRegistradaDaTarefa {
   origens?: readonly string[];
   posicao?: "rodape";
   somenteOrigem?: boolean;
+  somenteConcluida?: boolean;
   Acao: ComponentType<{
-    tarefa: Pick<Tarefa, "id" | "title">;
+    tarefa: Pick<Tarefa, "id" | "title"> & Partial<Pick<Tarefa, "source">>;
     aposFechar?: ((acao: () => void) => void) | undefined;
   }>;
 }

@@ -6,6 +6,11 @@ const configuracao = (fase: string): NextConfig => ({
   // Duas pastas, para a atualização compilar uma enquanto a outra serve.
   ...(process.env.USO_LOCAL === "1" && { distDir: process.env.USO_DIST || ".next-uso" }),
   ...(process.env.FN07_ROTEIRO === "1" && { devIndicators: false as const }),
+  // Só os três roteiros que aquecem antes da primeira prova conservam as páginas compiladas.
+  ...(fase === PHASE_DEVELOPMENT_SERVER &&
+    process.env.AQUECER_ROTEIROS === "1" && {
+      onDemandEntries: { maxInactiveAge: 60 * 60_000, pagesBufferLength: 64 },
+    }),
   // O serviço que se instala em um computador roda sozinho, fora do repositório.
   ...(process.env.SERVICO_AUTONOMO === "1" && { output: "standalone" as const }),
   agentRules: false,

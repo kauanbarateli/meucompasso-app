@@ -71,6 +71,7 @@ import { capturaNativa } from "./captura-nativa.ts";
 import { canalComCopia, lerAreasDaCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
+import { avisoDe, Entrada, noPainel } from "./entrada.tsx";
 import type { EnvioNaTela } from "./envio.ts";
 import { ligarEstudosAoMotor } from "./estudos-do-motor.ts";
 import { useDevolverFoco, useFocoNoTitulo } from "./foco.ts";
@@ -94,6 +95,7 @@ import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
 import { resumoDaBarra } from "./resumo-da-barra.ts";
 import { TelaDeSaida } from "./saida.tsx";
+import { COMO_LIGAR, SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
@@ -116,10 +118,9 @@ const VOLTA_COM_A_CONEXAO = "O que depende do serviço volta quando a conexão v
 function situacao(falha: FalhaDaPonte | null) {
   switch (falha?.codigo) {
     case "sem_internet":
-      return {
-        titulo: "Sem internet",
-        descricao: VOLTA_COM_A_CONEXAO,
-      };
+      return servicoDesteMac()
+        ? { titulo: SERVICO_PARADO, descricao: COMO_LIGAR }
+        : { titulo: "Sem internet", descricao: VOLTA_COM_A_CONEXAO };
     case "app_desatualizado":
       return { titulo: "Atualize o app", descricao: falha.mensagem };
     default:
@@ -226,10 +227,10 @@ function AvisoDaSessao({
     async (lido: Acesso) => {
       setEsperando(lido.situacao === "entrando");
       if (lido.situacao === "entrando") return;
-      if (lido.aviso) return setMotivo(AVISOS[lido.aviso]);
+      if (lido.aviso) return setMotivo(avisoDe(lido.aviso));
       if (!noPainel(lido)) return setMotivo("A entrada não terminou.");
       await conferir().catch((falha: unknown) =>
-        setMotivo(falha instanceof FalhaDeDados ? falha.message : AVISOS.falhou),
+        setMotivo(falha instanceof FalhaDeDados ? falha.message : avisoDe("falhou")),
       );
     },
     [conferir],
@@ -247,7 +248,7 @@ function AvisoDaSessao({
   }
   function entrarDeNovo() {
     setMotivo(null);
-    void acesso.entrar().then(seguir, () => setMotivo(AVISOS.falhou));
+    void acesso.entrar().then(seguir, () => setMotivo(avisoDe("falhou")));
   }
   function cancelar() {
     void acesso.cancelar().then(
@@ -257,7 +258,7 @@ function AvisoDaSessao({
         setEsperando(false);
         setMotivo("Você cancelou a entrada.");
       },
-      () => setMotivo(AVISOS.falhou),
+      () => setMotivo(avisoDe("falhou")),
     );
   }
 
@@ -469,7 +470,6 @@ function Telas({
 const acesso = acessoDoMac(canalDoApp());
 
 /** Com o app ligado a uma conta, quem manda é o Painel; fora disso, a entrada. */
-const noPainel = ({ situacao }: Acesso) => situacao === "conectado" || situacao === "automatico";
 
 export function CascaDoMac(registro: TelasDaCasca) {
   const [atual, setAtual] = useState<Acesso | null>(null);
@@ -489,106 +489,7 @@ export function CascaDoMac(registro: TelasDaCasca) {
   return noPainel(atual) ? (
     <Aplicacao {...registro} pelaEntrada={atual.situacao === "conectado"} />
   ) : (
-    <Entrada acesso={atual} aoMudar={setAtual} />
-  );
-}
-
-function Situacao(props: ComponentProps<typeof TelaEstado>) {
-  const tela = useFocoNoTitulo(props.titulo);
-  return (
-    <main className="casca-situacao" ref={tela}>
-      <TelaEstado {...props} />
-    </main>
-  );
-}
-
-const AVISOS: Record<NonNullable<Acesso["aviso"]>, string> = {
-  recusada: "Você não autorizou o acesso. Nada mudou.",
-  vencida: "O pedido de entrada venceu.",
-  sem_internet: "Sem internet. Confira a conexão e tente de novo.",
-  falhou: "Não foi possível entrar. Tente de novo.",
-};
-
-/** A entrada pelo navegador do sistema, e o que acontece enquanto ela não vale. */
-function Entrada({ acesso: atual, aoMudar }: { acesso: Acesso; aoMudar: (novo: Acesso) => void }) {
-  const esperando = atual.situacao === "entrando";
-  // A volta do navegador acontece fora da página: ela pergunta até saber.
-  useEffect(() => {
-    if (!esperando) return;
-    const relogio = setInterval(() => {
-      void acesso.situacao().then(
-        (lido) => (noPainel(lido) ? location.reload() : aoMudar(lido)),
-        () => {},
-      );
-    }, 1_000);
-    return () => clearInterval(relogio);
-  }, [esperando, aoMudar]);
-  const pedir = (pedido: () => Promise<Acesso>) => () => {
-    void pedido().then(aoMudar, () => {});
-  };
-
-  if (atual.situacao === "indisponivel") {
-    return (
-      <Situacao
-        titulo="Entrada ainda não disponível"
-        descricao="O endereço do serviço ainda não foi publicado. A entrada vem numa próxima versão do app."
-      />
-    );
-  }
-  if (esperando) {
-    return (
-      <Situacao
-        titulo="Continue no navegador"
-        descricao="Termine a entrada na janela que abriu. Se você a fechou, tente de novo."
-        icone="sincronizando"
-        andamento
-      >
-        <Botao variante="contorno" onClick={pedir(acesso.entrar)}>
-          Tentar de novo
-        </Botao>
-        <Botao variante="contorno" onClick={pedir(acesso.cancelar)}>
-          Cancelar
-        </Botao>
-      </Situacao>
-    );
-  }
-  // O diálogo do Chaveiro só aparece depois deste botão.
-  if (atual.situacao === "trancado") {
-    const explicacao =
-      "O macOS não entregou o acesso deste Mac. Ao continuar, ele pode pedir a sua senha; se não abrir, você entra de novo pelo navegador. Nada foi apagado.";
-    return (
-      <Situacao
-        titulo="O acesso guardado não abriu"
-        descricao={atual.aviso ? `${AVISOS[atual.aviso]} ${explicacao}` : explicacao}
-        icone={atual.aviso ? "aviso" : "permissao"}
-      >
-        <Botao
-          onClick={() => {
-            void acesso.entrar().then(
-              (lido) => (noPainel(lido) ? location.reload() : aoMudar(lido)),
-              () => {},
-            );
-          }}
-        >
-          Continuar
-        </Botao>
-      </Situacao>
-    );
-  }
-  const pausado = atual.situacao === "pausado";
-  const porque = atual.aviso
-    ? AVISOS[atual.aviso]
-    : pausado
-      ? "O acesso deste Mac venceu ou foi encerrado."
-      : "A entrada abre no navegador do Mac. Ao terminar, volte para o app.";
-  return (
-    <Situacao
-      titulo={pausado ? "Pausado até entrar de novo" : "Entre na sua conta"}
-      descricao={pausado ? `${porque} Nada foi apagado.` : porque}
-      icone={atual.aviso === "sem_internet" ? "offline" : atual.aviso ? "aviso" : "permissao"}
-    >
-      <Botao onClick={pedir(acesso.entrar)}>{atual.aviso ? "Tentar de novo" : "Entrar"}</Botao>
-    </Situacao>
+    <Entrada acesso={atual} aoMudar={setAtual} porta={acesso} />
   );
 }
 

@@ -393,7 +393,56 @@
               "maximum": 1
             },
             "purpose": {
-              "enum": ["foto_perfil", "capa_painel"]
+              "enum": ["foto_perfil", "capa_painel", "capa_projeto"]
+            },
+            "project": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "version", "cover_id", "pending_cover_id"],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "cover_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pending_cover_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "capa_projeto"
+              }
+            }
+          },
+          "then": {
+            "required": ["project"]
+          },
+          "else": {
+            "not": {
+              "required": ["project"]
             }
           }
         },
@@ -912,7 +961,8 @@
             "cancelarEntrada",
             "abrirAceite",
             "abrirDriveGoogle",
-            "abrirAgendaGoogle"
+            "abrirAgendaGoogle",
+            "abrirCriacaoDeConta"
           ]
         }
       }
@@ -1295,7 +1345,8 @@
                   "curso",
                   "planoDeEstudos",
                   "planoNaExclusaoDoCurso",
-                  "faturasDoCartao"
+                  "faturasDoCartao",
+                  "importacoesDeExtrato"
                 ]
               }
             }
@@ -2281,6 +2332,7 @@
                     "planoNaExclusaoDoCurso",
                     "detalheDaConta",
                     "faturasDoCartao",
+                    "importacoesDeExtrato",
                     "capturaDeOrigem",
                     "capturas",
                     "detalheDaReserva",

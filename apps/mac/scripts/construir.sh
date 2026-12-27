@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Monta o app: pacote, binário e assinatura local, sem conta da Apple. É trabalho pesado.
 #
-#   construir.sh [--ensaio] [--conta arquivo.json] [--recibo valor] [--identificador id]
+#   construir.sh [--ensaio] [--conta arquivo.json | --servico endereço] [--recibo valor] [--identificador id]
 #                [--produto produto.json] [--destino pasta] [--versao 0.0.0] [--compilacao N]
 #
 #   --ensaio   identificador próprio, terminado em .ensaio, e ordens pela entrada padrão
 #   --conta    compilação de teste: leva o endereço do serviço local e a conta sintética. Sem
 #              --ensaio, sai o app de teste: identificador em .teste, "(teste)" no nome
+#   --servico  o app de verdade, sem "(teste)", ligado a um serviço: leva só o endereço, e a
+#              entrada é pelo navegador. Sem --conta e sem --ensaio
 #   --recibo   valor do recibo de instalação, guardado dentro do app
-#   --identificador  o do app de teste daquela instalação, terminado em .teste
+#   --identificador  o do app de teste daquela instalação, terminado em .teste; com --servico, o
+#                    do app de verdade instalado fora do destino de sempre, em .x<resumo>
 #   --versao, --compilacao  no lugar dos de identidade.json: é como o ensaio faz duas versões
 #
 #   LISTA_DE_VERSOES          endereço HTTPS da lista assinada de versões
@@ -22,11 +25,12 @@ raiz="$(cd "$(dirname "$0")/../../.." && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 ensaio="" conta="" recibo="" proprio="" produto="$raiz/produto.json" destino="$raiz/dist/mac"
-versao="" compilacao=""
+versao="" compilacao="" servico=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ensaio) ensaio=1; shift ;;
     --conta) conta="$2"; shift 2 ;;
+    --servico) servico="$2"; shift 2 ;;
     --recibo) recibo="$2"; shift 2 ;;
     --identificador) proprio="$2"; shift 2 ;;
     --produto) produto="$2"; shift 2 ;;
@@ -51,10 +55,20 @@ if [ -n "$conta" ] && [ -z "$ensaio" ]; then
   arquivo="$arquivo-teste"
   nome="$nome (teste)"
 fi
+if [ -n "$servico" ]; then
+  [ -z "$conta$ensaio" ] || { echo "--servico não vai com --conta nem com --ensaio." >&2; exit 64; }
+  [[ "$servico" =~ ^(http://(localhost|127\.0\.0\.1)(:[0-9]+)?|https://[A-Za-z0-9.-]+(:[0-9]+)?)$ ]] ||
+    { echo "--servico pede uma origem https, ou http nesta máquina." >&2; exit 64; }
+fi
+base="$(ler "$identidade" identificador)"
 if [ -n "$proprio" ]; then
-  [ -n "$teste" ] && [[ "$proprio" == "$(ler "$identidade" identificador)".*.teste ||
-    "$proprio" == "$(ler "$identidade" identificador)".teste ]] ||
-    { echo "--identificador só vale para o app de teste e termina em .teste." >&2; exit 64; }
+  if [ -n "$teste" ]; then
+    [[ "$proprio" == "$base".*.teste || "$proprio" == "$base".teste ]] ||
+      { echo "--identificador do app de teste termina em .teste." >&2; exit 64; }
+  elif [ -z "$servico" ] || ! [[ "$proprio" == "$base" || "$proprio" =~ ^"$base"\.x[0-9a-f]+$ ]]; then
+    echo "--identificador só vale para o app de teste ou com --servico." >&2
+    exit 64
+  fi
   identificador="$proprio"
 fi
 if [ -n "${GRUPO_DO_WIDGET:-}" ]; then
@@ -110,8 +124,9 @@ fi
 plutil -insert NSHighResolutionCapable -bool true "$info"
 plutil -insert LSHasLocalizedDisplayName -bool true "$info"
 plutil -insert VersaoDoContrato -integer "$contrato" "$info"
-# Só o app de verdade atende o esquema de links: o de ensaio e o de teste não o disputam.
-if [ -z "$ensaio$teste" ]; then
+# Só o app de verdade atende o esquema de links: o de ensaio, o de teste e a cópia instalada à
+# parte não o disputam.
+if [ -z "$ensaio$teste" ] && [ "$identificador" = "$base" ]; then
   plutil -insert CFBundleURLTypes -json \
     "[{\"CFBundleURLName\":\"$identificador\",\"CFBundleURLSchemes\":[\"$(ler "$identidade" esquemaDeLinks)\"]}]" \
     "$info"
@@ -126,6 +141,12 @@ if [ -n "$conta" ]; then
   cp "$conta" "$app/Contents/Resources/ensaio.json"
   # O serviço de teste atende em http, nesta máquina.
   plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$info"
+fi
+
+if [ -n "$servico" ]; then
+  printf '{"api":"%s"}\n' "$servico" >"$app/Contents/Resources/servico.json"
+  [[ "$servico" != http://* ]] ||
+    plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$info"
 fi
 
 if [ -n "$recibo" ]; then printf '%s' "$recibo" >"$app/Contents/Resources/recibo"; fi

@@ -340,3 +340,143 @@ it("uma ocorrência anterior reconhecida pelo FITID não reconhece outra linha p
     }).map((item) => item.situacao),
   ).toEqual(["nova", "conhecida"]);
 });
+
+it.each([
+  ["aspas sem par", '"'.repeat(1_999_999)],
+  ["um campo por caractere", ";".repeat(1_999_999)],
+  ["linhas em branco", "\n".repeat(1_999_999)],
+  ["um campo de 2 MB", `01/03/2027;${"x".repeat(1_999_000)};-1,00`],
+  ["valor com milhares sem fim", `01/03/2027;x;${"1.".repeat(999_000)}`],
+])("lê ou recusa arquivo CSV hostil sem travar: %s", (_nome, texto) => {
+  const inicio = performance.now();
+  try {
+    lerExtratoCsv(bytes(texto), { ...mapa, separador: ";" });
+  } catch {
+    // Recusar também vale: o que se mede é o tempo.
+  }
+  expect(performance.now() - inicio).toBeLessThan(1_500);
+});
+
+it("caractere de controle na descrição é erro da linha, e as outras seguem", () => {
+  const lido = lerExtratoCsv(
+    bytes("Data;Descricao;Valor\n01/03/2027;Com\u0000nulo;-1,00\n01/03/2027;Certa;-2,00"),
+    mapa,
+  );
+  expect(lido.linhas[0]).toEqual({ linha: 2, erro: "descricao_invalida" });
+  expect(lido.linhas[1]).toMatchObject({ descricao: "Certa" });
+});
+
+const identidade = { instituicao: "001", agencia: null, conta: "007" };
+const cafe = (fitid: string) => ({
+  linha: 1,
+  dia: "2027-03-18",
+  descricao: "Café",
+  centavos: -500,
+  fitid,
+  identidadeConfiavel: true,
+});
+const jaImportado = {
+  conta: "banco",
+  dia: "2027-03-18",
+  descricao: "Café",
+  centavos: -500,
+  repeticao: 1,
+  ofx: { ...identidade, fitid: "a" },
+  registro: "lancado",
+};
+const doLancado = {
+  id: "lancado",
+  tipo: "lancamento" as const,
+  dia: "2027-03-18",
+  centavos: -500,
+  version: 1,
+};
+
+it("compra igual com outro FITID não some: vira provável vínculo", () => {
+  const referencias = {
+    importadas: [jaImportado],
+    vinculos: [doLancado],
+    identidadeOfx: identidade,
+  };
+  expect(preverExtrato("banco", [cafe("b")], referencias)).toMatchObject([
+    { situacao: "possivel_vinculo", possiveis: [{ id: "lancado" }] },
+  ]);
+  expect(preverExtrato("banco", [cafe("a")], referencias)).toMatchObject([
+    { situacao: "conhecida" },
+  ]);
+  // Com as duas no arquivo, o lançamento já é da primeira: a segunda é nova.
+  expect(preverExtrato("banco", [cafe("b"), cafe("a")], referencias)).toMatchObject([
+    { situacao: "nova" },
+    { situacao: "conhecida" },
+  ]);
+});
+
+it("o lançamento importado que nenhuma linha reconheceu volta a ser candidato", () => {
+  const referencias = { importadas: [jaImportado], vinculos: [doLancado] };
+  const comOutroTexto = { linha: 1, dia: "2027-03-19", descricao: "CAFETERIA", centavos: -500 };
+  expect(preverExtrato("banco", [comOutroTexto], referencias)).toMatchObject([
+    { situacao: "possivel_vinculo", possiveis: [{ id: "lancado" }] },
+  ]);
+});
+
+it("a reversão só retira a conta que o vínculo deu se ninguém mexeu depois", () => {
+  expect(
+    planejarReversaoDoExtrato([
+      { linha: 1, tipo: "conta_atribuida", versaoCriada: 2, versaoAtual: 2 },
+      { linha: 2, tipo: "conta_atribuida", versaoCriada: 2, versaoAtual: 3 },
+    ]).map(({ acao }) => acao),
+  ).toEqual(["retirar_conta", "preservar"]);
+});
+
+it("entre valores iguais em dias seguidos, o mais perto vem primeiro e não some no corte", () => {
+  const dias = [9, 10, 11, 12, 13, 14, 15].map((n) => `2027-03-${String(n).padStart(2, "0")}`);
+  const vinculos = dias.flatMap((dia) =>
+    [1, 2].map((n) => ({
+      id: `${dia}-${n}`,
+      tipo: "lancamento" as const,
+      dia,
+      centavos: -500,
+      version: 1,
+    })),
+  );
+  const linhas = dias.map((dia, n) => ({ linha: n + 1, dia, descricao: "Café", centavos: -500 }));
+  const lida = preverExtrato("banco", linhas, {
+    importadas: [],
+    vinculos,
+    maximoDeVinculos: 5,
+  });
+  const doDia12 = lida[3];
+  if (!doDia12 || !("possiveis" in doDia12)) throw new Error("Linha sem opções.");
+  expect(doDia12.possiveis.map(({ id }) => id)).toEqual([
+    "2027-03-12-1",
+    "2027-03-12-2",
+    "2027-03-11-1",
+    "2027-03-11-2",
+    "2027-03-13-1",
+  ]);
+});
+
+it("mostra todas as do próprio dia, até 20, e corta em cinco só as dos outros dias", () => {
+  const opcoes = (dia: string, quantas: number) =>
+    Array.from({ length: quantas }, (_, n) => ({
+      id: `${dia}-${n}`,
+      tipo: "lancamento" as const,
+      dia: `2027-03-${dia}`,
+      centavos: -500,
+      version: 1,
+    }));
+  const linha = { linha: 1, dia: "2027-03-12", descricao: "Café", centavos: -500 };
+  const dias = (noDia: number) => {
+    const [lida] = preverExtrato("banco", [linha], {
+      importadas: [],
+      vinculos: [...opcoes("11", 4), ...opcoes("12", noDia), ...opcoes("13", 4)],
+      maximoNoDia: 20,
+      maximoDeVinculos: 5,
+    });
+    if (!lida || !("possiveis" in lida)) throw new Error("Linha sem opções.");
+    return lida.possiveis.map(({ dia }) => dia.slice(-2));
+  };
+  const fora = ["11", "11", "11", "11", "13"];
+  expect(dias(8)).toEqual([...Array(8).fill("12"), ...fora]);
+  expect(dias(25)).toEqual([...Array(20).fill("12"), ...fora]);
+});

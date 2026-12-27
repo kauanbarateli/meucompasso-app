@@ -55,6 +55,7 @@ export function CofreAbertoNaTela({
   const [conflito, setConflito] = useState(false);
   const [revelar, setRevelar] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [revisao, setRevisao] = useState(0);
@@ -167,12 +168,12 @@ export function CofreAbertoNaTela({
     const conteudo = excluir ? atual?.conteudo : rascunho;
     if (!conteudo || salvando.current) return;
     salvando.current = true;
+    setEnviando(true);
     const registro = comoCopia ? undefined : atual;
     const anterior = pendente.current;
     const id = anterior?.id ?? registro?.id ?? cliente.ids.novo();
     const versao = registro ? registro.versao + 1 : 1;
     setErro("");
-    setCarregando(true);
     try {
       let operacao = anterior?.operacao;
       if (!operacao) {
@@ -268,7 +269,7 @@ export function CofreAbertoNaTela({
       }
     } finally {
       salvando.current = false;
-      if (!aberto.controle.signal.aborted) setCarregando(false);
+      if (!aberto.controle.signal.aborted) setEnviando(false);
     }
   }
 
@@ -319,12 +320,12 @@ export function CofreAbertoNaTela({
     setErro("");
   }
   function trocarItem(id: string | null, novo = false) {
-    if (aguardaRecibo || carregando) return;
+    if (aguardaRecibo || enviando || salvando.current) return;
     if (mudou()) setPergunta({ tipo: "trocar", id, novo });
     else mudarItem(id, novo);
   }
   function confirmar() {
-    if (carregando) return;
+    if (enviando || salvando.current) return;
     const decisao = pergunta;
     setPergunta(null);
     if (!decisao) return;
@@ -337,7 +338,7 @@ export function CofreAbertoNaTela({
   }
 
   return (
-    <div className="cofre-aberto" onFocusCapture={foco.aoFocar}>
+    <div className="cofre-aberto" ref={foco.regiao} onFocusCapture={foco.aoFocar}>
       {pergunta && (
         <PerguntaDeDescarte
           continuarRef={continuarRef}
@@ -348,7 +349,12 @@ export function CofreAbertoNaTela({
           }
           rotuloContinuar={pergunta.tipo === "excluir" ? "Cancelar" : "Continuar editando"}
           rotuloDescartar={pergunta.tipo === "excluir" ? "Excluir" : "Descartar alterações"}
-          continuar={() => foco.continuar(() => setPergunta(null))}
+          continuar={() =>
+            foco.continuar(
+              () => setPergunta(null),
+              pergunta.tipo === "excluir" ? "cofre-excluir" : undefined,
+            )
+          }
           descartar={confirmar}
         />
       )}
@@ -382,6 +388,7 @@ export function CofreAbertoNaTela({
               <li key={item.id}>
                 <Botao
                   variante="texto"
+                  disabled={aguardaRecibo || enviando}
                   aria-pressed={selecionado === item.id}
                   onClick={() => trocarItem(item.id)}
                 >
@@ -390,14 +397,16 @@ export function CofreAbertoNaTela({
               </li>
             ))}
         </ul>
-        <Botao onClick={() => trocarItem(null, true)}>Novo item</Botao>
+        <Botao disabled={aguardaRecibo || enviando} onClick={() => trocarItem(null, true)}>
+          Novo item
+        </Botao>
         <p>O conteúdo é cifrado neste aparelho antes de sair.</p>
       </section>
       <section className="cofre-detalhe" aria-label="Detalhe do item" hidden={pergunta !== null}>
         {rascunho ? (
           <>
             <h2>{atual ? "Editar item" : "Novo item"}</h2>
-            <fieldset disabled={aguardaRecibo}>
+            <fieldset disabled={aguardaRecibo || enviando}>
               <legend>Dados do item</legend>
               <label htmlFor="cofre-tipo">Tipo</label>
               <select
@@ -472,8 +481,9 @@ export function CofreAbertoNaTela({
             <div className="cofre-acoes">
               <Botao
                 variante="contorno"
-                disabled={aguardaRecibo || carregando}
+                disabled={aguardaRecibo || enviando}
                 onClick={() => {
+                  if (enviando || salvando.current) return;
                   if (mudou()) setPergunta({ tipo: "cancelar" });
                   else {
                     setRascunho(null);
@@ -484,7 +494,7 @@ export function CofreAbertoNaTela({
                 Cancelar
               </Botao>
               <Botao
-                disabled={carregando || pedeSenha || !rascunho.title.trim()}
+                disabled={enviando || pedeSenha || !rascunho.title.trim()}
                 onClick={() => void salvar(conflito)}
               >
                 {aguardaRecibo ? "Tentar mesmo envio" : conflito ? "Guardar como cópia" : "Guardar"}
@@ -537,12 +547,16 @@ export function CofreAbertoNaTela({
               <p>{conteudoAtual.note}</p>
             )}
             <div className="cofre-acoes">
-              <Botao disabled={aguardaRecibo} onClick={() => setRascunho({ ...conteudoAtual })}>
+              <Botao
+                disabled={aguardaRecibo || enviando || carregando}
+                onClick={() => setRascunho({ ...conteudoAtual })}
+              >
                 Editar
               </Botao>
               <Botao
+                id="cofre-excluir"
                 variante="contorno"
-                disabled={carregando || pedeSenha}
+                disabled={enviando || pedeSenha || carregando}
                 onClick={() => {
                   if (aguardaRecibo) void salvar(false, true);
                   else setPergunta({ tipo: "excluir" });
@@ -574,20 +588,20 @@ export function CofreAbertoNaTela({
               onChange={(e) => setSenhaDeNovo(e.target.value)}
             />
             <Botao
-              disabled={!senhaDeNovo || carregando}
+              disabled={!senhaDeNovo || enviando}
               onClick={() => {
                 const digitada = senhaDeNovo;
                 setSenhaDeNovo("");
-                setCarregando(true);
+                setEnviando(true);
                 void reautenticar(digitada)
                   .then(() => {
                     setPedeSenha(false);
-                    setCarregando(false);
+                    setEnviando(false);
                     void salvar();
                   })
                   .catch(() => {
                     if (aberto.controle.signal.aborted) return;
-                    setCarregando(false);
+                    setEnviando(false);
                     setErro(
                       "Não foi possível renovar o acesso. A edição continua aqui; confira a senha e tente de novo.",
                     );

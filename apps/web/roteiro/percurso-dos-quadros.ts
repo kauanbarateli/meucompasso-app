@@ -207,7 +207,7 @@ export const QUADROS: readonly QuadroDoPercurso[] = [
     endereco: "/tarefas",
     ticket: "MC12-01",
     passos: [
-      "Conectar o simulador do ClickUp, selecionar o espaço e abrir a importação de tarefas.",
+      "Conectar o simulador do ClickUp e conferir a escolha de espaço e lista na janela da conexão.",
       "Repetir em Claro e Grafite.",
     ],
     acao: "integracao",

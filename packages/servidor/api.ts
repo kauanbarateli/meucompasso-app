@@ -105,6 +105,7 @@ export interface Api {
 
 /** A conta para a qual a tela foi montada. Com sessão por cookie, todo pedido a leva. */
 const CONTA_DA_TELA = "x-app-account";
+const COMANDO_DO_CORPO = "x-app-command";
 
 /**
  * O cookie é um só para todas as abas: entrar como outra pessoa troca a sessão por baixo da
@@ -170,11 +171,20 @@ export function criarApi(fontes: FontesDaApi): Api {
   const lerCorpo = async (pedido: Request, maximo = CORPO_MAXIMO) =>
     corpos.get(pedido) ?? lerCorpoBruto(pedido, maximo);
 
-  // Quanto se lê antes de saber qual é o comando. O limite de cada um é conferido depois.
+  // Quanto se lê antes de saber qual é o comando. O limite de cada um é conferido depois. O que
+  // passa dele só é lido para o comando anunciado no cabeçalho.
+  const comandos = modulos.flatMap((modulo) => Object.entries(modulo.comandos));
   const corpoDosComandos = Math.max(
     CORPO_MAXIMO,
-    ...modulos.flatMap((m) => Object.values(m.comandos).map((c) => c.corpoMaximo ?? 0)),
+    ...comandos.map(([, c]) => (c.corpoPeloNome ? 0 : (c.corpoMaximo ?? 0))),
   );
+  const corposAnunciados = new Map(
+    comandos.flatMap(([nome, c]) =>
+      c.corpoPeloNome && c.corpoMaximo ? [[nome, c.corpoMaximo] as const] : [],
+    ),
+  );
+  const corpoDoPedido = (pedido: Request) =>
+    corposAnunciados.get(pedido.headers.get(COMANDO_DO_CORPO) ?? "") ?? corpoDosComandos;
   const serieDaAtividade = versaoDasAcoes(modulos);
   const consultasNoCorpo = new Set(
     modulos.flatMap((modulo) =>
@@ -307,7 +317,7 @@ export function criarApi(fontes: FontesDaApi): Api {
 
   async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
     conferirOrigem(pedido, sessao);
-    const { valor, tamanho } = await lerCorpo(pedido, corpoDosComandos);
+    const { valor, tamanho } = await lerCorpo(pedido, corpoDoPedido(pedido));
     const nome =
       valor && typeof valor === "object" && !Array.isArray(valor)
         ? (valor as Record<string, unknown>).command
@@ -781,7 +791,7 @@ export function criarApi(fontes: FontesDaApi): Api {
             async () => {
               const corpoLido = await lerCorpoBruto(
                 pedido,
-                escrita ? corpoDosComandos : CORPO_MAXIMO,
+                escrita ? corpoDoPedido(pedido) : CORPO_MAXIMO,
               );
               corpos.set(pedido, corpoLido);
               if (recebimento) idDoRecebimento = lerRecebimento(corpoLido.valor)?.request_id;

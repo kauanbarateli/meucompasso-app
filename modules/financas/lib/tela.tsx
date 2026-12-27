@@ -376,6 +376,7 @@ export function TelaFinancas() {
             <JanelaDeExtrato
               contas={contas}
               oculto={dados.extrato.oculto}
+              aoMudar={recarregar}
               acionador={aberta.acionador}
               aoFechar={fechar}
             />

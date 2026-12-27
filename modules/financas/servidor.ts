@@ -341,6 +341,8 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     campos: extratoImportado,
     sigilosos: ["content", "mapping", "choices"],
     corpoMaximo: CORPO_DO_EXTRATO,
+    corpoPeloNome: true,
+    conferirAntes: doExtrato.conferirAntes,
     impedimento: doExtrato.impedimento,
     efeitosDepoisDeGravar: doExtrato.efeitos,
   };
@@ -847,6 +849,8 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             entry_id: { rotulo: "Lançamento" },
             bill_id: { rotulo: "Conta a pagar" },
             payment_id: { rotulo: "Pagamento" },
+            assigned_account: { rotulo: "Deu a conta bancária ao lançamento" },
+            kept_reason: { rotulo: "Por que ficou na reversão" },
             reverted_at: { rotulo: "Revertido em", formato: "instante" },
           },
         },
@@ -1092,6 +1096,8 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
               "entry_id",
               "bill_id",
               "payment_id",
+              "assigned_account",
+              "kept_reason",
               "reverted_at",
             ])
             .where("owner_id", "=", contexto.titular)

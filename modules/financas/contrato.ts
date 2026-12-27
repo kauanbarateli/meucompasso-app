@@ -40,7 +40,12 @@ const possibilidadeDoExtrato = z.object({
   dia: z.string(),
   centavos: z.number().int(),
   version: z.number().int(),
+  description: z.string().nullable(),
+  account_id: z.string().nullable(),
+  /** `importado`: veio de outra importação, e nenhuma linha deste arquivo o reconheceu. */
+  origin: z.enum(["conta_em_aberto", "conta_paga", "lancamento", "transferencia", "importado"]),
 });
+export type OrigemDoVinculo = z.infer<typeof possibilidadeDoExtrato>["origin"];
 const linhaPreviaDoExtrato = z.union([
   z.object({
     situacao: z.literal("erro"),
@@ -203,7 +208,7 @@ const privacidade = { oculto: z.boolean(), versaoDaPreferencia: z.number().int()
 const quantia = z.number().int().nullable();
 
 const total = z.number().int();
-/** Nulo: a conta bancária não existe para quem pede. */
+/** Nulo, respondido como 404: a conta bancária não existe para quem pede. */
 export const respostaDasImportacoes = z
   .object({
     ...privacidade,
@@ -230,6 +235,8 @@ export const respostaDasImportacoes = z
             linha: total,
             dia: z.string(),
             descricao: z.string(),
+            /** Alterado por você, usado num pagamento de fatura ou em outra importação. */
+            motivo: z.enum(["alterado", "fatura", "outro_extrato"]),
             centavos: quantia,
           }),
         ),

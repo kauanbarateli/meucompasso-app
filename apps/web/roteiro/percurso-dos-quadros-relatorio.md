@@ -17,9 +17,12 @@ O percurso usa dados sintéticos e, onde o exemplo do quadro é reproduzível, m
 | 22-2575: tarefa de estudo | O título corresponde ao quadro; o projeto vinculado usa um nome sintético. | Conferir a identificação do projeto. |
 | 21-6950: sessão | O plano cria matéria, curso e sessões sintéticos; o nome e a data da sessão podem diferir do quadro. | Conferir a janela de sessão. |
 | 21-6725, 21-6738 e 21-6751: eventos | Títulos, horários, durações e locais seguem os quadros; conta e transcrição são sintéticas e as datas acompanham a semana do ensaio. | Conferir a vinculação e os detalhes reais depois da prova. |
-| 26-2564: resposta | A resposta do quadro é a pergunta pronta sobre o dia, que consulta o serviço sem IA; a pergunta livre usa a IA simulada. | O percurso exercita ambas e termina na resposta pronta. |
+| 26-2564: resposta | A resposta do quadro é a pergunta pronta sobre o dia, que consulta o serviço sem IA; a pergunta livre usa a IA simulada. | O percurso registra a resposta pronta e depois exercita a pergunta livre. |
 | 6-53, 6-229 e 12-32: detalhes de tarefas do ClickUp | O simulador disponível fornece uma tarefa de exemplo. | Os três percursos abrem o mesmo registro sintético; conferir as diferenças de estado. |
-| 6-165 e 22-2528: seleção no ClickUp | O percurso abre as configurações atuais da conexão, depois da escolha do espaço. | Conferir a apresentação em relação aos quadros. |
+| 6-165: importar ClickUp | O quadro oferece seleção de tarefas e “Trazer para hoje”; a conexão atual seleciona espaços e listas. | Mudou por decisão do plano (MC12-01); o percurso confere a escolha de espaço e lista. |
+| 22-2528: seleção no ClickUp | O percurso abre as configurações atuais da conexão, depois da escolha do espaço. | Conferir a apresentação em relação ao quadro. |
+| 21-3392: Estudos | O quadro mostra “Meta semanal” e “Aulas e revisões”; a tela atual não apresenta esses blocos. | Conferir a lacuna na tela. |
+| 22-2589: tarefa concluída | O quadro oferece “Ver projeto”; o detalhe atual oferece escolha de projeto, mas não o botão. | Conferir a lacuna na tela. |
 | 21-5575, 21-5250, 21-6939 e 21-6621: Cofre | O percurso usa os estados do Cofre atual e um item sintético. | Conferir a correspondência visual. |
 | 11-87: janela “Tarefas” com próximos prazos e ClickUp | O Painel apresenta o bloco “Tarefas de hoje” e a lista completa é uma tela; não localizei a janela equivalente. | O percurso registra o bloco atual e esta diferença; não é aprovação visual. |
 | 6-98: janela “Avisos das contas” | O sino abre “Central de avisos”, que reúne avisos de tipos diferentes. | Conferir na aprovação; o roteiro registra a central. |

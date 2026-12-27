@@ -242,6 +242,11 @@ final class CascaTests: XCTestCase {
         XCTAssertEqual(abertos, [])
     }
 
+    func testCriarContaAbreNoNavegadorATelaFixaDoServico() async throws {
+        _ = try await postar(["contract": Ponte.contrato, "type": "abrirCriacaoDeConta"])
+        XCTAssertEqual(abertos.map(\.absoluteString), ["https://servico.exemplo.invalid/criar-conta?origem=app"])
+    }
+
     func testOAceiteAbreNoNavegadorOEnderecoDoAppENaoOQueAPaginaDiz() async throws {
         _ = try await postar(["contract": Ponte.contrato, "type": "abrirAceite"])
         let recusa = try await recusaDe(

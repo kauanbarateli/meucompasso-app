@@ -285,6 +285,7 @@ const SOBRE_O_ACESSO = new Set([
   "abrirAceite",
   "abrirDriveGoogle",
   "abrirAgendaGoogle",
+  "abrirCriacaoDeConta",
 ]);
 
 /**
@@ -945,6 +946,7 @@ export function acessoDoMac(canal: CanalDaPonte) {
     abrirAceite: () => pedir("abrirAceite"),
     abrirDriveGoogle: () => pedir("abrirDriveGoogle"),
     abrirAgendaGoogle: () => pedir("abrirAgendaGoogle"),
+    abrirCriacaoDeConta: () => pedir("abrirCriacaoDeConta"),
   };
 }
 
@@ -960,6 +962,26 @@ const TIPOS_DRIVE = new Set([
   "abrirArquivo",
 ]);
 
+/** O projeto como a tela o via: o app troca a capa por comando, e conflito recusa. */
+export interface CapaDoProjetoNoMac {
+  id: string;
+  version: number;
+  cover_id: string | null;
+  pending_cover_id: string | null;
+}
+
+function capaDoProjeto(valor: unknown): boolean {
+  return (
+    objeto(valor) &&
+    campos(valor, ["id", "version", "cover_id", "pending_cover_id"]) &&
+    texto(valor.id, ID) &&
+    Number.isSafeInteger(valor.version) &&
+    Number(valor.version) >= 1 &&
+    (valor.cover_id === null || texto(valor.cover_id, ID)) &&
+    (valor.pending_cover_id === null || texto(valor.pending_cover_id, ID))
+  );
+}
+
 function pedidoDoDrive(pedido: Objeto): boolean {
   const campo = (...extras: string[]) => so(pedido, ["contract", "type", ...extras]);
   switch (pedido.type) {
@@ -971,6 +993,7 @@ function pedidoDoDrive(pedido: Objeto): boolean {
       return campos(pedido, ["contract", "type", "selection_id"]) && texto(pedido.selection_id, ID);
     case "recortarImagem": {
       const { x, y, width, height } = pedido;
+      const deProjeto = pedido.purpose === "capa_projeto";
       return (
         campos(pedido, [
           "contract",
@@ -981,9 +1004,11 @@ function pedidoDoDrive(pedido: Objeto): boolean {
           "width",
           "height",
           "purpose",
+          ...(deProjeto ? ["project"] : []),
         ]) &&
         texto(pedido.selection_id, ID) &&
-        (pedido.purpose === "foto_perfil" || pedido.purpose === "capa_painel") &&
+        (deProjeto || pedido.purpose === "foto_perfil" || pedido.purpose === "capa_painel") &&
+        (!deProjeto || capaDoProjeto(pedido.project)) &&
         typeof x === "number" &&
         typeof y === "number" &&
         typeof width === "number" &&
@@ -1083,7 +1108,7 @@ export function driveDoMac(canal: CanalDaPonte) {
       if (
         typeof dado !== "string" ||
         dado.length > 170_691 ||
-        !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(dado)
+        !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(dado)
       )
         return falha();
       return dado;
@@ -1108,7 +1133,7 @@ export function driveDoMac(canal: CanalDaPonte) {
         Number(imagem.height) > 4096 ||
         typeof imagem.thumbnail !== "string" ||
         imagem.thumbnail.length > 170_691 ||
-        !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
+        !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagem.thumbnail)
       )
         return falha();
       return imagem as { id: string; width: number; height: number; thumbnail: string };
@@ -1119,9 +1144,16 @@ export function driveDoMac(canal: CanalDaPonte) {
     async recortarImagem(
       id: string,
       recorte: { x: number; y: number; width: number; height: number },
-      purpose: "foto_perfil" | "capa_painel",
+      purpose: "foto_perfil" | "capa_painel" | "capa_projeto",
+      projeto?: CapaDoProjetoNoMac,
     ): Promise<string> {
-      const dado = await pedir({ type: "recortarImagem", selection_id: id, ...recorte, purpose });
+      const dado = await pedir({
+        type: "recortarImagem",
+        selection_id: id,
+        ...recorte,
+        purpose,
+        ...(projeto && { project: projeto }),
+      });
       if (!texto(dado, ID)) return falha();
       return dado as string;
     },

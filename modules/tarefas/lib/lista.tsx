@@ -1457,6 +1457,7 @@ export function ListaDeTarefas({
               ?.filter(
                 (acao) =>
                   acao.posicao === "rodape" &&
+                  (!acao.somenteConcluida || externaAberta.status === "done") &&
                   acao.origens?.includes(externaAberta.source?.id ?? ""),
               )
               .map(({ id: idDaAcao, Acao }) => (

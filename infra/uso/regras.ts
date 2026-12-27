@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parseAllDocuments } from "yaml";
 import { exigirBancoLocal } from "../../packages/testes/banco-local.ts";
+import { senhaDe } from "./senha.ts";
 
 /**
  * Onde o ambiente mora. A prova (`USO_PROVA=1`) troca os três juntos e exige outra pasta.
@@ -83,7 +84,9 @@ export function ambienteBase(origem: NodeJS.ProcessEnv = process.env): Record<st
 }
 
 export function ambienteDoServico(pasta: string, origem: NodeJS.ProcessEnv = process.env) {
-  const banco = `postgresql://app_service@127.0.0.1:${PORTA_DO_BANCO}/${BASE}`;
+  const senha = senhaDe(pasta, "app_service");
+  const quem = senha ? `app_service:${senha}` : "app_service";
+  const banco = `postgresql://${quem}@127.0.0.1:${PORTA_DO_BANCO}/${BASE}`;
   exigirBancoLocal(banco);
   // O registro de exclusões fica fora do banco e das cópias: restaurar uma cópia não o desfaz.
   const exclusoes = join(pasta, "exclusoes");
@@ -142,10 +145,14 @@ export function comoVoltar({
   const arquivos = join(pasta, "arquivos");
   const anotacao = join(pasta, ANOTACAO);
   const noBanco = `docker exec ${banco}`;
+  // Versão de antes da senha não a manda: para ela, a rede volta a confiar.
+  const semSenha =
+    'f="$PGDATA/pg_hba.conf"; test ! -e "$f.sem-senha" || { cp "$f.sem-senha" "$f" && psql -U postgres -qc "SELECT pg_reload_conf()"; }';
   const passos = [
     "pnpm uso:parar",
     `docker start ${banco}`,
     `until ${noBanco} pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done`,
+    `{ test -f infra/uso/senha.ts || docker exec -u postgres ${banco} sh -c '${semSenha}'; }`,
     `docker cp "${copia}" ${banco}:/tmp/volta.dump`,
     `${noBanco} createdb -U postgres -O app_migrator ${BASE}_volta`,
     `${noBanco} pg_restore -U postgres --exit-on-error -d ${BASE}_volta /tmp/volta.dump`,

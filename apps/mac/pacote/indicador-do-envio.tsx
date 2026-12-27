@@ -18,6 +18,7 @@ import {
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CapturaPresaNaFila } from "./captura-presa.tsx";
 import type { EnvioNaTela, ResumoDoEnvio, SituacaoDoEnvio, TipoDaFila } from "./envio.ts";
+import { SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 
 const rotulos: Record<SituacaoDoEnvio, string> = {
   em_dia: "Tudo enviado",
@@ -26,6 +27,9 @@ const rotulos: Record<SituacaoDoEnvio, string> = {
   esperando: "Esperando para enviar",
   precisa_de_voce: "Precisa de você",
 };
+
+const rotulo = (situacao: SituacaoDoEnvio) =>
+  situacao === "sem_internet" && servicoDesteMac() ? SERVICO_PARADO : rotulos[situacao];
 
 const icones: Record<SituacaoDoEnvio, NomeIcone> = {
   em_dia: "marcado",
@@ -46,6 +50,10 @@ const contadas = (n: number) => (n === 1 ? "1 mudança" : `${n} mudanças`);
 export function fraseDoEnvio({ situacao, esperando }: ResumoDoEnvio): string {
   const espera = esperando === 1 ? "espera" : "esperam";
   if (situacao === "sem_internet") {
+    if (servicoDesteMac())
+      return esperando
+        ? `${contadas(esperando)} ${espera} o serviço deste Mac ligar.`
+        : `${SERVICO_PARADO}. Nada espera para sair.`;
     return esperando
       ? `${contadas(esperando)} ${espera} a internet.`
       : "Sem internet. Nada espera para sair.";
@@ -79,7 +87,7 @@ export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
     <>
       {/* Sempre montada: o leitor de tela só anuncia mudanças numa região que já existe. */}
       <span className="leitor" role="status" aria-label="Envio deste Mac">
-        {situacao !== "em_dia" || houve ? rotulos[situacao] : ""}
+        {situacao !== "em_dia" || houve ? rotulo(situacao) : ""}
       </span>
       {resumo && situacao !== "em_dia" && (
         <Botao
@@ -90,7 +98,7 @@ export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
           onClick={() => janela.abrir(true)}
         >
           <Icone nome={icones[situacao]} tamanho={17} />
-          <span className="envio-indicador-texto">{rotulos[situacao]}</span>
+          <span className="envio-indicador-texto">{rotulo(situacao)}</span>
         </Botao>
       )}
       {resumo &&

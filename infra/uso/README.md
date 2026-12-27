@@ -9,7 +9,7 @@ compila uma com a outra no ar.
 |---|---|
 | `pnpm uso:subir` | liga o banco e serve; só na primeira vez compila, cria o banco e migra |
 | `pnpm uso:parar` | desliga; os dados ficam |
-| `pnpm uso:situacao` | diz o que está no ar e onde ficam os dados |
+| `pnpm uso:situacao` | diz o que está no ar, se o banco pede senha e onde ficam os dados |
 | `pnpm uso:atualizar` | copia o banco, compila o código atual, migra e sobe |
 | `pnpm uso:caixa` | mostra o último e-mail, com o código e o link |
 
@@ -49,6 +49,30 @@ a variável, a rota `/uso/` e o código da caixa.
 
 Limites: as concessões do Google simulado vivem na memória, e depois de reiniciar é preciso
 conectar de novo.
+
+## Senha do banco
+
+A porta do banco só atende esta máquina e pede senha (SCRAM), uma para cada papel que entra:
+`postgres`, `app_migrator` e `app_service`. As provas e as cópias de desenvolvimento continuam sem.
+As senhas nascem ao acaso e ficam em `senhas-do-banco.json`, na pasta do ambiente, só do usuário
+(0600). Não vão em argumento de programa, registro nem mensagem; o banco guarda só o verificador.
+
+O banco que já existia é convertido no lugar pelo `uso:atualizar`, depois da cópia; um novo, na
+primeira subida. Se a conferência falhar (sem senha e com senha errada recusados, com a certa
+aceita), as regras anteriores voltam, o ambiente entra como antes e o comando avisa. Com o arquivo
+perdido, a subida seguinte gera senhas novas.
+
+Arquivo, e não o Chaveiro: o serviço precisa ler sem abrir diálogo, e um item lido assim sai para
+qualquer programa do mesmo usuário, como o arquivo. **Limite:** quem já roda como o seu usuário lê
+o arquivo, o ambiente do processo do serviço e comanda o Docker, por dentro do qual se entra sem
+senha (é por ali que a cópia e a volta passam). A senha barra quem só alcança a porta.
+
+Uma versão de antes da senha não entra no banco. O bloco de volta abaixo já trata disso; voltando
+só o código, sem o bloco, rode antes:
+
+```sh
+docker exec -u postgres uso-local-banco-1 sh -c 'cp "$PGDATA/pg_hba.conf.sem-senha" "$PGDATA/pg_hba.conf" && psql -U postgres -qc "SELECT pg_reload_conf()"'
+```
 
 ## Atualizar e voltar de uma cópia
 
@@ -93,6 +117,7 @@ para a versão anterior (`git`), rode `pnpm install --frozen-lockfile` e cole o 
 pnpm uso:parar &&
 docker start uso-local-banco-1 &&
 until docker exec uso-local-banco-1 pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done &&
+{ test -f infra/uso/senha.ts || docker exec -u postgres uso-local-banco-1 sh -c 'f="$PGDATA/pg_hba.conf"; test ! -e "$f.sem-senha" || { cp "$f.sem-senha" "$f" && psql -U postgres -qc "SELECT pg_reload_conf()"; }'; } &&
 docker cp "<cópia>.dump" uso-local-banco-1:/tmp/volta.dump &&
 docker exec uso-local-banco-1 createdb -U postgres -O app_migrator app_volta &&
 docker exec uso-local-banco-1 pg_restore -U postgres --exit-on-error -d app_volta /tmp/volta.dump &&

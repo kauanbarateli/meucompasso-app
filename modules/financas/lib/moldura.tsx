@@ -21,6 +21,7 @@ export function Moldura({
   aoEnviar,
   rodape,
   coberto = false,
+  ignorarRascunho,
   children,
 }: {
   titulo: string;
@@ -30,6 +31,7 @@ export function Moldura({
   aoEnviar: () => void;
   rodape: (fechar: () => void, salvo: () => void) => ReactNode;
   coberto?: boolean;
+  ignorarRascunho?: () => boolean;
   children: ReactNode;
 }) {
   const nome = useId();
@@ -41,7 +43,7 @@ export function Moldura({
   }, []);
   const protecao = useJanelaComRascunho({
     dialogoRef,
-    mudou: campos.mudou,
+    mudou: () => !ignorarRascunho?.() && campos.mudou(),
     ocupado: () => noAr.current,
     aoFechar,
   });

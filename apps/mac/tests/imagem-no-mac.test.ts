@@ -1,3 +1,4 @@
+import { driveDoMac } from "@app/cliente/mac";
 import { describe, expect, it, vi } from "vitest";
 import { criarRecorteDoMac } from "../pacote/imagem-no-mac.ts";
 
@@ -6,6 +7,20 @@ const transferencia = "22222222-2222-4222-8222-222222222222";
 const recorte = { x: 0, y: 0, width: 1, height: 0.5 };
 
 describe("imagem no Mac", () => {
+  it.each(["jpeg", "png"])("aceita a miniatura em %s", async (tipo) => {
+    const data = `data:image/${tipo};base64,AAAA`;
+    const drive = driveDoMac({
+      postMessage: async () => ({ contract: "ponte-mac/v1", ok: true, data }),
+    });
+    await expect(drive.lerImagem(id)).resolves.toBe(data);
+  });
+  it.each(["jpeg", "png"])("aceita a escolha com prévia em %s", async (tipo) => {
+    const escolhida = { id, width: 10, height: 10, thumbnail: `data:image/${tipo};base64,AAAA` };
+    const drive = driveDoMac({
+      postMessage: async () => ({ contract: "ponte-mac/v1", ok: true, data: escolhida }),
+    });
+    await expect(drive.escolherImagem()).resolves.toEqual(escolhida);
+  });
   it("envia só identificador e coordenadas, e espera concluir antes de associar", async () => {
     const pedir = vi.fn(async (mensagem: unknown) => {
       const tipo = (mensagem as { type: string }).type;
@@ -28,6 +43,27 @@ describe("imagem no Mac", () => {
       selection_id: id,
       ...recorte,
       purpose: "capa_painel",
+    });
+  });
+  it("manda o projeto como a tela o via só na capa de projeto", async () => {
+    const pedir = vi.fn(async (mensagem: unknown) => {
+      const tipo = (mensagem as { type: string }).type;
+      const data =
+        tipo === "recortarImagem"
+          ? transferencia
+          : { stage: "concluida", bytes: 1, total: 1, object_id: id };
+      return { contract: "ponte-mac/v1", ok: true, data };
+    });
+    const porta = criarRecorteDoMac({ postMessage: pedir }, "capa_projeto");
+    const projeto = { id: transferencia, version: 3, cover_id: null, pending_cover_id: null };
+    await porta.enviar(id, recorte, new AbortController().signal, () => {}, projeto);
+    expect(pedir.mock.calls[0]?.[0]).toEqual({
+      contract: "ponte-mac/v1",
+      type: "recortarImagem",
+      selection_id: id,
+      ...recorte,
+      purpose: "capa_projeto",
+      project: projeto,
     });
   });
   it("descarta a seleção nativa ao sair antes do envio", async () => {

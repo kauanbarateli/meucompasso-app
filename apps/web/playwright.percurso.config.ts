@@ -15,6 +15,7 @@ process.env.USO_PASTA = pastaDeUso;
 if (process.env.TEST_WORKER_INDEX === undefined) await exigirPortasLivres(roteiroNext);
 
 export default defineConfig<OpcoesDoRoteiro>({
+  globalSetup: "./roteiro/aquecer.ts",
   testDir: "./roteiro",
   testMatch: "percurso-dos-77.spec.ts",
   workers: 1,
@@ -40,14 +41,12 @@ export default defineConfig<OpcoesDoRoteiro>({
       USO_PASTA: pastaDeUso,
       CRON_SECRET: "segredo-sintetico-do-agendador",
       FN07_ROTEIRO: "1",
+      AQUECER_ROTEIROS: "1",
       GMAIL_SIMULADOR_HABILITADO: "1",
       GOOGLE_CLIENT_ID: "",
       GOOGLE_CLIENT_SECRET: "",
       CONEXOES_CHAVES: `1:${randomBytes(32).toString("base64")}`,
       EMAIL_SEGREDO: `1:${randomBytes(32).toString("hex")}`,
-      ...(process.env.CAPTURAS === "1" && {
-        NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=./roteiro/relogio-de-capturas.cjs`,
-      }),
     },
   },
 });

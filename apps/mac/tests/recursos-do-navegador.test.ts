@@ -53,7 +53,7 @@ const ATENDIDOS: {
       "modules/arquivos/interface.tsx": 2,
       // Painel do sistema.
       "modules/financas/lib/janela-de-extrato.tsx": 1,
-      // No app o botão que abre esta janela não aparece.
+      // No app a janela mostra a escolha nativa (ADR 0097).
       "modules/projetos/lib/janela-da-capa.tsx": 1,
       // O app usa o recorte nativo (ADR 0097).
       "packages/ui/recorte-de-arquivo.tsx": 1,

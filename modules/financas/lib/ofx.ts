@@ -12,6 +12,8 @@ const LIMITE_DE_TRANSACOES = 5_000;
 const LIMITE_DE_NOS = 100_000;
 const LIMITE_DE_PROFUNDIDADE = 64;
 const LIMITE_DO_CAMPO = 4096;
+/** Vale para o cabeçalho e para cada marcação ou comentário: nenhum banco passa disso. */
+const LIMITE_DA_MARCACAO = 4096;
 const LIMITE_DO_VALOR = 999_999_999;
 
 type ErroDaLinha = "data_invalida" | "descricao_invalida" | "valor_invalido";
@@ -25,7 +27,8 @@ export type LinhaDoOfx =
       identidadeConfiavel: boolean;
     }
   | { linha: number; erro: ErroDaLinha };
-type No = { nome: string; texto: string; filhos: No[] };
+/** `temTexto` poupa reler o texto do pai a cada filho. */
+type No = { nome: string; texto: string; temTexto: boolean; filhos: No[] };
 type Codificacao = "utf8" | "windows-1252" | "utf16le" | "utf16be";
 
 function decodificar(bytes: Uint8Array): { texto: string; codificacao: Codificacao } {
@@ -83,8 +86,9 @@ function decodificar(bytes: Uint8Array): { texto: string; codificacao: Codificac
             ? "utf-16be"
             : "windows-1252";
     const texto = new TextDecoder(rotulo, { fatal: true }).decode(bytes);
+    // Só o começo: sobre o arquivo inteiro, a expressão cresce com o quadrado dos espaços.
     const declarada = /<\?xml\s+[^?]*encoding\s*=\s*["']([^"']+)["']/i
-      .exec(texto)?.[1]
+      .exec(texto.slice(0, LIMITE_DA_MARCACAO))?.[1]
       ?.toUpperCase();
     if (
       (codificacao === "utf16le" || codificacao === "utf16be") &&
@@ -129,10 +133,37 @@ function entidades(texto: string, xml: boolean): string {
   );
 }
 
+/**
+ * Separa marcação de texto numa passada só. Uma expressão que volta atrás travaria o serviço num
+ * arquivo feito para isso.
+ */
+function partesDoCorpo(corpo: string): string[] {
+  const partes: string[] = [];
+  let inicio = 0;
+  while (inicio < corpo.length) {
+    let fim: number;
+    if (corpo[inicio] !== "<") {
+      const proxima = corpo.indexOf("<", inicio);
+      fim = proxima < 0 ? corpo.length : proxima;
+    } else {
+      const comentario = corpo.startsWith("<!--", inicio);
+      const fecho = comentario ? "-->" : ">";
+      const achado = corpo.indexOf(fecho, inicio + (comentario ? 4 : 1));
+      if (achado < 0) throw new Error("Estrutura OFX inválida.");
+      fim = achado + fecho.length;
+      if (fim - inicio > LIMITE_DA_MARCACAO) throw new Error("Marcação OFX excede o limite.");
+    }
+    partes.push(corpo.slice(inicio, fim));
+    inicio = fim;
+  }
+  return partes;
+}
+
 /** A árvore não resolve DTD, entidade externa, instrução de processamento nem URL. */
 function arvore(texto: string): { raiz: No; versao: "sgml" | "xml" } {
   const inicio = texto.search(/<OFX(?:\s|>)/i);
   if (inicio < 0) throw new Error("Arquivo não contém OFX.");
+  if (inicio > LIMITE_DA_MARCACAO) throw new Error("Cabeçalho OFX excede o limite.");
   const cabecalho = texto.slice(0, inicio);
   const xml = /<\?xml\b/i.test(cabecalho) || /<\?OFX\b/i.test(cabecalho);
   if (/<!ENTITY\b|<!DOCTYPE[^>]*\[/i.test(cabecalho))
@@ -149,8 +180,7 @@ function arvore(texto: string): { raiz: No; versao: "sgml" | "xml" } {
     if (restante.trim()) throw new Error("Cabeçalho XML inválido.");
   } else if (/<[!?]/.test(cabecalho)) throw new Error("Cabeçalho OFX inválido.");
   const corpo = texto.slice(inicio);
-  const partes = corpo.match(/<!--[\s\S]*?-->|<(?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/g) ?? [];
-  if (partes.join("") !== corpo) throw new Error("Estrutura OFX inválida.");
+  const partes = partesDoCorpo(corpo);
   const pilha: No[] = [];
   let raiz: No | null = null;
   let quantidade = 0;
@@ -164,12 +194,15 @@ function arvore(texto: string): { raiz: No; versao: "sgml" | "xml" } {
         continue;
       }
       if (atual.filhos.length && parte.trim()) throw new Error("Estrutura OFX inválida.");
-      atual.texto += entidades(parte, xml);
+      const lido = entidades(parte, xml);
+      atual.texto += lido;
+      if (!atual.temTexto && lido.trim()) atual.temTexto = true;
       if (atual.texto.length > LIMITE_DO_CAMPO) throw new Error("Campo OFX excede o limite.");
       continue;
     }
+    // O espaço antes de cada atributo é obrigatório: sem ambiguidade, a expressão não volta atrás.
     const tag =
-      /^<(\/)?([A-Za-z][A-Za-z0-9_.:-]*)(?:\s+(?:[A-Za-z_:][A-Za-z0-9_.:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*')\s*)*)?\s*(\/?)>$/.exec(
+      /^<(\/)?([A-Za-z][A-Za-z0-9_.:-]*)(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))*\s*(\/?)>$/.exec(
         parte,
       );
     if (!tag) throw new Error("Estrutura OFX inválida.");
@@ -183,10 +216,10 @@ function arvore(texto: string): { raiz: No; versao: "sgml" | "xml" } {
       pilha.pop();
       continue;
     }
-    if (!xml && pilha.at(-1)?.texto.trim() && !pilha.at(-1)?.filhos.length) pilha.pop();
+    if (!xml && pilha.at(-1)?.temTexto && !pilha.at(-1)?.filhos.length) pilha.pop();
     const pai = pilha.at(-1);
-    if (pai?.texto.trim()) throw new Error("Estrutura OFX inválida.");
-    const no: No = { nome, texto: "", filhos: [] };
+    if (pai?.temTexto) throw new Error("Estrutura OFX inválida.");
+    const no: No = { nome, texto: "", temTexto: false, filhos: [] };
     if (++quantidade > LIMITE_DE_NOS || pilha.length >= LIMITE_DE_PROFUNDIDADE)
       throw new Error("Estrutura OFX excede o limite.");
     if (nome === "STMTTRN" && ++transacoes > LIMITE_DE_TRANSACOES)

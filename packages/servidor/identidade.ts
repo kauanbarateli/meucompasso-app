@@ -288,6 +288,8 @@ export interface FontesDaIdentidade {
     sessao: string,
   ) => Promise<{ concluir: (correta: boolean) => Promise<void> } | null>;
   limiteDeSenhaAtivo?: () => boolean;
+  /** Se a tela de entrada dos aplicativos oferece criar conta. O interruptor é do cadastro. */
+  criarContaNaEntrada?: () => boolean;
   /** Endereço público do serviço. */
   origem: string;
   /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
@@ -796,8 +798,12 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       };
       if (pedido.method === "GET") {
+        // Ligações fixas: nada do pedido pendente segue para o cadastro nem para a recuperação.
+        const criar = fontes.criarContaNaEntrada?.()
+          ? '<p><a href="/criar-conta?origem=app">Criar conta</a></p>'
+          : "";
         return new Response(
-          '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Entrar</title><main><h1>Entrar</h1><form method="post"><label>E-mail <input type="email" name="email" autocomplete="username" required></label><label>Senha <input type="password" name="senha" autocomplete="current-password" required></label><button>Entrar</button></form></main></html>',
+          `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Entrar</title><main><h1>Entrar</h1><form method="post"><label>E-mail <input type="email" name="email" autocomplete="username" required></label><label>Senha <input type="password" name="senha" autocomplete="current-password" required></label><button>Entrar</button></form>${criar}<p><a href="/recuperar-senha">Esqueci a senha</a></p></main></html>`,
           { headers: cabecalhos },
         );
       }

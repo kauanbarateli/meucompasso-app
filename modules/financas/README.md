@@ -47,17 +47,23 @@ CSV e OFX são lidos no serviço, em memória, com limite de 2 MB e 5.000 linhas
 **Confirmar** (`importarExtrato`) cria um lote. Vão o arquivo, o formato, as colunas do CSV e uma escolha por linha (`criar`, `vincular` ou `ignorar`). Sem escolha, a linha nova é criada; o provável vínculo pede escolha. O serviço refaz a prévia sob a trava do titular, e o lote inteiro entra ou nada entra:
 
 - o que já foi importado não repete, e um lote sem nada novo é recusado (`extrato_ja_importado`);
+- mesmo texto e valor com outro FITID, na mesma conta do banco, é provável vínculo, e não linha conhecida;
+- são candidatos a vínculo, com o mesmo valor e até três dias: o lançamento da conta, inclusive o já importado que nenhuma linha deste arquivo reconheceu; a transferência, negativa na origem e positiva no destino; o que foi pago ou lançado sem conta bancária (a transferência não); e a conta a pagar ou receber em aberto;
+- a prévia mostra todas as do próprio dia, até 20, e mais até cinco dos outros dias, a começar pelo mais perto;
+- cada opção da prévia traz `description`, `account_id` e `origin` (`conta_em_aberto`, `conta_paga`, `lancamento`, `transferencia` ou `importado`, o que outra importação desta conta já contou);
 - vincular a uma conta em aberto registra a baixa na data da linha, e não cria outra saída;
-- vincular a um lançamento só liga os dois;
+- vincular a um lançamento só liga os dois. O que não tinha conta bancária recebe a do extrato;
 - linha com erro fica de fora e é contada.
 
-**Reverter** (`reverterExtrato`) desfaz só o que o lote fez. Ficam o lançamento feito à mão, o vínculo que já existia, o que a pessoa editou depois e o que outro registro passou a usar. Repetido, responde aplicado sem mudar nada.
+**Reverter** (`reverterExtrato`) desfaz só o que o lote fez. Ficam o lançamento feito à mão, o vínculo que já existia, o que a pessoa editou depois e o que outro registro passou a usar. A conta bancária que o vínculo deu sai, se o lançamento não mudou depois. O que ficou só porque outro extrato segurava sai quando o último deles é revertido, pela mesma regra: a ordem das reversões não muda o resultado. Repetido, responde aplicado sem mudar nada.
+
+A linha revertida perde a descrição e os identificadores do banco. A que fica conserva os dois e diz o motivo (`alterado`, `fatura` ou `outro_extrato`). O lançamento excluído pela reversão segue a regra de qualquer exclusão, com o texto, até a limpeza. Sem outro extrato valendo com aquela identidade do OFX, a conta bancária a esquece: assim a importação na conta errada não deixa o arquivo certo divergente.
 
 A busca geral pode encontrar lançamentos pela descrição, somente no aplicativo e quando os valores não estão ocultos. Ela não lê nem indexa valor ou saldo; o resultado abre o lançamento no mês correspondente.
 
 As janelas com campos de escrita perguntam antes de descartar alterações; os passos da fatura conservam os campos ao voltar. Orçamento e metas mantêm a edição aberta durante releituras e cobrem seus valores quando necessário. A proteção usa memória da janela e não grava os dados no navegador.
 **O que aconteceu** vem de `importacoesDeExtrato`, pela conta bancária: as colunas lembradas e os lotes, com as contagens (gravados, vinculados, baixas, conhecidos, com erro, ignorados, desfeitos) e as linhas mantidas depois de reverter. O recibo não traz nada disso.
 
-Os lançamentos e as contas tocados chegam ao diário pelos efeitos depois da gravação ([ADR 0138](../../docs/adr/0138-efeitos-depois-da-gravacao.md)). No Mac, confirmar e reverter precisam de internet. A tela ainda não chama esses comandos.
+Os lançamentos e as contas tocados chegam ao diário pelos efeitos depois da gravação ([ADR 0138](../../docs/adr/0138-efeitos-depois-da-gravacao.md)). No Mac, confirmar e reverter precisam de internet. A tela pede uma decisão em cada provável vínculo, mostra primeiro os do mesmo dia e permite percorrer com rolagem todas as opções retornadas, mostra as contagens do lote e confirma antes de desfazer. Se a resposta se perder, relê a lista para verificar se o lote entrou.
 
-Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts apps/web/tests/extrato-importacao.banco.test.ts`, os testes da ponte do Mac e o roteiro `financas-extrato.spec.ts`. Não foram executadas neste andar.
+Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts apps/web/tests/extrato-importacao.banco.test.ts`, os testes da ponte do Mac e os roteiros `financas-extrato.spec.ts` e `financas-extrato-memoria.spec.ts` (os cinco tipos de vínculo e navegação entre escolhas). Não foram executadas neste andar.

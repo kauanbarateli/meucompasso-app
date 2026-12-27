@@ -139,7 +139,11 @@ it("mostra entrada ao iniciar autorização sem sessão", async () => {
   expect(endereco.pathname).toBe("/oauth/entrada");
   const entrada = await GET(new Request(endereco));
   expect(entrada.status).toBe(200);
-  expect(await entrada.text()).toContain('type="email"');
+  const tela = await entrada.text();
+  expect(tela).toContain('type="email"');
+  // Quem não tem conta, ou esqueceu a senha, sai daqui sem levar o pedido pendente.
+  expect(tela).toContain('<a href="/criar-conta?origem=app">Criar conta</a>');
+  expect(tela).toContain('<a href="/recuperar-senha">Esqueci a senha</a>');
   const forjado = await POST(
     new Request(endereco, {
       method: "POST",

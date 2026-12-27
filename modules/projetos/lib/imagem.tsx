@@ -1,10 +1,36 @@
+import type { CoordenadasDoRecorte } from "@app/ui/recorte-de-imagem";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
-/** A casca entrega a guarda privada; o módulo associa a reserva antes de concluir o envio. */
-export interface PortaDeCapaDeProjeto {
-  enviar(arquivo: File, aposReservar: (id: string) => Promise<void>): Promise<string>;
-  ler(id: string, sinal: AbortSignal): Promise<string>;
+/** O app escolhe, recorta, envia e troca a capa do lado nativo (ADR 0097). */
+export interface PortaNativaDeCapaDeProjeto {
+  semInternet: boolean;
+  escolher(): Promise<{ id: string; width: number; height: number; thumbnail: string } | null>;
+  descartar(id: string): Promise<void>;
+  enviar(
+    id: string,
+    recorte: CoordenadasDoRecorte,
+    projeto: {
+      id: string;
+      version: number;
+      cover_id: string | null;
+      pending_cover_id: string | null;
+    },
+    sinal: AbortSignal,
+    avisar: (texto: string) => void,
+  ): Promise<void>;
 }
+
+/**
+ * A casca entrega a guarda privada. No navegador o módulo manda o arquivo e associa a reserva antes
+ * de concluir; no app os bytes ficam nativos.
+ */
+export type PortaDeCapaDeProjeto = { ler(id: string, sinal: AbortSignal): Promise<string> } & (
+  | {
+      enviar(arquivo: File, aposReservar: (id: string) => Promise<void>): Promise<string>;
+      nativa?: never;
+    }
+  | { nativa: PortaNativaDeCapaDeProjeto; enviar?: never }
+);
 const Contexto = createContext<PortaDeCapaDeProjeto | null>(null);
 export function ProvedorDeCapaDeProjeto({
   porta,

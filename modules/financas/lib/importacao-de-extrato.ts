@@ -73,6 +73,8 @@ interface LinhaAGravar {
   fitid: string | null;
   acao: "create" | "link" | "pay";
   alvo?: { id: string; versao: number };
+  /** O vínculo com um lançamento sem conta bancária: ele recebe a do extrato. */
+  atribuirConta?: boolean;
   categoria: Categoria | null;
 }
 
@@ -80,6 +82,9 @@ type Ligacao = Partial<
   Record<"entry_id" | "bill_id" | "payment_id", string> &
     Record<"entry_version" | "bill_version" | "payment_version", number>
 >;
+
+/** Por que uma linha ficou depois da reversão. */
+type MotivoDeFicar = "alterado" | "fatura" | "outro_extrato";
 
 interface Plano {
   conta: Id;
@@ -104,9 +109,10 @@ const escolhaInvalida: Impedimento = {
   message: "As escolhas não combinam com o arquivo. Confira a prévia de novo.",
 };
 
-function lerArquivo(
-  pedido: Pedido,
-): { linhas: readonly LinhaDoExtrato[]; origem: IdentidadeDoOfx | null } | Impedimento {
+type ArquivoLido = { linhas: readonly LinhaDoExtrato[]; origem: IdentidadeDoOfx | null };
+
+/** Só conta, sem banco: roda antes da transação, para o arquivo não segurar o contador. */
+function lerArquivo(pedido: Pedido): ArquivoLido | Impedimento {
   const bytes = Buffer.from(pedido.content, "base64");
   if (bytes.byteLength > LIMITE_DO_EXTRATO || bytes.toString("base64") !== pedido.content)
     return recusaDoArquivo;
@@ -133,8 +139,11 @@ function lerArquivo(
 }
 
 /** A prévia é refeita aqui, sob a trava: outro aparelho pode ter importado nesse meio. */
-async function planejar(contexto: Contexto, pedido: Pedido): Promise<Plano | Impedimento> {
-  const lido = lerArquivo(pedido);
+async function planejar(
+  contexto: Contexto,
+  pedido: Pedido,
+  lido: ArquivoLido | Impedimento,
+): Promise<Plano | Impedimento> {
   if (!("linhas" in lido)) return lido;
   const conta = identificador(pedido.account_id);
   const semConta = await contaBancariaInexistente(contexto, [conta]);
@@ -149,21 +158,33 @@ async function planejar(contexto: Contexto, pedido: Pedido): Promise<Plano | Imp
     conta,
     lido.linhas,
     lido.origem ?? undefined,
-    1,
+    // Aqui só importa se há opção: a escolha é conferida contra todos os candidatos.
+    { maximoDeVinculos: 1 },
   );
   const escolhas = new Map(pedido.choices.map((escolha) => [escolha.line, escolha]));
   const numeros = new Set(comparado.linhas.map((linha) => linha.linha));
   if (escolhas.size !== pedido.choices.length || [...escolhas.keys()].some((n) => !numeros.has(n)))
     return escolhaInvalida;
 
-  const alvos = new Map(comparado.vinculos.map((vinculo) => [vinculo.id, vinculo]));
+  // O que uma linha deste arquivo reconheceu não se vincula a outra.
+  const reconhecidos = new Set(
+    comparado.linhas.flatMap((linha) =>
+      "registro" in linha && linha.registro ? [linha.registro] : [],
+    ),
+  );
+  const alvos = new Map(
+    comparado.vinculos
+      .filter((vinculo) => !reconhecidos.has(vinculo.id))
+      .map((vinculo) => [vinculo.id, vinculo]),
+  );
   const escolhidos = new Set<string>();
   const hoje = diaCivilDe(contexto.agora, contexto.fuso);
   const chave = (dia: string, descricao: string, centavos: number) =>
     JSON.stringify([dia, descricao, centavos]);
   const ocupadas = new Map<string, Set<number>>();
   for (const linha of comparado.guardadas) {
-    const desta = chave(linha.occurred_on, linha.description, linha.amount_cents);
+    // Só a linha revertida perde o texto, e estas valem.
+    const desta = chave(linha.occurred_on, linha.description ?? "", linha.amount_cents);
     ocupadas.set(desta, (ocupadas.get(desta) ?? new Set()).add(linha.occurrence));
   }
   const linhas: LinhaAGravar[] = [];
@@ -233,6 +254,7 @@ async function planejar(contexto: Contexto, pedido: Pedido): Promise<Plano | Imp
       fitid: fitids.get(linha.linha) ?? null,
       acao,
       ...(alvo && { alvo }),
+      ...(acao === "link" && alvo && comparado.semConta.has(alvo.id) && { atribuirConta: true }),
       categoria: escolha?.category ?? null,
     });
   }
@@ -307,6 +329,76 @@ async function retirarLancamentos(contexto: Contexto, ids: readonly string[], ca
     efeitos.push(...saidos.map((saido) => efeito("lancamento", saido, "exclusao")));
   }
   return efeitos;
+}
+
+/** Só o lançamento que continua sem conta bancária a recebe. */
+async function darContaBancaria(
+  contexto: Contexto,
+  ids: readonly string[],
+  conta: Id,
+  canal: Canal,
+) {
+  const efeitos: EfeitoDaGravacao[] = [];
+  for (const parte of emPartes(ids)) {
+    const mudados = await tabelas(contexto)
+      .updateTable("ledger_entries")
+      .set({
+        account_id: conta,
+        version: sql<number>`version + 1`,
+        changed_at: contexto.agora,
+        changed_channel: canal,
+      })
+      .where("owner_id", "=", contexto.titular)
+      .where("id", "in", parte)
+      .where("account_id", "is", null)
+      .returning(["owner_id", "id", "version"])
+      .execute();
+    efeitos.push(...mudados.map((mudado) => efeito("lancamento", mudado, "alteracao")));
+  }
+  return efeitos;
+}
+
+/** A reversão tira a conta bancária que o vínculo deu. */
+async function tirarContaBancaria(
+  contexto: Contexto,
+  ids: readonly string[],
+  conta: string,
+  canal: Canal,
+) {
+  const efeitos: EfeitoDaGravacao[] = [];
+  for (const parte of emPartes(ids)) {
+    const mudados = await tabelas(contexto)
+      .updateTable("ledger_entries")
+      .set({
+        account_id: null,
+        version: sql<number>`version + 1`,
+        changed_at: contexto.agora,
+        changed_channel: canal,
+      })
+      .where("owner_id", "=", contexto.titular)
+      .where("id", "in", parte)
+      .where("account_id", "=", conta)
+      .returning(["owner_id", "id", "version"])
+      .execute();
+    efeitos.push(...mudados.map((mudado) => efeito("lancamento", mudado, "alteracao")));
+  }
+  return efeitos;
+}
+
+/** O lançamento de uma baixa que muda leva a versão da conta junto, como na edição à mão. */
+async function contasDasBaixas(contexto: Contexto, lancamentos: readonly string[]) {
+  const contas: string[] = [];
+  for (const parte of emPartes(lancamentos)) {
+    const baixas = await tabelas(contexto)
+      .selectFrom("bill_payments")
+      .select("bill_id")
+      .where("owner_id", "=", contexto.titular)
+      .where("id", "in", parte)
+      .where("undone_at", "is", null)
+      .execute();
+    contas.push(...baixas.map(({ bill_id }) => bill_id));
+  }
+  return contas;
 }
 
 async function gravar(
@@ -389,9 +481,22 @@ async function gravar(
       entry_version: baixa.lancamento.version,
     });
   }
+  // O que não dizia a conta bancária passa a ser desta, na versão seguinte.
+  const semConta = plano.linhas.filter((linha) => linha.atribuirConta);
+  const atribuidos = await darContaBancaria(
+    contexto,
+    semConta.map((linha) => linha.alvo?.id as string),
+    plano.conta,
+    canal,
+  );
+  efeitos.push(...atribuidos);
+  const versaoAtribuida = new Map(atribuidos.map((feito) => [feito.id as string, feito.versao]));
   const contas = await tocarContas(
     contexto,
-    baixas.map((linha) => linha.alvo?.id as string),
+    [
+      ...baixas.map((linha) => linha.alvo?.id as string),
+      ...(await contasDasBaixas(contexto, [...versaoAtribuida.keys()])),
+    ],
     canal,
   );
   efeitos.push(...contas);
@@ -402,8 +507,11 @@ async function gravar(
     if (ligado && versaoNova) ligado.bill_version = versaoNova;
   }
   for (const linha of plano.linhas) {
-    if (linha.acao === "link" && linha.alvo)
-      ligados.set(linha.numero, { entry_id: linha.alvo.id, entry_version: linha.alvo.versao });
+    if (linha.acao !== "link" || !linha.alvo) continue;
+    ligados.set(linha.numero, {
+      entry_id: linha.alvo.id,
+      entry_version: versaoAtribuida.get(linha.alvo.id) ?? linha.alvo.versao,
+    });
   }
 
   for (const parte of emPartes(plano.linhas)) {
@@ -423,6 +531,7 @@ async function gravar(
             amount_cents: linha.centavos,
             occurrence: linha.ocorrencia,
             action: linha.acao,
+            assigned_account: linha.atribuirConta === true,
             entry_id: ligado.entry_id ?? null,
             entry_version: ligado.entry_version ?? null,
             bill_id: ligado.bill_id ?? null,
@@ -475,6 +584,41 @@ async function gravar(
   return efeitos;
 }
 
+const COLUNAS_DA_REVERSAO = [
+  "batch_id",
+  "row_number",
+  "action",
+  "assigned_account",
+  "kept_reason",
+  "entry_id",
+  "entry_version",
+  "bill_id",
+  "bill_version",
+  "payment_id",
+  "payment_version",
+] as const;
+
+/**
+ * As linhas de extratos já revertidos que ficaram por `outro_extrato` e apontam para o que este
+ * lote ligou. Revertido o último que segurava, elas saem pela mesma regra das do lote.
+ */
+async function linhasQueFicaram(contexto: Contexto, lote: Id, lancamentos: readonly string[]) {
+  const banco = tabelas(contexto);
+  const consulta = (parte: readonly string[]) =>
+    banco
+      .selectFrom("statement_import_rows")
+      .select(COLUNAS_DA_REVERSAO)
+      .where("owner_id", "=", contexto.titular)
+      .where("batch_id", "!=", lote)
+      .where("entry_id", "in", parte)
+      .where("reverted_at", "is", null)
+      .where("kept_reason", "=", "outro_extrato")
+      .execute();
+  const achadas: Awaited<ReturnType<typeof consulta>> = [];
+  for (const parte of emPartes(lancamentos)) achadas.push(...(await consulta(parte)));
+  return achadas;
+}
+
 /** Desfaz só o que o lote fez e a pessoa não mudou nem usou depois. */
 async function reverter(
   contexto: Contexto,
@@ -483,28 +627,32 @@ async function reverter(
 ) {
   const banco = tabelas(contexto);
   const { titular, agora } = contexto;
-  const linhas = await banco
+  const { account_id: contaDoLote } = await banco
+    .selectFrom("statement_import_batches")
+    .select("account_id")
+    .where("owner_id", "=", titular)
+    .where("id", "=", lote)
+    .executeTakeFirstOrThrow();
+  const doLote = await banco
     .selectFrom("statement_import_rows")
-    .select([
-      "row_number",
-      "action",
-      "entry_id",
-      "entry_version",
-      "bill_id",
-      "bill_version",
-      "payment_id",
-      "payment_version",
-    ])
+    .select(COLUNAS_DA_REVERSAO)
     .where("owner_id", "=", titular)
     .where("batch_id", "=", lote)
     .where("reverted_at", "is", null)
     .orderBy("row_number")
     .execute();
-  const proprias = linhas.filter((linha) => linha.action !== "link");
+  // Junto, o que um extrato já revertido deixou só porque outro, como este, ainda segurava.
+  const ligadas = doLote.flatMap((linha) =>
+    linha.action === "link" && linha.entry_id ? [linha.entry_id] : [],
+  );
+  const linhas = [...doLote, ...(await linhasQueFicaram(contexto, lote, ligadas))];
+  // As linhas em que o lote mudou dinheiro: o resto só ligou.
+  const proprias = linhas.filter((linha) => linha.action !== "link" || linha.assigned_account);
   const presentes = (ids: readonly (string | null)[]) => ids.filter((id): id is string => !!id);
 
   const lancamentos = new Map<string, number>();
-  const usados = new Set<string>();
+  const deOutroExtrato = new Set<string>();
+  const deFatura = new Set<string>();
   for (const parte of emPartes(presentes(proprias.map((linha) => linha.entry_id)))) {
     for (const lancamento of await banco
       .selectFrom("ledger_entries")
@@ -514,16 +662,22 @@ async function reverter(
       .where("deleted_at", "is", null)
       .execute())
       lancamentos.set(lancamento.id, lancamento.version);
-    // Outro lote vinculou uma linha a ele, ou um pagamento de fatura o usa.
+    // Segura quem é de um extrato que continua valendo.
     for (const { entry_id } of await banco
-      .selectFrom("statement_import_rows")
-      .select("entry_id")
-      .where("owner_id", "=", titular)
-      .where("batch_id", "!=", lote)
-      .where("entry_id", "in", parte)
-      .where("reverted_at", "is", null)
+      .selectFrom("statement_import_rows as linha")
+      .innerJoin("statement_import_batches as outro", (junta) =>
+        junta
+          .onRef("outro.owner_id", "=", "linha.owner_id")
+          .onRef("outro.id", "=", "linha.batch_id"),
+      )
+      .select("linha.entry_id")
+      .where("linha.owner_id", "=", titular)
+      .where("linha.batch_id", "!=", lote)
+      .where("linha.entry_id", "in", parte)
+      .where("linha.reverted_at", "is", null)
+      .where("outro.reverted_at", "is", null)
       .execute())
-      if (entry_id) usados.add(entry_id);
+      if (entry_id) deOutroExtrato.add(entry_id);
     for (const { ledger_id } of await banco
       .selectFrom("card_payments")
       .select("ledger_id")
@@ -531,7 +685,7 @@ async function reverter(
       .where("ledger_id", "in", parte)
       .where("undone_at", "is", null)
       .execute())
-      usados.add(ledger_id);
+      deFatura.add(ledger_id);
   }
   const contas = new Map<string, number>();
   for (const parte of emPartes(presentes(linhas.map((linha) => linha.bill_id)))) {
@@ -556,20 +710,31 @@ async function reverter(
       pagamentos.set(pagamento.id, pagamento.version);
   }
 
-  const estado = linhas.map((linha): EfeitoDoExtrato => {
-    if (linha.action === "link") return { linha: linha.row_number, tipo: "vinculada" };
+  // Os números se repetem entre extratos: quem identifica a linha é a posição nesta lista.
+  const estado = linhas.map((linha, posicao): EfeitoDoExtrato => {
     const id = linha.entry_id ?? "";
+    // O pagamento de fatura que o vínculo encontrou já usava o lançamento: isso não o prende.
+    const preso = deOutroExtrato.has(id) || (linha.action !== "link" && deFatura.has(id));
     // Em uso conta como mudado: não sai.
-    const atual = usados.has(id) ? 0 : (lancamentos.get(id) ?? null);
+    const atual = preso ? 0 : (lancamentos.get(id) ?? null);
+    if (linha.action === "link")
+      return linha.assigned_account
+        ? {
+            linha: posicao,
+            tipo: "conta_atribuida",
+            versaoCriada: linha.entry_version ?? 0,
+            versaoAtual: atual,
+          }
+        : { linha: posicao, tipo: "vinculada" };
     if (linha.action === "create")
       return {
-        linha: linha.row_number,
+        linha: posicao,
         tipo: "criada",
         versaoCriada: linha.entry_version ?? 0,
         versaoAtual: atual,
       };
     return {
-      linha: linha.row_number,
+      linha: posicao,
       tipo: "baixada",
       versaoContaCriada: linha.bill_version ?? 0,
       versaoContaAtual: contas.get(linha.bill_id ?? "") ?? null,
@@ -578,14 +743,19 @@ async function reverter(
       pagamentoAtivo: pagamentos.get(linha.payment_id ?? "") === linha.payment_version,
     };
   });
-  const porNumero = new Map(linhas.map((linha) => [linha.row_number, linha]));
   const saem: string[] = [];
+  const perdemConta: string[] = [];
   const baixasDesfeitas: { conta: string; pagamento: string; lancamento: string }[] = [];
-  const revertidas: number[] = [];
-  for (const { linha: numero, acao } of planejarReversaoDoExtrato(estado)) {
-    const linha = porNumero.get(numero);
+  // Por extrato: as linhas que saem e, por motivo, as que ficam.
+  const revertidas = new Map<string, number[]>();
+  const mantidas = new Map<MotivoDeFicar, Map<string, number[]>>();
+  const juntar = (grupos: Map<string, number[]>, linha: (typeof linhas)[number]) =>
+    grupos.set(linha.batch_id, [...(grupos.get(linha.batch_id) ?? []), linha.row_number]);
+  for (const { linha: posicao, acao } of planejarReversaoDoExtrato(estado)) {
+    const linha = linhas[posicao];
     if (!linha) continue;
     if (acao === "excluir_criado" && linha.entry_id) saem.push(linha.entry_id);
+    if (acao === "retirar_conta" && linha.entry_id) perdemConta.push(linha.entry_id);
     if (acao === "desfazer_baixa" && linha.bill_id && linha.payment_id && linha.entry_id)
       baixasDesfeitas.push({
         conta: linha.bill_id,
@@ -593,10 +763,21 @@ async function reverter(
         lancamento: linha.entry_id,
       });
     // O que a pessoa já tirou ou desfez por conta própria não fica como mantido.
+    const id = linha.entry_id ?? "";
     const jaSaiu =
-      !lancamentos.has(linha.entry_id ?? "") ||
-      (linha.action === "pay" && !pagamentos.has(linha.payment_id ?? ""));
-    if (acao !== "preservar" || jaSaiu) revertidas.push(numero);
+      !lancamentos.has(id) || (linha.action === "pay" && !pagamentos.has(linha.payment_id ?? ""));
+    if (acao !== "preservar" || jaSaiu) {
+      juntar(revertidas, linha);
+      continue;
+    }
+    const motivo: MotivoDeFicar = deOutroExtrato.has(id)
+      ? "outro_extrato"
+      : linha.action !== "link" && deFatura.has(id)
+        ? "fatura"
+        : "alterado";
+    // A que já dizia este motivo não muda.
+    if (linha.kept_reason !== motivo)
+      mantidas.set(motivo, juntar(mantidas.get(motivo) ?? new Map(), linha));
   }
 
   const efeitos = await retirarLancamentos(
@@ -612,21 +793,54 @@ async function reverter(
       .where("id", "in", parte)
       .execute();
   }
+  const semConta = await tirarContaBancaria(contexto, perdemConta, contaDoLote, canal);
+  efeitos.push(...semConta);
   efeitos.push(
     ...(await tocarContas(
       contexto,
-      baixasDesfeitas.map((baixa) => baixa.conta),
+      [
+        ...baixasDesfeitas.map((baixa) => baixa.conta),
+        ...(await contasDasBaixas(
+          contexto,
+          semConta.map((feito) => feito.id),
+        )),
+      ],
       canal,
     )),
   );
-  for (const parte of emPartes(revertidas)) {
-    await banco
-      .updateTable("statement_import_rows")
-      .set({ reverted_at: agora, version: sql<number>`version + 1` })
-      .where("owner_id", "=", titular)
-      .where("batch_id", "=", lote)
-      .where("row_number", "in", parte)
-      .execute();
+  // Sai também o texto e a identidade do banco: nada mais compara com linha revertida.
+  for (const [deQual, numeros] of revertidas) {
+    for (const parte of emPartes(numeros)) {
+      await banco
+        .updateTable("statement_import_rows")
+        .set({
+          reverted_at: agora,
+          version: sql<number>`version + 1`,
+          kept_reason: null,
+          description: null,
+          ofx_bank_id: null,
+          ofx_branch_id: null,
+          ofx_account_id: null,
+          ofx_fitid: null,
+        })
+        .where("owner_id", "=", titular)
+        .where("batch_id", "=", deQual)
+        .where("row_number", "in", parte)
+        .execute();
+    }
+  }
+  for (const [motivo, grupos] of mantidas) {
+    for (const [deQual, numeros] of grupos) {
+      for (const parte of emPartes(numeros)) {
+        await banco
+          .updateTable("statement_import_rows")
+          .set({ kept_reason: motivo, version: sql<number>`version + 1` })
+          .where("owner_id", "=", titular)
+          .where("batch_id", "=", deQual)
+          .where("row_number", "in", parte)
+          .execute();
+      }
+    }
   }
   await banco
     .updateTable("statement_import_batches")
@@ -634,7 +848,50 @@ async function reverter(
     .where("owner_id", "=", titular)
     .where("id", "=", lote)
     .execute();
+  await esquecerIdentidade(contexto, contaDoLote);
   return efeitos;
+}
+
+/**
+ * Importação na conta errada: sem outro extrato valendo com aquela identidade do banco, a conta
+ * volta a não ter identidade, e o arquivo certo não fica marcado como divergente.
+ */
+async function esquecerIdentidade(contexto: Contexto, conta: string) {
+  const banco = tabelas(contexto);
+  const { titular } = contexto;
+  const mapa = await banco
+    .selectFrom("statement_import_maps")
+    .select(["ofx_bank_id", "ofx_account_id"])
+    .where("owner_id", "=", titular)
+    .where("account_id", "=", conta)
+    .executeTakeFirst();
+  if (!mapa?.ofx_bank_id || !mapa.ofx_account_id) return;
+  const valendo = await banco
+    .selectFrom("statement_import_rows as linha")
+    .innerJoin("statement_import_batches as lote", (junta) =>
+      junta.onRef("lote.owner_id", "=", "linha.owner_id").onRef("lote.id", "=", "linha.batch_id"),
+    )
+    .select("linha.row_number")
+    .where("linha.owner_id", "=", titular)
+    .where("linha.account_id", "=", conta)
+    .where("linha.ofx_bank_id", "=", mapa.ofx_bank_id)
+    .where("linha.ofx_account_id", "=", mapa.ofx_account_id)
+    .where("lote.reverted_at", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  if (valendo) return;
+  await banco
+    .updateTable("statement_import_maps")
+    .set({
+      ofx_bank_id: null,
+      ofx_branch_id: null,
+      ofx_account_id: null,
+      version: sql<number>`version + 1`,
+      changed_at: contexto.agora,
+    })
+    .where("owner_id", "=", titular)
+    .where("account_id", "=", conta)
+    .execute();
 }
 
 /** O lote como registro do caminho de comandos: criar confirma, editar reverte. */
@@ -675,8 +932,18 @@ export function importacaoDeExtrato(ids: GeradorDeIds) {
 
   return {
     lote,
-    async impedimento(contexto: Contexto, _id: Id, campos: Campos): Promise<Impedimento | null> {
-      const plano = await planejar(contexto, campos as unknown as Pedido);
+    async conferirAntes(_ler: unknown, _gravar: unknown, _id: Id, campos: Campos) {
+      return lerArquivo(campos as unknown as Pedido);
+    },
+    async impedimento(
+      contexto: Contexto,
+      _id: Id,
+      campos: Campos,
+      conferido?: unknown,
+    ): Promise<Impedimento | null> {
+      // Fora do pedido HTTP ninguém leu o arquivo, e o comando é recusado.
+      const lido = (conferido ?? recusaDoArquivo) as ArquivoLido | Impedimento;
+      const plano = await planejar(contexto, campos as unknown as Pedido, lido);
       if (!("linhas" in plano)) return plano;
       planos.set(contexto, plano);
       return null;
@@ -745,6 +1012,7 @@ export const importacoesDaConta: Consulta<{ id: string }, unknown> = {
             sql<string>`occurred_on::text`.as("occurred_on"),
             "description",
             "amount_cents",
+            "kept_reason",
           ])
           .where("owner_id", "=", titular)
           .where("batch_id", "in", revertidos)
@@ -777,7 +1045,8 @@ export const importacoesDaConta: Consulta<{ id: string }, unknown> = {
             .map((linha) => ({
               linha: linha.row_number,
               dia: linha.occurred_on,
-              descricao: linha.description,
+              descricao: linha.description ?? "",
+              motivo: linha.kept_reason ?? "alterado",
               // Oculto, o número não sai do serviço.
               centavos: preferencia.oculto ? null : linha.amount_cents,
             })),

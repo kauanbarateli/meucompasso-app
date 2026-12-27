@@ -33,8 +33,8 @@ beforeAll(async () => {
 });
 afterAll(() => ambiente?.fechar());
 
-it("são as 66 operações de Finanças, Avisos e Cofre, e nenhuma é delegável", () => {
-  expect(consultas.length + comandos.length).toBe(66);
+it("são as 69 operações de Finanças, Avisos e Cofre, e nenhuma é delegável", () => {
+  expect(consultas.length + comandos.length).toBe(69);
   expect(comandos).toEqual(
     expect.arrayContaining(["recomecarCofre", "trocarCofrePorRecuperacao", "trocarCofrePorSenha"]),
   );

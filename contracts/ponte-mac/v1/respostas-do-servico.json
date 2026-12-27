@@ -8846,6 +8846,36 @@
             "linha": 2,
             "erro": "data_invalida",
             "situacao": "erro"
+          },
+          {
+            "linha": 3,
+            "dia": "2026-03-16",
+            "descricao": "Compra sintética",
+            "centavos": -300,
+            "repeticao": 2,
+            "situacao": "possivel_vinculo",
+            "possiveis": [
+              {
+                "id": "01980000-0000-7000-8000-000000000001",
+                "tipo": "conta_a_pagar",
+                "dia": "2026-03-16",
+                "centavos": -300,
+                "version": 1,
+                "description": "Conta sintética",
+                "account_id": null,
+                "origin": "conta_em_aberto"
+              },
+              {
+                "id": "01980000-0000-7000-8000-000000000002",
+                "tipo": "lancamento",
+                "dia": "2026-03-16",
+                "centavos": -300,
+                "version": 2,
+                "description": "Anotação sintética",
+                "account_id": "01980000-0000-7000-8000-000000000003",
+                "origin": "lancamento"
+              }
+            ]
           }
         ],
         "codificacao": "utf8",
@@ -8870,6 +8900,36 @@
             "linha": 2,
             "erro": "data_invalida",
             "situacao": "erro"
+          },
+          {
+            "linha": 3,
+            "dia": "2026-03-16",
+            "descricao": "Compra sintética",
+            "centavos": -300,
+            "repeticao": 2,
+            "situacao": "possivel_vinculo",
+            "possiveis": [
+              {
+                "id": "01980000-0000-7000-8000-000000000001",
+                "tipo": "conta_a_pagar",
+                "dia": "2026-03-16",
+                "centavos": -300,
+                "version": 1,
+                "description": "Conta sintética",
+                "account_id": null,
+                "origin": "conta_em_aberto"
+              },
+              {
+                "id": "01980000-0000-7000-8000-000000000002",
+                "tipo": "lancamento",
+                "dia": "2026-03-16",
+                "centavos": -300,
+                "version": 2,
+                "description": "Anotação sintética",
+                "account_id": "01980000-0000-7000-8000-000000000003",
+                "origin": "lancamento"
+              }
+            ]
           }
         ],
         "codificacao": "utf8",
@@ -15419,7 +15479,8 @@
                 "linha": 2,
                 "dia": "2026-03-16",
                 "descricao": "Compra sintética",
-                "centavos": -300
+                "centavos": -300,
+                "motivo": "alterado"
               }
             ],
             "account_id": "texto-do-servico"
@@ -15462,7 +15523,8 @@
                 "linha": 2,
                 "dia": "2026-03-16",
                 "descricao": "Compra sintética",
-                "centavos": -300
+                "centavos": -300,
+                "motivo": "alterado"
               }
             ]
           }

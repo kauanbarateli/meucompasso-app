@@ -10,6 +10,7 @@ final class EnvioNativoDoDrive {
     let escolha: DriveNoMac.Escolha
     let pasta: UUID?
     var finalidade: String?
+    var capa: CapaEmTroca?
     var miniatura: Data?
     var nome: String
     var item: UUID?
@@ -155,6 +156,11 @@ extension DriveNoMac {
                 }
             }
             try conferirGeracao(atual)
+            // O serviço só conclui e entrega a capa que um projeto já aponta.
+            if let capa = envio.capa, capa.concluido != reserva.id {
+                try await mudarCapa(capa, capa: capa.capa, pendente: item, tela: tela)
+                try conferirGeracao(atual)
+            }
             try await transporte.enviar(reserva, arquivo: copia.reserva.arquivo, tamanho: tamanho) {
                 [weak envio] bytes in
                 Task { @MainActor in
@@ -167,10 +173,17 @@ extension DriveNoMac {
         try conferirGeracao(atual)
         envio.bytes = tamanho
         envio.etapa = .finalizando
-        let corpo = try JSONSerialization.data(withJSONObject: [
-            "id": reserva.id, "version_id": reserva.version_id, "operation_id": idDoDrive(envio.finalizacao),
-        ])
-        _ = try FalhaDoDrive.doServico(await cliente.arquivo(.finalizar(corpo), tela: tela))
+        if envio.capa?.concluido != reserva.id {
+            let corpo = try JSONSerialization.data(withJSONObject: [
+                "id": reserva.id, "version_id": reserva.version_id, "operation_id": idDoDrive(envio.finalizacao),
+            ])
+            _ = try FalhaDoDrive.doServico(await cliente.arquivo(.finalizar(corpo), tela: tela))
+            envio.capa?.concluido = reserva.id
+        }
+        if let capa = envio.capa {
+            try conferirGeracao(atual)
+            try await mudarCapa(capa, capa: UUID(uuidString: reserva.id), pendente: nil, tela: tela)
+        }
         if envio.finalidade != nil { envio.item = UUID(uuidString: reserva.id) }
     }
 
@@ -181,6 +194,9 @@ extension DriveNoMac {
         envio.tarefa?.cancel()
         await envio.tarefa?.value
         try conferirGeracao(atual)
+        // A pessoa desistiu: o arquivo sai do disco já, mesmo que o serviço não responda.
+        envio.soltarCopia()
+        envio.etapa = .cancelada
         var item = envio.item
         if item == nil, let operacao = envio.registro {
             // Repete o envelope para distinguir um recibo perdido de uma recusa definitiva.
@@ -197,7 +213,6 @@ extension DriveNoMac {
                 exclusao = pronta
             } else {
                 guard let versao = try await versaoDoItem(item, tela: tela) else {
-                    envio.soltarCopia()
                     transferencias.removeValue(forKey: id)
                     return
                 }
@@ -213,18 +228,22 @@ extension DriveNoMac {
                 throw falha
             }
         }
-        envio.soltarCopia()
+        if let capa = envio.capa {
+            try await desistirDaCapa(capa, tela: tela)
+            try conferirGeracao(atual)
+        }
         transferencias.removeValue(forKey: id)
     }
 
-    private struct Recibo: Decodable {
+    struct Recibo: Decodable {
         let entity_id: String?
         let result: String
         let code: String?
         let message: String?
+        let version: Int?
     }
 
-    private func confirmar(_ operacao: Data, tela: Int) async throws -> Recibo {
+    func confirmar(_ operacao: Data, tela: Int) async throws -> Recibo {
         let resposta = try FalhaDoDrive.doServico(await cliente.enviar(operacao, tela: tela))
         let recibo = try JSONDecoder().decode(Recibo.self, from: resposta)
         guard recibo.result == "applied" else {
@@ -244,7 +263,7 @@ extension DriveNoMac {
         return drive.items.first { $0.id == idDoDrive(item) && $0.trash_id == nil }?.version
     }
 
-    private func envelope(_ comando: String, item: UUID, versao: Int?, mudancas: [String: Any]) throws -> Data {
+    func envelope(_ comando: String, item: UUID, versao: Int?, mudancas: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: [
             "contract": "sync/v1", "command": comando,
             "operation_id": idDoDrive(UUID()), "entity_id": idDoDrive(item),

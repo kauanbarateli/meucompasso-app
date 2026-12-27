@@ -131,7 +131,8 @@ type Mensagem =
         | "cancelarEntrada"
         | "abrirAceite"
         | "abrirDriveGoogle"
-        | "abrirAgendaGoogle";
+        | "abrirAgendaGoogle"
+        | "abrirCriacaoDeConta";
     }
   | {
       type: "copia";
@@ -149,6 +150,7 @@ type Mensagem =
     }
   | { type: "consultar"; name: string; params?: Record<string, string>; doLote?: true }
   | { type: "consultarLote"; queries: { name: string; params?: Record<string, string> }[] }
+  | { type: "preverExtrato"; body: unknown }
   | { type: "enviar"; operation: Operacao };
 
 type Resposta = { ok: boolean; data?: unknown; error?: unknown };
@@ -160,6 +162,7 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
   if (
     (mensagem.type === "consultar" && !mensagem.doLote) ||
     mensagem.type === "consultarLote" ||
+    mensagem.type === "preverExtrato" ||
     mensagem.type === "enviar" ||
     (mensagem.type === "copia" && mensagem.action === "motorReceber")
   ) {
@@ -216,6 +219,7 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       "abrirAceite",
       "abrirDriveGoogle",
       "abrirAgendaGoogle",
+      "abrirCriacaoDeConta",
     ].includes(mensagem.type)
   ) {
     return { ...sobreOAcesso, access: lerAcesso() };
@@ -361,6 +365,11 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
     if (mensagem.type === "consultar") {
       return { ...feito, data: await servico.consultar(mensagem.name, mensagem.params) };
     }
+    if (mensagem.type === "preverExtrato") {
+      if (!servico.consultarComCorpo)
+        throw new FalhaDeDados("nao_encontrado", "Sem prévia sintética.");
+      return { ...feito, data: await servico.consultarComCorpo("extratos/previa", mensagem.body) };
+    }
     if (mensagem.type !== "enviar") throw new Error(mensagem.type);
     const receipt = await servico.enviar(mensagem.operation);
     if (segurarEnvio) {
@@ -388,7 +397,8 @@ Object.assign(window, {
         async postMessage(mensagem: Mensagem) {
           const resposta = await atender(structuredClone(mensagem));
           const atendidaPeloServico =
-            resposta.ok && ["consultar", "consultarLote", "enviar"].includes(mensagem.type);
+            resposta.ok &&
+            ["consultar", "consultarLote", "preverExtrato", "enviar"].includes(mensagem.type);
           const hora =
             ponteSimulada.horaDoServico ?? (atendidaPeloServico ? relogio.agora() : undefined);
           return structuredClone({ ...resposta, ...(hora && { server_time: hora }) });

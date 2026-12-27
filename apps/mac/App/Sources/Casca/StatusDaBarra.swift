@@ -7,8 +7,11 @@ import ShellKit
 final class StatusDaBarra: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let abrir: @MainActor () -> Void
+    /// "Sem internet", ou o que vale quando o serviço é deste Mac.
+    private let semServico: String
 
-    init(abrir: @escaping @MainActor () -> Void) {
+    init(servicoLocal: Bool = false, abrir: @escaping @MainActor () -> Void) {
+        semServico = servicoLocal ? "Serviço deste Mac parado" : "Sem internet"
         self.abrir = abrir
         super.init()
         item.button?.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: "Resumo")
@@ -23,14 +26,14 @@ final class StatusDaBarra: NSObject {
             tarefas.isEnabled = false
             menu.addItem(tarefas)
             if resumo.semInternet {
-                menu.addItem(NSMenuItem(title: "Sem internet", action: nil, keyEquivalent: ""))
+                menu.addItem(NSMenuItem(title: semServico, action: nil, keyEquivalent: ""))
             } else if let proximo = resumo.proximo {
                 let texto = proximo.titulo.map { "\($0) · \(proximo.inicio)" } ?? "Próximo compromisso · \(proximo.inicio)"
                 let compromisso = NSMenuItem(title: texto, action: nil, keyEquivalent: "")
                 compromisso.isEnabled = false
                 menu.addItem(compromisso)
                 if let copiado = proximo.copiado {
-                    let aviso = NSMenuItem(title: "Sem internet · cópia: \(copiado)", action: nil, keyEquivalent: "")
+                    let aviso = NSMenuItem(title: "\(semServico) · cópia: \(copiado)", action: nil, keyEquivalent: "")
                     aviso.isEnabled = false
                     menu.addItem(aviso)
                 }

@@ -139,6 +139,8 @@ export type Comando = AcessoDaOperacao & {
   invalidarPasses?: { grupo: string; campoRecurso: string };
   /** Em bytes, quando o corpo deste comando precisa passar do limite geral do pedido. */
   corpoMaximo?: number;
+  /** O `corpoMaximo` só vale para o pedido que anuncia este comando no cabeçalho. */
+  corpoPeloNome?: true;
 };
 
 /** Resultado da conferência do módulo contra o que está gravado, na mesma transação. */
@@ -178,8 +180,9 @@ export type ComandoComImpedimento = Comando & {
    */
   regravavel?: true;
   /**
-   * O que só um serviço de fora responde, perguntado antes da transação do comando, sem nenhuma
-   * aberta, e entregue a `impedimento`, que confere de novo o que o banco diz. Onde ninguém
+   * O que só um serviço de fora responde, ou uma conta demorada sem banco (ler um arquivo),
+   * feito antes da transação do comando, sem nenhuma aberta, e entregue a `impedimento`, que
+   * confere de novo o que o banco diz. Onde ninguém
    * perguntou, como num trabalho da fila, `impedimento` recebe `undefined` e tem de recusar.
    * `gravar` é uma transação curta à parte, para o que a resposta do serviço muda por si.
    */

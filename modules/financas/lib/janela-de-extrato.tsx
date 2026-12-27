@@ -2,14 +2,24 @@
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Campo, CampoEscolha } from "@app/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   type ContaBancariaLida,
+  type EscolhaDoExtrato,
+  type ImportacoesLidas,
   type PreviaDeExtrato,
   respostaDaPreviaDeExtrato,
+  respostaDasImportacoes,
 } from "../contrato.ts";
+import { CATEGORIAS, type Categoria, ROTULOS_DAS_CATEGORIAS } from "../dominio.ts";
+import { useEnvio } from "./envio.ts";
 import { Moldura } from "./moldura.tsx";
 import { Coberto, Quantia } from "./quantia.tsx";
+
+type OpcaoDoExtrato = Extract<
+  PreviaDeExtrato["linhas"][number],
+  { dia: string }
+>["possiveis"][number];
 
 const ERROS = {
   coluna_ausente: "Falta uma coluna escolhida.",
@@ -23,19 +33,31 @@ export function JanelaDeExtrato({
   oculto,
   acionador,
   aoFechar,
+  aoMudar,
 }: {
   contas: readonly ContaBancariaLida[];
   oculto: boolean;
   acionador: HTMLElement;
   aoFechar: () => void;
+  aoMudar: () => void;
 }) {
-  const { dados } = useCliente();
+  const { dados, ids } = useCliente();
+  const { enviar, enviando, falha, noAr } = useEnvio();
   const base = useId();
-  const noAr = useRef(false);
   const tituloDaPrevia = useRef<HTMLHeadingElement>(null);
   const sequencia = useRef(0);
+  const mapaAlterado = useRef(false);
+  const concluido = useRef(false);
   const [conta, setConta] = useState(contas[0]?.id ?? "");
   const [arquivo, setArquivo] = useState<File | null>(null);
+  const [conteudo, setConteudo] = useState<string | null>(null);
+  const [loteId, setLoteId] = useState(() => ids.novo());
+  const [escolhas, setEscolhas] = useState<Record<number, string>>({});
+  const [categorias, setCategorias] = useState<Record<number, Categoria | "">>({});
+  const [importacoes, setImportacoes] = useState<ImportacoesLidas>(null);
+  const [resolvendo, setResolvendo] = useState(false);
+  const [resultado, setResultado] = useState<string | null>(null);
+  const [confirmarReversao, setConfirmarReversao] = useState<string | null>(null);
   const [formato, setFormato] = useState<"csv" | "ofx">("csv");
   const [data, setData] = useState<"dia_mes_ano" | "mes_dia_ano" | "ano_mes_dia">("dia_mes_ano");
   const [decimal, setDecimal] = useState<"," | ".">(",");
@@ -48,10 +70,53 @@ export function JanelaDeExtrato({
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const invalidar = () => {
+    concluido.current = false;
     sequencia.current++;
     setPrevia(null);
+    setConteudo(null);
+    setEscolhas({});
+    setCategorias({});
+    setResultado(null);
     setErro(null);
   };
+  const carregarImportacoes = useCallback(
+    async (id: string) => {
+      const lidas = respostaDasImportacoes.parse(
+        await dados.consultar("importacoesDeExtrato", { id }, { somenteServico: true }),
+      );
+      setImportacoes(lidas);
+      return lidas;
+    },
+    [dados],
+  );
+  useEffect(() => {
+    let ativa = true;
+    setImportacoes(null);
+    if (conta)
+      void dados
+        .consultar("importacoesDeExtrato", { id: conta }, { somenteServico: true })
+        .then((valor) => {
+          if (!ativa) return;
+          const lidas = respostaDasImportacoes.parse(valor);
+          setImportacoes(lidas);
+          const mapa = lidas?.formato;
+          if (mapa && !mapaAlterado.current) {
+            setDia(String(mapa.colunas.dia + 1));
+            setDescricao(String(mapa.colunas.descricao + 1));
+            setValor(String(mapa.colunas.valor + 1));
+            setData(mapa.data);
+            setDecimal(mapa.decimal);
+            setSinal(mapa.sinalPositivo);
+            setCabecalho(mapa.primeiraLinha === "cabecalho");
+          }
+        })
+        .catch(() => {
+          if (ativa) setErro("Não foi possível carregar as importações. É preciso ter internet.");
+        });
+    return () => {
+      ativa = false;
+    };
+  }, [conta, dados]);
   useEffect(
     () => () => {
       sequencia.current++;
@@ -65,10 +130,14 @@ export function JanelaDeExtrato({
     if (oculto) {
       sequencia.current++;
       setPrevia(null);
+      setConteudo(null);
+      setEscolhas({});
+      setResultado(null);
     }
   }, [oculto]);
 
   async function conferir() {
+    if (noAr.current) return;
     invalidar();
     if (oculto) return setErro("Mostre os valores para conferir o extrato.");
     if (!conta || !arquivo) return setErro("Escolha a conta bancária e o arquivo.");
@@ -113,7 +182,8 @@ export function JanelaDeExtrato({
       });
       if (pedido === sequencia.current) {
         setPrevia(respostaDaPreviaDeExtrato.parse(resposta));
-        setArquivo(null);
+        setConteudo(conteudo);
+        setLoteId(ids.novo());
       }
     } catch (falha) {
       if (pedido === sequencia.current) {
@@ -134,6 +204,139 @@ export function JanelaDeExtrato({
     }
   }
 
+  const pendentes =
+    previa?.linhas.filter(
+      (linha) => linha.situacao === "possivel_vinculo" && !escolhas[linha.linha],
+    ).length ?? 0;
+  const importaveis =
+    previa?.linhas.some(
+      (linha) => linha.situacao === "nova" || linha.situacao === "possivel_vinculo",
+    ) ?? false;
+  const mapa = {
+    colunas: { dia: Number(dia) - 1, descricao: Number(descricao) - 1, valor: Number(valor) - 1 },
+    data,
+    decimal,
+    sinalPositivo: sinal,
+    primeiraLinha: cabecalho ? ("cabecalho" as const) : ("dados" as const),
+  };
+  function textoDaOpcao(alvo: OpcaoDoExtrato) {
+    const nomeSelecionado = contas.find((item) => item.id === conta)?.nome ?? "conta do extrato";
+    const nomeDaConta = alvo.account_id
+      ? (contas.find((item) => item.id === alvo.account_id)?.nome ?? "Conta bancária indisponível")
+      : "Sem conta bancária";
+    const situacao = {
+      conta_em_aberto: `Conta em aberto; será baixada usando ${nomeSelecionado}`,
+      conta_paga: alvo.account_id
+        ? `Conta paga: ${nomeDaConta}`
+        : `Conta paga sem conta bancária; será associada a ${nomeSelecionado}`,
+      lancamento: `Lançamento: ${nomeDaConta}`,
+      transferencia: `Transferência: conta de origem ${nomeDaConta}`,
+      importado: `Lançamento já importado: ${nomeDaConta}`,
+    }[alvo.origin];
+    return `${alvo.dia.split("-").reverse().join("/")} · ${alvo.description ?? "Sem descrição"} · ${situacao}`;
+  }
+  function irParaProximaEscolha(depoisDe = 0) {
+    const faltam =
+      previa?.linhas.filter(
+        (linha) => linha.situacao === "possivel_vinculo" && !escolhas[linha.linha],
+      ) ?? [];
+    const proxima = faltam.find((linha) => linha.linha > depoisDe) ?? faltam[0];
+    if (proxima) document.getElementById(`${base}-escolha-${proxima.linha}`)?.focus();
+  }
+  async function confirmar() {
+    if (!previa || !conteudo || oculto || pendentes || !importaveis || noAr.current) return;
+    setErro(null);
+    const choices: EscolhaDoExtrato[] = [];
+    for (const linha of previa.linhas) {
+      if (linha.situacao === "erro" || linha.situacao === "conhecida") continue;
+      const escolha = escolhas[linha.linha] ?? "criar";
+      const category = categorias[linha.linha] || null;
+      if (escolha === "ignorar") choices.push({ line: linha.linha, action: "ignorar" });
+      else if (escolha === "criar") choices.push({ line: linha.linha, action: "criar", category });
+      else {
+        const alvo = linha.possiveis.find((item) => item.id === escolha);
+        if (!alvo) return setErro("Confira as escolhas de vínculo novamente.");
+        choices.push({
+          line: linha.linha,
+          action: "vincular",
+          target_id: alvo.id,
+          target_version: alvo.version,
+          category,
+        });
+      }
+    }
+    const novos = {
+      account_id: conta,
+      format: formato,
+      content: conteudo,
+      ...(formato === "csv" && { mapping: mapa }),
+      choices,
+    };
+    const feito = await enviar({
+      command: "importarExtrato",
+      entity_id: loteId,
+      observed_version: null,
+      changes: Object.fromEntries(Object.entries(novos).map(([nome, next]) => [nome, { next }])),
+    });
+    noAr.current = true;
+    setResolvendo(true);
+    try {
+      const atual = await carregarImportacoes(conta);
+      const lote = atual?.lotes.find((item) => item.id === loteId);
+      if (lote) {
+        setResultado(
+          feito ? "Importação concluída." : "A resposta se perdeu, mas a importação entrou.",
+        );
+        setPrevia(null);
+        setConteudo(null);
+        setArquivo(null);
+        concluido.current = true;
+        aoMudar();
+      } else if (!feito)
+        setErro("A importação não apareceu na lista. Confira a conexão e tente novamente.");
+      else
+        setErro("A importação foi confirmada, mas ainda não apareceu na lista. Atualize a lista.");
+    } catch {
+      setErro(
+        feito
+          ? "A importação foi confirmada, mas não foi possível carregar o resultado."
+          : "Sem resposta e sem conexão para conferir se a importação entrou. Tente novamente com o mesmo arquivo.",
+      );
+    } finally {
+      noAr.current = false;
+      setResolvendo(false);
+    }
+  }
+  async function reverter(id: string, version: number) {
+    if (oculto || noAr.current) return;
+    setErro(null);
+    const feito = await enviar({
+      command: "reverterExtrato",
+      entity_id: id,
+      observed_version: version,
+      changes: { reverted: { seen: false, next: true } },
+    });
+    noAr.current = true;
+    setResolvendo(true);
+    try {
+      const atual = await carregarImportacoes(conta);
+      const lote = atual?.lotes.find((item) => item.id === id);
+      if (lote?.revertido) {
+        setResultado(
+          feito ? "Importação desfeita." : "A resposta se perdeu, mas a importação foi desfeita.",
+        );
+        setConfirmarReversao(null);
+        aoMudar();
+      } else if (!feito)
+        setErro("Não foi possível confirmar a reversão. Confira a conexão e tente novamente.");
+    } catch {
+      setErro("Sem conexão para conferir o resultado da reversão.");
+    } finally {
+      noAr.current = false;
+      setResolvendo(false);
+    }
+  }
+
   return (
     <Moldura
       titulo="Importar extrato"
@@ -141,6 +344,7 @@ export function JanelaDeExtrato({
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void conferir()}
+      ignorarRascunho={() => concluido.current}
       rodape={(fechar) => (
         <>
           <Botao variante="texto" onClick={fechar}>
@@ -149,8 +353,16 @@ export function JanelaDeExtrato({
           <Botao
             type="button"
             variante="principal"
-            disabled
-            aria-describedby={`${base}-indisponivel`}
+            disabled={
+              !previa ||
+              !conteudo ||
+              oculto ||
+              enviando ||
+              resolvendo ||
+              pendentes > 0 ||
+              !importaveis
+            }
+            onClick={() => void confirmar()}
           >
             Confirmar importação
           </Botao>
@@ -158,17 +370,22 @@ export function JanelaDeExtrato({
       )}
     >
       <div className="financas-campos">
-        <p>Escolha o arquivo e confira os lançamentos antes de importar.</p>
+        <p>
+          Escolha o arquivo e confira os lançamentos antes de importar. Até 2 MB e 5.000 linhas por
+          arquivo. É preciso ter internet.
+        </p>
         {!previa &&
           (contas.length === 0 ? (
             <p>Adicione uma conta bancária para conferir um extrato.</p>
           ) : (
             <>
               <CampoEscolha
+                disabled={enviando || resolvendo || carregando}
                 id={`${base}-conta`}
                 rotulo="Conta bancária"
                 value={conta}
                 onChange={(e) => {
+                  mapaAlterado.current = false;
                   setConta(e.target.value);
                   invalidar();
                 }}
@@ -180,6 +397,7 @@ export function JanelaDeExtrato({
                 ))}
               </CampoEscolha>
               <Campo
+                disabled={enviando || resolvendo || carregando}
                 id={`${base}-arquivo`}
                 rotulo="Arquivo do extrato"
                 type="file"
@@ -193,6 +411,7 @@ export function JanelaDeExtrato({
                 }}
               />
               <CampoEscolha
+                disabled={enviando || resolvendo || carregando}
                 id={`${base}-formato`}
                 rotulo="Formato do arquivo"
                 value={formato}
@@ -208,6 +427,7 @@ export function JanelaDeExtrato({
                 <fieldset className="financas-extrato-colunas">
                   <legend>Como ler as colunas</legend>
                   <Campo
+                    disabled={enviando || resolvendo || carregando}
                     id={`${base}-dia`}
                     rotulo="Coluna da data"
                     type="number"
@@ -215,11 +435,13 @@ export function JanelaDeExtrato({
                     max="1000"
                     value={dia}
                     onChange={(e) => {
+                      mapaAlterado.current = true;
                       setDia(e.target.value);
                       invalidar();
                     }}
                   />
                   <Campo
+                    disabled={enviando || resolvendo || carregando}
                     id={`${base}-descricao`}
                     rotulo="Coluna da descrição"
                     type="number"
@@ -227,11 +449,13 @@ export function JanelaDeExtrato({
                     max="1000"
                     value={descricao}
                     onChange={(e) => {
+                      mapaAlterado.current = true;
                       setDescricao(e.target.value);
                       invalidar();
                     }}
                   />
                   <Campo
+                    disabled={enviando || resolvendo || carregando}
                     id={`${base}-valor`}
                     rotulo="Coluna do valor"
                     type="number"
@@ -239,15 +463,18 @@ export function JanelaDeExtrato({
                     max="1000"
                     value={valor}
                     onChange={(e) => {
+                      mapaAlterado.current = true;
                       setValor(e.target.value);
                       invalidar();
                     }}
                   />
                   <CampoEscolha
+                    disabled={enviando || resolvendo || carregando}
                     id={`${base}-data`}
                     rotulo="Formato da data"
                     value={data}
                     onChange={(e) => {
+                      mapaAlterado.current = true;
                       setData(e.target.value as typeof data);
                       invalidar();
                     }}
@@ -257,10 +484,12 @@ export function JanelaDeExtrato({
                     <option value="ano_mes_dia">Ano/mês/dia</option>
                   </CampoEscolha>
                   <CampoEscolha
+                    disabled={enviando || resolvendo || carregando}
                     id={`${base}-decimal`}
                     rotulo="Separador decimal"
                     value={decimal}
                     onChange={(e) => {
+                      mapaAlterado.current = true;
                       setDecimal(e.target.value as typeof decimal);
                       invalidar();
                     }}
@@ -269,10 +498,12 @@ export function JanelaDeExtrato({
                     <option value=".">Ponto</option>
                   </CampoEscolha>
                   <CampoEscolha
+                    disabled={enviando || resolvendo || carregando}
                     id={`${base}-sinal`}
                     rotulo="Valor positivo representa"
                     value={sinal}
                     onChange={(e) => {
+                      mapaAlterado.current = true;
                       setSinal(e.target.value as typeof sinal);
                       invalidar();
                     }}
@@ -282,10 +513,12 @@ export function JanelaDeExtrato({
                   </CampoEscolha>
                   <label>
                     <input
+                      disabled={enviando || resolvendo || carregando}
                       id={`${base}-cabecalho`}
                       type="checkbox"
                       checked={cabecalho}
                       onChange={(e) => {
+                        mapaAlterado.current = true;
                         setCabecalho(e.target.checked);
                         invalidar();
                       }}
@@ -323,9 +556,19 @@ export function JanelaDeExtrato({
             )}
             {previa.identidadeConta === "nao_confirmada" && (
               <p>
-                A identidade deste OFX ainda não foi confirmada. Ela só poderá ser guardada quando a
-                confirmação da importação estiver disponível.
+                A identidade deste OFX ainda não foi confirmada. Ela será guardada ao confirmar a
+                importação.
               </p>
+            )}
+            {pendentes > 0 && (
+              <div>
+                <p role="status">
+                  {pendentes === 1 ? "Falta 1 escolha" : `Faltam ${pendentes} escolhas`} de vínculo.
+                </p>
+                <Botao type="button" variante="texto" onClick={() => irParaProximaEscolha()}>
+                  Ir para próxima escolha
+                </Botao>
+              </div>
             )}
             {previa.linhas.length === 0 ? (
               <p>O arquivo não tem lançamentos.</p>
@@ -352,6 +595,74 @@ export function JanelaDeExtrato({
                         <span>
                           <Quantia valor={linha.centavos} sinal />
                         </span>
+                        {linha.situacao !== "conhecida" && (
+                          <div>
+                            <CampoEscolha
+                              disabled={enviando || resolvendo || carregando}
+                              id={`${base}-escolha-${linha.linha}`}
+                              className={
+                                linha.possiveis.length > 5 ? "financas-opcoes-extrato" : undefined
+                              }
+                              size={linha.possiveis.length > 5 ? 7 : undefined}
+                              rotulo={`O que fazer com a linha ${linha.linha}`}
+                              value={
+                                escolhas[linha.linha] ?? (linha.situacao === "nova" ? "criar" : "")
+                              }
+                              onChange={(evento) =>
+                                setEscolhas((antes) => ({
+                                  ...antes,
+                                  [linha.linha]: evento.target.value,
+                                }))
+                              }
+                            >
+                              {linha.situacao === "possivel_vinculo" && (
+                                <option value="">Escolha uma opção</option>
+                              )}
+                              <option value="criar">Criar lançamento</option>
+                              <option value="ignorar">Ignorar linha</option>
+                              {[...linha.possiveis]
+                                .sort(
+                                  (a, b) =>
+                                    Number(b.dia === linha.dia) - Number(a.dia === linha.dia),
+                                )
+                                .map((alvo) => (
+                                  <option key={alvo.id} value={alvo.id}>
+                                    {textoDaOpcao(alvo)}
+                                  </option>
+                                ))}
+                            </CampoEscolha>
+                            {pendentes > 0 && (
+                              <Botao
+                                type="button"
+                                variante="texto"
+                                onClick={() => irParaProximaEscolha(linha.linha)}
+                              >
+                                Próxima escolha de vínculo
+                              </Botao>
+                            )}
+                            {escolhas[linha.linha] !== "ignorar" && (
+                              <CampoEscolha
+                                disabled={enviando || resolvendo || carregando}
+                                id={`${base}-categoria-${linha.linha}`}
+                                rotulo={`Categoria da linha ${linha.linha}`}
+                                value={categorias[linha.linha] ?? ""}
+                                onChange={(evento) =>
+                                  setCategorias((antes) => ({
+                                    ...antes,
+                                    [linha.linha]: evento.target.value as Categoria | "",
+                                  }))
+                                }
+                              >
+                                <option value="">Sem categoria</option>
+                                {CATEGORIAS.map((categoria) => (
+                                  <option key={categoria} value={categoria}>
+                                    {ROTULOS_DAS_CATEGORIAS[categoria]}
+                                  </option>
+                                ))}
+                              </CampoEscolha>
+                            )}
+                          </div>
+                        )}
                       </>
                     )}
                   </li>
@@ -360,7 +671,94 @@ export function JanelaDeExtrato({
             )}
           </section>
         ) : null}
-        <p id={`${base}-indisponivel`}>Confirmar importação está indisponível no momento.</p>
+        {falha && !resultado && <p role="alert">{falha}</p>}
+        {resultado && <p role="status">{resultado}</p>}
+        {!oculto && importacoes?.oculto && <Coberto />}
+        {!oculto && importacoes && !importacoes.oculto && (
+          <section aria-label="Importações desta conta">
+            <h3>Importações desta conta</h3>
+            {importacoes.lotes.length === 0 ? (
+              <p>Nenhuma importação nesta conta.</p>
+            ) : (
+              <ul>
+                {importacoes.lotes.map((lote) => (
+                  <li key={lote.id}>
+                    <p>
+                      Importação em{" "}
+                      {new Intl.DateTimeFormat("pt-BR", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      }).format(new Date(lote.criadoEm))}
+                      {lote.revertido ? " · Desfeita" : ""}
+                    </p>
+                    <p>
+                      {lote.gravados} gravados · {lote.vinculados} vinculados · {lote.conhecidos} já
+                      conhecidos · {lote.ignorados} ignorados · {lote.erros} com erro
+                    </p>
+                    {lote.revertido ? (
+                      <>
+                        <p>
+                          {lote.desfeitos} linhas desfeitas ou desvinculadas. Lançamentos feitos à
+                          mão e vínculos anteriores ficam preservados.
+                        </p>
+                        {lote.mantidos.length > 0 && (
+                          <>
+                            <p>Estas linhas ficaram porque foram editadas ou usadas depois:</p>
+                            <ul>
+                              {lote.mantidos.map((item) => (
+                                <li key={item.linha}>
+                                  Linha {item.linha}: {item.descricao} ·{" "}
+                                  {item.dia.split("-").reverse().join("/")} ·{" "}
+                                  <Quantia valor={item.centavos} sinal /> ·{" "}
+                                  {item.motivo === "alterado"
+                                    ? "Alterado depois da importação."
+                                    : item.motivo === "fatura"
+                                      ? "Usado no pagamento de uma fatura."
+                                      : "Usado em outro extrato."}
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+                      </>
+                    ) : confirmarReversao === lote.id ? (
+                      <div>
+                        <p>
+                          Desfazer esta importação? O que foi editado depois, feito à mão ou
+                          vinculado antes será preservado.
+                        </p>
+                        <Botao
+                          type="button"
+                          variante="texto"
+                          onClick={() => setConfirmarReversao(null)}
+                        >
+                          Manter importação
+                        </Botao>
+                        <Botao
+                          type="button"
+                          variante="suave"
+                          disabled={enviando || resolvendo}
+                          onClick={() => void reverter(lote.id, lote.version)}
+                        >
+                          Confirmar desfazer importação
+                        </Botao>
+                      </div>
+                    ) : (
+                      <Botao
+                        type="button"
+                        variante="suave"
+                        disabled={enviando || resolvendo}
+                        onClick={() => setConfirmarReversao(lote.id)}
+                      >
+                        Desfazer importação
+                      </Botao>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
     </Moldura>
   );

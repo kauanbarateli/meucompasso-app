@@ -225,12 +225,15 @@ export function PainelWeb(pintura: DaPintura) {
   );
 }
 
-export function PrimeiroAcessoWeb(pintura: DaPintura) {
+export function PrimeiroAcessoWeb({
+  doAplicativo = false,
+  ...pintura
+}: DaPintura & { doAplicativo?: boolean }) {
   return (
     <ComConta {...pintura} enderecoInicial="/primeiro-acesso">
       <EstruturaDaCasca
         secoes={secoesDisponiveis(pintura.exclusaoDisponivel === true)}
-        primeiroAcesso={<PrimeiroAcesso />}
+        primeiroAcesso={<PrimeiroAcesso doAplicativo={doAplicativo} />}
         abrirCofre={pintura.cofreLiberado === true}
       />
     </ComConta>
@@ -316,7 +319,11 @@ async function criarConta(dados: DadosDoCadastro) {
   const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
   if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
   // Carga inteira: a tela nasce já com a conta nova.
-  navegarSemAvisoDeRascunho(() => window.location.assign("/primeiro-acesso"));
+  // Quem veio do aplicativo termina o primeiro acesso aqui e volta para ele.
+  const doAplicativo = new URLSearchParams(window.location.search).get("origem") === "app";
+  navegarSemAvisoDeRascunho(() =>
+    window.location.assign(doAplicativo ? "/primeiro-acesso?origem=app" : "/primeiro-acesso"),
+  );
 }
 
 export function CriarContaWeb(props: {

@@ -1,12 +1,21 @@
 /** Preparação de dados reais sintéticos usando só serviços locais e simuladores. */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { type APIResponse, type Page, request } from "@playwright/test";
 import { expect } from "./casca.ts";
+import { corpoSintetico } from "./percurso-rodar.ts";
 
 const SENHA = "Percurso sintético protegido ☆ 2027";
 const retorno = "http://127.0.0.1:43111/retorno";
 const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
 const janela = (page: Page, nome: string) => page.getByRole("dialog", { name: nome, exact: true });
+
+/** A mensagem preserva etapa, status e resposta sintética para a próxima rodada. */
+async function conferirResposta(resposta: APIResponse, esperado: number, etapa: string) {
+  const corpo = corpoSintetico(await resposta.text().catch(() => "[corpo indisponível]"));
+  console.info(`preparação · ${etapa} · HTTP ${resposta.status()} · corpo: ${corpo}`);
+  if (resposta.status() !== esperado)
+    throw new Error(`${etapa}: HTTP ${resposta.status()}, esperado ${esperado}; corpo: ${corpo}`);
+}
 
 /** A conta e suas conexões são gravadas no serviço; os provedores são os simuladores locais. */
 export async function conectarSimuladores(page: Page) {
@@ -34,7 +43,9 @@ export async function conectarSimuladores(page: Page) {
   await clickup.getByRole("button", { name: "Atualizar espaços" }).click();
   const espaco = clickup.getByRole("checkbox", { name: "Espaço de exemplo" });
   await expect(espaco).toBeVisible();
-  await espaco.check();
+  await espaco.focus();
+  await espaco.press("Space");
+  await expect(clickup.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
   await clickup.getByRole("button", { name: "Trazer minhas tarefas" }).click();
   await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
   await clickup.getByRole("button", { name: "Voltar", exact: true }).click();
@@ -59,11 +70,12 @@ export async function parearEPublicar(page: Page) {
     maxRedirects: 0,
     timeout: 10_000,
   });
-  expect(inicio.status()).toBe(302);
+  await conferirResposta(inicio, 302, "autorizar pareamento");
   const local = inicio.headers().location;
   if (!local) throw new Error("O pareamento não ofereceu o aceite.");
   const aceiteUrl = new URL(local, origem).href;
   const formulario = await page.request.get(aceiteUrl, { timeout: 10_000 });
+  await conferirResposta(formulario, 200, "abrir aceite");
   const html = await formulario.text();
   const assinatura = html.match(/name="permissoes_assinatura" value="([a-f0-9]+)"/)?.[1];
   if (!assinatura) throw new Error("O aceite do pareamento não foi apresentado.");
@@ -73,73 +85,82 @@ export async function parearEPublicar(page: Page) {
     form: { aceitar: "sim", permissoes_assinatura: assinatura },
     maxRedirects: 0,
   });
-  expect(aceite.status()).toBe(303);
+  await conferirResposta(aceite, 303, "aceitar pareamento");
   const volta = new URL(aceite.headers().location ?? "");
-  expect(`${volta.origin}${volta.pathname}`).toBe(retorno);
-  expect(volta.searchParams.get("state")).toBe("estado-sintetico");
+  const contextoDoAceite = `retorno do pareamento: HTTP ${aceite.status()}; corpo: ${corpoSintetico(await aceite.text())}`;
+  expect(`${volta.origin}${volta.pathname}`, contextoDoAceite).toBe(retorno);
+  expect(volta.searchParams.get("state"), contextoDoAceite).toBe("estado-sintetico");
   const codigo = volta.searchParams.get("code");
   if (!codigo) throw new Error("O pareamento não devolveu o código.");
-  const troca = await page.request.post("/oauth/oauth2/token", {
-    timeout: 10_000,
-    form: {
-      client_id: "timbro",
-      grant_type: "authorization_code",
-      code: codigo,
-      redirect_uri: retorno,
-      code_verifier: verificador,
-      installation_id: randomBytes(32).toString("base64url"),
-      device_name: "Aparelho sintético do percurso",
-      app_version: "0.1.0",
-    },
-  });
-  expect(troca.status()).toBe(200);
-  const token = ((await troca.json()) as { access_token?: string }).access_token;
-  if (!token) throw new Error("O pareamento não concedeu acesso ao simulador.");
-  const sessionId = randomUUID();
-  const publicationId = randomUUID();
-  const cabecalhos = { authorization: `Bearer ${token}` };
-  const autorizada = await page.request.put(`/api/v1/timbro/publications/${publicationId}`, {
-    timeout: 10_000,
-    headers: cabecalhos,
-    data: { mode: "manual", sessionId, noticeVersion: "1" },
-  });
-  expect(autorizada.status()).toBe(200);
-  const publicada = await page.request.put(`/api/v1/timbro/transcripts/${sessionId}`, {
-    timeout: 10_000,
-    headers: { ...cabecalhos, "idempotency-key": randomUUID() },
-    data: {
-      schemaVersion: 1,
-      sessionId,
-      publicationId,
-      revision: 1,
-      title: "Reunião sintética do percurso",
-      startedAt: "2026-03-18T12:00:00Z",
-      durationMs: 15000,
-      speakers: [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }],
-      utterances: [
-        {
-          id: randomUUID(),
-          speakerId: "s1",
-          startMs: 300,
-          endMs: 4200,
-          text: "Vou revisar a proposta sintética amanhã.",
-          flags: [],
-        },
-        {
-          id: randomUUID(),
-          speakerId: "s1",
-          startMs: 5100,
-          endMs: 9000,
-          text: "Vou organizar os registros sintéticos.",
-          flags: [],
-        },
-      ],
-      gaps: [],
-    },
-  });
-  expect(publicada.status()).toBe(200);
-  const { documentId } = (await publicada.json()) as { documentId?: string };
-  if (!documentId) throw new Error("A transcrição sintética não apareceu no Drive.");
+  const timbro = await request.newContext({ baseURL: origem });
+  let documentId: string | undefined;
+  try {
+    const troca = await timbro.post("/oauth/oauth2/token", {
+      timeout: 10_000,
+      form: {
+        client_id: "timbro",
+        grant_type: "authorization_code",
+        code: codigo,
+        redirect_uri: retorno,
+        code_verifier: verificador,
+        installation_id: randomBytes(32).toString("base64url"),
+        device_name: "Aparelho sintético do percurso",
+        app_version: "0.1.0",
+      },
+    });
+    await conferirResposta(troca, 200, "trocar código");
+    const token = ((await troca.json()) as { access_token?: string }).access_token;
+    if (!token) throw new Error("O pareamento não concedeu acesso ao simulador.");
+    const sessionId = randomUUID();
+    const publicationId = randomUUID();
+    const cabecalhos = { authorization: `Bearer ${token}` };
+    await timbro.clearCookies();
+    const autorizada = await timbro.put(`/api/v1/timbro/publications/${publicationId}`, {
+      timeout: 10_000,
+      headers: cabecalhos,
+      data: { mode: "manual", sessionId, noticeVersion: "1" },
+    });
+    await conferirResposta(autorizada, 200, "autorizar publicação");
+    await timbro.clearCookies();
+    const publicada = await timbro.put(`/api/v1/timbro/transcripts/${sessionId}`, {
+      timeout: 10_000,
+      headers: { ...cabecalhos, "idempotency-key": randomUUID() },
+      data: {
+        schemaVersion: 1,
+        sessionId,
+        publicationId,
+        revision: 1,
+        title: "Reunião sintética do percurso",
+        startedAt: "2026-03-18T12:00:00Z",
+        durationMs: 15000,
+        speakers: [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }],
+        utterances: [
+          {
+            id: randomUUID(),
+            speakerId: "s1",
+            startMs: 300,
+            endMs: 4200,
+            text: "Vou revisar a proposta sintética amanhã.",
+            flags: [],
+          },
+          {
+            id: randomUUID(),
+            speakerId: "s1",
+            startMs: 5100,
+            endMs: 9000,
+            text: "Vou organizar os registros sintéticos.",
+            flags: [],
+          },
+        ],
+        gaps: [],
+      },
+    });
+    await conferirResposta(publicada, 200, "publicar transcrição");
+    ({ documentId } = (await publicada.json()) as { documentId?: string });
+    if (!documentId) throw new Error("A transcrição sintética não apareceu no Drive.");
+  } finally {
+    await timbro.dispose();
+  }
   await page.goto("/ajustes/dispositivos");
   await expect(page.getByText("Aparelho sintético do percurso")).toBeVisible();
   return documentId;
@@ -166,7 +187,7 @@ export async function prepararCofre(page: Page) {
     await campo.fill(grupo);
   }
   await botao(page, "Confirmar chave").click();
-  await expect(page.getByRole("status")).toContainText("Chave confirmada");
+  await expect(page.getByText("Chave confirmada", { exact: false })).toBeVisible();
   await abrirCofre(page);
   await botao(page, "Novo item").click();
   await page.getByLabel("Título").fill("Item sintético do percurso");
@@ -193,7 +214,7 @@ export async function executarFila(page: Page) {
     timeout: 10_000,
     headers: { authorization: "Bearer segredo-sintetico-do-agendador" },
   });
-  expect(resposta.status()).toBe(204);
+  await conferirResposta(resposta, 204, "executar fila");
 }
 
 export async function prepararBuscaEReuniao(page: Page) {
@@ -315,8 +336,16 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       await expect(janela(page, "Google")).toBeVisible();
       return nenhuma;
     }
+    case "6-165": {
+      await page.goto("/ajustes/conexoes");
+      await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();
+      const clickup = janela(page, "ClickUp");
+      await expect(clickup.getByRole("checkbox", { name: "Espaço de exemplo" })).toBeChecked();
+      await expect(clickup.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
+      await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
+      return nenhuma;
+    }
     case "21-6593":
-    case "6-165":
     case "22-2528":
       await page.goto("/ajustes/conexoes");
       await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();

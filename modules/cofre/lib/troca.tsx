@@ -237,7 +237,12 @@ export function TrocaDoCofre({
           descartar={aoCancelar}
         />
       )}
-      <div className="cofre-passo" hidden={perguntando} onFocusCapture={foco.aoFocar}>
+      <div
+        className="cofre-passo"
+        ref={foco.regiao}
+        hidden={perguntando}
+        onFocusCapture={foco.aoFocar}
+      >
         {passo === "credencial" && (
           <>
             <h2 ref={titulo} tabIndex={-1}>

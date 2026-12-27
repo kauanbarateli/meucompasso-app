@@ -70,7 +70,8 @@ A contraprova de vidro usa `MC02_07_COMPOSTAS` como pasta de saída e roda `apps
 |---|---|
 | endereço do serviço e conta sintética (app de teste) | entra sozinho com a conta, por cookie que fica só na memória |
 | só o endereço do serviço | entra pelo navegador do sistema |
-| nada, que é o caso do app de verdade hoje | diz que a entrada ainda não está disponível: o serviço não tem endereço publicado |
+| só o endereço, do app de verdade ligado a um serviço (`construir.sh --servico`) | entra pelo navegador; ver [App ligado ao ambiente](#app-ligado-ao-ambiente-deste-mac) |
+| nada | diz que a entrada ainda não está disponível: o serviço não tem endereço publicado |
 
 - **Entrar** abre o navegador do sistema, nunca uma janela do app. O navegador volta para `127.0.0.1`, numa porta que só fica aberta durante a tentativa: fecha no retorno, no cancelamento e aos 10 minutos. Estado e PKCE são de cada tentativa, e uma nova encerra a anterior. A página de retorno limpa o próprio endereço e não carrega nada de fora.
 - **No Chaveiro** ficam o acesso e a renovação, a conta, o identificador do aparelho e o valor de instalação, em itens do serviço `<identificador do app>.sessao`. A página nunca os recebe.
@@ -79,6 +80,22 @@ A contraprova de vidro usa `MC02_07_COMPOSTAS` como pasta de saída e roda `apps
 - **Ao abrir, o app nunca faz o macOS pedir senha.** Com assinatura local, uma versão nova não lê calada os itens que a anterior criou: a tela mostra **o acesso guardado não abriu**, com um botão. Só depois dele o macOS pode perguntar; sem licença, entra-se de novo pelo navegador, e o serviço vê um aparelho novo.
 
 O serviço já cadastra o aplicativo e os aparelhos ([ADR 0029](../../docs/adr/0029-aparelho-com-vida-propria.md)); falta a página Dispositivos.
+
+## App ligado ao ambiente deste Mac
+
+O app de verdade, sem "(teste)", ligado ao [ambiente de uso](../../infra/uso/README.md) em `http://localhost:3227`: uma conta só, a mesma do navegador. Fica ao lado do app de teste, com identificador, Chaveiro e cópia próprios, e não cria banco nem serviço.
+
+```sh
+AMBIENTE=<pasta de onde o ambiente roda> bash apps/mac/scripts/instalar-no-ambiente.sh   # instala ou atualiza
+bash apps/mac/scripts/inicio.sh instalar          # só com o sim do responsável: liga o serviço ao entrar no Mac
+bash apps/mac/scripts/remover-do-ambiente.sh      # tira o app, o atalho e o início automático
+```
+
+- **Primeiro o ambiente, depois o app.** O app recusa resposta a que falta um campo que ele conhece. O instalador recusa um ambiente que não tenha o mesmo código do app, e o que não responda.
+- **Serviço novo demais** para o app: quando o serviço passa a exigir outra versão ou contrato, o app mostra **Atualize o app** e guarda o que não foi enviado.
+- **Criar conta** aparece na entrada do app e na tela de entrada da autorização. A conta nasce no navegador, e o primeiro acesso termina mandando voltar ao aplicativo. O pedido de entrada pendente não passa pelo cadastro: depois dele, a pessoa clica em Entrar outra vez.
+- **Ligar o serviço.** O instalador deixa ao lado do app o `Ligar o serviço.command`: abre o Docker, espera e roda `uso:subir`. Sem resposta do serviço, o app diz que ele está parado e manda abrir esse atalho, em vez de "Sem internet". O início automático é um LaunchAgent gerado na pasta da instalação; só `inicio.sh instalar` o coloca nos itens de início.
+- **Remover** não toca no ambiente, no banco, na conta nem no app de teste. A cópia e o acesso guardados pelo app continuam em `~/Library/Containers/<identificador>`.
 
 ## App de teste
 

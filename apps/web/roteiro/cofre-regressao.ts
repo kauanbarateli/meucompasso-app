@@ -40,6 +40,10 @@ let recusarPasse = false;
 let conflitoNoProximo = false;
 let perderRespostaDaTroca = false;
 let falharAntesDaTroca = false;
+const listagemDeProva: { segurar: boolean; liberar: (() => void) | null } = {
+  segurar: false,
+  liberar: null,
+};
 const envioDeProva: { segurar: boolean; liberar: (() => void) | null } = {
   segurar: false,
   liberar: null,
@@ -76,7 +80,7 @@ await pagina.context().route("**/api/v1/consultas/situacaoDoCofre*", (rota) => {
       ? rota.fulfill({ status: 403, json: { error: { code: "sem_permissao", message: "Não." } } })
       : rota.fulfill({ json: { data: situacao } });
 });
-await pagina.context().route("**/api/v1/privadas/*", (rota) => {
+await pagina.context().route("**/api/v1/privadas/*", async (rota) => {
   const nome = new URL(rota.request().url()).pathname.split("/").at(-1);
   if (nome === "abrirCofrePorSenha" || nome === "abrirCofrePorRecuperacao") {
     const { verifier } = rota.request().postDataJSON();
@@ -100,8 +104,16 @@ await pagina.context().route("**/api/v1/privadas/*", (rota) => {
     passeVale = true;
     return rota.fulfill({ json: { data: { aberto: true }, authorization: PASSE } });
   }
-  if (nome === "listarItensDoCofre" && passeVale)
+  if (nome === "listarItensDoCofre" && passeVale) {
+    if (listagemDeProva.segurar) {
+      await new Promise<void>((resolver) => {
+        listagemDeProva.liberar = resolver;
+      });
+      listagemDeProva.segurar = false;
+      listagemDeProva.liberar = null;
+    }
     return rota.fulfill({ json: { data: { items: [...itens.values()], after: null } } });
+  }
   if (nome === "bloquearCofre") return rota.fulfill({ json: { data: { bloqueado: true } } });
   return rota.fulfill({ status: 403, json: { error: { code: "sem_permissao", message: "Não." } } });
 });
@@ -190,7 +202,12 @@ await pagina.context().route("**/api/v1/comandos", async (rota) => {
       json: { error: { code: "sem_permissao", message: "Não." } },
     });
   else if (changes.deleted?.next === true) itens.delete(entity_id);
-  else itens.set(entity_id, { item_id: entity_id, version: 1, envelope: changes.envelope.next });
+  else
+    itens.set(entity_id, {
+      item_id: entity_id,
+      version: (itens.get(entity_id)?.version ?? 0) + 1,
+      envelope: changes.envelope.next,
+    });
   return rota.fulfill({
     json: { receipt: { result: "applied", version: (situacao.revision as number) ?? 1 } },
   });
@@ -224,6 +241,9 @@ async function provar(nome: string, prova: () => Promise<void>) {
   semRede = false;
   perderRespostaDoRecomeco = false;
   falharAntesDaTroca = false;
+  listagemDeProva.liberar?.();
+  listagemDeProva.liberar = null;
+  listagemDeProva.segurar = false;
   envioDeProva.liberar?.();
   envioDeProva.liberar = null;
   envioDeProva.segurar = false;
@@ -250,6 +270,60 @@ for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).a
 }
 await botao("Confirmar chave").click();
 await expect(pagina.getByText("Chave confirmada")).toBeVisible();
+
+await provar("trancar limpa o último campo lembrado sem expor seu conteúdo", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Senha", { exact: true }).fill("Senha sintética para o teste de foco");
+  const lembrado = () =>
+    pagina.evaluate(
+      () => (window as unknown as { __cofreTemCampoLembrado: boolean }).__cofreTemCampoLembrado,
+    );
+  await expect.poll(lembrado).toBe(true);
+  await botao("Bloquear").click();
+  await botao("Descartar alterações").click();
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect.poll(lembrado).toBe(false);
+  await expect(pagina.locator("#cofre-item-senha")).toHaveCount(0);
+});
+
+await provar("lista em leitura não impede criar nem escolher item", async () => {
+  itens.clear();
+  listagemDeProva.segurar = true;
+  await abrir();
+  await expect.poll(() => listagemDeProva.liberar !== null).toBe(true);
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Rascunho durante a primeira leitura");
+  await botao("Cancelar").click();
+  await expect(
+    pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+  ).toBeVisible();
+  await botao("Descartar alterações").click();
+  listagemDeProva.liberar?.();
+  await expect(pagina.getByText("Carregando itens…")).toHaveCount(0);
+  await guardar("Item para escolher durante leitura");
+  await expect(pagina.getByText("Carregando itens…")).toHaveCount(0);
+  listagemDeProva.segurar = true;
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Item que inicia a leitura");
+  await botao("Guardar").click();
+  await expect.poll(() => listagemDeProva.liberar !== null).toBe(true);
+  await botao("Item para escolher durante leitura").click();
+  await expect(
+    pagina.getByRole("heading", { name: "Item para escolher durante leitura" }),
+  ).toBeVisible();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Rascunho durante atualização");
+  await botao("Item para escolher durante leitura").click();
+  await expect(
+    pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+  ).toBeVisible();
+  await botao("Descartar alterações").click();
+  await expect(
+    pagina.getByRole("heading", { name: "Item para escolher durante leitura" }),
+  ).toBeVisible();
+  listagemDeProva.liberar?.();
+});
 
 await provar(
   "cancelar, trocar item e bloquear preservam e descartam com pergunta na página",
@@ -305,6 +379,12 @@ await provar(
     ).toHaveCount(0);
     await botao("Excluir").click();
     await expect(pagina.getByRole("heading", { name: "Excluir este item?" })).toBeVisible();
+    await pagina
+      .getByRole("region", { name: "Excluir este item?" })
+      .getByRole("button", { name: "Cancelar" })
+      .click();
+    await expect(botao("Excluir")).toBeFocused();
+    await botao("Excluir").click();
     await pagina
       .getByRole("region", { name: "Excluir este item?" })
       .getByRole("button", { name: "Excluir" })
@@ -461,10 +541,44 @@ await provar(
     await pagina.getByLabel("Nova senha do Cofre").fill("Senha ainda não enviada ☆ 42");
     await pagina.clock.fastForward(301_000);
     await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
-    await expect(pagina.getByText(/senha e a chave anteriores continuam válidas/)).toBeVisible();
+    await expect(pagina.getByText("A troca não foi feita por este aparelho.")).toBeVisible();
     await abrir();
   },
 );
+
+for (const motivo of ["casca", "outra aba"] as const) {
+  await provar(`bloqueio por ${motivo} antes da troca explica que ela não foi feita`, async () => {
+    await botao("Desbloquear").first().click();
+    await botao("Usar chave de recuperação").click();
+    await pagina.getByLabel("Chave de recuperação", { exact: true }).fill(partes.join("-"));
+    await botao("Continuar").click();
+    await pagina.getByLabel("Nova senha do Cofre").fill("Senha ainda não enviada ☆ 43");
+    if (motivo === "casca")
+      await pagina.evaluate(() => window.dispatchEvent(new Event("casca:proteger")));
+    else {
+      const outra = await pagina.context().newPage();
+      try {
+        await outra.goto(`http://127.0.0.1:${port}/tela.html`);
+        await outra.getByRole("button", { name: "Desbloquear", exact: true }).first().click();
+        await outra.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
+        await outra.getByRole("button", { name: "Desbloquear", exact: true }).click();
+        await expect(outra.getByRole("heading", { name: "Itens privados" })).toBeVisible({
+          timeout: 30_000,
+        });
+        await outra.getByRole("button", { name: "Bloquear", exact: true }).click();
+        await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+      } finally {
+        await outra.close();
+      }
+    }
+    await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+    await expect(pagina.getByText("A troca não foi feita por este aparelho.")).toBeVisible();
+    const temCampo = await pagina.evaluate(
+      () => (window as unknown as { __cofreTemCampoLembrado: boolean }).__cofreTemCampoLembrado,
+    );
+    expect(temCampo).toBe(false);
+  });
+}
 
 await provar("não cancela o rascunho enquanto o envio está em curso", async () => {
   await abrir();
@@ -474,9 +588,53 @@ await provar("não cancela o rascunho enquanto o envio está em curso", async ()
   await botao("Guardar").click();
   await expect.poll(() => envioDeProva.liberar !== null).toBe(true);
   await expect(botao("Cancelar")).toBeDisabled();
+  await expect(botao("Novo item")).toBeDisabled();
+  await expect(pagina.getByLabel("Tipo")).toBeDisabled();
+  await expect(pagina.getByLabel("Título")).toBeDisabled();
+  await expect(pagina.getByLabel("Usuário")).toBeDisabled();
+  await expect(pagina.getByLabel("Senha", { exact: true })).toBeDisabled();
+  await expect(pagina.getByLabel("Endereço")).toBeDisabled();
+  await expect(botao("Gerar senha")).toBeDisabled();
   await expect(pagina.getByLabel("Título")).toHaveValue("Envio sintético em curso");
   envioDeProva.liberar?.();
   await expect(botao("Envio sintético em curso")).toBeVisible();
+});
+
+await provar("releitura impede editar ou excluir a versão antiga depois de guardar", async () => {
+  itens.clear();
+  await abrir();
+  await guardar("Credencial sintética para releitura");
+  await expect(botao("Editar")).toBeEnabled();
+  await botao("Editar").click();
+  await pagina.getByLabel("Senha", { exact: true }).fill("Senha nova sintética");
+  listagemDeProva.segurar = true;
+  await botao("Guardar").click();
+  await expect.poll(() => listagemDeProva.liberar !== null).toBe(true);
+  expect([...itens.values()].map((item) => item.version)).toEqual([2]);
+  await expect(botao("Editar")).toBeDisabled();
+  await expect(botao("Excluir")).toBeDisabled();
+  await expect(botao("Novo item")).toBeEnabled();
+  await expect(botao("Credencial sintética para releitura")).toBeEnabled();
+  listagemDeProva.liberar?.();
+  await expect(botao("Editar")).toBeEnabled();
+  await expect(botao("Excluir")).toBeEnabled();
+  await botao("Editar").click();
+  await expect(pagina.getByLabel("Senha", { exact: true })).toHaveValue("Senha nova sintética");
+});
+
+await provar("a nota também fica indisponível enquanto é enviada", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Tipo").selectOption("note");
+  await pagina.getByLabel("Título").fill("Nota sintética durante envio");
+  await pagina.getByLabel("Nota", { exact: true }).fill("Texto sintético da nota");
+  envioDeProva.segurar = true;
+  await botao("Guardar").click();
+  await expect.poll(() => envioDeProva.liberar !== null).toBe(true);
+  await expect(pagina.getByLabel("Nota", { exact: true })).toBeDisabled();
+  await expect(pagina.getByLabel("Título")).toBeDisabled();
+  envioDeProva.liberar?.();
+  await expect(botao("Nota sintética durante envio")).toBeVisible();
 });
 
 await provar("passe vencido não prende a edição", async () => {

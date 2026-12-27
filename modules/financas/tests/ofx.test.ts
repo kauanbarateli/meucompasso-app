@@ -172,3 +172,22 @@ it("limita campos não confiáveis e não entrega FITID acima do teto", () => {
     /limite/i,
   );
 });
+
+it.each([
+  ["marcas que nunca fecham", `<OFX>${"<".repeat(1_999_000)}`],
+  ["marcas que só fecham no fim", `<OFX>${"<".repeat(1_999_000)}>`],
+  ["comentários que nunca fecham", `<OFX>${"<!--".repeat(499_000)}`],
+  ["espaços dentro das marcas", `<OFX>${`<a${" ".repeat(4_000)}x>`.repeat(490)}`],
+  ["marca de 2 MB", `<OFX><a${" x=''".repeat(390_000)}>`],
+  ["declarações no cabeçalho", `${"<!DOCTYPE ".repeat(190_000)}<OFX>`],
+  ["declaração XML sem fim", `<?xml${" ".repeat(1_999_000)}<OFX>`],
+  ["texto no pai de muitos filhos", `<?OFX a?><OFX>${" ".repeat(4_000)}${"<a/>".repeat(99_000)}`],
+  ["entidade sem fim", `<OFX><a>&${"a".repeat(1_999_000)}</a></OFX>`],
+])("recusa arquivo hostil sem travar: %s", (_nome, texto) => {
+  const bytes = utf8(texto);
+  expect(bytes.byteLength).toBeLessThanOrEqual(2_000_000);
+  const inicio = performance.now();
+  expect(() => lerExtratoOfx(bytes)).toThrow();
+  // Folga larga para a máquina de prova: a leitura com volta atrás levava minutos.
+  expect(performance.now() - inicio).toBeLessThan(1_500);
+});

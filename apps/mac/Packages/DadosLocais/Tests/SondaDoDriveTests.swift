@@ -155,6 +155,9 @@ final class SondaDoDriveTests: XCTestCase {
         _ = await esperar(10) { drive.transferencias[id]?.etapa == .falhou }
         let um = await drive.responder(.cancelar(id), tela: 1, janela: nil)
         print("SONDA cancelar sem rede:", um.resultado)
+        let limpou = await esperar(3) { noDisco().arquivos == 0 }
+        XCTAssertTrue(limpou, "a cópia ficou no disco com o serviço sem responder")
+        XCTAssertEqual(drive.transferencias[id]?.etapa, .cancelada)
         (versao, rede) = (2, true)
         let conflito = await drive.responder(.cancelar(id), tela: 1, janela: nil)
         guard case .falha(let codigo, _) = conflito.resultado else {
@@ -204,6 +207,173 @@ final class SondaDoDriveTests: XCTestCase {
             XCTAssertNil(drive.imagemEscolhida)
         }
         XCTAssertFalse(Roteiro.vistos.contains { $0.caminho.hasSuffix("/comandos") })
+    }
+
+    /// Sem pintar, a imagem é toda transparente.
+    private func imagemSintetica(opaca: Bool = false) throws -> ImagemParaRecorte {
+        let contexto = try XCTUnwrap(CGContext(data: nil, width: 1600, height: 800,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        if opaca {
+            contexto.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1))
+            contexto.fill(CGRect(x: 0, y: 0, width: 1600, height: 800))
+        }
+        let pixels = try XCTUnwrap(contexto.makeImage())
+        let dados = NSMutableData()
+        let destino = try XCTUnwrap(CGImageDestinationCreateWithData(dados as CFMutableData, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destino, pixels, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destino))
+        return try ImagemParaRecorte(dados: dados as Data)
+    }
+
+    func testAsTresFinalidadesEnviamPNGComTransparenciaEJPEGSemEla() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        Roteiro.padrao = { p in
+            if p.caminho.hasSuffix("/pedir") { return .json(200, #"{"data":{"id":"\#(self.n1)","version_id":"\#(self.v)"}}"#) }
+            if p.caminho.hasSuffix("/finalizar") { return .json(200, #"{"data":{}}"#) }
+            if p.campo("command") == "alterarCapaDoProjeto" {
+                return .json(200, Roteiro.recibo(p.campo("entity_id"), versao: 4, tipo: "projeto"))
+            }
+            return .semRede
+        }
+        let projeto = CapaDoProjeto(id: try XCTUnwrap(UUID(uuidString: v)), versao: 3, capa: nil, pendente: nil)
+        for (opaca, nome) in [(false, "imagem.png"), (true, "imagem.jpg")] {
+            for (finalidade, largura) in [("foto_perfil", 0.5), ("capa_painel", 1.0), ("capa_projeto", 0.625)] {
+                let selecao = UUID()
+                drive.imagemEscolhida = (selecao, try imagemSintetica(opaca: opaca))
+                let resposta = await drive.responder(.recortarImagem(selecao: selecao, x: 0, y: 0, largura: largura,
+                    altura: 1, finalidade: finalidade, projeto: finalidade == "capa_projeto" ? projeto : nil),
+                    tela: 1, janela: nil)
+                guard case .dados(let dados) = resposta.resultado,
+                    let id = try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed) as? String,
+                    let transferencia = UUID(uuidString: id) else { return XCTFail("recorte não iniciou") }
+                let terminou = await esperar(10) { drive.transferencias[transferencia]?.etapa == .concluida }
+                XCTAssertTrue(terminou, drive.transferencias[transferencia]?.falha?.codigo ?? "sem conclusão")
+                let reserva = Roteiro.vistos.last { $0.caminho.hasSuffix("/pedir") }
+                XCTAssertEqual(reserva?.campo("purpose"), finalidade)
+                XCTAssertEqual(reserva?.campo("name"), nome, finalidade)
+            }
+        }
+    }
+
+    private func recortarCapa(_ drive: DriveNoMac, capaAtual: String) async throws -> UUID {
+        let selecao = UUID()
+        drive.imagemEscolhida = (selecao, try imagemSintetica())
+        let visto = CapaDoProjeto(id: try XCTUnwrap(UUID(uuidString: v)), versao: 3,
+            capa: UUID(uuidString: capaAtual), pendente: nil)
+        let resposta = await drive.responder(.recortarImagem(selecao: selecao, x: 0, y: 0, largura: 0.625, altura: 1,
+            finalidade: "capa_projeto", projeto: visto), tela: 1, janela: nil)
+        guard case .dados(let dados) = resposta.resultado,
+            let texto = try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed) as? String
+        else { XCTFail("recorte não iniciou"); throw CancellationError() }
+        return try XCTUnwrap(UUID(uuidString: texto))
+    }
+
+    /// Cada comando da capa: a versão vista e o par de cada campo, com "-" no lugar de nulo.
+    private func comandosDaCapa() -> [String] {
+        Roteiro.vistos.filter { $0.campo("command") == "alterarCapaDoProjeto" }.map { pedido in
+            let mudancas = pedido.objeto["changes"] as? [String: [String: Any]] ?? [:]
+            let campos = mudancas.keys.sorted().map { nome in
+                let par = mudancas[nome] ?? [:]
+                return "\(nome) \(par["seen"] as? String ?? "-")>\(par["next"] as? String ?? "-")"
+            }
+            return "\((pedido.objeto["observed_version"] as? Int) ?? 0) " + campos.joined(separator: " ")
+        }
+    }
+
+    private func servirCapa(semFinalizar: Bool = false) {
+        var versao = 3
+        Roteiro.padrao = { p in
+            if p.caminho.hasSuffix("/pedir") { return .json(200, #"{"data":{"id":"\#(self.n1)","version_id":"\#(self.v)"}}"#) }
+            if p.caminho.hasSuffix("/finalizar") { return semFinalizar ? .semRede : .json(200, #"{"data":{}}"#) }
+            if p.campo("command") == "alterarCapaDoProjeto" {
+                versao += 1
+                return .json(200, Roteiro.recibo(p.campo("entity_id"), versao: versao, tipo: "projeto"))
+            }
+            return .semRede
+        }
+    }
+
+    func testCapaDeProjetoLigaAReservaAntesDeConcluirETrocaPeloComandoDoSite() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        servirCapa()
+        let transferencia = try await recortarCapa(drive, capaAtual: n2)
+        let terminou = await esperar(10) { drive.transferencias[transferencia]?.etapa == .concluida }
+        XCTAssertTrue(terminou, drive.transferencias[transferencia]?.falha?.codigo ?? "sem conclusão")
+        XCTAssertEqual(comandosDaCapa(), [
+            "3 pending_cover_id ->\(n1)",
+            "4 cover_id \(n2)>\(n1) pending_cover_id \(n1)>-",
+        ])
+        XCTAssertEqual(Roteiro.vistos.first { $0.caminho.hasSuffix("/pedir") }?.campo("purpose"), "capa_projeto")
+        let ordem = Roteiro.vistos.compactMap { p -> String? in
+            if p.caminho.hasSuffix("/finalizar") { return "finalizar" }
+            return p.campo("command").isEmpty ? nil : "comando"
+        }
+        XCTAssertEqual(ordem, ["comando", "finalizar", "comando"])
+    }
+
+    func testRepetirDepoisDeConcluirSoTrocaACapaSemReenviar() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        var trocas = 0
+        Roteiro.padrao = { p in
+            if p.caminho.hasSuffix("/pedir") { return .json(200, #"{"data":{"id":"\#(self.n1)","version_id":"\#(self.v)"}}"#) }
+            if p.caminho.hasSuffix("/finalizar") { return .json(200, #"{"data":{}}"#) }
+            guard p.campo("command") == "alterarCapaDoProjeto" else { return .semRede }
+            trocas += 1
+            return trocas == 2 ? .semRede : .json(200, Roteiro.recibo(p.campo("entity_id"), versao: 3 + trocas, tipo: "projeto"))
+        }
+        let transferencia = try await recortarCapa(drive, capaAtual: n2)
+        _ = await esperar(10) { drive.transferencias[transferencia]?.etapa == .falhou }
+        _ = await drive.responder(.repetir(transferencia: transferencia, nome: nil), tela: 1, janela: nil)
+        let terminou = await esperar(10) { drive.transferencias[transferencia]?.etapa == .concluida }
+        XCTAssertTrue(terminou, drive.transferencias[transferencia]?.falha?.codigo ?? "sem conclusão")
+        XCTAssertEqual(Roteiro.vistos.filter { $0.caminho.hasSuffix("/finalizar") }.count, 1)
+        let envelopes = Roteiro.vistos.filter { $0.campo("command") == "alterarCapaDoProjeto" }.map { $0.campo("operation_id") }
+        XCTAssertEqual(envelopes.count, 3)
+        XCTAssertEqual(envelopes.last, envelopes.dropLast().last, "a repetição precisa do mesmo envelope")
+    }
+
+    func testCancelarACapaQueNaoConcluiuRetiraAPendenciaDoProjeto() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        servirCapa(semFinalizar: true)
+        let transferencia = try await recortarCapa(drive, capaAtual: n2)
+        let falhou = await esperar(10) { drive.transferencias[transferencia]?.etapa == .falhou }
+        XCTAssertTrue(falhou)
+        let resposta = await drive.responder(.cancelar(transferencia), tela: 1, janela: nil)
+        guard case .dados = resposta.resultado else { return XCTFail("\(resposta.resultado)") }
+        XCTAssertEqual(comandosDaCapa(), ["3 pending_cover_id ->\(n1)", "4 pending_cover_id \(n1)>-"])
+    }
+
+    func testCancelarACapaSemInternetTiraACopiaDoDisco() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        servirCapa(semFinalizar: true)
+        let transferencia = try await recortarCapa(drive, capaAtual: n2)
+        _ = await esperar(10) { drive.transferencias[transferencia]?.etapa == .falhou }
+        XCTAssertEqual(noDisco().arquivos, 1)
+        Roteiro.padrao = { _ in .semRede }
+        let resposta = await drive.responder(.cancelar(transferencia), tela: 1, janela: nil)
+        guard case .falha = resposta.resultado else { return XCTFail("a retirada da reserva precisava falhar") }
+        let limpou = await esperar(3) { noDisco().arquivos == 0 }
+        XCTAssertTrue(limpou, "a cópia ficou no disco")
+        XCTAssertEqual(drive.transferencias[transferencia]?.etapa, .cancelada)
+    }
+
+    func testTrocaDeContaComACapaPorConcluirNaoTrocaCapaDeNinguem() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        servirCapa(semFinalizar: true)
+        let transferencia = try await recortarCapa(drive, capaAtual: n2)
+        _ = await esperar(10) { drive.transferencias[transferencia]?.etapa == .falhou }
+        drive.invalidar()
+        servirCapa()
+        let resposta = await drive.responder(.repetir(transferencia: transferencia, nome: nil), tela: 1, janela: nil)
+        guard case .falha = resposta.resultado else { return XCTFail("a conta seguinte retomou o envio") }
+        XCTAssertEqual(comandosDaCapa(), ["3 pending_cover_id ->\(n1)"])
     }
 
     /// O serviço regrava a imagem ao receber e aceita guardar até 50 MB. O app só lê até 10 MB.
@@ -260,15 +430,19 @@ private final class Roteiro: URLProtocol {
     nonisolated(unsafe) static var vistos: [Pedido] = []
     private static let trava = NSLock()
     static func zerar() { vistos = []; padrao = { _ in .semRede } }
-    static func recibo(_ id: String) -> String { montar("applied", nil, id) }
+    static func recibo(_ id: String, versao: Int = 1, tipo: String = "itemDoDrive") -> String {
+        montar("applied", nil, id, versao: versao, tipo: tipo)
+    }
     static func recusado(_ c: String, _ id: String) -> String { montar("rejected", c, id) }
-    private static func montar(_ resultado: String, _ codigo: String?, _ id: String) -> String {
+    private static func montar(
+        _ resultado: String, _ codigo: String?, _ id: String, versao aplicada: Int = 1, tipo: String = "itemDoDrive"
+    ) -> String {
         let c = codigo.map { "\"\($0)\"" } ?? "null"
         let aplicado = resultado == "applied"
-        let versao = aplicado ? "1" : "null"
+        let versao = aplicado ? String(aplicada) : "null"
         let numero = aplicado ? "1" : "null"
         let ultima = aplicado ? #"{"channel":"mac","at":"2026-12-26T10:00:00.000Z"}"# : "null"
-        return #"{"receipt":{"contract":"sync/v1","operation_id":"44444444-4444-4444-8444-444444444444","result":"\#(resultado)","code":\#(c),"message":\#(codigo == nil ? "null" : "\"x\""),"entity_type":"itemDoDrive","entity_id":"\#(id)","version":\#(versao),"change_number":\#(numero),"last_change":\#(ultima),"conflicts":[],"recorded_at":"2026-12-26T10:00:00.000Z"}}"#
+        return #"{"receipt":{"contract":"sync/v1","operation_id":"44444444-4444-4444-8444-444444444444","result":"\#(resultado)","code":\#(c),"message":\#(codigo == nil ? "null" : "\"x\""),"entity_type":"\#(tipo)","entity_id":"\#(id)","version":\#(versao),"change_number":\#(numero),"last_change":\#(ultima),"conflicts":[],"recorded_at":"2026-12-26T10:00:00.000Z"}}"#
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }

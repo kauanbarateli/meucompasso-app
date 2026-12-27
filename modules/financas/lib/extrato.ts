@@ -171,7 +171,9 @@ export function lerExtratoCsv(bytes: Uint8Array, mapa: MapaDoExtrato) {
       return { linha, erro: "coluna_ausente" };
     const dia = lerDia(data, mapa.data);
     if (!dia) return { linha, erro: "data_invalida" };
-    if (!descricao || descricao.length > 80) return { linha, erro: "descricao_invalida" };
+    // Caractere de controle derrubaria o lote no banco: o erro é desta linha.
+    if (!descricao || descricao.length > 80 || /\p{Cc}/u.test(descricao))
+      return { linha, erro: "descricao_invalida" };
     const centavos = lerCentavos(valor, mapa);
     if (centavos === null) return { linha, erro: "valor_invalido" };
     return { linha, dia, descricao, centavos };
@@ -197,6 +199,8 @@ export interface OcorrenciaImportada {
   centavos: number;
   repeticao: number;
   ofx?: IdentidadeDoOfx & { fitid: string };
+  /** O lançamento a que a linha importada ficou ligada. */
+  registro?: string;
 }
 
 export interface PossivelVinculo {
@@ -207,6 +211,11 @@ export interface PossivelVinculo {
   version: number;
 }
 
+const UM_DIA = 86_400_000;
+const DIAS_DE_FOLGA = 3;
+/** Os outros dias, a partir do da linha: o mais perto primeiro e, à mesma distância, o mais antigo. */
+const OUTROS_DIAS = [-1, 1, -2, 2, -3, 3] as const;
+
 /** Mesmo valor e até três dias de diferença. A confirmação confere o alvo por esta regra. */
 export function combinaComVinculo(
   linha: { dia: string; centavos: number },
@@ -214,17 +223,20 @@ export function combinaComVinculo(
 ) {
   if (vinculo.centavos !== linha.centavos) return false;
   const distancia = Math.abs(Date.parse(vinculo.dia) - Date.parse(linha.dia));
-  return Number.isFinite(distancia) && distancia <= 3 * 86_400_000;
+  return Number.isFinite(distancia) && distancia <= DIAS_DE_FOLGA * UM_DIA;
 }
 
 /** Calcula a prévia em memória. O vínculo só ocorre depois de uma escolha confirmada. */
-export function preverExtrato(
+export function preverExtrato<V extends PossivelVinculo>(
   conta: string,
   linhas: readonly LinhaDoExtrato[],
   referencias: {
     importadas: readonly OcorrenciaImportada[];
-    vinculos: readonly PossivelVinculo[];
+    /** O que a opção traz além disto sai na prévia como veio. */
+    vinculos: readonly V[];
     maximoDeVinculos?: number;
+    /** Com ele, o próprio dia tem este limite, e o de cima passa a valer só para os outros. */
+    maximoNoDia?: number;
     identidadeOfx?: IdentidadeDoOfx;
   },
 ) {
@@ -276,7 +288,19 @@ export function preverExtrato(
   }
   const usadas = new Set<number>();
   const repeticoes = new Map<string, number>();
-  return linhas.map((linha, indice) => {
+  const origem = referencias.identidadeOfx;
+  /** Mesmo texto e valor, com outro identificador do banco: pode ser outra compra igual. */
+  const outraCompra = (linha: LinhaDoExtrato, anterior: OcorrenciaImportada | undefined) =>
+    !("erro" in linha) &&
+    !!linha.identidadeConfiavel &&
+    !!linha.fitid &&
+    !!origem &&
+    !!anterior?.ofx &&
+    anterior.ofx.instituicao === origem.instituicao &&
+    anterior.ofx.agencia === origem.agencia &&
+    anterior.ofx.conta === origem.conta &&
+    anterior.ofx.fitid !== linha.fitid;
+  const comparadas = linhas.map((linha, indice) => {
     if ("erro" in linha) return { ...linha, situacao: "erro" as const };
     const base = chave(linha.dia, linha.descricao, linha.centavos);
     const repeticao = (repeticoes.get(base) ?? 0) + 1;
@@ -285,27 +309,57 @@ export function preverExtrato(
     const porDescricao = conhecidas.get(`${base}:${repeticao}`);
     const anterior =
       identificada ??
-      (porDescricao !== undefined && !reservadas.has(porDescricao) ? porDescricao : undefined);
+      (porDescricao !== undefined &&
+      !reservadas.has(porDescricao) &&
+      !outraCompra(linha, importadas[porDescricao])
+        ? porDescricao
+        : undefined);
     if (anterior !== undefined && !usadas.has(anterior)) {
       usadas.add(anterior);
-      return { ...linha, repeticao, situacao: "conhecida" as const, possiveis: [] };
+      return {
+        ...linha,
+        repeticao,
+        situacao: "conhecida" as const,
+        possiveis: [] as V[],
+        registro: importadas[anterior]?.registro,
+      };
     }
-    const possiveis: PossivelVinculo[] = [];
-    for (const vinculo of referencias.vinculos) {
-      if (!combinaComVinculo(linha, vinculo)) continue;
-      possiveis.push(vinculo);
-      if (
-        referencias.maximoDeVinculos !== undefined &&
-        possiveis.length >= referencias.maximoDeVinculos
-      )
-        break;
+    return { ...linha, repeticao, situacao: "nova" as const, possiveis: [] as V[] };
+  });
+  // O lançamento que uma linha deste arquivo reconheceu já tem a linha dele. Os outros, mesmo
+  // importados antes, são candidatos: sem isso, o mesmo gasto com outro texto entraria de novo.
+  const reconhecidos = new Set(
+    comparadas.flatMap((linha) => ("registro" in linha && linha.registro ? [linha.registro] : [])),
+  );
+  // Por valor e dia: cada linha olha só os sete dias dela, e não todos os lançamentos.
+  const candidatos = new Map<string, V[]>();
+  for (const vinculo of referencias.vinculos) {
+    if (reconhecidos.has(vinculo.id)) continue;
+    const lugar = `${vinculo.centavos}:${Date.parse(vinculo.dia) / UM_DIA}`;
+    const nele = candidatos.get(lugar);
+    if (nele) nele.push(vinculo);
+    else candidatos.set(lugar, [vinculo]);
+  }
+  const maximo = referencias.maximoDeVinculos ?? Number.POSITIVE_INFINITY;
+  return comparadas.map((linha) => {
+    if ("erro" in linha || linha.situacao !== "nova") return linha;
+    const dia = Date.parse(linha.dia) / UM_DIA;
+    // O próprio dia vem antes do corte: senão a opção dele ficava de fora.
+    const possiveis = (candidatos.get(`${linha.centavos}:${dia}`) ?? []).slice(
+      0,
+      referencias.maximoNoDia ?? maximo,
+    );
+    let cabem = referencias.maximoNoDia === undefined ? maximo - possiveis.length : maximo;
+    for (const desvio of OUTROS_DIAS) {
+      for (const vinculo of candidatos.get(`${linha.centavos}:${dia + desvio}`) ?? []) {
+        if (cabem <= 0) break;
+        possiveis.push(vinculo);
+        cabem -= 1;
+      }
     }
-    return {
-      ...linha,
-      repeticao,
-      situacao: possiveis.length ? ("possivel_vinculo" as const) : ("nova" as const),
-      possiveis,
-    };
+    return possiveis.length
+      ? { ...linha, situacao: "possivel_vinculo" as const, possiveis }
+      : linha;
   });
 }
 
@@ -318,6 +372,8 @@ export function protegerTextoNaPlanilha(texto: string): string {
 export type EfeitoDoExtrato =
   | { linha: number; tipo: "criada"; versaoCriada: number; versaoAtual: number | null }
   | { linha: number; tipo: "vinculada" }
+  /** O vínculo que deu conta bancária a um lançamento que não tinha. */
+  | { linha: number; tipo: "conta_atribuida"; versaoCriada: number; versaoAtual: number | null }
   | {
       linha: number;
       tipo: "baixada";
@@ -332,6 +388,8 @@ export type EfeitoDoExtrato =
 export function planejarReversaoDoExtrato(efeitos: readonly EfeitoDoExtrato[]) {
   return efeitos.map((efeito) => {
     if (efeito.tipo === "vinculada") return { linha: efeito.linha, acao: "desvincular" as const };
+    if (efeito.tipo === "conta_atribuida" && efeito.versaoAtual === efeito.versaoCriada)
+      return { linha: efeito.linha, acao: "retirar_conta" as const };
     if (efeito.tipo === "criada" && efeito.versaoAtual === efeito.versaoCriada)
       return { linha: efeito.linha, acao: "excluir_criado" as const };
     if (

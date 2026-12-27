@@ -4,14 +4,62 @@ import type { QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 /** Limita o relato ao primeiro erro e evita registrar endereços ou e-mails. */
 export function motivoDaFalha(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro);
-  const linha = stripVTControlCharacters(texto)
+  const linhas = stripVTControlCharacters(texto)
     .split(/\r?\n/)
-    .find((item) => item.trim());
-  return (linha ?? "Falha sem descrição")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const primeiro = linhas[0] ?? "Falha sem descrição";
+  const localizador = linhas.find((item) =>
+    /^(?:Locator:|[-•]\s*waiting for\b|waiting for\b)/i.test(item),
+  );
+  const resumo =
+    localizador && localizador !== primeiro
+      ? `${primeiro.slice(0, 95)} · ${localizador.slice(0, 100)}`
+      : primeiro;
+  return resumo
     .replace(/https?:\/\/[^\s)]+/gi, "[endereço]")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[e-mail]")
     .trim()
     .slice(0, 200);
+}
+
+/** Resposta do simulador para diagnóstico, sem credenciais ou endereços. */
+export function corpoSintetico(texto: string): string {
+  try {
+    const corpo: unknown = JSON.parse(texto);
+    return (
+      JSON.stringify(corpo, (chave, valor: unknown) => {
+        if (
+          /senha|password|secret|authorization|token|credential|signature|assinatura|^code$|chave|email|envelope|verifier|cookie/i.test(
+            chave,
+          )
+        )
+          return "[oculto]";
+        if (typeof valor === "string")
+          return valor
+            .replace(/https?:\/\/[^\s)]+/gi, "[endereço]")
+            .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[e-mail]")
+            .replace(/\bBearer\s+\S+/gi, "Bearer [oculto]");
+        return valor;
+      }) ?? "[corpo vazio]"
+    );
+  } catch {
+    if (/^\s*</.test(texto)) return "[corpo HTML omitido]";
+    return (
+      texto
+        .replace(/https?:\/\/[^\s)]+/gi, "[endereço]")
+        .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[e-mail]")
+        .replace(/\bBearer\s+\S+/gi, "Bearer [oculto]") || "[corpo vazio]"
+    );
+  }
+}
+
+/** Referência para comparar cada captura ao quadro correspondente. */
+export function referenciaDoQuadro(no: string) {
+  return {
+    no,
+    figma: `https://www.figma.com/design/Xhio8PBMG0erbVpOVwTI1d/?node-id=${encodeURIComponent(no)}`,
+  };
 }
 
 /** Uma tentativa de foto não impede as próximas variantes. */
@@ -54,7 +102,7 @@ export function dependenciasDoQuadro(quadro: QuadroDoPercurso): string[] {
     tarefas: ["primeira tarefa"],
     "detalhe-tarefa": ["primeira tarefa"],
     reservar: ["primeira tarefa"],
-    "tarefa-concluida": ["tarefas"],
+    "tarefa-concluida": ["tarefas", "projetos"],
     "estudo-projeto": ["projetos"],
     "projeto-aberto": ["projetos"],
     "detalhe-conta": ["finanças"],

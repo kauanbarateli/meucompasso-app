@@ -692,7 +692,8 @@ export default {
         {
           nome: "As linhas do extrato importado, com dia, descrição, valor, identificadores OFX e a ligação escolhida.",
           paraQue: "Reconhecer linhas repetidas e reverter somente alterações do lote.",
-          prazo: "Enquanto a conta existir. O arquivo original não fica guardado.",
+          prazo:
+            "Enquanto a conta existir. Ao reverter a importação, a descrição e os identificadores saem das linhas desfeitas. O arquivo original não fica guardado.",
         },
         {
           nome: "Se você deixou os valores ocultos.",

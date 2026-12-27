@@ -73,6 +73,7 @@ import {
   colunaDoProjeto,
   ProjetosDoRegistro,
   TelaProjetos,
+  verProjetoDaTarefa,
 } from "@app/projetos/interface";
 import {
   AjustesDeTranscricao,
@@ -184,6 +185,11 @@ export const ACOES_DA_BARRA_DE_TAREFAS: readonly AcaoRegistradaDaBarra[] = [
 ];
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   campoDoProjetoSeAtivo,
+  {
+    ...verProjetoDaTarefa,
+    Acao: (props: ComponentProps<typeof verProjetoDaTarefa.Acao>) =>
+      createElement(SeAtiva, { modulo: "projetos" }, createElement(verProjetoDaTarefa.Acao, props)),
+  },
   {
     ...projetoDaTarefaDeEstudo,
     Acao: (props: ComponentProps<typeof projetoDaTarefaDeEstudo.Acao>) =>

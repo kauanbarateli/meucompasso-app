@@ -324,6 +324,22 @@ test("ida interrompida ao Painel volta a proteger o texto novo", async ({ page }
   await expect(campo).toHaveValue("Outro texto por salvar");
 });
 
+test("quem veio do aplicativo termina o primeiro acesso sabendo voltar a ele", async ({ page }) => {
+  await page.goto("/criar-conta?origem=app");
+  await preencher(page, novaPessoa());
+  await criar(page);
+  await expect(page).toHaveURL(/\/primeiro-acesso\?origem=app$/);
+  await expect(page.getByText("Depois deste passo, volte ao aplicativo")).toBeVisible();
+
+  await page.getByRole("button", { name: "Fazer depois" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Conta pronta. Volte ao aplicativo." }),
+  ).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "clique em Entrar" })).toBeVisible();
+  await page.getByRole("link", { name: "Continuar no navegador" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("o primeiro acesso oferece só o que existe", async ({ page }) => {
   await cadastrar(page);
 

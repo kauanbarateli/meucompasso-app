@@ -152,5 +152,6 @@
   "ponte-mac/v1/pedido.abrir-agenda-google.exemplo.json": "1718976e79e509294458d6c84dfd4c2d0827be79bd32bc6f0911b5cdc5d70994",
   "ponte-mac/v1/pedido.leitura-agenda-google.exemplo.json": "c073e265abd441fb7ac300c57fdbaa0cfab3e1c0a106b2f810f32f41e905b436",
   "ponte-mac/v1/pedido.pendencia-agenda-google.exemplo.json": "4b4226af772b8adbbec141c11f279a720309c131357ae280176c27430bda00d7",
-  "ponte-mac/v1/pedido.transcricao-ocorrencia.exemplo.json": "57793f0474094af143488c5b41b8c3c502994ace00f8515d335a270bf772641b"
+  "ponte-mac/v1/pedido.transcricao-ocorrencia.exemplo.json": "57793f0474094af143488c5b41b8c3c502994ace00f8515d335a270bf772641b",
+  "ponte-mac/v1/pedido.abrir-criacao-de-conta.exemplo.json": "20f915c5e8abd2dc7a3c6d860bc5e3a6e3a8d1ed16c127b57e92aa7c2bdc1410"
 }

@@ -9,6 +9,8 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirDriveGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
         XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirAgendaGoogle"]).get(), .abrirAgendaGoogle)
         XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirAgendaGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirCriacaoDeConta"]).get(), .abrirCriacaoDeConta)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirCriacaoDeConta", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
     }
 
     func testOLoteRecusaAConsultaDoCofre() {
@@ -191,6 +193,7 @@ final class PonteTests: XCTestCase {
             ("pedido.abrir-aceite.exemplo.json", .abrirAceite),
             ("pedido.abrir-drive-google.exemplo.json", .abrirDriveGoogle),
             ("pedido.abrir-agenda-google.exemplo.json", .abrirAgendaGoogle),
+            ("pedido.abrir-criacao-de-conta.exemplo.json", .abrirCriacaoDeConta),
             ("pedido.navegar-google.exemplo.json", .consultar(nome: "navegarDriveGoogle", parametros: ["conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31", "nome": "arquivo sintetico"])),
             ("pedido.procurar-clickup.exemplo.json",
              .consultar(nome: "procurarNoClickUp", parametros: ["termo": "etapa sintética"])),
@@ -296,5 +299,20 @@ final class PonteTests: XCTestCase {
             trocar(String(repeating: "x", count: alvo - (try serializar(raiz)).count))
         }
         return raiz
+    }
+
+    func testServicoParadoTrocaSoAFraseDeSemInternet() throws {
+        let sozinha = try XCTUnwrap(Ponte.comServicoParado(
+            Ponte.resposta(.falha(codigo: "sem_internet", mensagem: "Sem internet."))) as? [String: Any])
+        let erro = try XCTUnwrap(sozinha["error"] as? [String: Any])
+        XCTAssertEqual(erro["code"] as? String, "sem_internet")
+        XCTAssertEqual(erro["message"] as? String, Ponte.servicoParado)
+        let lote = try XCTUnwrap(Ponte.comServicoParado(Ponte.resposta(lote: [
+            RespostaDoServico(.falha(codigo: "sem_internet", mensagem: "Sem internet.")),
+            RespostaDoServico(.falha(codigo: "invalido", mensagem: "Outra falha.")),
+        ])) as? [String: Any])
+        let itens = try XCTUnwrap(lote["data"] as? [[String: Any]])
+        XCTAssertEqual((itens[0]["error"] as? [String: Any])?["message"] as? String, Ponte.servicoParado)
+        XCTAssertEqual((itens[1]["error"] as? [String: Any])?["message"] as? String, "Outra falha.")
     }
 }

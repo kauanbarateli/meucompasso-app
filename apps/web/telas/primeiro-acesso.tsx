@@ -21,12 +21,28 @@ function semanaDe(hoje: DiaCivil) {
   return DIAS.map((nome, indice) => ({ nome, dia: somarDias(hoje, indice - desdeSegunda) }));
 }
 
-export function PrimeiroAcesso() {
+/** O fim do primeiro acesso de quem criou a conta a partir do aplicativo. */
+export function VolteAoAplicativo() {
+  return (
+    <div className="primeiro-acesso">
+      <section className="primeiro-registro" aria-labelledby="volte-titulo">
+        <h2 id="volte-titulo">Conta pronta. Volte ao aplicativo.</h2>
+        <p role="status">
+          No aplicativo, clique em Entrar. Se ele ainda estiver esperando, clique em Tentar de novo.
+        </p>
+        <a href="/">Continuar no navegador</a>
+      </section>
+    </div>
+  );
+}
+
+export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolean }) {
   const { navegacao, relogio } = useCliente();
   const { dados: pessoa, erro } = useMinhaConta();
   const { dados } = useTarefasDeHoje();
   const [rascunho, setRascunho] = useState("");
-  const irAoPainel = () => navegacao.irPara("inicio");
+  const [concluido, setConcluido] = useState(false);
+  const irAoPainel = () => (doAplicativo ? setConcluido(true) : navegacao.irPara("inicio"));
 
   return (
     <>
@@ -35,47 +51,52 @@ export function PrimeiroAcesso() {
         agora={relogio.agora()}
         erro={Boolean(erro || (pessoa && !pessoa.fuso))}
       />
-      <div className="primeiro-acesso">
-        <section className="primeiro-registro" aria-labelledby="primeiro-registro-titulo">
-          <h2 id="primeiro-registro-titulo">O que você quer organizar primeiro?</h2>
-          <p>Você pode começar sem conectar nenhuma conta.</p>
-          <PrimeiraTarefa
-            fuso={dados?.fuso ?? null}
-            aoDigitar={setRascunho}
-            aoSalvar={irAoPainel}
-            aoPular={irAoPainel}
-          />
-        </section>
-        <section className="primeira-previa" aria-labelledby="primeira-previa-titulo">
-          <h2 id="primeira-previa-titulo">
-            <Icone nome="painel" tamanho={20} />
-            Seu painel
-          </h2>
-          {dados && (
-            <ul className="primeira-semana" aria-label="Esta semana">
-              {semanaDe(dados.hoje).map(({ nome, dia }) => (
-                <li key={dia} aria-current={dia === dados.hoje ? "date" : undefined}>
-                  <span>{nome}</span>
-                  <span className="primeira-semana-dia">{Number(dia.slice(8))}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3>
-            <Icone nome="tarefas" tamanho={19} />
-            Tarefas de hoje
-          </h3>
-          {rascunho.trim() ? (
-            <div className="primeira-previa-tarefa">
-              <span className="primeira-previa-caixa" aria-hidden="true" />
-              <p>{rascunho}</p>
-              <p className="primeira-previa-nota">Prévia da tarefa</p>
-            </div>
-          ) : (
-            <p className="primeira-previa-vazia">Sua tarefa vai aparecer aqui.</p>
-          )}
-        </section>
-      </div>
+      {concluido ? (
+        <VolteAoAplicativo />
+      ) : (
+        <div className="primeiro-acesso">
+          <section className="primeiro-registro" aria-labelledby="primeiro-registro-titulo">
+            <h2 id="primeiro-registro-titulo">O que você quer organizar primeiro?</h2>
+            <p>Você pode começar sem conectar nenhuma conta.</p>
+            {doAplicativo && <p>Depois deste passo, volte ao aplicativo e clique em Entrar.</p>}
+            <PrimeiraTarefa
+              fuso={dados?.fuso ?? null}
+              aoDigitar={setRascunho}
+              aoSalvar={irAoPainel}
+              aoPular={irAoPainel}
+            />
+          </section>
+          <section className="primeira-previa" aria-labelledby="primeira-previa-titulo">
+            <h2 id="primeira-previa-titulo">
+              <Icone nome="painel" tamanho={20} />
+              Seu painel
+            </h2>
+            {dados && (
+              <ul className="primeira-semana" aria-label="Esta semana">
+                {semanaDe(dados.hoje).map(({ nome, dia }) => (
+                  <li key={dia} aria-current={dia === dados.hoje ? "date" : undefined}>
+                    <span>{nome}</span>
+                    <span className="primeira-semana-dia">{Number(dia.slice(8))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3>
+              <Icone nome="tarefas" tamanho={19} />
+              Tarefas de hoje
+            </h3>
+            {rascunho.trim() ? (
+              <div className="primeira-previa-tarefa">
+                <span className="primeira-previa-caixa" aria-hidden="true" />
+                <p>{rascunho}</p>
+                <p className="primeira-previa-nota">Prévia da tarefa</p>
+              </div>
+            ) : (
+              <p className="primeira-previa-vazia">Sua tarefa vai aparecer aqui.</p>
+            )}
+          </section>
+        </div>
+      )}
     </>
   );
 }

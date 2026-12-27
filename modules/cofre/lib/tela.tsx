@@ -142,7 +142,7 @@ function SobreAProtecao({ acionador, aoFechar }: { acionador: HTMLElement; aoFec
   );
 }
 
-export function TelaDoCofre() {
+export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolean) => void } = {}) {
   const cliente = useCliente();
   const situacao = useSituacaoDoCofre();
   const [passo, setPasso] = useState<Passo>("bloqueado");
@@ -166,7 +166,7 @@ export function TelaDoCofre() {
   const trocaIncerta = useRef(false);
   const edicao = useRef<() => boolean>(() => false);
   const [pergunta, setPergunta] = useState<"trocar" | "bloquear" | null>(null);
-  const foco = useFocoDaPergunta(pergunta !== null);
+  const foco = useFocoDaPergunta(pergunta !== null, observarFoco);
   const continuarRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (pergunta) continuarRef.current?.focus();
@@ -189,6 +189,7 @@ export function TelaDoCofre() {
   useEffect(() => {
     if (contaAnterior.current !== cliente.dados.conta) {
       contaAnterior.current = cliente.dados.conta;
+      foco.limpar();
       setPergunta(null);
       setAberto(null);
       setSenha("");
@@ -218,7 +219,10 @@ export function TelaDoCofre() {
     };
     const saiu = (evento: Event) => {
       const perdeu = edicao.current();
+      const incerta = trocaIncerta.current;
+      const trocando = passoAtual.current === "trocar";
       const estavaAberto = abertoAtual.current !== null;
+      foco.limpar();
       descartar(evento.type === "pagehide");
       if (estavaAberto) canalDeBloqueio.current?.postMessage("bloquear");
       // O navegador pode congelar o documento logo depois de pagehide.
@@ -231,6 +235,11 @@ export function TelaDoCofre() {
         setSegundo("");
         setOcupado(false);
         if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
+        else if (incerta)
+          setAviso(
+            "O Cofre foi bloqueado. A troca pode ter sido concluída; tente primeiro a senha nova.",
+          );
+        else if (trocando) setAviso("A troca não foi feita por este aparelho.");
         setPasso("bloqueado");
       });
     };
@@ -241,7 +250,7 @@ export function TelaDoCofre() {
       window.removeEventListener("casca:proteger", saiu);
       descartar();
     };
-  }, [cliente.dados.conta]);
+  }, [cliente.dados.conta, foco.limpar]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a identidade do canal só muda com a conta.
   useEffect(() => {
@@ -252,12 +261,14 @@ export function TelaDoCofre() {
       if (evento.data !== "bloquear" || !protecaoAtual.current) return;
       const perdeu = edicao.current();
       const incerta = trocaIncerta.current;
+      const trocando = passoAtual.current === "trocar";
       interromper(false);
       if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
       else if (incerta)
         setAviso(
           "O Cofre foi bloqueado. A troca pode ter sido concluída; tente primeiro a senha nova.",
         );
+      else if (trocando) setAviso("A troca não foi feita por este aparelho.");
     };
     return () => {
       canalDeBloqueio.current = null;
@@ -281,8 +292,7 @@ export function TelaDoCofre() {
           setAviso(
             "O Cofre foi bloqueado. A troca pode ter sido concluída; tente primeiro a senha nova.",
           );
-        else if (trocando)
-          setAviso("O Cofre foi bloqueado. A senha e a chave anteriores continuam válidas.");
+        else if (trocando) setAviso("A troca não foi feita por este aparelho.");
         return false;
       }
       return true;
@@ -387,6 +397,7 @@ export function TelaDoCofre() {
   }
 
   function interromper(notificar = true) {
+    foco.limpar();
     setPergunta(null);
     if (notificar && abertoAtual.current) canalDeBloqueio.current?.postMessage("bloquear");
     trabalho.current?.abort();
@@ -655,7 +666,12 @@ export function TelaDoCofre() {
   }
 
   return (
-    <div className="cofre-tela" data-assistente="fechado" onFocusCapture={foco.aoFocar}>
+    <div
+      className="cofre-tela"
+      data-assistente="fechado"
+      ref={foco.regiao}
+      onFocusCapture={foco.aoFocar}
+    >
       <header className="cofre-cabecalho">
         <div>
           <h1 tabIndex={-1}>Cofre</h1>

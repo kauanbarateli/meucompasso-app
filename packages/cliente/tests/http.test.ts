@@ -75,7 +75,11 @@ describe("envio HTTP", () => {
         expect.objectContaining({
           keepalive: true,
           signal: prazo.mock.results[1]?.value,
-          headers: { "content-type": "application/json", "x-app-account": "conta-a" },
+          headers: {
+            "content-type": "application/json",
+            "x-app-command": operacao.command,
+            "x-app-account": "conta-a",
+          },
         }),
       ]);
       expect(prazo.mock.calls).toEqual([[15000], [15000]]);

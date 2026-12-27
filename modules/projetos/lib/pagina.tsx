@@ -170,8 +170,12 @@ function Aberto({
             <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
           </dl>
           <div className="projetos-acoes">
-            {!projeto.arquivado && portaDaCapa && (
-              <Botao variante="suave" onClick={abrir("capa")} disabled={arquivo.enviando}>
+            {!projeto.arquivado && (
+              <Botao
+                variante="suave"
+                onClick={abrir("capa")}
+                disabled={!portaDaCapa || arquivo.enviando}
+              >
                 Escolher capa
               </Botao>
             )}
@@ -194,9 +198,6 @@ function Aberto({
               Excluir
             </Botao>
           </div>
-          {!projeto.arquivado && !portaDaCapa && (
-            <p className="projetos-nota">A capa do projeto se escolhe no navegador.</p>
-          )}
           {arquivo.falha && (
             <p role="alert" className="erro">
               {arquivo.falha}

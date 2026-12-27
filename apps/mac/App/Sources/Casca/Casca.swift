@@ -12,6 +12,8 @@ public final class Casca: NSObject {
     /// Troca quando a conta muda: quem precisa da janela web a pede aqui a cada vez.
     public private(set) var webView: WKWebView
     var drive: DriveNoMac?
+    /// Capas e fotos já vistas, para quando a internet cai.
+    let imagensVistas = ImagensVistas()
     /// Escolher arquivo, imprimir e guardar (`PaineisDoSistema.swift`).
     let paineis = PaineisDoSistema()
     /// Trocado no teste; sem isso, quem conta é o Drive.
@@ -33,6 +35,7 @@ public final class Casca: NSObject {
     var aoMudarComandos: (@MainActor ([ComandoDoMenu]) -> Void)?
     var abrirAjustesDoWidget: (@MainActor () -> Void)?
     func bloquearResumoDaBarra() {
+        imagensVistas.limpar()
         do { try widget?.limpar() } catch { registro.error("resumo compartilhado não pôde ser apagado") }
         aoBloquearCaptura?()
         geracaoDoResumo += 1
@@ -101,6 +104,8 @@ public final class Casca: NSObject {
     var confirmarSaida: @MainActor (Int?, NSWindow?) async -> Bool = ConfirmacaoDaCopia.sair
     /// A tela de aceite do serviço. Nulo sem serviço.
     private let aceite: URL?
+    /// O serviço roda neste Mac: sem resposta dele, o que se diz é que ele está parado.
+    private let servicoLocal: Bool
     private let abrirExterno: @MainActor (URL) -> Void
     /// Só a classe e a contagem: o conteúdo nunca vai para o registro.
     private var recusas = 0
@@ -118,10 +123,10 @@ public final class Casca: NSObject {
     public init(
         pacote: Pacote, servico: any Servico, entrada: any PortaDeEntrada, aceite: URL? = nil,
         dados: WKWebsiteDataStore = .default(), copia: (any CopiaNaCasca)? = nil,
-        abrirExterno: @escaping @MainActor (URL) -> Void
+        servicoLocal: Bool = false, abrirExterno: @escaping @MainActor (URL) -> Void
     ) {
-        (self.pacote, self.dados) = (pacote, dados)
-        webView = Self.janelaWeb(pacote, dados)
+        (self.pacote, self.dados, self.servicoLocal) = (pacote, dados, servicoLocal)
+        webView = Self.janelaWeb(pacote, dados, servicoLocal: servicoLocal)
         self.servico = servico
         self.entrada = entrada
         self.copia = copia
@@ -146,13 +151,20 @@ public final class Casca: NSObject {
         return novo
     }
 
-    private static func janelaWeb(_ pacote: Pacote, _ dados: WKWebsiteDataStore) -> WKWebView {
+    private static func janelaWeb(
+        _ pacote: Pacote, _ dados: WKWebsiteDataStore, servicoLocal: Bool
+    ) -> WKWebView {
         let configuracao = WKWebViewConfiguration()
         configuracao.websiteDataStore = dados
         let deslocamento = deslocamentoDaJanela()
         let script = "Object.defineProperty(globalThis, '__janelaPassivaDoMac', {value: \(deslocamento), writable: false, configurable: false});"
         configuracao.userContentController.addUserScript(
             WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if servicoLocal {
+            let local = "Object.defineProperty(globalThis, '__servicoDesteMac', {value: true, writable: false, configurable: false});"
+            configuracao.userContentController.addUserScript(
+                WKUserScript(source: local, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         configuracao.setURLSchemeHandler(ServidorDoPacote(pacote: pacote), forURLScheme: Identidade.esquemaDoPacote)
         configuracao.preferences.javaScriptCanOpenWindowsAutomatically = false
         return WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracao)
@@ -234,7 +246,7 @@ public final class Casca: NSObject {
         let antiga = webView
         antiga.configuration.userContentController.removeAllScriptMessageHandlers()
         (antiga.navigationDelegate, antiga.uiDelegate) = (nil, nil)
-        webView = Self.janelaWeb(pacote, dados)
+        webView = Self.janelaWeb(pacote, dados, servicoLocal: servicoLocal)
         ligar()
         webView.isHidden = !protecoes.isEmpty
         webView.pageZoom = antiga.pageZoom
@@ -383,7 +395,8 @@ extension Casca: WKScriptMessageHandlerWithReply {
         // Quem perguntou. Trocada a janela enquanto a resposta vinha, nada chega a ela.
         let quemPediu = mensagem.webView
         let resposta = await atender(mensagem.body, de: quemPediu)
-        return quemPediu === webView ? resposta : (nil, "janela_descartada")
+        guard quemPediu === webView else { return (nil, "janela_descartada") }
+        return (servicoLocal ? Ponte.comServicoParado(resposta.0) : resposta.0, resposta.1)
     }
 
     private func atender(_ corpo: Any, de quemPediu: WKWebView?) async -> (Any?, String?) {
@@ -416,7 +429,7 @@ extension Casca: WKScriptMessageHandlerWithReply {
                     return (Ponte.resposta(.falha(codigo: "invalido", mensagem: "A imagem não está mais disponível.")), nil)
                 }
                 pronto = .capaGuardar(id: id, versao: versao, focoX: focoX, focoY: focoY,
-                                      tipo: "image/jpeg", bytes: miniatura)
+                                      tipo: tipoDaMiniatura(miniatura), bytes: miniatura)
             } else { pronto = pedido }
             let resposta = await copia.responder(pronto, tela: tela)
             await observarRecusa(resposta.resultado)
@@ -433,7 +446,10 @@ extension Casca: WKScriptMessageHandlerWithReply {
             guard let drive else {
                 return (Ponte.resposta(.falha(codigo: "indisponivel", mensagem: "Os arquivos ainda não estão disponíveis.")), nil)
             }
-            return (responder(await drive.responder(pedido, tela: tela, janela: webView.window)), nil)
+            let titular = conta
+            let lida = await drive.responder(pedido, tela: tela, janela: webView.window)
+            await observarRecusa(lida.resultado)
+            return (responder(imagensVistas.conferir(pedido, lida, antes: titular, agora: conta)), nil)
         case .success(.privada(let nome, let entrada)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             if nome == "copiarNoCofre" {
@@ -498,6 +514,16 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.abrirAgendaGoogle):
             guard quemPediu === webView, let aceite else { return recusar(.tipoDesconhecido) }
             abrirExterno(aceite.deletingLastPathComponent().appendingPathComponent("agenda"))
+            return await responder(await entrada.situacao(), a: quemPediu)
+        case .success(.abrirCriacaoDeConta):
+            // Como as duas acima: tela fixa. A marca só faz a web dizer para voltar ao aplicativo.
+            guard quemPediu === webView, let aceite,
+                var endereco = URLComponents(
+                    url: aceite.deletingLastPathComponent().appendingPathComponent("criar-conta"),
+                    resolvingAgainstBaseURL: false)
+            else { return recusar(.tipoDesconhecido) }
+            endereco.queryItems = [URLQueryItem(name: "origem", value: "app")]
+            if let url = endereco.url { abrirExterno(url) }
             return await responder(await entrada.situacao(), a: quemPediu)
         case .success(.abrirAceite):
             // O endereço é o do app: a página não diz para onde o navegador vai.

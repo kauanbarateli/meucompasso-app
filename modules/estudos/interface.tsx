@@ -20,12 +20,12 @@ import type { z } from "zod";
 import { estadoDoCurso } from "./contrato.ts";
 import {
   contagemDeAulas,
-  fraseDaProva,
   ID_DA_PREFERENCIA_DE_ESTUDOS,
   iconeDaMateria,
   proximaProva,
   situacaoSugerida,
 } from "./dominio.ts";
+import { BlocosDoCurso } from "./lib/blocos-do-curso.tsx";
 import { HabitoDoCurso } from "./lib/habito-no-curso.tsx";
 import "./lib/estudos.css";
 import { AvisoDoPlanoNaExclusao, PlanoDaMateria } from "./lib/plano-tela.tsx";
@@ -785,32 +785,34 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
                 Nova matéria
               </Botao>
             </section>
-            <aside className="bloco estudos-resumo">
-              <h2>{curso.name}</h2>
-              {curso.project_id && (
-                <Botao variante="texto" onClick={() => cliente.navegacao.irPara("/projetos")}>
-                  Ver projeto
+            <div className="estudos-lateral">
+              <aside className="bloco estudos-resumo">
+                <h2>{curso.name}</h2>
+                {curso.project_id && (
+                  <Botao variante="texto" onClick={() => cliente.navegacao.irPara("/projetos")}>
+                    Ver projeto
+                  </Botao>
+                )}
+                {!curso.project_id && (
+                  <Botao variante="texto" onClick={() => janela.abrir("vincular")}>
+                    Vincular a projeto
+                  </Botao>
+                )}
+                <HabitoDoCurso key={linha.id} curso={linha.id} />
+                <Botao variante="contorno" onClick={() => janela.abrir("excluir")}>
+                  Excluir curso
                 </Botao>
-              )}
-              {!curso.project_id && (
-                <Botao variante="texto" onClick={() => janela.abrir("vincular")}>
-                  Vincular a projeto
-                </Botao>
-              )}
-              <HabitoDoCurso key={linha.id} curso={linha.id} />
-              <h3>Próxima prova</h3>
-              {prova && fuso ? (
-                <p>
-                  {prova.nome} ·{" "}
-                  {prova.data && fraseDaProva(prova.data, cliente.relogio.agora(), fuso)}
-                </p>
-              ) : (
-                <p>Nenhuma prova próxima.</p>
-              )}
-              <Botao variante="contorno" onClick={() => janela.abrir("excluir")}>
-                Excluir curso
-              </Botao>
-            </aside>
+              </aside>
+              <BlocosDoCurso
+                key={linha.id}
+                id={linha.id}
+                curso={curso}
+                fuso={fuso}
+                prova={prova}
+                ocupado={ocupado || marcando !== null}
+                concluirAula={(materia, aula) => void concluir(materia, aula, true)}
+              />
+            </div>
           </div>
         </>
       )}

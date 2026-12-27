@@ -80,6 +80,7 @@ final class ClienteDaAPITests: XCTestCase {
         XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/comandos")
         XCTAssertEqual(pedido.cabecalhos["origin"], "http://127.0.0.1:3201")
         XCTAssertEqual(pedido.cabecalhos["content-type"], "application/json")
+        XCTAssertEqual(pedido.cabecalhos["x-app-command"], "criarTarefa")
         XCTAssertEqual(pedido.corpo, #"{"command":"criarTarefa"}"#)
     }
 

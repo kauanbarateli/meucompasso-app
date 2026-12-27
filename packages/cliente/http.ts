@@ -139,7 +139,8 @@ export function criarDadosHttp(
       try {
         const { receipt } = await pedir("/api/v1/comandos", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          // O serviço só lê um corpo grande de quem anuncia o comando.
+          headers: { "content-type": "application/json", "x-app-command": operacao.command },
           body,
           ...(keepalive && { keepalive: true }),
         });

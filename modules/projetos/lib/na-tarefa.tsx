@@ -1,6 +1,7 @@
 /** O que Projetos registra em Tarefas: o campo do detalhe e a coluna da Lista. */
-import { CampoEscolha, Esqueleto } from "@app/ui";
-import { useCallback, useId, useMemo } from "react";
+import { useCliente, useDepoisDeEnviar } from "@app/cliente/interface";
+import { Botao, CampoEscolha, Esqueleto } from "@app/ui";
+import { useCallback, useEffect, useId, useMemo } from "react";
 import { useVinculoDaTarefa, useVinculos } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { AvisoDeFalha } from "./pecas.tsx";
@@ -51,6 +52,48 @@ function CampoDoProjeto({
     </div>
   );
 }
+
+/** A leitura já filtra projeto excluído e tarefa inacessível; uma tarefa tem um só projeto. */
+function VerProjetoDaTarefa({
+  tarefa,
+  aposFechar,
+}: {
+  tarefa: { id: string; source?: { id: string } | undefined };
+  aposFechar?: ((acao: () => void) => void) | undefined;
+}) {
+  const cliente = useCliente();
+  const { lido, erro, reler } = useVinculoDaTarefa(tarefa.id, Boolean(tarefa.source));
+  useDepoisDeEnviar(reler);
+  useEffect(() => {
+    window.addEventListener("focus", reler);
+    return () => window.removeEventListener("focus", reler);
+  }, [reler]);
+  if (erro || !lido?.projeto || !aposFechar) return null;
+  const projeto = lido.projeto;
+  return (
+    <Botao
+      onClick={() =>
+        aposFechar(() => {
+          cliente.navegacao.irPara("/projetos");
+          const endereco = new URL(location.href);
+          endereco.searchParams.set("projeto", projeto);
+          history.replaceState(history.state, "", endereco);
+          dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+        })
+      }
+    >
+      Ver projeto
+    </Botao>
+  );
+}
+
+export const verProjetoDaTarefa = {
+  id: "ver-projeto",
+  origens: ["clickup"],
+  posicao: "rodape" as const,
+  somenteConcluida: true,
+  Acao: VerProjetoDaTarefa,
+};
 
 export const campoDoProjeto = { id: "projeto", origens: ["clickup"], Acao: CampoDoProjeto };
 

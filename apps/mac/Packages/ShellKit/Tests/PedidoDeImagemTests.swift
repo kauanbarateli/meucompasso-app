@@ -21,6 +21,21 @@ final class PedidoDeImagemTests: XCTestCase {
         booleano["width"] = true
         XCTAssertEqual(Ponte.ler(booleano), .failure(.campoInvalido))
     }
+    func testSoACapaDeProjetoLevaOProjetoEInteiro() {
+        let id = "11111111-1111-4111-8111-111111111111"
+        let projeto: [String: Any] = ["id": id, "version": 2, "cover_id": NSNull(), "pending_cover_id": id]
+        var pedido: [String: Any] = ["contract": Ponte.contrato, "type": "recortarImagem",
+            "selection_id": id, "x": 0, "y": 0, "width": 1, "height": 0.5, "purpose": "capa_projeto"]
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+        pedido["project"] = projeto
+        guard case .success = Ponte.ler(pedido) else { return XCTFail("capa de projeto recusada") }
+        pedido["project"] = projeto.filter { $0.key != "version" }
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+        pedido["project"] = projeto
+        pedido["purpose"] = "capa_painel"
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+    }
+
     func testLeituraDeImagemAceitaSomenteIdentificador() {
         let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "lerImagem",
             "object_id": "11111111-1111-4111-8111-111111111111"]

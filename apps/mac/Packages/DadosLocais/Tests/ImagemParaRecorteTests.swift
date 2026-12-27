@@ -52,6 +52,82 @@ final class ImagemParaRecorteTests: XCTestCase {
         }
     }
 
+    /// PNG com a metade esquerda pintada e a direita transparente, como um logotipo.
+    private func imagemTransparente() throws -> Data {
+        let contexto = try XCTUnwrap(CGContext(data: nil, width: 1000, height: 800,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        contexto.setFillColor(CGColor(red: 0.8, green: 0.2, blue: 0.3, alpha: 1))
+        contexto.fill(CGRect(x: 0, y: 0, width: 500, height: 800))
+        let imagem = try XCTUnwrap(contexto.makeImage())
+        let dados = NSMutableData()
+        let destino = try XCTUnwrap(CGImageDestinationCreateWithData(dados as CFMutableData, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destino, imagem, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destino))
+        return dados as Data
+    }
+
+    /// Alfa do canto superior direito, e o tipo do arquivo.
+    private func canto(_ dados: Data) throws -> (tipo: String, alfa: UInt8) {
+        let origem = try XCTUnwrap(CGImageSourceCreateWithData(dados as CFData, nil))
+        let imagem = try XCTUnwrap(CGImageSourceCreateImageAtIndex(origem, 0, nil))
+        let pixel = try XCTUnwrap(imagem.cropping(to: CGRect(x: imagem.width - 1, y: 0, width: 1, height: 1)))
+        let contexto = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1,
+            bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        contexto.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let bytes = try XCTUnwrap(contexto.data).assumingMemoryBound(to: UInt8.self)
+        return (try XCTUnwrap(CGImageSourceGetType(origem) as String?), bytes[3])
+    }
+
+    func testCapaComTransparenciaSeguePNGENaoViraFundoPreto() throws {
+        let preparada = try ImagemParaRecorte(dados: imagemTransparente())
+        let capa = try canto(preparada.recortar(x: 0, y: 0, largura: 1, altura: 1, saida: (1000, 800)))
+        XCTAssertEqual(capa.tipo, "public.png")
+        XCTAssertEqual(capa.alfa, 0)
+        XCTAssertLessThanOrEqual(preparada.miniatura.count, 128_000)
+        let miniatura = try canto(preparada.miniatura)
+        XCTAssertEqual(miniatura.tipo, "public.png")
+        XCTAssertEqual(miniatura.alfa, 0)
+        XCTAssertTrue(ImagemParaRecorte.emURL(preparada.miniatura).hasPrefix("data:image/png;base64,"))
+    }
+
+    /// Foto e capa do Painel seguem a mesma regra, sem quadro de saída.
+    func testFotoECapaDoPainelComTransparenciaSeguemPNG() throws {
+        let preparada = try ImagemParaRecorte(dados: imagemTransparente())
+        for recorte in [try preparada.recortar(x: 0, y: 0, largura: 0.8, altura: 1, ladoMaximo: 1024),
+                        try preparada.recortar(x: 0, y: 0, largura: 1, altura: 0.5)] {
+            let lido = try canto(recorte)
+            XCTAssertEqual(lido.tipo, "public.png")
+            XCTAssertEqual(lido.alfa, 0)
+        }
+        // Um recorte só da parte pintada não tem por que ser PNG.
+        XCTAssertEqual(try canto(preparada.recortar(x: 0, y: 0, largura: 0.4, altura: 0.5)).tipo, "public.jpeg")
+    }
+
+    private func medidas(_ dados: Data) throws -> (largura: Int, altura: Int) {
+        let origem = try XCTUnwrap(CGImageSourceCreateWithData(dados as CFData, nil))
+        let imagem = try XCTUnwrap(CGImageSourceCreateImageAtIndex(origem, 0, nil))
+        return (imagem.width, imagem.height)
+    }
+
+    func testAcimaDoLimiteOPNGEncolheSemPassarDaLarguraMinima() throws {
+        let preparada = try ImagemParaRecorte(dados: imagemTransparente())
+        let inteiro = try preparada.recortar(x: 0, y: 0, largura: 1, altura: 1)
+        let menor = try preparada.recortar(x: 0, y: 0, largura: 1, altura: 1, limite: inteiro.count - 1)
+        XCTAssertLessThan(try medidas(menor).largura, 1000)
+        XCTAssertLessThanOrEqual(menor.count, inteiro.count - 1)
+        let noMinimo = try preparada.recortar(x: 0, y: 0, largura: 1, altura: 1, larguraMinima: 900, limite: 1)
+        XCTAssertEqual(try medidas(noMinimo).largura, 900)
+        XCTAssertEqual(try medidas(preparada.recortar(x: 0, y: 0, largura: 0.8, altura: 1, ladoMaximo: 512)).largura, 512)
+    }
+
+    func testImagemOpacaContinuaEmJPEG() throws {
+        let preparada = try ImagemParaRecorte(dados: imagem(largura: 1000, altura: 800))
+        XCTAssertEqual(try canto(preparada.recortar(x: 0, y: 0, largura: 1, altura: 1, saida: (1000, 800))).tipo, "public.jpeg")
+        XCTAssertTrue(ImagemParaRecorte.emURL(preparada.miniatura).hasPrefix("data:image/jpeg;base64,"))
+    }
+
     func testRecusaTipoInvalidoECoordenadasForaDaImagem() throws {
         XCTAssertThrowsError(try ImagemParaRecorte(dados: Data("nao e imagem".utf8)))
         let preparada = try ImagemParaRecorte(dados: imagem(largura: 20, altura: 20))

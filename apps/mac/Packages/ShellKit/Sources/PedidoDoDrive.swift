@@ -1,16 +1,41 @@
 import Foundation
 
+/// O projeto que recebe a capa, como a tela o via: o app troca por comando, e conflito recusa.
+public struct CapaDoProjeto: Sendable, Equatable {
+    public let id: UUID
+    public let versao: Int
+    public let capa: UUID?
+    public let pendente: UUID?
+
+    public init(id: UUID, versao: Int, capa: UUID?, pendente: UUID?) {
+        (self.id, self.versao, self.capa, self.pendente) = (id, versao, capa, pendente)
+    }
+}
+
 public enum PedidoDoDrive: Sendable, Equatable {
     case escolher(varios: Bool)
     case escolherImagem
     case lerImagem(UUID)
     case descartarImagem(UUID)
-    case recortarImagem(selecao: UUID, x: Double, y: Double, largura: Double, altura: Double, finalidade: String)
+    case recortarImagem(selecao: UUID, x: Double, y: Double, largura: Double, altura: Double, finalidade: String,
+        projeto: CapaDoProjeto? = nil)
     case iniciar(selecao: UUID, pasta: UUID?, item: UUID?, nome: String?)
     case repetir(transferencia: UUID, nome: String?)
     case estado(UUID)
     case cancelar(UUID)
     case abrir(UUID)
+
+    private static func capaDoProjeto(_ valor: Any?) -> CapaDoProjeto? {
+        guard let campos = valor as? [String: Any], Set(campos.keys) == ["id", "version", "cover_id", "pending_cover_id"],
+            let projeto = id(campos["id"]),
+            let versao = campos["version"] as? NSNumber, CFGetTypeID(versao) != CFBooleanGetTypeID(),
+            versao.doubleValue == Double(versao.intValue), versao.intValue >= 1,
+            campos["cover_id"] is NSNull || id(campos["cover_id"]) != nil,
+            campos["pending_cover_id"] is NSNull || id(campos["pending_cover_id"]) != nil
+        else { return nil }
+        return CapaDoProjeto(id: projeto, versao: versao.intValue, capa: id(campos["cover_id"]),
+            pendente: id(campos["pending_cover_id"]))
+    }
 
     static let tipos: Set<String> = [
         "escolherImagem", "lerImagem", "recortarImagem", "descartarImagem", "escolherArquivos", "iniciarEnvio", "estadoDaTransferencia", "cancelarTransferencia", "abrirArquivo",
@@ -45,14 +70,21 @@ public enum PedidoDoDrive: Sendable, Equatable {
                     n.doubleValue.isFinite else { return nil }
                 return n.doubleValue
             }
-            guard so("selection_id", "x", "y", "width", "height", "purpose"),
+            guard so("selection_id", "x", "y", "width", "height", "purpose", "project"),
                 let selecao = id(corpo["selection_id"]),
                 let x = numero("x"), let y = numero("y"), let largura = numero("width"),
                 let altura = numero("height"), x >= 0, y >= 0, largura > 0, altura > 0,
                 x + largura <= 1, y + altura <= 1,
-                let finalidade = corpo["purpose"] as? String, ["foto_perfil", "capa_painel"].contains(finalidade)
+                let finalidade = corpo["purpose"] as? String, ["foto_perfil", "capa_painel", "capa_projeto"].contains(finalidade),
+                (finalidade == "capa_projeto") == (corpo["project"] != nil)
             else { throw recusa }
-            return .recortarImagem(selecao: selecao, x: x, y: y, largura: largura, altura: altura, finalidade: finalidade)
+            var projeto: CapaDoProjeto?
+            if finalidade == "capa_projeto" {
+                projeto = capaDoProjeto(corpo["project"])
+                guard projeto != nil else { throw recusa }
+            }
+            return .recortarImagem(selecao: selecao, x: x, y: y, largura: largura, altura: altura, finalidade: finalidade,
+                projeto: projeto)
         case "escolherArquivos":
             guard so("multiple"), let varias = corpo["multiple"] as? NSNumber,
                 CFGetTypeID(varias) == CFBooleanGetTypeID()

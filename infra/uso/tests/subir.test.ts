@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { conectar } from "../../banco/local.ts";
 import { alvo } from "../regras.ts";
+import { senhaDe } from "../senha.ts";
 
 const COMANDOS = fileURLToPath(new URL("../comandos.ts", import.meta.url));
 const pasta = mkdtempSync(join(tmpdir(), "uso-completo-"));
@@ -27,7 +28,7 @@ async function consultar(texto: string) {
     host: "127.0.0.1",
     porta: alvo(PROVA).portaDoBanco,
     usuario: "postgres",
-    senha: "",
+    senha: senhaDe(pasta, "postgres"),
     banco: "app",
   });
   try {

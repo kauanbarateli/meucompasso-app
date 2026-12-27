@@ -10,6 +10,7 @@ if (process.env.TEST_WORKER_INDEX === undefined) await exigirPortasLivres(roteir
 const matriz = process.env.CAPTURAS === "1";
 
 export default defineConfig({
+  globalSetup: "./roteiro/aquecer.ts",
   testDir: "./roteiro-conexoes",
   workers: 1,
   fullyParallel: false,
@@ -46,6 +47,7 @@ export default defineConfig({
     url: `${origem}/entrar`,
     env: {
       FN07_ROTEIRO: "1",
+      AQUECER_ROTEIROS: "1",
       ...(matriz && {
         NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=./roteiro/relogio-de-capturas.cjs`,
       }),

@@ -105,7 +105,12 @@ export function RecomecoDoCofre({
           descartar={aoCancelar}
         />
       )}
-      <div className="cofre-passo" hidden={perguntando} onFocusCapture={foco.aoFocar}>
+      <div
+        className="cofre-passo"
+        ref={foco.regiao}
+        hidden={perguntando}
+        onFocusCapture={foco.aoFocar}
+      >
         <h2 ref={titulo} tabIndex={-1}>
           Apagar o Cofre e recomeçar
         </h2>

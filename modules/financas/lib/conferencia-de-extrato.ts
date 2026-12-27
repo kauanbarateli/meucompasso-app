@@ -2,6 +2,8 @@
 import type { Id } from "@app/base/identificadores";
 import type { Contexto } from "@app/servidor/modulo";
 import { sql } from "kysely";
+import type { OrigemDoVinculo } from "../contrato.ts";
+import { pagamentosDosCartoes } from "./cartao-dados.ts";
 import {
   type IdentidadeDoOfx,
   LINHAS_DO_EXTRATO,
@@ -11,11 +13,25 @@ import {
 } from "./extrato.ts";
 import { contasDoTitular } from "./leitura.ts";
 import { preferenciaDeValores } from "./privacidade.ts";
-import { contasBancariasDoTitular, lancamentosDoTitular } from "./razao.ts";
+import {
+  contasBancariasDoTitular,
+  type LancamentoGuardado,
+  lancamentosDoTitular,
+} from "./razao.ts";
 import { tabelas } from "./tabelas.ts";
 
-/** Quantas opções a prévia mostra para cada provável vínculo. */
-const OPCOES_DE_VINCULO = 5;
+/**
+ * Quantas opções a prévia mostra para cada provável vínculo: as do próprio dia e, à parte, as dos
+ * outros. Com poucas no dia, compras iguais mostrariam todas as mesmas.
+ */
+const OPCOES_DA_PREVIA = { maximoNoDia: 20, maximoDeVinculos: 5 };
+
+/** O que a pessoa lê para escolher: o texto, a conta bancária e de onde veio. */
+type OpcaoDeVinculo = PossivelVinculo & {
+  description: string | null;
+  account_id: string | null;
+  origin: OrigemDoVinculo;
+};
 
 /**
  * A comparação com o que já existe. Serve à prévia, que só lê, e à confirmação, que a refaz sob a
@@ -26,7 +42,7 @@ export async function compararExtrato(
   conta: Id,
   linhas: readonly LinhaDoExtrato[],
   identidadeOfx: IdentidadeDoOfx | undefined,
-  maximoDeVinculos: number,
+  limites: { maximoDeVinculos: number; maximoNoDia?: number },
 ) {
   const mapa = await tabelas(contexto)
     .selectFrom("statement_import_maps")
@@ -62,21 +78,49 @@ export async function compararExtrato(
     .where("reverted_at", "is", null)
     .orderBy("occurrence")
     .execute();
-  const jaVinculados = new Set(guardadas.map(({ entry_id }) => entry_id).filter(Boolean));
   const lancamentos = await lancamentosDoTitular(contexto);
   const contas = await contasDoTitular(contexto);
-  const vinculos: PossivelVinculo[] = [
+  const deFatura = new Set(
+    (await pagamentosDosCartoes(contexto)).map(({ lancamento }) => lancamento),
+  );
+  // O que foi pago ou lançado sem dizer de qual conta bancária: o extrato é que vai dizer.
+  const semConta = new Set<string>(
+    lancamentos
+      .filter((linha) => linha.conta === null && linha.tipo !== "transferencia")
+      .map((linha) => linha.id),
+  );
+  // O que outra importação desta conta já contou: se este arquivo não o reconhecer, a opção diz.
+  const importados = new Set(guardadas.flatMap(({ entry_id }) => (entry_id ? [entry_id] : [])));
+  const origemDoLancamento = (linha: LancamentoGuardado): OrigemDoVinculo => {
+    if (importados.has(linha.id)) return "importado";
+    if (linha.tipo === "transferencia") return "transferencia";
+    return linha.daBaixa || deFatura.has(linha.id) ? "conta_paga" : "lancamento";
+  };
+  const vinculos: OpcaoDeVinculo[] = [
     ...lancamentos
       .filter(
         (linha) =>
-          linha.conta === conta && linha.tipo !== "transferencia" && !jaVinculados.has(linha.id),
+          linha.conta === conta ||
+          (linha.tipo === "transferencia" && linha.destino === conta) ||
+          semConta.has(linha.id),
       )
       .map((linha) => ({
         id: linha.id,
         tipo: "lancamento" as const,
         dia: linha.dia,
-        centavos: linha.tipo === "saida" ? -linha.valor : linha.valor,
+        // A transferência sai de uma conta e entra na outra: o sinal é o de quem importa.
+        centavos:
+          linha.tipo === "transferencia"
+            ? linha.destino === conta
+              ? linha.valor
+              : -linha.valor
+            : linha.tipo === "saida"
+              ? -linha.valor
+              : linha.valor,
         version: linha.version,
+        description: linha.descricao,
+        account_id: linha.conta,
+        origin: origemDoLancamento(linha),
       })),
     ...contas
       .filter((linha) => linha.pagaEm === null)
@@ -86,20 +130,26 @@ export async function compararExtrato(
         dia: linha.vencimento,
         centavos: linha.sentido === "pagar" ? -linha.valorCadastrado : linha.valorCadastrado,
         version: linha.version,
+        description: linha.nome,
+        account_id: null,
+        origin: "conta_em_aberto" as const,
       })),
   ].sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id));
   // Revertida uma parte, sobram buracos na numeração: o que conta é a posição entre as que valem.
   const posicoes = new Map<string, number>();
   const importadas = guardadas.map((linha) => {
-    const chave = JSON.stringify([linha.occurred_on, linha.description, linha.amount_cents]);
+    // Só a linha revertida perde o texto, e estas valem.
+    const descricao = linha.description ?? "";
+    const chave = JSON.stringify([linha.occurred_on, descricao, linha.amount_cents]);
     const repeticao = (posicoes.get(chave) ?? 0) + 1;
     posicoes.set(chave, repeticao);
     return {
       conta: linha.account_id,
       dia: linha.occurred_on,
-      descricao: linha.description,
+      descricao,
       centavos: linha.amount_cents,
       repeticao,
+      ...(linha.entry_id && { registro: linha.entry_id }),
       ...(linha.ofx_bank_id &&
         linha.ofx_account_id &&
         linha.ofx_fitid && {
@@ -116,10 +166,12 @@ export async function compararExtrato(
     mapa,
     identidadeConta,
     vinculos,
+    /** Os candidatos que ainda não têm conta bancária. */
+    semConta,
     /** As linhas que valem, para numerar as novas sem repetir. */
     guardadas,
     linhas: preverExtrato(conta, linhas, {
-      maximoDeVinculos,
+      ...limites,
       ...(identidadeConta === "correspondente" && identidadeOfx && { identidadeOfx }),
       importadas,
       vinculos,
@@ -139,13 +191,7 @@ export async function conferirLinhasDoExtrato(
   if (!bancaria.length) return null;
   const preferencia = await preferenciaDeValores(contexto);
   if (preferencia.oculto) return { ...preferencia, linhas: [] };
-  const comparado = await compararExtrato(
-    contexto,
-    conta,
-    linhas,
-    identidadeOfx,
-    OPCOES_DE_VINCULO,
-  );
+  const comparado = await compararExtrato(contexto, conta, linhas, identidadeOfx, OPCOES_DA_PREVIA);
   return {
     ...preferencia,
     ...(comparado.identidadeConta && { identidadeConta: comparado.identidadeConta }),

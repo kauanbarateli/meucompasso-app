@@ -63,6 +63,8 @@ export interface CapturaParaAprovacao {
   estado: string;
   tema: "claro" | "grafite";
   largura: number;
+  no?: string;
+  figma?: string;
 }
 
 export function caminhoDaCaptura(captura: CapturaParaAprovacao): string {

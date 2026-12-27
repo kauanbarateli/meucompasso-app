@@ -77,6 +77,7 @@ export default defineConfig<OpcoesDoRoteiro>({
         "politica.spec.ts",
         "historico-de-janela.spec.ts",
         rascunhoDeFinancas,
+        "financas-extrato.spec.ts",
         "painel.spec.ts",
         "tela-estreita.spec.ts",
         "tarefas*.spec.ts",

@@ -6,7 +6,7 @@ import { listarArquivos } from "../lib/arquivos.ts";
 /** Conserva os deslocamentos e as linhas, sem interpretar mensagens como código. */
 function chamadasNativas(texto: string): { nome: string; linha: number }[] {
   const codigo = texto.replace(
-    /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`/g,
+    /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|`(?:\\[^\r\n]|[^`\\\r\n])*`/g,
     (trecho) => trecho.replace(/[^\r\n]/g, " "),
   );
   const chamadas: { nome: string; linha: number }[] = [];
@@ -47,6 +47,9 @@ it("reconhece chamadas nativas e não confunde textos, comentários ou outros m�
     { nome: "prompt", linha: 8 },
     { nome: "confirm", linha: 10 },
     { nome: "alert", linha: 10 },
+  ]);
+  expect(chamadasNativas('const texto = "inacabado\nalert(1);\n"outro";')).toEqual([
+    { nome: "alert", linha: 2 },
   ]);
 });
 

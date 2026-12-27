@@ -10,6 +10,7 @@ if (process.env.TEST_WORKER_INDEX === undefined) await exigirPortasLivres(roteir
 const matriz = process.env.FN07_MATRIZ === "1";
 
 export default defineConfig({
+  globalSetup: "./roteiro/aquecer.ts",
   testDir: "./roteiro-conexoes",
   testMatch: "gmail.roteiro.ts",
   workers: 1,
@@ -47,6 +48,7 @@ export default defineConfig({
     url: `${origem}/entrar`,
     env: {
       FN07_ROTEIRO: "1",
+      AQUECER_ROTEIROS: "1",
       GMAIL_SIMULADOR_HABILITADO: "1",
       CONEXOES_CHAVES: `1:${randomBytes(32).toString("base64")}`,
       GOOGLE_CLIENT_ID: "",

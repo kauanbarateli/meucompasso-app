@@ -252,8 +252,15 @@ public actor ClienteDaAPI: Servico {
     /// Com a conta dona da fila, o pedido só sai se o acesso for dela.
     public func enviar(_ operacao: Data, tela: Int, daFila: String?) async -> RespostaDoServico {
         if let desatualizado { return RespostaDoServico(desatualizado) }
-        let resposta = await autenticado(
-            pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo, daFila: daFila).resposta
+        var envio = pedido("POST", "/api/v1/comandos", operacao)
+        // O serviço só lê um corpo grande de quem anuncia o comando.
+        let campos = (try? JSONSerialization.jsonObject(with: operacao)) as? [String: Any]
+        if let nome = campos?["command"] as? String,
+            nome.range(of: "^[A-Za-z]{1,64}$", options: .regularExpression) != nil
+        {
+            envio.setValue(nome, forHTTPHeaderField: "x-app-command")
+        }
+        let resposta = await autenticado(envio, tela: tela, leitura: .recibo, daFila: daFila).resposta
         if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
         return resposta
     }

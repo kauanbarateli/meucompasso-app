@@ -1,9 +1,9 @@
 // capturas: MC30-01 --project=next
 /** Conta nova e dados sintéticos percorrem os caminhos preparados da matriz. */
 import { randomBytes } from "node:crypto";
-import type { Page, Route } from "@playwright/test";
+import type { Page, Response, Route } from "@playwright/test";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { expect, notaSalva, test } from "./casca.ts";
+import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
 import { QUADROS, type QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 import {
   chegarIntegracao,
@@ -13,9 +13,11 @@ import {
   prepararCofre,
 } from "./percurso-integracoes.ts";
 import {
+  corpoSintetico,
   dependenciasDoQuadro,
   executarQuadro,
   motivoDaFalha,
+  referenciaDoQuadro,
   tentarFotografia,
 } from "./percurso-rodar.ts";
 
@@ -69,16 +71,17 @@ async function fotografar(
                   page,
                   {
                     ticket: quadro.ticket,
+                    ...referenciaDoQuadro(quadro.no),
                     titulo: quadro.nome,
                     tela: `quadro-${quadro.no}`,
                     estado: "percurso",
                     tema,
                     largura,
                   },
-                  { timeout: 9_000 },
+                  { timeout: 4_500 },
                 );
               },
-              { timeout: 10_000 },
+              { timeout: 5_000 },
             ),
           (motivo) => registrar(`foto ${tema} ${largura} · ${motivo}`),
         );
@@ -146,6 +149,14 @@ async function prepararDados(page: Page, executar: Preparar) {
     await tarefaDoProjeto.getByLabel("Tarefa", { exact: true }).fill("Tarefa sintética do projeto");
     await tarefaDoProjeto.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(tarefaDoProjeto).toHaveCount(0);
+    await page.goto("/tarefas");
+    await botao(page, "Tarefa concluída sintética").click();
+    const concluida = janela(page, "Detalhes da tarefa");
+    const escolha = concluida.getByLabel("Projeto", { exact: true });
+    await escolha.selectOption({ label: "Projeto sintético do percurso" });
+    await expect(escolha).toHaveValue(projetoId ?? "");
+    await concluida.getByRole("button", { name: "Fechar", exact: true }).click();
+    await expect(concluida).toBeHidden();
   });
   await executar("hábitos", async () => {
     await page.goto("/habitos");
@@ -176,18 +187,32 @@ async function prepararDados(page: Page, executar: Preparar) {
     await expect(livro).toHaveCount(0);
     await botao(page, "Adicionar filme ou série").click();
     const serie = janela(page, "Adicionar filme ou série");
-    await serie.getByLabel("Título").fill("Série sintética do percurso");
-    await serie.getByLabel("1ª temporada (opcional)").fill("3");
+    await serie.getByLabel("Título").fill("Entre margens");
+    await serie.getByLabel("1ª temporada (opcional)").fill("8");
+    await serie.getByRole("button", { name: "Adicionar temporada" }).click();
+    await serie.getByLabel("2ª temporada (opcional)").fill("8");
+    await serie.getByLabel("Temporada em que você está").fill("2");
+    await serie.getByLabel("Episódios já vistos dela").fill("3");
     await serie.getByRole("button", { name: "Adicionar", exact: true }).click();
     await expect(serie).toBeHidden();
+    await expect(
+      page
+        .getByRole("list", { name: "Filmes e séries" })
+        .getByRole("heading", { name: "Entre margens", exact: true }),
+    ).toBeVisible({ timeout: 10_000 });
     await botao(page, "Adicionar filme ou série").click();
     const filme = janela(page, "Adicionar filme ou série");
     await filme.getByLabel("Tipo").selectOption("film");
-    await filme.getByLabel("Título").fill("Filme sintético do percurso");
-    await filme.getByLabel("Duração em minutos").fill("10");
-    await filme.getByLabel("Minuto atual (opcional)").fill("1");
+    await filme.getByLabel("Título").fill("Luz de julho");
+    await filme.getByLabel("Duração em minutos").fill("108");
+    await filme.getByLabel("Minuto atual (opcional)").fill("42");
     await filme.getByRole("button", { name: "Adicionar", exact: true }).click();
     await expect(filme).toBeHidden();
+    await expect(
+      page
+        .getByRole("list", { name: "Filmes e séries" })
+        .getByRole("heading", { name: "Luz de julho", exact: true }),
+    ).toBeVisible({ timeout: 10_000 });
   });
   await executar("notas", async () => {
     await page.goto("/notas");
@@ -546,10 +571,6 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       const assistente = janela(page, "Timbro");
       await expect(assistente.getByText("O que você quer fazer agora?")).toBeVisible();
       if (quadro.acao === "resposta-assistente") {
-        await assistente.getByLabel("Sua pergunta").fill("O que consta na reunião sintética?");
-        await assistente.getByRole("button", { name: "Perguntar", exact: true }).click();
-        await expect(assistente.locator(".assistente-resposta")).toBeVisible();
-        await assistente.getByRole("button", { name: "Outra pergunta" }).click();
         await assistente.getByRole("button", { name: "O que falta fazer hoje?" }).click();
         await expect(assistente.getByRole("heading", { name: /Você tem .*tarefa/ })).toBeVisible();
         await expect(assistente.getByRole("button", { name: "Abrir tarefas" })).toBeVisible();
@@ -590,6 +611,12 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await botao(page, "Tarefa concluída sintética").click();
       await expect(
         janela(page, "Detalhes da tarefa").getByRole("button", { name: "Reabrir", exact: true }),
+      ).toBeVisible();
+      await expect(
+        janela(page, "Detalhes da tarefa").getByRole("button", {
+          name: "Ver projeto",
+          exact: true,
+        }),
       ).toBeVisible();
       break;
     case "detalhe-tarefa":
@@ -672,15 +699,20 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await expect(janela(page, "Novo hábito")).toBeVisible();
       break;
     case "serie":
-    case "filme":
+    case "filme": {
+      const nome = quadro.acao === "serie" ? "Entre margens" : "Luz de julho";
+      const lista = page.getByRole("list", { name: "Filmes e séries" });
+      await expect(lista.getByRole("heading", { name: nome, exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await lista.getByRole("button", { name: `Atualizar progresso de ${nome}` }).click();
+      const progresso = janela(page, "Atualizar progresso");
+      await expect(progresso.getByRole("heading", { name: nome, exact: true })).toBeVisible();
       await expect(
-        page
-          .getByRole("list", { name: "Filmes e séries" })
-          .getByText(
-            quadro.acao === "serie" ? "Série sintética do percurso" : "Filme sintético do percurso",
-          ),
-      ).toBeVisible();
+        progresso.getByLabel(quadro.acao === "serie" ? "Próximo episódio" : "Minuto atual"),
+      ).toHaveValue(quadro.acao === "serie" ? "4" : "42");
       break;
+    }
     case "novo-plano":
       await botao(page, "Criar plano").click();
       await expect(janela(page, "Criar plano")).toBeVisible();
@@ -694,7 +726,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await expect(janela(page, "Adicionar livro")).toBeVisible();
       break;
     case "nova-nota":
-      await page.getByRole("button", { name: /Nota sintética do percurso/ }).click();
+      await cartaoDaNota(page, "Nota sintética do percurso").click();
       await expect(page.getByRole("textbox", { name: "Texto da nota" })).toContainText(
         "Texto sintético",
       );
@@ -703,12 +735,25 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await botao(page, quadro.nome).click();
       await expect(janela(page, quadro.nome)).toBeVisible();
       break;
+    case "estudos":
+      await expect(page.getByRole("heading", { name: "Estudos", exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(
+        page.getByText("Curso sintético do percurso", { exact: true }).first(),
+      ).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole("heading", { name: "Meta semanal", exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(
+        page.getByRole("heading", { name: "Aulas e revisões", exact: true }),
+      ).toBeVisible({ timeout: 10_000 });
+      break;
     case "tarefas":
     case "agenda":
     case "projetos":
     case "financas":
     case "habitos":
-    case "estudos":
     case "biblioteca":
     case "notas":
     case "drive":
@@ -731,6 +776,10 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   page.setDefaultNavigationTimeout(10_000);
   const falhas: string[] = [];
   const preparacoes = new Map<string, string>();
+  const respostasDaPreparacao: Response[] = [];
+  page.on("response", (resposta) => {
+    if (new URL(resposta.url()).pathname.startsWith("/api/")) respostasDaPreparacao.push(resposta);
+  });
   const falha = (onde: string, erro: unknown) => {
     const linha = `${onde} · ${motivoDaFalha(erro)}`;
     falhas.push(linha);
@@ -752,12 +801,33 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
     }
   };
   const preparar: Preparar = async (nome, acao) => {
+    respostasDaPreparacao.length = 0;
     try {
       await test.step(`Preparar ${nome}`, acao);
     } catch (erro) {
       const motivo = motivoDaFalha(erro);
       preparacoes.set(nome, motivo);
       falha(`preparação · ${nome}`, erro);
+      for (const resposta of respostasDaPreparacao.slice(-3)) {
+        try {
+          await test.step(
+            `Diagnóstico HTTP ${nome}`,
+            async () => {
+              const tipo = resposta.headers()["content-type"] ?? "";
+              const corpo = /json|text\/plain/i.test(tipo)
+                ? corpoSintetico(await resposta.text())
+                : "[corpo não textual omitido]";
+              falha(
+                `preparação · ${nome} · resposta`,
+                `HTTP ${resposta.status()} ${new URL(resposta.url()).pathname} · corpo: ${corpo}`,
+              );
+            },
+            { timeout: 3_000 },
+          );
+        } catch (erroDaResposta) {
+          falha(`preparação · ${nome} · resposta`, erroDaResposta);
+        }
+      }
       await recuperar();
     }
   };
@@ -790,6 +860,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   await preparar("primeira tarefa", async () => {
     await page.getByLabel("Título da tarefa").fill(TITULO);
     await botao(page, "Salvar no painel").click();
+    await page.waitForURL((url) => url.pathname === "/", { waitUntil: "load" });
     await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
   });
   if (!preparacoes.has("primeira tarefa")) {
@@ -825,10 +896,9 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
         atual.setDefaultNavigationTimeout(10_000);
         if (process.env.CAPTURAS === "1") {
           await test.step(
-            `Preparar relógio ${descricao}`,
+            `Preparar capturas ${descricao}`,
             async () => {
               await atual.addInitScript(() => sessionStorage.setItem("capturas-sinteticas", "1"));
-              await atual.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
             },
             { timeout: 10_000 },
           );
@@ -877,6 +947,15 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
                   : "Aula de tipografia";
               await janela(atual, nome).getByRole("button", { name: "Criar nota" }).click();
               await expect(atual.getByRole("textbox", { name: "Título" })).toHaveValue(nome);
+            }
+            if (quadro.acao === "resposta-assistente") {
+              const assistente = janela(atual, "Timbro");
+              await assistente.getByRole("button", { name: "Outra pergunta" }).click();
+              await assistente
+                .getByLabel("Sua pergunta")
+                .fill("O que consta na reunião sintética?");
+              await assistente.getByRole("button", { name: "Perguntar", exact: true }).click();
+              await expect(assistente.locator(".assistente-resposta")).toBeVisible();
             }
             if (quadro.acao === "valores-ocultos") {
               await botao(atual, "Mostrar valores").click();

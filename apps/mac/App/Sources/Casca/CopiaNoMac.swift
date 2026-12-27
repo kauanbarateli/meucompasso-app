@@ -510,7 +510,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                     "account": sessao.copia.titular,
                     "image_id": registro.id.uuidString.lowercased(), "version": registro.versao,
                     "focus_x": registro.focoX, "focus_y": registro.focoY,
-                    "type": "image/jpeg", "bytes": miniatura.base64EncodedString(),
+                    "type": tipoDaMiniatura(miniatura), "bytes": miniatura.base64EncodedString(),
                 ]
                 return RespostaDoServico(.dados(try JSONSerialization.data(withJSONObject: valor)))
             } catch {

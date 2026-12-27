@@ -531,6 +531,7 @@ enum RespostaDoContrato {
         "erros": .inteiro, "ignorados": .inteiro, "desfeitos": .inteiro,
         "mantidos": .lista(.objeto([
             "linha": .positivo, "dia": dia, "descricao": .texto, "centavos": quantia,
+            "motivo": .um(["alterado", "fatura", "outro_extrato"]),
         ])),
     ])
     private static let contaBancaria = Formato.objeto([
@@ -629,6 +630,8 @@ enum RespostaDoContrato {
                 "possiveis": .lista(.objeto([
                     "id": identificador, "tipo": .um(["conta_a_pagar", "lancamento"]),
                     "dia": dia, "centavos": centavos, "version": .positivo,
+                    "description": .nulavel(.texto), "account_id": .nulavel(identificador),
+                    "origin": .um(["conta_em_aberto", "conta_paga", "lancamento", "transferencia", "importado"]),
                 ])),
             ]),
         ])),

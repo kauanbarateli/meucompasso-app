@@ -1,6 +1,7 @@
 import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { CapaNoMac } from "./capa-no-mac.tsx";
 import type { ProjetoLido } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { usePortaDaCapa } from "./imagem.tsx";
@@ -104,7 +105,7 @@ export function JanelaDaCapa({
     dialogo.current?.close();
   }
   async function aplicar(recorte: CoordenadasDoRecorte) {
-    if (!imagem || !porta || emCurso.current) return;
+    if (!imagem || !porta?.enviar || emCurso.current) return;
     emCurso.current = true;
     definirOcupado(true);
     definirErro("");
@@ -177,27 +178,45 @@ export function JanelaDaCapa({
         <h2>Capa do projeto</h2>
       </DialogoCabecalho>
       <DialogoCorpo>
-        <label htmlFor="projeto-capa-arquivo">Escolher imagem JPEG ou PNG</label>
-        <input
-          id="projeto-capa-arquivo"
-          type="file"
-          accept="image/jpeg,image/png"
-          onChange={(evento) => void escolher(evento)}
-          disabled={ocupado}
-        />
-        {miniatura && imagem ? (
-          <RecorteDeImagem
-            miniatura={miniatura}
-            largura={imagem.width}
-            altura={imagem.height}
-            proporcao={5 / 4}
-            aplicar={(area: CoordenadasDoRecorte) => void aplicar(area)}
+        {porta?.nativa ? (
+          <CapaNoMac
+            projeto={projeto}
+            porta={porta.nativa}
+            assumir={() => {
+              pendencia.current = null;
+            }}
+            reler={reler}
+            concluir={() => {
+              reler();
+              dialogo.current?.close();
+            }}
             cancelar={() => void cancelar()}
           />
         ) : (
-          <Botao variante="texto" onClick={() => void cancelar()} disabled={ocupado}>
-            Cancelar
-          </Botao>
+          <>
+            <label htmlFor="projeto-capa-arquivo">Escolher imagem JPEG ou PNG</label>
+            <input
+              id="projeto-capa-arquivo"
+              type="file"
+              accept="image/jpeg,image/png"
+              onChange={(evento) => void escolher(evento)}
+              disabled={ocupado}
+            />
+            {miniatura && imagem ? (
+              <RecorteDeImagem
+                miniatura={miniatura}
+                largura={imagem.width}
+                altura={imagem.height}
+                proporcao={5 / 4}
+                aplicar={(area: CoordenadasDoRecorte) => void aplicar(area)}
+                cancelar={() => void cancelar()}
+              />
+            ) : (
+              <Botao variante="texto" onClick={() => void cancelar()} disabled={ocupado}>
+                Cancelar
+              </Botao>
+            )}
+          </>
         )}
         {ocupado && <p role="status">Enviando capa…</p>}
         {erro && <p role="alert">{erro}</p>}

@@ -1,5 +1,6 @@
 import { Botao, TelaEstado } from "@app/ui";
 import { recuperarCopia, type SituacaoDaCopia } from "./dados-do-painel.ts";
+import { COMO_LIGAR, SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 
 export const MOTIVO_EDICAO_SEM_INTERNET = "motivo-edicao-sem-internet";
 
@@ -36,16 +37,20 @@ export function AvisoDaCopia({
       }).format(new Date(estado.hora));
       return (
         <TelaEstado
-          titulo="Sem internet"
+          titulo={servicoDesteMac() ? SERVICO_PARADO : "Sem internet"}
           descricao={`Dados de ${hora}. ${
             comFila
               ? "Você pode criar, concluir e reabrir tarefas no Painel."
-              : "Você pode consultar as tarefas. Para criar ou editar, conecte-se à internet."
-          }`}
+              : servicoDesteMac()
+                ? "Você pode consultar as tarefas. Para criar ou editar, ligue o serviço."
+                : "Você pode consultar as tarefas. Para criar ou editar, conecte-se à internet."
+          }${servicoDesteMac() ? ` ${COMO_LIGAR}` : ""}`}
           icone="offline"
         >
           <p>
-            <strong>Disponível sem internet</strong>
+            <strong>
+              {servicoDesteMac() ? "Disponível com o serviço parado" : "Disponível sem internet"}
+            </strong>
           </p>
         </TelaEstado>
       );

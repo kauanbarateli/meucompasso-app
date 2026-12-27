@@ -78,8 +78,9 @@ export function Detalhe({
   confirmarEnvio,
   salvarLocal,
 }: Props) {
-  const { dados, ids, relogio } = useCliente();
+  const { dados, ids, relogio, segurarJanelas } = useCliente();
   const dialogo = useRef<HTMLDialogElement>(null);
+  const destinoAoFechar = useRef<(() => void) | null>(null);
   const fecharBotao = useRef<HTMLButtonElement>(null);
   const tituloComparacao = useRef<HTMLHeadingElement>(null);
   const manterTarefa = useRef<HTMLButtonElement>(null);
@@ -263,12 +264,25 @@ export function Detalhe({
       if (internas) for (const interna of [...internas].reverse()) interna.close();
       pedirDescarte();
     },
-    aoFechar,
+    aoFechar: () => {
+      const destino = destinoAoFechar.current;
+      destinoAoFechar.current = null;
+      aoFechar();
+      if (destino) setTimeout(destino);
+    },
   });
 
   function pedirFechamento() {
     if (!alterados.length) fechar();
     else pedirDescarte();
+  }
+
+  function aposFechar(acao: () => void) {
+    const coberta =
+      typeof segurarJanelas === "function" ? segurarJanelas() : Boolean(segurarJanelas);
+    if (!dialogo.current?.open || aguardando.current || confirmarDescarte || coberta) return;
+    destinoAoFechar.current = acao;
+    pedirFechamento();
   }
 
   useLayoutEffect(() => {
@@ -504,6 +518,7 @@ export function Detalhe({
                   ref={continuarEditando}
                   variante="contorno"
                   onClick={() => {
+                    destinoAoFechar.current = null;
                     voltouAoRascunho.current = true;
                     setConfirmarDescarte(false);
                   }}
@@ -723,11 +738,13 @@ export function Detalhe({
                   evento.stopPropagation();
                 }}
               >
-                {acoesExtras.map(({ id: idDaAcao, Acao }) => (
-                  <LimiteDaAcaoRegistrada key={idDaAcao}>
-                    <Acao tarefa={{ id: tarefaVisivel.id, title: tarefaVisivel.title }} />
-                  </LimiteDaAcaoRegistrada>
-                ))}
+                {acoesExtras
+                  .filter((acao) => !acao.posicao)
+                  .map(({ id: idDaAcao, Acao }) => (
+                    <LimiteDaAcaoRegistrada key={idDaAcao}>
+                      <Acao tarefa={tarefaVisivel} />
+                    </LimiteDaAcaoRegistrada>
+                  ))}
               </div>
             </>
           ) : null}
@@ -756,6 +773,20 @@ export function Detalhe({
                   ? "Confirmar e salvar"
                   : "Salvar"}
           </Botao>
+          {tarefaVisivel &&
+            !ocupada &&
+            !confirmarDescarte &&
+            acoesExtras
+              ?.filter(
+                (acao) =>
+                  acao.posicao === "rodape" &&
+                  (!acao.somenteConcluida || tarefaVisivel.status === "done"),
+              )
+              .map(({ id: idDaAcao, Acao }) => (
+                <LimiteDaAcaoRegistrada key={idDaAcao}>
+                  <Acao tarefa={tarefaVisivel} aposFechar={aposFechar} />
+                </LimiteDaAcaoRegistrada>
+              ))}
         </DialogoRodape>
       </div>
     </Dialogo>

@@ -9,6 +9,12 @@ test("cria curso, matérias e aulas e mostra a base por aulas", async ({ page, a
   await proposta.getByLabel("Criar caderno").uncheck();
   await proposta.getByRole("button", { name: "Criar", exact: true }).click();
   await expect(page.getByText("Sem aulas", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meta semanal" })).toBeVisible();
+  await expect(
+    page.getByText("Crie um plano em uma matéria para acompanhar a meta semanal."),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aulas e revisões" })).toBeVisible();
+  await expect(page.getByText("Nenhuma aula ou revisão planejada.")).toBeVisible();
   await page.getByRole("button", { name: "Nova matéria" }).click();
   const materia = page.getByRole("dialog", { name: "Nova matéria" });
   await materia.getByLabel("Nome da matéria").fill("Tipografia sintética");
@@ -18,8 +24,23 @@ test("cria curso, matérias e aulas e mostra a base por aulas", async ({ page, a
   await aulas.getByLabel("Quantidade").fill("2");
   await aulas.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByText("0 de 2 aulas").first()).toBeVisible();
-  await page.getByRole("checkbox", { name: "Concluir Aula 1" }).check();
+  const proximas = page.getByRole("region", { name: "Aulas e revisões" });
+  await expect(proximas.getByText("Aula 1", { exact: true })).toBeVisible();
+  await expect(proximas.getByText("Aula 2", { exact: true })).toBeVisible();
+  await proximas.getByRole("button", { name: "Concluir Aula 1" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(proximas.getByText("Aula 1", { exact: true })).toHaveCount(0);
+  await expect(proximas.getByText("Aula 2", { exact: true })).toBeVisible();
   await expect(page.getByText("1 de 2 aulas").first()).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(proximas).toBeVisible();
+    const caixa = await proximas.boundingBox();
+    if (!caixa) throw new Error("Bloco sem caixa visível.");
+    expect(caixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(320);
+  }
   await expect(page.getByText("50%").first()).toBeVisible();
 });
 
@@ -79,6 +100,19 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await janela.getByRole("button", { name: "Ver prévia" }).click();
   await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
+  const meta = page.getByRole("region", { name: "Meta semanal" });
+  await expect(meta.getByText(/\d+ de \d+ dias/)).toBeVisible();
+  await expect(meta.getByText(/\d+ de \d+ minutos estudados/)).toBeVisible();
+  const proximas = page.getByRole("region", { name: "Aulas e revisões" });
+  await expect(proximas.getByRole("button", { name: /Aula 1/ }).first()).toBeVisible();
+  await proximas
+    .getByRole("button", { name: /Aula 1/ })
+    .first()
+    .click();
+  const janelaDaProxima = page.locator("dialog.estudos-janela-sessao");
+  await expect(janelaDaProxima).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(janelaDaProxima).toBeHidden();
   const verPlano = page.getByRole("button", { name: "Ver plano" });
   await verPlano.click();
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
@@ -1181,4 +1215,37 @@ test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ause
   await expect(detalhe).toBeHidden();
   await expect(page).toHaveURL(`/projetos?projeto=${projeto}`);
   await expect(page.getByRole("heading", { name: nomeProjeto, exact: true })).toBeVisible();
+});
+
+test("mostra aulas sem plano na ordem das matérias e limita a quatro linhas", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Estudos", exact: true }).click();
+  await page.getByRole("button", { name: "Novo curso" }).click();
+  const curso = page.getByRole("dialog", { name: "Novo curso" });
+  await curso.getByLabel("Nome do curso").fill("Curso sintético sem plano");
+  await curso.getByLabel("Criar caderno").uncheck();
+  await curso.getByRole("button", { name: "Criar", exact: true }).click();
+  for (const nome of ["Primeira matéria", "Segunda matéria"]) {
+    await page.getByRole("button", { name: "Nova matéria" }).click();
+    const janela = page.getByRole("dialog", { name: "Nova matéria" });
+    await janela.getByLabel("Nome da matéria").fill(nome);
+    await janela.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("button", { name: `Adicionar aulas a ${nome}` }).click();
+    const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
+    await aulas.getByLabel("Quantidade").fill("3");
+    await aulas.getByRole("button", { name: "Adicionar" }).click();
+  }
+  const bloco = page.getByRole("region", { name: "Aulas e revisões" });
+  const linhas = bloco.locator("li");
+  await expect(linhas).toHaveCount(4);
+  await expect(linhas.nth(0)).toContainText("Primeira matéria");
+  await expect(linhas.nth(2)).toContainText("Primeira matéria");
+  await expect(linhas.nth(3)).toContainText("Segunda matéria");
+  await linhas.first().getByRole("button", { name: "Concluir Aula 1" }).click();
+  await expect(linhas).toHaveCount(4);
+  await expect(linhas.nth(1)).toContainText("Primeira matéria");
+  await expect(linhas.nth(2)).toContainText("Segunda matéria");
 });

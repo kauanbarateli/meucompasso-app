@@ -1,10 +1,13 @@
 import { FalhaDeDados } from "@app/cliente/dados";
-import { type CanalDaPonte, driveDoMac } from "@app/cliente/mac";
+import { type CanalDaPonte, type CapaDoProjetoNoMac, driveDoMac } from "@app/cliente/mac";
 import type { PortaDeRecorteNativo } from "@app/conta/interface";
 import type { CoordenadasDoRecorte } from "@app/ui/recorte-de-imagem";
 
 /** A transferência fica nativa: a página só acompanha seu identificador e sua situação. */
-export function criarRecorteDoMac(canal: CanalDaPonte, purpose: "foto_perfil" | "capa_painel") {
+export function criarRecorteDoMac(
+  canal: CanalDaPonte,
+  purpose: "foto_perfil" | "capa_painel" | "capa_projeto",
+) {
   const drive = driveDoMac(canal);
   const transferencias = new Map<string, string>();
   async function descartar(id: string) {
@@ -32,15 +35,17 @@ export function criarRecorteDoMac(canal: CanalDaPonte, purpose: "foto_perfil" | 
     recorte: CoordenadasDoRecorte,
     sinal: AbortSignal,
     avisar: (texto: string) => void,
+    projeto?: CapaDoProjetoNoMac,
   ) {
     if (sinal.aborted) throw new DOMException("Cancelado", "AbortError");
     let transferencia = transferencias.get(id);
     if (!transferencia) {
-      transferencia = await drive.recortarImagem(id, recorte, purpose);
+      transferencia = await drive.recortarImagem(id, recorte, purpose, projeto);
       transferencias.set(id, transferencia);
     }
+    let desistencia: Promise<void> | undefined;
     const cancelar = () => {
-      void descartar(id).catch(() => {});
+      desistencia = descartar(id).catch(() => {});
     };
     sinal.addEventListener("abort", cancelar, { once: true });
     try {
@@ -83,6 +88,8 @@ export function criarRecorteDoMac(canal: CanalDaPonte, purpose: "foto_perfil" | 
       }
     } finally {
       sinal.removeEventListener("abort", cancelar);
+      // Quem cancelou só segue depois de o app desfazer o que já tinha feito.
+      await desistencia;
     }
   }
   return { escolher: () => drive.escolherImagem(), descartar, enviar } satisfies Omit<
