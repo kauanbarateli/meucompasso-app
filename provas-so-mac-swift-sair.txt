@@ -1,4 +1,7 @@
-provas/so-mac-swift-sair (9d3de809a9a2b286c894bcad14601232a6a43dd2): VERDE
-minutos: 2
+provas/so-mac-swift-sair (8cfbbb60e9c86f122a56e0b336849393a5e43698): VERMELHO
+minutos: 4
 Só o Mac (swift): o Linux não rodou nesta rodada
-swift: success, 94 s, 130 passaram, 0 falharam, 0 pulados
+swift: failure, 188 s, 179 passaram, 3 falharam, 2 pulados
+  DadosLocaisTests.DriveNoMacTests › testInvalidarLiberaReservasDeEnviosFalhos
+  DadosLocaisTests.SondaDoDriveTests › testCancelarDeNovoDepoisDeOItemMudar
+  DadosLocaisTests.SondaDoDriveTests › testReservaVencidaDepoisDeRegistroSemResposta
