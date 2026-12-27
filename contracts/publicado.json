@@ -59,6 +59,8 @@
   "ponte-mac/v1/pedido.resumo-biblioteca.exemplo.json": "580cfd7e8031b48a2d1b56d13f8c140c64a705eb3717a7948e82cb6cdef8e016",
   "ponte-mac/v1/pedido.retomar-habito.exemplo.json": "06e1f888052d7b8ce21180425681129f64ea2bb409cf50d366e7096b9589797d",
   "ponte-mac/v1/pedido.rotina-habitos.exemplo.json": "b3841d36d7aada8537220c15edeb996ee856a348fcd774323d537bca7d9e7f38",
+  "ponte-mac/v1/pedido.saida.exemplo.json": "d9218b01558f1a3160fffd5438f5638996e492002201dcb13e99c24040700b98",
+  "ponte-mac/v1/pedido.sair.exemplo.json": "9df3053c634e65677ca22cc9ae93abe8e5687af981805a4196b306dca7e028e8",
   "ponte-mac/v1/pedido.semana-agenda.exemplo.json": "c1aa28f799095333b1be1411973843c3ad30e16371fc2800ce4cfa1463572b24",
   "ponte-mac/v1/resposta-drive.escolha.exemplo.json": "6502e42815c412ad544415c62872aa8367418002bdbd51080144dda88776126b",
   "ponte-mac/v1/resposta-drive.estado.exemplo.json": "6012c2ae9ae6139658f07bc3ad64f6832cfe8f28f89aacaebeaf234b03ed2250",

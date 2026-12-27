@@ -858,6 +858,8 @@ test.describe("sair da conta", () => {
     page,
   }) => {
     await page.goto("/");
+    // Sem a tela montada ninguém escuta o pedido, e quem pergunta é o app.
+    await lido(page);
     await page.evaluate(() => {
       window.ponteSimulada.pendencias = 2;
     });
@@ -880,6 +882,7 @@ test.describe("sair da conta", () => {
 
   test("o número que muda entre a escolha e o pedido volta a ser perguntado", async ({ page }) => {
     await page.goto("/");
+    await lido(page);
     await page.evaluate(() => {
       window.ponteSimulada.pendencias = 1;
     });
@@ -897,6 +900,7 @@ test.describe("sair da conta", () => {
 
   test("sem nada pendente, pede uma confirmação e sai", async ({ page }) => {
     await page.goto("/");
+    await lido(page);
     await page.evaluate(pedirSaida);
     const saida = page.locator(".casca-saida");
     await expect(saida.getByRole("heading")).toHaveText("Sair da conta neste Mac?");

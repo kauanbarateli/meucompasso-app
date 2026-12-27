@@ -73,6 +73,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             casca.drive = DriveNoMac(cliente: cliente, origem: origem, bucket: bucket,
                 raiz: pastaDeDados().appendingPathComponent("transferencias", isDirectory: true))
         }
+        casca.marcaDaSaida = SaidaEmAndamento(pasta: pastaDeDados())
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
@@ -80,7 +81,11 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MenuPrincipal.montar(
             nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia)
         self.janela = janela
-        casca.abrir()
+        if casca.temSaidaPorTerminar {
+            Task { if await casca.retomarSaida() { casca.abrir() } }
+        } else {
+            casca.abrir()
+        }
         #if ENSAIO
             janela.orderFront(nil)
             ensaio.comecar(casca: casca, janela: janela, pastaDeDados: pastaDeDados())
@@ -253,6 +258,7 @@ private struct EntradaAutomatica: PortaDeEntrada {
     func entrar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.automatico) }
     func cancelar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.automatico) }
     func contaGuardada() async -> String? { nil }
+    func encerrarNoServico() async -> Bool { true }
     func sair() async {}
 }
 
@@ -272,5 +278,6 @@ private struct SemServico: Servico, PortaDeEntrada {
     func entrar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.indisponivel) }
     func cancelar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.indisponivel) }
     func contaGuardada() async -> String? { nil }
+    func encerrarNoServico() async -> Bool { true }
     func sair() async {}
 }
