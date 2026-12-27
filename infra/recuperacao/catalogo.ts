@@ -21,4 +21,6 @@ export const ACESSOS_DESCARTADOS_NA_RESTAURACAO: readonly string[] = [
   "identity.verification",
   "identity.password_recovery",
   ...DADOS_FORA_DA_COPIA,
+  // Leva links de acesso ainda por enviar.
+  "identity.email_outbox",
 ];

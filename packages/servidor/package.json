@@ -14,6 +14,7 @@
     "./trabalhos": "./trabalhos.ts",
     "./arquivos": "./arquivos.ts",
     "./segredos": "./segredos.ts",
+    "./email": "./email.ts",
     "./marca-da-sessao": "./marca-da-sessao.ts",
     "./limites-de-abuso": "./limites-de-abuso.ts"
   },

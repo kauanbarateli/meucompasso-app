@@ -353,11 +353,29 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
     { nome: "identity.session", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
     { nome: "identity.authorization_code_grant", codigo: "ok", contagem: 2 },
+    { nome: "identity.email_outbox", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_sent", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_suppression", codigo: "ok", contagem: 0 },
+    { nome: "identity.registration_rate_limit", codigo: "ok", contagem: 0 },
     { nome: "identity.daily_network_key", codigo: "ok", contagem: 0 },
     { nome: "identity.user", codigo: "ok", contagem: 0 },
     { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);
   expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("MARCADOR");
+});
+
+it("limpa só janelas de cadastro já vencidas", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.registration_rate_limit (scope, subject_hash, window_end, attempts)
+     VALUES ('network', $1, now() - interval '1 hour', 1),
+            ('network', $2, now() + interval '1 hour', 1)`,
+    ["a".repeat(43), "b".repeat(43)],
+  );
+  await limpar();
+  const linhas = await ambiente.comoAdmin<{ subject_hash: string }>(
+    "SELECT subject_hash FROM identity.registration_rate_limit ORDER BY subject_hash",
+  );
+  expect(linhas).toEqual([{ subject_hash: "b".repeat(43) }]);
 });
 
 it("limpa só contadores de recuperação que passaram da folga", async () => {

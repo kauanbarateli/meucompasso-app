@@ -291,6 +291,11 @@ export default {
             "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
         },
         {
+          nome: "Um resumo temporário da rede e a contagem de tentativas de cadastro.",
+          paraQue: "Conter cadastros automáticos e proteger a disponibilidade do serviço.",
+          prazo: "Até 24 horas depois do fim da janela de contagem.",
+        },
+        {
           nome: "Um código do endereço de recuperação e contagens temporárias de pedidos.",
           paraQue: "Limitar pedidos de recuperação e proteger o envio de mensagens.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
@@ -299,6 +304,23 @@ export default {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
           paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+          paraQue:
+            "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+          prazo:
+            "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+          paraQue: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+          prazo: "Apagado na limpeza diária, em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+          paraQue: "Parar de enviar para esse endereço.",
+          prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",

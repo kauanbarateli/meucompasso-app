@@ -7,6 +7,7 @@
     "./simulador-ia": "./simulador-ia.ts",
     "./operacao": "./operacao.ts",
     "./email": "./email.ts",
+    "./simulador-email": "./simulador-email.ts",
     "./simulador": "./simulador.ts",
     "./armazenamento": "./armazenamento.ts",
     "./autorizacao": "./autorizacao.ts",
