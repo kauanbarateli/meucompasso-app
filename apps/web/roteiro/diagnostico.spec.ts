@@ -10,13 +10,8 @@ import { criarConta, expect, test } from "./casca.ts";
 test("os marcadores das telas registradas ficam fora do diagnóstico armazenado", async ({
   app,
   baseURL,
-  casca,
   page,
 }) => {
-  test.skip(
-    casca !== "next" || process.env.DIAGNOSTICO_ATIVO !== "1",
-    "Usa a guarda local do serviço.",
-  );
   test.setTimeout(60_000);
   const connectionString = process.env.BANCO_SERVICO_URL;
   if (!connectionString) throw new Error("Use a base sintética do roteiro.");
