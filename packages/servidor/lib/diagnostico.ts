@@ -85,6 +85,7 @@ const codigos = new Set([
   "outro_emissor",
   "publicacao_retirada",
   "retirada_indisponivel",
+  "reuniao_retirada",
   "revisao_antiga",
   "revisao_indisponivel",
   "sessao_diferente",

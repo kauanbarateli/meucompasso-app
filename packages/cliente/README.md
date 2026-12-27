@@ -40,6 +40,8 @@ Uma janela pode usar `useHistoricoDaJanela({ segurar, aoFechar })`: ela ocupa um
 
 Com o `Dialogo`, use `useHistoricoDoDialogo({ dialogoRef, segurar, aoFechar })` para obter `fechar` e `finalizar`. Ligue `finalizar` ao `onClose` para limpar o estado depois da devolução do foco. Se a tela sair antes do evento, o gancho finaliza na desmontagem real. Cada janela executa `aoFechar` uma vez. `aoImpedirVolta` é opcional e pode pedir confirmação quando a própria janela segura Voltar ou Escape. Enquanto a casca segurar a janela, a confirmação não aparece.
 
+Tela que abre uma janela de cada vez guarda qual está aberta em `useJanelaAberta`, e não num `useState` próprio. A janela que fechou ainda avisa depois de sumir (o evento `close`, a resposta de um envio), e outra já pode ter sido pedida: `montar` faz cada pedido nascer uma janela nova e entrega a ela um `fechar` que só fecha a ela. Com o estado próprio e `setJanela(null)`, a janela nova se fechava sozinha ou o pedido se perdia.
+
 ## Rascunho protegido no navegador
 
 A casca web fornece `ProvedorDeRascunhos` e implementa `PortaDeRascunhos`. `useRascunhoProtegido` recebe tela, registro, valores permitidos e a função que aplica a retomada; `AvisoDeRascunho` oferece Continuar e Descartar e só promete proteção após gravação confirmada. A tela chama `finalizar` depois de salvar ou de descartar; uma falha ou `false` não significa que o texto foi guardado. Para telas que não podem guardar conteúdo, passe `ativo: false`: elas não leem, escrevem nem removem rascunhos. Não passe senha, Cofre nem confirmações externas.

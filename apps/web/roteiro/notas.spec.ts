@@ -1,7 +1,7 @@
 /** Escrever, sair, voltar e transformar uma captura em nota, como a pessoa faz. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Casca, expect, test } from "./casca.ts";
+import { type Casca, expect, notaSalva, test } from "./casca.ts";
 
 test.beforeEach(({ casca }) => {
   test.skip(casca !== "next", "As notas gravam no serviço.");
@@ -9,7 +9,6 @@ test.beforeEach(({ casca }) => {
 
 const texto = (page: Page) => page.getByRole("textbox", { name: "Texto da nota" });
 const barra = (page: Page) => page.getByRole("toolbar", { name: "Formatação" });
-const situacao = (page: Page) => page.locator(".nota-situacao");
 
 async function abrirNotas(page: Page, app: Casca) {
   await app.abrir();
@@ -29,7 +28,7 @@ test("escreve, salva sozinho e continua lá depois de recarregar", async ({ page
   await page.keyboard.press("Enter");
   await page.keyboard.type("segundo ponto");
 
-  await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
+  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await page.getByRole("button", { name: /Reunião sintética/ }).click();
 
@@ -102,7 +101,7 @@ test("arquiva, exclui e restaura, e nada se perde no caminho", async ({ page, ap
   await page.keyboard.type("Roteiro da viagem");
   await texto(page).click();
   await page.keyboard.type("Passagens e hospedagem");
-  await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
+  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Arquivar", exact: true }).click();
   await expect(page.getByText("Nota arquivada.")).toBeVisible();

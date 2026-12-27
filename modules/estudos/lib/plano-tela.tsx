@@ -406,9 +406,12 @@ export function PlanoDaMateria({
         { somenteServico: true },
       )) as Previa | null;
       if (!lida) setAviso("Esta matéria não está disponível.");
-      else if (lida.status === "prova_passada")
-        setAviso("A prova é hoje ou já passou. Escolha uma data à frente para montar o plano.");
-      else if (lida.status === "prova_distante") setAviso("Escolha uma prova em até um ano.");
+      else if (lida.status !== "calculada")
+        setAviso(
+          lida.status === "prova_passada"
+            ? "A prova é hoje ou já passou. Escolha uma data à frente para montar o plano."
+            : "Escolha uma prova em até um ano.",
+        );
       else {
         // Os identificadores nascem com a prévia: aceitar de novo repete o mesmo conjunto.
         setPrevia({

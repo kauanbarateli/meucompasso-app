@@ -87,6 +87,9 @@ export async function semearTranscricao(sql: Executar, titular: string) {
     ), trabalho AS (
       INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
       SELECT owner_id, gen_random_uuid(), 'reunioes', 'transcricao', document_id, now() FROM publicacao
+    ), retirada AS (
+      INSERT INTO meeting_withdrawals (owner_id, session_id, withdrawn_at)
+      SELECT owner_id, gen_random_uuid(), now() FROM publicacao
     )
     INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
     SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
@@ -171,6 +174,18 @@ export async function semearExemplares(sql: Executar, titular: string) {
        SELECT owner_id, 'pedido', now(), now() FROM accounts ORDER BY owner_id DESC LIMIT 1`,
     `INSERT INTO identity.deleted_account_tokens (token_hash, expires_at)
        VALUES (repeat('t', 43), now() + interval '1 day')`,
+    `INSERT INTO identity.password_attempt (id, account_hash, group_hash, network_hash, created_at, outcome)
+       VALUES (gen_random_uuid(), repeat('a', 43), repeat('g', 43), repeat('b', 43), now(), 'failed')`,
+    `INSERT INTO identity.password_denial (subject_hash, attempts, expires_at)
+       VALUES (repeat('a', 43), 1, now() + interval '15 minutes')`,
+    `INSERT INTO identity.used_challenge (proof_hash, expires_at)
+       VALUES (repeat('p', 43), now() + interval '5 minutes')`,
+    `INSERT INTO identity.recovery_rate_limit (subject_hash, accepted_at, attempts, allowed, expires_at)
+       VALUES (repeat('h', 43), ARRAY[now()], 1, true, now() + interval '1 hour')`,
+    `INSERT INTO identity.recovery_network_rate_limit (scope, subject_hash, window_end, attempts)
+       VALUES ('network', repeat('q', 43), now() + interval '1 hour', 1)`,
+    `INSERT INTO identity.registration_rate_limit (scope, subject_hash, window_end, attempts)
+       VALUES ('network', repeat('n', 43), now() + interval '1 hour', 1)`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     `INSERT INTO identity.agent_call_rate

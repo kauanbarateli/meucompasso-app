@@ -3,7 +3,7 @@
  * publica: hoje as rotas do Next.js, depois um serviço próprio.
  */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import type { Id } from "@app/base/identificadores";
+import { type Id, identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { sql } from "kysely";
 import { versaoDasAcoes } from "./atividade.ts";
@@ -13,6 +13,7 @@ import { exigirModuloLigado, type Interruptores } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { escondidaDeQuemPede, podeAlcancar } from "./lib/acesso.ts";
 import { conferirPasseDoComando, executarComando } from "./lib/comando.ts";
+import type { CotasDeContaNova } from "./lib/cotas-conta-nova.ts";
 import {
   catalogoDeDiagnostico,
   type Diagnostico,
@@ -21,7 +22,7 @@ import {
   protegerRegistro,
   type RegistrarDiagnostico,
 } from "./lib/diagnostico.ts";
-import { lerEnvelope } from "./lib/envelope.ts";
+import { type Envelope, lerEnvelope } from "./lib/envelope.ts";
 import { criarTratadorDePrivadas } from "./lib/operacao-privada.ts";
 import {
   consultaDoRecebimento,
@@ -33,6 +34,7 @@ import { Recusa } from "./lib/recusa.ts";
 import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
 import type {
   AcessoDaOperacao,
+  ComandoComImpedimento,
   Contexto,
   LeitorDeConta,
   Ler,
@@ -42,6 +44,7 @@ import type {
 import { travarContadorDeMudancas } from "./modulo.ts";
 
 export type { Recibo } from "./lib/comando.ts";
+export { exigirCotaDeArquivo, exigirCotaDeGravacao } from "./lib/cotas-conta-nova.ts";
 export { type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
 export { contaComAceite, descreverFalha, Recusa };
@@ -77,6 +80,8 @@ export interface FontesDaApi {
   versoesMinimas?: VersoesMinimas;
   /** Módulo desligado pela operação responde `modulo_desligado` (ADR 0076). */
   interruptores?: Interruptores;
+  /** Proteção configurável para contas recentes; nulo mantém a política desligada. */
+  cotasDeContaNova?: () => CotasDeContaNova | null;
 }
 
 export interface Api {
@@ -250,6 +255,36 @@ export function criarApi(fontes: FontesDaApi): Api {
       throw new Recusa("sem_permissao");
   }
 
+  /**
+   * O que o comando pergunta a um serviço de fora, sem transação aberta. O banco se lê em
+   * transações curtas, com o módulo conferido em cada uma.
+   */
+  async function conferirAntes(
+    sessao: Sessao,
+    comando: ComandoComImpedimento,
+    dono: ModuloNoServidor,
+    envelope: Envelope,
+  ) {
+    if (!comando.conferirAntes) return undefined;
+    const campos = comando.campos?.safeParse(
+      Object.fromEntries(Object.entries(envelope.changes).map(([nome, m]) => [nome, m.next])),
+    );
+    // O pedido malformado segue para a resposta de sempre, sem chamar ninguém.
+    if (!campos?.success) return undefined;
+    const gravar: Ler = (escrita) => comConta(sessao, escrita);
+    const ler: Ler = (leitura) =>
+      comConta(
+        sessao,
+        async (contexto) => {
+          await exigirModuloLigado(fontes.interruptores, dono, contexto);
+          return leitura(contexto);
+        },
+        undefined,
+        true,
+      );
+    return comando.conferirAntes(ler, gravar, identificador(envelope.entity_id), campos.data);
+  }
+
   async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
     conferirOrigem(pedido, sessao);
     const { valor, tamanho } = await lerCorpo(pedido, corpoDosComandos);
@@ -268,6 +303,9 @@ export function criarApi(fontes: FontesDaApi): Api {
     nota.modulo = modulo;
     autorizar(sessao, comando);
     await recusarDesligado(sessao, dono);
+    const conferido = envelopeComum
+      ? await conferirAntes(sessao, comando, dono, envelopeComum)
+      : undefined;
 
     const recibo = await comConta(
       sessao,
@@ -283,7 +321,14 @@ export function criarApi(fontes: FontesDaApi): Api {
         if (!envelope || tamanho > (comando.corpoMaximo ?? CORPO_MAXIMO))
           throw new Recusa("invalido");
         return executarComando(
-          { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
+          {
+            envelope,
+            comando,
+            contexto,
+            canal: sessao.canal,
+            cliente: sessao.cliente,
+            conferido,
+          },
           { ...fontes, serieDaAtividade },
         );
       },
@@ -368,9 +413,14 @@ export function criarApi(fontes: FontesDaApi): Api {
         if (!(erro instanceof CopiaPausada)) throw erro;
         await conferir(true);
       }
-      const data = await deFora(ler, principal.entrada, (quantos) => {
-        nota.contagem = quantos;
-      });
+      const data = await deFora(
+        ler,
+        principal.entrada,
+        (quantos) => {
+          nota.contagem = quantos;
+        },
+        (escrita) => comConta(sessao, escrita),
+      );
       if (data === null) throw new Recusa("nao_encontrado");
       return { data };
     }
@@ -479,12 +529,6 @@ export function criarApi(fontes: FontesDaApi): Api {
           throw erro;
         }
         if (!sessao) throw new Recusa("sem_sessao");
-        // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
-        if (!nomePrivada) {
-          for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
-            cabecalhos.append("set-cookie", cookie);
-          }
-        }
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
         nota.canal = sessao.canal;

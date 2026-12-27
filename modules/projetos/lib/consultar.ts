@@ -52,6 +52,8 @@ function useRegistro<Lida>(
   parametros: Readonly<Record<string, string>>,
   formato: z.ZodType<Lida>,
   de = JSON.stringify(parametros),
+  /** Falso: ainda não há o que perguntar. */
+  ativo = true,
 ) {
   const { dados: porta } = useCliente();
   const [estado, setEstado] = useState<{
@@ -63,6 +65,7 @@ function useRegistro<Lida>(
   const chave = JSON.stringify(parametros);
   // biome-ignore lint/correctness/useExhaustiveDependencies: o formato é fixo; a volta pede de novo.
   useEffect(() => {
+    if (!ativo) return;
     let vale = true;
     porta
       .consultar(nome, JSON.parse(chave) as Record<string, string>)
@@ -77,7 +80,7 @@ function useRegistro<Lida>(
     return () => {
       vale = false;
     };
-  }, [porta, nome, chave, volta]);
+  }, [porta, nome, chave, volta, ativo]);
   const reler = useCallback(() => setVolta((atual) => atual + 1), []);
   const vale = estado.de === de;
   return { lido: vale ? estado.lido : undefined, erro: vale ? estado.erro : undefined, reler };
@@ -87,9 +90,39 @@ export const useProjeto = (id: string) =>
   useRegistro("detalheDoProjeto", { id }, respostaDoProjeto);
 export const useVinculoDaTarefa = (id: string) =>
   useRegistro("projetoDaTarefa", { id }, respostaDoVinculo);
-/** `inteiro` é o tipo que a pessoa pediu para ver todo. */
-export const useItens = (id: string, inteiro: string | null) =>
-  useRegistro("itensDoProjeto", inteiro ? { id, tipo: inteiro } : { id }, respostaDosItens, id);
+/**
+ * `inteiro` é o tipo que a pessoa pediu para ver todo. O que mora num serviço de fora é pedido à
+ * parte: o resto aparece sem esperar por ele, e os nomes entram quando chegam.
+ */
+export function useItens(id: string, inteiro: string | null) {
+  const parametros = inteiro ? { id, tipo: inteiro } : { id };
+  const gravado = useRegistro("itensDoProjeto", parametros, respostaDosItens, id);
+  const temDeFora = gravado.lido?.grupos.some((grupo) => grupo.deFora) ?? false;
+  const origem = useRegistro(
+    "itensDoProjeto",
+    { ...parametros, fora: "sim" },
+    respostaDosItens,
+    id,
+    temDeFora,
+  );
+  const ditos = new Map(
+    origem.lido?.grupos.flatMap((grupo) => grupo.itens.map((item) => [item.id, item] as const)),
+  );
+  const lido = gravado.lido && {
+    grupos: gravado.lido.grupos.map((grupo) =>
+      grupo.deFora
+        ? { ...grupo, itens: grupo.itens.map((item) => ditos.get(item.id) ?? item) }
+        : grupo,
+    ),
+  };
+  const relerGravado = gravado.reler;
+  const relerOrigem = origem.reler;
+  const reler = useCallback(() => {
+    relerGravado();
+    relerOrigem();
+  }, [relerGravado, relerOrigem]);
+  return { lido, erro: gravado.erro, semOrigem: temDeFora && Boolean(origem.erro), reler };
+}
 export const useRegistros = (id: string, tipo: string | null) =>
   useRegistro("registrosVinculaveis", tipo ? { id, tipo } : { id }, respostaDosRegistros, id);
 export const useProjetosDoRegistro = (tipo: string, alvo: string) =>

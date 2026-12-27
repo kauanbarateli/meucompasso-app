@@ -109,7 +109,7 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   detalheDoEvento: { id: ID },
   detalheDoHabito: { id: ID },
   detalheDoProjeto: { id: ID },
-  itensDoProjeto: { id: ID, tipo: TIPO_DE_REGISTRO },
+  itensDoProjeto: { id: ID, tipo: TIPO_DE_REGISTRO, fora: /^sim$/ },
   projetoDaTarefa: { id: ID },
   projetosDoRegistro: { tipo: TIPO_DE_REGISTRO, alvo: ID },
   registrosVinculaveis: { id: ID, tipo: TIPO_DE_REGISTRO },

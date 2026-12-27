@@ -3,7 +3,7 @@
 import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
 import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arquivos/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
 import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { useAreas } from "@app/painel/interface";
@@ -145,12 +145,12 @@ export function DriveWeb() {
     window.history.replaceState(window.history.state, "", busca);
     abrirTranscricao(pedida);
   }, []);
-  const [janela, abrirJanela] = useState<{
+  const janela = useJanelaAberta<{
     tipo: string;
     id: string;
     nome: string;
     acionador: HTMLElement;
-  } | null>(null);
+  }>();
   const projetos = !useAreas().desativadas.has("projetos");
   if (transcricao)
     return (
@@ -177,7 +177,7 @@ export function DriveWeb() {
             vincular={
               projetos
                 ? (id, nome, acionador) =>
-                    abrirJanela({ tipo: "arquivo_google", id, nome, acionador })
+                    janela.abrir({ tipo: "arquivo_google", id, nome, acionador })
                 : undefined
             }
           />
@@ -188,7 +188,7 @@ export function DriveWeb() {
             ? {
                 rotulo: "Projetos",
                 abrir: (item, acionador) =>
-                  abrirJanela({
+                  janela.abrir({
                     tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
                     id: item.id,
                     nome: item.name,
@@ -198,7 +198,9 @@ export function DriveWeb() {
             : undefined
         }
       />
-      {janela && <JanelaDoRegistro {...janela} aoFechar={() => abrirJanela(null)} />}
+      {janela.montar((registro, fechar) => (
+        <JanelaDoRegistro {...registro} aoFechar={fechar} />
+      ))}
     </>
   );
 }

@@ -163,8 +163,20 @@ export type ComandoComImpedimento = Comando & {
    * registro mudou, e não que o pedido está errado. Vindo de aplicativo de fora, a marca não vale.
    */
   regravavel?: true;
+  /**
+   * O que só um serviço de fora responde, perguntado antes da transação do comando, sem nenhuma
+   * aberta, e entregue a `impedimento`, que confere de novo o que o banco diz. Onde ninguém
+   * perguntou, como num trabalho da fila, `impedimento` recebe `undefined` e tem de recusar.
+   * `gravar` é uma transação curta à parte, para o que a resposta do serviço muda por si.
+   */
+  conferirAntes?(ler: Ler, gravar: Ler, id: Id, campos: Campos): Promise<unknown>;
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
-  impedimento?(contexto: Contexto, id: Id, campos: Campos): Promise<Impedimento | null>;
+  impedimento?(
+    contexto: Contexto,
+    id: Id,
+    campos: Campos,
+    conferido?: unknown,
+  ): Promise<Impedimento | null>;
   /**
    * O que se pede já está feito, por este aparelho ou por outro: responde aplicado, na versão
    * atual, sem gravar e sem comparar o que a pessoa via. Só na edição.
@@ -220,9 +232,15 @@ export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
   montar(linhas: Linhas, entrada: Entrada): unknown;
   /**
    * Leitura na hora em um serviço de fora (MC12-02), no lugar de `carregar` e `montar`: roda sem
-   * transação aberta e lê o banco só por `ler`. Nulo é item que não existe. Ver `consultaDeFora`.
+   * transação aberta e lê o banco só por `ler`. Nulo é item que não existe. `gravar` é uma
+   * transação curta à parte, para o que a resposta do serviço muda por si. Ver `consultaDeFora`.
    */
-  deFora?(ler: Ler, entrada: Entrada, contar: (quantos: number) => void): Promise<unknown>;
+  deFora?(
+    ler: Ler,
+    entrada: Entrada,
+    contar: (quantos: number) => void,
+    gravar: Ler,
+  ): Promise<unknown>;
 };
 
 /** A consulta de fora não tem o que carregar numa transação, e quem tentar falha. */
@@ -238,6 +256,14 @@ export function consultaDeFora<Entrada>(
     carregar: () => Promise.reject(new Error("consulta_de_fora_em_transacao")),
     montar: () => null,
   };
+}
+
+/** Como `consultaDeFora`, para a entrada que só leva identificadores e pode ir no endereço. */
+export function consultaDeForaPeloEndereco<Entrada>(
+  declaracao: Parameters<typeof consultaDeFora<Entrada>>[0],
+): Consulta<Entrada, never> {
+  const { entradaNoCorpo: _, ...consulta } = consultaDeFora(declaracao);
+  return consulta;
 }
 
 export type CampoDaCopia = {
@@ -554,7 +580,8 @@ export interface OrigemDaBusca {
 /** O que aparece de um registro ligado. O endereço é o caminho do original nas telas. */
 export type RegistroVinculado =
   | { titulo: string; situacao: string | null; destino: string }
-  | { indisponivel: "excluido" | "sem_acesso" };
+  /** `orientacao` diz o que a pessoa pode fazer para voltar a alcançar o original. */
+  | { indisponivel: "excluido" | "sem_acesso"; orientacao?: string };
 
 /**
  * Um tipo de registro que pode ser ligado a outro, como a um projeto (ADR 0099). Quem liga guarda
@@ -574,6 +601,16 @@ export interface TipoVinculavel {
   ): Promise<readonly { id: Id; titulo: string; situacao: string | null }[]>;
   /** Dos pedidos, o que este titular ainda enxerga. O que faltar foi apagado de vez. */
   ler(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<Id, RegistroVinculado>>;
+  /**
+   * Para o registro que mora num serviço de fora. `ler` e `listar` respondem pelo que o banco diz,
+   * sem chamar ninguém, e isto pergunta o resto à origem, sem transação aberta e com um prazo para
+   * o conjunto: quem não respondeu a tempo sai sem acesso.
+   */
+  lerNaOrigem?(
+    ler: Ler,
+    gravar: Ler,
+    ids: readonly Id[],
+  ): Promise<ReadonlyMap<Id, RegistroVinculado>>;
 }
 
 /** Uma consulta que o módulo deixa um agente de fora fazer (MC26-01). O Cofre não declara. */

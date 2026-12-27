@@ -14,20 +14,36 @@ export function RecuperarSenha({ nome }: { nome: string }) {
   const [enviando, enviar] = useState(false);
   const [recebido, receber] = useState(false);
   const [falha, falhar] = useState<string>();
+  const [desafio, setDesafio] = useState<{ token: string; pergunta: string }>();
+  const formulario = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (desafio)
+      formulario.current?.querySelector<HTMLElement>('[name="resposta-desafio"]')?.focus();
+  }, [desafio]);
 
   async function pedir(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (enviando) return;
     const formulario = evento.currentTarget;
-    const email = String(new FormData(formulario).get("email"));
+    const campos = new FormData(formulario);
+    const email = String(campos.get("email"));
     enviar(true);
     falhar(undefined);
-    const resposta = await pedirSobreSenha("/api/recuperar-senha", { email });
+    const resposta = await pedirSobreSenha("/api/recuperar-senha", {
+      email,
+      ...(desafio && {
+        desafio: { token: desafio.token, resposta: String(campos.get("resposta-desafio") ?? "") },
+      }),
+    });
     enviar(false);
     if (resposta.ok) {
       formulario.reset();
       receber(true);
-    } else falhar(resposta.mensagem);
+    } else {
+      if (resposta.desafio) setDesafio(resposta.desafio);
+      falhar(resposta.mensagem);
+    }
   }
 
   return (
@@ -36,7 +52,7 @@ export function RecuperarSenha({ nome }: { nome: string }) {
         {recebido ? (
           <p role="status">{RECEBIDO}</p>
         ) : (
-          <form method="post" className="entrada-formulario" onSubmit={pedir}>
+          <form ref={formulario} method="post" className="entrada-formulario" onSubmit={pedir}>
             <Campo
               id="email"
               name="email"
@@ -45,6 +61,15 @@ export function RecuperarSenha({ nome }: { nome: string }) {
               autoComplete="username"
               required
             />
+            {desafio && (
+              <Campo
+                id="resposta-desafio"
+                name="resposta-desafio"
+                rotulo={desafio.pergunta}
+                autoComplete="off"
+                required
+              />
+            )}
             <p className="entrada-dica">{AVISO_DO_COFRE}</p>
             {falha && (
               <span role="alert" className="erro">

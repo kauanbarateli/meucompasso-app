@@ -380,6 +380,28 @@ describe("criar conta", () => {
     expect(await doEmail(dados.email)).toEqual([]);
   });
 
+  it("a pausa informa a situação e mantém a entrada disponível", async () => {
+    vi.stubEnv("CADASTRO_PAUSADO", "sim");
+    try {
+      const dados = nova();
+      const resposta = await pedir(dados);
+      expect(resposta.status).toBe(503);
+      expect(resposta.corpo).toMatchObject({ error: { code: "cadastro_pausado" } });
+      expect(await doEmail(dados.email)).toEqual([]);
+      const { POST: entrar } = await import("../app/api/entrar/route.ts");
+      const entrada = await entrar(
+        new Request(`${ORIGEM}/api/entrar`, {
+          method: "POST",
+          headers: { origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({ email: dados.email, senha: dados.senha }),
+        }),
+      );
+      expect(entrada.status).toBe(401);
+    } finally {
+      vi.stubEnv("CADASTRO_PAUSADO", "nao");
+    }
+  });
+
   it("com o interruptor desligado, não existe", async () => {
     vi.stubEnv("CADASTRO_ABERTO", "nao");
     const dados = nova();

@@ -91,7 +91,10 @@ export function useRascunhoDaNota({
       return true;
     },
   });
-  if (atual && ativo && !estado.oferta) noRascunho.tentadas.add(gaveta);
+  // Rascunho ainda sem escolha não é desta edição, e ela não o tira de lá, mesmo que a pessoa
+  // tenha digitado antes de ele ser lido (a chave ainda vinha do serviço).
+  if (estado.oferta) noRascunho.tentadas.delete(gaveta);
+  else if (atual && ativo) noRascunho.tentadas.add(gaveta);
   if (estado.guardado) noRascunho.guardadas.add(gaveta);
   return { estado, grande: grande && salvamento.pendente() };
 }

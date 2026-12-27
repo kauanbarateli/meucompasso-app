@@ -1172,7 +1172,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     [
       "public.stored_versions",
       "id original_name media_type",
-      "owner_id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 status created_at expires_at finished_at checking_token checking_until",
+      "owner_id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 quota_reserved_size status created_at expires_at finished_at checking_token checking_until",
       "Campos internos para localizar, conferir e entregar bytes. A cópia leva os bytes guardados e o seu estado legível.",
     ],
   ] as const;
@@ -1251,6 +1251,14 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Controle técnico da sincronização, da fila de trabalhos e das chaves da guarda.",
       tabelas: [
+        "identity.daily_network_key",
+        "identity.password_attempt",
+        "identity.password_denial",
+        "identity.recovery_network_rate_limit",
+        "identity.recovery_rate_limit",
+        "identity.registration_daily_slot",
+        "identity.registration_rate_limit",
+        "identity.used_challenge",
         "public.change_counters",
         "public.operation_receipts",
         "public.change_log",

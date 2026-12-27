@@ -149,6 +149,16 @@
       "arquivo": "202612271700_identidade_ofx.sql",
       "sha256": "afc78ee77aca7e32ee4972c21e7b983a4e5fe502cc591603bf7f826e05427efc",
       "motivo": "Colunas novas e vazias: a regra não alcança linha existente e nada foi publicado."
+    },
+    {
+      "arquivo": "202612271540_retirada_de_reuniao.sql",
+      "sha256": "0a68260d69a57a152a6a5347abdd81b7f14bc4829796455f318636a3361ccb52",
+      "motivo": "Recria o índice da revisão recebida só para o que não foi retirado; nenhuma linha sai e nada foi publicado."
+    },
+    {
+      "arquivo": "202612270002_limite_cadastro_por_rede.sql",
+      "sha256": "3f0e443c06aa150c62b0f4784bbe2598aa8218a4e2bf1f736c3013d36b4d0f7c",
+      "motivo": "Tira do serviço a escrita direta na chave diária de rede, criada na migração anterior do mesmo ticket; só as funções fechadas escrevem nela. Nada foi publicado."
     }
   ],
   "horarioRepetido": [

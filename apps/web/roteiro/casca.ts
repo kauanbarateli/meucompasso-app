@@ -111,6 +111,10 @@ export async function entrar(page: Page, { email, senha }: Acesso) {
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 }
 
+/** O "Salvo" que a tela mostra. A linha inteira não serve: o texto do leitor continua "Salvo". */
+export const notaSalva = (page: Page) =>
+  page.locator(".nota-situacao > span:not(.leitor)").filter({ hasText: /^Salvo$/ });
+
 export interface Casca {
   /** Chega a um Painel vazio, de uma conta nova no fuso pedido. */
   abrir(regiao?: string): Promise<void>;

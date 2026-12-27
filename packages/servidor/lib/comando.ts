@@ -29,6 +29,7 @@ import {
   invalidarPasses,
   recursoDeclarado,
 } from "./controle-de-acesso.ts";
+import { type CotasDeContaNova, exigirCotaDeGravacao } from "./cotas-conta-nova.ts";
 import type { Envelope } from "./envelope.ts";
 import { recusarPorImpedimento } from "./impedimento.ts";
 import { Recusa } from "./recusa.ts";
@@ -53,6 +54,8 @@ export interface Pedido {
   contexto: Contexto;
   canal: Canal;
   cliente: string;
+  /** O que `conferirAntes` respondeu, fora da transação. */
+  conferido?: unknown;
 }
 
 export interface Fontes {
@@ -62,6 +65,7 @@ export interface Fontes {
   serieDaAtividade?: string | null;
   /** Vale também para o módulo que só entra pela junta (ADR 0076). */
   interruptores?: Pick<Interruptores, "exigirModulo">;
+  cotasDeContaNova?: () => CotasDeContaNova | null;
 }
 
 type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
@@ -138,7 +142,7 @@ function conferir(comando: Comando, valores: Campos): { campos: Campos } | { mot
  * caso, `anteriorLimpa` diz se aquela versão só tinha o que a pessoa via.
  */
 async function decidir(
-  { envelope, comando, contexto, canal }: Pedido,
+  { envelope, comando, contexto, canal, conferido }: Pedido,
   versaoObservada: number | null,
   anteriorLimpa = true,
 ): Promise<Decisao> {
@@ -177,7 +181,14 @@ async function decidir(
     }
     const lido = conferir(comando, valores);
     if (!("campos" in lido)) return recusado("invalido", lido.motivo);
-    const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos);
+    const impedido = await recusarPorImpedimento(
+      comando,
+      contexto,
+      id,
+      lido.campos,
+      undefined,
+      conferido,
+    );
     if (impedido) return impedido;
     if (atual) {
       const versao = atual.versao + 1;
@@ -425,6 +436,8 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     return guardado.receipt as Recibo;
   }
 
+  const cotas = canal === "trabalho" ? null : (fontes.cotasDeContaNova?.() ?? null);
+  await exigirCotaDeGravacao(contexto, cotas);
   const { junto, tambemMudam, criou, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
   let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
@@ -445,6 +458,8 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   }
 
   if (gravar) {
+    // Um comando associado pode ter ocupado a última vaga nesta mesma transação.
+    await exigirCotaDeGravacao(contexto, cotas);
     const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
     // Só agora: o registro que vai junto e o que o módulo anota ao gravar já levaram números.

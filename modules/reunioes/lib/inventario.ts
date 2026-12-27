@@ -19,6 +19,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       occurrence_ref: "tecnico",
       device_id: "identificacao",
       take_over: "tecnico",
+      after_withdrawal: "tecnico",
+      withdrawn_at: "tecnico",
     },
     guarda:
       "Sessão, publicação, revisão, aplicativo e instalação autorizados, troca de instalação confirmada, versão do aviso e referência à cópia recebida.",
@@ -38,6 +40,20 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "O identificador de cada envio, a publicação e a data de recebimento.",
     para: "Reconhecer um reenvio e devolver o mesmo recibo.",
+    prazo: "Até a exclusão da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.meeting_withdrawals",
+    colunas: {
+      owner_id: "identificacao",
+      session_id: "identificacao",
+      withdrawn_at: "tecnico",
+      recorded_at: "tecnico",
+    },
+    guarda:
+      "A marca de cada reunião retirada: identificador da sessão e datas, sem título nem texto.",
+    para: "Impedir que uma entrega antiga ou uma restauração traga a reunião de volta.",
     prazo: "Até a exclusão da conta.",
     recebe: ["hospedagem", "banco"],
   },

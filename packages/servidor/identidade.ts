@@ -71,8 +71,6 @@ export interface Sessao {
   aparelho?: string;
   /** Identificador interno da sessão web, nunca entregue à tela. */
   idDaSessao?: string;
-  /** Cabeçalhos adicionais que o verificador pede na resposta. */
-  cabecalhos?: Headers;
 }
 
 /**
@@ -233,6 +231,7 @@ const RECUSAS_DA_CONFIRMACAO = {
   sem_sessao: "Entre de novo para continuar.",
   canal_nao_permitido: "Confirme a senha pelo navegador.",
   senha_longa: "A senha ultrapassa o limite permitido.",
+  limite: "Muitas tentativas. Aguarde e tente novamente.",
   indisponivel: "Não foi possível conferir a senha agora. Tente de novo.",
 } as const;
 
@@ -249,6 +248,11 @@ export class RecusaDaConfirmacaoDeSenha extends Error {
 export interface FontesDaIdentidade {
   conexoes: Pool;
   segredo: string;
+  /** Reserva própria da sessão já verificada; nulo quando a credencial precisa aguardar. */
+  reservarCredencial?: (
+    sessao: string,
+  ) => Promise<{ concluir: (correta: boolean) => Promise<void> } | null>;
+  limiteDeSenhaAtivo?: () => boolean;
   /** Endereço público do serviço. */
   origem: string;
   /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
@@ -680,11 +684,17 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         });
         if (!acesso || acesso.user.id !== pedido.headers.get("x-app-account"))
           return { situacao: "sem_sessao" };
-        return senhas.trocarSenha(
+        const reserva = fontes.reservarCredencial
+          ? await fontes.reservarCredencial(acesso.session.id)
+          : undefined;
+        if (reserva === null) return { situacao: "limite" };
+        const resultado = await senhas.trocarSenha(
           { ...dados, titular: acesso.user.id, sessao: acesso.session.id },
           validar,
           emitirCookie,
         );
+        await reserva?.concluir(resultado.situacao !== "senha_atual_incorreta");
+        return resultado;
       },
     },
     aparelhos: {
@@ -1079,7 +1089,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           asResponse: true,
         }),
       );
-      if (resposta.status === 401) return null;
+      if (resposta.status === 400 || resposta.status === 401) return null;
       if (!resposta.ok) throw new Error("Não foi possível entrar.");
       return sessaoAberta(resposta);
     },
@@ -1125,15 +1135,29 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           headers: new Headers({ cookie }),
           query: { disableRefresh: true, disableCookieCache: true },
         };
+        let reserva: { concluir: (correta: boolean) => Promise<void> } | undefined;
+        if (fontes.reservarCredencial && (fontes.limiteDeSenhaAtivo?.() ?? true)) {
+          const acesso = await login.api.getSession(sessao);
+          if (!acesso) throw new RecusaDaConfirmacaoDeSenha("sem_sessao");
+          const solicitada = await fontes.reservarCredencial(acesso.session.id);
+          if (!solicitada) throw new RecusaDaConfirmacaoDeSenha("limite");
+          reserva = solicitada;
+        }
         const resposta = await login.api.verifyPassword({
           ...sessao,
           body: { password: senha },
           asResponse: true,
         });
-        if (resposta.ok) return true;
+        if (resposta.ok) {
+          await reserva?.concluir(true);
+          return true;
+        }
         if (resposta.status === 400) {
           const dados = (await resposta.json()) as { code?: string };
-          if (dados.code === "INVALID_PASSWORD") return false;
+          if (dados.code === "INVALID_PASSWORD") {
+            await reserva?.concluir(false);
+            return false;
+          }
         }
         // O middleware sensível converge falha na leitura do banco e sessão ausente em 401.
         // A leitura direta preserva a falha do banco, sem renovar a sessão.

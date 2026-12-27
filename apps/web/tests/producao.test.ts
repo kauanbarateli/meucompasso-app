@@ -170,3 +170,21 @@ it.each([
     rmSync(pasta, { recursive: true, force: true });
   }
 });
+
+it("produção recusa desafio simulado e limites sem provedor real", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-desafio-"));
+  try {
+    const manifesto = join(pasta, "manifesto.json");
+    writeFileSync(manifesto, JSON.stringify({ "/page": "app/page.js" }));
+    const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+    for (const env of [
+      { ...EM_PROVA, DESAFIO_SIMULADO: "sim" },
+      { ...EM_PROVA, ABUSO_LIMITES_ATIVOS: "sim" },
+    ]) {
+      const resultado = spawnSync(process.execPath, [script, manifesto], { encoding: "utf8", env });
+      expect(resultado.status).not.toBe(0);
+    }
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});

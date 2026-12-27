@@ -293,13 +293,19 @@ it("o arquivo selecionado entra em projeto pela porta de tipos vinculáveis", as
     kind: { next: "arquivo_google" },
     target: { next: arquivo.id },
   });
-  const resposta = await api.tratar(
-    new Request(`${ORIGEM}/api/v1/consultas/itensDoProjeto?id=${projeto}`, {
-      headers: { cookie: pessoa.cookie, "x-app-account": pessoa.titular },
-    }),
-  );
-  const corpo = await resposta.json();
-  expect(corpo.data.grupos).toEqual(
+  const itens = async (fora = "") => {
+    const resposta = await api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/itensDoProjeto?id=${projeto}${fora}`, {
+        headers: { cookie: pessoa.cookie, "x-app-account": pessoa.titular },
+      }),
+    );
+    return (await resposta.json()).data;
+  };
+  // A leitura da tela não pergunta ao Google: ela marca o grupo que tem nome para buscar.
+  expect((await itens()).grupos).toEqual([
+    expect.objectContaining({ tipo: "arquivo_google", deFora: true }),
+  ]);
+  expect((await itens("&fora=sim")).grupos).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         tipo: "arquivo_google",

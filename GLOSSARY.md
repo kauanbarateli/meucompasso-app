@@ -139,6 +139,9 @@ A versão do texto de uma reunião no Drive. A correção é a revisão seguinte
 **Emissor**:
 O Mac que publicou a revisão atual de uma reunião. Outro só a substitui depois de a pessoa confirmar a troca.
 
+**Retirada**:
+O fim da cópia de uma reunião, pelo Timbro ou apagando-a de vez no Drive. Fica só a marca de que foi retirada; volta apenas se a pessoa mandar enviar de novo.
+
 **Sugestão de tarefa**:
 Um possível compromisso identificado em uma reunião. Vira tarefa por confirmação ou por regra pessoal autorizada.
 

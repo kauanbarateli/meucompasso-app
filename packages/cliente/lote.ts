@@ -180,9 +180,12 @@ export function prepararLote(
 }
 
 export class RecusaDeLote extends Error {
-  constructor(readonly recibo: Recibo) {
+  readonly recibo: Recibo;
+
+  constructor(recibo: Recibo) {
     super(recibo.message ?? "Mudou em outro lugar. Confira antes de tentar novamente.");
     this.name = "RecusaDeLote";
+    this.recibo = recibo;
   }
 }
 

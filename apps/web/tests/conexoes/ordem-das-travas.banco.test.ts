@@ -183,8 +183,7 @@ it("a limpeza pelo prazo não segura a conta enquanto espera o contador", async 
   const [comando, limpeza] = await emFila(
     pessoa.titular,
     () => desconectar(pessoa, id, versao),
-    () =>
-      naConta(pessoa, async (c) => bancada.conexoes.modulo.excluidos?.apagarAnteriores(c, c.agora)),
+    () => naConta(pessoa, async (c) => bancada.conexoes.modulo.excluidos?.apagarAnteriores(c)),
   );
 
   expect(comando).toEqual({ status: "fulfilled", value: "applied" });

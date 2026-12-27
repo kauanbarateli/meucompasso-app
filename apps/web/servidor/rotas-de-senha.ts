@@ -10,9 +10,13 @@ import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
 import { comPrazoDaCopia } from "@app/servidor/banco";
 import { modeloDeEmail } from "@app/servidor/email";
 import { temCookieDeSessao } from "@app/servidor/identidade";
+import { contarRecuperacaoDaRede, obterChaveDeRede } from "@app/servidor/limites-de-abuso";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
+import { conferirDesafio } from "./desafio.ts";
 import { responder } from "./entrada.ts";
+import { limitarTrocasDaConta } from "./limite-de-senha.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
+import { origemDeRede, resumoDaOrigemDesconhecida } from "./origem-de-rede.ts";
 
 type Montagem = ReturnType<typeof montagem>;
 type Tratar = (pedido: Request, corpo: unknown, servico: Montagem) => Promise<Response>;
@@ -88,12 +92,59 @@ async function conferirConta(pedido: Request, { identidade, banco, fontes, relog
 export const recuperar = rota(
   "pedir_recuperacao",
   async (
-    _pedido,
+    pedido,
     corpo,
-    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio, banco },
+    { identidade, banco, entregarRecuperacao, depoisDaResposta, origem, relogio },
   ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
+    if (process.env.ABUSO_LIMITES_ATIVOS === "sim") {
+      try {
+        const limiteRede = Number(process.env.LIMITE_RECUPERACAO_REDE_HORA ?? "10");
+        const limiteGeral = Number(process.env.LIMITE_RECUPERACAO_GERAL_HORA ?? "1000");
+        let contagem: Awaited<ReturnType<typeof contarRecuperacaoDaRede>> = "dia_mudou";
+        let rede: string | null = null;
+        let redeDoDesafio: string | null = null;
+        for (let tentativa = 0; tentativa < 2 && contagem === "dia_mudou"; tentativa++) {
+          const { dia, chave } = await obterChaveDeRede(banco.conexoes);
+          rede = origemDeRede(pedido.headers, process.env.CABECALHO_DE_REDE, chave, dia);
+          redeDoDesafio = rede ?? resumoDaOrigemDesconhecida(chave, dia);
+          contagem = await contarRecuperacaoDaRede(
+            banco.conexoes,
+            dia,
+            rede,
+            limiteRede,
+            limiteGeral,
+          );
+        }
+        if (contagem === "dia_mudou") throw new Error("Contagem indisponível.");
+        if (contagem === "desafio") {
+          const tentativa =
+            corpo && typeof corpo === "object" ? (corpo as Record<string, unknown>).desafio : null;
+          const desafio = await conferirDesafio(
+            banco.conexoes,
+            "recuperacao",
+            redeDoDesafio,
+            tentativa,
+          );
+          if (!desafio.aceito) {
+            return responder(429, {
+              error: {
+                code: "desafio_necessario",
+                message: "Resolva o desafio para continuar.",
+                desafio: desafio.desafio,
+              },
+            });
+          }
+        }
+      } catch {
+        return recusar(
+          503,
+          "indisponivel",
+          "Não foi possível verificar o pedido. Tente mais tarde.",
+        );
+      }
+    }
     if (entregarRecuperacao) {
       const agora = relogio.agora();
       // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
@@ -152,6 +203,8 @@ function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {
       return expirou();
     case "sem_sessao":
       return recusar(401, "sem_sessao", "Entre novamente para trocar a senha.");
+    case "limite":
+      return recusar(429, "limite", "Muitas tentativas. Aguarde e tente novamente.");
     case "senha_atual_incorreta":
       return recusar(403, "senha_atual_incorreta", "A senha atual está incorreta.");
     case "senha_recusada":
@@ -180,19 +233,20 @@ export const redefinir = rota(
 
 export const trocar = rota(
   "trocar_senha",
-  async (pedido, corpo, { identidade, relogio, enviarEmail }) => {
+  async (pedido, corpo, { identidade, banco, relogio, enviarEmail }) => {
     const entrada = trocaDeSenha.safeParse(corpo);
     if (!entrada.success) return invalido();
-    return respostaDaTroca(
-      await mudarSenha(
-        {
-          identidade,
-          agora: relogio.agora(),
-          enviar: avisoDaTroca(enviarEmail),
-        },
-        { ...entrada.data, pedido },
-      ),
+    const conta = pedido.headers.get("x-app-account");
+    if (!conta) return recusar(401, "sem_sessao", "Entre novamente para trocar a senha.");
+    const reserva = await limitarTrocasDaConta(banco.conexoes, conta);
+    if (!reserva)
+      return recusar(429, "limite", "Muitas trocas de senha. Aguarde e tente novamente.");
+    const resultado = await mudarSenha(
+      { identidade, agora: relogio.agora(), enviar: avisoDaTroca(enviarEmail) },
+      { ...entrada.data, pedido },
     );
+    await reserva.concluir(resultado.situacao === "trocada");
+    return respostaDaTroca(resultado);
   },
   { privada: true, protegeCopia: true },
 );

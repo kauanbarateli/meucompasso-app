@@ -595,7 +595,8 @@ it("B não lê, não altera e não escolhe o curso de A", async () => {
   const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
   const antes = await deA();
 
-  expect((await b.consulta("curso", { id: curso })).corpo.data).toBeNull();
+  // Consulta sem registro responde 404, como o que não existe.
+  expect((await b.consulta("curso", { id: curso })).status).toBe(404);
   expect((await b.consulta("cursos")).corpo.data.items).toEqual([]);
   expect((await b.consulta("preferenciaDeEstudos")).corpo.data.selected).toBeNull();
   expect((await escolher(b)).corpo.receipt.result).toBe("rejected");

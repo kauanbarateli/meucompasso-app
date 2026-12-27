@@ -201,7 +201,7 @@ public enum Ponte {
         "detalheDoEvento": ["id": formatoDeIdentificador],
         "detalheDoHabito": ["id": formatoDeIdentificador],
         "detalheDoProjeto": ["id": formatoDeIdentificador],
-        "itensDoProjeto": ["id": formatoDeIdentificador, "tipo": formatoDeTipo],
+        "itensDoProjeto": ["id": formatoDeIdentificador, "tipo": formatoDeTipo, "fora": "sim"],
         "projetoDaTarefa": ["id": formatoDeIdentificador],
         "projetosDoRegistro": ["tipo": formatoDeTipo, "alvo": formatoDeIdentificador],
         "registrosVinculaveis": ["id": formatoDeIdentificador, "tipo": formatoDeTipo],

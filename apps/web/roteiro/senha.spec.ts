@@ -306,3 +306,76 @@ for (const tema of ["light", "dark"] as const) {
     await capturar("meu-perfil");
   });
 }
+
+test("recuperação apresenta desafio sem perder o e-mail e envia a resposta", async ({ page }) => {
+  let pedidos = 0;
+  let enviado: unknown;
+  await page.route("**/api/recuperar-senha", async (rota) => {
+    pedidos++;
+    enviado = rota.request().postDataJSON();
+    await rota.fulfill(
+      pedidos === 1
+        ? {
+            status: 429,
+            json: {
+              error: {
+                code: "desafio_necessario",
+                message: "Resolva o desafio para continuar.",
+                desafio: { token: "prova-sintetica", pergunta: "Quanto é cinco mais três?" },
+              },
+            },
+          }
+        : { status: 200, json: { data: {} } },
+    );
+  });
+  await page.goto("/recuperar-senha");
+  await page.getByLabel("E-mail", { exact: true }).fill("pessoa@exemplo.invalid");
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue("pessoa@exemplo.invalid");
+  await page.getByLabel("Quanto é cinco mais três?").fill("8");
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  await expect.poll(() => pedidos).toBe(2);
+  expect(enviado).toMatchObject({
+    email: "pessoa@exemplo.invalid",
+    desafio: { token: "prova-sintetica", resposta: "8" },
+  });
+});
+
+test("entrada solicita desafio sem perder os campos e envia a resposta", async ({ page }) => {
+  let pedidos = 0;
+  let enviado: unknown;
+  await page.route("**/api/entrar", async (rota) => {
+    pedidos++;
+    enviado = rota.request().postDataJSON();
+    await rota.fulfill(
+      pedidos === 1
+        ? {
+            status: 429,
+            json: {
+              error: {
+                code: "desafio_necessario",
+                message: "Resolva o desafio para continuar.",
+                desafio: { token: "prova-sintetica", pergunta: "Quanto é cinco mais três?" },
+              },
+            },
+          }
+        : { status: 401, json: { error: { message: "Ensaio recebido." } } },
+    );
+  });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail", { exact: true }).fill("pessoa@exemplo.invalid");
+  await page.getByLabel("Senha", { exact: true }).fill("senha sintética");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue("pessoa@exemplo.invalid");
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue("senha sintética");
+  await page.getByLabel("Quanto é cinco mais três?").fill("8");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect.poll(() => pedidos).toBe(2);
+  expect(enviado).toMatchObject({
+    email: "pessoa@exemplo.invalid",
+    senha: "senha sintética",
+    desafio: { token: "prova-sintetica", resposta: "8" },
+  });
+});

@@ -41,7 +41,11 @@ test("navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB",
   await page.goBack();
   await expect(page).toHaveURL(ENDERECOS.drive);
   await expect(page.getByRole("link", { name: "Pós em Design" })).toBeVisible();
-  const bloco = await page.locator(".drive > .bloco").boundingBox();
+  const pastas = page.locator(".drive > .bloco").filter({
+    has: page.getByRole("heading", { name: "Minhas pastas", exact: true }),
+  });
+  await expect(pastas).toHaveCount(1);
+  const bloco = await pastas.boundingBox();
   expect(bloco?.x).toBe(250);
   expect(bloco?.y).toBeCloseTo(113, 0);
   expect(bloco?.width).toBe(1156);

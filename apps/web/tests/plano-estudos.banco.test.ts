@@ -71,16 +71,13 @@ async function previa(pessoa: Pessoa, janela: object) {
 }
 
 const naAgenda = (pessoa: Pessoa, ids: Id[]) =>
-  ambiente.banco.comoPessoa(pessoa.titular, async (banco) =>
-    (
-      await sessoesNaAgenda(
-        { banco, titular: pessoa.titular, fuso: fuso(ZONA), agora: ambiente.relogio.agora() },
-        ids,
-      )
-    )
-      .map(({ id }) => id)
-      .sort(),
-  );
+  ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+    const lidas = await sessoesNaAgenda(
+      { banco, titular: pessoa.titular, fuso: fuso(ZONA), agora: ambiente.relogio.agora() },
+      ids,
+    );
+    return [...lidas.keys()].sort();
+  });
 
 it("aceita a prévia uma vez e, ao excluir o curso, deixa na agenda só a sessão fixada", async () => {
   const { pessoa, curso, janela } = await cenario();

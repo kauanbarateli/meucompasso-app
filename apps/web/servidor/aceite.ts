@@ -5,11 +5,14 @@
 import { fuso, instante } from "@app/base/tempo";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { Recusa } from "@app/servidor/api";
+import { comPrazoDaCopia } from "@app/servidor/banco";
 import { temCookieDeSessao } from "@app/servidor/identidade";
 import { exigidos, textosAtuais, versaoAtual } from "../legal/textos.ts";
 import type { Documento } from "../legal/versao.ts";
+import { cadastroPausado } from "./cadastro.ts";
 import { responder } from "./entrada.ts";
 import { montagem } from "./montagem.ts";
+import { reservarCadastro } from "./teto-de-cadastro.ts";
 
 async function sessaoDaWeb(pedido: Request) {
   if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
@@ -80,10 +83,7 @@ export async function antesDoAceite(pedido: Request): Promise<Response | null> {
   }
   if (!faltam.length) return null;
   const { pathname, search } = new URL(pedido.url);
-  return para(
-    daTelaDoAceite({ voltar: `${pathname}${search}` }),
-    sessao.cabecalhos?.getSetCookie(),
-  );
+  return para(daTelaDoAceite({ voltar: `${pathname}${search}` }));
 }
 
 const para = (destino: string, cookies: string[] = []) => {
@@ -107,7 +107,7 @@ async function entradaDoFormulario(pedido: Request) {
   const campos = await pedido.formData().catch(() => new FormData());
   if (campos.get("conta") !== sessao.titular) {
     const voltar = destinoDeVolta(campos.get("voltar"));
-    return para(daTelaDoAceite({ erro: "conta", voltar }), sessao.cabecalhos?.getSetCookie());
+    return para(daTelaDoAceite({ erro: "conta", voltar }));
   }
   return { sessao, campos };
 }
@@ -116,20 +116,19 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   const entrada = await entradaDoFormulario(pedido);
   if (entrada instanceof Response) return entrada;
   const { sessao, campos } = entrada;
-  const renovados = sessao.cabecalhos?.getSetCookie() ?? [];
   let situacao: Awaited<ReturnType<typeof pendentes>>;
   try {
     situacao = await pendentes(sessao.titular);
   } catch (erro) {
     if (erro instanceof Recusa && erro.codigo === "conta_suspensa") {
-      return para("/conta-suspensa", renovados);
+      return para("/conta-suspensa");
     }
     throw erro;
   }
   const { semConta, faltam } = situacao;
   const voltar = destinoDeVolta(campos.get("voltar"));
-  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }), renovados);
-  if (!faltam.length) return para(voltar ?? "/", renovados);
+  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }));
+  if (!faltam.length) return para(voltar ?? "/");
   if (campos.get("aceite") !== "on") return tentarDeNovo("marque");
 
   const atuais = textosAtuais();
@@ -139,17 +138,26 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   }
   const regiao = semConta ? regiaoEscolhida(campos.get("fuso")) : null;
   if (semConta && !regiao) return tentarDeNovo("fuso");
-  const gravados = await aceitar(
-    montagem().banco,
-    sessao.titular,
-    Object.fromEntries(faltam.map((documento) => [documento, atuais[documento] as number])),
-    regiao ? { fuso: regiao, agora: instante(montagem().relogio.agora()) } : undefined,
-  );
+  if (semConta && cadastroPausado()) return tentarDeNovo("pausado");
+  const servico = montagem();
+  const gravados = await comPrazoDaCopia(servico.banco, async () => {
+    const vaga = semConta ? await reservarCadastro(servico.banco.conexoes) : undefined;
+    if (vaga === null) return null;
+    const registros = await aceitar(
+      servico.banco,
+      sessao.titular,
+      Object.fromEntries(faltam.map((documento) => [documento, atuais[documento] as number])),
+      regiao ? { fuso: regiao, agora: instante(servico.relogio.agora()) } : undefined,
+    );
+    await vaga?.concluir(sessao.titular);
+    return registros;
+  });
+  if (!gravados) return tentarDeNovo("teto");
   // Só a contagem por versão, como no cadastro.
   for (const { documento, versao } of gravados) {
     console.log(JSON.stringify({ evento: "aceite", documento, versao, contagem: 1 }));
   }
-  return para(voltar ?? "/", renovados);
+  return para(voltar ?? "/");
 }
 
 export async function sairPelaRota(pedido: Request): Promise<Response> {

@@ -1,16 +1,18 @@
 /** Os vínculos com registros de outros módulos: comandos e leituras. */
 import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
-import type {
-  Campos,
-  Canal,
-  ComandoComImpedimento,
-  Consulta,
-  Contexto,
-  Entidade,
-  Impedimento,
-  ModuloNoServidor,
-  RegistroVinculado,
+import {
+  type Campos,
+  type Canal,
+  type ComandoComImpedimento,
+  type Consulta,
+  type Contexto,
+  consultaDeForaPeloEndereco,
+  type Entidade,
+  type Impedimento,
+  type Ler,
+  type ModuloNoServidor,
+  type RegistroVinculado,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
@@ -155,17 +157,28 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
     return (id: Id) => (lidos ? (lidos.get(id) ?? APAGADO) : SEM_ACESSO);
   }
 
+  /** O registro deste tipo mora num serviço de fora, e o banco não diz tudo dele. */
+  const moraFora = (nome: string) => Boolean(tipos().get(nome)?.lerNaOrigem);
+
   const vincularRegistro: ComandoComImpedimento = {
     ...RESERVADO,
     acaoUtil: true,
     operacao: "criar",
     entidade: vinculo,
     campos: novoVinculo,
-    async impedimento(contexto: Contexto, _id: Id, campos: Campos) {
+    async conferirAntes(ler, gravar, _id, campos) {
+      const { kind, target } = novoVinculo.parse(campos);
+      const tipo = await ler(async (contexto) => tipoDe(contexto, kind));
+      return (await tipo?.lerNaOrigem?.(ler, gravar, [target]))?.get(target);
+    },
+    async impedimento(contexto: Contexto, _id: Id, campos: Campos, conferido?: unknown) {
       const { project, kind, target } = novoVinculo.parse(campos);
       if (!(await projetoAberto(contexto, project))) return recusas.projeto;
       const lido = (await lerDoTipo(contexto, kind, [target]))(target);
       if ("indisponivel" in lido) return recusas.registro;
+      // O que mora fora também precisa ter respondido na origem.
+      const daOrigem = conferido as RegistroVinculado | undefined;
+      if (moraFora(kind) && (!daOrigem || "indisponivel" in daOrigem)) return recusas.registro;
       return (await ocupado(contexto, project, kind, target)) ? recusas.repetido : null;
     },
   };
@@ -190,61 +203,118 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
     },
   };
 
-  /** Os itens de um projeto, agrupados por tipo. Cada grupo é uma página própria. */
-  const itensDoProjeto: Consulta<
-    { id: string; tipo?: string | undefined },
-    Awaited<ReturnType<typeof grupos>> | null
-  > = {
-    ...RESERVADO,
-    entrada: itensPedidos,
-    async carregar(contexto, { id, tipo }) {
-      const projeto = await projetoGuardado(contexto, id as Id);
-      return projeto && !projeto.deleted_at ? grupos(contexto, id, tipo) : null;
-    },
-    montar: (lidos) => lidos && { grupos: lidos },
-  };
-
-  async function grupos(contexto: Contexto, projeto: string, inteiro?: string) {
-    const ligados = await linhas(contexto)
+  /** As ligações do projeto, ou nulo se ele não existe para este titular. */
+  async function ligacoes(contexto: Contexto, projeto: string) {
+    const lido = await projetoGuardado(contexto, projeto as Id);
+    if (!lido || lido.deleted_at) return null;
+    return linhas(contexto)
       .where("project_id", "=", projeto)
       .where("removed_at", "is", null)
       .orderBy("created_at")
       .orderBy("id")
       .execute();
-    return montarGrupos(ligados, tipos(), inteiro, async (nome, alvos) => {
+  }
+
+  async function itensGravados(contexto: Contexto, projeto: string, inteiro?: string) {
+    const ligados = await ligacoes(contexto, projeto);
+    if (!ligados) return null;
+    const grupos = await montarGrupos(ligados, tipos(), inteiro, async (nome, alvos) => {
       const ler = await lerDoTipo(contexto, nome, alvos as Id[]);
       return (alvo) => ler(alvo as Id);
     });
+    return {
+      grupos: grupos.map((grupo) =>
+        moraFora(grupo.tipo) ? { ...grupo, deFora: true as const } : grupo,
+      ),
+    };
   }
 
-  /** Para escolher, no projeto, o tipo e depois o registro. */
-  const registrosVinculaveis: Consulta<
-    { id: string; tipo?: string | undefined },
-    ReturnType<typeof montarEscolha> | null
-  > = {
+  async function itensDaOrigem(ler: Ler, gravar: Ler, projeto: string, inteiro?: string) {
+    const lido = await ler(async (contexto) => {
+      const ligados = await ligacoes(contexto, projeto);
+      if (!ligados) return null;
+      const alcancados = [...tipos().keys()].filter((nome) => tipoDe(contexto, nome));
+      return {
+        ligados: ligados.filter(({ kind }) => moraFora(kind)),
+        alcancados: new Set(alcancados),
+      };
+    });
+    if (!lido) return null;
+    const grupos = await montarGrupos(lido.ligados, tipos(), inteiro, async (nome, alvos) => {
+      const tipo = lido.alcancados.has(nome) ? tipos().get(nome) : undefined;
+      const lidos = await tipo?.lerNaOrigem?.(ler, gravar, alvos as Id[]);
+      return (alvo) => (lidos ? (lidos.get(alvo as Id) ?? APAGADO) : SEM_ACESSO);
+    });
+    return { grupos };
+  }
+
+  /**
+   * Os itens de um projeto, agrupados por tipo. Cada grupo é uma página própria. Sem `fora`, só o
+   * banco responde, e a tela nunca espera um serviço para mostrar o resto: o que mora fora vem
+   * marcado, e a tela o pede de novo.
+   */
+  const itensDoProjeto: Consulta<
+    { id: string; tipo?: string | undefined; fora?: "sim" | undefined },
+    never
+  > = consultaDeForaPeloEndereco<{
+    id: string;
+    tipo?: string | undefined;
+    fora?: "sim" | undefined;
+  }>({
     ...RESERVADO,
-    entrada: registrosPedidos,
-    async carregar(contexto, { id, tipo }) {
-      const projeto = await projetoGuardado(contexto, id as Id);
-      if (!projeto || projeto.deleted_at) return null;
-      const alcancados = [...tipos().keys()].flatMap((nome) => tipoDe(contexto, nome) ?? []);
-      const escolhido = alcancados.find((um) => um.tipo === tipo) ?? alcancados[0];
-      const lidos = escolhido ? await escolhido.listar(contexto, VINCULOS.escolha) : [];
-      const ligados = new Set(
-        escolhido
-          ? (
-              await linhas(contexto)
-                .where("project_id", "=", id)
-                .where("kind", "=", escolhido.tipo)
-                .where("removed_at", "is", null)
-                .execute()
-            ).map((linha) => linha.target_id)
-          : [],
-      );
-      return montarEscolha(alcancados, escolhido?.tipo ?? null, lidos, ligados);
+    entrada: itensPedidos,
+    deFora(ler, { id, tipo, fora }, _contar, gravar) {
+      return fora
+        ? itensDaOrigem(ler, gravar, id, tipo)
+        : ler((contexto) => itensGravados(contexto, id, tipo));
     },
-    montar: (lidos) => lidos,
-  };
+  });
+
+  /** Para escolher, no projeto, o tipo e depois o registro. */
+  const registrosVinculaveis: Consulta<{ id: string; tipo?: string | undefined }, never> =
+    consultaDeForaPeloEndereco<{ id: string; tipo?: string | undefined }>({
+      ...RESERVADO,
+      entrada: registrosPedidos,
+      async deFora(ler, { id, tipo }, _contar, gravar) {
+        const gravado = await ler(async (contexto) => {
+          const projeto = await projetoGuardado(contexto, id as Id);
+          if (!projeto || projeto.deleted_at) return null;
+          const alcancados = [...tipos().keys()].flatMap((nome) => tipoDe(contexto, nome) ?? []);
+          const escolhido = alcancados.find((um) => um.tipo === tipo) ?? alcancados[0];
+          const lidos = escolhido ? await escolhido.listar(contexto, VINCULOS.escolha) : [];
+          const ligados = new Set(
+            escolhido
+              ? (
+                  await linhas(contexto)
+                    .where("project_id", "=", id)
+                    .where("kind", "=", escolhido.tipo)
+                    .where("removed_at", "is", null)
+                    .execute()
+                ).map((linha) => linha.target_id)
+              : [],
+          );
+          return { alcancados, escolhido, lidos, ligados };
+        });
+        if (!gravado) return null;
+        const { alcancados, escolhido, ligados } = gravado;
+        let { lidos } = gravado;
+        if (escolhido?.lerNaOrigem) {
+          const origem = await escolhido.lerNaOrigem(
+            ler,
+            gravar,
+            lidos.map((um) => um.id),
+          );
+          // Sem a resposta da origem, não há nome para escolher.
+          lidos = lidos.flatMap(({ id: alvo }) => {
+            const dado = origem.get(alvo);
+            return dado && !("indisponivel" in dado)
+              ? [{ id: alvo, titulo: dado.titulo, situacao: dado.situacao }]
+              : [];
+          });
+        }
+        return montarEscolha(alcancados, escolhido?.tipo ?? null, lidos, ligados);
+      },
+    });
 
   /** Do lado do registro: os projetos em que ele está e os que ainda pode entrar. */
   const projetosDoRegistro: Consulta<

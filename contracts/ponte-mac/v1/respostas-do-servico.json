@@ -11278,6 +11278,40 @@
     }
   },
   {
+    "caso": "reuniões: recusa teto_atingido",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0f91",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e01",
+        "result": "rejected",
+        "code": "teto_atingido",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0f91",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e01",
+        "result": "rejected",
+        "code": "teto_atingido",
+        "message": "O limite mensal da inteligência artificial foi atingido.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
     "caso": "reuniões: recusa resumo_em_andamento",
     "status": 200,
     "servico": {

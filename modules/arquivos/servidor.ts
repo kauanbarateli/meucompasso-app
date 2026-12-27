@@ -370,6 +370,18 @@ export async function revisarTranscricaoNoDrive(
   return true;
 }
 
+/**
+ * Apaga de vez o texto e a entrada das transcrições retiradas, na transação de quem retira. Sem
+ * lixeira: o que a pessoa retirou não volta.
+ */
+export async function excluirTranscricoesDoDrive({ banco, titular }: Contexto, ids: readonly Id[]) {
+  if (!ids.length) return;
+  await sql`DELETE FROM drive_transcripts
+    WHERE owner_id = ${titular} AND id = ANY(${[...ids]}::uuid[])`.execute(banco);
+  await sql`DELETE FROM drive_entries
+    WHERE owner_id = ${titular} AND id = ANY(${[...ids]}::uuid[])`.execute(banco);
+}
+
 /** Os identificadores das falas guardadas, para saber quais somem numa revisão. */
 export async function falasDaTranscricaoNoDrive(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql<{ id: string }>`

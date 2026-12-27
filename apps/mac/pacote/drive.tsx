@@ -5,7 +5,7 @@ import {
   ProvedorDeEnviosNoMac,
   TelaDoDrive,
 } from "@app/arquivos/interface";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
 import { acessoDoMac, canalDoApp, driveDoMac } from "@app/cliente/mac";
 import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
@@ -74,12 +74,12 @@ export function DriveMac() {
     window.history.replaceState(window.history.state, "", busca);
     abrirTranscricao(pedida);
   }, []);
-  const [janela, abrirJanela] = useState<{
+  const janela = useJanelaAberta<{
     tipo: string;
     id: string;
     nome: string;
     acionador: HTMLElement;
-  } | null>(null);
+  }>();
   const projetos = !useAreas().desativadas.has("projetos");
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const offline = useSyncExternalStore(
@@ -115,7 +115,7 @@ export function DriveMac() {
               vincular={
                 projetos
                   ? (id, nome, acionador) =>
-                      abrirJanela({ tipo: "arquivo_google", id, nome, acionador })
+                      janela.abrir({ tipo: "arquivo_google", id, nome, acionador })
                   : undefined
               }
             />
@@ -128,7 +128,7 @@ export function DriveMac() {
             ? {
                 rotulo: "Projetos",
                 abrir: (item, acionador) =>
-                  abrirJanela({
+                  janela.abrir({
                     tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
                     id: item.id,
                     nome: item.name,
@@ -138,7 +138,9 @@ export function DriveMac() {
             : undefined
         }
       />
-      {janela && <JanelaDoRegistro {...janela} aoFechar={() => abrirJanela(null)} />}
+      {janela.montar((registro, fechar) => (
+        <JanelaDoRegistro {...registro} aoFechar={fechar} />
+      ))}
     </>
   );
 }

@@ -2,12 +2,11 @@
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
 import { capturarVariantes } from "./capturas.ts";
-import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
+import { type Acesso, criarConta, entrar, expect, notaSalva, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O rascunho protegido é web.");
 
 const texto = (page: Page) => page.getByRole("textbox", { name: "Texto da nota" });
-const situacao = (page: Page) => page.locator(".nota-situacao");
 const protegido = (page: Page) => page.getByText("Rascunho protegido neste navegador.");
 
 async function entrarEAutorizar(page: Page, pessoa: Acesso) {
@@ -41,7 +40,7 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   await texto(page).click();
   await page.keyboard.type("Fica marcada na terça");
   await passarDaPausa();
-  await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
+  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
 
   const outra = await context.newPage();
   await outra.goto(ENDERECOS.notas);
@@ -50,7 +49,7 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   await outra.keyboard.press("ControlOrMeta+a");
   await outra.keyboard.type("Fica marcada na quinta");
   await passarDaPausa();
-  await expect(situacao(outra)).toContainText("Salvo", { timeout: 15_000 });
+  await expect(notaSalva(outra)).toBeVisible({ timeout: 15_000 });
   await outra.close();
 
   // A recusa chega, e o segundo comando não.
@@ -101,6 +100,49 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   await deB.getByRole("button", { name: "Nova nota", exact: true }).click();
   await expect(deB.getByText("Há um rascunho para retomar.")).toHaveCount(0);
   await expect(texto(deB)).toHaveText("");
+});
+
+test("digitada antes de o rascunho guardado ser lido, a nota salva sem o apagar", async ({
+  page,
+  context,
+}) => {
+  context.setDefaultTimeout(15_000);
+  await page.clock.install();
+  await entrarEAutorizar(page, await criarConta());
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Título" })).toBeFocused();
+  await page.keyboard.type("Ata sintética");
+  await texto(page).click();
+  await page.keyboard.type("Primeira linha");
+  await page.clock.fastForward(6_000);
+  await expect(notaSalva(page)).toBeVisible();
+  // Sobra um rascunho: o texto seguinte não chega ao serviço.
+  await page.route("**/api/v1/comandos", (rota) => rota.abort("connectionfailed"));
+  await page.keyboard.type(" que só o rascunho guardou");
+  await expect(protegido(page)).toBeVisible();
+  await page.close({ runBeforeUnload: false });
+
+  const volta = await context.newPage();
+  let liberar = () => {};
+  const espera = new Promise<void>((pronto) => {
+    liberar = pronto;
+  });
+  await volta.route("**/api/v1/rascunhos/chave", async (rota) => {
+    await espera;
+    await rota.continue();
+  });
+  await volta.goto(ENDERECOS.notas);
+  await volta.getByRole("button", { name: /Ata sintética/ }).click();
+  await texto(volta).click();
+  await volta.keyboard.type(" e mais");
+  liberar();
+  await expect(volta.getByText("Há um rascunho para retomar.")).toBeVisible();
+  await volta.clock.fastForward(6_000);
+  await expect(notaSalva(volta)).toBeVisible();
+  // Ninguém escolheu: o texto guardado continua lá.
+  await volta.reload();
+  await volta.getByRole("button", { name: /Ata sintética/ }).click();
+  await expect(volta.getByText("Há um rascunho para retomar.")).toBeVisible();
 });
 
 test("a nota grande demais para o rascunho avisa em vez de cortar", async ({ page }) => {

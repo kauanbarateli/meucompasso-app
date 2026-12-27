@@ -263,6 +263,9 @@ export async function limparRascunhosDoNavegador({
   });
 }
 
+/** A gaveta, a revisão que a instância viu nela e o texto que gravou ou leu ali. */
+type Observacao = readonly [gaveta: string, revisao: string | null, texto?: string | undefined];
+
 /** Sem autorização, nenhum método grava. A chave não é exportada nem guardada no navegador. */
 export function criarDepositoDeRascunhos({
   armazenamento,
@@ -280,7 +283,7 @@ export function criarDepositoDeRascunhos({
   cifra: Crypto;
   trava: TravaDeRascunhos;
   geracaoEsperada?: string;
-  observacoesIniciais?: readonly (readonly [string, string | null])[];
+  observacoesIniciais?: readonly Observacao[];
   agora: () => number;
 }) {
   if (
@@ -293,7 +296,17 @@ export function criarDepositoDeRascunhos({
   }
   let permitido = autorizado;
   const instanciaAte = agora() + PRAZO;
-  const observadas = new Map<string, string | null>(observacoesIniciais);
+  const observadas = new Map<string, string | null>(
+    observacoesIniciais.map(([onde, revisao]): [string, string | null] => [onde, revisao]),
+  );
+  /** O texto que esta instância gravou ou leu por último em cada gaveta. Só em memória. */
+  const vistos = new Map<string, string>(
+    observacoesIniciais.flatMap(([onde, , texto]): [string, string][] =>
+      texto === undefined ? [] : [[onde, texto]],
+    ),
+  );
+  const textoDe = ({ titulo, descricao, prazo, hora }: RascunhoProtegido) =>
+    JSON.stringify([titulo, descricao, prazo, hora]);
   const local = (tela: TelaDeRascunho, registro: string | null) => JSON.stringify([tela, registro]);
   let geracao: string | null = null;
   const novaGeracao = () => base64(cifra.getRandomValues(new Uint8Array(16)));
@@ -451,9 +464,11 @@ export function criarDepositoDeRascunhos({
     return permitido;
   }
   return {
-    /** Apenas revisões aleatórias, usadas em memória para manter o controle de concorrência. */
-    observacoes(): [string, string | null][] {
-      return [...observadas];
+    /** Revisões aleatórias e o texto visto, em memória, para o controle de concorrência. */
+    observacoes(): Observacao[] {
+      return [...observadas].map(
+        ([onde, revisao]): Observacao => [onde, revisao, vistos.get(onde)],
+      );
     },
     /** Regrava com a chave nova sob a mesma trava e invalida todas as instâncias anteriores. */
     trocarChave(nova: CryptoKey): Promise<boolean> {
@@ -512,7 +527,11 @@ export function criarDepositoDeRascunhos({
         const atual = entradas.find(
           (entrada) => entrada.tela === copia.tela && entrada.registro === copia.registro,
         );
-        if ((atual?.revisao ?? null) !== (observadas.get(identificador) ?? null)) return false;
+        // Outra aba mexeu na gaveta. Só passa quando ela a deixou vazia e o texto não é o que
+        // esta já tinha ali: nada é sobrescrito, e o que foi salvo ou descartado não volta.
+        const mudou = (atual?.revisao ?? null) !== (observadas.get(identificador) ?? null);
+        if (mudou && (atual?.rascunho !== null || vistos.get(identificador) === textoDe(copia)))
+          return false;
         const demais = entradas.filter(
           (entrada) => entrada.tela !== copia.tela || entrada.registro !== copia.registro,
         );
@@ -542,7 +561,10 @@ export function criarDepositoDeRascunhos({
             vence: agora() + PRAZO,
           },
         ]);
-        if (gravou) observadas.set(identificador, revisao);
+        if (gravou) {
+          observadas.set(identificador, revisao);
+          vistos.set(identificador, textoDe(copia));
+        }
         return gravou;
       });
     },
@@ -557,6 +579,7 @@ export function criarDepositoDeRascunhos({
         observadas.set(local(tela, registro), encontrada?.revisao ?? null);
         const guardado = encontrada?.rascunho;
         if (!valido(guardado, true)) return null;
+        vistos.set(local(tela, registro), textoDe(guardado));
         // Só o que esta versão conhece; o resto fica onde está.
         const lido = Object.fromEntries(
           Object.entries(guardado).filter(([chave]) => conhecida(chave)),

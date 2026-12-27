@@ -336,12 +336,14 @@ async function fotografar(
     width: number;
     capturar: (estado: string) => Promise<void>;
   }) => Promise<void>,
+  temaEscolhido?: "claro" | "grafite",
 ) {
   void info;
   for (const [tema, colorScheme] of [
     ["claro", "light"],
     ["grafite", "dark"],
   ] as const) {
+    if (temaEscolhido && tema !== temaEscolhido) continue;
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     for (const width of larguras) {
       await page.setViewportSize({ width, height: 900 });
@@ -427,44 +429,58 @@ test.describe("capturas das situações de Tarefas", () => {
     console.log("MEDIDAS MENU TAREFAS", JSON.stringify(medidas));
   });
 
-  test("situações, prazos e reabertura", async ({ page }, info) => {
-    const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
-    const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
-    const filtro = page.getByLabel("Situação", { exact: true });
-    await fotografar(page, info, [1440, 768, 320], async ({ capturar }) => {
-      await expect(page.getByRole("heading", { name: /Próximas/ })).toBeVisible();
-      await expect(page.getByRole("heading", { name: /Sem data/ })).toBeVisible();
-      await expect(page.getByRole("heading", { name: /Concluídas antes/ })).toBeVisible();
-      await capturar("proximas-sem-data-e-concluidas-antes");
+  for (const tema of ["claro", "grafite"] as const) {
+    for (const largura of [1440, 768, 320]) {
+      test(`situações, prazos e reabertura · ${tema} · ${largura}`, async ({ page }, info) => {
+        const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
+        const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+        const filtro = page.getByLabel("Situação", { exact: true });
+        await fotografar(
+          page,
+          info,
+          [largura],
+          async ({ capturar }) => {
+            await expect(page.getByRole("heading", { name: /Próximas/ })).toBeVisible();
+            await expect(page.getByRole("heading", { name: /Sem data/ })).toBeVisible();
+            await expect(page.getByRole("heading", { name: /Concluídas antes/ })).toBeVisible();
+            await capturar("proximas-sem-data-e-concluidas-antes");
 
-      for (const [estado, nome, acao] of [
-        ["em-andamento", "Conferir autorização para a visita", "Pausar"],
-        ["pausada", "Rever as etapas da proposta", "Iniciar"],
-        ["concluida-antes", "Organizar os arquivos da semana", "Reabrir"],
-      ] as const) {
-        await tarefa(nome).click();
-        await expect(detalhe.getByRole("button", { name: acao, exact: true })).toBeVisible();
-        await capturar(estado);
-        await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
-        // A janela sai pelo histórico: mexer no filtro antes disso é desfeito pela volta.
-        await expect(detalhe).toBeHidden();
-      }
+            for (const [estado, nome, acao] of [
+              ["em-andamento", "Conferir autorização para a visita", "Pausar"],
+              ["pausada", "Rever as etapas da proposta", "Iniciar"],
+              ["concluida-antes", "Organizar os arquivos da semana", "Reabrir"],
+            ] as const) {
+              await tarefa(nome).click();
+              await expect(detalhe.getByRole("button", { name: acao, exact: true })).toBeVisible();
+              await capturar(estado);
+              await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
+              // A janela sai pelo histórico: mexer no filtro antes disso é desfeito pela volta.
+              await expect(detalhe).toBeHidden();
+            }
 
-      await filtro.selectOption("cancelled");
-      await tarefa("Separar referências para a reunião").click();
-      await expect(detalhe.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
-      await capturar("cancelada-oferece-reabrir");
-      await detalhe.getByRole("button", { name: "Reabrir", exact: true }).click();
-      await expect(detalhe.getByText("A fazer", { exact: true })).toBeVisible();
-      await capturar("reaberta");
-      // Devolve o estado de ensaio para a próxima largura.
-      await detalhe.getByRole("button", { name: "Cancelar tarefa", exact: true }).click();
-      await expect(detalhe.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
-      await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
-      await expect(detalhe).toBeHidden();
-      await filtro.selectOption("");
-    });
-  });
+            await filtro.selectOption("cancelled");
+            await tarefa("Separar referências para a reunião").click();
+            await expect(
+              detalhe.getByRole("button", { name: "Reabrir", exact: true }),
+            ).toBeVisible();
+            await capturar("cancelada-oferece-reabrir");
+            await detalhe.getByRole("button", { name: "Reabrir", exact: true }).click();
+            await expect(detalhe.getByText("A fazer", { exact: true })).toBeVisible();
+            await capturar("reaberta");
+            // Confere que a tarefa reaberta também pode voltar a ser cancelada.
+            await detalhe.getByRole("button", { name: "Cancelar tarefa", exact: true }).click();
+            await expect(
+              detalhe.getByRole("button", { name: "Reabrir", exact: true }),
+            ).toBeVisible();
+            await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
+            await expect(detalhe).toBeHidden();
+            await filtro.selectOption("");
+          },
+          tema,
+        );
+      });
+    }
+  }
 
   test("criação, restauração e falta de permissão", async ({ page }, info) => {
     const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });

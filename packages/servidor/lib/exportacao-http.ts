@@ -149,7 +149,9 @@ export function criarApiDeExportacao(
               ? 403
               : codigo === "senha_longa"
                 ? 400
-                : 503;
+                : codigo === "limite"
+                  ? 429
+                  : 503;
         return json({ error: { code: codigo, message: erro.message } }, status);
       }
       if (erro instanceof ArmazenamentoIndisponivel) {

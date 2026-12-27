@@ -1,8 +1,8 @@
 /** Registro de exclusões em memória, para a construção e as provas. Some com o processo. */
-import type { ContaExcluida, RegistroDeExclusoes } from "./exclusoes.ts";
+import type { Exclusao, RegistroDeExclusoes } from "./exclusoes.ts";
 
 export function simularRegistroDeExclusoes() {
-  const anotadas: { exclusao: ContaExcluida; quando: string }[] = [];
+  const anotadas: { exclusao: Exclusao; quando: string }[] = [];
   let falhas = 0;
   return {
     anotadas,
@@ -10,7 +10,7 @@ export function simularRegistroDeExclusoes() {
     falhar(vezes = 1) {
       falhas = vezes;
     },
-    async registrar(exclusao: ContaExcluida, quando: string) {
+    async registrar(exclusao: Exclusao, quando: string) {
       if (falhas > 0) {
         falhas--;
         throw new Error("Registro de exclusões indisponível.");

@@ -243,3 +243,59 @@ it("apaga filhos do calendário excluído, preserva outra conta e versão mais n
     ).toHaveLength(2);
   }
 }, 120_000);
+
+it("não traz de volta a reunião retirada, e poupa o que foi enviado de novo", async () => {
+  const m = await montagem();
+  const sessao = randomUUID();
+  const receber = async (documento: string, reenvio: boolean) => {
+    await m.sql(
+      `INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+       VALUES ($1, $2, $3, now(), 'timbro')`,
+      [m.a, documento, `Reunião sintética ${documento}`],
+    );
+    await m.sql(
+      `INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+       VALUES ($1, $2, '{"utterances": []}', 18)`,
+      [m.a, documento],
+    );
+    await m.sql(
+      `INSERT INTO meeting_publications
+         (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id,
+          digest, after_withdrawal)
+       VALUES ($1, $2, $3, 'timbro-sintetico', 'manual', '1', now(), $4,
+         decode(repeat('01', 32), 'hex'), $5)`,
+      [m.a, randomUUID(), sessao, documento, reenvio],
+    );
+  };
+  const retirado = randomUUID();
+  const reenviado = randomUUID();
+  const textos = "SELECT id FROM drive_transcripts WHERE owner_id = $1";
+  await receber(retirado, false);
+  // A cópia é de antes da retirada: o texto ainda está nela.
+  await m.copiar();
+  await m.anotar({ kind: "meeting", owner_id: m.a, session_id: sessao, document_id: retirado });
+
+  const { sql } = await m.voltar();
+  expect(await sql(textos, [m.a])).toEqual([]);
+  expect(await sql("SELECT id FROM drive_entries WHERE id = $1", [retirado])).toEqual([]);
+  expect(
+    await sql("SELECT session_id FROM meeting_withdrawals WHERE owner_id = $1", [m.a]),
+  ).toEqual([{ session_id: sessao }]);
+  expect(
+    await sql(
+      "SELECT id FROM meeting_publications WHERE session_id = $1 AND withdrawn_at IS NULL",
+      [sessao],
+    ),
+  ).toEqual([]);
+
+  // Uma cópia tirada depois do reenvio não o perde ao reaplicar a retirada antiga.
+  await m.sql("UPDATE meeting_publications SET withdrawn_at = now() WHERE session_id = $1", [
+    sessao,
+  ]);
+  await m.sql("DELETE FROM drive_transcripts WHERE id = $1", [retirado]);
+  await m.sql("DELETE FROM drive_entries WHERE id = $1", [retirado]);
+  await receber(reenviado, true);
+  await m.copiar();
+  const depois = await m.voltar();
+  expect(await depois.sql(textos, [m.a])).toEqual([{ id: reenviado }]);
+});

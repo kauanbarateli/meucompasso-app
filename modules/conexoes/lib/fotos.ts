@@ -1,6 +1,11 @@
 import type { Id } from "@app/base/identificadores";
 import { fotoConferida } from "@app/conectores/google/fotos";
-import type { Comando, Consulta, Contexto } from "@app/servidor/modulo";
+import {
+  type Comando,
+  type Consulta,
+  type Contexto,
+  consultaDeForaPeloEndereco,
+} from "@app/servidor/modulo";
 import { z } from "zod";
 import {
   desligarFotos,
@@ -71,83 +76,104 @@ const participante = z.object({ name: z.string().nullable(), email: z.string().n
 const semFoto = { foto: null };
 const leiturasPorTitular = new Map<Id, number>();
 
+type Pedido = z.infer<typeof pedidoDeFotoDoParticipante>;
+
+const podeMostrar = async (fontes: FontesDoModulo, contexto: Contexto, conexao: Id) =>
+  fontes.podeMostrarFoto ? fontes.podeMostrarFoto(contexto, conexao) : false;
+
+/** A geração em que fotos e eventos valem juntos, ou nula. */
+async function geracaoDasFotos(contexto: Contexto, conexao: Id) {
+  const geracao = await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_FOTOS });
+  if (geracao === null) return null;
+  const eventos = await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_EVENTOS });
+  return eventos === geracao ? geracao : null;
+}
+
+async function participanteDoEvento(contexto: Contexto, pedido: Pedido) {
+  const linha = await contexto.banco
+    .selectFrom("google_events as e")
+    .innerJoin("google_calendars as g", (j) =>
+      j.onRef("g.owner_id", "=", "e.owner_id").onRef("g.id", "=", "e.calendar_id"),
+    )
+    .select("e.attendees")
+    .where("e.owner_id", "=", contexto.titular)
+    .where("e.id", "=", pedido.evento)
+    .where("g.connection_id", "=", pedido.conexao)
+    .where("g.visible", "=", true)
+    .where("e.cancelled", "=", false)
+    .where("e.attendees_verified", "=", true)
+    .executeTakeFirst();
+  const lista = z.array(participante).safeParse(linha?.attendees);
+  return lista.success ? lista.data[pedido.indice] : null;
+}
+
+/** O que a busca precisa, lido de uma vez. Nulo: não há foto a pedir. */
+async function reservar(fontes: FontesDoModulo, contexto: Contexto, pedido: Pedido) {
+  const conexao = pedido.conexao as Id;
+  if (!(await podeMostrar(fontes, contexto, conexao))) return null;
+  const geracao = await geracaoDasFotos(contexto, conexao);
+  if (geracao === null) return null;
+  const origem = await lerConexao(contexto, conexao);
+  const registrado = origem && fontes.provedores.get(origem.servico);
+  const buscar = registrado?.buscarFoto?.bind(registrado);
+  if (!origem || origem.servico !== GOOGLE || !buscar) return null;
+  const pessoa = await participanteDoEvento(contexto, pedido);
+  if (!pessoa?.name || !pessoa.email) return null;
+  const credencial = await lerCredencial(fontes.segredos, contexto, conexao);
+  if (!credencial) return null;
+  return {
+    titular: contexto.titular,
+    provedor: origem.servico,
+    buscar,
+    acesso: credencial.acesso,
+    geracao,
+    pessoa: { name: pessoa.name, email: pessoa.email },
+  };
+}
+
 export const consultaDeFotoDoParticipante = (
   fontes: FontesDoModulo,
-): Consulta<
-  z.infer<typeof pedidoDeFotoDoParticipante>,
-  z.infer<typeof respostaFotoDoParticipante>
-> => ({
-  soNoAplicativo: true,
-  capacidadeDoAplicativo: "agenda.detalhes",
-  entrada: pedidoDeFotoDoParticipante,
-  async carregar(contexto: Contexto, pedido) {
-    const conexao = pedido.conexao as Id;
-    const permitido = async () =>
-      fontes.podeMostrarFoto ? fontes.podeMostrarFoto(contexto, conexao) : false;
-    if (!(await permitido())) return semFoto;
-    const geracao = await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_FOTOS });
-    if (
-      geracao === null ||
-      (await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_EVENTOS })) !== geracao
-    )
-      return semFoto;
-    const origem = await lerConexao(contexto, conexao);
-    const provedor = origem && fontes.provedores.get(origem.servico);
-    if (!origem || origem.servico !== GOOGLE || !provedor?.buscarFoto) return semFoto;
-    const lerEvento = () =>
-      contexto.banco
-        .selectFrom("google_events as e")
-        .innerJoin("google_calendars as g", (j) =>
-          j.onRef("g.owner_id", "=", "e.owner_id").onRef("g.id", "=", "e.calendar_id"),
-        )
-        .select("e.attendees")
-        .where("e.owner_id", "=", contexto.titular)
-        .where("e.id", "=", pedido.evento)
-        .where("g.connection_id", "=", conexao)
-        .where("g.visible", "=", true)
-        .where("e.cancelled", "=", false)
-        .where("e.attendees_verified", "=", true)
-        .executeTakeFirst();
-    const linha = await lerEvento();
-    const lista = z.array(participante).safeParse(linha?.attendees);
-    const pessoa = lista.success ? lista.data[pedido.indice] : null;
-    if (!pessoa?.name || !pessoa.email) return semFoto;
-    const credencial = await lerCredencial(fontes.segredos, contexto, conexao);
-    if (!credencial) return semFoto;
-    const emAndamento = leiturasPorTitular.get(contexto.titular) ?? 0;
-    if (emAndamento >= 4) return semFoto;
-    leiturasPorTitular.set(contexto.titular, emAndamento + 1);
-    const sinal = AbortSignal.timeout(2_000);
-    try {
-      await fontes.exigirConector?.(origem.servico);
-      const foto = await Promise.race([
-        provedor.buscarFoto(credencial.acesso, pessoa.name, pessoa.email, sinal),
-        new Promise<null>((resolve) =>
-          sinal.addEventListener("abort", () => resolve(null), { once: true }),
-        ),
-      ]);
-      if (
-        !foto ||
-        sinal.aborted ||
-        !(await permitido()) ||
-        (await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_FOTOS })) !== geracao ||
-        (await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_EVENTOS })) !== geracao
-      )
+): Consulta<z.infer<typeof pedidoDeFotoDoParticipante>, never> =>
+  consultaDeForaPeloEndereco<z.infer<typeof pedidoDeFotoDoParticipante>>({
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "agenda.detalhes",
+    entrada: pedidoDeFotoDoParticipante,
+    async deFora(ler, pedido): Promise<z.infer<typeof respostaFotoDoParticipante>> {
+      const conexao = pedido.conexao as Id;
+      const antes = await ler((contexto) => reservar(fontes, contexto, pedido));
+      if (!antes) return semFoto;
+      const { titular, provedor, buscar, acesso, geracao, pessoa } = antes;
+      const emAndamento = leiturasPorTitular.get(titular) ?? 0;
+      if (emAndamento >= 4) return semFoto;
+      leiturasPorTitular.set(titular, emAndamento + 1);
+      const sinal = AbortSignal.timeout(2_000);
+      try {
+        await fontes.exigirConector?.(provedor);
+        const foto = await Promise.race([
+          buscar(acesso, pessoa.name, pessoa.email, sinal),
+          new Promise<null>((resolve) =>
+            sinal.addEventListener("abort", () => resolve(null), { once: true }),
+          ),
+        ]);
+        if (!foto || sinal.aborted) return semFoto;
+        // A chamada demorou: vale o que está gravado agora.
+        const vale = await ler(async (contexto) => {
+          if (!(await podeMostrar(fontes, contexto, conexao))) return false;
+          if ((await geracaoDasFotos(contexto, conexao)) !== geracao) return false;
+          const atual = await participanteDoEvento(contexto, pedido);
+          return atual?.name === pessoa.name && atual?.email === pessoa.email;
+        });
+        if (!vale) return semFoto;
+        const bytes = fotoConferida(foto.tipo, foto.imagem);
+        return bytes
+          ? { foto: { tipo: foto.tipo, dados: Buffer.from(bytes).toString("base64") } }
+          : semFoto;
+      } catch {
         return semFoto;
-      const atual = z.array(participante).safeParse((await lerEvento())?.attendees);
-      const mesmaPessoa = atual.success ? atual.data[pedido.indice] : null;
-      if (mesmaPessoa?.name !== pessoa.name || mesmaPessoa?.email !== pessoa.email) return semFoto;
-      const bytes = fotoConferida(foto.tipo, foto.imagem);
-      return bytes
-        ? { foto: { tipo: foto.tipo, dados: Buffer.from(bytes).toString("base64") } }
-        : semFoto;
-    } catch {
-      return semFoto;
-    } finally {
-      const restantes = (leiturasPorTitular.get(contexto.titular) ?? 1) - 1;
-      if (restantes > 0) leiturasPorTitular.set(contexto.titular, restantes);
-      else leiturasPorTitular.delete(contexto.titular);
-    }
-  },
-  montar: (resultado) => resultado,
-});
+      } finally {
+        const restantes = (leiturasPorTitular.get(titular) ?? 1) - 1;
+        if (restantes > 0) leiturasPorTitular.set(titular, restantes);
+        else leiturasPorTitular.delete(titular);
+      }
+    },
+  });

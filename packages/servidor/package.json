@@ -23,7 +23,8 @@
     "./segredos": "./segredos.ts",
     "./rascunho": "./rascunho.ts",
     "./email": "./email.ts",
-    "./marca-da-sessao": "./marca-da-sessao.ts"
+    "./marca-da-sessao": "./marca-da-sessao.ts",
+    "./limites-de-abuso": "./limites-de-abuso.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",

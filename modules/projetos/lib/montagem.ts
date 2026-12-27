@@ -192,7 +192,12 @@ export interface LigacaoGuardada {
 /** Sem acesso, excluído ou sem leitura, nada do original sai daqui: nem o título que ele tinha. */
 const aparencia = (lido: ItemLido) =>
   "indisponivel" in lido
-    ? { titulo: null, situacao: null, destino: null, indisponivel: lido.indisponivel }
+    ? {
+        titulo: null,
+        situacao: lido.orientacao ?? null,
+        destino: null,
+        indisponivel: lido.indisponivel,
+      }
     : { ...lido, indisponivel: null };
 
 /**

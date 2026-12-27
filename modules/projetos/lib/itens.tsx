@@ -1,4 +1,5 @@
 /** "Itens ligados": o que o projeto reúne, por tipo, com o caminho até o original. */
+import { useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, type NomeIcone } from "@app/ui";
 import { useState } from "react";
 import { useAbrirDestino } from "./abrir.ts";
@@ -15,8 +16,8 @@ const MOTIVOS = {
 
 export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivado: boolean }) {
   const [inteiro, setInteiro] = useState<string | null>(null);
-  const { lido, erro, reler } = useItens(projeto, inteiro);
-  const [janela, setJanela] = useState<HTMLElement | null>(null);
+  const { lido, erro, semOrigem, reler } = useItens(projeto, inteiro);
+  const janela = useJanelaAberta<HTMLElement>();
   const [desligado, setDesligado] = useState<{ id: string; version: number } | null>(null);
   const { enviar, enviando, falha } = useEnvio();
 
@@ -49,7 +50,7 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
       className="projetos-itens"
       acao={
         arquivado ? undefined : (
-          <Botao variante="suave" onClick={(evento) => setJanela(evento.currentTarget)}>
+          <Botao variante="suave" onClick={(evento) => janela.abrir(evento.currentTarget)}>
             <Icone nome="mais" tamanho={16} />
             Vincular
           </Botao>
@@ -57,6 +58,9 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
       }
     >
       {erro && <AvisoDeFalha texto="Não foi possível ler os itens ligados." tentar={reler} />}
+      {semOrigem && (
+        <AvisoDeFalha texto="Não foi possível ler os nomes no Google Drive." tentar={reler} />
+      )}
       {!lido ? (
         !erro && <Esqueleto rotulo="Carregando os itens ligados…" />
       ) : lido.grupos.length === 0 ? (
@@ -89,14 +93,14 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
           {falha}
         </p>
       )}
-      {janela && (
+      {janela.montar((acionador, fechar) => (
         <JanelaDeVincular
           projeto={projeto}
-          acionador={janela}
-          aoFechar={() => setJanela(null)}
+          acionador={acionador}
+          aoFechar={fechar}
           aoLigar={reler}
         />
-      )}
+      ))}
     </Bloco>
   );
 }
@@ -163,7 +167,9 @@ function Item({
             <span className="projetos-item-ausente">
               Item indisponível · {MOTIVOS[item.indisponivel]}
             </span>
-            <span className="projetos-linha-legenda">{tipo}</span>
+            <span className="projetos-linha-legenda">
+              {[tipo, item.situacao].filter(Boolean).join(" · ")}
+            </span>
           </span>
           <Botao variante="texto" disabled={ocupado} onClick={desligar}>
             Remover vínculo

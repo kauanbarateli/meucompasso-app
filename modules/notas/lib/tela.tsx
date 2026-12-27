@@ -1,7 +1,13 @@
 /** A tela de Notas: cadernos e notas à esquerda, a nota aberta à direita. */
 
 import { FalhaGuardadaNaFila } from "@app/cliente/dados";
-import { useCliente, useConsulta, useProtegerRascunho, useRevalidar } from "@app/cliente/interface";
+import {
+  useCliente,
+  useConsulta,
+  useJanelaAberta,
+  useProtegerRascunho,
+  useRevalidar,
+} from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
 import { Botao, Esqueleto, Icone, type NomeIcone, TelaEstado } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
@@ -107,7 +113,7 @@ export function TelaNotas({
   const [comparando, setComparando] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void } | null>(null);
-  const [janela, setJanela] = useState<Janela | null>(null);
+  const janela = useJanelaAberta<Janela>();
   const [recorte, setRecorte] = useState<{ filtro: Filtro; itens: NotaNaLista[] } | null>(null);
   const cartoes = useRef(new Map<string, HTMLButtonElement>());
   const anterior = useRef<string | null>(null);
@@ -273,7 +279,7 @@ export function TelaNotas({
     const { salvamento } = edicao;
     await salvamento.salvarJa();
     if (!confirmado && salvamento.pendente()) {
-      setJanela({ tipo: "nao-salva" });
+      janela.abrir({ tipo: "nao-salva" });
       return;
     }
     // A que já foi excluída em outro lugar não se exclui de novo: só sai desta tela.
@@ -690,20 +696,20 @@ export function TelaNotas({
               {linhaDeCaderno("excluidas", "Excluídas", null, "arquivo")}
             </ul>
             <div className="notas-acoes-do-caderno">
-              <Botao variante="texto" onClick={() => setJanela({ tipo: "novo" })}>
+              <Botao variante="texto" onClick={() => janela.abrir({ tipo: "novo" })}>
                 Novo caderno
               </Botao>
               {cadernoAberto && (
                 <>
                   <Botao
                     variante="texto"
-                    onClick={() => setJanela({ tipo: "renomear", caderno: cadernoAberto })}
+                    onClick={() => janela.abrir({ tipo: "renomear", caderno: cadernoAberto })}
                   >
                     Renomear caderno
                   </Botao>
                   <Botao
                     variante="texto"
-                    onClick={() => setJanela({ tipo: "excluir", caderno: cadernoAberto })}
+                    onClick={() => janela.abrir({ tipo: "excluir", caderno: cadernoAberto })}
                   >
                     Excluir caderno
                   </Botao>
@@ -761,7 +767,7 @@ export function TelaNotas({
                 )}
               </>
             )}
-            <Botao variante="suave" onClick={() => setJanela({ tipo: "rapida" })}>
+            <Botao variante="suave" onClick={() => janela.abrir({ tipo: "rapida" })}>
               <Icone nome="mais" /> Nova nota rápida
             </Botao>
           </section>
@@ -834,43 +840,44 @@ export function TelaNotas({
         </section>
       </div>
 
-      {janela?.tipo === "rapida" && (
-        <JanelaDeNotaRapida
-          edicoes={edicoes}
-          aoFechar={() => {
-            setJanela(null);
-            revalidar(["cadernos", "notas"]);
-          }}
-        />
-      )}
-      {(janela?.tipo === "novo" || janela?.tipo === "renomear") && (
-        <JanelaDeNome
-          caderno={janela.tipo === "renomear" ? janela.caderno : null}
-          aoFeito={(id) => {
-            setFiltro(id);
-            revalidar(["cadernos", "notas"]);
-          }}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
-      {janela?.tipo === "nao-salva" && (
-        <JanelaDeTextoPorSalvar
-          aoExcluir={() => void excluir(true)}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
-      {janela?.tipo === "excluir" && (
-        <JanelaDeExclusao
-          caderno={janela.caderno}
-          outros={lista.filter(({ id }) => id !== janela.caderno.id)}
-          aoFeito={() => {
-            setFiltro("todas");
-            setAviso({ texto: "Caderno excluído." });
-            revalidar(["cadernos", "notas", "notasExcluidas"]);
-          }}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
+      {janela.montar((pedida, fechar) => (
+        <>
+          {pedida.tipo === "rapida" && (
+            <JanelaDeNotaRapida
+              edicoes={edicoes}
+              aoFechar={() => {
+                fechar();
+                revalidar(["cadernos", "notas"]);
+              }}
+            />
+          )}
+          {(pedida.tipo === "novo" || pedida.tipo === "renomear") && (
+            <JanelaDeNome
+              caderno={pedida.tipo === "renomear" ? pedida.caderno : null}
+              aoFeito={(id) => {
+                setFiltro(id);
+                revalidar(["cadernos", "notas"]);
+              }}
+              aoFechar={fechar}
+            />
+          )}
+          {pedida.tipo === "nao-salva" && (
+            <JanelaDeTextoPorSalvar aoExcluir={() => void excluir(true)} aoFechar={fechar} />
+          )}
+          {pedida.tipo === "excluir" && (
+            <JanelaDeExclusao
+              caderno={pedida.caderno}
+              outros={lista.filter(({ id }) => id !== pedida.caderno.id)}
+              aoFeito={() => {
+                setFiltro("todas");
+                setAviso({ texto: "Caderno excluído." });
+                revalidar(["cadernos", "notas", "notasExcluidas"]);
+              }}
+              aoFechar={fechar}
+            />
+          )}
+        </>
+      ))}
     </div>
   );
 }

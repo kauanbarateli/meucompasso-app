@@ -62,6 +62,7 @@ const manual = z.strictObject({
   mode: z.literal("manual"),
   revision: revisao.optional(),
   takeOver: z.boolean().optional(),
+  afterWithdrawal: z.boolean().optional(),
 });
 const calendario = z.strictObject({
   ...aviso,

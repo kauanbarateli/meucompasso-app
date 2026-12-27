@@ -8,6 +8,7 @@ import {
   useCliente,
   useConsulta,
   useHistoricoDoDialogo,
+  useJanelaAberta,
   useRelerTudo,
 } from "@app/cliente/interface";
 import {
@@ -262,7 +263,7 @@ function JanelaDoFuso({
 export function LinhaDoFuso({ daConta, Previa }: PreviaDoFuso & { daConta: Fuso }) {
   const { relogio } = useCliente();
   const { dados, erro, tentarDeNovo } = useFusoDaConta();
-  const [janela, setJanela] = useState<HTMLElement | null>(null);
+  const janela = useJanelaAberta<HTMLElement>();
   const naoReconhecido = dados && !dados.reconhecido ? dados.fuso : null;
   const rotulo = naoReconhecido ?? rotuloDoFuso(daConta, relogio.agora());
   return (
@@ -272,7 +273,7 @@ export function LinhaDoFuso({ daConta, Previa }: PreviaDoFuso & { daConta: Fuso 
           type="button"
           className="conta-fuso"
           aria-label={`Fuso horário: ${rotulo}. Trocar`}
-          onClick={(evento) => setJanela(evento.currentTarget)}
+          onClick={(evento) => janela.abrir(evento.currentTarget)}
         >
           <span className="conta-fuso-nome">{rotulo}</span>
           <Icone nome="avancar" tamanho={17} />
@@ -290,14 +291,10 @@ export function LinhaDoFuso({ daConta, Previa }: PreviaDoFuso & { daConta: Fuso 
           Não foi possível ler o fuso. Tentar de novo
         </Botao>
       )}
-      {janela && dados && (
-        <JanelaDoFuso
-          atual={dados}
-          acionador={janela}
-          Previa={Previa}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
+      {dados &&
+        janela.montar((acionador, fechar) => (
+          <JanelaDoFuso atual={dados} acionador={acionador} Previa={Previa} aoFechar={fechar} />
+        ))}
     </>
   );
 }
@@ -309,7 +306,7 @@ export function LinhaDoFuso({ daConta, Previa }: PreviaDoFuso & { daConta: Fuso 
 export function SugestaoDeFuso({ Previa }: PreviaDoFuso) {
   const { relogio } = useCliente();
   const { dados } = useFusoDaConta();
-  const [janela, setJanela] = useState<HTMLElement | null>(null);
+  const janela = useJanelaAberta<HTMLElement>();
   const { mandar, enviando, falha } = useComandoDoFuso();
   const aparelho = useFusoDoAparelho();
   if (!dados) return null;
@@ -318,7 +315,7 @@ export function SugestaoDeFuso({ Previa }: PreviaDoFuso) {
     doAparelho: aparelho,
     recusados: dados.recusados,
   });
-  if (!sugerido && !janela) return null;
+  if (!sugerido && !janela.aberta) return null;
   const momento = relogio.agora();
   const daConta = regiaoConhecida(dados.fuso);
   return (
@@ -329,7 +326,7 @@ export function SugestaoDeFuso({ Previa }: PreviaDoFuso) {
             Este aparelho está em {rotuloDoFuso(sugerido, momento)}, e a sua conta usa{" "}
             {daConta ? rotuloDoFuso(daConta, momento) : dados.fuso}.
           </p>
-          <Botao variante="contorno" onClick={(evento) => setJanela(evento.currentTarget)}>
+          <Botao variante="contorno" onClick={(evento) => janela.abrir(evento.currentTarget)}>
             Trocar
           </Botao>
           <Botao
@@ -350,15 +347,15 @@ export function SugestaoDeFuso({ Previa }: PreviaDoFuso) {
           )}
         </aside>
       )}
-      {janela && (
+      {janela.montar((acionador, fechar) => (
         <JanelaDoFuso
           atual={dados}
           sugerido={sugerido ?? undefined}
-          acionador={janela}
+          acionador={acionador}
           Previa={Previa}
-          aoFechar={() => setJanela(null)}
+          aoFechar={fechar}
         />
-      )}
+      ))}
     </>
   );
 }

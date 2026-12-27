@@ -782,3 +782,45 @@ for (const tema of ["light", "dark"] as const) {
     }
   });
 }
+
+test("o desafio de cadastro é anunciado, preserva os campos e envia a resposta", async ({
+  page,
+}) => {
+  let pedidos = 0;
+  let enviado: unknown;
+  await page.route("**/api/conta", async (rota) => {
+    pedidos++;
+    enviado = rota.request().postDataJSON();
+    if (pedidos === 1) {
+      await rota.fulfill({
+        status: 429,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "desafio_necessario",
+            message: "Resolva o desafio para continuar.",
+            desafio: { token: "prova-sintetica", pergunta: "Quanto é cinco mais três?" },
+          },
+        }),
+      });
+      return;
+    }
+    await rota.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { message: "Ensaio recebido." } }),
+    });
+  });
+  const pessoa = novaPessoa();
+  await page.goto("/criar-conta");
+  await preencher(page, pessoa);
+  await criar(page);
+  await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
+  await expect(page.getByLabel("Nome")).toHaveValue(pessoa.nome);
+  await expect(page.getByLabel("E-mail")).toHaveValue(pessoa.email);
+  await expect(page.getByLabel("Senha")).toHaveValue(pessoa.senha);
+  await page.getByLabel("Quanto é cinco mais três?").fill("8");
+  await criar(page);
+  await expect.poll(() => pedidos).toBe(2);
+  expect(enviado).toMatchObject({ desafio: { token: "prova-sintetica", resposta: "8" } });
+});

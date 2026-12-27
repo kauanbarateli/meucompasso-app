@@ -48,8 +48,10 @@ import { notasNoServidor } from "@app/notas/servidor";
 import { painelNoServidor } from "@app/painel/servidor";
 import { criarProjetosNoServidor, reunirVinculaveis } from "@app/projetos/servidor";
 import {
+  bytesDeTranscricao,
   calendarioComTranscricaoAutorizada,
   criarReunioesNoServidor,
+  gravacoesDeTranscricao,
   reunioesNoServidor,
 } from "@app/reunioes/servidor";
 import { criarServidorDeAgentes } from "@app/servidor/agentes";
@@ -100,6 +102,7 @@ import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
 import { fonteDeOcorrenciasDeTranscricao } from "./fonte-de-transcricao.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
+import { limitarSenha } from "./limite-de-senha.ts";
 import { registroDeExclusoesDoAmbiente } from "./registro-de-exclusoes.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarResumoComIa } from "./resumo-ia.ts";
@@ -323,6 +326,9 @@ export function montar(
   receberDiagnostico?: (registro: Diagnostico) => void,
   enviarAlerta?: EnviarAlerta,
 ): Montagem {
+  // Ainda não há desafio real: ativar o limite em produção falha fechado.
+  if (process.env.NODE_ENV === "production" && process.env.ABUSO_LIMITES_ATIVOS === "sim")
+    throw new Error("Limites de abuso exigem desafio real.");
   // O endereço é o do papel do serviço. Com o papel que migra, a API recusa atender.
   const connectionString = exigirAmbiente("BANCO_SERVICO_URL");
   const banco = criarBanco({ connectionString });
@@ -336,6 +342,11 @@ export function montar(
     conexoes: banco.conexoes,
     segredo: exigirAmbiente("SESSAO_SEGREDO"),
     origem,
+    limiteDeSenhaAtivo: () => process.env.ABUSO_LIMITES_ATIVOS === "sim",
+    reservarCredencial: async (sessao) => {
+      const reserva = await limitarSenha(banco.conexoes, null, { credencial: sessao });
+      return reserva.situacao === "permitido" ? { concluir: reserva.concluir } : null;
+    },
     ...OPCOES_DOS_CLIENTES,
   });
   const chave = exigirAmbiente("RECIBO_CHAVE");
@@ -478,12 +489,15 @@ export function montar(
       },
     }),
   });
+  const registroDeExclusoes = registroDeExclusoesDoAmbiente(process.env, origem);
   const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
     criarReunioesNoServidor(
       resumoComIa.prever,
       (contexto, calendario) => conexoes.ajustarCalendario(contexto, identificador(calendario)),
       fonteDeOcorrenciasDeTranscricao,
+      // A cópia do marcador da reunião retirada vai ao mesmo registro das contas (ADR 0120).
+      { ...(registroDeExclusoes && { registro: registroDeExclusoes }) },
     ),
     operacoes.modulo,
     clickup,
@@ -718,6 +732,16 @@ export function montar(
   const fontes: Montagem["fontes"] = {
     aceitesExigidos,
     banco,
+    cotasDeContaNova: () =>
+      process.env.ABUSO_LIMITES_ATIVOS === "sim"
+        ? {
+            dias: Number(process.env.LIMITE_CONTA_NOVA_DIAS ?? "7"),
+            gravacoesPorDia: Number(process.env.LIMITE_CONTA_NOVA_GRAVACOES_DIA ?? "1000"),
+            arquivosBytes: Number(process.env.LIMITE_CONTA_NOVA_ARQUIVOS_BYTES ?? "20000000"),
+            outrasGravacoes: gravacoesDeTranscricao,
+            outrosBytes: bytesDeTranscricao,
+          }
+        : null,
     sessoes: identidade,
     conta: CONTA,
     modulos,
@@ -741,7 +765,6 @@ export function montar(
     exclusoes: FORA_DA_EXPORTACAO,
     ...(armazenamento && { armazenamento: armazenamento.porta }),
   });
-  const registroDeExclusoes = registroDeExclusoesDoAmbiente(process.env, origem);
   const executor = criarExecutor({
     // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
     // Cabem os cinco de cada módulo e a tomada.

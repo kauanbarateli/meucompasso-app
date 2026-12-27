@@ -28,18 +28,26 @@ export interface DadosDoCadastro {
   fuso: string;
   /** A versão de cada texto marcado. Nulo com a caixa desmarcada. */
   aceite: Record<string, number> | null;
+  desafio?: { token: string; resposta: string };
 }
 
 export class CadastroRecusado extends Error {
   /** O campo a corrigir, quando é um só. */
   readonly campo: string | undefined;
   readonly emailEmUso: boolean;
+  readonly desafio: { token: string; pergunta: string } | undefined;
 
-  constructor(mensagem: string, campo?: string, emailEmUso = false) {
+  constructor(
+    mensagem: string,
+    campo?: string,
+    emailEmUso = false,
+    desafio?: { token: string; pergunta: string },
+  ) {
     super(mensagem);
     this.name = "CadastroRecusado";
     this.campo = campo;
     this.emailEmUso = emailEmUso;
+    this.desafio = desafio;
   }
 }
 
@@ -66,6 +74,7 @@ export function CriarConta({
   const emAndamento = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<CadastroRecusado | null>(null);
+  const [desafio, setDesafio] = useState<{ token: string; pergunta: string }>();
   const [opcoes, setOpcoes] = useState<{ fuso: string; nome: string }[]>(() =>
     fusos.map((fuso) => ({ fuso, nome: fuso.replaceAll("_", " ") })),
   );
@@ -94,6 +103,8 @@ export function CriarConta({
   useEffect(() => {
     if (falha?.campo) {
       formulario.current?.querySelector<HTMLElement>(`[name="${falha.campo}"]`)?.focus();
+    } else if (falha?.desafio) {
+      formulario.current?.querySelector<HTMLElement>('[name="resposta-desafio"]')?.focus();
     }
   }, [falha]);
 
@@ -113,8 +124,10 @@ export function CriarConta({
         senha: ler("senha"),
         fuso,
         aceite: campos.has("aceite") ? textos : null,
+        ...(desafio && { desafio: { token: desafio.token, resposta: ler("resposta-desafio") } }),
       });
     } catch (erro) {
+      if (erro instanceof CadastroRecusado && erro.desafio) setDesafio(erro.desafio);
       setFalha(
         erro instanceof CadastroRecusado
           ? erro
@@ -204,6 +217,15 @@ export function CriarConta({
               </a>
             </p>
           </div>
+          {desafio && (
+            <Campo
+              id="resposta-desafio"
+              name="resposta-desafio"
+              rotulo={desafio.pergunta}
+              autoComplete="off"
+              required
+            />
+          )}
           {falha && !falha.campo && (
             <p role="alert" className="erro entrada-falha">
               {falha.message}

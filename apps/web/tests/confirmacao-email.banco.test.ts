@@ -533,3 +533,52 @@ it("as três ações de e-mail exigem escrita e são reservadas ao aplicativo", 
     espiao.mockRestore();
   }
 });
+
+it("novo código não reinicia o limite por conta, mas o link ainda funciona", async () => {
+  vi.stubEnv("ABUSO_LIMITES_ATIVOS", "nao");
+  const pessoa = await criarContaSintetica();
+  await montagem().assentarEntregas();
+  const primeiro = await montagem().identidade.confirmacaoDeEmail.emitir(
+    pessoa.titular,
+    montagem().relogio.agora(),
+  );
+  if (!primeiro) throw new Error("Código sintético indisponível.");
+  vi.stubEnv("ABUSO_LIMITES_ATIVOS", "sim");
+  try {
+    const errado = primeiro.codigo === "000000" ? "111111" : "000000";
+    for (let indice = 0; indice < 5; indice++)
+      expect(
+        (await enviar(confirmar, { codigo: errado }, pessoa.cookie, pessoa.titular)).status,
+      ).toBe(400);
+    const outro = await montagem().identidade.confirmacaoDeEmail.emitir(
+      pessoa.titular,
+      montagem().relogio.agora(),
+    );
+    if (!outro) throw new Error("Outro código sintético indisponível.");
+    expect(
+      (await enviar(confirmar, { codigo: outro.codigo }, pessoa.cookie, pessoa.titular)).status,
+    ).toBe(429);
+    expect(
+      (await enviar(confirmar, { token: outro.token }, pessoa.cookie, pessoa.titular)).status,
+    ).toBe(200);
+  } finally {
+    vi.stubEnv("ABUSO_LIMITES_ATIVOS", "nao");
+  }
+});
+
+it("após três disputas por endereço, não envia outra e mantém a mesma resposta", async () => {
+  vi.stubEnv("ABUSO_LIMITES_ATIVOS", "nao");
+  const pessoa = await criarContaSintetica();
+  await montagem().assentarEntregas();
+  montagem().caixaDeEmail?.retirar(pessoa.email);
+  const respostas: string[] = [];
+  for (let indice = 0; indice < 4; indice++) {
+    const resposta = await enviar(recuperar, { email: pessoa.email });
+    expect(resposta.status).toBe(200);
+    respostas.push(await resposta.text());
+    await montagem().assentarEntregas();
+    const mensagens = montagem().caixaDeEmail?.retirar(pessoa.email) ?? [];
+    expect(mensagens.map((mensagem) => mensagem.tipo)).toEqual(indice < 3 ? ["disputa"] : []);
+  }
+  expect(new Set(respostas).size).toBe(1);
+});

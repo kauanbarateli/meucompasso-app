@@ -5,7 +5,7 @@ O contrato deriva de `timbro.openapi.json`, `timbro.v1.schema.json`,
 Os 24 pedidos de [casos.json](casos.json) e o [exemplo](transcricao.exemplo.json)
 são sintéticos. Em cada caso, `code: null` indica aceite.
 
-O [OpenAPI](openapi.json) usa `/api` como base. A autorização é manual. Calendário bem formado recebe `calendario_indisponivel` até TB02-06; retirada fica para TB03-02. A republicação está descrita abaixo.
+O [OpenAPI](openapi.json) usa `/api` como base. A autorização é manual. Calendário bem formado recebe `calendario_indisponivel` até TB02-06. A republicação e a retirada estão descritas abaixo.
 
 A transcrição admite 4.000.000 bytes de corpo JSON em UTF-8. A amostra
 sintética de quatro horas (14.400.000 ms de reunião), com 3.600 falas,
@@ -53,7 +53,7 @@ por fala. Uma lista acima do teto recebe 422 com `lista_grande`.
 | 409 | `outro_emissor` | Outra instalação publicou a revisão atual; é preciso confirmar a troca. |
 | 409 | `revisao_indisponivel` | A revisão pedida não é a primeira nem a seguinte à atual. A resposta leva `currentRevision` (zero se nada foi recebido), de onde o aplicativo volta a contar depois de uma cópia restaurada. |
 | 409 | `drive_indisponivel` | O Drive não tem destino disponível. A resposta orienta como liberar espaço. |
-| 410 | `publicacao_retirada` | A cópia foi excluída definitivamente. |
+| 410 | `reuniao_retirada` | A reunião foi retirada pelo Timbro ou apagada de vez no Drive. |
 
 ## Republicar uma correção
 
@@ -64,6 +64,14 @@ O PUT de transcrição leva a mesma sessão, publicação e revisão da autoriza
 O serviço confere a revisão antes do emissor: revisão menor ou igual à atual recebe `revisao_antiga`, com `currentRevision` (a atual daquela sessão na conta que pede), se não for a repetição de uma entrega já concluída com a mesma chave e o mesmo conteúdo. Essa repetição devolve o recibo original, mesmo depois de revisão mais nova; reutilizar a chave com outro conteúdo recebe `conteudo_diferente`. Não é permitido saltar revisões: uma posterior à seguinte recebe `revisao_indisponivel`.
 
 A instalação é o aparelho pareado. A que publicou por último é o emissor. Outra instalação da mesma conta que solicita a revisão seguinte recebe `outro_emissor`; se a pessoa confirmar a troca, ela faz nova autorização manual para essa revisão com `takeOver: true`. O campo opcional pertence ao corpo da autorização e sua ausência equivale a `false`. A confirmação vale somente para a publicação autorizada; o novo emissor só muda após o recebimento concluído. A ordem de recusas impede que uma revisão antiga seja aceita por `takeOver`. Outra conta não recebe dados da publicação nem dos emissores. O contrato não inclui nomes ou identificadores da outra instalação nas recusas.
+
+## Retirar e enviar de novo
+
+`DELETE /v1/timbro/publications/{publicationId}` retira a reunião inteira daquela publicação: todas as revisões da sessão. Exige a capacidade `transcricoes.retirar`. O texto sai na mesma transação e a resposta é o estado `revoked`; trechos e derivados saem por trabalho em até uma hora. Repetir devolve o mesmo, sem alcançar o que foi enviado depois. Apagar de vez o documento no Drive tem o mesmo efeito. A consulta de qualquer publicação retirada devolve `revoked`: é assim que o Timbro fica sabendo, no próximo contato.
+
+Depois da retirada, autorização e entrega da sessão recebem 410 `reuniao_retirada`, de qualquer instalação, inclusive a repetição de uma chave já aceita. A entrega é definitiva: não se tenta de novo. Só o gesto de enviar de novo traz a reunião de volta: uma autorização manual nova, com `publicationId` novo e [`afterWithdrawal: true`](autorizacao.reenvio.exemplo.json). Ela cria outro documento, a partir da revisão 1, e as correções seguintes dessa sessão também levam o campo. A publicação retirada continua retirada.
+
+Uma autorização registrada antes da retirada não é aceita depois, mesmo com o campo. O campo não diz qual retirada a pessoa viu: um pedido de enviar de novo que ficou sem rede e nunca chegou a ser autorizado passa mesmo que a reunião tenha sido retirada outra vez nesse meio-tempo.
 
 Uma credencial revogada ou uma sessão encerrada durante o envio recebe
 401. A capacidade retirada durante o envio recebe 403. O aceite pendente

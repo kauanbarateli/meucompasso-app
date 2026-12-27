@@ -8,6 +8,7 @@ import type { Sessao } from "../identidade.ts";
 import type { FinalidadeDeArquivo, Transacao } from "../modulo.ts";
 import { contaComAceite } from "./aceite.ts";
 import { canonico } from "./canonico.ts";
+import { exigirCotaDeArquivo } from "./cotas-conta-nova.ts";
 import {
   ImagemGrande,
   ImagemInvalida,
@@ -316,6 +317,19 @@ export async function finalizarArquivo(
       tipo = imagem.tipo;
       tamanhoArmazenado = imagem.bytes.byteLength;
       if (tamanhoArmazenado > LIMITES.arquivos.arquivoBytes) throw new ImagemInvalida();
+      const cotas = fontes.cotasDeContaNova?.() ?? null;
+      if (cotas)
+        await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
+          await travarContador(banco);
+          await exigirCotaDeArquivo(banco, sessao.titular, cotas, tamanhoArmazenado, versao);
+          const atualizada = await sql<{ id: string }>`UPDATE stored_versions
+          SET quota_reserved_size = greatest(declared_size, ${tamanhoArmazenado})
+          WHERE owner_id = ${sessao.titular} AND id = ${versao} AND status = 'checking'
+            AND checking_token = ${preparo.token} AND checking_until > statement_timestamp() RETURNING id`.execute(
+            banco,
+          );
+          if (!atualizada.rows[0]) throw new Recusa("em_andamento");
+        });
       armazenado = createHash("sha256").update(imagem.bytes).digest();
       const bytes = new ReadableStream<Uint8Array>({
         start(controle) {

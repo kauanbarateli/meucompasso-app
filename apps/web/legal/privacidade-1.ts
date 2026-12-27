@@ -323,6 +323,11 @@ export default {
           prazo: "Até a exclusão da conta.",
         },
         {
+          nome: "A marca de cada reunião retirada: identificador da sessão e datas, sem título nem texto.",
+          paraQue: "Impedir que uma entrega antiga ou uma restauração traga a reunião de volta.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
           nome: "Os derivados das transcrições, seu tipo e a revisão de origem.",
           paraQue: "Apresentar e retirar os conteúdos derivados da transcrição.",
           prazo: "Até a exclusão da transcrição ou da conta.",
@@ -330,6 +335,11 @@ export default {
         {
           nome: "O que você decidiu sobre cada sugestão de tarefa de uma reunião e qual fala a originou, sem o texto dela.",
           paraQue: "Não propor de novo o que já virou tarefa e ligar a tarefa à reunião.",
+          prazo: "Até a exclusão da transcrição ou da conta.",
+        },
+        {
+          nome: "O andamento da procura de tarefas, a revisão e o custo previsto.",
+          paraQue: "Informar o estado da procura e controlar sua execução.",
           prazo: "Até a exclusão da transcrição ou da conta.",
         },
         {
@@ -718,6 +728,22 @@ export default {
           nome: "Resumos de confirmação de endereço, tentativas e prazo.",
           paraQue: "Confirmar o endereço na sessão da própria conta.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "Um resumo temporário da rede e a contagem de tentativas de cadastro.",
+          paraQue: "Conter cadastros automáticos e proteger a disponibilidade do serviço.",
+          prazo: "Até 24 horas depois do fim da janela de contagem.",
+        },
+        {
+          nome: "Resumos temporários da conta, da rede ou da credencial e resultados de tentativas.",
+          paraQue: "Conter tentativas de senha e de código sem guardar o endereço de rede.",
+          prazo: "Até 24 horas depois do fim da janela de contagem.",
+        },
+        {
+          nome: "Uma reserva temporária de cadastro e um resumo da conta criada.",
+          paraQue: "Conter a criação de contas em concorrência sem guardar o endereço.",
+          prazo:
+            "Janela de 24 horas, mais até 24 horas para limpeza. As linhas ficam fora das cópias.",
         },
         {
           nome: "O resumo do link de recuperação, a conta e o prazo.",

@@ -1,7 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { setTimeout as esperar } from "node:timers/promises";
 import {
   cabecalhoDaTranscricao,
+  excluirTranscricoesDoDrive,
   existeTranscricaoNoDrive,
   registrarTranscricaoNoDrive,
   revisarTranscricaoNoDrive,
@@ -9,10 +10,13 @@ import {
   trechosDaTranscricaoNoDrive,
 } from "@app/arquivos/servidor";
 import { type Id, identificador } from "@app/base/identificadores";
+import { instante } from "@app/base/tempo";
 import {
   contaComAceite,
   type Diagnostico,
   descreverFalha,
+  exigirCotaDeArquivo,
+  exigirCotaDeGravacao,
   type FontesDaApi,
   Recusa,
 } from "@app/servidor/api";
@@ -30,6 +34,7 @@ import {
   parteDaContaPorId,
   reabrirCancelados,
   SEM_PENDENCIAS,
+  type Trabalho,
   type Transacao,
   travarContadorDeMudancas,
 } from "@app/servidor/modulo";
@@ -61,6 +66,7 @@ import {
   comandosDeSugestoes,
   consultarOrigemDaTarefa,
   consultarSugestoes,
+  TRABALHO_DAS_SUGESTOES,
 } from "./lib/sugestoes.ts";
 import { reuniaoVinculavel } from "./lib/vinculavel.ts";
 import { comandosDeVinculo, consultaDeCandidatos } from "./lib/vinculo-manual.ts";
@@ -108,6 +114,7 @@ export async function retomarResumosDaReuniao(contexto: Contexto) {
 }
 
 export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
+export const CAPACIDADE_DE_RETIRADA = "transcricoes.retirar";
 const CAPACIDADE_DE_OCORRENCIAS = "transcricoes.ocorrencias";
 
 const PUBLICACOES = "/api/v1/timbro/publications";
@@ -134,6 +141,8 @@ interface Publicacao {
   occurrence_ref: string | null;
   device_id: string | null;
   take_over: boolean;
+  after_withdrawal: boolean;
+  withdrawn_at: Date | null;
 }
 
 type TitularDaPublicacao = Pick<Sessao, "titular" | "cliente" | "aparelho">;
@@ -148,7 +157,8 @@ async function buscarPublicacao(banco: Transacao, sessao: TitularDaPublicacao, i
   const {
     rows: [publicacao],
   } = await sql<Publicacao>`
-    SELECT id, session_id, notice_version, document_id, version, digest, mode, rule_id, rule_version, occurrence_ref, device_id, take_over
+    SELECT id, session_id, notice_version, document_id, version, digest, mode, rule_id,
+      rule_version, occurrence_ref, device_id, take_over, after_withdrawal, withdrawn_at
     FROM meeting_publications
     WHERE owner_id = ${sessao.titular} AND client_id = ${sessao.cliente} AND id = ${id}
   `.execute(banco);
@@ -167,13 +177,14 @@ interface Recebida {
   device_id: string | null;
 }
 
-/** A atual é a maior revisão recebida da sessão, por qualquer instalação do mesmo titular. */
+/** A atual é a maior revisão recebida e não retirada da sessão, por qualquer instalação. */
 async function revisaoRecebida(banco: Transacao, titular: Sessao["titular"], sessao: string) {
   const {
     rows: [atual],
   } = await sql<Recebida>`
     SELECT version, document_id, device_id FROM meeting_publications
     WHERE owner_id = ${titular} AND session_id = ${sessao} AND document_id IS NOT NULL
+      AND withdrawn_at IS NULL
     ORDER BY version DESC LIMIT 1
   `.execute(banco);
   return atual;
@@ -187,7 +198,7 @@ async function conferirSequencia(
   { revisao, troca }: { revisao: number; troca: boolean },
 ) {
   if (atual && !(await existeTranscricaoNoDrive(banco, sessao.titular, atual.document_id))) {
-    throw new FalhaDePublicacao(410, "publicacao_retirada");
+    throw new FalhaDePublicacao(410, "reuniao_retirada");
   }
   const corrente = atual?.version ?? 0;
   if (revisao <= corrente) throw new FalhaDePublicacao(409, "revisao_antiga", corrente);
@@ -208,18 +219,64 @@ function estado(publicacao: Publicacao) {
   };
 }
 
+const retirada = (publicacao: Publicacao) => ({
+  publicationId: publicacao.id,
+  sessionId: publicacao.session_id,
+  status: "revoked",
+});
+
 async function estadoAtual(banco: Transacao, titular: Sessao["titular"], publicacao: Publicacao) {
   if (
-    publicacao.document_id &&
-    !(await existeTranscricaoNoDrive(banco, titular, publicacao.document_id))
+    publicacao.withdrawn_at ||
+    (publicacao.document_id &&
+      !(await existeTranscricaoNoDrive(banco, titular, publicacao.document_id)))
   ) {
-    return {
-      publicationId: publicacao.id,
-      sessionId: publicacao.session_id,
-      status: "revoked",
-    };
+    return retirada(publicacao);
   }
   return estado(publicacao);
+}
+
+async function reuniaoRetirada(banco: Transacao, titular: Sessao["titular"], sessao: string) {
+  const { rows } = await sql`
+    SELECT 1 FROM meeting_withdrawals WHERE owner_id = ${titular} AND session_id = ${sessao}
+  `.execute(banco);
+  return rows.length > 0;
+}
+
+/**
+ * Retira a reunião inteira: o marcador e o fim do texto na mesma transação. O que sobra em
+ * outros lugares sai pelo trabalho agendado aqui (ADR 0120).
+ */
+async function retirarReuniao(contexto: Contexto, sessao: string) {
+  const { banco, titular, agora } = contexto;
+  await sql`
+    INSERT INTO meeting_withdrawals (owner_id, session_id, withdrawn_at)
+    VALUES (${titular}, ${sessao}, ${agora})
+    ON CONFLICT (owner_id, session_id)
+      DO UPDATE SET withdrawn_at = excluded.withdrawn_at, recorded_at = NULL
+  `.execute(banco);
+  const { rows } = await sql<{ document_id: Id | null }>`
+    UPDATE meeting_publications SET withdrawn_at = ${agora}
+    WHERE owner_id = ${titular} AND session_id = ${sessao} AND withdrawn_at IS NULL
+    RETURNING document_id
+  `.execute(banco);
+  await excluirTranscricoesDoDrive(
+    contexto,
+    rows.flatMap(({ document_id }) => (document_id ? [document_id] : [])),
+  );
+  await agendar(contexto, {
+    id: randomUUID() as Id,
+    modulo: "reunioes",
+    tipo: "retirada",
+    entidade: sessao as Id,
+  });
+}
+
+async function retirar(contexto: Contexto, sessao: TitularDaPublicacao, id: string) {
+  const publicacao = await lerPublicacao(contexto.banco, sessao, id);
+  // Repetir, ou retirar uma publicação já retirada, não alcança o que foi enviado depois.
+  if (!publicacao.withdrawn_at) await retirarReuniao(contexto, publicacao.session_id);
+  return retirada(publicacao);
 }
 
 async function conferirCalendario(
@@ -305,14 +362,22 @@ async function autorizar(
   const { banco, agora } = contexto;
   if (dados.mode === "calendar") await conferirCalendario(contexto, sessao, dados, fonte);
   const pedida = { revisao: dados.revision ?? 1, troca: dados.takeOver ?? false };
+  // A regra por calendário não tem o campo: depois da retirada, ela é sempre recusada.
+  const reenvio = dados.mode === "manual" && (dados.afterWithdrawal ?? false);
   if (!(await buscarPublicacao(banco, sessao, id))) {
+    // Depois da retirada, só o gesto de enviar de novo autoriza, de qualquer instalação.
+    if (!reenvio && (await reuniaoRetirada(banco, sessao.titular, dados.sessionId))) {
+      throw new FalhaDePublicacao(410, "reuniao_retirada");
+    }
     const atual = await revisaoRecebida(banco, sessao.titular, dados.sessionId);
     await conferirSequencia(banco, sessao, atual, pedida);
     await sql`
       INSERT INTO meeting_publications
-        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, version, device_id, take_over, rule_id, rule_version, occurrence_ref)
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, version, device_id,
+         take_over, after_withdrawal, rule_id, rule_version, occurrence_ref)
       VALUES (${sessao.titular}, ${id}, ${dados.sessionId}, ${sessao.cliente}, ${dados.mode},
         ${dados.noticeVersion}, ${agora}, ${pedida.revisao}, ${instalacaoDe(sessao)}, ${pedida.troca},
+        ${reenvio},
         ${dados.mode === "calendar" ? dados.ruleId : null}, ${dados.mode === "calendar" ? dados.ruleVersion : null},
         ${dados.mode === "calendar" ? dados.occurrenceRef : null})
       ON CONFLICT (owner_id, id) DO NOTHING
@@ -320,11 +385,13 @@ async function autorizar(
   }
   // Repetir a mesma autorização vale mesmo depois de revisão mais nova: ela não grava texto.
   const publicacao = await lerPublicacao(banco, sessao, id);
+  if (publicacao.withdrawn_at) throw new FalhaDePublicacao(410, "reuniao_retirada");
   if (
     publicacao.session_id !== dados.sessionId ||
     publicacao.notice_version !== dados.noticeVersion ||
     publicacao.version !== pedida.revisao ||
     publicacao.take_over !== pedida.troca ||
+    publicacao.after_withdrawal !== reenvio ||
     !daMesmaInstalacao(publicacao, sessao) ||
     publicacao.mode !== dados.mode ||
     (dados.mode === "calendar" &&
@@ -350,7 +417,7 @@ async function revisarDocumento(
     json,
     bytes: Buffer.byteLength(json, "utf8"),
   });
-  if (!revisado) throw new FalhaDePublicacao(410, "publicacao_retirada");
+  if (!revisado) throw new FalhaDePublicacao(410, "reuniao_retirada");
   await apagarDerivadosDaTranscricao(contexto, documento, dados.revision);
   return documento;
 }
@@ -390,10 +457,10 @@ async function publicar(
   sessao: TitularDaPublicacao,
   dados: Transcricao,
   chave: string,
-  fontes: Pick<FontesDaApi, "chave" | "ids">,
+  fontes: Pick<FontesDaApi, "chave" | "ids" | "cotasDeContaNova">,
   fonte: FonteDeOcorrenciasDeTranscricao | undefined,
 ) {
-  const { banco, titular, agora } = contexto;
+  const { banco, titular } = contexto;
   const atual = await lerPublicacao(banco, sessao, dados.publicationId);
   if (atual.session_id !== dados.sessionId || !daMesmaInstalacao(atual, sessao))
     throw new Recusa("nao_encontrado");
@@ -416,6 +483,8 @@ async function publicar(
       fonte,
     );
   }
+  // Uma entrega pedida antes da retirada é recusada de vez, mesmo com a chave já usada.
+  if (atual.withdrawn_at) throw new FalhaDePublicacao(410, "reuniao_retirada");
 
   // O validador devolve os campos na ordem do esquema, preservando a ordem das listas.
   const json = JSON.stringify(dados);
@@ -440,7 +509,7 @@ async function publicar(
       throw new FalhaDePublicacao(409, "conteudo_diferente");
     }
     if (atual.document_id && !(await existeTranscricaoNoDrive(banco, titular, atual.document_id))) {
-      throw new FalhaDePublicacao(410, "publicacao_retirada");
+      throw new FalhaDePublicacao(410, "reuniao_retirada");
     }
     return estado(atual);
   }
@@ -455,6 +524,21 @@ async function publicar(
     throw new FalhaDePublicacao(409, "revisao_indisponivel", anterior?.version ?? 0);
   }
 
+  const cotas = fontes.cotasDeContaNova?.() ?? null;
+  await exigirCotaDeGravacao(contexto, cotas);
+  const { rows: tamanhos } = anterior
+    ? await sql<{ total: string }>`SELECT stored_size::text AS total FROM drive_transcripts
+        WHERE owner_id = ${titular} AND id = ${anterior.document_id}`.execute(banco)
+    : { rows: [] };
+  const anteriorBytes = Number(tamanhos[0]?.total ?? 0);
+  await exigirCotaDeArquivo(
+    banco,
+    titular,
+    cotas,
+    Buffer.byteLength(json, "utf8"),
+    null,
+    anteriorBytes,
+  );
   const documento = anterior
     ? await revisarDocumento(contexto, anterior.document_id, dados, json)
     : await criarDocumento(contexto, dados, json, fontes.ids);
@@ -465,7 +549,7 @@ async function publicar(
   await agendarPreparo(contexto, documento, fontes.ids.novo());
   await sql`
     INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
-    VALUES (${titular}, ${sessao.cliente}, ${chave}, ${atual.id}, ${agora})
+    VALUES (${titular}, ${sessao.cliente}, ${chave}, ${atual.id}, clock_timestamp())
   `.execute(banco);
   return estado({ ...atual, document_id: documento });
 }
@@ -483,6 +567,24 @@ export type {
   FonteDeOcorrenciasDeTranscricao,
   OcorrenciaDoCalendario,
 } from "./lib/fontes-de-calendario.ts";
+
+/** Medidas de transcrições para a cota comum, lidas sob a trava da conta. */
+export async function gravacoesDeTranscricao(contexto: Contexto): Promise<number> {
+  const { rows } = await sql<{
+    total: string;
+  }>`SELECT count(*)::text AS total FROM meeting_delivery_keys
+    WHERE owner_id = ${contexto.titular} AND received_at >=
+      (date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`.execute(
+    contexto.banco,
+  );
+  return Number(rows[0]?.total ?? 0);
+}
+
+export async function bytesDeTranscricao(banco: Transacao, titular: Id): Promise<number> {
+  const { rows } = await sql<{ total: string }>`SELECT coalesce(sum(stored_size), 0)::text AS total
+    FROM drive_transcripts WHERE owner_id = ${titular}`.execute(banco);
+  return Number(rows[0]?.total ?? 0);
+}
 
 export function criarApiDoTimbro(
   fontes: FontesDaApi,
@@ -517,7 +619,9 @@ export function criarApiDoTimbro(
         const listaDeOcorrencias = caminho === OCORRENCIAS && pedido.method === "GET";
         const capacidade = listaDeOcorrencias
           ? CAPACIDADE_DE_OCORRENCIAS
-          : CAPACIDADE_DE_PUBLICACAO;
+          : pedido.method === "DELETE"
+            ? CAPACIDADE_DE_RETIRADA
+            : CAPACIDADE_DE_PUBLICACAO;
         if (
           sessao.canal !== "timbro" ||
           sessao.capacidades === "todas" ||
@@ -676,7 +780,7 @@ export function criarApiDoTimbro(
                   banco,
                   pedido,
                   sessao,
-                  CAPACIDADE_DE_PUBLICACAO,
+                  capacidade,
                   fontes.relogio.agora(),
                 );
                 if (recusa) throw new Recusa(recusa);
@@ -714,12 +818,15 @@ export function criarApiDoTimbro(
           return Response.json(resposta, { headers });
         }
 
+        if (!consulta) {
+          const resposta = await gravar((contexto) => retirar(contexto, sessao, id));
+          return Response.json(resposta, { headers });
+        }
         const atual = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
           await contaComAceite(fontes, banco, sessao.titular);
           const publicacao = await lerPublicacao(banco, sessao, id);
           return estadoAtual(banco, sessao.titular, publicacao);
         });
-        if (!consulta) throw new FalhaDePublicacao(501, "retirada_indisponivel");
         return Response.json(atual, { headers });
       } catch (erro) {
         const falha =
@@ -769,6 +876,8 @@ const publicacoesNaCopia = parteDaContaPorId(
         "rule_version",
         "device_id",
         "take_over",
+        "after_withdrawal",
+        "withdrawn_at",
       ])
       .where("owner_id", "=", titular),
   "id",
@@ -792,6 +901,29 @@ const publicacoesNaCopia = parteDaContaPorId(
         rule_version: { rotulo: "Versão da regra" },
         device_id: { rotulo: "Instalação que pediu" },
         take_over: { rotulo: "Troca de instalação confirmada" },
+        after_withdrawal: { rotulo: "Enviada de novo depois de retirada" },
+        withdrawn_at: { rotulo: "Retirada em", formato: "instante" },
+      },
+    },
+  },
+);
+
+const retiradasNaCopia = parteDaContaPorId(
+  "retiradas",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("meeting_withdrawals")
+      .select(["session_id as id", "withdrawn_at", "recorded_at"])
+      .where("owner_id", "=", titular),
+  "session_id",
+  {
+    leitura: {
+      titulo: "Reuniões retiradas",
+      arquivo: "reunioes-retiradas",
+      campos: {
+        id: { rotulo: "Identificador da sessão" },
+        withdrawn_at: { rotulo: "Retirada em", formato: "instante" },
+        recorded_at: { rotulo: "Cópia do marcador guardada em", formato: "instante" },
       },
     },
   },
@@ -906,6 +1038,8 @@ const sugestoesDecididasNaCopia = parteDaContaPorId(
     leitura: {
       titulo: "Sugestões de tarefa que você decidiu",
       arquivo: "sugestoes-decididas",
+      // Controle do casamento entre revisões: vai no dado, não na página de leitura.
+      omitir: ["utterance_print", "ordinal", "source_revision", "task_version", "changed_channel"],
       campos: {
         transcript_id: { rotulo: "Identificador da transcrição" },
         utterance_id: { rotulo: "Identificador da fala" },
@@ -923,6 +1057,101 @@ const origemDaReuniao: Consulta<{ id: string }, unknown> = {
   carregar: (contexto, { id }) => consultarOrigemDaTarefa(contexto, identificador(id)),
   montar: (dados) => dados,
 };
+
+/** A cópia do marcador fora do banco: só identificadores. O registro de exclusões a implementa. */
+export interface RegistroDeRetiradas {
+  registrar(
+    exclusao: { kind: "meeting"; owner_id: string; session_id: string; document_id: string },
+    quando: string,
+  ): Promise<void>;
+}
+
+/** O documento da anotação quando nada tinha sido recebido. */
+const SEM_DOCUMENTO = "00000000-0000-0000-0000-000000000000";
+
+interface Retirada {
+  titular: Id;
+  marca: string;
+  quando: Date;
+  anotada: boolean;
+}
+
+function trabalhoDeReunioes(registro: RegistroDeRetiradas | undefined): Trabalho<Retirada | null> {
+  return {
+    async preparar(alvo, ler) {
+      if (alvo.tipo !== "retirada") return null;
+      const lida = await ler(async ({ banco, titular }) => {
+        const {
+          rows: [marcador],
+        } = await sql<{ marca: string; withdrawn_at: Date; recorded_at: Date | null }>`
+          SELECT withdrawn_at::text AS marca, withdrawn_at, recorded_at FROM meeting_withdrawals
+          WHERE owner_id = ${titular} AND session_id = ${alvo.id}
+        `.execute(banco);
+        const { rows } = await sql<{ document_id: string }>`
+          SELECT DISTINCT document_id FROM meeting_publications
+          WHERE owner_id = ${titular} AND session_id = ${alvo.id}
+            AND withdrawn_at IS NOT NULL AND document_id IS NOT NULL
+        `.execute(banco);
+        return marcador && { titular, marcador, documentos: rows.map((r) => r.document_id) };
+      });
+      if (!lida) return null;
+      const { titular, marcador, documentos } = lida;
+      let anotada = marcador.recorded_at !== null;
+      if (!anotada && registro) {
+        try {
+          for (const documento of documentos.length ? documentos : [SEM_DOCUMENTO]) {
+            await registro.registrar(
+              { kind: "meeting", owner_id: titular, session_id: alvo.id, document_id: documento },
+              marcador.withdrawn_at.toISOString(),
+            );
+          }
+          anotada = true;
+        } catch {
+          // Sem o registro, o trabalho volta: a retirada no banco já vale.
+        }
+      }
+      return {
+        titular,
+        marca: marcador.marca,
+        quando: marcador.withdrawn_at,
+        anotada,
+      };
+    },
+    async gravar(contexto, alvo, _acoes, retirada) {
+      const { banco, titular, agora } = contexto;
+      const depois = (milissegundos: number) =>
+        instante(new Date(Date.parse(agora) + milissegundos).toISOString());
+      const voltar = (tipo: string, espera: number) =>
+        agendar(contexto, {
+          id: randomUUID() as Id,
+          modulo: "reunioes",
+          tipo,
+          entidade: alvo.id,
+          para: depois(espera),
+        });
+      if (alvo.tipo === "transcricao") {
+        // Ninguém indexa ainda: o preparo continua esperando (MC23-02 entra aqui), a não ser
+        // que a reunião tenha sido retirada.
+        const { rows } = await sql`
+          SELECT 1 FROM meeting_publications
+          WHERE owner_id = ${titular} AND document_id = ${alvo.id} AND withdrawn_at IS NULL
+        `.execute(banco);
+        if (rows.length) await voltar("transcricao", 30 * 24 * 60 * 60 * 1000);
+        return;
+      }
+      if (!retirada) return;
+      if (!retirada.anotada) {
+        await voltar("retirada", 60 * 60 * 1000);
+        return;
+      }
+      await sql`
+        UPDATE meeting_withdrawals SET recorded_at = coalesce(recorded_at, ${agora})
+        WHERE owner_id = ${titular} AND session_id = ${alvo.id}
+          AND withdrawn_at::text = ${retirada.marca}
+      `.execute(banco);
+    },
+  };
+}
 
 const detalheDaTranscricao: Consulta<{ id: string }, unknown> = {
   soNoAplicativo: true,
@@ -945,6 +1174,12 @@ export function criarReunioesNoServidor(
   prever?: PreverResumo,
   aoAlterarRegra?: AoAlterarRegra,
   fonte?: FonteDeOcorrenciasDeTranscricao,
+  {
+    registro,
+  }: {
+    /** Sem registro, a retirada vale no banco e a anotação fora dele fica pendente. */
+    registro?: RegistroDeRetiradas;
+  } = {},
 ) {
   const resumoDaReuniao: Consulta<{ id: string; estimate?: "1" | undefined }, unknown> = {
     soNoAplicativo: true,
@@ -964,6 +1199,7 @@ export function criarReunioesNoServidor(
   };
   return definirServidor({
     id: "reunioes",
+    trabalho: trabalhoDeReunioes(registro),
     desativacao: {
       desativavel: true,
       para: {
@@ -985,6 +1221,8 @@ export function criarReunioesNoServidor(
           AND status='canceled'
           AND error_code='modulo_desativado'`.execute(contexto.banco);
       },
+      // Retirar não para quando o módulo é desativado.
+      segue: async (_contexto, alvo) => alvo.tipo === "retirada",
     },
     vinculaveis: [reuniaoVinculavel],
     inventario,
@@ -1014,6 +1252,7 @@ export function criarReunioesNoServidor(
     dadosDaConta: {
       partes: [
         publicacoesNaCopia,
+        retiradasNaCopia,
         regrasNaCopia,
         vinculosNaCopia,
         derivadosNaCopia,
@@ -1021,8 +1260,12 @@ export function criarReunioesNoServidor(
       ],
       async exportar({ banco, titular }: Contexto) {
         const { rows } = await sql`
-        SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id, rule_id, rule_version, device_id, take_over
+        SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id, rule_id, rule_version, device_id, take_over, after_withdrawal, withdrawn_at
         FROM meeting_publications WHERE owner_id = ${titular} ORDER BY id
+      `.execute(banco);
+        const retiradas = await sql`
+        SELECT session_id, withdrawn_at, recorded_at
+        FROM meeting_withdrawals WHERE owner_id = ${titular} ORDER BY session_id
       `.execute(banco);
         const regras =
           await sql`SELECT id, calendar_id, enabled, version, changed_at FROM meeting_calendar_rules WHERE owner_id = ${titular} ORDER BY id`.execute(
@@ -1042,6 +1285,7 @@ export function criarReunioesNoServidor(
           );
         return {
           publications: rows,
+          withdrawals: retiradas.rows,
           regras: regras.rows,
           vinculos: vinculos.rows,
           derivatives: derivados.rows,
@@ -1058,6 +1302,7 @@ export function criarReunioesNoServidor(
         await sql`DELETE FROM meeting_event_links WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_delivery_keys WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_publications WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_withdrawals WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_occurrence_refs WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_calendar_rules WHERE owner_id = ${titular}`.execute(banco);
       },

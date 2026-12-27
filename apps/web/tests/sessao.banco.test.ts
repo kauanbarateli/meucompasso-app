@@ -8,9 +8,13 @@ import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 import { proxy } from "../proxy.ts";
+import { aceitarPelaRota, sairPelaRota } from "../servidor/aceite.ts";
+import { apiDeArquivos } from "../servidor/arquivos.ts";
+import { criarContaPelaRota } from "../servidor/cadastro.ts";
 import { entrar } from "../servidor/entrada.ts";
-import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 import { consultarNaPagina } from "../servidor/pagina.ts";
+import { trocar } from "../servidor/rotas-de-senha.ts";
 
 let ambiente: Ambiente;
 beforeAll(async () => {
@@ -121,6 +125,159 @@ describe("sessão de quem só abre a página", () => {
 
     expect(aba.cookie() === atual).toBe(true);
     expect((await consultarNaPagina("tarefasDeHoje", aba.cookie())).situacao).toBe("pronta");
+  });
+
+  it("consulta, comando, recebimento, retorno de conexão, arquivo e aceite não emitem cookie ao renovar", async () => {
+    const aba = await entrando();
+    depoisDe(2);
+    const identidade = montagem().identidade;
+    const sessaoOriginal = identidade.sessaoDe.bind(identidade);
+    const espia = vi.spyOn(identidade, "sessaoDe").mockImplementation(async (...argumentos) => {
+      const sessao = await sessaoOriginal(...argumentos);
+      return (
+        sessao && { ...sessao, cabecalhos: new Headers({ "set-cookie": "armadilha=sintetica" }) }
+      );
+    });
+    try {
+      const headers = { cookie: aba.cookie(), "x-app-account": aba.titular, origin: ORIGEM };
+      const envelhecer = () =>
+        ambiente.comoAdmin('UPDATE identity."session" SET "updatedAt" = $1 WHERE "userId" = $2', [
+          new Date(Date.now() - 2 * DIA),
+          aba.titular,
+        ]);
+      const naoEmite = async (tratar: () => Promise<Response>, status: number) => {
+        await envelhecer();
+        const resposta = await tratar();
+        expect(resposta.status).toBe(status);
+        expect(resposta.headers.getSetCookie()).toEqual([]);
+      };
+      await naoEmite(
+        () =>
+          montagem().api.tratar(
+            new Request(`${ORIGEM}/api/v1/consultas/tarefasDeHoje`, { headers }),
+          ),
+        200,
+      );
+      await naoEmite(
+        () =>
+          montagem().api.tratar(
+            new Request(`${ORIGEM}/api/v1/comandos`, {
+              method: "POST",
+              headers: { ...headers, "content-type": "application/json" },
+              body: JSON.stringify({
+                contract: "sync/v1",
+                command: "criarTarefa",
+                operation_id: crypto.randomUUID(),
+                entity_id: crypto.randomUUID(),
+                observed_version: null,
+                after: null,
+                changes: {
+                  title: { next: "Tarefa sintética" },
+                  description: { next: "" },
+                  due_on: { next: null },
+                },
+                created_at: new Date().toISOString(),
+              }),
+            }),
+          ),
+        200,
+      );
+      await naoEmite(
+        () =>
+          montagem().api.tratar(
+            new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+              method: "POST",
+              headers: { ...headers, "content-type": "application/json" },
+              body: JSON.stringify({
+                contract: "sync/v1",
+                request_id: crypto.randomUUID(),
+                cursor: null,
+              }),
+            }),
+          ),
+        200,
+      );
+      await naoEmite(
+        () =>
+          montagem().rotasDeConexao.retorno(
+            new Request(`${ORIGEM}/api/conexoes/teste/retorno`, { headers }),
+            "teste",
+          ),
+        303,
+      );
+      await naoEmite(
+        () =>
+          apiDeArquivos().tratar(
+            new Request(`${ORIGEM}/api/v1/arquivos/${crypto.randomUUID()}`, { headers }),
+          ),
+        404,
+      );
+      const corpo = new FormData();
+      corpo.set("conta", aba.titular);
+      await naoEmite(
+        () =>
+          aceitarPelaRota(
+            new Request(`${ORIGEM}/api/aceite`, { method: "POST", headers, body: corpo }),
+          ),
+        303,
+      );
+    } finally {
+      espia.mockRestore();
+    }
+  });
+
+  it("cadastro, entrada, troca de senha e saída ainda emitem cookie", async () => {
+    vi.useRealTimers();
+    const email = `${crypto.randomUUID()}@exemplo.invalid`;
+    const senha = `original-${crypto.randomUUID()}`;
+    const novaSenha = `nova-${crypto.randomUUID()}`;
+    const json = (caminho: string, corpo: object, cabecalhos: Record<string, string> = {}) =>
+      new Request(`${ORIGEM}${caminho}`, {
+        method: "POST",
+        headers: { origin: ORIGEM, "content-type": "application/json", ...cabecalhos },
+        body: JSON.stringify(corpo),
+      });
+    const cookiesDeSessao = (resposta: Response) =>
+      resposta.headers
+        .getSetCookie()
+        .filter((cookie) => /^(?:__Secure-)?better-auth\.session_token=/.test(cookie));
+    const cadastro = await criarContaPelaRota(
+      json("/api/conta", {
+        nome: "Pessoa sintética",
+        email,
+        senha,
+        fuso: "UTC",
+        aceite: { privacidade: 1, termos: 1 },
+      }),
+    );
+    expect(cadastro.status).toBe(200);
+    expect(cookiesDeSessao(cadastro)).toHaveLength(1);
+    const { data } = await cadastro.json();
+    const login = await entrar(json("/api/entrar", { email, senha }));
+    expect(login.status).toBe(200);
+    expect(cookiesDeSessao(login)).toHaveLength(1);
+    const cookie = cookiesDeSessao(login)[0]?.split(";")[0] ?? "";
+    const mudanca = await trocar(
+      json(
+        "/api/trocar-senha",
+        { senhaAtual: senha, senha: novaSenha },
+        { cookie, "x-app-account": data.conta },
+      ),
+    );
+    expect(mudanca.status).toBe(200);
+    expect(cookiesDeSessao(mudanca)).toHaveLength(1);
+    const corpo = new FormData();
+    corpo.set("conta", data.conta);
+    const novoCookie = cookiesDeSessao(mudanca)[0]?.split(";")[0] ?? "";
+    const saida = await sairPelaRota(
+      new Request(`${ORIGEM}/api/sair`, {
+        method: "POST",
+        headers: { origin: ORIGEM, cookie: novoCookie },
+        body: corpo,
+      }),
+    );
+    expect(saida.status).toBe(303);
+    expect(cookiesDeSessao(saida)).toHaveLength(1);
   });
 
   it("uma página atrasada do Cofre da conta A não substitui a sessão da conta B", async () => {

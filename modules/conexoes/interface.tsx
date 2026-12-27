@@ -117,7 +117,13 @@ interface Propriedades {
   aviso?: ReactNode;
 }
 
-type Andamento = Servico | "desconexao" | "desligar_agenda" | "desligar_fotos" | "desligar_gmail";
+type Andamento =
+  | Servico
+  | "desconexao"
+  | "desligar_agenda"
+  | "desligar_drive"
+  | "desligar_fotos"
+  | "desligar_gmail";
 
 type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
@@ -188,6 +194,11 @@ function JanelaDeConexao({
       ({ id, concedida, desligada }) =>
         (id === "consultar_calendarios" || id === "consultar_eventos") && concedida && !desligada,
     );
+  const podeDesligarDrive =
+    google &&
+    item.permissoes.some(
+      ({ id, concedida, desligada }) => id === "consultar_drive" && concedida && !desligada,
+    );
   const mostraAgenda =
     temAgenda &&
     (item.situacao === "conectado" ||
@@ -247,6 +258,34 @@ function JanelaDeConexao({
     } catch (erro) {
       registrarFalha(
         erro instanceof FalhaDeDados ? erro.message : "Não foi possível desligar a Agenda.",
+      );
+    } finally {
+      marcarAndamento(null);
+    }
+  }
+
+  async function desligarDrive(conexao: Item) {
+    if (emAndamento.current) return;
+    marcarAndamento("desligar_drive");
+    registrarFalha(null);
+    try {
+      const recibo = await cliente.dados.enviar(
+        criarOperacao(
+          {
+            command: "desligarDriveDoGoogle",
+            entity_id: conexao.id,
+            observed_version: conexao.version,
+            changes: { drive_enabled: { seen: true, next: false } },
+          },
+          cliente,
+        ),
+      );
+      if (recibo.result !== "applied")
+        registrarFalha(recibo.message ?? "Não foi possível desligar o Google Drive.");
+      await revalidar();
+    } catch (erro) {
+      registrarFalha(
+        erro instanceof FalhaDeDados ? erro.message : "Não foi possível desligar o Google Drive.",
       );
     } finally {
       marcarAndamento(null);
@@ -517,6 +556,22 @@ function JanelaDeConexao({
                     onClick={() => void desligarAgenda(item)}
                   >
                     Desligar Agenda
+                  </Botao>
+                </div>
+              )}
+              {podeDesligarDrive && (
+                <div>
+                  <p>
+                    Ao desligar o Google Drive, os arquivos escolhidos deixam de ser consultados e a
+                    Agenda continua como está. O Google ainda lista a permissão; para retirá-la,
+                    desconecte a conta e conecte de novo com menos serviços.
+                  </p>
+                  <Botao
+                    variante="contorno"
+                    disabled={ocupado}
+                    onClick={() => void desligarDrive(item)}
+                  >
+                    Desligar o Google Drive
                   </Botao>
                 </div>
               )}

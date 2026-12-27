@@ -1,7 +1,8 @@
 /** O orçamento do mês em Finanças (MC19-02): o que resta, a barra e as categorias. */
+
 import { formatarReais } from "@app/base/dinheiro";
+import { useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, type NomeIcone } from "@app/ui";
-import { useState } from "react";
 import { type ExtratoLido, type MesDoOrcamento, respostaDoOrcamento } from "../contrato.ts";
 import type { CategoriaDeGasto } from "../dominio.ts";
 import { Barra } from "./barra.tsx";
@@ -48,11 +49,11 @@ export function Orcamento({
     extrato,
   );
   // O que a janela mostra é o que estava na tela ao abrir: uma releitura não o troca.
-  const [janela, setJanela] = useState<Aberta | null>(null);
+  const janela = useJanelaAberta<Aberta>();
   const orcamento = lido?.mes === mes ? lido.orcamento : null;
   const coberto = oculto || lido?.oculto === true;
   const abrir = (copiar: boolean, acionador: HTMLElement) => {
-    if (orcamento) setJanela({ orcamento, mes, copiar, acionador });
+    if (orcamento) janela.abrir({ orcamento, mes, copiar, acionador });
   };
 
   return (
@@ -90,16 +91,17 @@ export function Orcamento({
       ) : (
         <Esqueleto rotulo="Carregando o orçamento…" />
       )}
-      {janela && !coberto && (
-        <JanelaDeLimites
-          mes={janela.mes}
-          orcamento={janela.orcamento}
-          copiar={janela.copiar}
-          acionador={janela.acionador}
-          aoFechar={() => setJanela(null)}
-          aoMudar={aoMudar}
-        />
-      )}
+      {!coberto &&
+        janela.montar((aberta, fechar) => (
+          <JanelaDeLimites
+            mes={aberta.mes}
+            orcamento={aberta.orcamento}
+            copiar={aberta.copiar}
+            acionador={aberta.acionador}
+            aoFechar={fechar}
+            aoMudar={aoMudar}
+          />
+        ))}
     </Bloco>
   );
 }

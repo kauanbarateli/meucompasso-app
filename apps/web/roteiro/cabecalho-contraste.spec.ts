@@ -91,11 +91,15 @@ test("tabela de contraste do título e da data longa em todas as larguras", asyn
   await expect(page.locator(".painel-cabecalho h1 span").first()).toBeVisible();
   await expect(page.locator(".painel-cabecalho p").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  await page
+    .locator(".painel-cabecalho img")
+    .evaluate((imagem) => (imagem as HTMLImageElement).decode());
   const falhas: object[] = [];
   const nomes = ["Marta", "Fernanda", "Maximilianoo", "Maximilianosupercomprido"];
   expect(nomes.map((nome) => nome.length)).toEqual([5, 8, 12, 24]);
   for (const largura of [320, 390, 720, 1000, 1280, 1440]) {
     await page.setViewportSize({ width: largura, height: 900 });
+    await page.locator(".painel-cabecalho").scrollIntoViewIfNeeded();
     for (const tema of ["claro", "grafite"]) {
       for (const nome of nomes) {
         const areas = await page.evaluate(
@@ -140,24 +144,24 @@ test("tabela de contraste do título e da data longa em todas as larguras", asyn
                 y,
                 width: Math.min(texto.right, caixa.right, innerWidth) - x,
                 height: Math.min(texto.bottom, caixa.bottom, innerHeight) - y,
-                cor: getComputedStyle(el).color,
+                cor: getComputedStyle(conteudo).color,
               };
             };
             return { titulo: medir(titulo, span), data: medir(data, textoData) };
           },
           { tema, nome },
         );
-        const comTexto = (await page.screenshot()).toString("base64");
+        const comTexto = (await page.screenshot({ animations: "disabled" })).toString("base64");
         await page.evaluate(() => {
-          for (const seletor of [".painel-cabecalho h1", ".painel-cabecalho p"]) {
+          for (const seletor of [".painel-cabecalho h1 span", ".painel-cabecalho p span"]) {
             const el = document.querySelector<HTMLElement>(seletor);
-            if (el) el.style.color = "transparent";
+            if (el) el.style.visibility = "hidden";
           }
         });
-        const semTexto = (await page.screenshot()).toString("base64");
+        const semTexto = (await page.screenshot({ animations: "disabled" })).toString("base64");
         await page.evaluate(() => {
-          for (const seletor of [".painel-cabecalho h1", ".painel-cabecalho p"])
-            document.querySelector<HTMLElement>(seletor)?.style.removeProperty("color");
+          for (const seletor of [".painel-cabecalho h1 span", ".painel-cabecalho p span"])
+            document.querySelector<HTMLElement>(seletor)?.style.removeProperty("visibility");
         });
         const contrastes = await page.evaluate(
           async ({ comTexto, semTexto, areas }) => {

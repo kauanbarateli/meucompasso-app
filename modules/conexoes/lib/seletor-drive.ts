@@ -1,11 +1,14 @@
 /** Estado do seletor: não aceita identidade informada pelo navegador. */
+
 import { createHash, randomBytes } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
+import { CredencialDoDriveRejeitada } from "@app/conectores/google/drive";
 import type { Contexto, Ler } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { apagarPedido } from "./autorizacao.ts";
 import { comAcessoDoConector, geracaoDoConteudo } from "./conteudo.ts";
+import { marcarRecusada } from "./drive-na-origem.ts";
 import type { Fontes } from "./fontes.ts";
 import { CONSULTAR_DRIVE, GOOGLE, SELETOR_DRIVE } from "./google-constantes.ts";
 import { lerConexao, travarContas } from "./linhas.ts";
@@ -116,38 +119,53 @@ export async function concluirSeletorDrive(
   };
   await conferirGeracao();
   let aceitos: readonly string[] | null = null;
-  const chamou = await comAcessoDoConector(
-    fontes.segredos,
-    ler,
-    { conexao: pedido.conexao, permissao: CONSULTAR_DRIVE },
-    async (acesso, geracao) => {
-      if (geracao !== pedido.geracao) throw new Error("Seleção indisponível.");
+  let recusada = false;
+  const escolher = async (acesso: string, geracao: number) => {
+    if (geracao !== pedido.geracao) throw new Error("Seleção indisponível.");
+    aceitos = await seletor.conferir(
+      acesso,
+      entrada.ids,
+      conferirGeracao,
+      AbortSignal.timeout(fontes.prazoMs),
+    );
+    // Só trocamos o código quando a escolha ainda não está acessível: a credencial
+    // recebida é descartada, sem revogar a autorização da identidade verificada.
+    if (aceitos.length < new Set(entrada.ids).size) {
+      await fontes.exigirConector?.(GOOGLE);
+      await seletor.trocarCodigo(
+        entrada.codigo,
+        pedido.verificador,
+        AbortSignal.timeout(fontes.prazoMs),
+      );
+      await conferirGeracao();
       aceitos = await seletor.conferir(
         acesso,
         entrada.ids,
         conferirGeracao,
         AbortSignal.timeout(fontes.prazoMs),
       );
-      // Só trocamos o código quando a escolha ainda não está acessível: a credencial
-      // recebida é descartada, sem revogar a autorização da identidade verificada.
-      if (aceitos.length < new Set(entrada.ids).size) {
-        await fontes.exigirConector?.(GOOGLE);
-        await seletor.trocarCodigo(
-          entrada.codigo,
-          pedido.verificador,
-          AbortSignal.timeout(fontes.prazoMs),
-        );
-        await conferirGeracao();
-        aceitos = await seletor.conferir(
-          acesso,
-          entrada.ids,
-          conferirGeracao,
-          AbortSignal.timeout(fontes.prazoMs),
-        );
-      }
-    },
-    fontes.exigirConector,
-  );
+    }
+  };
+  let chamou: boolean;
+  try {
+    chamou = await comAcessoDoConector(
+      fontes.segredos,
+      ler,
+      { conexao: pedido.conexao, permissao: CONSULTAR_DRIVE },
+      async (acesso, geracao) => {
+        try {
+          await escolher(acesso, geracao);
+        } catch (erro) {
+          recusada = erro instanceof CredencialDoDriveRejeitada;
+          throw erro;
+        }
+      },
+      fontes.exigirConector,
+    );
+  } catch (erro) {
+    if (recusada) await marcarRecusada(fontes, ler, pedido.conexao, pedido.geracao);
+    throw erro;
+  }
   if (!chamou || !aceitos) return null;
   await conferirGeracao();
   const validados: readonly string[] = aceitos;
@@ -183,8 +201,8 @@ export async function concluirSeletorDrive(
     for (const externo of new Set(validados)) {
       const id = fontes.ids.novo();
       const { rows } = await sql<{ id: Id }>`
-        INSERT INTO google_drive_items (owner_id, id, connection_id, external_id, created_at, changed_at, changed_channel)
-        VALUES (${titular}::uuid, ${id}::uuid, ${pedido.conexao}::uuid, ${externo}, ${contexto.agora}::timestamptz, ${contexto.agora}::timestamptz, 'web')
+        INSERT INTO google_drive_items (owner_id, id, connection_id, google_identity, external_id, created_at, changed_at, changed_channel)
+        VALUES (${titular}::uuid, ${id}::uuid, ${pedido.conexao}::uuid, ${conexao.identidade}, ${externo}, ${contexto.agora}::timestamptz, ${contexto.agora}::timestamptz, 'web')
         ON CONFLICT (owner_id, connection_id, external_id) DO UPDATE SET status = 'active', version = google_drive_items.version + 1, changed_at = excluded.changed_at, changed_channel = 'web' 
         RETURNING id
       `.execute(contexto.banco);

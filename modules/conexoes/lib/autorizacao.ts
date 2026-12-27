@@ -14,7 +14,12 @@ import {
   vagasGoogle,
 } from "./calendarios-google.ts";
 import { comValidade, garantirRevogacao, planejarRenovacao } from "./ciclo.ts";
-import { apagarEventos, eventosDosCalendarios, travarDiario } from "./diario-google.ts";
+import {
+  apagarEventos,
+  eventosDosCalendarios,
+  religarArquivosDoGoogle,
+  travarDiario,
+} from "./diario-google.ts";
 import { recomecarEventos } from "./eventos-google.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { Fontes, FontesDoModulo } from "./fontes.ts";
@@ -239,6 +244,14 @@ export async function iniciar(
   return { situacao: "abrir", endereco };
 }
 
+/** A permissão opcional que cada finalidade de pedido liga. */
+const PERMISSAO_DA_FINALIDADE = {
+  drive: CONSULTAR_DRIVE,
+  drive_amplo: CONSULTAR_DRIVE_AMPLO,
+  fotos: CONSULTAR_FOTOS,
+  gmail: "consultar_gmail",
+} as const;
+
 export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
   const inicio = performance.now();
   const { titular, sessao, servico, estado, codigo, erro } = retorno;
@@ -396,10 +409,15 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         if (!alvo || alvo.situacao === "desconectada") return revogar("descartado");
         if (alvo.identidade !== identidade.identidade) return revogar("outra_identidade");
       }
-      const fotosEmVigor = pedido.finalidade === "fotos" && aindaAberto.finalidade === "fotos";
-      const gmailEmVigor = pedido.finalidade === "gmail" && aindaAberto.finalidade === "gmail";
-      const { concedidas, faltando } = permissoesConcedidas(provedor.permissoes, troca.escopos);
-      if (!concedidas.length && !provedor.aceitaSomenteIdentidade) return revogar("sem_permissoes");
+      // Desligar o serviço com o pedido aberto retira a finalidade dele.
+      const emVigor =
+        pedido.finalidade && pedido.finalidade === aindaAberto.finalidade
+          ? pedido.finalidade
+          : null;
+      const devolvidas = permissoesConcedidas(provedor.permissoes, troca.escopos);
+      const { faltando } = devolvidas;
+      if (!devolvidas.concedidas.length && !provedor.aceitaSomenteIdentidade)
+        return revogar("sem_permissoes");
 
       const existente = await banco
         .selectFrom("connections")
@@ -415,9 +433,9 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         const anterior = await lerConexao(contexto, id);
         if (anterior && anterior.situacao !== "desconectada") return revogar("ja_conectado", id);
       }
-      if (id && gmailEmVigor) {
+      if (id && emVigor === "gmail") {
         const atuais = await permissoesDe(contexto, id);
-        if (atuais.some((permissao) => !concedidas.includes(permissao)))
+        if (atuais.some((permissao) => !devolvidas.concedidas.includes(permissao)))
           return revogar("recusado", id);
       }
       if (id) {
@@ -458,6 +476,16 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           .execute();
       }
 
+      // O Google soma o que já foi concedido antes (`include_granted_scopes`): a permissão
+      // opcional só vale se já estava ativa ou se é a deste pedido.
+      const concedidas = devolvidas.concedidas.filter(
+        (permissao) =>
+          !provedor.permissoes.some(
+            ({ id: opcional, opcional: e }) => e && opcional === permissao,
+          ) ||
+          antes.includes(permissao) ||
+          (emVigor !== null && permissao === PERMISSAO_DA_FINALIDADE[emVigor]),
+      );
       const desligadas = await banco
         .selectFrom("connection_permissions")
         .select(["permission", "disabled_at"])
@@ -481,12 +509,11 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
               owner_id: titular,
               connection_id: id,
               permission,
-              granted: concedidas.includes(permission),
+              // A desligada que o Google ainda concede continua concedida, e desligada.
+              granted: devolvidas.concedidas.includes(permission),
               disabled_at:
-                ((pedido.finalidade === "drive" && permission === CONSULTAR_DRIVE) ||
-                  (pedido.finalidade === "drive_amplo" && permission === CONSULTAR_DRIVE_AMPLO) ||
-                  (fotosEmVigor && permission === CONSULTAR_FOTOS) ||
-                  (gmailEmVigor && permission === "consultar_gmail")) &&
+                emVigor !== null &&
+                permission === PERMISSAO_DA_FINALIDADE[emVigor] &&
                 concedidas.includes(permission)
                   ? null
                   : (desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
@@ -545,6 +572,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       });
       await planejarRenovacao(fontes, contexto, id, credencial);
       if (servico === GOOGLE) {
+        await religarArquivosDoGoogle(contexto, id, identidade.identidade);
         await substituirListaDoGoogle(fontes, contexto, id);
         await recomecarEventos(fontes, contexto, id);
       }
@@ -557,10 +585,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       return {
         resultado:
           faltando.length ||
-          (pedido.finalidade === "drive" && !concedidas.includes(CONSULTAR_DRIVE)) ||
-          (pedido.finalidade === "drive_amplo" && !concedidas.includes(CONSULTAR_DRIVE_AMPLO)) ||
-          (fotosEmVigor && !concedidas.includes(CONSULTAR_FOTOS)) ||
-          (gmailEmVigor && !concedidas.includes("consultar_gmail"))
+          (emVigor !== null && !concedidas.includes(PERMISSAO_DA_FINALIDADE[emVigor]))
             ? "conectado_em_parte"
             : "conectado",
         conexao: id,

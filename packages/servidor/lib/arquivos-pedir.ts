@@ -8,6 +8,7 @@ import type { FontesDaApi } from "../api.ts";
 import type { Sessao } from "../identidade.ts";
 import { contaComAceite } from "./aceite.ts";
 import { canonico } from "./canonico.ts";
+import { exigirCotaDeArquivo } from "./cotas-conta-nova.ts";
 import { LIMITES } from "./limites.ts";
 import { Recusa } from "./recusa.ts";
 
@@ -101,6 +102,7 @@ export async function pedirArquivo(
     }
     // O contador, travado acima, já põe os pedidos da conta em fila. Travar a linha dela aqui
     // cruzaria com quem a segura desde a abertura e espera o contador.
+    await exigirCotaDeArquivo(banco, sessao.titular, fontes.cotasDeContaNova?.() ?? null, tamanho);
     const pendentes = await sql<{ total: string }>`SELECT count(*) AS total FROM stored_versions
       WHERE owner_id = ${sessao.titular} AND ((status = 'pending' AND expires_at > statement_timestamp()) OR (status = 'checking' AND checking_until > statement_timestamp()))`.execute(
       banco,

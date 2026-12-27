@@ -143,5 +143,6 @@
   "ponte-mac/v1/pedido.foto-participante.exemplo.json": "9a311f40003e7fa85d9a05fd86b818993036cb5097127f510190ba49a38ccd4e",
   "ponte-mac/v1/pedido.desligar-fotos.exemplo.json": "2d7ca81746f686520f2daf8d82b6b127af9fb1e69758d5e90de0e9d6591ca8a4",
   "widget/v1/resumo.contagens.exemplo.json": "f67d3ecce189255ac3a19c805f6561d2cdb18d2520e329d813f71718377825ca",
-  "ponte-mac/v1/pedido.widget.exemplo.json": "649ca99d866b33043d6025c540086e7053c678cf3f6e6e4d0f0a9b9de3b1f6b7"
+  "ponte-mac/v1/pedido.widget.exemplo.json": "649ca99d866b33043d6025c540086e7053c678cf3f6e6e4d0f0a9b9de3b1f6b7",
+  "timbro/v1/autorizacao.reenvio.exemplo.json": "aa464f784a82a600e172ddd57545e03a34b0e5ff6a8560ba257e95b083854824"
 }

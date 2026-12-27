@@ -13,6 +13,8 @@ enum RespostaDoContrato {
         "imagem_grande": "A imagem é grande demais.",
         "em_andamento": "A conferência está em andamento. Tente de novo.",
         "envio_cancelado": "Este envio foi cancelado.",
+        "limite_gravacoes_conta_nova": "O limite de gravações desta conta foi atingido. Tente novamente amanhã.",
+        "limite_arquivos_conta_nova": "O limite de arquivos desta conta foi atingido. Exclua arquivos ou tente mais tarde.",
         "limite_envios": "Você já tem 20 envios abertos. Conclua um deles ou espere vencer.",
         "sem_resposta": "Sem resposta. Confira a conexão e tente de novo.",
         "sem_sessao": "Entre de novo para continuar.",
@@ -996,10 +998,12 @@ enum RespostaDoContrato {
             "vinculos": .lista(.objeto(["tarefa": identificador, "projeto": identificador, "nome": .texto])),
         ]),
         "itensDoProjeto": .nulavel(.objeto([
-            "grupos": .lista(.objeto([
-                "tipo": tipoDeRegistro, "titulo": .texto, "icone": .texto, "total": .inteiro,
-                "itens": .lista(itemLigado),
-            ])),
+            "grupos": .lista(.objeto(
+                [
+                    "tipo": tipoDeRegistro, "titulo": .texto, "icone": .texto, "total": .inteiro,
+                    "itens": .lista(itemLigado),
+                ],
+                opcionais: ["deFora": .logico])),
         ])),
         "registrosVinculaveis": .nulavel(.objeto([
             "tipos": .lista(.objeto(["tipo": tipoDeRegistro, "titulo": .texto])),

@@ -1,7 +1,8 @@
 /** As metas de economia (MC19-02): quanto já foi separado, por registro à mão. */
+
 import { formatarReais } from "@app/base/dinheiro";
+import { useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto } from "@app/ui";
-import { useState } from "react";
 import { type ExtratoLido, type MetaLida, respostaDasMetas } from "../contrato.ts";
 import { Barra } from "./barra.tsx";
 import type { Desfazivel } from "./janela.tsx";
@@ -27,9 +28,8 @@ export function Metas({
     (resposta) => respostaDasMetas.parse(resposta),
     extrato,
   );
-  const [janela, setJanela] = useState<Aberta | null>(null);
+  const janela = useJanelaAberta<Aberta>();
   const coberto = oculto || lido?.oculto === true;
-  const fechar = () => setJanela(null);
 
   return (
     <Bloco titulo="Metas" icone="alvo" className="metas">
@@ -54,7 +54,7 @@ export function Metas({
                     variante="suave"
                     aria-label={`Registrar aporte em ${meta.nome}`}
                     onClick={(evento) =>
-                      setJanela({
+                      janela.abrir({
                         de: "aporte",
                         meta,
                         hoje: lido.hoje,
@@ -68,7 +68,7 @@ export function Metas({
                     variante="texto"
                     aria-label={`Editar a meta ${meta.nome}`}
                     onClick={(evento) =>
-                      setJanela({ de: "meta", meta, acionador: evento.currentTarget })
+                      janela.abrir({ de: "meta", meta, acionador: evento.currentTarget })
                     }
                   >
                     Editar
@@ -80,7 +80,7 @@ export function Metas({
           <Botao
             variante="suave"
             onClick={(evento) =>
-              setJanela({ de: "meta", meta: null, acionador: evento.currentTarget })
+              janela.abrir({ de: "meta", meta: null, acionador: evento.currentTarget })
             }
           >
             Nova meta
@@ -99,23 +99,25 @@ export function Metas({
       ) : (
         <Esqueleto rotulo="Carregando as metas…" />
       )}
-      {janela?.de === "meta" && !coberto && (
-        <JanelaDaMeta
-          meta={janela.meta}
-          acionador={janela.acionador}
-          aoFechar={fechar}
-          aoMudar={aoMudar}
-        />
-      )}
-      {janela?.de === "aporte" && !coberto && (
-        <JanelaDoAporte
-          meta={janela.meta}
-          hoje={janela.hoje}
-          acionador={janela.acionador}
-          aoFechar={fechar}
-          aoMudar={aoMudar}
-        />
-      )}
+      {!coberto &&
+        janela.montar((aberta, fechar) =>
+          aberta.de === "meta" ? (
+            <JanelaDaMeta
+              meta={aberta.meta}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={aoMudar}
+            />
+          ) : (
+            <JanelaDoAporte
+              meta={aberta.meta}
+              hoje={aberta.hoje}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={aoMudar}
+            />
+          ),
+        )}
     </Bloco>
   );
 }

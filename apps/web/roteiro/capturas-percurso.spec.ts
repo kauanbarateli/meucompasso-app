@@ -213,7 +213,7 @@ for (const tema of ["light", "dark"] as const) {
         if (!caixaCabecalho || !caixaTitulo) throw new Error("Cabeçalho ausente.");
         const x = Math.ceil(caixaTitulo.x + caixaTitulo.width + 40);
         const clip = { x, y: caixaCabecalho.y, width: largura - x, height: caixaCabecalho.height };
-        const fotoComNomeLongo = await page.screenshot({ clip });
+        const fotoComNomeLongo = await page.screenshot({ clip, animations: "disabled" });
         const estado = await titulo.evaluate((el) => {
           const conteudo = el.querySelector("span") ?? el;
           const texto = conteudo.textContent;
@@ -223,17 +223,32 @@ for (const tema of ["light", "dark"] as const) {
           cabecalho?.classList.remove("painel-cabecalho--nome-longo");
           return { texto, classe };
         });
-        const fotoComNomeCurto = await page.screenshot({ clip });
+        const fotoComNomeCurto = await page.screenshot({ clip, animations: "disabled" });
         await titulo.evaluate((el, anterior) => {
           const conteudo = el.querySelector("span") ?? el;
           conteudo.textContent = anterior.texto;
           const cabecalho = el.closest("header");
           if (cabecalho) cabecalho.className = anterior.classe;
         }, estado);
-        expect(
-          fotoComNomeLongo.equals(fotoComNomeCurto),
+        await conferirPixelsDaCaptura(
+          page,
+          fotoComNomeLongo,
+          fotoComNomeCurto,
           "Foto à direita da saudação deve permanecer igual",
-        ).toBe(true);
+          0,
+        );
+        const imagemOculta = await injetarEstilo(
+          page,
+          ".painel-foto { visibility: hidden !important; }",
+        );
+        try {
+          const semFoto = await page.screenshot({ clip, animations: "disabled" });
+          await expect(
+            conferirPixelsDaCaptura(page, semFoto, fotoComNomeLongo, "Foto removida", 0),
+          ).rejects.toThrow(/Foto removida/);
+        } finally {
+          await imagemOculta();
+        }
       }
       await capturarParaAprovacao(page, {
         ticket: "MC03-01",

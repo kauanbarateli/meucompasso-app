@@ -7,7 +7,13 @@ import {
   FalhaGuardadaNaFila,
   type Operacao,
 } from "@app/cliente/dados";
-import { useCliente, useConsulta, useDiaDeHoje, useProtegerRascunho } from "@app/cliente/interface";
+import {
+  useCliente,
+  useConsulta,
+  useDiaDeHoje,
+  useJanelaAberta,
+  useProtegerRascunho,
+} from "@app/cliente/interface";
 import { Botao, Dialogo, Icone } from "@app/ui";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
@@ -344,9 +350,9 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
   );
   const { enviar, ocupado, erro } = useEnvioEstudos();
   const [selecionado, setSelecionado] = useState<string | null>(null);
-  const [janela, setJanela] = useState<
-    "curso" | "materia" | "editar-materia" | "aulas" | "excluir" | "vincular" | null
-  >(null);
+  const janela = useJanelaAberta<
+    "curso" | "materia" | "editar-materia" | "aulas" | "excluir" | "vincular"
+  >();
   const [materiaId, setMateriaId] = useState<string | null>(null);
   const [materiaEditada, setMateriaEditada] = useState<Materia | null>(null);
   const [nome, setNome] = useState("");
@@ -435,8 +441,8 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
   const edicaoSuja =
     !!materiaEditada && JSON.stringify(materiaEditada) !== JSON.stringify(originalDaMateria);
   useProtegerRascunho(
-    (janela === "materia" && (nome.trim().length > 0 || assunto.trim().length > 0)) ||
-      (janela === "editar-materia" && edicaoSuja),
+    (janela.aberta === "materia" && (nome.trim().length > 0 || assunto.trim().length > 0)) ||
+      (janela.aberta === "editar-materia" && edicaoSuja),
   );
   async function mudar(proximo: Estado, guardarDesfazer = false) {
     if (!linha) return false;
@@ -477,7 +483,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
     setNome("");
     setAssunto("");
     setMateriaNovaId(cliente.ids.novo());
-    setJanela("materia");
+    janela.abrir("materia");
   }
   async function salvarMateria(e: FormEvent) {
     e.preventDefault();
@@ -495,7 +501,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
     if (await mudar({ ...curso, subjects: [...curso.subjects, nova] })) {
       setNome("");
       setAssunto("");
-      setJanela(null);
+      janela.fechar();
     }
   }
   async function salvarEdicao(e: FormEvent) {
@@ -510,7 +516,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
       })
     ) {
       setMateriaEditada(null);
-      setJanela(null);
+      janela.fechar();
     }
   }
   async function adicionarAulas(e: FormEvent) {
@@ -535,7 +541,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
             ],
           },
     );
-    if (await mudar({ ...curso, subjects })) setJanela(null);
+    if (await mudar({ ...curso, subjects })) janela.fechar();
   }
   async function concluir(materiaId: string, aulaId: string, concluida: boolean) {
     if (!curso) return;
@@ -562,7 +568,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
         changes: { deleted: { seen: false, next: true } },
       })
     ) {
-      setJanela(null);
+      janela.fechar();
       setSelecionado(null);
       setExcluido({ id: linha.id, version: linha.version + 1 });
       setAviso("Curso excluído. Projeto, caderno e notas continuam guardados.");
@@ -611,7 +617,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
           <h1>Estudos</h1>
           <p>{curso?.name ?? "Cursos e matérias"}</p>
         </div>
-        <Botao data-comando="estudos.novo" onClick={() => setJanela("curso")}>
+        <Botao data-comando="estudos.novo" onClick={() => janela.abrir("curso")}>
           <Icone nome="mais" /> Novo curso
         </Botao>
       </header>
@@ -682,7 +688,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
                       aria-label={`Editar ${materia.name}`}
                       onClick={() => {
                         setMateriaEditada(structuredClone(materia));
-                        setJanela("editar-materia");
+                        janela.abrir("editar-materia");
                       }}
                     >
                       Editar
@@ -738,7 +744,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
                         setMateriaId(materia.id);
                         setQuantidade("1");
                         idsDasAulas.current = [];
-                        setJanela("aulas");
+                        janela.abrir("aulas");
                       }}
                     >
                       Adicionar aulas
@@ -758,7 +764,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
                 </Botao>
               )}
               {!curso.project_id && (
-                <Botao variante="texto" onClick={() => setJanela("vincular")}>
+                <Botao variante="texto" onClick={() => janela.abrir("vincular")}>
                   Vincular a projeto
                 </Botao>
               )}
@@ -771,7 +777,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
               ) : (
                 <p>Nenhuma prova próxima.</p>
               )}
-              <Botao variante="contorno" onClick={() => setJanela("excluir")}>
+              <Botao variante="contorno" onClick={() => janela.abrir("excluir")}>
                 Excluir curso
               </Botao>
             </aside>
@@ -797,192 +803,202 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
           </Botao>
         </p>
       )}
-      {janela === "vincular" && curso && (
-        <JanelaDeProjeto
-          fechar={() => setJanela(null)}
-          ocupado={ocupado}
-          escolher={(id) => {
-            void mudar({ ...curso, project_id: id }).then((feito) => {
-              if (feito) setJanela(null);
-            });
-          }}
-        />
-      )}
-      {janela === "curso" && (
-        <PropostaDeEstudos
-          projeto={null}
-          nomeInicial=""
-          aoFechar={() => setJanela(null)}
-          aoCriar={(id) => {
-            if (id) void escolherCurso(id);
-            setJanela(null);
-            void consulta.revalidar();
-          }}
-        />
-      )}
-      {janela === "materia" && (
-        <Janela
-          titulo="Nova matéria"
-          fechar={() => setJanela(null)}
-          temRascunho={!!nome.trim() || !!assunto.trim()}
-        >
-          <form onSubmit={(e) => void salvarMateria(e)}>
-            <label>
-              Nome da matéria
-              <input value={nome} onChange={(e) => setNome(e.currentTarget.value)} required />
-            </label>
-            <label>
-              Assunto atual
-              <input value={assunto} onChange={(e) => setAssunto(e.currentTarget.value)} />
-            </label>
-            <Botao type="submit" disabled={ocupado}>
-              Salvar
-            </Botao>
-          </form>
-        </Janela>
-      )}
-      {janela === "editar-materia" && materiaEditada && (
-        <Janela titulo="Editar matéria" fechar={() => setJanela(null)} temRascunho={edicaoSuja}>
-          <form onSubmit={(e) => void salvarEdicao(e)}>
-            <label>
-              Nome da matéria
-              <input
-                value={materiaEditada.name}
-                maxLength={200}
-                required
-                onChange={(e) =>
-                  setMateriaEditada({ ...materiaEditada, name: e.currentTarget.value })
-                }
-              />
-            </label>
-            <label>
-              Assunto atual
-              <input
-                value={materiaEditada.subject}
-                maxLength={500}
-                onChange={(e) =>
-                  setMateriaEditada({ ...materiaEditada, subject: e.currentTarget.value })
-                }
-              />
-            </label>
-            <label>
-              Situação
-              <select
-                value={materiaEditada.status}
-                onChange={(e) =>
-                  setMateriaEditada({
-                    ...materiaEditada,
-                    status: e.currentTarget.value as Materia["status"],
-                  })
-                }
-              >
-                <option value="a_comecar">A começar</option>
-                <option value="em_andamento">Em andamento</option>
-                <option value="concluida">Concluída</option>
-              </select>
-            </label>
-            <label>
-              Nome da prova
-              <input
-                value={materiaEditada.exam_name ?? ""}
-                maxLength={200}
-                onChange={(e) =>
-                  setMateriaEditada({ ...materiaEditada, exam_name: e.currentTarget.value || null })
-                }
-              />
-            </label>
-            <label>
-              Dia da prova
-              <input
-                type="date"
-                value={materiaEditada.exam_on ?? ""}
-                onChange={(e) =>
-                  setMateriaEditada({ ...materiaEditada, exam_on: e.currentTarget.value || null })
-                }
-              />
-            </label>
-            <h3>Aulas</h3>
-            {materiaEditada.lessons.map((aula, indice) => (
-              <fieldset key={aula.id}>
-                <legend>Aula {indice + 1}</legend>
+      {janela.montar((aberta, fechar) => (
+        <>
+          {aberta === "vincular" && curso && (
+            <JanelaDeProjeto
+              fechar={fechar}
+              ocupado={ocupado}
+              escolher={(id) => {
+                void mudar({ ...curso, project_id: id }).then((feito) => {
+                  if (feito) fechar();
+                });
+              }}
+            />
+          )}
+          {aberta === "curso" && (
+            <PropostaDeEstudos
+              projeto={null}
+              nomeInicial=""
+              aoFechar={fechar}
+              aoCriar={(id) => {
+                if (id) void escolherCurso(id);
+                fechar();
+                void consulta.revalidar();
+              }}
+            />
+          )}
+          {aberta === "materia" && (
+            <Janela
+              titulo="Nova matéria"
+              fechar={fechar}
+              temRascunho={!!nome.trim() || !!assunto.trim()}
+            >
+              <form onSubmit={(e) => void salvarMateria(e)}>
                 <label>
-                  Nome da aula
+                  Nome da matéria
+                  <input value={nome} onChange={(e) => setNome(e.currentTarget.value)} required />
+                </label>
+                <label>
+                  Assunto atual
+                  <input value={assunto} onChange={(e) => setAssunto(e.currentTarget.value)} />
+                </label>
+                <Botao type="submit" disabled={ocupado}>
+                  Salvar
+                </Botao>
+              </form>
+            </Janela>
+          )}
+          {aberta === "editar-materia" && materiaEditada && (
+            <Janela titulo="Editar matéria" fechar={fechar} temRascunho={edicaoSuja}>
+              <form onSubmit={(e) => void salvarEdicao(e)}>
+                <label>
+                  Nome da matéria
                   <input
-                    value={aula.name}
+                    value={materiaEditada.name}
                     maxLength={200}
                     required
                     onChange={(e) =>
+                      setMateriaEditada({ ...materiaEditada, name: e.currentTarget.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Assunto atual
+                  <input
+                    value={materiaEditada.subject}
+                    maxLength={500}
+                    onChange={(e) =>
+                      setMateriaEditada({ ...materiaEditada, subject: e.currentTarget.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Situação
+                  <select
+                    value={materiaEditada.status}
+                    onChange={(e) =>
                       setMateriaEditada({
                         ...materiaEditada,
-                        lessons: materiaEditada.lessons.map((item) =>
-                          item.id === aula.id ? { ...item, name: e.currentTarget.value } : item,
-                        ),
+                        status: e.currentTarget.value as Materia["status"],
+                      })
+                    }
+                  >
+                    <option value="a_comecar">A começar</option>
+                    <option value="em_andamento">Em andamento</option>
+                    <option value="concluida">Concluída</option>
+                  </select>
+                </label>
+                <label>
+                  Nome da prova
+                  <input
+                    value={materiaEditada.exam_name ?? ""}
+                    maxLength={200}
+                    onChange={(e) =>
+                      setMateriaEditada({
+                        ...materiaEditada,
+                        exam_name: e.currentTarget.value || null,
                       })
                     }
                   />
                 </label>
                 <label>
-                  Duração em minutos
+                  Dia da prova
                   <input
-                    type="number"
-                    min={1}
-                    max={1440}
-                    required
-                    value={aula.minutes}
+                    type="date"
+                    value={materiaEditada.exam_on ?? ""}
                     onChange={(e) =>
                       setMateriaEditada({
                         ...materiaEditada,
-                        lessons: materiaEditada.lessons.map((item) =>
-                          item.id === aula.id
-                            ? { ...item, minutes: Number(e.currentTarget.value) }
-                            : item,
-                        ),
+                        exam_on: e.currentTarget.value || null,
                       })
                     }
                   />
                 </label>
-              </fieldset>
-            ))}
-            {aviso && <p role="alert">{aviso}</p>}
-            {erro && <p role="alert">{erro}</p>}
-            <Botao type="submit" disabled={ocupado}>
-              Salvar
-            </Botao>
-          </form>
-        </Janela>
-      )}
-      {janela === "aulas" && (
-        <Janela titulo="Adicionar aulas" fechar={() => setJanela(null)}>
-          <form onSubmit={(e) => void adicionarAulas(e)}>
-            <label>
-              Quantidade
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={quantidade}
-                onChange={(e) => setQuantidade(e.currentTarget.value)}
-              />
-            </label>
-            <p>Cada aula começa com 30 minutos.</p>
-            <Botao type="submit" disabled={ocupado}>
-              Adicionar
-            </Botao>
-          </form>
-        </Janela>
-      )}
-      {janela === "excluir" && (
-        <Janela titulo="Excluir curso" fechar={() => setJanela(null)}>
-          <p>O projeto, o caderno e as notas permanecem guardados.</p>
-          {linha && <AvisoDoPlanoNaExclusao cursoId={linha.id} />}
-          <Botao variante="contorno" onClick={() => setJanela(null)}>
-            Cancelar
-          </Botao>
-          <Botao disabled={ocupado} onClick={() => void excluir()}>
-            Excluir curso
-          </Botao>
-        </Janela>
-      )}
+                <h3>Aulas</h3>
+                {materiaEditada.lessons.map((aula, indice) => (
+                  <fieldset key={aula.id}>
+                    <legend>Aula {indice + 1}</legend>
+                    <label>
+                      Nome da aula
+                      <input
+                        value={aula.name}
+                        maxLength={200}
+                        required
+                        onChange={(e) =>
+                          setMateriaEditada({
+                            ...materiaEditada,
+                            lessons: materiaEditada.lessons.map((item) =>
+                              item.id === aula.id ? { ...item, name: e.currentTarget.value } : item,
+                            ),
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Duração em minutos
+                      <input
+                        type="number"
+                        min={1}
+                        max={1440}
+                        required
+                        value={aula.minutes}
+                        onChange={(e) =>
+                          setMateriaEditada({
+                            ...materiaEditada,
+                            lessons: materiaEditada.lessons.map((item) =>
+                              item.id === aula.id
+                                ? { ...item, minutes: Number(e.currentTarget.value) }
+                                : item,
+                            ),
+                          })
+                        }
+                      />
+                    </label>
+                  </fieldset>
+                ))}
+                {aviso && <p role="alert">{aviso}</p>}
+                {erro && <p role="alert">{erro}</p>}
+                <Botao type="submit" disabled={ocupado}>
+                  Salvar
+                </Botao>
+              </form>
+            </Janela>
+          )}
+          {aberta === "aulas" && (
+            <Janela titulo="Adicionar aulas" fechar={fechar}>
+              <form onSubmit={(e) => void adicionarAulas(e)}>
+                <label>
+                  Quantidade
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={quantidade}
+                    onChange={(e) => setQuantidade(e.currentTarget.value)}
+                  />
+                </label>
+                <p>Cada aula começa com 30 minutos.</p>
+                <Botao type="submit" disabled={ocupado}>
+                  Adicionar
+                </Botao>
+              </form>
+            </Janela>
+          )}
+          {aberta === "excluir" && (
+            <Janela titulo="Excluir curso" fechar={fechar}>
+              <p>O projeto, o caderno e as notas permanecem guardados.</p>
+              {linha && <AvisoDoPlanoNaExclusao cursoId={linha.id} />}
+              <Botao variante="contorno" onClick={fechar}>
+                Cancelar
+              </Botao>
+              <Botao disabled={ocupado} onClick={() => void excluir()}>
+                Excluir curso
+              </Botao>
+            </Janela>
+          )}
+        </>
+      ))}
     </main>
   );
 }

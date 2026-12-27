@@ -18,8 +18,13 @@ Uma correção substitui o texto no mesmo documento, com a revisão seguinte
 é recusada antes de o emissor ser conferido, outro aparelho precisa confirmar a
 troca, e `apagarDerivadosDaTranscricao` elimina os derivados na mesma transação da revisão.
 
+A retirada ([ADR 0120](../../docs/adr/0120-retirada-de-reuniao.md)) apaga o texto
+na hora, deixa o marcador e agenda o trabalho que limpa os derivados e anota o
+marcador fora do banco. `criarReunioesNoServidor` recebe o registro.
+Apagar de vez pelo Drive faz o mesmo, por um gatilho da migração.
+
 A transação grava documento, chave de entrega e trabalho pendente de indexação
-sob a trava do titular. O texto fica no Drive. O recibo leva só o estado e os
+sob a trava do titular. A transcrição conta na cota de gravações e de bytes da conta nova; repetir a mesma entrega não cobra outra vez, e a revisão substitui os bytes anteriores. O texto fica no Drive. O recibo leva só o estado e os
 identificadores. `TIMBRO_RECEBIMENTO=desligado` suspende o envio de texto e mantém
 a consulta disponível. A fila conserva o trabalho até que o indexador entre.
 

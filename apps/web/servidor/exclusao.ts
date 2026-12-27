@@ -9,6 +9,7 @@ import { sql } from "kysely";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 
 import { dataPorExtenso } from "./data-por-extenso.ts";
+import { limitarSenha } from "./limite-de-senha.ts";
 
 /**
  * Cópia atrasada pausa a escrita, e não o pedido de quem quer sair (OP-11). O pedido grava na
@@ -69,7 +70,16 @@ export function criarApiDaExclusao(fontes: {
       const corpo = await lerCorpo(pedido);
       const senha = corpo && typeof corpo === "object" && "senha" in corpo ? corpo.senha : null;
       if (typeof senha !== "string" || !senha || senha.length > 1024) throw new Recusa("invalido");
+      if (!sessao.idDaSessao) throw new Recusa("sem_sessao");
+      const reserva = await limitarSenha(fontes.banco.conexoes, null, {
+        credencial: sessao.idDaSessao,
+      });
+      if (reserva.situacao !== "permitido")
+        return responder(429, {
+          error: { code: "limite", message: "Muitas tentativas. Aguarde e tente novamente." },
+        });
       const prova = await fontes.identidade.provarSenha(pedido, titular, senha);
+      await reserva.concluir(Boolean(prova));
       if (!prova)
         return responder(403, { error: { code: "senha_incorreta", message: "Senha incorreta." } });
       const { vence, fuso } = await fontes.banco.comoPessoa(

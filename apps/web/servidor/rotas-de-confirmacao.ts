@@ -4,6 +4,7 @@ import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
 import { comPrazoDaCopia } from "@app/servidor/banco";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
+import { limitarCodigoDaConta, limitarSenha } from "./limite-de-senha.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 
 type Servico = ReturnType<typeof montagem>;
@@ -26,7 +27,7 @@ async function titular(pedido: Request, servico: Servico) {
   await servico.banco.lerComoPessoa(sessao.titular, (tx) =>
     contaComAceite(servico.fontes, tx, sessao.titular),
   );
-  return sessao.titular;
+  return sessao;
 }
 
 export async function enviarConfirmacao(
@@ -62,19 +63,28 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
   try {
     const servico = montagem();
     if (pedido.headers.get("origin") !== servico.origem || !temCorpoJson(pedido)) return recusa();
-    const conta = await titular(pedido, servico);
-    if (!conta) return recusa();
+    const sessao = await titular(pedido, servico);
+    if (!sessao) return recusa();
+    const conta = sessao.titular;
     const corpo = await lerCorpo(pedido);
     return await comPrazoDaCopia(servico.banco, async () => {
       if (tipo === "trocar") {
         const dados = trocarEmail.safeParse(corpo);
         if (!dados.success) return recusa();
+        const credencial = sessao.sessao;
+        if (!credencial) return recusa();
+        const reserva = await limitarSenha(servico.banco.conexoes, null, { credencial });
+        if (reserva.situacao !== "permitido")
+          return responder(429, {
+            error: { code: "limite", message: "Muitas tentativas. Aguarde e tente novamente." },
+          });
         const aceita = await servico.identidade.trocarEmail(
           conta,
           dados.data.email,
           dados.data.senhaAtual,
           servico.relogio.agora(),
         );
+        await reserva.concluir(aceita !== "senha_incorreta");
         if (aceita === "senha_incorreta")
           return responder(403, {
             error: { code: "senha_atual_incorreta", message: "A senha atual está incorreta." },
@@ -94,6 +104,14 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
       }
       const prova = confirmarEmail.safeParse(corpo);
       if (!prova.success) return recusa();
+      const reserva =
+        "codigo" in prova.data
+          ? await limitarCodigoDaConta(servico.banco.conexoes, conta)
+          : undefined;
+      if (reserva === null)
+        return responder(429, {
+          error: { code: "limite", message: "Muitas tentativas. Aguarde e tente novamente." },
+        });
       const confirmado = await servico.identidade.confirmacaoDeEmail.confirmar(
         conta,
         prova.data,
@@ -108,6 +126,7 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
               "O endereço da sua conta foi alterado. Se não reconhece esta alteração, procure atendimento.",
           }),
       );
+      await reserva?.concluir(confirmado);
       return confirmado ? responder(200, { data: { ok: true } }) : recusa();
     });
   } catch (erro) {

@@ -9,7 +9,7 @@ import { resumoDoEndereco } from "./travas-de-email.ts";
 type ValidarSenha = (email: string) => string | null;
 type Resultado =
   | { situacao: "trocada"; titular: string; email: string | null; cookie?: string }
-  | { situacao: "link_invalido" | "senha_atual_incorreta" | "sem_sessao" }
+  | { situacao: "link_invalido" | "senha_atual_incorreta" | "sem_sessao" | "limite" }
   | { situacao: "senha_recusada"; motivo: string };
 
 const resumo = (token: string) => createHash("sha256").update(token).digest("base64url");
@@ -104,8 +104,7 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
         confirmado: boolean;
         address_hash: string | null;
       }>(
-        `SELECT u.email, u."emailVerified" AS confirmado, r.address_hash FROM identity.password_recovery r JOIN identity."user" u ON u.id = r.owner_id WHERE r.token_hash = $1 AND r.${prazo} AND public.conta_recuperavel(r.owner_id, $2::timestamptz)`,
-
+        `SELECT u.email, u."emailVerified" AS confirmado, r.address_hash FROM identity.password_recovery r JOIN identity."user" u ON u.id = r.owner_id WHERE r.token_hash = $1 AND NOT r.queued AND r.${prazo} AND public.conta_recuperavel(r.owner_id, $2::timestamptz)`,
         [resumo(token), agora],
       );
       const registro = resultado.rows[0];
@@ -126,7 +125,7 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
       } = await pool.query<{ owner_id: string; email: string; address_hash: string | null }>(
         "SELECT r.owner_id, u.email, r.address_hash FROM identity.password_recovery r" +
           ' JOIN identity."user" u ON u.id = r.owner_id' +
-          " WHERE token_hash = $1 AND " +
+          " WHERE token_hash = $1 AND NOT r.queued AND " +
           prazo +
           ' AND u."emailVerified"',
         [hash, dados.agora],
@@ -170,7 +169,7 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
         )
           return { situacao: "link_invalido" };
         const consumo = await conexao.query(
-          `DELETE FROM identity.password_recovery WHERE token_hash = $1 AND ${prazo}`,
+          `DELETE FROM identity.password_recovery WHERE token_hash = $1 AND NOT queued AND ${prazo}`,
           [hash, dados.agora],
         );
         if (!consumo.rowCount) return { situacao: "link_invalido" };

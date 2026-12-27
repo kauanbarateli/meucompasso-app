@@ -4,10 +4,11 @@ import { aceitar, validarSenhaDaConta } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
 import { comPrazoDaCopia } from "@app/servidor/banco";
 import { textosAtuais } from "../legal/textos.ts";
-import { cadastroAberto } from "./cadastro.ts";
+import { cadastroAberto, cadastroPausado } from "./cadastro.ts";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
+import { reservarCadastro } from "./teto-de-cadastro.ts";
 
 const recusa = () =>
   responder(400, {
@@ -20,6 +21,13 @@ const recusa = () =>
 export async function comecarOutraConta(pedido: Request) {
   const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antigo) return antigo;
+  if (cadastroPausado())
+    return responder(503, {
+      error: {
+        code: "cadastro_pausado",
+        message: "A criação de contas está temporariamente pausada.",
+      },
+    });
   if (!cadastroAberto())
     return responder(404, {
       error: { code: "nao_encontrado", message: "Registro não encontrado." },
@@ -37,16 +45,28 @@ export async function comecarOutraConta(pedido: Request) {
     )
       return recusa();
     return await comPrazoDaCopia(servico.banco, async () => {
+      const vaga = await reservarCadastro(servico.banco.conexoes);
+      if (!vaga)
+        return responder(503, {
+          error: {
+            code: "cadastro_teto",
+            message: "A criação de contas atingiu o limite temporário. Tente novamente mais tarde.",
+          },
+        });
       const agora = servico.relogio.agora();
       const resultado = await servico.identidade.disputa.comecarOutra(
         { token: lido.data.token, nome: lido.data.nome, senha: lido.data.senha, agora },
         (email) => validarSenhaDaConta(lido.data.senha, email),
       );
-      if (resultado.situacao === "senha_recusada")
-        return responder(400, { error: { code: "senha_recusada", message: resultado.motivo } });
-      if (resultado.situacao !== "criada") return recusa();
+      if (resultado.situacao !== "criada") {
+        await vaga.concluir(null);
+        if (resultado.situacao === "senha_recusada")
+          return responder(400, { error: { code: "senha_recusada", message: resultado.motivo } });
+        return recusa();
+      }
       const conta = identificador(resultado.titular);
       await aceitar(servico.banco, conta, textos, { fuso: lido.data.fuso, agora });
+      await vaga.concluir(conta);
       const headers = new Headers();
       headers.append("set-cookie", resultado.cookie);
       return responder(200, { data: { conta } }, headers);

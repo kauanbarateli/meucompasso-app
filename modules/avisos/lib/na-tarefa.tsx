@@ -1,6 +1,6 @@
 /** "Aviso" na folha da tarefa: quanto antes avisar e, sem hora no prazo, a que horas. */
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useHistoricoDoDialogo } from "@app/cliente/interface";
+import { useCliente, useHistoricoDoDialogo, useJanelaAberta } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -212,16 +212,16 @@ function JanelaDoAviso({
 }
 
 export function AvisoNaTarefa({ tarefa }: { tarefa: { id: string; title: string } }) {
-  const [aberta, setAberta] = useState<HTMLElement | null>(null);
+  const janela = useJanelaAberta<HTMLElement>();
   return (
     <>
-      <Botao variante="texto" onClick={(evento) => setAberta(evento.currentTarget)}>
+      <Botao variante="texto" onClick={(evento) => janela.abrir(evento.currentTarget)}>
         <Icone nome="sino" />
         Aviso
       </Botao>
-      {aberta && (
-        <JanelaDoAviso tarefa={tarefa} acionador={aberta} aoFechar={() => setAberta(null)} />
-      )}
+      {janela.montar((acionador, fechar) => (
+        <JanelaDoAviso tarefa={tarefa} acionador={acionador} aoFechar={fechar} />
+      ))}
     </>
   );
 }

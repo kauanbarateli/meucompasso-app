@@ -21,6 +21,26 @@ describe("capa do Painel", () => {
     }
   });
   it.each(["claro", "grafite"] as const)(
+    "mantém o contraste no tema %s após a quantização do compositor",
+    (tema) => {
+      for (const pixel of [
+        [0, 0, 0],
+        [255, 255, 255],
+        [35, 108, 190],
+      ] as const) {
+        const alpha = calcularVeu([pixel], tema);
+        const amostra = pixel.map((canal) => {
+          const composto = canal * (1 - alpha) + (tema === "claro" ? 255 : 0) * alpha;
+          return Math.max(
+            0,
+            Math.min(255, tema === "claro" ? Math.floor(composto) - 2 : Math.ceil(composto) + 2),
+          );
+        }) as unknown as readonly [number, number, number];
+        expect(contrasteSobreVeu(amostra, tema, 0)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+  it.each(["claro", "grafite"] as const)(
     "assegura contraste para branco, preto e xadrez no tema %s",
     (tema) => {
       const branco = [255, 255, 255] as const;
