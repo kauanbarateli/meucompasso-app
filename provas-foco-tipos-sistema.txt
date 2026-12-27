@@ -1,4 +1,12 @@
-provas/foco-tipos-sistema (d6f6aad66cdfdf1873b4bda82c388d1b998998cc): VERDE
+provas/foco-tipos-sistema (ec29d57547a2d44ff933e041397e5e32e2e136e9): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 25 s
+tipos: failure, 21 s
+  $ tsc -b
+  apps/web/tests/agenda.banco.test.ts(216,40): error TS2339: Property 'exportar' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<AparelhoDaCopia>]; readonly leitura: { readonly conta: { readonly titulo: "Conta"; readonly arquivo: "conta"; readonly campos: ...; }; re
+    Property 'exportar' does not exist on type '{ readonly soNoAplicativo: true; readonly motivoDaExclusao: "Os dados protegidos por desbloqueio próprio ficam disponíveis apenas no aplicativo."; readonly excluir: ({ banco, titular }: Contexto) => Promise<...>; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1077 files in 857ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
