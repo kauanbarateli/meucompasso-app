@@ -1,0 +1,4 @@
+provas/foco-agenda-filtro-255 (ba97c2a1d639601b6038e1ddcf8d4b5a13721fd1): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 139 s, 20 passaram, 0 falharam, 0 pulados
