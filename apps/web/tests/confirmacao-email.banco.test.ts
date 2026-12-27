@@ -1,11 +1,9 @@
-import { aceitar } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as confirmar } from "../app/api/confirmar-email/route.ts";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as reenviar } from "../app/api/reenviar-confirmacao/route.ts";
 import { POST as trocar } from "../app/api/trocar-email/route.ts";
-import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -39,20 +37,31 @@ function enviar(rota: (r: Request) => Promise<Response>, corpo: object, cookie =
   );
 }
 
+async function criarContaSintetica() {
+  const email = `${crypto.randomUUID()}@exemplo.invalid`;
+  const resposta = await enviar(cadastrar, {
+    nome: "Pessoa sintética",
+    email,
+    senha: "trilha-sintetica-original",
+    fuso: "UTC",
+    aceite: { privacidade: 1, termos: 1 },
+  });
+  expect(resposta.status).toBe(200);
+  const titular = (await resposta.json()).data.conta as string;
+  const cookie = resposta.headers
+    .getSetCookie()
+    .map((item) => item.split(";")[0])
+    .join("; ");
+  return { titular, cookie, email };
+}
+
 it("só a sessão titular confirma o link, mesmo em dois cliques", async () => {
-  const a = await ambiente.pessoa();
-  const b = await ambiente.pessoa();
-  await aceitar(ambiente.banco, a.titular, textosAtuais());
-  await aceitar(ambiente.banco, b.titular, textosAtuais());
-  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
-    'SELECT email FROM identity."user" WHERE id = $1',
-    [a.titular],
-  );
-  if (!perfil) throw new Error("Falta conta sintética.");
+  const a = await criarContaSintetica();
+  const b = await criarContaSintetica();
   expect((await enviar(reenviar, {}, a.cookie, a.titular)).status).toBe(200);
   await new Promise<void>((resolve) => setImmediate(resolve));
   const mensagem = montagem()
-    .caixaDeEmail?.retirar(perfil.email)
+    .caixaDeEmail?.retirar(a.email)
     .find((m) => m.tipo === "confirmacao");
   if (mensagem?.tipo !== "confirmacao") throw new Error("Falta e-mail sintético.");
   const token = new URL(mensagem.link).hash.slice(1);
@@ -66,8 +75,12 @@ it("só a sessão titular confirma o link, mesmo em dois cliques", async () => {
     enviar(confirmar, { token }, a.cookie, a.titular),
   ]);
   expect(respostas.map((r) => r.status)).toEqual([200, 200]);
-  expect((await a.consulta("minhaConta")).corpo.data.emailConfirmado).toBe(true);
-  expect((await b.consulta("minhaConta")).corpo.data.emailConfirmado).toBe(false);
+  const estados = await ambiente.comoAdmin<{ id: string; confirmado: boolean }>(
+    'SELECT id, "emailVerified" AS confirmado FROM identity."user" WHERE id = ANY($1::uuid[])',
+    [[a.titular, b.titular]],
+  );
+  expect(estados.find((estado) => estado.id === a.titular)?.confirmado).toBe(true);
+  expect(estados.find((estado) => estado.id === b.titular)?.confirmado).toBe(false);
 });
 
 it("troca exige senha e só aplica o novo endereço depois de confirmado", async () => {
