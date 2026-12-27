@@ -692,6 +692,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Controle técnico da sincronização, da fila de trabalhos e das chaves da guarda.",
       tabelas: [
+        "identity.recovery_rate_limit",
         "public.change_counters",
         "public.operation_receipts",
         "public.change_log",
