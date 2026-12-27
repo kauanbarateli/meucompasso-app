@@ -1,0 +1,4 @@
+provas/foco-nucleo-web-306 (a1e62293e1113806892539590fafc8f925ba9cc4): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 413 s, 2292 passaram, 0 falharam, 11 pulados
