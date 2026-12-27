@@ -1,0 +1,4 @@
+provas/foco-assistente-2 (96bfeed3bdb509fa9647c60ae6de94eb6f8b6887): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 73 s, 42 passaram, 0 falharam, 0 pulados
