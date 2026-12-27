@@ -1,0 +1,25 @@
+provas/foco-teste-463 (9b951b8147743d42a34ca3856d0332d7a9bc9a01): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 92 s, 70 passaram, 0 falharam, 0 pulados
+  medida 1x {"medida":"mc30-02","modulo":"tarefas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"clickup","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"projetos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"habitos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"estudos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"financas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"agenda","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"avisos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"biblioteca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"captura","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"notas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"arquivos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"reunioes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"exportacao","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"operacoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"conexoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"cofre","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"assistente","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"painel","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"busca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  (mais 3 medidas diferentes)
