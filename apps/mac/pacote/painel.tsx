@@ -1,5 +1,6 @@
 /** O registro das telas do app de Mac: módulo novo entra com uma linha. */
 import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
@@ -76,6 +77,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: ConexoesNoMac,
+  },
+  {
+    id: "inteligencia-artificial",
+    modulo: "assistente",
+    titulo: "Inteligência artificial",
+    icone: "permissao",
+    endereco: "/ajustes/inteligencia-artificial",
+    lugar: { coluna: "larga", ordem: 6 },
+    precisaDeInternet: true,
+    Secao: AjustesDeIa,
   },
 ];
 

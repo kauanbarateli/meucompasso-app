@@ -7,7 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
 import { EditarHabito, NovoHabito, useAbertura } from "./janelas.tsx";
 import { Mes } from "./mes.tsx";
-import { Avisos, CaixaDoDia, IconeDoHabito, type Marcar, SemLeitura } from "./pecas.tsx";
+import {
+  Avisos,
+  CaixaDoDia,
+  IconeDoHabito,
+  type Marcar,
+  Pendencias,
+  SemLeitura,
+} from "./pecas.tsx";
 import {
   comecaEm,
   diaAbreviado,

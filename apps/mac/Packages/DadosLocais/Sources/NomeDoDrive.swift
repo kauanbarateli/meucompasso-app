@@ -13,6 +13,8 @@ enum TipoDoDrive: String, Codable, Sendable {
         }
     }
 
+    static let limiteDoArquivoGuardado = 50_000_000
+
     var limiteDeBytes: Int {
         self == .pdf ? 50_000_000 : 10_000_000
     }

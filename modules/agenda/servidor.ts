@@ -217,8 +217,18 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       const desde = estenderJanela(comeco, -4);
       const ate = estenderJanela(somarDias(comeco, 7), 4);
       const linhas = await compromissosNaJanela(contexto, desde, ate);
-      const eventos = await preencherTitulos(contexto, linhas);
+      const compromissos = await preencherTitulos(contexto, linhas);
+      const fusoIncompativel = (zona: string) => /^[+-]/.test(zona);
+      const eventos = compromissos.filter(
+        (evento) =>
+          !fusoIncompativel(evento.schedule.time_zone) &&
+          !evento.exceptions.some(
+            (excecao) =>
+              excecao.replacement && fusoIncompativel(excecao.replacement.schedule.time_zone),
+          ),
+      );
       return {
+        fusoIncompativel: eventos.length !== compromissos.length,
         data,
         hoje,
         fusoDaConta,
@@ -252,7 +262,8 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         entrada: semanaPedida,
         carregar: carregarSemana,
         montar(linhas: Awaited<ReturnType<typeof carregarSemana>>) {
-          const { data, hoje, fusoDaConta, eventos, inicio, mostrarTitulos } = linhas;
+          const { data, hoje, fusoDaConta, eventos, inicio, mostrarTitulos, fusoIncompativel } =
+            linhas;
           try {
             const semana = projetarSemana(eventos, data, fusoDaConta);
             registrarProjecao("semanaDaAgenda", inicio, "ok", semana.occurrences.length);
@@ -260,6 +271,7 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
               ...semana,
               today: hoje,
               time_zone: fusoDaConta,
+              unsupported_time_zone: fusoIncompativel,
               occurrences: resumirOcorrencias(semana.occurrences, mostrarTitulos),
             };
           } catch (erro) {

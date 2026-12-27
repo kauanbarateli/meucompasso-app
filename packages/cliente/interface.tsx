@@ -29,6 +29,8 @@ export interface Cliente extends FontesDaOperacao {
   segurarJanelas?: boolean | (() => boolean);
   /** A casca compartilha o mesmo registro com a porta que trata o aceite. */
   registroDeJanelas?: RegistroDeJanelas;
+  /** A casca incrementa quando o aceite é confirmado sem desmontar a tela. */
+  aceitesConfirmados?: number;
   dados: PortaDeDados;
   navegacao: PortaDeNavegacao;
 }
@@ -369,17 +371,33 @@ export function ProvedorDoCliente({
   useLayoutEffect(() => {
     if (!janelaDaPaginaAnterior || !history.state?.[MARCA_DA_JANELA]) return;
     setAguardandoHistorico(true);
-    const aoVoltar = () => {
+    const enderecoDaRecarga = location.href;
+    const parar = observarVolta((evento) => {
+      parar();
+      voltaDaPaginaPedida.current = true;
+      // A entrada repetida da janela tem o mesmo endereço que o documento já carregou.
+      if (location.href === enderecoDaRecarga) evento.stopImmediatePropagation();
       setEndereco(location.pathname);
       setAguardandoHistorico(false);
+    });
+    return () => {
+      parar();
     };
-    window.addEventListener("popstate", aoVoltar, { once: true });
-    if (!voltaDaPaginaPedida.current) {
+  }, [janelaDaPaginaAnterior]);
+  useEffect(() => {
+    if (!aguardandoHistorico) return;
+    let ativo = true;
+    // Deixa o roteador terminar de instalar os efeitos antes da travessia. Ele pode
+    // repetir por conta própria uma volta que aconteceu antes de começar a escutar.
+    queueMicrotask(() => {
+      if (!ativo || voltaDaPaginaPedida.current) return;
       voltaDaPaginaPedida.current = true;
       history.back();
-    }
-    return () => window.removeEventListener("popstate", aoVoltar);
-  }, [janelaDaPaginaAnterior]);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [aguardandoHistorico]);
   useEffect(
     () =>
       cliente.navegacao.observar?.((destino) => {

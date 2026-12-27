@@ -37,6 +37,15 @@ const ENTIDADES = [
     resto: { description: { next: "" }, due_on: { next: null } },
     /** Comandos próprios da entidade, além de criar, editar e excluir. */
     proprios: [
+      {
+        comando: "moverTarefa",
+        changes: {
+          board_move: {
+            seen: null,
+            next: { source_column: "open", column: "done", before_id: null },
+          },
+        },
+      },
       { comando: "iniciarTarefa", changes: { status: { seen: "open", next: "in_progress" } } },
       { comando: "pausarTarefa", changes: { status: { seen: "in_progress", next: "paused" } } },
       { comando: "cancelarTarefa", changes: { status: { seen: "open", next: "cancelled" } } },
@@ -189,7 +198,12 @@ async function contexto<T>(pessoa: Pessoa, trabalho: (contexto: Contexto) => Pro
 it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   expect([...registradas].sort()).toEqual(
-    ["conexao", ...ENTIDADES.map((entidade) => entidade.tipo), ...ENTIDADES_BIBLIOTECA].sort(),
+    [
+      "conexao",
+      "permissaoDaIa",
+      ...ENTIDADES.map((entidade) => entidade.tipo),
+      ...ENTIDADES_BIBLIOTECA,
+    ].sort(),
   );
 });
 
@@ -447,6 +461,26 @@ describe("toda tabela com dado de pessoa", () => {
   });
 
   it("não mostra a B nem deixa B mexer em linha de A", async () => {
+    const tarefa = ambiente.novoId();
+    await a.comando("criarTarefa", {
+      entity_id: tarefa,
+      changes: {
+        title: { next: "Com lugar no quadro" },
+        description: { next: "" },
+        due_on: { next: null },
+      },
+    });
+    const movimento = await a.comando("moverTarefa", {
+      entity_id: tarefa,
+      observed_version: 1,
+      changes: {
+        board_move: {
+          seen: null,
+          next: { source_column: "open", column: "done", before_id: null },
+        },
+      },
+    });
+    expect(movimento.corpo.receipt.result).toBe("applied");
     await contexto(a, ({ banco }) =>
       sql`INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
           VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, now())`.execute(
@@ -508,6 +542,17 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
       await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
         VALUES (${a.titular}, now())`.execute(banco);
+    });
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
+          changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'tarefas', 'prova', TRUE, 1, now(), 'web')`.execute(
+        banco,
+      );
+      await sql`INSERT INTO ai_usage (owner_id, id, month, requested_at, sources, reserved_cents)
+        VALUES (${a.titular}, ${ambiente.novoId()}, '2026-03', now(), ARRAY['modulo:tarefas'], 1)`.execute(
+        banco,
+      );
     });
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);

@@ -7,8 +7,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
-import { sql } from "kysely";
 import type { Campos, Canal, Comando, Contexto, ModuloNoServidor, Registro } from "../modulo.ts";
+import { travarContadorDeMudancas } from "../modulo.ts";
 import { canonico, iguais } from "./canonico.ts";
 import type { Envelope } from "./envelope.ts";
 import { recusarPorImpedimento } from "./impedimento.ts";
@@ -233,11 +233,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   const resumo = createHmac("sha256", fontes.chave).update(canonico(envelope)).digest();
 
   // Trava a linha até o fim: é o que ordena as gravações do titular.
-  const contador = await sql<{ last_change: string }>`
-    INSERT INTO change_counters (owner_id) VALUES (${titular})
-    ON CONFLICT (owner_id) DO UPDATE SET last_change = change_counters.last_change
-    RETURNING last_change
-  `.execute(banco);
+  const numeroAnterior = await travarContadorDeMudancas(contexto);
 
   const guardado = await banco
     .selectFrom("operation_receipts")
@@ -257,7 +253,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   let numero: number | null = null;
 
   if (gravar) {
-    numero = Number(contador.rows[0]?.last_change) + 1;
+    numero = numeroAnterior + 1;
     await gravar();
     if (pedido.comando.operacao === "criar") {
       await banco

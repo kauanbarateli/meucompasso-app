@@ -107,12 +107,18 @@ const BASE = "https://base-interna/";
  * O endereço externo de um item de diretiva, ou nulo se ele não sai da própria origem. Quem
  * diz a máquina é o mesmo resolvedor de endereços do navegador, e não o formato escrito.
  */
-function externo(item: string, conhecida: boolean, emCasa: ReadonlySet<string>): string | null {
+function externo(
+  item: string,
+  conhecida: boolean,
+  emCasa: ReadonlySet<string>,
+  emRelatos = false,
+): string | null {
   if (!item || RESERVADO.test(item) || SEM_REDE.test(item)) return null;
   // Um esquema inteiro, ou `*`, libera qualquer lugar ou outro aplicativo: também tem dono.
   if (item === "*" || /^[a-z][a-z0-9+.-]*:$/i.test(item)) return item;
   // Começando por barra ou por esquema, é uma referência; o resto é máquina, como na política.
-  const referencia = /^([/\\]|[a-z][a-z0-9+.-]*:[/\\])/i.test(item);
+  // Em `report-uri` todo item é um endereço, que o navegador resolve contra a página.
+  const referencia = emRelatos || /^([/\\]|[a-z][a-z0-9+.-]*:[/\\])/i.test(item);
   const semCuringa = item.replace(/:\*(?=$|[/\\])/, "");
   let url: URL;
   try {
@@ -142,7 +148,9 @@ function nasDiretivas(
     const conhecida = ACEITAM_ENDERECO.has(nome);
     return (valor as string)
       .split(/\s+/)
-      .flatMap((item) => (daPessoa.has(item) ? [] : (externo(item, conhecida, emCasa) ?? [])));
+      .flatMap((item) =>
+        daPessoa.has(item) ? [] : (externo(item, conhecida, emCasa, nome === "report-uri") ?? []),
+      );
   });
 }
 

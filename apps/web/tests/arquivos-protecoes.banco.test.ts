@@ -327,6 +327,10 @@ it.each(["web", "mac", "agente"] as const)(
         { id: reserva.id, version_id: reserva.version_id, operation_id: ambiente.novoId() },
       ],
       [reserva.id, undefined],
+      // Malformado: o aceite vem antes de o formato ser olhado.
+      ["pedir", {}],
+      ["finalizar", {}],
+      ["abc", undefined],
     ] as const;
 
     for (const [caminho, corpo] of casos) {
@@ -347,5 +351,45 @@ it.each(["web", "mac", "agente"] as const)(
       [b.pessoa.titular],
     );
     expect(versoes).toEqual([{ status: "pending" }]);
+  },
+);
+
+it.each(["pedir", "finalizar"])(
+  "%s: com aceite pendente o corpo nem é lido, e depois do aceite é",
+  async (rota) => {
+    const b = await bancada();
+    let lido = false;
+    const enviar = (aceitesExigidos?: Record<string, number>) => {
+      lido = false;
+      // Sem folga na fila, `pull` só roda quando alguém lê.
+      const corpo = new ReadableStream(
+        {
+          pull: (controle) => {
+            lido = true;
+            controle.enqueue(new TextEncoder().encode("{}"));
+            controle.close();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      return criarApiDeArquivos({
+        ...b.fontes,
+        ...(aceitesExigidos && { aceitesExigidos }),
+      }).tratar(
+        new Request(`${ORIGEM}/api/v1/arquivos/${rota}`, {
+          method: "POST",
+          headers: { ...b.pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+          body: corpo,
+          duplex: "half",
+        } as RequestInit),
+      );
+    };
+
+    expect((await enviar({ termos: 99 })).status).toBe(403);
+    expect(lido).toBe(false);
+
+    // Quem prova que o aviso de leitura funciona: sem exigência, o mesmo corpo é lido.
+    expect((await enviar()).status).not.toBe(403);
+    expect(lido).toBe(true);
   },
 );

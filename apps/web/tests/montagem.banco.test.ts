@@ -68,6 +68,24 @@ describe("montagem do serviço", () => {
     });
   });
 
+  it("entrega a IA indisponível e as fontes desligadas na montagem padrão", async () => {
+    const { chamar } = await montagemCom("app_service");
+    const resposta = await chamar("/api/v1/consultas/ajustesDeIa");
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({
+      data: {
+        provider: null,
+        retention: null,
+        status: "indisponivel",
+        sources: [
+          { source: { module: "tarefas" }, authorized: false },
+          { source: { module: "biblioteca" }, authorized: false },
+          { source: { module: "arquivos" }, authorized: false },
+        ],
+      },
+    });
+  });
+
   it("registra as operações de todos os módulos na API do site e no executor", async () => {
     const { chamar, registros, criarExecutor } = await montagemCom("app_service");
 

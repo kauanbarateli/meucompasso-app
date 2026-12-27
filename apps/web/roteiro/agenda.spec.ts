@@ -560,3 +560,154 @@ for (const acao of ["editar", "excluir"] as const) {
       await expect(page.getByRole("button", { name: /^Consulta atualizada/ })).toBeVisible();
   });
 }
+
+test("preserva o movimento iniciado antes do evento de fechamento", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Evento com foco imediato");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  const evento = page.getByRole("button", { name: /^Evento com foco imediato/ });
+  await expect(evento).toBeVisible();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  await page.evaluate(() => {
+    const dialogo = document.querySelector<HTMLDialogElement>("dialog[open]");
+    if (!dialogo) throw new Error("Falta a janela de criação.");
+    const fechar = dialogo.close.bind(dialogo);
+    dialogo.close = () => {
+      fechar();
+      const alvo = document.querySelector<HTMLButtonElement>(
+        'button[aria-label^="Evento com foco imediato"]',
+      );
+      if (!alvo) throw new Error("Falta o evento criado.");
+      alvo.focus();
+      alvo.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    };
+  });
+  await nova.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(evento).toBeFocused();
+  await expect(evento).toHaveAttribute("data-movendo", "true");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog", { name: "Mover evento" })).toBeVisible();
+});
+
+test("a releitura durante movimento conserva o horário visto para detectar conflito", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "O outro aparelho grava pela API real.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const pedidos = envios(page);
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Movimento concorrente");
+  await nova.getByLabel("Horário", { exact: true }).fill("10:00");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  const antigo = page.getByRole("button", { name: /^Movimento concorrente, 10:00/ });
+  await expect(antigo).toBeVisible();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await antigo.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await mudarHorarioNoServico(page, app, pedidos[0]?.entity_id);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const atualizado = page.getByRole("button", { name: /^Movimento concorrente, 15:00/ });
+  await expect(atualizado).toBeFocused();
+  await expect(atualizado).toHaveAttribute("data-movendo", "true");
+  await page.keyboard.press("Space");
+  const mover = page.getByRole("dialog", { name: "Mover evento" });
+  await expect(mover.getByLabel("Horário", { exact: true })).toHaveValue("10:15");
+  await mover.getByRole("button", { name: "Mover compromisso" }).click();
+  await expect(mover.getByRole("alert")).toContainText("O horário mudou");
+  await expect(mover.getByLabel("Horário", { exact: true })).toHaveValue("15:00");
+});
+
+test("após conflito e falha ao reler o detalhe, Escape fecha a janela", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A falha de detalhe é simulada na API real.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const pedidos = envios(page);
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Conflito sem detalhe");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  const evento = page.getByRole("button", { name: /^Conflito sem detalhe/ });
+  await expect(evento).toBeVisible();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await mudarHorarioNoServico(page, app, pedidos[0]?.entity_id);
+  await evento.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  const mover = page.getByRole("dialog", { name: "Mover evento" });
+  await expect(mover.getByRole("button", { name: "Mover compromisso" })).toBeVisible();
+  await mover.getByLabel("Horário", { exact: true }).fill("11:30");
+  await page.route("**/api/v1/consultas/detalheDoEvento*", (rota) => rota.abort());
+  await mover.getByRole("button", { name: "Mover compromisso" }).click();
+  await expect(mover.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(mover).toBeHidden();
+});
+
+test("desfazer reaproveita pedido após serviço indisponível que gravou", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A resposta indisponível é simulada na API real.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Evento para desfazer");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  await page.getByRole("button", { name: /^Evento para desfazer/ }).click();
+  const editar = page.getByRole("dialog", { name: "Editar evento" });
+  await editar.getByRole("button", { name: "Excluir", exact: true }).click();
+  await editar.getByRole("button", { name: "Excluir compromisso" }).click();
+  await expect(editar).toBeHidden();
+  await page.route(
+    COMANDOS,
+    async (rota) => {
+      const aplicado = await rota.fetch();
+      expect((await aplicado.json()).receipt.result).toBe("applied");
+      await rota.fulfill({
+        status: 503,
+        json: { error: { code: "indisponivel", message: "Indisponível" } },
+      });
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(page.getByText("Compromisso restaurado.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Evento para desfazer/ })).toBeVisible();
+});
+
+test("avisa quando um compromisso antigo não pôde aparecer na semana", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A resposta de semana é simulada na API real.");
+  await app.abrir();
+  await page.route("**/api/v1/consultas/semanaDaAgenda*", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    corpo.data.unsupported_time_zone = true;
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "fuso incompatível" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Grade semanal" })).toBeVisible();
+});

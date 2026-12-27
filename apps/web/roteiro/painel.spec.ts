@@ -1329,8 +1329,20 @@ test.describe("só no Next: conta, sessão e serviço", () => {
     await page.getByLabel("Senha").fill("senha-errada-de-teste");
     await page.getByRole("button", { name: "Entrar" }).click();
 
-    await expect(page.locator("main").getByRole("alert")).toContainText("Não foi possível entrar.");
+    const aviso = page.getByRole("main").getByRole("alert");
+    await expect(aviso).toHaveText("E-mail ou senha incorretos.");
     await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await expect(page).toHaveURL(/\/entrar$/);
+
+    const ausente = email.replace("@exemplo.invalid", "@ausente.exemplo.invalid");
+    await page.getByLabel("E-mail").fill(ausente);
+    await page.getByLabel("Senha").fill("senha-errada-de-teste");
+    const respostaAusente = page.waitForResponse("**/api/entrar");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    expect((await respostaAusente).status()).toBe(401);
+    await expect(aviso).toHaveText("E-mail ou senha incorretos.");
+    await expect(page.getByLabel("E-mail")).toHaveValue(ausente);
     await expect(page).toHaveURL(/\/entrar$/);
   });
 });
