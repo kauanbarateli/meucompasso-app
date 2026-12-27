@@ -52,8 +52,21 @@ it("a exportação inclui apenas a aparência da conta e a exclusão a remove", 
     contaNoServidor.dadosDaConta.exportar({ banco, titular: a.titular } as never),
   );
   expect(exportado).toMatchObject({ aparencia: { theme: "grafite" } });
+  // A exclusão completa limpa os dados comuns antes de apagar a conta.
+  for (const tabela of [
+    "jobs",
+    "operation_receipts",
+    "change_log",
+    "used_identifiers",
+    "change_counters",
+  ]) {
+    await ambiente.comoAdmin(`DELETE FROM ${tabela} WHERE owner_id = $1`, [a.titular]);
+  }
   await ambiente.banco.comoPessoa(a.titular, (banco) =>
     contaNoServidor.dadosDaConta.excluir({ banco, titular: a.titular } as never),
   );
+  expect(
+    await ambiente.comoAdmin("SELECT owner_id FROM appearance WHERE owner_id = $1", [a.titular]),
+  ).toEqual([]);
   expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("claro");
 });

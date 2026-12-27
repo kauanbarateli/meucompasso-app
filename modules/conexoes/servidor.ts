@@ -41,7 +41,7 @@ export type { FontesDasConexoes } from "./lib/fontes.ts";
 export type { Provedor, Registrar, Registro } from "./lib/provedor.ts";
 
 export interface Conexoes {
-  modulo: ModuloNoServidor;
+  modulo: ReturnType<typeof definirModulo>;
   /** Abre uma autorização. O endereço é o que o navegador deve abrir. */
   iniciar(pedido: Pedido): ReturnType<typeof iniciar>;
   /** O navegador voltou do provedor. */

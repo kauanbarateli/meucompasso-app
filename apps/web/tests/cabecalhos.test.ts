@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { config, proxy } from "../proxy.ts";
 import { politicaDeConteudo } from "../servidor/cabecalhos.ts";
 import { FORNECEDORES, foraDaLista } from "../servidor/fornecedores.ts";
+import * as servico from "../servidor/montagem.ts";
 
 const CASA = "http://localhost:3000";
 const PUBLICADO = "https://app.exemplo.test";
@@ -148,5 +149,74 @@ describe("o resto", () => {
     expect(pagina.headers.get("cache-control")).toBe("private, no-store");
     expect(arquivo.headers.get("cache-control")).toBeNull();
     expect(arquivo.headers.get("content-security-policy")).toBeTruthy();
+  });
+});
+
+describe("isolamento da política do Cofre", () => {
+  it("descarta políticas e números forjados antes de decidir a rota", async () => {
+    const forjado = "nonce-forjado";
+    for (const caminho of ["/cofre", "/entrar", "/api/v1/comandos", "/_next/static/a.js"]) {
+      const resposta = await pedir(caminho, {
+        "content-security-policy": forjado,
+        "content-security-policy-report-only": forjado,
+        "x-nonce": forjado,
+        "x-cofre-nonce": forjado,
+      });
+      for (const nome of ["content-security-policy-report-only", "x-cofre-nonce"]) {
+        expect(resposta.headers.get(`x-middleware-request-${nome}`)).toBeNull();
+      }
+      for (const nome of ["content-security-policy", "x-nonce"]) {
+        expect(resposta.headers.get(`x-middleware-request-${nome}`)).not.toBe(forjado);
+      }
+      expect(resposta.headers.get("content-security-policy") ?? "").not.toContain(forjado);
+    }
+  });
+
+  it("só a conta liberada recebe a política própria do Cofre", async () => {
+    const montagem = vi.spyOn(servico, "montagem").mockReturnValue({
+      identidade: {
+        sessaoDe: async () => ({
+          titular: "conta-sintetica",
+          cabecalhos: new Headers({ "set-cookie": "sessao=antiga" }),
+        }),
+      },
+    } as unknown as ReturnType<typeof servico.montagem>);
+    const liberacao = vi.spyOn(servico, "cofreLiberado").mockReturnValue(true);
+    try {
+      const resposta = await pedir("/cofre", {
+        cookie: "better-auth.session_token=sintetico.sintetico",
+        "content-security-policy": "politica-forjada",
+        "content-security-policy-report-only": "relato-forjado",
+        "x-nonce": "numero-forjado",
+        "x-cofre-nonce": "cofre-forjado",
+      });
+      const politica = resposta.headers.get("content-security-policy") ?? "";
+      const nonce = resposta.headers.get("x-middleware-request-x-cofre-nonce");
+      expect(nonce).toHaveLength(24);
+      expect(nonce).not.toBe("cofre-forjado");
+      expect(resposta.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
+      expect(resposta.headers.get("x-middleware-request-content-security-policy")).toBe(politica);
+      expect(
+        resposta.headers.get("x-middleware-request-content-security-policy-report-only"),
+      ).toBeNull();
+      expect(politica).toContain("default-src 'none'");
+      expect(politica).toContain("'wasm-unsafe-eval'");
+      expect(politica).not.toContain("'strict-dynamic'");
+      expect(politica).not.toContain("politica-forjada");
+      expect(resposta.headers.getSetCookie()).toEqual([]);
+    } finally {
+      montagem.mockRestore();
+      liberacao.mockRestore();
+    }
+  });
+
+  it("a página comum recebe somente a política geral, nunca a política do Cofre", async () => {
+    const resposta = await pedir("/entrar", { "x-cofre-nonce": "forjado" });
+    const politica = resposta.headers.get("content-security-policy") ?? "";
+    expect(politica).toContain("default-src 'self'");
+    expect(politica).toContain("'strict-dynamic'");
+    expect(politica).not.toContain("default-src 'none'");
+    expect(politica).not.toContain("'wasm-unsafe-eval'");
+    expect(resposta.headers.get("x-middleware-request-x-cofre-nonce")).toBeNull();
   });
 });

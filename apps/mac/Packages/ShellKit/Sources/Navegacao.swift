@@ -27,8 +27,10 @@ public enum PoliticaDeNavegacao {
         switch url.scheme?.lowercased() {
         case Identidade.esquemaDoPacote:
             let doPacote = url.host == Identidade.hostDoPacote && url.port == nil
-            // Voltar a um documento largado o reviveria, com o que estava escrito nele.
-            return doPacote && quadroPrincipal && tipo != .historico ? .permitir : .recusar
+            // Voltar a um documento largado o reviveria, com o que estava escrito nele. E um pedido
+            // de janela nova, carregado por cima desta, levaria o que está escrito agora.
+            let naPropriaJanela = tipo != .historico && tipo != .janelaNova
+            return doPacote && quadroPrincipal && naPropriaJanela ? .permitir : .recusar
         case "http", "https", "mailto":
             // Só o que veio de um link. Script que tenta levar a janela embora é recusado.
             let deUmLink = tipo == .clique || tipo == .janelaNova

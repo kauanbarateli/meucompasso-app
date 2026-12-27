@@ -76,7 +76,7 @@ async function entrando(reiniciarRelogio = true) {
   );
   const cookies = resposta.headers.getSetCookie();
   aba.guardar(cookies);
-  return { ...aba, cookies };
+  return { ...aba, cookies, titular };
 }
 
 /** Abrir a página: o que responde antes da pintura, e a pintura. */
@@ -121,6 +121,30 @@ describe("sessão de quem só abre a página", () => {
 
     expect(aba.cookie() === atual).toBe(true);
     expect((await consultarNaPagina("tarefasDeHoje", aba.cookie())).situacao).toBe("pronta");
+  });
+
+  it("uma página atrasada do Cofre da conta A não substitui a sessão da conta B", async () => {
+    const aba = await entrando();
+    vi.stubEnv("COFRE_CONTAS_DE_TESTE", aba.titular);
+    try {
+      depoisDe(2);
+      const atrasada = await proxy(
+        new Request(`${ORIGEM}/cofre`, { headers: { cookie: aba.cookie() } }),
+      );
+      expect(atrasada.headers.get("content-security-policy")).toContain("'wasm-unsafe-eval'");
+      expect(atrasada.headers.getSetCookie()).toEqual([]);
+      const b = await entrando(false);
+      aba.guardar(b.cookies);
+      const atual = aba.cookie();
+      aba.guardar(atrasada.headers.getSetCookie());
+      expect(aba.cookie()).toBe(atual);
+      expect(await consultarNaPagina("tarefasDeHoje", aba.cookie())).toMatchObject({
+        situacao: "pronta",
+        conta: b.titular,
+      });
+    } finally {
+      vi.stubEnv("COFRE_CONTAS_DE_TESTE", "");
+    }
   });
 
   it("trinta dias sem abrir encerram a sessão", async () => {

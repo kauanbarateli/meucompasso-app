@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
 /** Texto novo a aceitar: quem entra para na tela dele, aceita ou sai. Só na casca web. */
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { BrowserContext, Page } from "@playwright/test";
@@ -33,11 +35,38 @@ test("para na tela do aceite, exige a marca e depois leva ao Painel", async ({ p
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Marque que leu e aceita para continuar.",
   );
-  // Só o que funciona aparece: baixar e excluir chegam com LG-01 e LG-02.
+  // O aceite e a saída são formulários. A cópia é um endereço próprio.
   await expect(page.getByRole("button")).toHaveText(["Aceitar e continuar", "Sair"]);
   await marcar(page).check();
   await aceitar(page);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+});
+
+test("abre a cópia da conta antes de aceitar", async ({ page }) => {
+  await page.route("**/api/v1/exportacao", (rota) =>
+    rota.fulfill({
+      json: { data: { status: "empty", expires_at: null, parts: [] } },
+    }),
+  );
+  await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
+  await page.getByRole("link", { name: "Baixar meus dados" }).click();
+  await expect(page.getByRole("button", { name: "Pedir uma cópia" })).toBeVisible();
+  if (test.info().project.name === "next") {
+    for (const tema of ["claro", "grafite"]) {
+      const pasta = resolve("../../test-results/capturas-lg-01", tema);
+      await mkdir(pasta, { recursive: true });
+      await page.evaluate(
+        (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
+        tema,
+      );
+      await page.locator("main").screenshot({
+        path: resolve(pasta, "11-aceite-pendente.png"),
+        animations: "disabled",
+      });
+    }
+  }
+  await page.getByRole("link", { name: "Voltar ao aceite" }).click();
+  await expect(page).toHaveURL(/\/aceite$/);
 });
 
 test("sair encerra a sessão", async ({ page }) => {
