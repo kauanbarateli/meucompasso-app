@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resposta do app à página",
+  "$defs": {
+    "hora": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "ok", "account"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "ok": {
+          "const": true
+        },
+        "server_time": { "$ref": "#/$defs/hora" },
+        "account": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "ok", "data"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "ok": {
+          "const": true
+        },
+        "server_time": { "$ref": "#/$defs/hora" },
+        "data": true
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "ok", "receipt"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "ok": {
+          "const": true
+        },
+        "server_time": { "$ref": "#/$defs/hora" },
+        "receipt": {
+          "type": "object",
+          "required": ["operation_id", "entity_id", "result"]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "ok", "error"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "ok": {
+          "const": false
+        },
+        "server_time": { "$ref": "#/$defs/hora" },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,64}$"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "conteudo": [
+    {
+      "arquivo": "202612252110_trabalhos.sql",
+      "sha256": "3bc3cfd2647941cec7968c56871ebc4ba204cdff6595c67e8cb26ab37cee448e",
+      "motivo": "Regra de estado em jobs, anterior à recusa e a qualquer publicação."
+    },
+    {
+      "arquivo": "202612252141_situacao_da_tarefa.sql",
+      "sha256": "6d272a1604538f90d61d9c0576c4a533df702eee54aa6c10eb9346f2eee7c93e",
+      "motivo": "A regra só usa colunas criadas no mesmo arquivo: as linhas antigas nascem abertas e sem data de conclusão, e o código anterior não escreve nenhuma das duas. A exceção vale porque nada foi publicado. A partir da primeira publicação, o caminho é NOT VALID e VALIDATE em dois passos."
+    },
+    {
+      "arquivo": "202612260405_posse_arquivos.sql",
+      "sha256": "caa503a7e28b3dd4ef56c8f0ea8fb330c2630e642da2c196787d542965eb9899",
+      "motivo": "Troca duas regras de stored_versions por outras mais largas, com NOT VALID, e o VALIDATE vem em arquivo separado. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612260400_aceite_dos_textos.sql",
+      "sha256": "695b6b4ab63f82bf44456406478722e7d7919931857aeaf4d0a1a4d28aaa4052",
+      "motivo": "Retira de app_person o DELETE em accounts, porque a exclusão passa a ser só pela função. Aceita antes da primeira publicação na produção: nada foi publicado."
+    }
+  ],
+  "horarioRepetido": [
+    {
+      "arquivos": ["202612252110_autorizacao.sql", "202612252110_trabalhos.sql"],
+      "motivo": "Nasceram em branches paralelas. A ordem pelo nome é sempre a mesma e nada foi publicado."
+    }
+  ]
+}
