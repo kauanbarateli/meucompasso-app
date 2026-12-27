@@ -1,10 +1,8 @@
-provas/foco-sessao (3f0b99cf04cc2ad283597097c21d1495c8a3242d): VERMELHO
+provas/foco-sessao (1f5852764f7f68fc0d93d8b83c10a032056e3f81): VERMELHO
 minutos: 4
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 222 s, 201 passaram, 3 falharam, 1 pulados
-  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ 'identity.account', …(28) ] to deeply equal [ 'identity.account', …(29) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:710:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
-  1x sessão de quem só abre a página cadastro, entrada, troca de senha e saída ainda emitem cookie ⇒ AssertionError: expected [ …(3) ] to have a length of 1 but got 3 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js
-  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: identity.recovery_rate_limit: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:658:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
-  diferença: -   "identity.recovery_rate_limit",
-  diferença: - 1
-  diferença: + 3
+foco: failure, 239 s, 204 passaram, 4 falharam, 1 pulados
+  1x origem de rede confiável usa só o cabeçalho configurado e nunca retorna o endereço ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at origem (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:7:3) at /home/runner/work/meucompasso-app/meucompasso-
+  1x origem de rede confiável conta IPv6 pelo mesmo bloco /64 e reconhece IPv4 mapeado ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at origem (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:7:3) at /home/runner/work/meucompasso-app/meucompasso-
+  1x origem de rede confiável não confia em configuração ausente, valor inválido ou lista de endereços ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at origem (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:7:3) at /home/runner/work/meucompasso-app/meucompasso-
+  1x origem de rede confiável separa os resumos por dia e por chave ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:40:12 at file:///home/runner/work/meucompasso-app/meucompasso-
