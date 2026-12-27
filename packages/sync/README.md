@@ -1,6 +1,6 @@
 # `@app/sync`
 
-A sincronização entre a cópia local e o servidor. Os dois lados em memória sustentam as provas sob falhas. O armazenamento SQLite fica no Mac e a rota de recebimento em `packages/servidor` serve a cópia de tarefas.
+A sincronização entre a cópia local e o servidor. Os dois lados em memória sustentam as provas sob falhas. O armazenamento SQLite fica no Mac e a rota de recebimento em `packages/servidor` serve a cópia de tarefas e hábitos.
 
 ## Promete
 
@@ -12,11 +12,13 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 - Página atrasada não entra, e motor encerrado não grava nem envia mais.
 - Depois de restaurar o servidor, o que tinha recibo e a cópia ainda não mostrava é enviado de novo, com a mesma operação. O que o aparelho já tinha visto na cópia antes de saber da restauração se perde com ela.
 - A fila de um registro é uma cadeia só: a edição feita numa tela antiga entra no fim dela, e o que vem depois não pula o que ficou no meio.
+- A exceção é o comando `porCampo` do catálogo, em que os campos são independentes (os dias de um hábito): há uma cadeia por campo, o que para em um não segura os outros, e `resolver` recebe em `operacao` qual delas a pessoa escolheu.
 - Exclusão apoiada numa mudança de antes de uma restauração pede conferência, mesmo feita depois: o número de versão pode ter repetido com outro conteúdo.
 - Operação que já foi ao servidor há mais de 90 dias, quando o recibo pode ter sido apagado, não sai de novo. Vira conferência, e a escolha cria uma operação nova: se o efeito já está lá, nada é enviado.
 - Comando parado além de 60 dias não sai sozinho. O prazo conta também desde o último contato com o servidor antes de o comando nascer: atrasar o relógio não o solta, e quem passou muito tempo sem rede pode ser chamado a conferir antes.
 - Depois de restaurar o servidor, exclusão pendente pede conferência, porque o número de versão pode repetir.
 - Uma conta não lê nem envia o que é de outra.
+- Ao refazer uma fila sobre um registro existente, cada ação conserva seu comando. Edições do mesmo comando se juntam; comandos diferentes conservam a sequência quando mudam o mesmo campo. Um campo que já tem o valor final no serviço não é reenviado, salvo acompanhante exigido pelo contrato.
 - "Enviar" manda só os campos que a pessoa escreveu no que está preso, ou corrigiu agora. Campo em branco no formulário de criação não apaga o que o servidor ganhou depois. Ao refazer uma criação recusada, ela leva o último valor dos campos do catálogo; ações posteriores levam apenas os outros campos e saem ligadas aos recibos novos.
 - O que o servidor confirmou continua na tela até uma leitura que o traga: nem escolha nem página pedida antes do recibo o tiram.
 

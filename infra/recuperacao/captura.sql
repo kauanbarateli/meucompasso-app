@@ -52,6 +52,8 @@ BEGIN
         VALUES (TG_TABLE_SCHEMA, TG_TABLE_NAME, new_key);
     END IF;
   END IF;
+  -- O aviso é entregue só se a transação confirmar; não carrega chaves nem conteúdo.
+  PERFORM pg_notify('recovery_pending', '');
   RETURN NULL;
 END
 $$;
@@ -62,6 +64,8 @@ CREATE OR REPLACE FUNCTION recovery.capture_truncate() RETURNS trigger
   AS $$
 BEGIN
   INSERT INTO recovery.changes (schema_name, table_name) VALUES (TG_TABLE_SCHEMA, TG_TABLE_NAME);
+  -- O aviso é entregue só se a transação confirmar; não carrega chaves nem conteúdo.
+  PERFORM pg_notify('recovery_pending', '');
   RETURN NULL;
 END
 $$;

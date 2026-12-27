@@ -4,6 +4,7 @@
  */
 import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { aceitar } from "@app/conta/servidor";
+import { documentoDoTexto } from "@app/notas/dominio";
 import { criarExportacao } from "@app/servidor/exportacao";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
@@ -155,10 +156,122 @@ const ENTIDADES = [
       { comando: "editarItemDoDrive", changes: { trashed: { seen: true, next: false } } },
     ],
   },
+  {
+    tipo: "captura",
+    tabela: "captures",
+    criar: "criarCaptura",
+    editar: "editarCaptura",
+    excluir: "excluirCaptura",
+    /** A captura não tem consulta pelo identificador dela: é lida na lista. */
+    detalhe: null,
+    lista: "capturas",
+    campo: "text",
+    valor: (texto: string) => texto,
+    parametrosDaLista: {},
+    listaVazia: { pendentes: [], arquivadas: [], convertidas: [], mais: false },
+    camposDeExclusao: {},
+    resto: {},
+    proprios: [
+      {
+        comando: "converterCaptura",
+        changes: {
+          destination_type: { seen: null, next: "tarefa" },
+          destination_id: { seen: null, next: TAREFA_DA_RESERVA },
+          destination_fields: { seen: null, next: "{}" },
+        },
+      },
+      {
+        comando: "desfazerConversao",
+        changes: {
+          destination_type: { seen: "tarefa", next: null },
+          destination_id: { seen: TAREFA_DA_RESERVA, next: null },
+        },
+      },
+      { comando: "restaurarCaptura", changes: { deleted: { seen: true, next: false } } },
+    ],
+  },
+  {
+    tipo: "nota",
+    tabela: "notes",
+    criar: "criarNota",
+    editar: "salvarNota",
+    excluir: "excluirNota",
+    detalhe: "nota",
+    lista: "notas",
+    campo: "title",
+    valor: (texto: string) => texto,
+    parametrosDaLista: {},
+    listaVazia: { items: [], mais: false },
+    camposDeExclusao: {},
+    resto: { content: { next: documentoDoTexto("Texto sintético") }, notebook_id: { next: null } },
+    proprios: [
+      { comando: "organizarNota", changes: { archived: { seen: false, next: true } } },
+      { comando: "restaurarNota", changes: { deleted: { seen: true, next: false } } },
+      { comando: "desfazerCriacaoDeNota", changes: {} },
+    ],
+  },
+  {
+    tipo: "caderno",
+    tabela: "notebooks",
+    criar: "criarCaderno",
+    editar: "renomearCaderno",
+    /** Excluir leva o destino das notas, e por isso é um comando próprio. */
+    excluir: null,
+    detalhe: null,
+    lista: "cadernos",
+    campo: "name",
+    valor: (texto: string) => texto,
+    parametrosDaLista: {},
+    listaVazia: { items: [], quick_total: 0, total: 0 },
+    camposDeExclusao: {},
+    resto: {},
+    proprios: [
+      {
+        comando: "excluirCaderno",
+        changes: { deleted: { seen: false, next: true }, notes_to: { seen: null, next: "quick" } },
+      },
+    ],
+  },
+  {
+    tipo: "contaapagar",
+    tabela: "bills",
+    criar: "criarContaAPagar",
+    editar: "editarContaAPagar",
+    excluir: "excluirContaAPagar",
+    detalhe: "detalheDaConta",
+    lista: "contasDoMes",
+    campo: "name",
+    valor: (nome: string) => nome,
+    parametrosDaLista: {},
+    listaVazia: {
+      oculto: false,
+      fuso: "UTC",
+      versaoDaPreferencia: 1,
+      hoje: "2026-03-16",
+      mes: "2026-03",
+      contas: [],
+      aPagar: 0,
+      vencidas: [],
+      vencidasAPagar: 0,
+    },
+    camposDeExclusao: {},
+    resto: {
+      amount_cents: { next: 14800 },
+      due_on: { next: "2027-03-18" },
+      alert_time: { next: null },
+    },
+    proprios: [
+      { comando: "pagarConta", changes: { paid_on: { seen: null, next: "2026-03-16" } } },
+      { comando: "desfazerPagamento", changes: { paid_on: { seen: "2026-03-16", next: null } } },
+      { comando: "restaurarContaAPagar", changes: { deleted: { seen: true, next: false } } },
+    ],
+  },
 ] as const;
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
 const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
+const ENTIDADES_DOS_AVISOS = ["aviso", "escolha_de_aviso", "preferencia_de_aviso"] as const;
+const ENTIDADES_DO_DINHEIRO = ["conta_bancaria", "lancamento", "preferencia_de_valores"] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -210,10 +323,13 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "conexao",
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
       "conta",
+      "encerramentoDeTranscricao",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
+      ...ENTIDADES_DOS_AVISOS,
+      ...ENTIDADES_DO_DINHEIRO,
     ].sort(),
   );
 });
@@ -270,6 +386,182 @@ it("B não desconecta a conta conectada de A pelo registro da montagem", async (
     expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
   }
   expect(await linhasDe("connections", a.titular)).toEqual(antes);
+});
+
+it("a projeção de atividade de A não é lida nem alterada por B", async () => {
+  const serie = "c".repeat(64);
+  await ambiente.comoAdmin(
+    "INSERT INTO activity_private.useful_activity(owner_id, day, series) VALUES ($1, '2026-03-16', $3), ($2, '2026-03-16', $3)",
+    [a.titular, b.titular, serie],
+  );
+  const deB = await contexto(
+    b,
+    async ({ banco }) =>
+      (
+        await sql`SELECT owner_id FROM activity_private.useful_activity WHERE series = ${serie}`.execute(
+          banco,
+        )
+      ).rows,
+  );
+  expect(deB).toEqual([{ owner_id: b.titular }]);
+  await expect(
+    contexto(b, ({ banco }) =>
+      sql`INSERT INTO activity_private.useful_activity(owner_id, day, series)
+      VALUES (${a.titular}, '2026-03-17', ${serie})`.execute(banco),
+    ),
+  ).rejects.toMatchObject({ code: "42501" });
+  await expect(
+    contexto(b, ({ banco }) =>
+      sql`SELECT owner_id FROM activity_private.test_accounts`.execute(banco),
+    ),
+  ).rejects.toMatchObject({ code: "42501" });
+  const pedido = await b.comando("marcarContaDeTeste", { entity_id: a.titular });
+  expect(pedido.status).toBe(400);
+  expect(
+    await ambiente.comoAdmin("SELECT 1 FROM activity_private.test_accounts WHERE owner_id = $1", [
+      a.titular,
+    ]),
+  ).toEqual([]);
+});
+
+it("B não encerra o aparelho de transcrição de A", async () => {
+  const aparelho = "a".repeat(43);
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
+     VALUES ($1, 'timbro', $2, 'Aparelho sintético', '0.1.0', now())`,
+    [a.titular, aparelho],
+  );
+  const antes = await ambiente.comoAdmin(
+    "SELECT generation, ended_at FROM identity.device WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2",
+    [a.titular, aparelho],
+  );
+  const tentativa = await b.comando("encerrarConexaoDeTranscricao", {
+    changes: { device_id: { next: aparelho } },
+  });
+  expect(tentativa.status).toBe(200);
+  expect(tentativa.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT generation, ended_at FROM identity.device WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2",
+      [a.titular, aparelho],
+    ),
+  ).toEqual(antes);
+});
+
+it("B não vê nem altera o aviso, a escolha e a preferência de A", async () => {
+  const tarefa = ambiente.novoId();
+  const preferencia = ambiente.novoId();
+  for (const [comando, dados] of [
+    [
+      "criarTarefa",
+      {
+        entity_id: tarefa,
+        changes: {
+          title: { next: "Com aviso de A" },
+          description: { next: "" },
+          due_on: { next: "2027-03-18" },
+        },
+      },
+    ],
+    [
+      "marcarAviso",
+      {
+        entity_id: tarefa,
+        changes: { item_type: { next: "tarefa" }, lead: { next: "na_hora" }, hour: { next: null } },
+      },
+    ],
+    [
+      "criarPreferenciaDeAviso",
+      {
+        entity_id: preferencia,
+        // Um registro por tipo: o de tarefa é da conferência das tabelas, mais abaixo.
+        changes: { item_type: { next: "contaapagar" }, enabled: { next: true } },
+      },
+    ],
+  ] as const) {
+    const feito = await a.comando(comando, dados);
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const tabelas = ["notices", "notice_choices", "notice_types"];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+  const aviso = antes[0]?.[0]?.id as string;
+
+  for (const [comando, entity_id, changes] of [
+    ["mudarAviso", tarefa, { lead: { seen: "na_hora", next: null } }],
+    ["adiarAviso", aviso, { snooze: { seen: null, next: "10_minutos" } }],
+    ["marcarAvisoVisto", aviso, { seen: { seen: false, next: true } }],
+    ["editarPreferenciaDeAviso", preferencia, { enabled: { seen: true, next: false } }],
+  ] as const) {
+    const resposta = await b.comando(comando, { entity_id, observed_version: 1, changes });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  expect((await b.consulta("centralDeAvisos")).corpo.data).toMatchObject({
+    proximos: [],
+    historico: [],
+  });
+  expect(await deA()).toEqual(antes);
+});
+
+it("B não vê nem altera a conta bancária, o lançamento e a preferência de valores de A", async () => {
+  const banco = ambiente.novoId();
+  const lancamento = ambiente.novoId();
+  for (const [comando, dados] of [
+    [
+      "criarContaBancaria",
+      {
+        entity_id: banco,
+        changes: {
+          name: { next: "De A" },
+          kind: { next: "corrente" },
+          initial_cents: { next: 100000 },
+        },
+      },
+    ],
+    [
+      "criarLancamento",
+      {
+        entity_id: lancamento,
+        changes: {
+          kind: { next: "saida" },
+          amount_cents: { next: 500 },
+          occurred_on: { next: "2026-03-16" },
+          description: { next: "De A" },
+          category: { next: null },
+          account_id: { next: banco },
+          destination_id: { next: null },
+        },
+      },
+    ],
+  ] as const) {
+    const feito = await a.comando(comando, dados);
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const tabelas = ["bank_accounts", "ledger_entries", "money_preferences"];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+
+  for (const [comando, entity_id, changes] of [
+    ["editarContaBancaria", banco, { name: { seen: "De A", next: "De B" } }],
+    ["editarLancamento", lancamento, { description: { seen: "De A", next: "De B" } }],
+    ["excluirLancamento", lancamento, {}],
+    ["restaurarLancamento", lancamento, { deleted: { seen: true, next: false } }],
+    ["mudarValoresOcultos", a.titular, { hidden: { seen: false, next: true } }],
+  ] as const) {
+    const resposta = await b.comando(comando, { entity_id, observed_version: 1, changes });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  expect((await b.consulta("extratoDoMes")).corpo.data).toMatchObject({
+    contasBancarias: [],
+    lancamentos: [],
+  });
+  expect(await deA()).toEqual(antes);
 });
 
 describe.each(ENTIDADES)("$tipo", (entidade) => {
@@ -356,9 +648,20 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
         const itens = data.items as { id: string; name: string }[];
         return itens.find(({ id }) => id === deA)?.name;
       }
+      if (entidade.tipo === "caderno") {
+        const { data } = (await pessoa.consulta(entidade.lista)).corpo;
+        const itens = data.items as { id: string; name: string }[];
+        return itens.find(({ id }) => id === deA)?.name;
+      }
+      if (entidade.tipo === "captura") {
+        const { data } = (await pessoa.consulta(entidade.lista)).corpo;
+        const itens = data.pendentes as { id: string; text: string }[];
+        return itens.find(({ id }) => id === deA)?.text;
+      }
       const { data } = (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo;
       if (entidade.tipo === "reserva") return data.schedule;
       if (entidade.tipo === "habito") return data.name;
+      if (entidade.tipo === "contaapagar") return data.nome;
       return (entidade.tipo === "evento" ? data.definition : data).title;
     };
     expect(await valorDoDetalhe(b)).toEqual(entidade.valor("De B"));
@@ -460,6 +763,8 @@ describe("toda tabela com dado de pessoa", () => {
       "accounts SELECT {app_worker}",
       "change_log DELETE {app_worker}",
       "change_log SELECT {app_worker}",
+      "draft_keys DELETE {app_worker}",
+      "draft_keys SELECT {app_worker}",
       "jobs DELETE {app_worker}",
       "jobs SELECT {app_worker}",
       "jobs UPDATE {app_worker}",
@@ -485,6 +790,8 @@ describe("toda tabela com dado de pessoa", () => {
       "accounts SELECT owner_id",
       "change_log DELETE",
       "change_log SELECT changed_at",
+      "draft_keys DELETE",
+      "draft_keys SELECT expires_at",
       "jobs DELETE",
       "jobs SELECT attempts,connection_id,created_at,duration_ms,entity_id,entity_type,error_code,error_type,finished_at,id,kind,lease_until,owner_id,run_at,seq,status,version",
       "jobs UPDATE attempts,duration_ms,error_code,error_type,finished_at,lease_until,run_at,status,version",
@@ -570,6 +877,83 @@ describe("toda tabela com dado de pessoa", () => {
       const feito = await a.comando(comando, { entity_id: habitoDeA, ...dados });
       expect(feito.corpo.receipt.result).toBe("applied");
     }
+    const capturada = await a.comando("criarCaptura", {
+      entity_id: ambiente.novoId(),
+      changes: { text: { next: "Captura de A" } },
+    });
+    expect(capturada.corpo.receipt.result).toBe("applied");
+    // Um aviso pedido e um tipo mexido, para as três tabelas de avisos terem linha de A.
+    const comPrazo = ambiente.novoId();
+    const contaDeA = ambiente.novoId();
+    for (const [comando, dados] of [
+      [
+        "criarTarefa",
+        {
+          entity_id: comPrazo,
+          changes: {
+            title: { next: "Com aviso" },
+            description: { next: "" },
+            due_on: { next: "2027-03-18" },
+          },
+        },
+      ],
+      [
+        "marcarAviso",
+        {
+          entity_id: comPrazo,
+          changes: {
+            item_type: { next: "tarefa" },
+            lead: { next: "na_hora" },
+            hour: { next: null },
+          },
+        },
+      ],
+      [
+        "criarContaAPagar",
+        {
+          entity_id: contaDeA,
+          changes: {
+            name: { next: "De A" },
+            amount_cents: { next: 14800 },
+            due_on: { next: "2027-03-18" },
+            alert_time: { next: null },
+          },
+        },
+      ],
+      [
+        "pagarConta",
+        {
+          entity_id: contaDeA,
+          observed_version: 1,
+          changes: { paid_on: { seen: null, next: "2026-03-16" } },
+        },
+      ],
+      [
+        "criarContaBancaria",
+        {
+          changes: {
+            name: { next: "De A" },
+            kind: { next: "corrente" },
+            initial_cents: { next: 100000 },
+          },
+        },
+      ],
+      [
+        "mudarValoresOcultos",
+        {
+          entity_id: a.titular,
+          observed_version: 1,
+          changes: { hidden: { seen: false, next: true } },
+        },
+      ],
+      [
+        "criarPreferenciaDeAviso",
+        { changes: { item_type: { next: "tarefa" }, enabled: { next: true } } },
+      ],
+    ] as const) {
+      const feito = await a.comando(comando, dados);
+      expect(feito.corpo.receipt.result, comando).toBe("applied");
+    }
     const armazenamento = criarArmazenamentoEmMemoria({
       agora: () => new Date(ambiente.relogio.agora()),
     });
@@ -603,6 +987,7 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
     });
     const conexao = ambiente.novoId();
+    const calendarioGoogle = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
           changed_at, changed_channel)
@@ -610,7 +995,15 @@ describe("toda tabela com dado de pessoa", () => {
       await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
         VALUES (${a.titular}, ${conexao}, 'consultar_calendarios')`.execute(banco);
       await sql`INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, changed_at, changed_channel)
-        VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        VALUES (${a.titular}, ${calendarioGoogle}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        banco,
+      );
+      await sql`INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${calendarioGoogle}, 'evento-sintetico', 'Evento sintético', '2026-03-16', '2026-03-17', now())`.execute(
+        banco,
+      );
+      await sql`INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
+        VALUES (${a.titular}, ${calendarioGoogle}, ${ambiente.novoId()}, 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now())`.execute(
         banco,
       );
       await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
@@ -655,6 +1048,12 @@ describe("toda tabela com dado de pessoa", () => {
         banco,
       );
     });
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
+        VALUES (${a.titular}, ${"x".repeat(43)}, ${Buffer.alloc(32, 1)}, true, now() + interval '30 days')`.execute(
+        banco,
+      ),
+    );
     const contaAntes = await a.consulta("minhaConta");
     const aparencia = contaAntes.corpo.data.aparencia;
     const escolha = await a.comando("mudarAparencia", {

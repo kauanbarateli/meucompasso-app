@@ -1,6 +1,8 @@
 /** O bloco "Hábitos" do Painel: só o dia de hoje muda nele. */
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
+import { useId } from "react";
+import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
 import { NovoHabito, useAbertura } from "./janelas.tsx";
 import { Avisos, CaixaDoDia, ENDERECO, Pendencias, SemLeitura, TITULO } from "./pecas.tsx";
 import { comecaEm, DIAS, INICIAIS } from "./textos.ts";
@@ -12,8 +14,19 @@ export function HabitosDoPainel() {
     abrir: criar,
     encerrar: encerrarCriacao,
   } = useAbertura<{ acionador: HTMLElement }>();
-  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar, pendencias } =
-    useRotina({ soHoje: true });
+  const {
+    rotina,
+    erro,
+    semPermissao,
+    tentarDeNovo,
+    revalidar,
+    falha,
+    marcar,
+    pendencias,
+    mudancas,
+  } = useRotina({ soHoje: true });
+  const motivo = useId();
+  const { semInternet } = useHabitosNoMac();
   const { navegacao } = useCliente();
   if (!rotina) {
     return erro ? (
@@ -47,13 +60,21 @@ export function HabitosDoPainel() {
           </a>
         }
       >
-        <Avisos falha={falha} desatualizado={Boolean(erro)} tentarDeNovo={tentarDeNovo} />
+        <Avisos
+          falha={falha}
+          desatualizado={Boolean(erro)}
+          tentarDeNovo={tentarDeNovo}
+          mudancas={mudancas}
+        />
         <Pendencias {...pendencias} />
         {rotina.habitos.length === 0 ? (
           <div className="habitos-vazio">
             <p>Nenhum hábito ainda.</p>
+            {semInternet && <p id={motivo}>{PRECISA_DE_INTERNET}</p>}
             <Botao
               variante="suave"
+              aria-describedby={semInternet ? motivo : undefined}
+              disabled={semInternet}
               onClick={(evento) => criar({ acionador: evento.currentTarget })}
             >
               Novo hábito

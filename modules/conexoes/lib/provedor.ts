@@ -4,6 +4,7 @@ import type { Id } from "@app/base/identificadores";
 import { type Instante, instante } from "@app/base/tempo";
 import type { Autorizador } from "@app/conectores/autorizacao";
 import type { CalendarioDoGoogle } from "@app/conectores/google/calendarios";
+import type { PaginaDeEventos, PontoDoEvento } from "@app/conectores/google/eventos";
 import type { Segredos } from "@app/servidor/segredos";
 import { z } from "zod";
 import type { iconeDeServico } from "../contrato.ts";
@@ -21,6 +22,21 @@ export interface Provedor {
   aceitaSomenteIdentidade?: boolean;
   autorizador: Autorizador;
   listarCalendarios?(acesso: string, sinal: AbortSignal): Promise<readonly CalendarioDoGoogle[]>;
+  listarEventos?(
+    acesso: string,
+    calendario: string,
+    cursor: string | null,
+    desde: string,
+    pagina: string | null,
+    sinal: AbortSignal,
+  ): Promise<PaginaDeEventos>;
+  proximaOcorrencia?(
+    acesso: string,
+    calendario: string,
+    serie: string,
+    desde: string,
+    sinal: AbortSignal,
+  ): Promise<PontoDoEvento | null>;
   /**
    * Apaga a cópia local do conteúdo que veio desta conexão, na transação de quem pede. Com
    * `permissoes`, só o que dependia delas. Sem ele, o provedor não guarda cópia.

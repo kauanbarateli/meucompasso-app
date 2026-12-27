@@ -14,9 +14,40 @@
     { "$ref": "#/$defs/acesso" },
     { "$ref": "#/$defs/copia" },
     { "$ref": "#/$defs/motor" },
-    { "$ref": "#/$defs/drive" }
+    { "$ref": "#/$defs/drive" },
+    { "$ref": "#/$defs/saida" },
+    { "$ref": "#/$defs/diagnostico" }
   ],
   "$defs": {
+    "diagnostico": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "code", "screen"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "diagnostico"
+        },
+        "code": {
+          "enum": ["falha_interface"]
+        },
+        "screen": {
+          "enum": [
+            "painel",
+            "tarefas",
+            "biblioteca",
+            "drive",
+            "ajustes",
+            "perfil",
+            "conexoes",
+            "entrada",
+            "nao_encontrado"
+          ]
+        }
+      }
+    },
     "drive": {
       "oneOf": [
         {
@@ -165,6 +196,8 @@
         "properties": {
           "name": {
             "enum": [
+              "capturaDeOrigem",
+              "detalheDaConta",
               "detalheDaReserva",
               "detalheDaTarefa",
               "detalheDoEvento",
@@ -236,7 +269,123 @@
               }
             },
             "else": {
-              "properties": { "params": false }
+              "if": {
+                "properties": { "name": { "const": "capturas" } }
+              },
+              "then": {
+                "properties": {
+                  "params": {
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "id": { "$ref": "#/$defs/id" },
+                      "antes": { "$ref": "#/$defs/id" }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "if": {
+                  "properties": {
+                    "name": {
+                      "enum": ["contasDoMes", "extratoDoMes", "previsaoDoMes"]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "params": {
+                      "additionalProperties": false,
+                      "required": ["mes"],
+                      "properties": {
+                        "mes": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])$"
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "if": {
+                    "properties": {
+                      "name": {
+                        "enum": ["avisoDoItem"]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "additionalProperties": false,
+                        "required": ["tipo", "id"],
+                        "properties": {
+                          "tipo": {
+                            "type": "string",
+                            "pattern": "^[a-z]{1,40}$"
+                          },
+                          "id": {
+                            "$ref": "#/$defs/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "if": {
+                      "properties": {
+                        "name": {
+                          "enum": ["previaDosAvisos"]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "params": {
+                          "additionalProperties": false,
+                          "required": ["fuso"],
+                          "properties": {
+                            "fuso": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_+/-]{1,64}$"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "if": { "properties": { "name": { "enum": ["gastosDoPeriodo"] } } },
+                      "then": {
+                        "properties": {
+                          "params": {
+                            "additionalProperties": false,
+                            "required": ["periodo"],
+                            "properties": { "periodo": { "enum": ["semana", "mes"] } }
+                          }
+                        }
+                      },
+                      "else": {
+                        "if": { "properties": { "name": { "enum": ["gastosDoDia"] } } },
+                        "then": {
+                          "properties": {
+                            "params": {
+                              "additionalProperties": false,
+                              "required": ["dia"],
+                              "properties": {
+                                "dia": {
+                                  "type": "string",
+                                  "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": { "properties": { "params": false } }
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -257,9 +406,23 @@
       "then": { "dependentRequired": { "leitura": ["pagina"], "pagina": ["leitura"] } },
       "else": { "properties": { "leitura": false, "pagina": false } }
     },
+    "saida": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "saida" },
+        "action": { "enum": ["situacao", "sair"] },
+        "pendencias": { "type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991 }
+      },
+      "if": { "properties": { "action": { "const": "sair" } } },
+      "then": { "required": ["pendencias"] },
+      "else": { "properties": { "pendencias": false } }
+    },
     "linhaDoMotor": {
       "type": "string",
-      "pattern": "^(?:marcos|(?:copia|carga|fila)[.][0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$"
+      "pattern": "^(?:marcos|(?:copia|carga)[.](?:[A-Za-z0-9_%!~*'()-]{1,240}~)?[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|fila[.][0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$"
     },
     "motor": {
       "oneOf": [

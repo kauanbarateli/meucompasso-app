@@ -121,8 +121,8 @@ function useComandoDoFuso() {
 }
 
 export interface PreviaDoFuso {
-  /** O que a casca acrescenta à prévia, como as tarefas com hora. */
-  Previa?: ComponentType | undefined;
+  /** O que a casca acrescenta à prévia, como as tarefas com hora. Recebe os dois fusos. */
+  Previa?: ComponentType<{ novo: string; atual: string }> | undefined;
 }
 
 function JanelaDoFuso({
@@ -236,7 +236,7 @@ function JanelaDoFuso({
                 O que já foi marcado fica na data em que foi feito, e um prazo às 17h continua às
                 17h.
               </p>
-              {Previa && <Previa />}
+              {Previa && <Previa novo={escolhido} atual={daConta ?? atual.fuso} />}
             </section>
           )}
           {falha && (

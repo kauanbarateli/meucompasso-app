@@ -124,6 +124,39 @@ final class AcessoTests: XCTestCase {
         XCTAssertEqual(conta, "conta-b")
     }
 
+    func testSairApagaOAcessoGuardadoEContinuaOMesmoAparelho() async throws {
+        let acesso = acesso()
+        try await entrar(acesso)
+        let guardada = await acesso.contaGuardada()
+        XCTAssertEqual(guardada, "conta-a")
+
+        try await acesso.sair()
+
+        let reaberto = self.acesso()
+        let situacao = await reaberto.situacao()
+        XCTAssertEqual(situacao, SituacaoDoAcesso(.entrada))
+        let sobrou = await reaberto.contaGuardada()
+        XCTAssertNil(sobrou)
+        XCTAssertFalse(cofre.texto.contains("acesso-1"))
+        try await entrar(reaberto, conta: "conta-b", codigo: "codigo-2")
+        XCTAssertEqual(Set(Emissor.pedidos.compactMap { $0["installation_id"] }).count, 1)
+    }
+
+    func testEncerrarOAparelhoUsaOAcessoDeleEDizQuandoOServicoNaoConfirmou() async throws {
+        let acesso = acesso()
+        let semNada = await acesso.encerrarNoServico()
+        XCTAssertTrue(semNada)
+        try await entrar(acesso)
+
+        let feito = await acesso.encerrarNoServico()
+
+        XCTAssertTrue(feito)
+        XCTAssertEqual(Emissor.mudar { $0.encerramentos }, ["Bearer acesso-1"])
+        Emissor.mudar { $0.semRede = true }
+        let semRede = await acesso.encerrarNoServico()
+        XCTAssertFalse(semRede)
+    }
+
     func testReabrirOAppContinuaConectadoSemIrAoNavegador() async throws {
         try await entrar(acesso())
 

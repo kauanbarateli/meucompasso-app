@@ -2,7 +2,8 @@
 export const LIMITES_DA_COPIA = {
   alertaMs: 30 * 60_000,
   incidenteMs: 45 * 60_000,
-  pausaMs: 55 * 60_000,
+  // Um minuto de margem cobre o teto de 30 segundos da transação de escrita.
+  pausaMs: 54 * 60_000,
   intervaloDaReservaMs: 10 * 60_000,
 } as const;
 

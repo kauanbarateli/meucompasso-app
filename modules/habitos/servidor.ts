@@ -37,6 +37,7 @@ const editar = (campos: Comando["campos"]): Comando => ({
 });
 
 const criarHabito: Comando = {
+  acaoUtil: true,
   operacao: "criar",
   entidade: habito,
   capacidade: ESCREVER,
@@ -44,12 +45,13 @@ const criarHabito: Comando = {
   regra: recusaDoHabito,
 };
 
-const editarHabito: Comando = { ...editar(edicaoDeHabito), regra: recusaDoHabito };
-const pausarHabito = editar(pausaDeHabito);
-const retomarHabito = editar(retomadaDeHabito);
+const editarHabito: Comando = { ...editar(edicaoDeHabito), acaoUtil: true, regra: recusaDoHabito };
+const pausarHabito: Comando = { ...editar(pausaDeHabito), acaoUtil: true };
+const retomarHabito: Comando = { ...editar(retomadaDeHabito), acaoUtil: true };
 const arquivarHabito = editar(arquivamentoDeHabito);
 const desarquivarHabito = editar(desarquivamentoDeHabito);
 const marcarDia: ComandoComImpedimento = {
+  acaoUtil: true,
   ...editar(marcaDoDia),
   impedimento: impedimentoDaMarca,
 };
@@ -114,6 +116,8 @@ export const habitosNoServidor = definirServidor({
     desmarcarDia,
   },
   consultas: { rotinaDeHabitos, listaDeHabitos, detalheDoHabito },
+  // Os hábitos vão à cópia do Mac de quem pode ler a rotina (ADR 0079 e 0081).
+  copia: [{ tipo: "habito", consulta: "rotinaDeHabitos", vista: "sync_habit_records" }],
   dadosDaConta: {
     leitura: {
       habitos: {

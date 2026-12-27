@@ -52,6 +52,8 @@ BEGIN
         VALUES (TG_TABLE_SCHEMA, TG_TABLE_NAME, new_key);
     END IF;
   END IF;
+  -- O aviso é entregue só se a transação confirmar; não carrega chaves nem conteúdo.
+  PERFORM pg_notify('recovery_pending', '');
   RETURN NULL;
 END
 $$;
@@ -62,6 +64,8 @@ CREATE OR REPLACE FUNCTION recovery.capture_truncate() RETURNS trigger
   AS $$
 BEGIN
   INSERT INTO recovery.changes (schema_name, table_name) VALUES (TG_TABLE_SCHEMA, TG_TABLE_NAME);
+  -- O aviso é entregue só se a transação confirmar; não carrega chaves nem conteúdo.
+  PERFORM pg_notify('recovery_pending', '');
   RETURN NULL;
 END
 $$;
@@ -128,3 +132,40 @@ $$;
 REVOKE ALL ON FUNCTION recovery.copy_backlog() FROM PUBLIC;
 GRANT USAGE ON SCHEMA recovery TO app_worker;
 GRANT EXECUTE ON FUNCTION recovery.copy_backlog() TO app_worker;
+
+-- O interruptor é operacional, separado de contas e acessível só ao executor para leitura.
+CREATE TABLE recovery.copy_control (
+  only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+  protection_enabled boolean NOT NULL DEFAULT true
+);
+INSERT INTO recovery.copy_control DEFAULT VALUES;
+GRANT SELECT ON recovery.copy_control TO app_worker;
+
+-- Episódios da cópia usam a mesma entrega do diagnóstico, sem conteúdo de pessoa.
+CREATE TABLE recovery.copy_episodes (
+  code text PRIMARY KEY CHECK (code IN ('copia_atrasada', 'copia_incidente')),
+  active boolean NOT NULL DEFAULT false
+);
+INSERT INTO recovery.copy_episodes (code) VALUES ('copia_atrasada'), ('copia_incidente');
+CREATE TABLE recovery.copy_alerts (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  code text NOT NULL REFERENCES recovery.copy_episodes(code),
+  count integer NOT NULL CHECK (count > 0),
+  observed_at timestamptz NOT NULL
+);
+GRANT SELECT, UPDATE (active) ON recovery.copy_episodes TO app_worker;
+GRANT SELECT, INSERT, DELETE ON recovery.copy_alerts TO app_worker;
+GRANT USAGE ON SEQUENCE recovery.copy_alerts_id_seq TO app_worker;
+
+-- A pessoa vê apenas um booleano; a trilha e as chaves continuam inacessíveis.
+CREATE OR REPLACE FUNCTION recovery.write_blocked() RETURNS boolean
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT c.protection_enabled AND EXISTS (
+    SELECT 1 FROM recovery.changes WHERE recorded_at <= clock_timestamp() - interval '54 minutes'
+  ) FROM recovery.copy_control c WHERE c.only_row
+$$;
+REVOKE ALL ON FUNCTION recovery.write_blocked() FROM PUBLIC;
+GRANT USAGE ON SCHEMA recovery TO app_person;
+GRANT EXECUTE ON FUNCTION recovery.write_blocked() TO app_person;

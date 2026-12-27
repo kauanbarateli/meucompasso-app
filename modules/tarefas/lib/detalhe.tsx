@@ -24,6 +24,7 @@ import {
 import { edicaoDeTarefa, LIMITES, tarefaPedida } from "../contrato.ts";
 import { recusaDaTarefa, type Tarefa } from "../dominio.ts";
 import { type AcaoRegistradaDaTarefa, LimiteDaAcaoRegistrada } from "./acoes-registradas.tsx";
+import { EscolhaPorCampo } from "./escolha-por-campo.tsx";
 import { type Acao, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 
 const rotulos = {
@@ -580,35 +581,28 @@ export function Detalhe({
                       </p>
                     )}
                     {externos.map((campo) => (
-                      <fieldset key={campo}>
-                        <legend>{rotulos[campo]}</legend>
+                      <EscolhaPorCampo
+                        key={campo}
+                        legenda={rotulos[campo]}
+                        nome={`${nome}-${campo}`}
+                        formulario={formulario}
+                        escolha={escolhas[campo]}
+                        aoEscolher={(lado) => setEscolhas({ ...escolhas, [campo]: lado })}
+                        opcoes={
+                          conflitos.includes(campo)
+                            ? [
+                                {
+                                  valor: "meu",
+                                  rotulo: `Manter meu valor: ${texto(rascunho[campo])}`,
+                                },
+                                { valor: "atual", rotulo: "Usar valor atual" },
+                              ]
+                            : undefined
+                        }
+                      >
                         <p>Antes: {texto(base[campo])}</p>
                         <p>Agora: {texto(atual[campo])}</p>
-                        {conflitos.includes(campo) && (
-                          <>
-                            <label>
-                              <input
-                                type="radio"
-                                form={formulario}
-                                name={`${nome}-${campo}`}
-                                checked={escolhas[campo] === "meu"}
-                                onChange={() => setEscolhas({ ...escolhas, [campo]: "meu" })}
-                              />{" "}
-                              Manter meu valor: {texto(rascunho[campo])}
-                            </label>
-                            <label>
-                              <input
-                                type="radio"
-                                form={formulario}
-                                name={`${nome}-${campo}`}
-                                checked={escolhas[campo] === "atual"}
-                                onChange={() => setEscolhas({ ...escolhas, [campo]: "atual" })}
-                              />{" "}
-                              Usar valor atual
-                            </label>
-                          </>
-                        )}
-                      </fieldset>
+                      </EscolhaPorCampo>
                     ))}
                   </section>
                 )}

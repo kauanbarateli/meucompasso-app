@@ -18,9 +18,10 @@ public struct PedidoDeCopia: Encodable, Sendable {
         try campos.encode(contract, forKey: .contract)
         try campos.encode(request_id, forKey: .request_id)
         try campos.encode(cursor, forKey: .cursor)
+        try campos.encode(MudancaDaCopia.tiposConhecidos, forKey: .types)
     }
 
-    private enum Campo: String, CodingKey { case contract, request_id, cursor }
+    private enum Campo: String, CodingKey { case contract, request_id, cursor, types }
 }
 
 public enum RespostaDaCopia: Sendable {
@@ -99,26 +100,71 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let entity_id: String
     public let version: Int
     public let operation: String
+    /// Os campos de uma tarefa. Os dos outros tipos vêm no campo com o nome do tipo, e viajam
+    /// como `fields`.
     public let fields: TarefaEmCopia?
+    public let habito: HabitoEmCopia?
+    public let caderno: CadernoEmCopia?
+    public let nota: NotaEmCopia?
+
+    private enum Campo: String, CodingKey { case type, entity_id, version, operation, fields }
+
+    public init(from decoder: any Decoder) throws {
+        let campos = try decoder.container(keyedBy: Campo.self)
+        type = try campos.decode(String.self, forKey: .type)
+        entity_id = try campos.decode(String.self, forKey: .entity_id)
+        version = try campos.decode(Int.self, forKey: .version)
+        operation = try campos.decode(String.self, forKey: .operation)
+        fields = type == "tarefa" ? try campos.decodeIfPresent(TarefaEmCopia.self, forKey: .fields) : nil
+        habito = type == "habito" ? try campos.decodeIfPresent(HabitoEmCopia.self, forKey: .fields) : nil
+        caderno = type == "caderno" ? try campos.decodeIfPresent(CadernoEmCopia.self, forKey: .fields) : nil
+        nota = type == "nota" ? try campos.decodeIfPresent(NotaEmCopia.self, forKey: .fields) : nil
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var campos = encoder.container(keyedBy: Campo.self)
+        try campos.encode(type, forKey: .type)
+        try campos.encode(entity_id, forKey: .entity_id)
+        try campos.encode(version, forKey: .version)
+        try campos.encode(operation, forKey: .operation)
+        try campos.encodeIfPresent(fields, forKey: .fields)
+        try campos.encodeIfPresent(habito, forKey: .fields)
+        try campos.encodeIfPresent(caderno, forKey: .fields)
+        try campos.encodeIfPresent(nota, forKey: .fields)
+    }
+
+    // Só se anuncia um tipo quando o formato dele está instalado aqui.
+    private static let formatos: [String: @Sendable (MudancaDaCopia) -> Bool] = [
+        "caderno": { $0.caderno?.valido == true },
+        "habito": { $0.habito?.valido == true },
+        "nota": { $0.nota?.valido == true },
+        "tarefa": { $0.fields.map(validarTarefa) ?? false },
+    ]
+    static var tiposConhecidos: [String] { formatos.keys.sorted() }
+
+    private static let identificador =
+        #"\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"#
+
+    private static func validarTarefa(_ fields: TarefaEmCopia) -> Bool {
+        guard !fields.status.isEmpty, !fields.title.isEmpty, fields.title.unicodeScalars.count <= 200,
+              fields.description.unicodeScalars.count <= 10_000
+        else { return false }
+        if let dia = fields.due_on,
+           dia.range(of: #"\A\d{4}-\d{2}-\d{2}\z"#, options: .regularExpression) == nil {
+            return false
+        }
+        guard let hora = fields.due_time else { return true }
+        return fields.due_on != nil && hora.range(
+            of: #"\A([01]\d|2[0-3]):[0-5]\d\z"#, options: .regularExpression) != nil
+    }
 
     fileprivate var valida: Bool {
-        guard type == "tarefa", version > 0,
-              entity_id.range(of: #"\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"#, options: .regularExpression) != nil
+        guard let validar = Self.formatos[type], version > 0,
+              entity_id.range(of: Self.identificador, options: .regularExpression) != nil
         else { return false }
         switch operation {
-        case "delete": return fields == nil
-        case "upsert":
-            guard let fields, !fields.status.isEmpty,
-                  !fields.title.isEmpty, fields.title.unicodeScalars.count <= 200,
-                  fields.description.unicodeScalars.count <= 10_000
-            else { return false }
-            if let dia = fields.due_on,
-               dia.range(of: #"\A\d{4}-\d{2}-\d{2}\z"#, options: .regularExpression) == nil {
-                return false
-            }
-            guard let hora = fields.due_time else { return true }
-            return fields.due_on != nil && hora.range(
-                of: #"\A([01]\d|2[0-3]):[0-5]\d\z"#, options: .regularExpression) != nil
+        case "delete": return fields == nil && habito == nil && caderno == nil && nota == nil
+        case "upsert": return validar(self)
         default: return false
         }
     }

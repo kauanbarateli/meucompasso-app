@@ -1,5 +1,5 @@
+import { avaliarCopia, proximaReserva } from "@app/base/politica-da-copia";
 import { describe, expect, it } from "vitest";
-import { avaliarCopia, proximaReserva } from "../politica.ts";
 
 describe("limites da cópia", () => {
   it.each([
@@ -7,7 +7,8 @@ describe("limites da cópia", () => {
     [29 * 60_000 + 59_999, "normal", false],
     [30 * 60_000, "alerta", false],
     [45 * 60_000, "incidente", false],
-    [55 * 60_000, "pausada", true],
+    [53 * 60_000 + 59_000, "incidente", false],
+    [54 * 60_000, "pausada", true],
   ] as const)("idade %s decide %s", (idade, situacao, interromperGravacoes) => {
     expect(avaliarCopia(idade, true)).toEqual({ situacao, interromperGravacoes });
   });

@@ -48,6 +48,12 @@ package final class DriveNoMac {
         if !painelEmUso { gesto = (janela, relogio.now) }
     }
 
+    /// Arquivos escolhidos que o serviço ainda não recebeu, os que falharam inclusive: a saída os
+    /// conta com o que falta enviar.
+    package var enviosPorTerminar: Int {
+        transferencias.values.count { $0.etapa != .concluida && $0.etapa != .cancelada }
+    }
+
     package func invalidar() {
         geracao = UUID()
         gesto = nil
@@ -127,6 +133,12 @@ package final class DriveNoMac {
             registrar("pedido", falha.codigo, desde: inicio)
             return RespostaDoServico(.falha(codigo: falha.codigo, mensagem: falha.mensagem))
         }
+    }
+
+    /// Saindo da conta: o que uma execução interrompida deixou em disco também vai.
+    package func recolherSobras() {
+        do { try PastaTemporariaDoDrive.recolher(raiz) }
+        catch { PastaTemporariaDoDrive.registrar("pasta_nao_limpa") }
     }
 
     func cota() async throws -> CotaDoDrive {

@@ -17,9 +17,11 @@ import {
   type Comando,
   criarOperacao,
   FalhaDeDados,
+  FalhaGuardadaNaFila,
   type FontesDaOperacao,
   type Operacao,
   type PortaDeDados,
+  type Recibo,
 } from "@app/cliente/dados";
 import { type EscolhaDePrazo, prazoDaEscolha, type Tarefa } from "../dominio.ts";
 import { mesmoTitulo } from "./titulo.ts";
@@ -87,7 +89,9 @@ export function criarSalvamento(
   let id = identificador;
   let deAntes = retomado;
   let confirmado: Confirmado | null = null;
-  let pendente: (Montado & { operacao: Operacao }) | null = null;
+  let pendente:
+    | (Montado & { operacao: Operacao; emDuvida: boolean; tocados: Set<keyof CamposDaTarefa> })
+    | null = null;
 
   /** O que o envio de antes deixou gravado, se ainda existe. */
   async function antiga(): Promise<Tarefa | null> {
@@ -118,11 +122,45 @@ export function criarSalvamento(
           return { ...confirmado.campos, id, version: confirmado.versao, status: "open" };
         }
         const operacao = criarOperacao(comando as Comando, fontes);
-        pendente = { operacao, campos, escolha };
+        pendente = { operacao, campos, escolha, emDuvida: false, tocados: new Set() };
       }
       pendencia.aoEnviar(id);
-      // Sem recibo, o erro sai daqui e a operação continua pendente.
-      const recibo = await porta.enviar(pendente.operacao);
+      // Uma recusa definitiva não deixou efeito; a próxima tentativa monta o texto atual.
+      let recibo: Recibo;
+      try {
+        recibo = await porta.enviar(pendente.operacao);
+      } catch (erro) {
+        if (erro instanceof FalhaGuardadaNaFila) {
+          pendente.emDuvida = true;
+          if (erro.entityId !== pendente.operacao.entity_id)
+            throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de salvar.");
+          const due_on =
+            pendente.escolha === escolha
+              ? pendente.campos.due_on
+              : prazoDaEscolha(escolha, diaCivilDe(fontes.relogio.agora(), fuso));
+          const campos = { title, description, due_on };
+          // Conserva os campos que esta janela alterou, inclusive se voltou ao valor
+          // inicial depois de uma gravação cuja resposta se perdeu.
+          for (const campo of Object.keys(campos) as (keyof CamposDaTarefa)[]) {
+            if (campos[campo] !== pendente.campos[campo]) pendente.tocados.add(campo);
+          }
+          if (!porta.corrigirEnvioGuardado)
+            throw new FalhaDeDados("falha_local", "Não foi possível guardar a correção.");
+          const alterados = Object.fromEntries(
+            [...pendente.tocados].map((campo) => [campo, campos[campo]]),
+          );
+          await porta.corrigirEnvioGuardado(pendente.operacao, alterados);
+        } else if (
+          erro instanceof FalhaDeDados &&
+          ["sem_permissao", "modulo_desativado", "invalido"].includes(erro.codigo)
+        ) {
+          // Uma recusa posterior não desfaz a dúvida de um envio anterior.
+          if (!pendente.emDuvida) pendente = null;
+        } else {
+          pendente.emDuvida = true;
+        }
+        throw erro;
+      }
       const enviado: Montado = pendente;
       pendente = null;
       if (recibo.result !== "applied" || recibo.version === null) {

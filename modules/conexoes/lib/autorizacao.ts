@@ -10,14 +10,13 @@ import { LIMITES, type Resultado } from "../contrato.ts";
 import { passar, permissoesConcedidas } from "../dominio.ts";
 import {
   apagarNomesDeCalendariosDoGoogle,
-  CONSULTAR_CALENDARIOS,
-  GOOGLE,
   substituirListaDoGoogle,
-  temContaGoogle,
+  vagasGoogle,
 } from "./calendarios-google.ts";
 import { comValidade, garantirRevogacao, planejarRenovacao } from "./ciclo.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { Fontes, FontesDoModulo } from "./fontes.ts";
+import { CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
 import { gravarConexao, lerConexao, type NaConta, permissoesDe, travarContas } from "./linhas.ts";
 import { type Credencial, chamar, credencialGuardada, respostaDaTroca } from "./provedor.ts";
 import {
@@ -111,7 +110,9 @@ export async function bloquearIdentidadeDosPedidos(
 export async function iniciar(
   fontes: Fontes,
   { titular, sessao, servico, reconectar }: Pedido,
-): Promise<{ situacao: "abrir"; endereco: string } | { situacao: "nao_encontrado" }> {
+): Promise<
+  { situacao: "abrir"; endereco: string } | { situacao: "nao_encontrado" | "limite_de_contas" }
+> {
   const provedor = fontes.provedores.get(servico);
   if (!provedor) return { situacao: "nao_encontrado" };
   const estado = sortear();
@@ -119,22 +120,23 @@ export async function iniciar(
 
   const aberto = await fontes.banco.comoPessoa(titular, async (banco: Transacao) => {
     const conta = await fontes.conta.ler(banco, titular);
-    if (!conta) return false;
+    if (!conta) return "nao_encontrado" as const;
     const contexto = { banco, titular, fuso: conta.fuso, agora: fontes.relogio.agora() };
     await travarContas(contexto);
     if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
-    if (await exclusaoDesde(contexto)) return false;
+    if (await exclusaoDesde(contexto)) return "nao_encontrado" as const;
+    await limparPedidos(fontes, contexto);
     if (reconectar) {
       const conexao = await lerConexao(contexto, reconectar);
-      if (conexao?.servico !== servico) return false;
+      if (conexao?.servico !== servico) return "nao_encontrado" as const;
       if (conexao.situacao === "desconectada") {
         await garantirRevogacao(fontes, contexto, reconectar);
-        return false;
+        return "nao_encontrado" as const;
       }
-    } else if (servico === GOOGLE && (await temContaGoogle(contexto))) {
-      return false;
+    } else if (servico === GOOGLE) {
+      const { contas, pedidos } = await vagasGoogle(contexto);
+      if (contas + pedidos >= LIMITES.contasGoogle) return "limite_de_contas" as const;
     }
-    await limparPedidos(fontes, contexto);
 
     const id = fontes.ids.novo();
     await banco
@@ -151,9 +153,9 @@ export async function iniciar(
       })
       .execute();
     await fontes.segredos.guardar(banco, titular, id, { verificador });
-    return true;
+    return "abrir" as const;
   });
-  if (!aberto) return { situacao: "nao_encontrado" };
+  if (aberto !== "abrir") return { situacao: aberto };
 
   const endereco = provedor.autorizador.enderecoDeAutorizacao({
     estado,
@@ -330,6 +332,10 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       let id = existente?.id as Id | undefined;
       let anterior: Credencial | null = null;
       let antes: string[] = [];
+      if (id && servico === GOOGLE && !pedido.alvo) {
+        const anterior = await lerConexao(contexto, id);
+        if (anterior && anterior.situacao !== "desconectada") return revogar("ja_conectado", id);
+      }
       if (id) {
         await travarTrabalhos(contexto, id);
         const conexao = await lerConexao(contexto, id, "escrita");
@@ -349,7 +355,8 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           retry_count: 0,
         });
       } else {
-        if (servico === GOOGLE && (await temContaGoogle(contexto))) return revogar("descartado");
+        if (servico === GOOGLE && (await vagasGoogle(contexto)).contas >= LIMITES.contasGoogle)
+          return revogar("descartado");
         if (await temRevogacaoEmCurso(contexto, identidade)) return revogar("revogacao_em_curso");
         id = fontes.ids.novo();
         await banco
@@ -367,22 +374,69 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           .execute();
       }
 
+      const desligadas = await banco
+        .selectFrom("connection_permissions")
+        .select(["permission", "disabled_at"])
+        .where("owner_id", "=", titular)
+        .where("connection_id", "=", id)
+        .where("disabled_at", "is not", null)
+        .execute();
       await banco
         .deleteFrom("connection_permissions")
         .where("owner_id", "=", titular)
         .where("connection_id", "=", id)
         .execute();
-      if (concedidas.length) {
+      const permissoesAGravar = [
+        ...new Set([...concedidas, ...desligadas.map((linha) => linha.permission as string)]),
+      ];
+      if (permissoesAGravar.length) {
         await banco
           .insertInto("connection_permissions")
           .values(
-            concedidas.map((permission) => ({ owner_id: titular, connection_id: id, permission })),
+            permissoesAGravar.map((permission) => ({
+              owner_id: titular,
+              connection_id: id,
+              permission,
+              granted: concedidas.includes(permission),
+              disabled_at:
+                desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
+                (servico === GOOGLE &&
+                [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(permission)
+                  ? (desligadas.find((linha) =>
+                      [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(
+                        linha.permission as string,
+                      ),
+                    )?.disabled_at ?? null)
+                  : null),
+            })),
           )
           .execute();
       }
       const perdidas = antes.filter((permissao) => !concedidas.includes(permissao));
       if (servico === GOOGLE && perdidas.includes(CONSULTAR_CALENDARIOS))
         await apagarNomesDeCalendariosDoGoogle(contexto, id);
+      if (servico === GOOGLE && perdidas.includes(CONSULTAR_EVENTOS)) {
+        const calendarios = banco
+          .selectFrom("google_calendars")
+          .select("id")
+          .where("owner_id", "=", titular)
+          .where("connection_id", "=", id);
+        await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id IN
+          (SELECT id FROM google_calendars WHERE owner_id=${titular}::uuid AND connection_id=${id}::uuid)`.execute(
+          banco,
+        );
+        await banco
+          .deleteFrom("google_events")
+          .where("owner_id", "=", titular)
+          .where("calendar_id", "in", calendarios)
+          .execute();
+        await banco
+          .updateTable("google_calendars")
+          .set({ sync_cursor: null, synced_at: null, sync_failures: 0 })
+          .where("owner_id", "=", titular)
+          .where("connection_id", "=", id)
+          .execute();
+      }
       if (
         servico === GOOGLE &&
         antes.includes(CONSULTAR_CALENDARIOS) !== concedidas.includes(CONSULTAR_CALENDARIOS)

@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("O Mac lê a cópia de Hoje e da Lista durante a queda e volta ao serviço", async ({ page }) => {
   await page.goto("/?semInternet=sim&hora=2026-03-16T14:00:00.000Z");
-  await expect(page.getByText("Tarefa guardada neste Mac")).toBeVisible();
+  await expect(
+    page.locator(".tarefas-de-hoje").getByText("Tarefa guardada neste Mac"),
+  ).toBeVisible();
+  await expect(page.locator(".seu-dia").getByText("Tarefa guardada neste Mac")).toBeVisible();
   await expect(
     page.getByText(
       /Dados de .*Você pode consultar as tarefas\. Para criar ou editar, conecte-se à internet/,
@@ -69,7 +72,13 @@ test("o Mac só lê a cópia depois de o serviço confirmar o aceite", async ({ 
   await conferir.click();
   await expect(page.getByText("É preciso internet para conferir o aceite.")).toBeVisible();
   await expect(aceite).toBeVisible();
-  await expect(page.getByText("Tarefa guardada neste Mac")).toBeHidden();
+  await expect(
+    page.locator(".tarefas-de-hoje").getByText("Tarefa guardada neste Mac"),
+  ).toBeHidden();
+  await expect(page.locator(".seu-dia").getByText("Tarefa guardada neste Mac")).toBeHidden();
+  await expect(page.getByText("Tarefa guardada neste Mac").filter({ visible: true })).toHaveCount(
+    0,
+  );
 
   await page.evaluate(() => {
     window.ponteSimulada.semInternet = false;
@@ -105,7 +114,15 @@ test("o Mac não lê a cópia nem descobre a sessão com recibo de envio anterio
   });
 
   await expect(sessao).toBeVisible();
-  await expect(page.getByText("Tarefa com recibo atrasado", { exact: true })).toBeHidden();
+  await expect(
+    page.locator(".tarefas-de-hoje").getByText("Tarefa com recibo atrasado", { exact: true }),
+  ).toBeHidden();
+  await expect(
+    page.locator(".seu-dia").getByText("Tarefa com recibo atrasado", { exact: true }),
+  ).toBeHidden();
+  await expect(
+    page.getByText("Tarefa com recibo atrasado", { exact: true }).filter({ visible: true }),
+  ).toHaveCount(0);
   await page.evaluate(() => {
     window.ponteSimulada.semSessao = false;
   });

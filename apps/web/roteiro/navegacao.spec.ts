@@ -422,3 +422,12 @@ test("registra as seções de Ajustes em duas colunas e empilha na ordem de leit
   expect(terceira?.y).toBeGreaterThan(segunda?.y ?? Infinity);
   await expect(dados).toBeFocused();
 });
+
+test("fronteira relata a falha de um bloco real sem conteúdo", async ({ page, casca }) => {
+  test.skip(casca !== "memoria", "O bloco defeituoso é sintético.");
+  await page.goto("/exemplo?blocosDeProva=1&diagnosticoDeProva=1");
+  await expect(page.getByText("Bloco defeituoso")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.avisosDeDiagnosticoDeProva))
+    .toEqual([{ code: "falha_interface", screen: "painel" }]);
+});

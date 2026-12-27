@@ -1,6 +1,8 @@
 "use client";
 
 import { lerProduto } from "@app/base/produto";
+import { ProvedorDeCaptura } from "@app/captura/interface";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import { useCliente, useDiaDeHoje } from "@app/cliente/interface";
 import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
 import { Estrutura, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
@@ -9,7 +11,9 @@ import { TelaEstado } from "@app/ui";
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { paginaTemNonce } from "../nonce-da-pagina.ts";
 import { Assinatura } from "./assinatura.tsx";
-import { ACOES_DAS_TAREFAS, SECOES, TELAS } from "./painel.ts";
+import { DESTINOS_NA_TELA } from "./destinos-na-tela.ts";
+import { ENDERECOS } from "./enderecos.ts";
+import { ACOES_DAS_TAREFAS, CAPTURAS, SECOES, TELAS } from "./painel.ts";
 
 class FronteiraDoProvedor extends Component<
   { children: ReactNode; reserva: ReactNode },
@@ -18,6 +22,9 @@ class FronteiraDoProvedor extends Component<
   override state = { falhou: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;
@@ -76,9 +83,11 @@ export function EstruturaDaCasca({
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
   useDiaDeHoje(dados?.fuso ?? null);
+  const nasCapturas = navegacao.endereco === ENDERECOS.capturas;
+  const comCofre = abrirCofre ? [...telas, COFRE] : telas;
   const estrutura = (
     <Estrutura
-      telas={abrirCofre ? [...telas, COFRE] : telas}
+      telas={nasCapturas ? [...comCofre, CAPTURAS] : comCofre}
       primeiroAcesso={primeiroAcesso}
       secoes={secoes}
       Rodape={RodapeDaConta}
@@ -93,7 +102,19 @@ export function EstruturaDaCasca({
         retomar={navegacao.endereco !== "/primeiro-acesso"}
         acoesExtras={ACOES_DAS_TAREFAS}
       >
-        {estrutura}
+        {navegacao.endereco === "/primeiro-acesso" ? (
+          estrutura
+        ) : (
+          <ProvedorDeCaptura
+            destinos={DESTINOS_NA_TELA}
+            // O Painel e Capturas têm o botão no cabeçalho; no Cofre ele não entra.
+            flutuante={
+              ![ENDERECOS.painel, ENDERECOS.capturas, "/cofre"].includes(navegacao.endereco)
+            }
+          >
+            {estrutura}
+          </ProvedorDeCaptura>
+        )}
       </ProvedorDeTarefas>
     </FronteiraDoProvedor>
   );

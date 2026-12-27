@@ -161,6 +161,8 @@ export async function permissoesDe({ banco, titular }: NaConta, conexao: Id): Pr
     .select("permission")
     .where("owner_id", "=", titular)
     .where("connection_id", "=", conexao)
+    .where("disabled_at", "is", null)
+    .where("granted", "=", true)
     .execute();
   return linhas.map((linha) => linha.permission as string);
 }

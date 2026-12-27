@@ -3,20 +3,25 @@ import type { Consulta, Contexto } from "@app/servidor/modulo";
 import type { Contas } from "../contrato.ts";
 import { semEntrada } from "../contrato.ts";
 import { acessoConcedido, situacaoNaTela } from "../dominio.ts";
-import { GOOGLE } from "./calendarios-google.ts";
+import { GOOGLE } from "./google-constantes.ts";
 import { type LinhaDeConexao, listarConexoes } from "./linhas.ts";
 import type { Provedor } from "./provedor.ts";
 
 interface Linhas {
   conexoes: LinhaDeConexao[];
-  permissoes: { connection_id: string; permission: string }[];
+  permissoes: {
+    connection_id: string;
+    permission: string;
+    disabled_at: Date | null;
+    granted: boolean;
+  }[];
   abertos: { service: string; connection_id: string | null }[];
 }
 
 export async function carregarContas({ banco, titular, agora }: Contexto): Promise<Linhas> {
   const permissoes = await banco
     .selectFrom("connection_permissions")
-    .select(["connection_id", "permission"])
+    .select(["connection_id", "permission", "disabled_at", "granted"])
     .where("owner_id", "=", titular)
     .execute();
   const abertos = await banco
@@ -51,12 +56,18 @@ export function montarContas(
     conexoes: conexoes.map((conexao) => {
       const doProvedor = provedores.get(conexao.servico)?.permissoes ?? [];
       const concedidas = permissoes
-        .filter((linha) => linha.connection_id === conexao.id)
+        .filter((linha) => linha.connection_id === conexao.id && linha.granted)
         .map((linha) => linha.permission);
       const lista = doProvedor.map(({ id, nome }) => ({
         id,
         nome,
         concedida: concedidas.includes(id),
+        ...(permissoes.some(
+          (linha) =>
+            linha.connection_id === conexao.id &&
+            linha.permission === id &&
+            linha.disabled_at !== null,
+        ) && { desligada: true }),
       }));
       return {
         id: conexao.id,
@@ -68,10 +79,16 @@ export function montarContas(
           autorizando:
             conexao.situacao !== "precisa_reconectar" &&
             abertos.some((a) => a.connection_id === conexao.id),
-          faltando: lista.filter((permissao) => !permissao.concedida).length,
+          faltando: lista.filter((permissao) => !permissao.concedida && !permissao.desligada)
+            .length,
         }),
         motivo: conexao.servico === GOOGLE ? null : conexao.motivo,
-        acesso: acessoConcedido(doProvedor, concedidas),
+        acesso: acessoConcedido(
+          doProvedor,
+          lista
+            .filter((permissao) => permissao.concedida && !permissao.desligada)
+            .map((permissao) => permissao.id),
+        ),
         permissoes: lista,
         conectadaEm: conexao.conectadaEm,
         atualizadaEm: conexao.atualizadaEm,

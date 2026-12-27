@@ -13,6 +13,7 @@ import {
   listaDeTarefas,
   TarefasExcluidasPrecisamDeInternet,
   tarefasDeHoje,
+  tarefasDoSeuDia,
 } from "@app/tarefas/local";
 import { useEffect, useState } from "react";
 
@@ -79,7 +80,12 @@ async function lerCopia(canal: CanalDaPonte) {
   throw new Error("A cópia não coube nesta leitura.");
 }
 
-const CONSULTAS_LOCAIS = new Set(["tarefasDeHoje", "listaDeTarefas", "detalheDaTarefa"]);
+const CONSULTAS_LOCAIS = new Set([
+  "tarefasDeHoje",
+  "tarefasDoSeuDia",
+  "listaDeTarefas",
+  "detalheDaTarefa",
+]);
 
 /** A API nativa vem primeiro. Só o aviso explícito de falta de rede permite pedir dados à cópia. */
 export function canalComCopia(
@@ -91,6 +97,9 @@ export function canalComCopia(
   let emCurso: ReturnType<typeof lerCopia> | undefined;
   return {
     falhaOriginal: (resposta) => (objeto(resposta) ? respostasLocais.get(resposta) : undefined),
+    preservarSemInternet: (pedido) =>
+      (objeto(pedido) && pedido.type === "consultar" && pedido.name === "agendaDoSeuDia") ||
+      canal.preservarSemInternet?.(pedido) === true,
     async postMessage(pedido, opcoes) {
       const resposta = await canal.postMessage(pedido);
       if (opcoes?.somenteServico) return resposta;
@@ -119,11 +128,13 @@ export function canalComCopia(
         };
         const data = await (pedido.name === "tarefasDeHoje"
           ? tarefasDeHoje(leitura, { agora: instante(agora().toISOString()), fuso: copia.fuso })
-          : pedido.name === "listaDeTarefas"
-            ? listaDeTarefas(leitura, filtroDeTarefas.parse(pedido.params ?? {}))
-            : detalheDaTarefa(leitura, {
-                id: identificador(tarefaPedida.parse(pedido.params).id),
-              }));
+          : pedido.name === "tarefasDoSeuDia"
+            ? tarefasDoSeuDia(leitura, { agora: instante(agora().toISOString()), fuso: copia.fuso })
+            : pedido.name === "listaDeTarefas"
+              ? listaDeTarefas(leitura, filtroDeTarefas.parse(pedido.params ?? {}))
+              : detalheDaTarefa(leitura, {
+                  id: identificador(tarefaPedida.parse(pedido.params).id),
+                }));
         if (!podeLerCopia()) return resposta;
         const local = { contract: CONTRATO, ok: true, data };
         respostasLocais.set(local, {

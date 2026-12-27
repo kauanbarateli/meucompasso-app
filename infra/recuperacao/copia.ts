@@ -240,6 +240,7 @@ export async function copiar({
   agora,
   completa: pedida = false,
   numeroMinimo = 1,
+  confirmarNoDestino,
 }: {
   origem: Servidor;
   oficina: Servidor;
@@ -250,6 +251,8 @@ export async function copiar({
   completa?: boolean;
   /** Mantém a sequência quando o acervo já descartou os pontos anteriores. */
   numeroMinimo?: number;
+  /** Quando há segundo destino, só confirma a origem depois de ele abrir o ponto. */
+  confirmarNoDestino?: (numero: number) => Promise<void>;
 }): Promise<Copia> {
   try {
     const admin = await oficina.administrar("postgres");
@@ -311,6 +314,7 @@ export async function copiar({
       }
 
       await guardarPonto(armazem, ponto, anterior?.number ?? null);
+      await confirmarNoDestino?.(ponto.number);
       await anotarNaOrigem(conexao, lidas, ponto.marker);
       return {
         ponto: numero,

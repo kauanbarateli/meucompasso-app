@@ -12,6 +12,12 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
 | `scripts/` | montar, ensaiar, instalar, abrir, ver a situação e remover |
 
+## Envio e conflitos
+
+Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem internet, esperando, enviando ou precisa de você. Em dia, não mostra nada. A janela que ele abre traz a última atualização, quantas mudanças esperam, a próxima tentativa e "Tentar agora".
+
+Campo mudado nos dois lados mostra os dois valores, e a escolha vira um comando novo. Tarefa excluída em outro lugar não volta sozinha: o que foi escrito neste Mac fica como rascunho, para criar de novo ou descartar. `pacote/envio.ts` é a lógica, testada com o motor em memória; `pacote/indicador-do-envio.tsx` é a tela. Editar e excluir sem internet ainda não existem na tela.
+
 ## Comandos
 
 Todos são pesados e passam pela fila de comandos pesados desta máquina. Precisam do Xcode; os scripts usam `DEVELOPER_DIR` sem mudar o ajuste do sistema.
@@ -121,8 +127,20 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - Quem já entrou antes da Biblioteca precisa entrar de novo pelo navegador e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
 - O mesmo vale para quem entrou antes de Hábitos: entra de novo e autoriza ver e mudar os hábitos.
 - Hábitos precisa de internet no app: o módulo não tem `local.ts`. Sem conexão, a tela diz que não carregou e oferece tentar de novo, e o que já estava na tela fica.
+- O mesmo vale para quem entrou antes de Finanças e Avisos: entra de novo e autoriza ver e mudar o dinheiro e os avisos.
+- Finanças e Avisos também precisam de internet. Finanças e a Central dizem isso, e nenhum valor guardado aparece sem conexão.
 - Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela e pausa toda a fila. A pessoa aceita no navegador. Ao voltar ao app, uma leitura real confirma o aceite antes de descobrir a tela e retomar o envio. "Já aceitei" também faz essa conferência. A trava vale igual, e só solta depois que as duas coberturas saíram. O link "Ler e aceitar os textos", que uma janela deixa depois do envio recusado, abre a mesma tela por cima dela, sem trocar de documento; aberta assim, Voltar, Escape e Cancelar devolvem ao rascunho. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
 - ⌘R, Ir > Painel, Encerrar e "Sair desta página" perguntam antes quando há texto por salvar; a troca de conta não pergunta. Sem resposta da página em 2 segundos, ⌘R, Ir > Painel e Encerrar seguem assim mesmo, e os dois primeiros trocam a janela web por outra: é a saída de uma tela travada, e o que a página guardava só para aquela janela se perde. Encerrar vale também para o Dock e o desligamento do Mac, que mandam o mesmo pedido; o sinal de término do processo (`kill`) encerra na hora, sem passar pela janela.
+
+## Sair da conta
+
+Cada conta tem a sua pasta e as suas chaves. O nome da pasta é um resumo SHA-256 do identificador da conta, que não aparece no caminho; uma cópia criada antes muda de nome ao ser aberta. Trocar de conta sem sair mantém a cópia e a fila da anterior, para quando ela voltar, e a nova não as lê.
+
+**Sair da conta…**, no menu do app, abre a saída na própria página. Sem mudança por enviar, é uma confirmação. Com mudança, a tela diz quantas são e oferece **Enviar agora** (só com rede e acesso valendo), **Continuar na conta** ou **Descartar e sair**, que pede uma segunda confirmação: descartar é definitivo. Quem conta e quem apaga é o app, e os envios do Drive em andamento entram na conta. O número que a pessoa viu vai junto do pedido e é conferido de novo na hora de apagar: se mudou, nada é apagado e a pergunta volta. Enquanto sai, a janela não fecha com Escape, não navega e não aceita mudança nova. Com o Chaveiro sem entregar o acesso, ou com o acesso já de outra conta, o app diz por que não saiu. Se a página não assumir o pedido em 2 segundos, a confirmação é do Mac. Saem o acesso guardado no Chaveiro, a cópia, as chaves dela e a fila da conta, as sobras do Drive em disco, o que a janela web guardou e a janela com o histórico. Ficam o valor de instalação, que identifica este Mac, e as preferências de janela e zoom. Antes de apagar o acesso, o app pede ao serviço que encerre este aparelho, e só este ([ADR 0074](../../docs/adr/0074-sair-da-conta-no-mac.md)); sem resposta, a saída local acontece e um aviso diz que o aparelho continua na lista até ser encerrado em Ajustes. A saída é anotada na hora de apagar, com o número confirmado: fechado o app antes disso, nada saiu. Anotada e com o acesso ainda guardado, a abertura seguinte conta de novo e, se mudou, pergunta antes de apagar; se cair no meio da limpeza, a abertura seguinte termina a limpeza antes de carregar qualquer tela, e se ela falhar o app oferece tentar de novo ou encerrar.
+
+## Prazo sem contato
+
+Passados 30 dias sem o serviço responder, a cópia deixa de ser mostrada e o app pede: conecte à internet para continuar. Nada é apagado, e a fila fica; a primeira resposta do serviço libera. O prazo usa o maior instante que o Mac já mostrou, para o relógio voltado não o devolver. Anotação ilegível conta como vencida.
 
 ## Sem internet
 

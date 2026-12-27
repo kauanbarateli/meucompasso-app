@@ -17,7 +17,7 @@ export default {
       titulo: "Em poucas palavras",
       paragrafos: [
         "O {produto} guarda o que você escreve para mostrar de volta a você.",
-        "Não há anúncios nem ferramentas que acompanham o seu uso. Não vendemos os seus dados.",
+        "Não há anúncios nem ferramentas de publicidade que acompanham o seu uso. Contamos quantas contas usam o serviço sem guardar o conteúdo das ações. Não vendemos os seus dados.",
         "O que você escreve não é cifrado de ponta a ponta: quem opera o serviço tem como ler o que está no banco de dados.",
         "O nome de quem responde pelos seus dados e o contato estão no começo desta página.",
       ],
@@ -58,6 +58,41 @@ export default {
           prazo: "Enquanto a conta existir. Um dia desmarcado é apagado na hora.",
         },
         {
+          nome: "Suas capturas",
+          paraQue:
+            "Guardar as ideias que você anota e lembrar no que cada uma virou: tarefa, nota ou livro.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma captura até o 30º dia após a exclusão. A limpeza diária apaga a captura em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Suas notas e cadernos",
+          paraQue:
+            "Guardar e organizar o que você escreve: título, texto, caderno e se a nota foi arquivada.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Seus avisos",
+          paraQue:
+            "Avisar na hora que você pediu: quanto tempo antes, a que horas, quando tocou, se você viu e que tipos e canais você ligou ou desligou.",
+          prazo:
+            "Os avisos saem na limpeza diária, em até 93 dias depois da hora deles. O que você pediu e o que desligou ficam enquanto a conta existir.",
+        },
+        {
+          nome: "Suas contas a pagar",
+          paraQue:
+            "Mostrar o que falta pagar e avisar na hora que você escolheu: nome, valor, vencimento, hora do aviso e os pagamentos que você registrou. Nenhum dinheiro é movido.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Suas contas bancárias e lançamentos",
+          paraQue:
+            "Calcular o saldo, o resultado do mês e os gastos por período com o que você registra: nome e tipo das contas, saldo inicial, valores, dias, descrições, categorias e se os valores estão ocultos. Nenhum banco é consultado.",
+          prazo:
+            "Enquanto a conta existir. Um lançamento excluído pode ser desfeito até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Seus eventos e reservas na Agenda",
           paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
           prazo:
@@ -87,10 +122,17 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
+          nome: "Chave para seus rascunhos no navegador",
+          paraQue:
+            "Permitir que você retome o que escreveu no navegador que autorizou. O texto fica cifrado no navegador; o serviço guarda só o resumo de um número aleatório desse navegador.",
+          prazo:
+            "A escolha e a chave vencem após trinta dias. A linha sai com a conta ou na limpeza em até 3 dias após vencer.",
+        },
+        {
           nome: "Que você entrou",
           paraQue: "Manter você conectado. Não guardamos o endereço de rede nem o navegador.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária, depois de um dia de folga.",
+            "A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária em até 3 dias depois de vencer.",
         },
       ],
     },
@@ -129,6 +171,7 @@ export default {
       titulo: "O que o serviço anota para funcionar",
       paragrafos: [
         "O serviço também registra o que aconteceu em cada pedido: tipo, duração, resultado e números de identificação. Esse registro não leva o que você escreveu, nem o seu nome ou e-mail.",
+        "O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido.",
       ],
       dados: [
         {
@@ -153,6 +196,14 @@ export default {
       ],
     },
     {
+      titulo: "No aplicativo para Mac",
+      paragrafos: [
+        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos e notas, para você ler sem internet. A chave fica no Chaveiro do Mac.",
+        "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
+        "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
+      ],
+    },
+    {
       titulo: "Quem recebe os seus dados",
       paragrafos: [
         "Estes são os fornecedores previstos para guardar ou processar os dados na publicação:",
@@ -161,7 +212,7 @@ export default {
         "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
-        "Google: autorizar e consultar a lista de calendários. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso. Previsto para a publicação.",
+        "Google: autorizar e consultar calendários e seus eventos. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar calendários e eventos, renovar ou encerrar o acesso. Previsto para a publicação.",
       ],
     },
     {
@@ -189,6 +240,12 @@ export default {
       titulo: "Lista completa",
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
+        {
+          nome: "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
+          paraQue: "Permitir que você retome o rascunho no navegador autorizado.",
+          prazo:
+            "A escolha e a chave vencem após trinta dias; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
+        },
         {
           nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
           paraQue: "Guardar a transcrição da reunião no Drive.",
@@ -232,6 +289,13 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
+          nome: "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
+          paraQue:
+            "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
+          prazo:
+            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
+        },
+        {
           nome: "As escolhas de tema, transparência e movimento.",
           paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
@@ -246,6 +310,24 @@ export default {
           paraQue: "Mostrar e organizar o que você anotou.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "As ideias que você captura, se foram arquivadas e no que você as transformou.",
+          paraQue: "Guardar o que você anotou até você decidir o destino.",
+          prazo:
+            "Enquanto a conta existir. Você pode desfazer a exclusão até o 30º dia. A limpeza diária apaga a captura em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os nomes dos seus cadernos.",
+          paraQue: "Organizar as suas notas.",
+          prazo:
+            "Enquanto a conta existir. A limpeza diária apaga o caderno excluído em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "O título e o texto das suas notas, em que caderno estão e se foram arquivadas.",
+          paraQue: "Guardar e mostrar o que você escreveu.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
         },
         {
           nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
@@ -266,6 +348,50 @@ export default {
         {
           nome: "Os períodos em que um hábito ficou pausado ou arquivado.",
           paraQue: "Não contar como falha o tempo em que o hábito estava parado.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Os seus avisos: quando cada um toca, quando tocou e se você viu.",
+          paraQue: "Avisar na hora que você pediu e mostrar o que já passou.",
+          prazo:
+            "Saem na limpeza diária, em até 93 dias depois da hora do aviso, ou na exclusão da conta.",
+        },
+        {
+          nome: "O aviso que você pediu para cada item: quanto tempo antes e a que horas.",
+          paraQue: "Recalcular o aviso quando o prazo ou o fuso mudam.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Que tipos de aviso você ligou ou desligou, inclusive por e-mail.",
+          paraQue: "Não avisar do que você desligou.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As suas contas a pagar: o nome, o valor, o vencimento e a hora do aviso.",
+          paraQue: "Mostrar o que falta pagar e avisar na hora que você escolheu.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os pagamentos que você registrou, com o valor e o dia, e os que desfez.",
+          paraQue: "Lembrar o que já foi pago. O registro é manual, e nenhum dinheiro é movido.",
+          prazo: "Enquanto a conta a pagar existir.",
+        },
+        {
+          nome: "As contas bancárias que você cadastrou: o nome, o tipo e o saldo inicial.",
+          paraQue: "Calcular o seu saldo. Nenhum banco é consultado.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Os seus lançamentos: tipo, valor, dia, descrição, categoria e contas.",
+          paraQue:
+            "Montar o saldo, o resultado do mês, os gastos por período e a lista do que aconteceu.",
+          prazo:
+            "Enquanto a conta existir. Você pode desfazer a exclusão de um lançamento até o 30º dia. A limpeza diária apaga o lançamento em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Se você deixou os valores ocultos.",
+          paraQue: "Manter os valores escondidos em todos os seus acessos.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -306,7 +432,34 @@ export default {
           nome: "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
           paraQue: "Manter você conectado sem pedir a senha a cada vez.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+            "A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária em até 3 dias depois de vencer.",
+        },
+        {
+          nome: "Resumo do endereço e horário dos pedidos de mensagem.",
+          paraQue: "Limitar envios repetidos ao mesmo endereço.",
+          prazo: "Até a limpeza dos registros vencidos.",
+        },
+        {
+          nome: "O endereço solicitado e o horário do pedido.",
+          paraQue: "Confirmar a posse antes de trocar o endereço da conta.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Resumo do link e do endereço e prazo de recuperação.",
+          paraQue: "Conferir a prova do endereço ainda não confirmado.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "A separação do endereço e o prazo para informar outro.",
+          paraQue: "Conservar o acesso anterior e marcar o prazo vencido.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Resumos de confirmação de endereço, tentativas e prazo.",
+          paraQue: "Confirmar o endereço na sessão da própria conta.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
         },
         {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
@@ -316,7 +469,7 @@ export default {
         {
           nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
           paraQue:
-            "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+            "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
           prazo:
             "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
         },
@@ -374,6 +527,16 @@ export default {
           nome: "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
           paraQue: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
           prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Os dias em que sua conta teve uma ação útil e a versão da lista de ações.",
+          paraQue: "Contar quantas pessoas usam o serviço sem guardar o conteúdo das ações.",
+          prazo: "Até 93 dias. Sai na limpeza diária ou na exclusão da conta.",
+        },
+        {
+          nome: "A marca de conta sintética usada em testes da operação.",
+          paraQue: "Excluir contas de teste da contagem de pessoas ativas.",
+          prazo: "Até a exclusão da conta.",
         },
         {
           nome: "A contagem de mudanças feitas na sua conta.",
@@ -444,7 +607,7 @@ export default {
           prazo: "Até o serviço confirmar que o acesso foi encerrado ou a conta ser excluída.",
         },
         {
-          nome: "As permissões que o serviço concedeu para a conexão.",
+          nome: "As permissões que o serviço concedeu para a conexão e quando um serviço foi desligado no aplicativo.",
           paraQue: "Limitar o acesso ao que foi autorizado.",
           prazo: "Até a conexão ser removida ou o serviço informar uma mudança nas permissões.",
         },
@@ -481,6 +644,17 @@ export default {
           nome: "A data, as fontes, a quantidade e o custo do uso da inteligência artificial.",
           paraQue: "Conferir o uso de cada fonte e respeitar o teto mensal.",
           prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "Páginas temporárias dos eventos Google, incluindo nomes e endereços de participantes, enquanto uma atualização está em andamento.",
+          paraQue: "Retomar a atualização sem mostrar uma agenda incompleta.",
+          prazo: "Até concluir ou reiniciar a atualização, desligar a Agenda ou excluir a conta.",
+        },
+        {
+          nome: "Os eventos dos calendários Google escolhidos, datas, fusos, séries, cancelamentos, local, link, respostas e nomes e endereços dos participantes.",
+          paraQue: "Manter os eventos dos calendários escolhidos atualizados.",
+          prazo:
+            "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",
         },
         {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",

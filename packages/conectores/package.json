@@ -15,6 +15,7 @@
     "./simulador-armazenamento": "./simulador-armazenamento.ts",
     "./google/autorizacao": "./google/autorizacao.ts",
     "./google/calendarios": "./google/calendarios.ts",
+    "./google/eventos": "./google/eventos.ts",
     "./google/simulador": "./google/simulador.ts"
   },
   "dependencies": {

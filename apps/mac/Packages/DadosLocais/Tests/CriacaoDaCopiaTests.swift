@@ -1,4 +1,4 @@
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
@@ -11,7 +11,7 @@ final class CriacaoDaCopiaTests: XCTestCase {
             ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
             apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
         _ = try copia.preparar()
-        let marcador = pasta.appendingPathComponent("a/em-preparo")
+        let marcador = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo")
         let antes = try Data(contentsOf: marcador)
         let chaves = itens
         try FileManager.default.removeItem(at: marcador)
@@ -30,9 +30,9 @@ final class CriacaoDaCopiaTests: XCTestCase {
             ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
             apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
         _ = try copia.preparar()
-        let marcador = pasta.appendingPathComponent("a/em-preparo")
+        let marcador = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo")
         let id = try String(contentsOf: marcador, encoding: .utf8)
-        let diretorio = pasta.appendingPathComponent("a/\(id)")
+        let diretorio = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/\(id)")
         let chaves = itens
         try FileManager.default.removeItem(at: diretorio)
 

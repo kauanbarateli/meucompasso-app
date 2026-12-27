@@ -17,11 +17,13 @@ export interface FontesDasConexoes {
   retorno: (servico: string) => string;
   prazoDaChamadaMs?: number;
   registrar: Registrar;
+  /** O interruptor de operação, antes de qualquer chamada ao serviço. */
+  exigirConector?: (servico: string) => Promise<void>;
 }
 
 export type CadastroDoModulo = Pick<
   FontesDasConexoes,
-  "provedores" | "segredos" | "ids" | "registrar" | "prazoDaChamadaMs"
+  "provedores" | "segredos" | "ids" | "registrar" | "prazoDaChamadaMs" | "exigirConector"
 >;
 
 export interface FontesDoModulo extends Omit<CadastroDoModulo, "provedores" | "prazoDaChamadaMs"> {

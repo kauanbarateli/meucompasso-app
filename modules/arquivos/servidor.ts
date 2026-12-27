@@ -204,6 +204,7 @@ async function atualizarDados(
 const item = entidade("folder");
 
 const criarPasta: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "criar",
   entidade: item,
   capacidade: ESCREVER,
@@ -212,6 +213,7 @@ const criarPasta: ComandoComImpedimento = {
 };
 
 const registrarEnvioDoDrive: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "criar",
   entidade: entidade("file"),
   capacidade: ESCREVER,
@@ -220,6 +222,7 @@ const registrarEnvioDoDrive: ComandoComImpedimento = {
 };
 
 const editarItemDoDrive: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "editar",
   entidade: item,
   capacidade: ESCREVER,

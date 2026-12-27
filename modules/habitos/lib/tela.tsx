@@ -3,8 +3,9 @@
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
+import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
 import { EditarHabito, NovoHabito, useAbertura } from "./janelas.tsx";
 import { Mes } from "./mes.tsx";
 import {
@@ -32,10 +33,13 @@ function RotinaDaSemana({
   rotina,
   marcar,
   editar,
+  semInternet,
 }: {
   rotina: Rotina;
   marcar: Marcar;
   editar: (habito: HabitoNaRotina, acionador: HTMLElement) => void;
+  /** O identificador da frase que explica o botão parado, quando falta internet. */
+  semInternet: string | undefined;
 }) {
   const dias = rotina.habitos[0]?.dias ?? [];
   const resumo = `${rotina.marcadosHoje} de ${rotina.habitosHoje} hábitos hoje`;
@@ -91,6 +95,8 @@ function RotinaDaSemana({
                         type="button"
                         className="habito-editar"
                         aria-label={`${habito.nome}: editar`}
+                        aria-describedby={semInternet}
+                        disabled={Boolean(semInternet)}
                         onClick={(evento) => editar(habito, evento.currentTarget)}
                       >
                         {habito.nome}
@@ -207,8 +213,19 @@ export function TelaHabitos() {
     abrir: editar,
     encerrar: encerrarEdicao,
   } = useAbertura<{ habito: HabitoNaRotina; acionador: HTMLElement }>();
-  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar, pendencias } =
-    useRotina();
+  const {
+    rotina,
+    erro,
+    semPermissao,
+    tentarDeNovo,
+    revalidar,
+    falha,
+    marcar,
+    pendencias,
+    mudancas,
+  } = useRotina();
+  const motivo = useId();
+  const semInternet = useHabitosNoMac().semInternet ? motivo : undefined;
   const desarquivar = useDesarquivar(revalidar);
   const focarArquivado = useFocoNoArquivado(Boolean(editando), rotina);
   const nada = rotina && !rotina.habitos.length && !rotina.arquivados.length;
@@ -224,6 +241,8 @@ export function TelaHabitos() {
         {rotina && (
           <Botao
             variante="horizonte"
+            aria-describedby={semInternet}
+            disabled={Boolean(semInternet)}
             onClick={(evento) => criar({ acionador: evento.currentTarget })}
           >
             <Icone nome="mais" tamanho={18} />
@@ -245,7 +264,13 @@ export function TelaHabitos() {
             falha={falha ?? desarquivar.falha}
             desatualizado={Boolean(erro)}
             tentarDeNovo={tentarDeNovo}
+            mudancas={mudancas}
           />
+          {semInternet && (
+            <p id={semInternet} className="habitos-desatualizados">
+              Para criar, editar ou arquivar: {PRECISA_DE_INTERNET.toLowerCase()}
+            </p>
+          )}
           <Pendencias {...pendencias} />
           {nada && (
             <TelaEstado
@@ -260,6 +285,7 @@ export function TelaHabitos() {
                 rotina={rotina}
                 marcar={marcar}
                 editar={(habito, acionador) => editar({ habito, acionador })}
+                semInternet={semInternet}
               />
               <Bloco
                 titulo={nomeDoMes(rotina.hoje)}
@@ -283,6 +309,8 @@ export function TelaHabitos() {
                       id={idDeDesarquivar(habito.id)}
                       variante="contorno"
                       aria-label={`Desarquivar ${habito.nome}`}
+                      aria-describedby={semInternet}
+                      disabled={Boolean(semInternet)}
                       carregando={desarquivar.enviando === habito.id}
                       onClick={() => void desarquivar.enviar(habito.id, habito.version)}
                     >
