@@ -1,0 +1,5 @@
+provas/foco-teste-384 (bbd36edd1cf0997f3b29600db1038f4332fb51ab): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 270 s, 176 passaram, 1 falharam, 0 pulados
+  1x exclusões e revogações posteriores à cópia reaplica a exclusão de uma conta com exemplares dos módulos depois de restaurar ⇒ Error: Exclusão recusada (23503) em connection_secrets, vínculo connection_secrets_owner_id_fkey: update or delete on table "accounts" violates foreign key constraint "connection_secrets_owner_id_fkey" on table "connection_secrets" at dizerOVinculo (/home/runner/work/meucompasso-app/meucompasso-app/
