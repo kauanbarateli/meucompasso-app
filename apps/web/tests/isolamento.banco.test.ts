@@ -1,0 +1,673 @@
+/**
+ * A conta B não lê nem altera o que é da conta A, mesmo sabendo o identificador. Entidade
+ * nova entra com uma linha em `ENTIDADES`; tabela nova é conferida sozinha.
+ */
+import { aceitar } from "@app/conta/servidor";
+import type { Contexto, Entidade } from "@app/servidor/modulo";
+import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { textosAtuais } from "../legal/textos.ts";
+import { CONTA, MODULOS } from "../servidor/montagem.ts";
+
+const ENTIDADES = [
+  {
+    tipo: "tarefa",
+    tabela: "tasks",
+    criar: "criarTarefa",
+    editar: "editarTarefa",
+    excluir: "excluirTarefa",
+    detalhe: "detalheDaTarefa",
+    lista: "listaDeTarefas",
+    campo: "title",
+    /** O que a criação exige além do campo de exemplo. */
+    resto: { description: { next: "" }, due_on: { next: null } },
+    /** Comandos próprios da entidade, além de criar, editar e excluir. */
+    proprios: [
+      {
+        comando: "moverTarefa",
+        changes: {
+          board_move: {
+            seen: null,
+            next: { source_column: "open", column: "done", before_id: null },
+          },
+        },
+      },
+      { comando: "iniciarTarefa", changes: { status: { seen: "open", next: "in_progress" } } },
+      { comando: "pausarTarefa", changes: { status: { seen: "in_progress", next: "paused" } } },
+      { comando: "cancelarTarefa", changes: { status: { seen: "open", next: "cancelled" } } },
+      { comando: "restaurarTarefa", changes: { deleted: { seen: true, next: false } } },
+      { comando: "concluirTarefa", changes: { status: { seen: "open", next: "done" } } },
+      { comando: "reabrirTarefa", changes: { status: { seen: "done", next: "open" } } },
+    ],
+  },
+  {
+    tipo: "itemDoDrive",
+    tabela: "drive_entries",
+    criar: "criarPasta",
+    editar: "editarItemDoDrive",
+    excluir: "excluirItemDoDrive",
+    detalhe: null,
+    lista: "drive",
+    campo: "name",
+    resto: { parent_id: { next: null } },
+    proprios: [
+      { comando: "esvaziarLixeiraDoDrive", changes: {} },
+      { comando: "editarItemDoDrive", changes: { trashed: { seen: true, next: false } } },
+    ],
+  },
+] as const;
+
+const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
+
+let ambiente: Ambiente;
+let a: Pessoa;
+let b: Pessoa;
+beforeAll(async () => {
+  ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+  a = await ambiente.pessoa();
+  b = await ambiente.pessoa();
+  // Tabela que só o cadastro preenche: sem uma linha de cada, a suíte não a confere.
+  for (const pessoa of [a, b]) {
+    await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+  }
+  await semearBiblioteca(a);
+});
+afterAll(() => ambiente?.fechar());
+
+const comandos = () => MODULOS.flatMap((modulo) => Object.values(modulo.comandos));
+const consultas = () => Object.assign({}, ...MODULOS.map((modulo) => modulo.consultas));
+const linhasDe = (tabela: string, titular: string) =>
+  ambiente.comoAdmin(`SELECT * FROM ${tabela} WHERE owner_id = $1 ORDER BY 1, 2`, [titular]);
+
+async function contexto<T>(pessoa: Pessoa, trabalho: (contexto: Contexto) => Promise<T>) {
+  return ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    trabalho({
+      banco,
+      titular: pessoa.titular,
+      fuso: "UTC" as Contexto["fuso"],
+      agora: ambiente.relogio.agora(),
+    }),
+  );
+}
+
+it("toda entidade com comando tem uma linha nesta suíte", () => {
+  const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
+  expect([...registradas].sort()).toEqual(
+    ["conexao", ...ENTIDADES.map((entidade) => entidade.tipo), ...ENTIDADES_BIBLIOTECA].sort(),
+  );
+});
+
+it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {
+  const id = ambiente.novoId();
+  await contexto(a, ({ banco }) =>
+    sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
+        VALUES (${a.titular}, ${id}, 'fora', 'prova', 'Conta de A', now(), now(), 'web')`.execute(
+      banco,
+    ),
+  );
+  const antes = await linhasDe("connections", a.titular);
+  const tentar = (entity_id: string) =>
+    b.comando("desconectarServico", {
+      entity_id,
+      observed_version: 1,
+      changes: { connected: { seen: true, next: false } },
+    });
+  for (const resposta of [await tentar(id), await tentar(ambiente.novoId())]) {
+    expect(resposta.status).toBe(200);
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  }
+  expect(await linhasDe("connections", a.titular)).toEqual(antes);
+});
+
+describe.each(ENTIDADES)("$tipo", (entidade) => {
+  let deA: string;
+  beforeAll(async () => {
+    deA = ambiente.novoId();
+    const criacao = await a.comando(entidade.criar, {
+      entity_id: deA,
+      changes: { [entidade.campo]: { next: "De A" }, ...entidade.resto },
+    });
+    expect(criacao.corpo.receipt.result).toBe("applied");
+  });
+
+  /** A mesma resposta, sem o que só ecoa o pedido. */
+  const comoB = async (id: string) => {
+    const consultas = entidade.detalhe ? [await b.consulta(entidade.detalhe, { id })] : [];
+    const edicao = await b.comando(entidade.editar, {
+      entity_id: id,
+      observed_version: 1,
+      changes: { [entidade.campo]: { seen: "De A", next: "De B" } },
+    });
+    const exclusao = await b.comando(entidade.excluir, { entity_id: id, observed_version: 1 });
+    const proprios = [];
+    for (const { comando, changes } of entidade.proprios) {
+      proprios.push(await b.comando(comando, { entity_id: id, observed_version: 1, changes }));
+    }
+    return [...consultas, edicao, exclusao, ...proprios].map(({ status, corpo }) => {
+      const { request_id: _pedido, receipt, ...resto } = corpo;
+      const { operation_id: _operacao, entity_id: _registro, ...recibo } = receipt ?? {};
+      return { status, ...resto, recibo };
+    });
+  };
+
+  it("responde igual para o registro de A e para um identificador que não existe", async () => {
+    const antes = await linhasDe(entidade.tabela, a.titular);
+
+    const alheio = await comoB(deA);
+
+    expect(alheio).toEqual(await comoB(ambiente.novoId()));
+    expect(alheio).toEqual([
+      ...(entidade.detalhe
+        ? [
+            {
+              status: 404,
+              error: { code: "nao_encontrado", message: "Registro não encontrado." },
+              recibo: {},
+            },
+          ]
+        : []),
+      ...[entidade.editar, entidade.excluir, ...entidade.proprios].map(() => ({
+        status: 200,
+        recibo: expect.objectContaining({ result: "rejected", code: "nao_encontrado" }),
+      })),
+    ]);
+    expect(await linhasDe(entidade.tabela, a.titular)).toEqual(antes);
+  });
+
+  it("não aparece na lista de B, e o mesmo identificador em B é outro registro", async () => {
+    const antes = await linhasDe(entidade.tabela, a.titular);
+    expect(JSON.stringify((await b.consulta(entidade.lista)).corpo.data)).not.toContain(deA);
+
+    await b.comando(entidade.criar, {
+      entity_id: deA,
+      changes: { [entidade.campo]: { next: "De B" }, ...entidade.resto },
+    });
+
+    async function ler(pessoa: Pessoa) {
+      if (entidade.detalhe)
+        return (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo.data;
+      const lista = (await pessoa.consulta(entidade.lista)).corpo.data as {
+        items: { id: string; name: string }[];
+      };
+      return lista.items.find(({ id }) => id === deA) as Record<string, string>;
+    }
+    expect((await ler(b))[entidade.campo]).toBe("De B");
+    expect((await ler(a))[entidade.campo]).toBe("De A");
+    expect(await linhasDe(entidade.tabela, a.titular)).toEqual(antes);
+  });
+
+  it("a mesma operação de A não devolve o recibo dela a B", async () => {
+    const envelope = a.envelope(entidade.criar, {
+      changes: { [entidade.campo]: { next: "Só de A" }, ...entidade.resto },
+    });
+    await a.enviar(envelope);
+    const deB = {
+      ...envelope,
+      changes: { [entidade.campo]: { next: "Só de B" }, ...entidade.resto },
+    };
+
+    const resposta = await b.enviar(deB);
+
+    // Com o recibo de A à vista, seria repetição com outro conteúdo, recusada com 409.
+    expect(resposta.status).toBe(200);
+    expect(resposta.corpo.receipt.result).toBe("applied");
+    const recibos = await ambiente.comoAdmin(
+      "SELECT owner_id FROM operation_receipts WHERE operation_id = $1 ORDER BY recorded_at",
+      [envelope.operation_id],
+    );
+    expect(new Set(recibos.map((recibo) => recibo.owner_id))).toEqual(
+      new Set([a.titular, b.titular]),
+    );
+  });
+
+  it("sem o filtro do código, a política do banco ainda recusa a leitura", async () => {
+    const consulta = consultas()[entidade.lista];
+    const registro = comandos().find((comando) => comando.entidade.tipo === entidade.tipo)
+      ?.entidade as Entidade;
+
+    // O código passa a filtrar pelo titular errado, o de A, dentro da transação de B.
+    const enganado = await contexto(b, async (doB) => {
+      const comFiltroErrado = { ...doB, titular: a.titular };
+      return [
+        await consulta.carregar(comFiltroErrado, {}),
+        await registro.ler(comFiltroErrado, deA as never),
+      ];
+    });
+    expect(enganado).toEqual([
+      entidade.lista === "drive" ? { items: [], total_bytes: 0, trash_bytes: 0 } : [],
+      null,
+    ]);
+
+    // E sem filtro nenhum.
+    const donos = await contexto(
+      b,
+      async ({ banco }) =>
+        (
+          await sql<{
+            owner_id: string;
+          }>`SELECT DISTINCT owner_id FROM ${sql.id(entidade.tabela)}`.execute(banco)
+        ).rows,
+    );
+    expect(donos).toEqual([{ owner_id: b.titular }]);
+  });
+});
+
+describe("toda tabela com dado de pessoa", () => {
+  const tabelas = async () =>
+    (
+      await ambiente.comoAdmin<{ nome: string }>(
+        "SELECT tablename AS nome FROM pg_tables WHERE schemaname = 'public' ORDER BY 1",
+      )
+    ).map((linha) => linha.nome);
+
+  it("tem titular, versão e política por linha ligada para o papel da pessoa", async () => {
+    const protegidas = await ambiente.comoAdmin<{ nome: string }>(`
+      SELECT c.relname AS nome FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        AND c.relrowsecurity AND c.relforcerowsecurity
+        AND (SELECT count(*) FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = c.relname
+               AND column_name IN ('owner_id', 'version')) = 2
+        AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public'
+                    AND p.tablename = c.relname AND p.roles = '{app_person}'
+                    AND p.qual LIKE '%current_owner_id%' AND p.with_check LIKE '%current_owner_id%')
+        -- A exceção é só o papel da fila, conferido à parte, logo abaixo.
+        AND NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public'
+                        AND p.tablename = c.relname AND p.permissive = 'PERMISSIVE'
+                        AND p.roles <> '{app_worker}'
+                        AND p.qual NOT LIKE '%current_owner_id%')
+      ORDER BY 1
+    `);
+    expect(protegidas.map((linha) => linha.nome)).toEqual(await tabelas());
+  });
+
+  it("só o executor da fila atravessa contas, e só nestas tabelas e colunas", async () => {
+    const politicas = await ambiente.comoAdmin<{ regra: string }>(`
+      SELECT concat_ws(' ', tablename, cmd, roles::text) AS regra FROM pg_policies
+      WHERE schemaname = 'public' AND roles <> '{app_person}' ORDER BY 1
+    `);
+    expect(politicas.map((linha) => linha.regra)).toEqual([
+      "accounts SELECT {app_worker}",
+      "change_log DELETE {app_worker}",
+      "change_log SELECT {app_worker}",
+      "jobs DELETE {app_worker}",
+      "jobs SELECT {app_worker}",
+      "jobs UPDATE {app_worker}",
+      "operation_receipts DELETE {app_worker}",
+      "operation_receipts SELECT {app_worker}",
+    ]);
+
+    const alcance = await ambiente.comoAdmin<{ linha: string }>(`
+      SELECT concat_ws(' ', c.relname, poder, string_agg(a.attname, ',' ORDER BY a.attname)) AS linha
+      FROM pg_class c
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+      CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS poder
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        AND has_column_privilege('app_worker', c.oid, a.attnum, poder)
+      GROUP BY c.relname, poder
+      UNION ALL
+      SELECT concat_ws(' ', c.relname, 'DELETE') FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        AND has_table_privilege('app_worker', c.oid, 'DELETE, TRUNCATE')
+      ORDER BY 1
+    `);
+    expect(alcance.map((linha) => linha.linha)).toEqual([
+      "accounts SELECT owner_id",
+      "change_log DELETE",
+      "change_log SELECT changed_at",
+      "jobs DELETE",
+      "jobs SELECT attempts,connection_id,created_at,duration_ms,entity_id,entity_type,error_code,error_type,finished_at,id,kind,lease_until,owner_id,run_at,seq,status,version",
+      "jobs UPDATE attempts,duration_ms,error_code,error_type,finished_at,lease_until,run_at,status,version",
+      "operation_receipts DELETE",
+      "operation_receipts SELECT recorded_at",
+    ]);
+  });
+
+  it("leva o titular junto em toda referência", async () => {
+    const semTitular = await ambiente.comoAdmin(`
+      SELECT conrelid::regclass::text AS tabela, conname FROM pg_constraint
+      WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+        AND NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = conrelid
+                        AND attnum = ANY (conkey) AND attname = 'owner_id')
+    `);
+    expect(semTitular).toEqual([]);
+  });
+
+  it("não mostra a B nem deixa B mexer em linha de A", async () => {
+    const tarefa = ambiente.novoId();
+    await a.comando("criarTarefa", {
+      entity_id: tarefa,
+      changes: {
+        title: { next: "Com lugar no quadro" },
+        description: { next: "" },
+        due_on: { next: null },
+      },
+    });
+    const movimento = await a.comando("moverTarefa", {
+      entity_id: tarefa,
+      observed_version: 1,
+      changes: {
+        board_move: {
+          seen: null,
+          next: { source_column: "open", column: "done", before_id: null },
+        },
+      },
+    });
+    expect(movimento.corpo.receipt.result).toBe("applied");
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+          VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, now())`.execute(
+        banco,
+      ),
+    );
+    const objeto = ambiente.novoId();
+    const versao = ambiente.novoId();
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
+        VALUES (${a.titular}, ${objeto}, 'exemplo', 'sintetico.pdf', now())`.execute(banco);
+      const chaves = await sql<{ storage_key: string }>`
+        INSERT INTO stored_keys (owner_id, object_id, version_id, kind)
+        VALUES (${a.titular}, ${objeto}, ${versao}, 'arrival')
+        RETURNING storage_key
+      `.execute(banco);
+      await sql`INSERT INTO stored_versions
+        (owner_id, id, object_id, sequence, operation_id, original_name, arrival_key, declared_size,
+         declared_sha256, created_at, expires_at)
+        VALUES (${a.titular}, ${versao}, ${objeto}, 1, ${ambiente.novoId()}, 'sintetico.pdf', ${chaves.rows[0]?.storage_key},
+          1, ${Buffer.alloc(32)}, now(), now() + interval '15 minutes')`.execute(banco);
+    });
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO external_operations (owner_id, id, kind, provider, connection_id, content,
+            proposed_at, changed_at, changed_channel)
+          VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, '{}',
+            now(), now(), 'web')`.execute(banco),
+    );
+    const conexao = ambiente.novoId();
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
+          changed_at, changed_channel)
+        VALUES (${a.titular}, ${conexao}, 'x', 'x', 'x', now(), now(), 'web')`.execute(banco);
+      await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
+        VALUES (${a.titular}, ${conexao}, 'x')`.execute(banco);
+      await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
+          created_at, expires_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},
+          ${Buffer.alloc(32, 2)}, now(), now() + interval '10 minutes')`.execute(banco);
+      await sql`INSERT INTO connection_revocations (owner_id, id, service, external_id)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
+      await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
+        VALUES (${a.titular}, now())`.execute(banco);
+    });
+    for (const tabela of await tabelas()) {
+      const antes = await linhasDe(tabela, a.titular);
+      expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);
+
+      const vistas = await contexto(
+        b,
+        async ({ banco }) =>
+          (await sql`SELECT 1 FROM ${sql.id(tabela)} WHERE owner_id = ${a.titular}`.execute(banco))
+            .rows,
+      );
+      expect(vistas, tabela).toEqual([]);
+
+      // Onde o papel não tem o privilégio, o banco recusa; onde tem, a política não alcança.
+      for (const escrita of [
+        sql`UPDATE ${sql.id(tabela)} SET version = version + 1 WHERE owner_id = ${a.titular}`,
+        sql`DELETE FROM ${sql.id(tabela)} WHERE owner_id = ${a.titular}`,
+        sql`UPDATE ${sql.id(tabela)} SET owner_id = ${a.titular}`,
+      ]) {
+        await contexto(b, ({ banco }) => escrita.execute(banco)).catch((erro) => {
+          expect(erro.code).toMatch(/^(42501|23505)$/);
+        });
+      }
+      expect(await linhasDe(tabela, a.titular), tabela).toEqual(antes);
+    }
+  });
+});
+
+it("uma referência temporária não altera a fila de remoção de outra conta", async () => {
+  async function preparar(pessoa: Pessoa, pronta = true) {
+    const objeto = ambiente.novoId();
+    const versao = ambiente.novoId();
+    const operacao = ambiente.novoId();
+    const chaves = await contexto(pessoa, async ({ banco }) => {
+      await sql`INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
+        VALUES (${pessoa.titular}, ${objeto}, 'exemplo', 'sintetico.pdf', now())`.execute(banco);
+      const resultado = await sql<{ storage_key: string }>`
+        INSERT INTO stored_keys (owner_id, object_id, version_id, kind)
+        VALUES (${pessoa.titular}, ${objeto}, ${versao}, 'arrival'),
+               (${pessoa.titular}, ${objeto}, ${versao}, 'final')
+        RETURNING storage_key
+      `.execute(banco);
+      const chegada = resultado.rows[0]?.storage_key;
+      const definitiva = resultado.rows[1]?.storage_key;
+      if (!chegada || !definitiva) throw new Error("Chaves sintéticas ausentes.");
+      await sql`INSERT INTO stored_versions
+        (owner_id, id, object_id, sequence, operation_id, original_name, arrival_key, declared_size,
+         declared_sha256, created_at, expires_at)
+        VALUES (${pessoa.titular}, ${versao}, ${objeto}, 1, ${operacao}, 'sintetico.pdf', ${chegada}, 1,
+                ${Buffer.alloc(32)}, now(), now() + interval '15 minutes')`.execute(banco);
+      if (pronta) {
+        await sql`UPDATE stored_versions SET status = 'ready', final_key = ${definitiva},
+          stored_size = 1, stored_sha256 = ${Buffer.alloc(32)}, media_type = 'application/pdf',
+          finished_at = now() WHERE owner_id = ${pessoa.titular} AND id = ${versao}`.execute(banco);
+      }
+      return { chegada, definitiva };
+    });
+    return { objeto, versao, ...chaves };
+  }
+  const deA = await preparar(a);
+  const deB = await preparar(b);
+  await expect(
+    contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO stored_keys (owner_id, object_id, version_id, kind, created_at, cleanup_at)
+      VALUES (${a.titular}, ${deA.objeto}, ${deA.versao}, 'final',
+              now() - interval '3 days', now() - interval '2 days')`.execute(banco);
+    }),
+  ).rejects.toMatchObject({ code: "42501" });
+  const filaDeB = () =>
+    ambiente.comoAdmin(
+      "SELECT storage_key, remove_after FROM storage_private.removal_queue WHERE storage_key = $1",
+      [deB.definitiva],
+    );
+  const antes = await filaDeB();
+  expect(antes).toHaveLength(1);
+  await expect(
+    contexto(a, async ({ banco }) => {
+      await sql`UPDATE stored_objects SET current_version_id = ${deA.versao},
+      current_key = ${deB.definitiva}, current_sequence = 1
+      WHERE owner_id = ${a.titular} AND id = ${deA.objeto}`.execute(banco);
+      await sql`UPDATE stored_objects SET current_version_id = NULL, current_key = NULL,
+      current_sequence = NULL WHERE owner_id = ${a.titular} AND id = ${deA.objeto}`.execute(banco);
+    }),
+  ).rejects.toMatchObject({ code: "23503" });
+  expect(await filaDeB()).toEqual(antes);
+
+  const pendente = await preparar(a, false);
+  await expect(
+    contexto(a, async ({ banco }) => {
+      await sql`UPDATE stored_versions SET status = 'ready', final_key = ${deB.definitiva},
+      stored_size = 1, stored_sha256 = ${Buffer.alloc(32)}, media_type = 'application/pdf',
+      finished_at = now() WHERE owner_id = ${a.titular} AND id = ${pendente.versao}`.execute(banco);
+      await sql`UPDATE stored_objects SET current_version_id = ${pendente.versao},
+      current_key = ${deB.definitiva}, current_sequence = 1
+      WHERE owner_id = ${a.titular} AND id = ${pendente.objeto}`.execute(banco);
+      await sql`UPDATE stored_objects SET current_version_id = NULL, current_key = NULL,
+      current_sequence = NULL WHERE owner_id = ${a.titular} AND id = ${pendente.objeto}`.execute(
+        banco,
+      );
+      await sql`DELETE FROM stored_versions WHERE owner_id = ${a.titular} AND id = ${pendente.versao}`.execute(
+        banco,
+      );
+    }),
+  ).rejects.toMatchObject({ code: "23503" });
+  expect(await filaDeB()).toEqual(antes);
+
+  const chegadaAntes = await ambiente.comoAdmin<{ remove_after: Date }>(
+    "SELECT remove_after FROM storage_private.removal_queue WHERE storage_key = $1",
+    [deB.chegada],
+  );
+  await contexto(b, async ({ banco }) => {
+    await sql`DELETE FROM stored_versions WHERE owner_id = ${b.titular} AND id = ${deB.versao}`.execute(
+      banco,
+    );
+    await sql`DELETE FROM stored_keys WHERE owner_id = ${b.titular} AND version_id = ${deB.versao}`.execute(
+      banco,
+    );
+    await sql`DELETE FROM stored_objects WHERE owner_id = ${b.titular} AND id = ${deB.objeto}`.execute(
+      banco,
+    );
+  });
+  const chegadaDepois = await ambiente.comoAdmin<{ remove_after: Date }>(
+    "SELECT remove_after FROM storage_private.removal_queue WHERE storage_key = $1",
+    [deB.chegada],
+  );
+  expect(chegadaDepois).toHaveLength(1);
+  const antesDaExclusao = chegadaAntes[0];
+  const depoisDaExclusao = chegadaDepois[0];
+  if (!antesDaExclusao || !depoisDaExclusao) throw new Error("Prazo ausente.");
+  expect(depoisDaExclusao.remove_after.getTime()).toBeGreaterThanOrEqual(
+    antesDaExclusao.remove_after.getTime(),
+  );
+});
+
+it("recusa registrar limpeza de chegada antes da folga de 24 horas", async () => {
+  await expect(
+    ambiente.comoAdmin(
+      `INSERT INTO stored_keys (owner_id, object_id, version_id, kind, created_at, cleanup_at)
+     VALUES ($1, $2, $3, 'arrival', now(), now() + interval '1 minute')`,
+      [a.titular, ambiente.novoId(), ambiente.novoId()],
+    ),
+  ).rejects.toMatchObject({ code: "23514" });
+});
+
+it("a posse não altera a fila de uma chegada pertencente a outra conta", async () => {
+  const objetoB = ambiente.novoId();
+  const versaoB = ambiente.novoId();
+  const chaveB = await contexto(b, async ({ banco }) => {
+    await sql`INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
+      VALUES (${b.titular}, ${objetoB}, 'exemplo', 'sintetico.pdf', now())`.execute(banco);
+    const chaves = await sql<{
+      storage_key: string;
+    }>`INSERT INTO stored_keys (owner_id, object_id, version_id, kind)
+      VALUES (${b.titular}, ${objetoB}, ${versaoB}, 'arrival') RETURNING storage_key`.execute(
+      banco,
+    );
+    const chave = chaves.rows[0]?.storage_key;
+    if (!chave) throw new Error("Chave ausente.");
+    await sql`INSERT INTO stored_versions (owner_id, id, object_id, sequence, operation_id, original_name, arrival_key, declared_size, declared_sha256, created_at, expires_at)
+      VALUES (${b.titular}, ${versaoB}, ${objetoB}, 1, ${ambiente.novoId()}, 'sintetico.pdf', ${chave}, 1, ${Buffer.alloc(32)}, now(), now() + interval '15 minutes')`.execute(
+      banco,
+    );
+    return chave;
+  });
+  const fila = () =>
+    ambiente.comoAdmin("SELECT * FROM storage_private.removal_queue WHERE storage_key = $1", [
+      chaveB,
+    ]);
+  const antes = await fila();
+  const objetoA = ambiente.novoId();
+  const versaoA = ambiente.novoId();
+  await expect(
+    contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
+      VALUES (${a.titular}, ${objetoA}, 'exemplo', 'sintetico.pdf', now())`.execute(banco);
+      await sql`INSERT INTO stored_versions (owner_id, id, object_id, sequence, operation_id, original_name, arrival_key, declared_size, declared_sha256, created_at, expires_at)
+      VALUES (${a.titular}, ${versaoA}, ${objetoA}, 1, ${ambiente.novoId()}, 'sintetico.pdf', ${chaveB}, 1, ${Buffer.alloc(32)}, now(), now() + interval '15 minutes')`.execute(
+        banco,
+      );
+      await sql`UPDATE stored_versions SET status = 'checking', checking_token = gen_random_uuid(), checking_until = now() + interval '2 minutes'
+      WHERE owner_id = ${a.titular} AND id = ${versaoA}`.execute(banco);
+      await sql`DELETE FROM stored_versions WHERE owner_id = ${a.titular} AND id = ${versaoA}`.execute(
+        banco,
+      );
+      await sql`DELETE FROM stored_objects WHERE owner_id = ${a.titular} AND id = ${objetoA}`.execute(
+        banco,
+      );
+    }),
+  ).rejects.toMatchObject({ code: "23503" });
+  expect(await fila()).toEqual(antes);
+});
+
+it("o prazo mínimo da chegada acompanha o vencimento definido pelo banco", async () => {
+  const objeto = ambiente.novoId();
+  const versao = ambiente.novoId();
+  const chave = await contexto(a, async ({ banco }) => {
+    await sql`INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
+      VALUES (${a.titular}, ${objeto}, 'exemplo', 'sintetico.pdf', now())`.execute(banco);
+    const chaves = await sql<{
+      storage_key: string;
+    }>`INSERT INTO stored_keys (owner_id, object_id, version_id, kind)
+      VALUES (${a.titular}, ${objeto}, ${versao}, 'arrival') RETURNING storage_key`.execute(banco);
+    const key = chaves.rows[0]?.storage_key;
+    if (!key) throw new Error("Chave ausente.");
+    await sql`INSERT INTO stored_versions (owner_id, id, object_id, sequence, operation_id, original_name, arrival_key, declared_size, declared_sha256, created_at, expires_at)
+      VALUES (${a.titular}, ${versao}, ${objeto}, 1, ${ambiente.novoId()}, 'sintetico.pdf', ${key}, 1, ${Buffer.alloc(32)}, now() + interval '1 year', now() + interval '1 year 15 minutes')`.execute(
+      banco,
+    );
+    return key;
+  });
+  const linhas = await ambiente.comoAdmin<{ expires_at: Date; not_before: Date; created_at: Date }>(
+    `SELECT v.expires_at, q.not_before, k.created_at FROM stored_versions v
+     JOIN stored_keys k ON k.owner_id = v.owner_id AND k.storage_key = v.arrival_key
+     JOIN storage_private.removal_queue q ON q.storage_key = k.storage_key WHERE v.owner_id = $1 AND v.id = $2 AND k.storage_key = $3`,
+    [a.titular, versao, chave],
+  );
+  const linha = linhas[0];
+  if (!linha) throw new Error("Prazo ausente.");
+  expect(linha.expires_at.getTime()).toBe(linha.created_at.getTime() + 15 * 60_000);
+  expect(linha.not_before.getTime()).toBeGreaterThanOrEqual(linha.expires_at.getTime() + 120_000);
+});
+
+async function semearBiblioteca(
+  pessoa: Pessoa,
+  obra = ambiente.novoId(),
+  registro = ambiente.novoId(),
+) {
+  const livro = await pessoa.comando("criarLivro", {
+    entity_id: obra,
+    changes: {
+      title: { next: "Livro sintético" },
+      author: { next: null },
+      edition: { next: null },
+      page_count: { next: 200 },
+      initial_page: { next: null },
+    },
+  });
+  expect(livro.corpo.receipt.result).toBe("applied");
+  const leitura = await pessoa.comando("registrarLeitura", {
+    entity_id: registro,
+    changes: {
+      work_id: { next: obra },
+      page: { next: 20 },
+      minutes: { next: 10 },
+      confirmed_rewind: { next: false },
+    },
+  });
+  expect(leitura.corpo.receipt.result).toBe("applied");
+  return { obra, registro };
+}
+
+it("isola livro e registro, inclusive com os mesmos identificadores nas duas contas", async () => {
+  const { obra, registro } = await semearBiblioteca(a);
+  const editarComoB = () =>
+    b.comando("corrigirRegistroDeLeitura", {
+      entity_id: registro,
+      observed_version: 1,
+      changes: { minutes: { seen: 10, next: 25 } },
+    });
+  expect((await b.consulta("historicoDeLeitura", { id: obra })).status).toBe(404);
+  expect((await editarComoB()).corpo.receipt).toMatchObject({
+    result: "rejected",
+    code: "nao_encontrado",
+  });
+  await semearBiblioteca(b, obra, registro);
+  expect((await editarComoB()).corpo.receipt.result).toBe("applied");
+  expect((await a.consulta("historicoDeLeitura", { id: obra })).corpo.data.registros).toMatchObject(
+    [{ id: registro, minutes: 10, version: 1 }],
+  );
+  expect((await b.consulta("historicoDeLeitura", { id: obra })).corpo.data.registros).toMatchObject(
+    [{ id: registro, minutes: 25, version: 2 }],
+  );
+});
