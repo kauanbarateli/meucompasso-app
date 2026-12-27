@@ -1,0 +1,284 @@
+/** A conta que a sessão usa e o cadastro pela pessoa. */
+import type { Id } from "@app/base/identificadores";
+import { fuso, type Instante } from "@app/base/tempo";
+import type { Banco } from "@app/servidor/banco";
+import type { Identidade } from "@app/servidor/identidade";
+import { definirServidor, type LeitorDeConta, type Transacao } from "@app/servidor/modulo";
+import { type Kysely, sql } from "kysely";
+import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
+import { type Conta, recusaDaSenha } from "./dominio.ts";
+import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
+import { inventario } from "./lib/inventario.ts";
+import { minhaConta } from "./lib/minha-conta.ts";
+import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
+import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
+
+interface Tabelas {
+  policy_acceptances: {
+    owner_id: string;
+    document: string;
+    text_version: number;
+    accepted_at: Date | string;
+  };
+  accounts: { owner_id: string; version: number; timezone: string; created_at: Date | string };
+}
+
+const tabelas = (banco: Transacao) => banco as unknown as Kysely<Tabelas>;
+
+const ler: LeitorDeConta["ler"] = async (banco, titular) => {
+  const linha = await tabelas(banco)
+    .selectFrom("accounts")
+    .select([
+      "timezone",
+      // Na mesma ida ao banco: a trava do aceite é conferida a cada pedido.
+      sql<Record<string, number> | null>`(
+        SELECT json_object_agg(document, ultima) FROM (
+          SELECT document, max(text_version) AS ultima FROM policy_acceptances
+          WHERE owner_id = ${titular} GROUP BY document
+        ) AS aceites
+      )`.as("aceitos"),
+    ])
+    .where("owner_id", "=", titular)
+    .executeTakeFirst();
+  return linha ? { fuso: fuso(linha.timezone), aceitos: linha.aceitos ?? {} } : null;
+};
+
+/** O fuso é obrigatório: sem ele não há dia civil. */
+async function criar(banco: Transacao, { titular, fuso: regiao }: Conta, agora: Instante) {
+  await tabelas(banco)
+    .insertInto("accounts")
+    .values({ owner_id: titular, version: 1, timezone: fuso(regiao), created_at: agora })
+    .execute();
+}
+
+export const contaNoServidor = {
+  ...definirServidor({
+    id: "conta",
+    inventario,
+    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
+    comandos: {},
+    consultas: { minhaConta },
+    dadosDaConta: {
+      partesAdicionais: [aparelhosNaCopia],
+      leitura: {
+        conta: {
+          titulo: "Conta",
+          arquivo: "conta",
+          campos: {
+            timezone: { rotulo: "Fuso horário" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        estadoDoEmail: {
+          titulo: "Estado do e-mail",
+          arquivo: "estado-do-email",
+          campos: {
+            pending_address: { rotulo: "Novo endereço pendente" },
+            pending_at: { rotulo: "Pedido em", formato: "instante" },
+            separated_at: { rotulo: "Separada em", formato: "instante" },
+            expires_at: { rotulo: "Prazo", formato: "instante" },
+            expired_at: { rotulo: "Marcada como vencida em", formato: "instante" },
+          },
+        },
+        aceites: {
+          titulo: "Textos aceitos",
+          arquivo: "textos-aceitos",
+          campos: {
+            document: {
+              rotulo: "Documento",
+              codigos: ["privacidade", "termos"],
+              valores: { privacidade: "Política de privacidade", termos: "Termos de uso" },
+            },
+            text_version: { rotulo: "Versão do texto" },
+            accepted_at: { rotulo: "Aceito em", formato: "instante" },
+          },
+        },
+      },
+      async exportar({ banco, titular }) {
+        return {
+          estadoDoEmail: (await sql`SELECT * FROM current_owner_email_state()`.execute(banco)).rows,
+          conta: await tabelas(banco)
+            .selectFrom("accounts")
+            .select(["timezone", "created_at"])
+            .where("owner_id", "=", titular as Id)
+            .executeTakeFirst(),
+          aceites: await tabelas(banco)
+            .selectFrom("policy_acceptances")
+            .select(["document", "text_version", "accepted_at"])
+            .where("owner_id", "=", titular as Id)
+            .orderBy("accepted_at")
+            .orderBy("document")
+            .execute(),
+        };
+      },
+      /**
+       * Por último: os registros de todos os módulos apontam para a conta. Os aceites saem
+       * juntos. A pessoa não apaga a tabela: só esta função, e só a conta da transação.
+       */
+      async excluir({ banco }) {
+        await sql`SELECT delete_current_account()`.execute(banco);
+      },
+    },
+  }),
+  ler,
+  criar,
+};
+
+/**
+ * Grava o aceite e, se o acesso ainda não virou conta, cria a conta junto: ou os dois, ou nada.
+ * Devolve só o que foi gravado agora.
+ */
+export const aceitar = (
+  banco: Banco,
+  titular: Id,
+  textos: Readonly<Record<string, number>>,
+  conta?: { fuso: string; agora: Instante },
+) =>
+  banco.comoPessoa(titular, async (transacao) => {
+    if (conta) await criarSeFaltar(transacao, titular, conta);
+    return gravarAceites(transacao, titular, textos);
+  });
+
+/**
+ * Segura o acesso antes: a limpeza apaga o que não virou conta, e não pode levar este. Repetir
+ * não cria outra nem muda a que existe.
+ */
+async function criarSeFaltar(
+  banco: Transacao,
+  titular: Id,
+  { fuso: regiao, agora }: { fuso: string; agora: Instante },
+) {
+  const { rows } = await sql<{ existe: boolean }>`SELECT hold_current_access() AS existe`.execute(
+    banco,
+  );
+  if (!rows[0]?.existe) throw new Error("O acesso não existe mais.");
+  await tabelas(banco)
+    .insertInto("accounts")
+    .values({ owner_id: titular, version: 1, timezone: fuso(regiao), created_at: agora })
+    .onConflict((conflito) => conflito.column("owner_id").doNothing())
+    .execute();
+}
+
+const RECUSADAS = {
+  has: (senha: string) => SENHAS_VAZADAS.has(senha) || ehComumNoBrasil(senha),
+};
+
+export function validarSenhaDaConta(senha: string, email: string) {
+  return recusaDaSenha(senha, email, RECUSADAS);
+}
+
+export type ResultadoDoCadastro =
+  | { situacao: "entrou"; conta: Id; cookies: string[]; aceitos: Aceite[] }
+  | { situacao: "sem_aceite" }
+  | { situacao: "texto_mudou" }
+  | { situacao: "senha_recusada"; motivo: string }
+  | { situacao: "email_em_uso" };
+
+/**
+ * Cria a conta e abre a sessão. Repetir com o mesmo e-mail e a mesma senha entra na conta já
+ * criada, sem mudar nada nela: é como se recupera a resposta que se perdeu, ou o cadastro
+ * que parou entre o acesso e a conta.
+ */
+export async function cadastrar(
+  {
+    identidade,
+    banco,
+    agora,
+    textos,
+  }: {
+    identidade: Pick<Identidade, "cadastrar">;
+    banco: Banco;
+    agora: Instante;
+    /** A versão de agora de cada texto que se aceita para criar a conta. */
+    textos: Readonly<Record<string, number>>;
+  },
+  { nome, email, senha, fuso: regiao, aceite }: Cadastro,
+): Promise<ResultadoDoCadastro> {
+  // Antes de criar qualquer coisa: sem aceite não nasce nem o acesso.
+  if (Object.keys(textos).some((documento) => !Object.hasOwn(aceite, documento))) {
+    return { situacao: "sem_aceite" };
+  }
+  const outros = Object.entries(aceite).some(([documento, versao]) => textos[documento] !== versao);
+  if (outros) return { situacao: "texto_mudou" };
+
+  // Antes de olhar o e-mail: a recusa da senha não diz se ele existe.
+  const motivo = recusaDaSenha(senha, email, RECUSADAS);
+  if (motivo) return { situacao: "senha_recusada", motivo };
+
+  const sessao = await identidade.cadastrar({ nome, email, senha });
+  if (!sessao) return { situacao: "email_em_uso" };
+
+  const { titular, cookies } = sessao;
+  const aceitos = await aceitar(banco, titular, textos, { fuso: regiao, agora });
+  return { situacao: "entrou", conta: titular, cookies, aceitos };
+}
+
+export async function solicitarRecuperacao(
+  {
+    identidade,
+    origem,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "senhas">;
+    origem: string;
+    agora: Instante;
+    enviar: (para: string, link: string) => void;
+  },
+  email: string,
+) {
+  const para = email.toLowerCase();
+  const token = await identidade.senhas.emitirRecuperacao(para, agora, RECUPERACAO_SEGUNDOS);
+  if (!token) return;
+  const link = new URL("/nova-senha", origem);
+  link.hash = token;
+  enviar(para, link.href);
+}
+
+export async function mudarSenha(
+  {
+    identidade,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "senhas">;
+    agora: Instante;
+    enviar?: ((para: string) => void) | undefined;
+  },
+  dados: { token: string; senha: string } | { pedido: Request; senhaAtual: string; senha: string },
+) {
+  const validar = (email: string) => recusaDaSenha(dados.senha, email, RECUSADAS);
+  const resultado = await ("token" in dados
+    ? identidade.senhas.redefinirSenha({ ...dados, agora }, validar)
+    : identidade.senhas.trocarSenha(
+        dados.pedido,
+        { senha: dados.senha, senhaAtual: dados.senhaAtual, agora },
+        validar,
+      ));
+  if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
+  return resultado;
+}
+
+/** Emite a prova pela identidade; falha de entrega não interfere no cadastro. */
+export async function solicitarConfirmacao(
+  {
+    identidade,
+    origem,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "confirmacaoDeEmail">;
+    origem: string;
+    agora: Instante;
+    enviar: (para: string, link: string, codigo: string) => void | Promise<void>;
+  },
+  titular: Id,
+) {
+  const prova = await identidade.confirmacaoDeEmail.emitir(titular, agora);
+  if (!prova) return false;
+  const link = new URL("/confirmar-email", origem);
+  link.hash = prova.token;
+  await enviar(prova.email, link.href, prova.codigo);
+  return true;
+}

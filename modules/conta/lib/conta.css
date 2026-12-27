@@ -1,0 +1,96 @@
+.conta-rodape {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  height: var(--mc-size-56);
+  padding: var(--mc-space-9) var(--mc-space-8) var(--mc-space-9) var(--mc-space-9);
+  color: var(--mc-texto-principal);
+  text-decoration: none;
+  font: var(--mc-type-acao);
+}
+.conta-rodape-texto {
+  display: grid;
+  gap: var(--mc-space-3);
+  min-width: 0;
+  transform: translateY(calc(-1 * var(--mc-stroke-1)));
+  flex: 1 1 var(--mc-largura-nome-conta);
+  max-width: var(--mc-largura-nome-conta);
+}
+.conta-rodape-texto > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: var(--mc-size-19);
+}
+.conta-rodape-subtitulo {
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-metadado);
+}
+.conta-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--mc-size-38);
+  height: var(--mc-size-38);
+  border-radius: 50%;
+  border: var(--mc-stroke-1-5) solid var(--mc-superficie-painel);
+  background: var(--mc-conta-avatar-fundo);
+  color: var(--mc-conta-avatar-texto);
+  font: var(--mc-conta-avatar-fonte);
+}
+.conta-ajustes {
+  margin-left: calc(-1 * var(--mc-space-6));
+  flex: none;
+  color: var(--mc-texto-apoio);
+  transform: translateY(calc(0px - var(--mc-space-2)));
+}
+.conta-rodape:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.conta-perfil {
+  width: min(100%, 442px);
+}
+.conta-perfil.bloco--cabecalho {
+  padding-left: var(--mc-space-22);
+}
+.conta-perfil .bloco-cabecalho {
+  gap: var(--mc-space-10);
+}
+.conta-perfil .bloco-cabecalho h3 {
+  transform: translateY(calc(var(--mc-stroke-1) / 2));
+}
+.conta-perfil dl {
+  margin: var(--mc-space-18) 0 0;
+}
+.conta-perfil dt {
+  margin-top: var(--mc-space-12);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.conta-perfil dd {
+  margin: var(--mc-space-4) 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 719px) {
+  .conta-rodape {
+    min-width: var(--mc-size-44);
+    min-height: var(--mc-size-44);
+    justify-content: center;
+    padding: 0;
+  }
+  .conta-rodape-texto,
+  .conta-ajustes {
+    display: none;
+  }
+}
+
+.conta-email-pendente {
+  margin: var(--mc-space-12) 0;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-texto-apoio);
+  border-radius: var(--mc-space-8);
+}
+.conta-email-pendente p {
+  margin: 0 0 var(--mc-space-8);
+}
