@@ -1,0 +1,20 @@
+provas/foco-quadro-58 (f7807c9d4e86756dbc96e6f96a14ebe564646927): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 77 s, 880 passaram, 8 falharam, 200 pulados
+  1x as escolhas dos conflitos preservam o resultado medido ⇒ AssertionError: expected 1826 to be 1144 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/cor8-conflitos.test.ts:299:21 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x campo a campo o mesmo campo mostra os dois valores, e nada se descarta antes da escolha ⇒ Error: expected [Function] to throw error including 'Escolha todos' but got 'Escolha uma alteração que possa ser a…' at Assertion.__VITEST_REJECTS__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0
+  1x uma tarefa parada não bloqueia a captura de mesmo identificador ⇒ AssertionError: expected { situacao: 'precisa_de_voce', …(7) } to match object { esperando: 1, paradas: 1 } (6 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types
+  1x o macOS mínimo é o mesmo no pacote Swift, no README e na página de download ⇒ TypeError: Cannot read properties of undefined (reading 'download') at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/requisitos.test.ts:26:21 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x com o serviço soma o que está por sair sem repetir a nota que já chegou ⇒ ZodError: [ { "expected": "number", "code": "invalid_type", "received": "NaN", "path": [ "items", 1, "versoes" ], "message": "Invalid input: expected number, received NaN" } ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/local.test.ts:120:34 at file:///home/runner/work/me
+  1x excluir e arquivar a limpeza apaga o projeto excluído há mais de 30 dias e a tarefa fica sem projeto ⇒ AssertionError: expected 1 to be +0 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/projetos.banco.test.ts:194:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app
+  1x preserva a conclusão de outro aparelho ao reordenar na coluna observada ⇒ AssertionError: expected 'conflict' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/cor2-quadro.banco.test.ts:37:42 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
+  1x confirma o último de dois movimentos simultâneos do mesmo cartão e atualiza o dia ⇒ AssertionError: expected [ 'conflict', 'applied' ] to deeply equal [ 'applied', 'applied' ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/quadro.banco.test.ts:66:47 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runne
+  diferença: - 1144
+  diferença: + 1826
+  diferença: -   "paradas": 1,
+  diferença: +   "paradas": 0,
+  diferença: - 0
+  diferença: + 1
+  diferença: -   "applied",
+  diferença: +   "conflict",
