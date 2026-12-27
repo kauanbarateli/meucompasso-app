@@ -74,6 +74,7 @@ import {
 } from "./painel.tsx";
 import { ligarPainelAoMotor } from "./painel-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
+import { resumoDaBarra } from "./resumo-da-barra.ts";
 import { TelaDeSaida } from "./saida.tsx";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
@@ -881,14 +882,36 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
-    const dados = ligarNotasAoMotor(
+    const dadosBase = ligarNotasAoMotor(
       comCaptura,
       ligacao.motor,
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
     // A edição de nota que a fila levou e voltou recusada vira a outra versão ao fim do envio.
-    ligacao.observar(() => void dados.retomar().catch(() => {}));
+    ligacao.observar(() => void dadosBase.retomar().catch(() => {}));
+    const barra = resumoDaBarra({
+      conta: titular,
+      motor: ligacao.motor,
+      relogio,
+      canal: canalDoApp(),
+      permitido: () => !coberta.current && !versaoRecusada.current && !saidaEmCurso.current,
+      consultarAgenda: () =>
+        cliente.dados.consultar("agendaDoPainel", undefined, { somenteServico: true }),
+    });
+    const atualizarBarra = () => void barra.atualizar();
+    const dados = {
+      ...dadosBase,
+      async enviar(operacao: Parameters<typeof dadosBase.enviar>[0]) {
+        const recibo = await dadosBase.enviar(operacao);
+        atualizarBarra();
+        return recibo;
+      },
+    };
+    const pararBarra = ligacao.observar(atualizarBarra);
+    window.addEventListener("casca:barra", atualizarBarra);
+    window.addEventListener("focus", atualizarBarra);
+    void barra.atualizar();
     const habitos = ligarHabitosAoMotor(
       { ...ligacao, dados },
       relogio,
@@ -925,6 +948,10 @@ function Aplicacao({
     return () => {
       setDadosDoPainel(undefined);
       painel.encerrarPainel();
+      pararBarra();
+      window.removeEventListener("casca:barra", atualizarBarra);
+      window.removeEventListener("focus", atualizarBarra);
+      barra.encerrar();
       habitos.encerrar();
       ligacao.encerrar();
     };

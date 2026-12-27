@@ -71,10 +71,12 @@ function desenho(lancamento: LancamentoLido): NomeIcone {
 export function Lancamentos({
   extrato,
   novo,
+  importar,
   abrir,
 }: {
   extrato: ExtratoLido;
   novo: (acionador: HTMLElement) => void;
+  importar: (acionador: HTMLElement) => void;
   abrir: (lancamento: LancamentoLido, acionador: HTMLElement) => void;
 }) {
   const banco = new Map(extrato.contasBancarias.map(({ id, nome }) => [id, nome]));
@@ -84,9 +86,14 @@ export function Lancamentos({
       icone="recibo"
       className="financas-lancamentos"
       acao={
-        <Botao variante="suave" onClick={(e) => novo(e.currentTarget)}>
-          Novo lançamento
-        </Botao>
+        <>
+          <Botao variante="suave" onClick={(e) => importar(e.currentTarget)}>
+            Importar extrato
+          </Botao>
+          <Botao variante="suave" onClick={(e) => novo(e.currentTarget)}>
+            Novo lançamento
+          </Botao>
+        </>
       }
     >
       {extrato.oculto ? (

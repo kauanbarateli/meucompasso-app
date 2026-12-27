@@ -30,6 +30,8 @@ const colunas = {
 } as const;
 
 export class MovimentoRecusado extends Error {}
+/** Uma concorrência já foi respondida: só um novo gesto pode pedir outro movimento. */
+export class MovimentoConflito extends Error {}
 
 const INICIAIS: Record<ColunaDoQuadro, number> = { open: 30, in_progress: 30, done: 20 };
 const LOTE = 20;
@@ -41,7 +43,7 @@ type Pedido = {
   enviar: () => Promise<void>;
 };
 type Fila = { atual: Pedido; proxima?: Pedido };
-type Falha = { fila: Fila; mensagem: string };
+type Falha = { fila: Fila; mensagem: string; podeTentar?: boolean };
 type Arraste = {
   tarefa: Tarefa;
   origem: ColunaDoQuadro;
@@ -183,7 +185,13 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
       if (falha instanceof MovimentoRecusado) return;
       const mensagem =
         falha instanceof Error ? falha.message : "Confira a conexão e tente de novo.";
-      setFalhas((anteriores) => new Map(anteriores).set(id, { fila, mensagem }));
+      setFalhas((anteriores) =>
+        new Map(anteriores).set(id, {
+          fila,
+          mensagem,
+          podeTentar: !(falha instanceof MovimentoConflito),
+        }),
+      );
       const origem = colunaDoQuadro(fila.atual.tarefa.status);
       if (
         origem &&
@@ -214,7 +222,9 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
     limparFalha(tarefa.id);
     void gravar(
       tarefa.id,
-      falha ? { atual: falha.fila.atual, proxima: pedido } : { atual: pedido },
+      falha && falha.podeTentar !== false
+        ? { atual: falha.fila.atual, proxima: pedido }
+        : { atual: pedido },
     );
   }
 
@@ -396,9 +406,11 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
       {[...falhas].map(([id, falha]) => (
         <div role="alert" key={id} className="quadro-falha">
           Não foi possível mover {falha.fila.atual.tarefa.title}. {falha.mensagem}{" "}
-          <Botao variante="texto" onClick={() => tentarDeNovo(id, falha)}>
-            Tentar de novo
-          </Botao>
+          {falha.podeTentar !== false && (
+            <Botao variante="texto" onClick={() => tentarDeNovo(id, falha)}>
+              Tentar de novo
+            </Botao>
+          )}
         </div>
       ))}
       {porColuna.map(({ coluna, itens, visiveis }, i) => {

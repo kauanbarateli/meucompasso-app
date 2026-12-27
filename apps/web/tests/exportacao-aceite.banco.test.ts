@@ -146,6 +146,43 @@ const PROJECOES = [
     tabela: "public.policy_acceptances",
     omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
   },
+  // ClickUp: saem os dados que a pessoa reconhece; o que está em andamento é técnico, abaixo.
+  {
+    modulo: "clickup",
+    tipo: "posicoes",
+    tabela: "public.clickup_task_positions",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      position: "Chave interna de ordenação; a cópia leva a ordem relativa.",
+    },
+    complementares: ["order"],
+  },
+  {
+    modulo: "clickup",
+    tipo: "situacoes",
+    tabela: "public.clickup_status_groups",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "clickup",
+    tipo: "vinculos",
+    tabela: "public.clickup_task_links",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "clickup",
+    tipo: "acessos",
+    tabela: "public.clickup_task_access",
+    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+  },
+  {
+    modulo: "clickup",
+    tipo: "escolhas",
+    tabela: "public.clickup_catalog",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  },
   {
     modulo: "biblioteca",
     tipo: "obras",
@@ -211,6 +248,9 @@ const TABELAS_TECNICAS = {
   "operation_diagnostics.episodes": "Estado dos alertas de operação, sem dados da conta.",
   "operation_diagnostics.alerts": "Alertas agregados da operação, sem dados da conta.",
   "operation_diagnostics.usage_totals": "Totais de uso agregados, sem referência à conta.",
+  "public.clickup_discoveries": "Pedidos temporários de descoberta de espaços.",
+  "public.clickup_loads": "Andamento de uma carga ainda não concluída.",
+  "public.clickup_load_items": "Páginas temporárias, ainda não publicadas, de uma carga.",
   "public.meeting_delivery_keys": "Chaves técnicas de repetição e recibos de envio.",
   "public.connection_requests": "Autorização transitória com marcas internas de estado e sessão.",
   "public.connection_revocations": "Fila técnica de revogação dos acessos.",
@@ -260,6 +300,9 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.card_items",
       "public.card_payments",
       "public.card_payment_parts",
+      "public.statement_import_maps",
+      "public.statement_import_batches",
+      "public.statement_import_rows",
       "public.money_preferences",
       "public.module_settings",
       "public.agenda_events",
@@ -554,6 +597,33 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       instanteDaConclusao,
     ],
   );
+  // Uma linha de A em cada tabela do ClickUp: a conferência das colunas exige registro.
+  const externa = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO clickup_task_links (owner_id, id, workspace_id, external_id) VALUES ($1, $2, 'espaco', 'externa')",
+    [pessoa.titular, externa],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO clickup_task_access (owner_id, task_id, connection_id, content) VALUES ($1, $2, $3, '{}'::jsonb)",
+    [pessoa.titular, externa, conexaoA],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO clickup_task_positions (owner_id, task_id, position) VALUES ($1, $2, repeat('4', 32))",
+    [pessoa.titular, externa],
+  );
+  for (const texto of [
+    `INSERT INTO clickup_catalog (owner_id, id, connection_id, workspace_id, kind, external_id, space_id, name, changed_at, changed_channel)
+       VALUES ($1, gen_random_uuid(), $2, 'espaco', 'list', 'lista', 'area', 'Lista de A', now(), 'web')`,
+    `INSERT INTO clickup_loads (owner_id, id, connection_id, workspace_id, generation, assignee_id, selected_lists, closed_since, started_at)
+       VALUES ($1, gen_random_uuid(), $2, 'espaco', 1, 'pessoa', '["lista"]'::jsonb, now(), now())`,
+    `INSERT INTO clickup_load_items (owner_id, connection_id, workspace_id, external_id, content)
+       VALUES ($1, $2, 'espaco', 'externa', '{}'::jsonb)`,
+    `INSERT INTO clickup_discoveries (owner_id, id, connection_id, generation, started_at)
+       VALUES ($1, gen_random_uuid(), $2, 1, now())`,
+    `INSERT INTO clickup_status_groups (owner_id, id, connection_id, workspace_id, original_status, local_group, changed_at, changed_channel)
+       VALUES ($1, gen_random_uuid(), $2, 'espaco', 'aberta', 'open', now(), 'web')`,
+  ])
+    await ambiente.comoAdmin(texto, [pessoa.titular, conexaoA]);
   const segredoDeTeste = "credencial de conexão sintética A";
   await ambiente.comoAdmin(
     `
@@ -687,6 +757,10 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     leitura.some((parte) => /segredo-sintetico|token-sintetico|Aplicativo de B/.test(parte)),
   ).toBe(false);
   conferirColunas(dados);
+  // Há linha de A nas três, e nenhuma sai: são material de trabalho da sincronização.
+  expect(
+    [...new Set(dados.filter(({ modulo }) => modulo === "clickup").map(({ tipo }) => tipo))].sort(),
+  ).toEqual(["acessos", "escolhas", "posicoes", "situacoes", "vinculos"]);
   for (const { referencia } of referencias) expect(JSON.stringify(dados)).not.toContain(referencia);
   expect(JSON.stringify(dados)).not.toContain("diagnostic_ref");
   expect(JSON.stringify(dados)).toContain("Transcrição sintética de A");

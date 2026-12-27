@@ -9,7 +9,7 @@ import { conectar } from "../../banco/local.ts";
 import { semear } from "../../banco/sementes.ts";
 import { ACESSOS_DESCARTADOS_NA_RESTAURACAO, MUDADAS_NA_RESTAURACAO } from "../catalogo.ts";
 import type { Resumo } from "../resumo.ts";
-import { instalarCaptura, type Servidor, servidorEmConteiner } from "../servidor.ts";
+import { type Servidor, servidorEmConteiner } from "../servidor.ts";
 import { criarArmazenamentoSimulado } from "../simulado.ts";
 import { aparelho, entrar, sql } from "../sinteticos.ts";
 
@@ -38,7 +38,6 @@ export async function criarCenario(modelo: BancoLocal) {
     async origem(opcoes: { semear?: boolean } = {}) {
       const base = baseNova();
       await admin.query(`CREATE DATABASE ${base} TEMPLATE ${modelo.banco} OWNER app_migrator`);
-      await instalarCaptura(servidor(base));
       if (opcoes.semear !== false) await semear({ ...modelo, banco: base, usuario: "app_service" });
       return { base, servidor: servidor(base) };
     },

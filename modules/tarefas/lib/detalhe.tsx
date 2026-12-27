@@ -59,6 +59,9 @@ type Props = {
   aoExcluir: (tarefa: Tarefa) => Promise<void>;
   aoExecutar: (tarefa: Tarefa, acao: Acao) => Promise<Tarefa | null>;
   confirmarEnvio?: (() => Promise<boolean>) | undefined;
+  salvarLocal?:
+    | ((tarefa: Tarefa, changes: Record<string, string | null>) => Promise<Tarefa | null>)
+    | undefined;
 };
 
 export function Detalhe({
@@ -73,6 +76,7 @@ export function Detalhe({
   aoExcluir,
   aoExecutar,
   confirmarEnvio,
+  salvarLocal,
 }: Props) {
   const { dados, ids, relogio } = useCliente();
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -363,6 +367,36 @@ export function Detalhe({
     evento.preventDefault();
     if (!original || !rascunho || conflitos.some((campo) => !escolhas[campo])) return;
     await executar(async () => {
+      if (salvarLocal) {
+        const vista = compararCom ?? original;
+        const vistos = valoresDe(vista);
+        const novos = { ...vistos };
+        for (const campo of envolvidos) {
+          if (escolhas[campo] !== "atual") novos[campo] = rascunho[campo];
+        }
+        const motivo = recusaDaTarefa({
+          title: novos.title ?? "",
+          description: novos.description ?? "",
+          due_on: novos.due_on,
+        });
+        if (motivo) throw new Error(motivo);
+        if (novos.due_time && !novos.due_on) throw new Error("Informe o dia para usar uma hora.");
+        const mudados = campos.filter((campo) => vistos[campo] !== novos[campo]);
+        if (mudados.includes("due_time") && !mudados.includes("due_on")) mudados.push("due_on");
+        if (mudados.includes("due_on") && !novos.due_on && !mudados.includes("due_time"))
+          mudados.push("due_time");
+        if (!mudados.length) {
+          await confirmarSalvamento(vista);
+          return;
+        }
+        const changes = Object.fromEntries(mudados.map((campo) => [campo, novos[campo]]));
+        if (!edicaoDeTarefa.safeParse(changes).success)
+          throw new Error("Confira o prazo e a hora.");
+        const salva = await salvarLocal(vista, changes);
+        if (!salva) throw new Error("Não foi possível abrir a tarefa neste Mac.");
+        await confirmarSalvamento(salva);
+        return;
+      }
       // Se a resposta se perdeu, só o mesmo envelope pode confirmar o que aconteceu.
       const anterior = envioSemRecibo.current;
       const lida = anterior ? null : await ler();

@@ -227,16 +227,32 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
     async ler(chave: string): Promise<ReadableStream<Uint8Array> | null> {
       const pedido = await assinar(chave, "GET", LIMITES_DE_ARQUIVOS.leituraSegundos, {});
       let resposta: Response;
+      const cancelamento = new AbortController();
+      let expirou = false;
+      let prazo: ReturnType<typeof setTimeout> | undefined;
+      const espera = new Promise<never>((_, rejeitar) => {
+        prazo = setTimeout(() => {
+          expirou = true;
+          cancelamento.abort();
+          rejeitar(new ErroDeLeitura(true));
+        }, 15_000);
+      });
       try {
-        resposta = await configuracao.enviar(new Request(pedido.url));
+        resposta = await Promise.race([
+          configuracao.enviar(new Request(pedido.url, { signal: cancelamento.signal })),
+          espera,
+        ]);
       } catch (erro) {
         if (
+          expirou ||
           erro instanceof TypeError ||
           (erro instanceof DOMException && erro.name === "TimeoutError")
         ) {
           throw new ErroDeLeitura(true);
         }
         throw erro;
+      } finally {
+        clearTimeout(prazo);
       }
       const { status } = resposta;
       if (status === 404) return null;
@@ -245,7 +261,34 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
           status === 408 || status === 429 || (status >= 500 && status !== 501 && status !== 505),
         );
       }
-      return resposta.body;
+      if (!resposta.body) return null;
+      const leitor = resposta.body.getReader();
+      return new ReadableStream<Uint8Array>({
+        async pull(controle) {
+          let expirou = false;
+          let prazo: ReturnType<typeof setTimeout> | undefined;
+          const espera = new Promise<never>((_, rejeitar) => {
+            prazo = setTimeout(() => {
+              expirou = true;
+              cancelamento.abort();
+              rejeitar(new ErroDeLeitura(true));
+            }, 15_000);
+          });
+          try {
+            const parte = await Promise.race([leitor.read(), espera]);
+            if (parte.done) controle.close();
+            else controle.enqueue(parte.value);
+          } catch (erro) {
+            controle.error(expirou ? new ErroDeLeitura(true) : erro);
+          } finally {
+            clearTimeout(prazo);
+          }
+        },
+        async cancel() {
+          cancelamento.abort();
+          await leitor.cancel().catch(() => {});
+        },
+      });
     },
   };
 }

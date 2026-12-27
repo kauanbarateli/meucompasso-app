@@ -12,6 +12,7 @@ import type { Comando, Recibo } from "@app/sync/protocolo";
 import { montarTarefasDoSeuDia, prazoDaEscolha, type TarefaDoDia } from "@app/tarefas/dominio";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "@app/tarefas/interface";
 import {
+  catalogoLocalDeTarefas,
   detalheDaTarefa,
   leituraDasTarefasDoMotor,
   listaDeTarefas,
@@ -32,7 +33,11 @@ const ESTADOS_QUE_SEGURAM = new Set(["conflito", "corrigir", "atencao", "conferi
 function primeirasParadas(visao: Visao) {
   const primeiras = new Map<string, Visao["pendencias"][number]>();
   for (const pendencia of visao.pendencias) {
-    if (ESTADOS_QUE_SEGURAM.has(pendencia.estado) && !primeiras.has(pendencia.entityId)) {
+    if (
+      Object.hasOwn(catalogoLocalDeTarefas, pendencia.command) &&
+      ESTADOS_QUE_SEGURAM.has(pendencia.estado) &&
+      !primeiras.has(pendencia.entityId)
+    ) {
       primeiras.set(pendencia.entityId, pendencia);
     }
   }
@@ -191,21 +196,23 @@ export function ligarTarefasAoMotor(
       );
       const primeiras = primeirasParadas(visao);
       estados = new Map(
-        visao.registros.map((linha) => {
-          const anterior = estados.get(linha.entity_id)?.situacao;
-          // O motor pode ler de volta a operação confirmada antes de pintar o recibo.
-          const recebidoNestaJanela =
-            linha.situacao === "em_dia" && anterior !== undefined && anterior !== "em_dia";
-          const situacao = recebidoNestaJanela ? "recebido" : linha.situacao;
-          // O conflito da operação que veio depois não tira a saída da que segura a fila.
-          const primeira = primeiras.get(linha.entity_id);
-          const acao =
-            primeira?.estado === "conferir" ||
-            (primeira?.estado === "corrigir" && primeira.command === "criarTarefa")
-              ? { tipo: primeira.estado, operacao: primeira.operationId }
-              : null;
-          return [linha.entity_id, { situacao, acao, motivo: primeira?.recibo?.message ?? null }];
-        }),
+        visao.registros
+          .filter((linha) => linha.type === "tarefa")
+          .map((linha) => {
+            const anterior = estados.get(linha.entity_id)?.situacao;
+            // O motor pode ler de volta a operação confirmada antes de pintar o recibo.
+            const recebidoNestaJanela =
+              linha.situacao === "em_dia" && anterior !== undefined && anterior !== "em_dia";
+            const situacao = recebidoNestaJanela ? "recebido" : linha.situacao;
+            // O conflito da operação que veio depois não tira a saída da que segura a fila.
+            const primeira = primeiras.get(linha.entity_id);
+            const acao =
+              primeira?.estado === "conferir" ||
+              (primeira?.estado === "corrigir" && primeira.command === "criarTarefa")
+                ? { tipo: primeira.estado, operacao: primeira.operationId }
+                : null;
+            return [linha.entity_id, { situacao, acao, motivo: primeira?.recibo?.message ?? null }];
+          }),
       );
       for (const ouvir of ouvintes) ouvir();
     } catch {
@@ -221,7 +228,8 @@ export function ligarTarefasAoMotor(
       return;
     const visao = await motor.visao();
     const leitura = leituraDasTarefasDoMotor(visao);
-    if (!visao.registros.length && !(await motor.temLeituraConferida())) return;
+    const temTarefa = visao.registros.some((linha) => linha.type === "tarefa");
+    if (!temTarefa && !(await motor.temLeituraConferida())) return;
     if (!aceitaDadosLocais()) return;
     if (nome === "tarefasDeHoje") {
       return tarefasDeHoje(leitura, { agora: fontes.relogio.agora(), fuso: motor.fuso() });
@@ -251,12 +259,18 @@ export function ligarTarefasAoMotor(
 
   const dados: PortaDeDados = {
     conta: base.conta,
+    ...(base.consultarComCorpo && {
+      consultarComCorpo: (nome: string, entrada: unknown) =>
+        base.consultarComCorpo?.(nome, entrada) as Promise<unknown>,
+    }),
     async corrigirEnvioGuardado(operacao, campos) {
       if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
         throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
       const visao = await motor.visao();
       const presa = visao.pendencias.find((p) => p.operationId === operacao.operation_id);
-      const visto = visao.registros.find((r) => r.entity_id === operacao.entity_id);
+      const visto = visao.registros.find(
+        (r) => r.type === "tarefa" && r.entity_id === operacao.entity_id,
+      );
       if (!presa || presa.entityId !== operacao.entity_id || !visto)
         throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de salvar.");
       if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
@@ -346,12 +360,16 @@ export function ligarTarefasAoMotor(
         if (pendencia?.estado !== "corrigir" || pendencia.command !== "criarTarefa")
           throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de corrigir.");
         id = corrigida.id;
-        await motor.resolver(id, {
-          tipo: "enviar",
-          operacao: pendencia.operationId,
-          visto: pendencia.atual,
-          correcoes: changes,
-        });
+        await motor.resolver(
+          id,
+          {
+            tipo: "enviar",
+            operacao: pendencia.operationId,
+            visto: pendencia.atual,
+            correcoes: changes,
+          },
+          "tarefa",
+        );
         void motor.retomar();
       } else {
         const criada = await motor.registrar({ command: "criarTarefa", changes });
@@ -365,14 +383,68 @@ export function ligarTarefasAoMotor(
       return tarefa;
     },
     async concluir(tarefa, concluida) {
-      const vista = (await motor.visao()).registros.find((linha) => linha.entity_id === tarefa.id);
+      const vista = (await motor.visao()).registros.find(
+        (linha) => linha.type === "tarefa" && linha.entity_id === tarefa.id,
+      );
       if (!vista) throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de alterar.");
       await motor.registrar({
         command: concluida ? "concluirTarefa" : "reabrirTarefa",
         entityId: tarefa.id,
-        visto: { ...vista, fields: { ...vista.fields, status: tarefa.status } },
+        visto: {
+          ...vista,
+          fields: {
+            ...vista.fields,
+            status: tarefa.status,
+          },
+        },
         changes: { status: concluida ? "done" : "open" },
       });
+      await atualizar();
+    },
+    async alterarLocal(tarefa, command, changes) {
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      const visao = await motor.visao();
+      const vista = visao.registros.find(
+        (linha) => linha.type === "tarefa" && linha.entity_id === tarefa.id,
+      );
+      const projetada = await leituraDasTarefasDoMotor(visao).procurar(tarefa.id);
+      const campos =
+        command === "moverTarefa"
+          ? (["title", "description", "due_on", "due_time", "status", "position"] as const)
+          : (["title", "description", "due_on", "due_time", "status"] as const);
+      if (
+        !vista ||
+        !projetada ||
+        projetada.version !== tarefa.version ||
+        campos.some((campo) => (projetada[campo] ?? null) !== (tarefa[campo] ?? null))
+      )
+        throw new FalhaDeDados("copia_mudou", "A tarefa mudou. Confira antes de salvar.");
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      const { operationId } = await motor.registrar({
+        command,
+        entityId: tarefa.id,
+        visto: {
+          ...vista,
+          fields: {
+            ...vista.fields,
+            status: tarefa.status,
+            ...(command === "moverTarefa" ? { board_move: null } : {}),
+          },
+        },
+        changes,
+      });
+      await atualizar();
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      const atual = await leituraDasTarefasDoMotor(await motor.visao()).procurar(tarefa.id);
+      return { tarefa: atual, operationId };
+    },
+    async desfazerLocal(operationId) {
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de desfazer.");
+      await motor.desfazer(operationId);
       await atualizar();
     },
     async confirmarReenvio(id, operacao) {
@@ -383,7 +455,7 @@ export function ligarTarefasAoMotor(
         pendencia.operationId !== operacao
       )
         throw new FalhaDeDados("copia_mudou", "Não foi possível confirmar.");
-      await motor.resolver(id, { tipo: "enviar", operacao, visto: pendencia.atual });
+      await motor.resolver(id, { tipo: "enviar", operacao, visto: pendencia.atual }, "tarefa");
       await atualizar();
       void motor.retomar();
     },

@@ -218,6 +218,7 @@ export function ordenarColunaDoQuadro<T extends TarefaNoQuadro>(
 }
 
 const LIMITE_DA_POSICAO = 0xffffffffffffffffffffffffffffffffn;
+const PASSO_DA_POSICAO = 1n << 64n;
 const valorDaPosicao = (tarefa: TarefaNoQuadro) => BigInt(`0x${chaveDoQuadro(tarefa)}`);
 const escreverPosicao = (valor: bigint) => valor.toString(16).padStart(32, "0");
 
@@ -234,6 +235,9 @@ export function planejarOrdemNoQuadro(
   const direita = naColuna[indice];
   const anterior = esquerda ? valorDaPosicao(esquerda) : 0n;
   const seguinte = direita ? valorDaPosicao(direita) : LIMITE_DA_POSICAO;
+  if (!direita && anterior + PASSO_DA_POSICAO < LIMITE_DA_POSICAO) {
+    return [{ id: movida, position: escreverPosicao(anterior + PASSO_DA_POSICAO) }];
+  }
   if (seguinte - anterior > 1n) {
     return [{ id: movida, position: escreverPosicao((anterior + seguinte) / 2n) }];
   }

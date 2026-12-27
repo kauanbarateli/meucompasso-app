@@ -230,6 +230,7 @@ const conta = (t: string, d: string) => {
   ex[t] ??= d;
 };
 test("as escolhas dos conflitos preservam o resultado medido", async () => {
+  const primeiras = { conflitos: 0, recusas: 0 };
   for (const c of cadeias)
     for (const o of Object.keys(OUTRO))
       for (const lado of ["meu", "outro"] as const) {
@@ -251,16 +252,36 @@ test("as escolhas dos conflitos preservam o resultado medido", async () => {
         Object.assign(quero, { ...DE, ...camposOutro, ...locais });
         const antes = m.enviados.length;
         const passos: string[] = [];
+        let primeira: "conflito" | "recusa" | null = null;
         for (let i = 0; i < 4; i++) {
           const k = m.envio.resumo()?.conflitos[0];
           if (!k) break;
           conflitos++;
-          for (const f of k.campos) quero[f.campo] = lado === "meu" ? f.meu : f.outro;
-          passos.push(
-            k.campos.map((f) => `${f.campo}: meu ${f.meu} / outro ${f.outro}`).join(", "),
-          );
+          primeira ??= k.acaoDaFila === "recusa" ? "recusa" : "conflito";
+          const escolhas: Record<string, "meu" | "outro"> = {};
+          if (k.acaoDaFila === "recusa") {
+            const pendencias = (await m.motor.visao()).pendencias;
+            const indice = pendencias.findIndex((p) => p.operationId === k.operacao);
+            const recusada = pendencias[indice];
+            if (!recusada) throw new Error("A ação recusada saiu da fila.");
+            for (const campo of Object.keys(recusada.changes)) {
+              if (!pendencias.slice(indice + 1).some((p) => Object.hasOwn(p.changes, campo)))
+                quero[campo] = m.reg().fields[campo] ?? null;
+            }
+            escolhas.acao = "outro";
+            passos.push("descartar ação recusada");
+          } else {
+            for (const f of k.campos) {
+              const escolhido = f.meuIndisponivel ? "outro" : lado;
+              escolhas[f.campo] = escolhido;
+              quero[f.campo] = escolhido === "meu" ? f.meu : f.outro;
+            }
+            passos.push(
+              k.campos.map((f) => `${f.campo}: meu ${f.meu} / outro ${f.outro}`).join(", "),
+            );
+          }
           await m.envio
-            .resolverConflito(k, Object.fromEntries(k.campos.map((f) => [f.campo, lado])))
+            .resolverConflito(k, escolhas)
             .catch((e: unknown) =>
               passos.push(`erro ${e instanceof Error ? e.message : String(e)}`),
             );
@@ -272,6 +293,8 @@ test("as escolhas dos conflitos preservam o resultado medido", async () => {
           conta("sem conflito", "");
           continue;
         }
+        if (primeira === "recusa") primeiras.recusas++;
+        else primeiras.conflitos++;
         const fim = m.reg().fields;
         const erra = Object.keys(DE).filter((f) => fim[f] !== quero[f]);
         const fila = await m.fila();
@@ -296,10 +319,37 @@ test("as escolhas dos conflitos preservam o resultado medido", async () => {
   const conflitos = Object.entries(placar)
     .filter(([tipo]) => tipo !== "sem conflito")
     .reduce((n, [, quantidade]) => n + quantidade, 0);
-  expect(conflitos).toBe(1144);
-  expect(placar.certo).toBeGreaterThanOrEqual(1144);
+  expect(primeiras, JSON.stringify({ placar, exemplos: ex })).toEqual({
+    conflitos: 1568,
+    recusas: 258,
+  });
+  expect(conflitos).toBe(primeiras.conflitos + primeiras.recusas);
+  expect(placar.certo, JSON.stringify({ placar, exemplos: ex })).toBe(conflitos);
   expect(placar["efeito repetido"] ?? 0).toBe(0);
 }, 90000);
+
+test.each(["meu", "outro"] as const)(
+  "dois campos mudados no outro aparelho aparecem na mesma escolha (%s)",
+  async (lado) => {
+    const m = await mundo();
+    m.est.boa = false;
+    await m.local("editarTarefa", { title: "Mac" });
+    await m.local("editarTarefa", { description: "Descrição do Mac" });
+    m.outro("editarTarefa", { title: "Web", description: "Descrição da web" });
+    m.est.boa = true;
+    await m.sinc();
+    await m.envio.atualizar();
+    const conflito = m.envio.resumo()?.conflitos[0];
+    if (!conflito) throw new Error("Faltou o conflito de dois campos.");
+    expect(conflito.campos.map(({ campo }) => campo).sort()).toEqual(["description", "title"]);
+    await m.envio.resolverConflito(conflito, { title: lado, description: lado });
+    await m.sinc();
+    expect(m.reg().fields).toMatchObject({
+      title: lado === "meu" ? "Mac" : "Web",
+      description: lado === "meu" ? "Descrição do Mac" : "Descrição da web",
+    });
+  },
+);
 
 // Cenário C da sonda COR7: o recibo expirou depois de o serviço aplicar toda a cadeia.
 test.each([

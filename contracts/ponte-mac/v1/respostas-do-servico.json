@@ -1005,6 +1005,40 @@
     }
   },
   {
+    "caso": "recibo de limite da redistribuição",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "limite_redistribuicao",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "limite_redistribuicao",
+        "message": "Esta coluna tem cartões demais para reorganizar de uma vez.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
     "caso": "recibo fora do formato não passa",
     "status": 200,
     "servico": {
@@ -8267,6 +8301,59 @@
     }
   },
   {
+    "caso": "prévia do extrato mantém linha válida e erro sem guardar arquivo",
+    "rota": "previa_extrato",
+    "status": 200,
+    "servico": {
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "linhas": [
+          {
+            "linha": 1,
+            "dia": "2026-03-16",
+            "descricao": "Compra sintética",
+            "centavos": -300,
+            "repeticao": 1,
+            "situacao": "nova",
+            "possiveis": []
+          },
+          {
+            "linha": 2,
+            "erro": "data_invalida",
+            "situacao": "erro"
+          }
+        ],
+        "codificacao": "utf8",
+        "separador": ";"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "linhas": [
+          {
+            "linha": 1,
+            "dia": "2026-03-16",
+            "descricao": "Compra sintética",
+            "centavos": -300,
+            "repeticao": 1,
+            "situacao": "nova",
+            "possiveis": []
+          },
+          {
+            "linha": 2,
+            "erro": "data_invalida",
+            "situacao": "erro"
+          }
+        ],
+        "codificacao": "utf8",
+        "separador": ";"
+      }
+    }
+  },
+  {
     "caso": "origem de tarefa passa pela ponte sem virar tarefa própria",
     "consulta": "listaDeTarefas",
     "status": 200,
@@ -8675,6 +8762,76 @@
         "last_change": null
       }
     }
+  },
+  {
+    "caso": "recibo desconhecido recusa apenas o comando com frase geral",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "codigo_futuro",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "invalido",
+        "message": "Confira os campos e tente de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo aplicado com código futuro continua aplicado",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": "codigo_futuro",
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null,
+        "segredo": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "comandos": ["moverTarefa"]
   },
   {
     "caso": "a busca leva o grupo, o trecho e o que está desativado",

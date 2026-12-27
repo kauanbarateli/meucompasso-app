@@ -14,6 +14,7 @@ import { contaDeTeste } from "./apoio.ts";
 
 const SENHA = "Uma frase sintética para a prova da exportação";
 const caminho = "/api/v1/exportacao";
+const prazosDoRetrato: { prazo: string; somente_leitura: string }[] = [];
 const modulo = definirServidor({
   id: "exemplo",
   inventario: [],
@@ -35,6 +36,10 @@ const modulo = definirServidor({
           },
         },
         async contar({ banco, titular }) {
+          const configuracao = await sql<{ prazo: string; somente_leitura: string }>`
+            SELECT current_setting('transaction_timeout') AS prazo,
+                   current_setting('transaction_read_only') AS somente_leitura`.execute(banco);
+          if (configuracao.rows[0]) prazosDoRetrato.push(configuracao.rows[0]);
           const { rows } = await sql<{ total: string }>`
           SELECT count(*) AS total FROM export_test_notes WHERE owner_id = ${titular}`.execute(
             banco,
@@ -86,6 +91,16 @@ beforeAll(async () => {
     CREATE POLICY titular ON export_test_notes TO app_person USING (owner_id = current_owner_id());
     GRANT SELECT ON export_test_notes TO app_person;
     CREATE TABLE export_test_restricted (owner_id uuid NOT NULL, label text NOT NULL);
+    CREATE TABLE export_test_prazos (transacao text NOT NULL, instrucao text NOT NULL);
+    CREATE FUNCTION export_test_prazo_do_plano() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+      SET search_path = pg_catalog, public AS $$
+    BEGIN
+      INSERT INTO public.export_test_prazos VALUES
+        (current_setting('transaction_timeout'), current_setting('statement_timeout'));
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER export_test_prazo BEFORE INSERT ON account_export_file_plan
+      FOR EACH ROW EXECUTE FUNCTION export_test_prazo_do_plano();
   `);
 });
 afterAll(() => ambiente?.fechar());
@@ -233,6 +248,14 @@ it("atende dois pedidos concorrentes com um pacote, separa as partes e recusa ou
   const { data } = (await resposta.json()) as {
     data: { status: string; expires_at: string; parts: { url: string }[] };
   };
+  expect(prazosDoRetrato).toContainEqual({ prazo: "10min", somente_leitura: "on" });
+  const prazosDoPlano = await ambiente.comoAdmin<{ transacao: string; instrucao: string }>(
+    "SELECT transacao, instrucao FROM export_test_prazos",
+  );
+  expect(prazosDoPlano.length).toBeGreaterThan(0);
+  expect(
+    prazosDoPlano.every((prazo) => prazo.transacao === "30s" && prazo.instrucao === "25s"),
+  ).toBe(true);
   expect(data).toMatchObject({ status: "ready", expires_at: "2026-03-23T14:02:00.000Z" });
   expect(data.parts.length).toBeGreaterThan(1);
 

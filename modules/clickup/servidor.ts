@@ -155,16 +155,6 @@ const leitura = {
       changed_channel: { rotulo: "Canal" },
     },
   },
-  descobertas: {
-    titulo: "Descobertas de espaços em andamento",
-    arquivo: "descobertas-clickup",
-    campos: {
-      id: { rotulo: "Identificador" },
-      connection_id: { rotulo: "Conexão" },
-      generation: { rotulo: "Geração" },
-      started_at: { rotulo: "Iniciada em" },
-    },
-  },
   vinculos: {
     titulo: "Vínculos de tarefas externas",
     arquivo: "vinculos-clickup",
@@ -200,30 +190,6 @@ const leitura = {
       version: { rotulo: "Versão" },
       changed_at: { rotulo: "Alterado em" },
       changed_channel: { rotulo: "Canal" },
-    },
-  },
-  cargas: {
-    titulo: "Cargas em andamento",
-    arquivo: "cargas-clickup",
-    campos: {
-      connection_id: { rotulo: "Conexão" },
-      workspace_id: { rotulo: "Espaço de trabalho" },
-      generation: { rotulo: "Geração" },
-      assignee_id: { rotulo: "Responsável" },
-      next_page: { rotulo: "Próxima página" },
-      selected_lists: { rotulo: "Listas" },
-      closed_since: { rotulo: "Fechadas desde" },
-      started_at: { rotulo: "Iniciada em" },
-    },
-  },
-  pendentes: {
-    titulo: "Páginas em andamento",
-    arquivo: "paginas-clickup",
-    campos: {
-      connection_id: { rotulo: "Conexão" },
-      workspace_id: { rotulo: "Espaço de trabalho" },
-      external_id: { rotulo: "Identificador externo" },
-      content: { rotulo: "Conteúdo" },
     },
   },
 } satisfies Record<string, LeituraDaCopia>;
@@ -377,6 +343,8 @@ export function criarClickupNoServidor(
     dadosDaConta: {
       leitura,
       async exportar({ banco, titular, fuso, agora }: Contexto) {
+        // Descobertas, cargas e páginas em andamento são material de trabalho da sincronização,
+        // como as do Google: ficam fora da cópia da pessoa.
         const chaves = await banco
           .selectFrom("clickup_task_positions")
           .select(["task_id", "position"])
@@ -394,11 +362,6 @@ export function criarClickupNoServidor(
             "changed_at",
             "changed_channel",
           ])
-          .where("owner_id", "=", titular)
-          .execute();
-        const descobertas = await banco
-          .selectFrom("clickup_discoveries")
-          .select(["id", "connection_id", "generation", "started_at"])
           .where("owner_id", "=", titular)
           .execute();
         const vinculos = await banco
@@ -429,25 +392,6 @@ export function criarClickupNoServidor(
           ])
           .where("owner_id", "=", titular)
           .execute();
-        const cargas = await banco
-          .selectFrom("clickup_loads")
-          .select([
-            "connection_id",
-            "workspace_id",
-            "generation",
-            "assignee_id",
-            "next_page",
-            "selected_lists",
-            "closed_since",
-            "started_at",
-          ])
-          .where("owner_id", "=", titular)
-          .execute();
-        const pendentes = await banco
-          .selectFrom("clickup_load_items")
-          .select(["connection_id", "workspace_id", "external_id", "content"])
-          .where("owner_id", "=", titular)
-          .execute();
         const pessoais = await lerQuadroPessoal({ banco, titular, fuso, agora });
         const chavePorId = new Map(chaves.map((item) => [item.task_id, item.position]));
         const itens = [
@@ -466,7 +410,7 @@ export function criarClickupNoServidor(
           if (order === undefined) throw new Error("Posição sem vínculo na cópia.");
           return { task_id: item.task_id, order };
         });
-        return { posicoes, situacoes, descobertas, vinculos, acessos, escolhas, cargas, pendentes };
+        return { posicoes, situacoes, vinculos, acessos, escolhas };
       },
       async excluir({ banco, titular }: Contexto) {
         await banco.deleteFrom("clickup_status_groups").where("owner_id", "=", titular).execute();

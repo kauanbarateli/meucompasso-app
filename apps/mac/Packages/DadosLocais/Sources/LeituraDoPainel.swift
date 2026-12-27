@@ -24,7 +24,7 @@ public struct LeituraDoPainel: Sendable {
         self.hora = hora
         self.fuso = fuso
         self.tarefas = leitura.tarefas.compactMap { registro in
-            registro.fields.map { TarefaExportada(id: registro.entity_id, version: registro.version, campos: $0) }
+            registro.fields.map { TarefaExportada(id: registro.entity_id, version: registro.version, campos: $0, incluirPosicao: true) }
         }
     }
 

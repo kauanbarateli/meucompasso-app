@@ -61,6 +61,59 @@ async function registrarLeitura(
   }
 }
 
+async function lerEventos(contexto: Contexto, conexao: Id): Promise<Eventos> {
+  const linhas = await contexto.banco
+    .selectFrom("google_events as e")
+    .innerJoin("google_calendars as g", (juntar) =>
+      juntar.onRef("g.owner_id", "=", "e.owner_id").onRef("g.id", "=", "e.calendar_id"),
+    )
+    .innerJoin("connections as c", (juntar) =>
+      juntar.onRef("c.owner_id", "=", "g.owner_id").onRef("c.id", "=", "g.connection_id"),
+    )
+    .innerJoin("connection_permissions as p", (juntar) =>
+      juntar.onRef("p.owner_id", "=", "c.owner_id").onRef("p.connection_id", "=", "c.id"),
+    )
+    .select([
+      "e.id",
+      "e.calendar_id",
+      "e.external_id",
+      "e.title",
+      "e.ical_uid",
+      "e.attendees",
+      "e.attendees_incomplete",
+      "e.self_response",
+      "e.location",
+      "e.meeting_url",
+      "e.cancelled",
+      sql<string | null>`e.start_day::text`.as("start_day"),
+      "e.start_at",
+      "e.start_zone",
+      sql<string | null>`e.end_day::text`.as("end_day"),
+      "e.end_at",
+      "e.end_zone",
+      "e.series_id",
+      "e.original_start",
+      "e.recurrence",
+    ])
+    .where("e.owner_id", "=", contexto.titular)
+    .where("g.connection_id", "=", conexao)
+    .where("g.visible", "=", true)
+    .where("c.status", "=", "active")
+    .where("p.permission", "=", CONSULTAR_EVENTOS)
+    .where("p.granted", "=", true)
+    .where("p.disabled_at", "is", null)
+    .orderBy("e.id")
+    .execute();
+  return respostaEventosDoGoogle.parse(
+    linhas.map((linha) => ({
+      ...linha,
+      meeting_url: linkSeguroDoGoogle(linha.meeting_url as string | null),
+      start_at: linha.start_at instanceof Date ? linha.start_at.toISOString() : null,
+      end_at: linha.end_at instanceof Date ? linha.end_at.toISOString() : null,
+    })),
+  );
+}
+
 export const consultaDeEventosDoGoogle = (fontes: FontesDoModulo): Consulta<Entrada, Eventos> => ({
   soNoAplicativo: true,
   capacidadeDoAplicativo: "agenda.detalhes",
@@ -72,47 +125,9 @@ export const consultaDeEventosDoGoogle = (fontes: FontesDoModulo): Consulta<Entr
     if ((await geracaoDoConteudo(contexto, { conexao, permissao: CONSULTAR_EVENTOS })) === null)
       return [];
     await registrarLeitura(fontes, contexto, conexao, entrada.atualizar === "true");
-    const linhas = await contexto.banco
-      .selectFrom("google_events as e")
-      .innerJoin("google_calendars as g", (juntar) =>
-        juntar.onRef("g.owner_id", "=", "e.owner_id").onRef("g.id", "=", "e.calendar_id"),
-      )
-      .select([
-        "e.id",
-        "e.calendar_id",
-        "e.external_id",
-        "e.title",
-        "e.ical_uid",
-        "e.attendees",
-        "e.attendees_incomplete",
-        "e.self_response",
-        "e.location",
-        "e.meeting_url",
-        "e.cancelled",
-        sql<string | null>`e.start_day::text`.as("start_day"),
-        "e.start_at",
-        "e.start_zone",
-        sql<string | null>`e.end_day::text`.as("end_day"),
-        "e.end_at",
-        "e.end_zone",
-        "e.series_id",
-        "e.original_start",
-        "e.recurrence",
-      ])
-      .where("e.owner_id", "=", contexto.titular)
-      .where("g.connection_id", "=", conexao)
-      .where("g.visible", "=", true)
-      .orderBy("e.id")
-      .execute();
-    return respostaEventosDoGoogle.parse(
-      linhas.map((linha) => ({
-        ...linha,
-        meeting_url: linkSeguroDoGoogle(linha.meeting_url as string | null),
-        start_at: linha.start_at instanceof Date ? linha.start_at.toISOString() : null,
-        end_at: linha.end_at instanceof Date ? linha.end_at.toISOString() : null,
-      })),
-    );
+    return lerEventos(contexto, conexao);
   },
+  carregarSemEfeito: (contexto, entrada) => lerEventos(contexto, entrada.conexao as Id),
   montar: (eventos) => eventos,
 });
 

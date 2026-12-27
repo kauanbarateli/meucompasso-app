@@ -192,6 +192,40 @@ interface Tabelas {
     changed_channel: Canal;
     deleted_at: Generated<Date | string | null>;
   };
+  statement_import_maps: {
+    owner_id: string;
+    account_id: string;
+    mapping: unknown;
+    changed_at: Date | string;
+  };
+  statement_import_batches: {
+    owner_id: string;
+    id: string;
+    account_id: string;
+    version: Generated<number>;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+    reverted_at: Generated<Date | string | null>;
+  };
+  statement_import_rows: {
+    owner_id: string;
+    batch_id: string;
+    account_id: string;
+    row_number: number;
+    occurred_on: string;
+    description: string;
+    amount_cents: number;
+    occurrence: number;
+    action: "create" | "link" | "pay";
+    entry_id: string | null;
+    entry_version: number | null;
+    bill_id: string | null;
+    bill_version: number | null;
+    payment_id: string | null;
+    payment_version: number | null;
+    reverted_at: Generated<Date | string | null>;
+  };
   money_preferences: {
     owner_id: string;
     version: number;

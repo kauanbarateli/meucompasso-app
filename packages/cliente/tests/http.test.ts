@@ -117,3 +117,19 @@ describe("envio HTTP", () => {
     expect(buscar.mock.calls[5]?.[1]?.keepalive).toBe(true);
   });
 });
+
+it("consulta com corpo por POST e conserva a conta fora do endereço", async () => {
+  const buscar = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: { linhas: [] } }));
+  const dados = criarDadosHttp("conta-a", { buscar });
+  expect(await dados.consultarComCorpo?.("extratos/previa", { content: "c2ludGV0aWNv" })).toEqual({
+    linhas: [],
+  });
+  expect(buscar).toHaveBeenCalledWith(
+    "/api/v1/extratos/previa",
+    expect.objectContaining({
+      method: "POST",
+      headers: { "content-type": "application/json", "x-app-account": "conta-a" },
+      body: JSON.stringify({ content: "c2ludGV0aWNv" }),
+    }),
+  );
+});

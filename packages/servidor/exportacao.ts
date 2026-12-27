@@ -410,19 +410,25 @@ export function criarExportacao(
 
   async function fotografarArquivos(pedido: Pedido, titular: Id) {
     const agora = fontes.relogio.agora();
-    return fontes.banco.comoPessoa(titular, async (banco) => {
-      const atual = await pedidoDe(banco, titular, agora, pedido.id, true);
-      if (atual?.status !== "preparing" || atual.version !== pedido.version)
-        throw new Error("O pedido de exportação mudou.");
-      if (atual.file_total !== null && atual.file_snapshot_at && atual.file_timezone)
-        return {
-          total: atual.file_total,
-          quando: atual.file_snapshot_at,
-          fuso: atual.file_timezone,
-        };
-      const conta = await fontes.conta.ler(banco, titular);
-      if (!conta) throw new Error("Conta da exportação ausente.");
-      const { rows } = await sql<{ esperados: number; guardados: number }>`
+    return fontes.banco.comoPessoa(
+      titular,
+      async (banco) => {
+        // O plano fixa todas as versões no mesmo instante, antes de copiar em lotes.
+        // É escrita: 30 s desde o começo ainda termina antes dos 55 min após a guarda de 54.
+        await sql`SELECT set_config('transaction_timeout', '30s', true),
+                       set_config('statement_timeout', '25s', true)`.execute(banco);
+        const atual = await pedidoDe(banco, titular, agora, pedido.id, true);
+        if (atual?.status !== "preparing" || atual.version !== pedido.version)
+          throw new Error("O pedido de exportação mudou.");
+        if (atual.file_total !== null && atual.file_snapshot_at && atual.file_timezone)
+          return {
+            total: atual.file_total,
+            quando: atual.file_snapshot_at,
+            fuso: atual.file_timezone,
+          };
+        const conta = await fontes.conta.ler(banco, titular);
+        if (!conta) throw new Error("Conta da exportação ausente.");
+        const { rows } = await sql<{ esperados: number; guardados: number }>`
         WITH versoes AS MATERIALIZED (
           SELECT row_number() OVER (ORDER BY v.created_at, o.id, v.sequence)::integer AS position,
                  jsonb_build_object(
@@ -442,14 +448,16 @@ export function criarExportacao(
         SELECT (SELECT count(*)::integer FROM stored_versions
                   WHERE owner_id = ${titular} AND status = 'ready') AS esperados,
                (SELECT count(*)::integer FROM guardadas) AS guardados`.execute(banco);
-      const contagem = rows[0];
-      if (!contagem || contagem.guardados !== contagem.esperados)
-        throw new Error("Contagem divergente de arquivos.");
-      await sql`UPDATE account_exports SET file_total = ${contagem.guardados},
+        const contagem = rows[0];
+        if (!contagem || contagem.guardados !== contagem.esperados)
+          throw new Error("Contagem divergente de arquivos.");
+        await sql`UPDATE account_exports SET file_total = ${contagem.guardados},
         file_snapshot_at = ${agora}, file_timezone = ${conta.fuso}
         WHERE owner_id = ${titular} AND id = ${pedido.id}`.execute(banco);
-      return { total: contagem.guardados, quando: new Date(agora), fuso: conta.fuso };
-    });
+        return { total: contagem.guardados, quando: new Date(agora), fuso: conta.fuso };
+      },
+      { prazoExportacao: true },
+    );
   }
 
   async function copiarLoteDeArquivos(

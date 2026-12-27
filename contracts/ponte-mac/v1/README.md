@@ -15,6 +15,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `type` | Campos | Resposta |
 |---|---|---|
 | `consultar` | `name`: nome da consulta, só letras, até 64; `params`: opcional, só o que a lista abaixo tem | `data` ou `error` |
+| `preverExtrato` | `body`: conta bancária, formato, conteúdo em base64 e mapa de CSV quando houver | `data` ou `error` |
 | `enviar` | `operation`: o envelope de `sync/v1`, com todos os campos | `receipt` ou `error` |
 | `conta` | nenhum: a página não diz conta nenhuma | `account` ou `error` |
 | `acesso` | nenhum | `access` |
@@ -22,6 +23,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `cancelarEntrada` | nenhum | `access` |
 | `saida` | `action`: `situacao`, ou `sair` com `pendencias` (o número que a pessoa viu; `null` quando não dava para contar). A conta é a que o app conhece | `data` com `pendencias` e `saiu`, ou `error` |
 | `atualizacao` | `action`: `situacao`, `atualizar` ou `adiar`. A página não diz versão nem endereço | `data` com `versao` (a nova, ou `null`) e `adiada`, ou `error` |
+| `resumoDaBarra` | `account`, `open`, `completed` e `next` (horário pronto e título opcional) | `data`: confirma a entrega à barra nativa |
 | `alertas` | `action`: `situacao`, `pedir`, `ligar`, `desligar`, `mostrarTitulo` ou `esconderTitulo`. A página não diz o que avisar nem quando | `data` com `permissao` (`indefinida`, `concedida` ou `negada`), `ligados` e `titulo`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
@@ -34,6 +36,10 @@ O app não manda nada sem pedido. Link externo não é mensagem: a política de 
 ## Tema da janela
 
 A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJanela.postMessage`, sem resposta. O único argumento é uma string: `sistema`, `claro` ou `grafite` (ver [exemplos](tema.exemplos.json)). A mensagem só é ouvida no quadro principal de `pacote://app` e na página atual. Valor ou origem inválidos são ignorados. A primeira pintura segue o sistema, e a troca de página na mudança de conta devolve a janela ao sistema até a próxima mensagem. O canal de dados acima continua independente do tema.
+
+## Prévia de extrato
+
+`preverExtrato` entrega somente ao serviço um corpo de leitura de CSV ou OFX. A mensagem tem limite próprio para até 2.000.000 bytes de arquivo em base64; o limite de 1 MiB continua para os demais pedidos. A resposta é filtrada pela lista de campos da prévia e tem limite próprio. O arquivo fica em memória, não entra na fila e não vai para diagnóstico. A requisição usa a conta e a sessão já vinculadas à janela; sem conexão, a prévia não funciona.
 
 ## Parâmetros de consulta
 
@@ -91,10 +97,7 @@ A promessa é rejeitada com uma destas classes, sem o conteúdo da mensagem: `me
 Nada do serviço chega à página sem passar pelo formato dela. A lista é fechada, e vive em `RespostaDoContrato.swift`.
 
 - **Erro.** Só o código, se for um de: `invalido`, `sem_sessao`, `sem_permissao`, `aceite_pendente`, `nao_encontrado`, `conflito_de_recibo`, `operacao_anterior_desconhecida`, `app_desatualizado`, `indisponivel`. A frase é a do app. O texto do serviço não é lido.
-- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `conexoesDeTranscricao`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
-- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `capturas`, `contagemDeCapturas` e `capturaDeOrigem` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
-- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
-- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `contasDoMes`, `contasDoPainel`, `detalheDaConta`, `extratoDoMes`, `previsaoDoMes`, `gastosDoPeriodo`, `gastosDoDia`, `orcamentoDoMes`, `metasDaConta`, `cartoes`, `faturasDoCartao`, `centralDeAvisos`, `avisoDoItem`, `preferenciasDeAvisos` e `previaDosAvisos` saem do Mac. Finanças e Avisos são lidos só pela internet, sem cópia no Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `conexoesDeTranscricao`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `capturas`, `contagemDeCapturas`, `capturaDeOrigem`, `fusoDaConta`, `contasDoMes`, `contasDoPainel`, `detalheDaConta`, `extratoDoMes`, `previsaoDoMes`, `gastosDoPeriodo`, `gastosDoDia`, `orcamentoDoMes`, `metasDaConta`, `cartoes`, `faturasDoCartao`, `centralDeAvisos`, `avisoDoItem`, `preferenciasDeAvisos`, `previaDosAvisos` saem do Mac. Finanças e Avisos são lidos só pela internet, sem cópia no Mac. De cada consulta, só os campos do formato dela, conferidos: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
 - **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 

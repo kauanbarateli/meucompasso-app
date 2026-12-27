@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { criarArmazem } from "../../../infra/recuperacao/armazem.ts";
-import { prepararExclusoes, registrarExclusao } from "../../../infra/recuperacao/exclusoes.ts";
+import {
+  prepararExclusoes,
+  registrarExclusao,
+  resumoDaIdentidade,
+} from "../../../infra/recuperacao/exclusoes.ts";
 import {
   guardarPonto,
   numeroDoUltimoPonto,
@@ -48,7 +52,12 @@ export async function amostraDoAcervo(t: TestContext) {
     const number = (anterior ?? 0) + 1;
     const full = `completas/base-${number}`;
     armazem.guardar(full, Buffer.from(`Base sintética ${number}`));
-    const { nomes } = await prepararExclusoes(armazem, false);
+    const { nomes, eventos, inicio, identidadeInicio } = await prepararExclusoes(armazem, false);
+    const ultimo = eventos.at(-1);
+    const exclusion_anchor = {
+      number: inicio + eventos.length,
+      identity: ultimo ? resumoDaIdentidade(ultimo) : identidadeInicio,
+    };
     return guardarPonto(
       armazem,
       {
@@ -62,6 +71,7 @@ export async function amostraDoAcervo(t: TestContext) {
         segments: [],
         roles: [],
         exclusions: nomes,
+        exclusion_anchor,
         files,
       },
       anterior,

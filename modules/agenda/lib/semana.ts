@@ -10,23 +10,25 @@ type SemanaLida = z.infer<typeof respostaSemanaDaAgenda>;
 export type HorarioDaSemana = Ocorrencia & {
   has_description: boolean;
   busy?: true;
-  external?: {
-    original: string | null;
-    category_key: string;
-    category_override: Categoria | null;
-    response: "aceito" | "talvez" | "sem_resposta" | "recusado";
-    sources: {
-      connection_id: string;
-      connection_label: string;
-      event_id: string;
-      title: string | null;
-      location: string | null;
-      meeting_url: string | null;
-      self_response: string | null;
-      attendees_incomplete: boolean;
-      attendees: { name: string | null; email: string | null; response: string | null }[];
-    }[];
-  };
+  external?:
+    | {
+        original: string | null;
+        category_key: string;
+        category_override: Categoria | null;
+        response: "aceito" | "talvez" | "sem_resposta" | "recusado";
+        sources: {
+          connection_id: string;
+          connection_label: string;
+          event_id: string;
+          title: string | null;
+          location: string | null;
+          meeting_url: string | null;
+          self_response: string | null;
+          attendees_incomplete: boolean;
+          attendees: { name: string | null; email: string | null; response: string | null }[];
+        }[];
+      }
+    | undefined;
 };
 export type Semana = Omit<SemanaLida, "occurrences"> & { occurrences: HorarioDaSemana[] };
 

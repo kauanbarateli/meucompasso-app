@@ -2,12 +2,14 @@
  * O que uma tela mostra quando a fila de envio espera a pessoa. Quem fala com o motor é a casca,
  * que entrega o estado e as ações prontos: a tela não conhece a fila.
  */
-export type ValorNaFila = string | number | boolean | null;
+export type ValorNaFila =
+  string | number | boolean | null | ValorNaFila[] | { [campo: string]: ValorNaFila };
 
 export interface CampoEmConflito {
   campo: string;
   /** O nome do campo na tela, quando quem entrega o conflito o sabe. */
   rotulo?: string;
+  meuIndisponivel?: boolean;
   meu: ValorNaFila;
   meuMomento: string;
   outro: ValorNaFila;
@@ -21,6 +23,8 @@ export interface ConflitoNaFila {
   /** A primeira operação parada, que a escolha substitui. */
   operacao: string;
   campos: CampoEmConflito[];
+  /** Exclusão divergente ou comando recusado, sem escolha de valores de campo. */
+  acaoDaFila?: "exclusao" | "recusa";
   /** O que mais a pessoa precisa saber antes de escolher. */
   aviso?: string;
 }

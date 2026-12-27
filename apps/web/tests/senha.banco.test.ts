@@ -614,3 +614,52 @@ it("link de senha para endereço anterior não vale após confirmar o novo", asy
   expect((await logar(novo, SENHA)).status).toBe(200);
   expect((await logar(novo, NOVA)).status).toBe(401);
 });
+
+it("pausa senha, autorização e troca de e-mail sem alterar a credencial", async () => {
+  const pessoa = await conta();
+  const antes = await ambiente.comoAdmin<{ password: string }>(
+    `SELECT c.password FROM identity.account c JOIN identity."user" u ON u.id = c."userId" WHERE u.email = $1`,
+    [pessoa.email],
+  );
+  await ambiente.comoAdmin(
+    "UPDATE recovery.copy_control SET configured = true, protection_enabled = true",
+  );
+  await ambiente.comoAdmin(`INSERT INTO recovery.changes (schema_name, table_name, key, recorded_at)
+    VALUES ('sintetico', 'rotas_identidade', NULL, clock_timestamp() - interval '54 minutes')`);
+  try {
+    expect((await definir("link-sintetico")).status).toBe(503);
+    expect(
+      (await enviar(trocar, "trocar-senha", { senhaAtual: SENHA, senha: NOVA }, pessoa.cabecalhos))
+        .status,
+    ).toBe(503);
+    expect(
+      (
+        await enviar(
+          trocarEmail,
+          "trocar-email",
+          { email: emailNovo(), senhaAtual: SENHA },
+          pessoa.cabecalhos,
+        )
+      ).status,
+    ).toBe(503);
+    expect(
+      (
+        await oauthPost(
+          new Request(`${ORIGEM}/oauth/aceite`, { method: "POST", headers: { origin: ORIGEM } }),
+        )
+      ).status,
+    ).toBe(503);
+    const depois = await ambiente.comoAdmin<{ password: string }>(
+      `SELECT c.password FROM identity.account c JOIN identity."user" u ON u.id = c."userId" WHERE u.email = $1`,
+      [pessoa.email],
+    );
+    expect(depois).toEqual(antes);
+  } finally {
+    await ambiente.comoAdmin(
+      "DELETE FROM recovery.changes WHERE schema_name = 'sintetico' AND table_name = 'rotas_identidade'",
+    );
+    await ambiente.comoAdmin(
+      "UPDATE recovery.copy_control SET configured = false, protection_enabled = false",
+    );
+  }
+});

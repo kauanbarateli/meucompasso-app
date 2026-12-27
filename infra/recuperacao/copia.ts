@@ -13,7 +13,7 @@ import {
   diagnosticarLeituraDaOrigem,
   FalhaDaRecuperacao,
 } from "./diagnostico.ts";
-import { prepararExclusoes } from "./exclusoes.ts";
+import { prepararExclusoes, resumoDaIdentidade } from "./exclusoes.ts";
 import { montar } from "./montagem.ts";
 import { type Conferencia, comBaseDaOficina, conferirMontagem } from "./oficina.ts";
 import {
@@ -160,7 +160,13 @@ async function prepararBanco({
   const marca = randomBytes(8).toString("hex");
   const objeto = `${String(numero).padStart(8, "0")}-${marca}`;
   // Só conte exclusões conhecidas antes de fixar o retrato do banco.
-  const { nomes: exclusions } = await prepararExclusoes(armazem, anterior === null);
+  const listaDeExclusoes = await prepararExclusoes(armazem, anterior === null);
+  const { nomes: exclusions, eventos, inicio, identidadeInicio } = listaDeExclusoes;
+  const ultimoEvento = eventos.at(-1);
+  const exclusion_anchor = {
+    number: inicio + eventos.length,
+    identity: ultimoEvento ? resumoDaIdentidade(ultimoEvento) : identidadeInicio,
+  };
   // Antes do retrato: o que confirmou até aqui está nele.
   const coberto = agora().toISOString();
   await conexao.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
@@ -180,6 +186,7 @@ async function prepararBanco({
     marker: marca,
     schema: resumo,
     capture: captura,
+    exclusion_anchor,
   };
   const versoes = await listarVersoes(conexao);
 
@@ -233,6 +240,7 @@ export async function copiar({
   agora,
   completa: pedida = false,
   numeroMinimo = 1,
+  confirmarNoDestino,
 }: {
   origem: Servidor;
   oficina: Servidor;
@@ -243,6 +251,8 @@ export async function copiar({
   completa?: boolean;
   /** Mantém a sequência quando o acervo já descartou os pontos anteriores. */
   numeroMinimo?: number;
+  /** Quando há segundo destino, só confirma a origem depois de ele abrir o ponto. */
+  confirmarNoDestino?: (numero: number) => Promise<void>;
 }): Promise<Copia> {
   try {
     const admin = await oficina.administrar("postgres");
@@ -304,6 +314,7 @@ export async function copiar({
       }
 
       await guardarPonto(armazem, ponto, anterior?.number ?? null);
+      await confirmarNoDestino?.(ponto.number);
       await anotarNaOrigem(conexao, lidas, ponto.marker);
       return {
         ponto: numero,

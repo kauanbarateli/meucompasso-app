@@ -88,6 +88,26 @@ describe("criar conta", () => {
     expect(lida.status).toBe(200);
   });
 
+  it("aceita aos 53:59 e recusa aos 54:00 antes de criar identidade", async () => {
+    let idade = 53 * 60_000 + 59_000;
+    const consulta = vi.spyOn(montagem().banco.conexoes, "query");
+    const configurar = () =>
+      consulta.mockResolvedValueOnce({ rows: [{ bloqueada: idade >= 54 * 60_000 }] } as never);
+    try {
+      const aceita = nova();
+      configurar();
+      expect((await pedir(aceita)).status).toBe(200);
+      expect(await doEmail(aceita.email)).toHaveLength(1);
+      idade = 54 * 60_000;
+      const recusada = nova();
+      configurar();
+      expect((await pedir(recusada)).status).toBe(503);
+      expect(await doEmail(recusada.email)).toEqual([]);
+    } finally {
+      consulta.mockRestore();
+    }
+  });
+
   it("decide os atributos do cookie: fora do alcance da página e desta origem", async () => {
     const cookies = (await pedir(nova())).cookies;
     expect(cookies).toHaveLength(2);
@@ -500,18 +520,7 @@ describe("o aceite dos textos", () => {
           AND has_table_privilege('app_person', c.confrelid, 'DELETE')`,
     );
 
-    const permitidos = [
-      {
-        pai: "google_calendars",
-        filha: "google_events",
-        motivo: "Eventos são cópias do calendário e podem ser refeitos na próxima sincronização.",
-      },
-      {
-        pai: "google_calendars",
-        filha: "google_event_loads",
-        motivo: "Uma carga incompleta é temporária e pode recomeçar pela origem.",
-      },
-    ];
+    const permitidos: { pai: string; filha: string; motivo: string }[] = [];
     for (const { pai, filha } of permitidos) {
       expect(caminhos).toContainEqual({ pai, filha });
     }

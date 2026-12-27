@@ -1,3 +1,4 @@
+import { resumoDaIdentidade } from "../../../infra/recuperacao/exclusoes.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -180,6 +181,26 @@ export async function planejarExpurgo(op: Operacao, fazerCompleta?: () => Promis
   indice.exclusoes = null;
   const partes = new Set(Object.values(indice.objetos).flatMap((p) => p.partes));
   const jaEsquecidas = excluidas.esquecidas ?? 0;
+  for (const [, ponto] of manter) {
+    const numero = ponto.exclusoesNaBase;
+    if (
+      numero === undefined ||
+      numero < jaEsquecidas ||
+      numero > jaEsquecidas + excluidas.eventos.length
+    ) {
+      return pendente("EXPURGO_ORDEM_DE_EXCLUSOES_DIVERGENTE");
+    }
+    const evento = excluidas.eventos[numero - jaEsquecidas - 1];
+    const identidade =
+      numero === jaEsquecidas
+        ? excluidas.forgotten_identity
+        : evento
+          ? resumoDaIdentidade(evento)
+          : undefined;
+    if (ponto.identidadeNaBase === undefined || ponto.identidadeNaBase !== identidade) {
+      return pendente("EXPURGO_IDENTIDADE_DE_EXCLUSAO_DIVERGENTE");
+    }
+  }
   const esquecerAte = Math.min(...manter.map(([, p]) => p.exclusoesNaBase ?? 0));
   if (esquecerAte < jaEsquecidas || esquecerAte > jaEsquecidas + excluidas.eventos.length) {
     return pendente("EXPURGO_ORDEM_DE_EXCLUSOES_DIVERGENTE");
@@ -190,7 +211,11 @@ export async function planejarExpurgo(op: Operacao, fazerCompleta?: () => Promis
   // protege se a limpeza cair durante essa troca.
   await aberto.publicar();
   await aberto.publicar();
-  const exclusoes = await aberto.publicarExclusoes(eventos, esquecerAte);
+  const ultimoEsquecido = excluidas.eventos[esquecerAte - jaEsquecidas - 1];
+  const identidadeDoMarco = ultimoEsquecido
+    ? resumoDaIdentidade(ultimoEsquecido)
+    : excluidas.forgotten_identity;
+  const exclusoes = await aberto.publicarExclusoes(eventos, esquecerAte, identidadeDoMarco);
   const referencias = new Set(
     [indice.rodada - 1, indice.rodada].map((n) => String(n).padStart(12, "0")),
   );

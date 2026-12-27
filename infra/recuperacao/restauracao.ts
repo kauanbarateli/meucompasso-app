@@ -123,6 +123,11 @@ async function liberar<T>(
       if (await tabelaExiste(conexao, "sync_meta.journal_epoch")) {
         await conexao.query("UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
       }
+      // A origem restaurada ainda não tem acervo próprio nem episódio ativo.
+      await conexao.query(
+        "UPDATE recovery.copy_control SET configured = false, protection_enabled = false",
+      );
+      await conexao.query("UPDATE recovery.copy_episodes SET active = false");
       // A base restaurada começa uma história nova: a primeira cópia dela é completa.
       await conexao.query("TRUNCATE recovery.changes, recovery.state");
       const conferida = lerExclusoesConfirmadas(armazem);

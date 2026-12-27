@@ -182,3 +182,52 @@ it("anota as versões do arquivo e da entrada sem deixar bytes fora da fila", as
     ]),
   ).toEqual([{ storage_key: d.chave }]);
 });
+
+it("apaga filhos do calendário excluído, preserva outra conta e versão mais nova", async () => {
+  const m = await montagem();
+  const conexao = randomUUID();
+  const calendario = randomUUID();
+  const recente = randomUUID();
+  for (const dono of [m.a, m.b]) {
+    await m.sql(
+      `INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
+      VALUES ($1, $2, 'google', 'conta-sintetica', 'Conta sintética', now(), now(), 'web')`,
+      [dono, conexao],
+    );
+    await m.sql(
+      `INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, version, changed_at, changed_channel)
+      VALUES ($1, $2, $4, 'calendario', 'Sintético', 1, now(), 'web'),
+             ($1, $3, $4, 'recente', 'Sintético recente', 3, now(), 'web')`,
+      [dono, calendario, recente, conexao],
+    );
+    await m.sql(
+      `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
+      SELECT owner_id, gen_random_uuid(), id, 'evento', 'Sintético', '2026-03-16', '2026-03-17', now()
+      FROM google_calendars WHERE owner_id = $1`,
+      [dono],
+    );
+    await m.sql(
+      `INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
+      SELECT owner_id, id, gen_random_uuid(), 1, true, now(), 'pagina', '[]'::jsonb, now()
+      FROM google_calendars WHERE owner_id = $1`,
+      [dono],
+    );
+  }
+  await m.copiar();
+  await m.anotar(
+    registro("google_calendars", m.a, calendario),
+    registro("google_calendars", m.a, recente),
+  );
+  const { sql } = await m.voltar();
+  for (const tabela of ["google_calendars", "google_events", "google_event_loads"]) {
+    const coluna = tabela === "google_calendars" ? "id" : "calendar_id";
+    expect(
+      await sql(`SELECT owner_id FROM ${tabela} WHERE ${coluna} = $1 ORDER BY owner_id`, [
+        calendario,
+      ]),
+    ).toEqual([{ owner_id: m.b }]);
+    expect(
+      await sql(`SELECT owner_id FROM ${tabela} WHERE ${coluna} = $1 ORDER BY owner_id`, [recente]),
+    ).toHaveLength(2);
+  }
+}, 120_000);

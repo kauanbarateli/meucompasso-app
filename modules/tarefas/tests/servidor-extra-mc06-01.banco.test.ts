@@ -52,7 +52,19 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
           agora: ambiente.relogio.agora(),
         } as Contexto)) as T,
     );
+  const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
+    ({ tipo }) => tipo === "tarefas",
+  );
+  if (!parte) throw new Error("Falta a parte paginada de tarefas.");
+  const pagina = await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    parte.ler(
+      { banco, titular: pessoa.titular, fuso: "UTC", agora: ambiente.relogio.agora() } as Contexto,
+      null,
+      100,
+    ),
+  );
   const exportado = await tarefasDaCopia(ambiente, pessoa);
+  expect(pagina.linhas).toEqual(exportado);
   expect(exportado).toEqual(
     expect.arrayContaining([
       expect.objectContaining({

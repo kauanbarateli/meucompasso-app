@@ -1,4 +1,5 @@
 import { expect, test } from "./casca.ts";
+import { observarCapa } from "./diagnostico-da-capa.ts";
 
 for (const tema of ["light", "dark"] as const) {
   test(`a saudação mantém contraste sobre imagens sintéticas no tema ${tema}`, async ({
@@ -7,6 +8,7 @@ for (const tema of ["light", "dark"] as const) {
     casca,
   }) => {
     test.skip(casca !== "next", "A prova usa a guarda privada da casca web.");
+    const diagnosticar = observarCapa(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await app.abrir();
@@ -39,7 +41,7 @@ for (const tema of ["light", "dark"] as const) {
         buffer: Buffer.from(png ?? "", "base64"),
       });
       await janela.getByRole("button", { name: "Aplicar imagem" }).click();
-      await expect(janela).toBeHidden();
+      await diagnosticar(janela, ["branco.png", "preto.png", "xadrez.png"]);
       await page.getByRole("link", { name: "Painel", exact: true }).click();
       const cabecalho = page.locator(".painel-cabecalho--capa");
       await expect(cabecalho.locator("img")).toHaveAttribute("src", /^data:image\//);

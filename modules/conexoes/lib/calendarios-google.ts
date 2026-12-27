@@ -184,6 +184,22 @@ export async function prepararListaDoGoogle(
   return preparada;
 }
 
+async function apagarFilhosDeCalendarios(
+  { banco, titular }: NaConta,
+  conexao: Id,
+  manter?: readonly string[],
+) {
+  const remover = sql`SELECT id FROM google_calendars WHERE owner_id = ${titular}::uuid
+    AND connection_id = ${conexao}::uuid
+    AND (${manter === undefined} OR external_id <> ALL(${manter ?? []}::text[]))`;
+  await sql`DELETE FROM google_event_loads WHERE owner_id = ${titular}::uuid AND calendar_id IN (${remover})`.execute(
+    banco,
+  );
+  await sql`DELETE FROM google_events WHERE owner_id = ${titular}::uuid AND calendar_id IN (${remover})`.execute(
+    banco,
+  );
+}
+
 export async function publicarCalendariosDoGoogle(
   ids: GeradorDeIds,
   contexto: Contexto,
@@ -212,6 +228,7 @@ export async function publicarCalendariosDoGoogle(
             WHERE google_calendars.name IS DISTINCT FROM excluded.name
         `.execute(banco);
       }
+      await apagarFilhosDeCalendarios({ banco, titular }, conexao, externos);
       await banco
         .deleteFrom("google_calendars")
         .where("owner_id", "=", titular)
@@ -222,7 +239,9 @@ export async function publicarCalendariosDoGoogle(
   );
 }
 
-export function apagarCalendariosDoGoogle({ banco, titular }: NaConta, conexao: Id) {
+export async function apagarCalendariosDoGoogle(contexto: NaConta, conexao: Id) {
+  const { banco, titular } = contexto;
+  await apagarFilhosDeCalendarios(contexto, conexao);
   return banco
     .deleteFrom("google_calendars")
     .where("owner_id", "=", titular)

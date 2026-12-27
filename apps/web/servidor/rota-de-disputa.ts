@@ -2,6 +2,7 @@ import { identificador } from "@app/base/identificadores";
 import { cadastroPorDisputa } from "@app/conta/contrato";
 import { aceitar, validarSenhaDaConta } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
+import { comPrazoDaCopia } from "@app/servidor/banco";
 import { textosAtuais } from "../legal/textos.ts";
 import { cadastroAberto } from "./cadastro.ts";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
@@ -35,19 +36,21 @@ export async function comecarOutraConta(pedido: Request) {
       Object.entries(lido.data.aceite).some(([documento, versao]) => textos[documento] !== versao)
     )
       return recusa();
-    const agora = servico.relogio.agora();
-    const resultado = await servico.identidade.disputa.comecarOutra(
-      { token: lido.data.token, nome: lido.data.nome, senha: lido.data.senha, agora },
-      (email) => validarSenhaDaConta(lido.data.senha, email),
-    );
-    if (resultado.situacao === "senha_recusada")
-      return responder(400, { error: { code: "senha_recusada", message: resultado.motivo } });
-    if (resultado.situacao !== "criada") return recusa();
-    const conta = identificador(resultado.titular);
-    await aceitar(servico.banco, conta, textos, { fuso: lido.data.fuso, agora });
-    const headers = new Headers();
-    headers.append("set-cookie", resultado.cookie);
-    return responder(200, { data: { conta } }, headers);
+    return await comPrazoDaCopia(servico.banco, async () => {
+      const agora = servico.relogio.agora();
+      const resultado = await servico.identidade.disputa.comecarOutra(
+        { token: lido.data.token, nome: lido.data.nome, senha: lido.data.senha, agora },
+        (email) => validarSenhaDaConta(lido.data.senha, email),
+      );
+      if (resultado.situacao === "senha_recusada")
+        return responder(400, { error: { code: "senha_recusada", message: resultado.motivo } });
+      if (resultado.situacao !== "criada") return recusa();
+      const conta = identificador(resultado.titular);
+      await aceitar(servico.banco, conta, textos, { fuso: lido.data.fuso, agora });
+      const headers = new Headers();
+      headers.append("set-cookie", resultado.cookie);
+      return responder(200, { data: { conta } }, headers);
+    });
   } catch {
     console.error(
       JSON.stringify({

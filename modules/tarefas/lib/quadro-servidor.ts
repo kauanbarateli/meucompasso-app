@@ -15,54 +15,116 @@ import { tarefasComPosicao } from "./leitura.ts";
 import { tabelas } from "./tabelas.ts";
 
 const recusada = { code: "situacao_invalida", message: "Essa tarefa não pode ser movida." };
+/** Uma redistribuição toca no máximo 500 cartões da coluna de destino. */
+const LIMITE_DA_REDISTRIBUICAO = 500;
+
+async function linhasDoQuadro(contexto: Contexto) {
+  const linhas = await tarefasComPosicao(contexto)
+    .clearSelect()
+    .select(["tasks.id", "tasks.status", "tasks.version", "task_positions.position"])
+    .execute();
+  return linhas.map((linha) => ({ ...linha, id: linha.id as Id }));
+}
+
+function planejar(
+  linhas: readonly TarefaNoQuadro[],
+  id: Id,
+  pedido: z.infer<typeof movimentoDaTarefa>["board_move"],
+) {
+  const atual = linhas.find((linha) => linha.id === id);
+  if (!atual) return null;
+  return planejarOrdemNoQuadro(linhas, id, {
+    coluna:
+      pedido.source_column === pedido.column
+        ? (colunaDoQuadro(atual.status) ?? pedido.column)
+        : pedido.column,
+    antesDe: pedido.before_id as Id | null,
+  });
+}
 
 export function criarComandoMoverTarefa(origens?: {
   ler(contexto: Contexto): Promise<readonly TarefaNoQuadro[]>;
   gravar(contexto: Contexto, posicoes: readonly { id: Id; position: string }[]): Promise<void>;
 }): ComandoComImpedimento {
+  async function quadro(contexto: Contexto) {
+    const pessoais = await linhasDoQuadro(contexto);
+    const ids = new Set(pessoais.map(({ id }) => id));
+    const externas = origens ? (await origens.ler(contexto)).filter(({ id }) => !ids.has(id)) : [];
+    return { pessoais, linhas: [...pessoais, ...externas], ids };
+  }
+  // O diário e a gravação usam exatamente o mesmo plano, mesmo se a origem mudar entre leituras.
+  const preparados = new WeakMap<
+    Contexto,
+    {
+      id: Id;
+      quadro: Awaited<ReturnType<typeof quadro>>;
+      posicoes: { id: Id; position: string }[] | null;
+    }
+  >();
   return {
     operacao: "editar",
-    // O pedido também escolhe a posição na apresentação pessoal do aplicativo.
     soNoAplicativo: true,
     campos: movimentoDaTarefa,
-    async impedimento(contexto, id) {
+    async tambemMudam(contexto, id, campos) {
+      const lido = await quadro(contexto);
+      const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
+      const posicoes = planejar(lido.linhas, id, pedido);
+      preparados.set(contexto, { id, quadro: lido, posicoes });
+      return (posicoes ?? []).flatMap((posicao) => {
+        const anterior = lido.pessoais.find((linha) => linha.id === posicao.id);
+        return anterior && anterior.id !== id && anterior.position !== posicao.position
+          ? [{ tipo: "tarefa", id: anterior.id, versao: anterior.version }]
+          : [];
+      });
+    },
+    conflitosAdicionais(atual, campos) {
+      const { source_column, column } = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
+      if (source_column === column) return [];
+      const status = atual.campos.status;
+      if (status !== "open" && status !== "in_progress" && status !== "paused" && status !== "done")
+        return [];
+      const coluna = colunaDoQuadro(status);
+      return coluna !== source_column && coluna !== column
+        ? [{ field: "board_move", current: null }]
+        : [];
+    },
+    async impedimento(contexto, id, campos) {
       const atual = await tarefa.ler(contexto, id);
-      return atual?.campos.status === "cancelled" ? recusada : null;
+      if (atual?.campos.status === "cancelled") return recusada;
+      const { linhas } = await quadro(contexto);
+      const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
+      const posicoes = planejar(linhas, id, pedido);
+      if (posicoes && posicoes.length > LIMITE_DA_REDISTRIBUICAO)
+        return {
+          code: "limite_redistribuicao",
+          message: "Esta coluna tem cartões demais para reorganizar de uma vez.",
+        };
+      return null;
     },
     entidade: {
       ...tarefa,
       async ler(contexto, id) {
         const atual = await tarefa.ler(contexto, id);
-        // A preferência é um pedido de movimento. Nenhum cartão guarda o campo do pedido.
-        return atual && { ...atual, campos: { board_move: null } };
+        return atual && { ...atual, campos: { ...atual.campos, board_move: null } };
       },
       async atualizar(contexto, id, alteracao) {
-        const { source_column, column, before_id } = (
-          alteracao.campos as z.infer<typeof movimentoDaTarefa>
-        ).board_move;
-        const lidas = await tarefasComPosicao(contexto)
-          .clearSelect()
-          .select(["tasks.id", "tasks.status", "task_positions.position"])
-          .execute();
-        const pessoais = lidas.map((linha) => ({ ...linha, id: linha.id as Id }));
-        const idsPessoaisLidos = new Set(pessoais.map((item) => item.id));
-        const extras = origens
-          ? (await origens.ler(contexto)).filter((item) => !idsPessoaisLidos.has(item.id))
-          : [];
-        const linhas = [...pessoais, ...extras];
-        const atual = linhas.find((linha) => linha.id === id);
+        const pedido = (alteracao.campos as z.infer<typeof movimentoDaTarefa>).board_move;
+        const preparado = preparados.get(contexto);
+        preparados.delete(contexto);
+        const lido = preparado?.id === id ? preparado.quadro : await quadro(contexto);
+        const { pessoais, linhas, ids } = lido;
+        const atual = pessoais.find((linha) => linha.id === id);
         const situacao =
           atual &&
-          (source_column === column ? atual.status : situacaoDoMovimento(atual.status, column));
+          (pedido.source_column === pedido.column
+            ? atual.status
+            : situacaoDoMovimento(atual.status, pedido.column));
         if (!atual || !situacao) throw new Error("Tarefa indisponível durante o movimento.");
-
-        const posicoes = planejarOrdemNoQuadro(linhas, id, {
-          coluna: source_column === column ? (colunaDoQuadro(atual.status) ?? column) : column,
-          antesDe: before_id as Id | null,
-        });
-        const idsPessoais = new Set(pessoais.map((item) => item.id));
-        const posicoesPessoais = posicoes.filter((item) => idsPessoais.has(item.id));
-        const posicoesExternas = posicoes.filter((item) => !idsPessoais.has(item.id));
+        const posicoes = preparado?.id === id ? preparado.posicoes : planejar(linhas, id, pedido);
+        if (!posicoes || posicoes.length > LIMITE_DA_REDISTRIBUICAO)
+          throw new Error("Não foi possível reorganizar a coluna.");
+        const posicoesPessoais = posicoes.filter((item) => ids.has(item.id));
+        const posicoesExternas = posicoes.filter((item) => !ids.has(item.id));
         if (posicoesExternas.length) {
           if (!origens) throw new Error("Origem indisponível para ordenar.");
           await origens.gravar(contexto, posicoesExternas);
@@ -84,7 +146,6 @@ export function criarComandoMoverTarefa(origens?: {
               })),
             )
             .execute();
-
         if (situacao !== atual.status) {
           await tarefa.atualizar(contexto, id, { ...alteracao, campos: { status: situacao } });
         } else {

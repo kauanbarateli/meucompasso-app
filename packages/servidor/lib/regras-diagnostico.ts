@@ -13,6 +13,8 @@ export interface AlertaDeOperacao {
     | "fila_atrasada"
     | "servico_sem_resposta"
     | "previsao_vencida"
+    | "copia_atrasada"
+    | "copia_incidente"
     | "cota_proxima"
     | "banco_indisponivel"
     | "sessao_indisponivel";

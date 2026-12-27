@@ -106,7 +106,7 @@ export function criarRotasDeConexao({
   }
 
   function conferirAceite(titular: Id) {
-    return banco.comoPessoa(titular, (tx) =>
+    return banco.lerComoPessoa(titular, (tx) =>
       contaComAceite({ conta, aceitesExigidos }, tx, titular),
     );
   }

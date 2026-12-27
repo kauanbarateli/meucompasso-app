@@ -2286,5 +2286,30 @@
         }
       }
     }
+  },
+  {
+    "caso": "resumo da barra com número booleano",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "resumoDaBarra",
+      "account": "conta-a",
+      "open": true,
+      "completed": 0,
+      "next": null
+    }
+  },
+  {
+    "caso": "resumo da barra com dado adicional",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "resumoDaBarra",
+      "account": "conta-a",
+      "open": 0,
+      "completed": 0,
+      "next": null,
+      "email": "sintetico@exemplo.invalid"
+    }
   }
 ]

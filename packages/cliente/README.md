@@ -16,6 +16,7 @@ As portas por onde uma tela fala com quem a monta: dados e navegação, e o que 
 ## Invariantes
 
 - **Memória da conta**: `useMemoriaDaConta` guarda o que precisa sobreviver à troca de tela, só em memória e nunca no navegador. É de uma conta: outra começa do zero. Enquanto houver pendência, sair ou recarregar avisa em qualquer tela.
+- **Leitura com corpo:** `consultarComCorpo` envia entrada de leitura por POST sem endereço nem fila. A porta é opcional; a casca do Mac aceita apenas a prévia de extrato pela ponte específica.
 - **Cada pedido diz a conta da tela.** O adaptador do navegador nasce com a conta e a manda em `x-app-account`. Se outra entrou no mesmo navegador, o serviço responde `sem_sessao` sem gravar nem mostrar nada dela.
 - **No Mac, a conta vem do app.** `abrirDadosDoMac` a pergunta antes de a tela ser montada, e o app prende a tela a ela. Sem resposta, como na abertura sem rede, `conta` é um valor que não é de ninguém e o envio não sai: guardado com esse valor, ele seria esquecido ao recarregar.
 - **O relógio das telas é o do serviço.** O adaptador do navegador entrega a hora de cada resposta (cabeçalho `Date`, com precisão de um segundo), e a casca corrige o relógio que passa às telas.

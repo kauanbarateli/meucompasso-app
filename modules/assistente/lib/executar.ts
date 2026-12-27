@@ -257,6 +257,7 @@ async function processar<T>(
     return await naConta(async (contexto) => {
       // A revogação já usa o contador antes das fontes. A gravação segue a mesma ordem.
       // Uma gravação que passar do prazo não segura uma revogação até o lock_timeout da API.
+      await sql`SET LOCAL transaction_timeout = 0`.execute(contexto.banco);
       await sql`SET LOCAL transaction_timeout = '3s'`.execute(contexto.banco);
       await travarContadorDeMudancas(contexto);
       await contaComAceite(ambiente, contexto.banco, pedido.titular);

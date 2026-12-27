@@ -55,3 +55,11 @@ O procedimento executável é um [ensaio local](../../infra/recuperacao/README.m
 3. A rotina, o destino e os alertas (OP-11 e OP-06), com a retenção de 30 dias.
 4. O armazenamento real listar os arquivos com o inventário privado de chaves e titulares (OP-06).
 5. Um exercício no ambiente real, incluindo a publicação e o tempo completo até voltar a atender (MC29-04).
+
+## Condição para abertura pública (OP-11)
+
+A proteção nasce desligada; após a primeira publicação, ative-a com o comando `--ativar` descrito no [ensaio de recuperação](../../infra/recuperacao/README.md), que confere a ponta do acervo e a marca na origem.
+
+A cópia é executada fora do aplicativo, por comando de infraestrutura chamado uma vez por um agendador externo, com trava para impedir execuções simultâneas. O serviço não recebe a chave ou credencial da cópia: lê a situação registrada, alerta e protege gravações. O `LISTEN` contínuo é somente de desenvolvimento. A escolha e a comprovação do agendador, inclusive frequência e atrasos, são condições de abertura pública. Para a promessa dos alertas aos 45 minutos, avalie um agendador de minuto a minuto e suas garantias; não há serviço contratado por esta decisão. A proteção fecha aos 54 minutos e limita por padrão a transação do serviço a 20 segundos, mesmo se o agendador parar. O plano de arquivos da exportação tem teto de 30 segundos após a mesma guarda; o retrato somente de leitura tem teto de 10 minutos. Antes da abertura, ensaie falha e retomada com dados sintéticos.
+
+O Vercel Schedules pode atrasar ou repetir execuções; no plano Hobby a frequência mínima é 15 minutos e a janela é de 15 minutos. Nos planos Pro e Enterprise a janela padrão é de um minuto, e entregas ainda podem chegar depois dela. Portanto, a configuração por si só não comprova atendimento pontual aos 45 minutos nem substitui a observação e a proteção no pedido. Fonte: [Vercel, conceitos de Schedules](https://vercel.com/docs/schedules/concepts), consultada em 27/12/2026.

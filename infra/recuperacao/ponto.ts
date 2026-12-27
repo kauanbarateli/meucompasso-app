@@ -49,6 +49,8 @@ export interface Ponto {
   roles: Papel[];
   /** Registros de exclusão que já existiam: se algum sumir, o destino perdeu informação. */
   exclusions: string[];
+  /** Última exclusão conhecida quando a captura fixou o retrato. */
+  exclusion_anchor?: { number: number; identity: string | null };
   files: VersaoDeArquivo[];
   /** Chaves opacas sem conteúdo no ponto publicado no acervo. */
   files_missing?: string[];

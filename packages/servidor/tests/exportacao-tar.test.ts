@@ -87,3 +87,29 @@ it("pagina a leitura com rótulos, fuso e dia civil e escapa o texto da pessoa",
   expect(primeira).toContain("&lt;script&gt;texto&lt;/script&gt;");
   expect(segunda).toContain("—");
 });
+
+it("protege texto marcado ao copiar a leitura para uma planilha, preservando o JSON original", async () => {
+  const paginas = new Map<string, string>();
+  const escrita = {
+    limiteDaEntrada: 64 * 1024,
+    async texto(nome: string, conteudo: string) {
+      paginas.set(nome, conteudo);
+    },
+  } as FragmentosDeTar;
+  const pagina = paginaDeLeitura(
+    escrita,
+    {
+      titulo: "Extrato",
+      arquivo: "extrato",
+      campos: {
+        description: { rotulo: "Descrição", protegerPlanilha: true },
+      },
+    },
+    fuso("UTC"),
+  );
+  const linha = { description: " =1+1" };
+  await pagina.adicionar(linha);
+  await pagina.concluir();
+  expect(paginas.get("leitura/extrato.html")).toContain("&#39; =1+1");
+  expect(linha.description).toBe(" =1+1");
+});

@@ -525,3 +525,18 @@ describe("recorte nativo de imagem", () => {
     expect(recusaDoPedido({ ...pedido, purpose: "drive_pdf" })).toBe("campo_invalido");
   });
 });
+
+it("manda a prévia no corpo pela ponte e não põe o conteúdo na URL", async () => {
+  const { dados, enviadas } = await porta({
+    contract: "ponte-mac/v1",
+    ok: true,
+    data: { linhas: [] },
+  });
+  const body = {
+    account_id: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+    format: "ofx",
+    content: "c2ludGV0aWNv",
+  };
+  expect(await dados.consultarComCorpo?.("extratos/previa", body)).toEqual({ linhas: [] });
+  expect(enviadas).toEqual([{ contract: "ponte-mac/v1", type: "preverExtrato", body }]);
+});

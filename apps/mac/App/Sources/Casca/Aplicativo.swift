@@ -15,6 +15,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private var janela: NSWindow?
     private var encerrando = false
     private var notificacoes: NotificacoesDoSistema?
+    private var statusDaBarra: StatusDaBarra?
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -98,6 +99,9 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
+        let status = StatusDaBarra { [weak self] in self?.voltarParaAFrente() }
+        casca.aoMudarResumoDaBarra = { [weak status] resumo in status?.atualizar(resumo) }
+        self.statusDaBarra = status
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
         let transparencia = janela.instalarAparencia(para: casca.webView)
         NSApp.mainMenu = MenuPrincipal.montar(

@@ -13,6 +13,7 @@ import {
 import {
   completarExclusoes,
   identidadeDoEvento,
+  resumoDaIdentidade,
   lerExclusoes,
   prepararExclusoes,
   type EventoDeExclusao,
@@ -84,26 +85,10 @@ function resultado(
 
 async function exclusoesDoAcervo(
   aberto: AcervoAberto,
-  op: Operacao,
 ): Promise<(ExclusoesGuardadas & { degradada: boolean }) | null> {
   const remoto = await aberto.ultimoRegistroDeExclusoes();
   if (remoto || !aberto.indice.exclusoes) return remoto;
-  const { nomes } = aberto.indice.exclusoes;
-  const conteudos = new Map<string, Buffer>();
-  for (const [nome, id] of Object.entries(nomes)) {
-    conteudos.set(nome, decifrarObjeto(nome, await aberto.repor(id), op.cifra, op.origem));
-  }
-  const armazem = criarArmazem({ pasta: op.pasta, origem: op.origem, chave: op.cifra });
-  const { eventos } = lerExclusoes({
-    ...armazem,
-    listar: (prefixo) => [...conteudos.keys()].filter((nome) => nome.startsWith(prefixo)).sort(),
-    ler(nome) {
-      const conteudo = conteudos.get(nome);
-      if (!conteudo) throw new ObjetoIlegivel(nome, "ausente");
-      return conteudo;
-    },
-  });
-  return { rodada: 0, esquecidas: 0, eventos, degradada: false };
+  throw new Error("Formato legado do acervo sem identidade do marco de exclusões.");
 }
 
 async function publicarLista(
@@ -112,10 +97,10 @@ async function publicarLista(
   armazem: ReturnType<typeof criarArmazem>,
   remotoConsultado?: ExclusoesGuardadas & { degradada: boolean },
 ) {
-  const { inicio, eventos } = await prepararExclusoes(armazem, true);
+  const { inicio, identidadeInicio, eventos } = await prepararExclusoes(armazem, true);
   let anterior: (ExclusoesGuardadas & { degradada: boolean }) | null;
   try {
-    anterior = remotoConsultado ?? (await exclusoesDoAcervo(aberto, op));
+    anterior = remotoConsultado ?? (await exclusoesDoAcervo(aberto));
   } catch (erro) {
     if (!(erro instanceof ExclusoesDoAcervoIlegiveis) || !erro.comprovante) throw erro;
     const { quantidade, resumo: esperado, esquecidas = 0 } = erro.comprovante;
@@ -131,6 +116,16 @@ async function publicarLista(
   const conhecidas = anterior?.eventos ?? [];
   if (inicio > esquecidas || inicio + eventos.length < esquecidas) {
     throw new Error("A lista do preparo está fora da sequência do acervo.");
+  }
+  const eventoDoMarco = eventos[esquecidas - inicio - 1];
+  const marcoLocal =
+    esquecidas === inicio
+      ? identidadeInicio
+      : eventoDoMarco
+        ? resumoDaIdentidade(eventoDoMarco)
+        : undefined;
+  if (esquecidas > 0 && marcoLocal !== anterior?.forgotten_identity) {
+    throw new Error("A identidade do marco de exclusões diverge do acervo.");
   }
   const locais = eventos.slice(esquecidas - inicio);
   if (
@@ -148,7 +143,11 @@ async function publicarLista(
   ) {
     aberto.avisos.push({ codigo: "LISTA_DE_EXCLUSOES_REPOSTA", contagem: conhecidas.length });
   }
-  return aberto.publicarExclusoes([...conhecidas, ...locais.slice(conhecidas.length)], esquecidas);
+  return aberto.publicarExclusoes(
+    [...conhecidas, ...locais.slice(conhecidas.length)],
+    esquecidas,
+    anterior?.forgotten_identity ?? null,
+  );
 }
 
 const RECONCILIACAO_PENDENTE = "reconciliacao/pendente";
@@ -161,85 +160,110 @@ async function reconciliarPreparo(
   consulta?: { remoto?: ExclusoesGuardadas & { degradada: boolean } },
 ) {
   const armazem = criarArmazem({ pasta: op.pasta, origem: op.origem, chave: op.cifra });
-  return armazem.sobTrava("pontos", () =>
-    armazem.sobTrava("exclusoes", async () => {
-      async function terminarTroca() {
-        const snapshot = JSON.parse(armazem.ler(RECONCILIACAO_PENDENTE).toString("utf8")) as {
-          esquecidas: number;
-          eventos: EventoDeExclusao[];
-        };
-        if (!armazem.listar(RECONCILIACAO_COMPLETA).length) {
-          armazem.guardar(RECONCILIACAO_COMPLETA, Buffer.from("completa necessária"));
-        }
-        // A publicação no acervo já foi confirmada; o marcador permite repetir após uma queda.
-        for (const nome of ["pontos", "exclusoes", CABECA_PONTOS, CABECA_EXCLUSOES]) {
-          await rm(join(op.pasta, nome), { recursive: true, force: true });
-        }
-        completarExclusoes(armazem, snapshot.eventos, snapshot.esquecidas);
-        await rm(join(op.pasta, RECONCILIACAO_PENDENTE));
-        const diretorio = openSync(join(op.pasta, "reconciliacao"), "r");
-        try {
-          fsyncSync(diretorio);
-        } finally {
-          closeSync(diretorio);
-        }
-      }
-      if (armazem.listar(RECONCILIACAO_PENDENTE).length) {
-        await terminarTroca();
-        return true;
-      }
-      if (!armazem.listar(CABECA_EXCLUSOES).length) return false;
-      const aberto = inicial ?? (await abrirAcervo({ ...op, escritor: true }));
-      let remoto: Awaited<ReturnType<typeof exclusoesDoAcervo>>;
-      try {
-        remoto = await exclusoesDoAcervo(aberto, op);
-      } catch (erro) {
-        // A publicação já sabe repor a lista conferindo o comprovante com o preparo.
-        if (erro instanceof ExclusoesDoAcervoIlegiveis) return false;
-        throw erro;
-      }
-      if (!remoto) return false;
+  const travar = <T>(acao: () => T | Promise<T>) =>
+    armazem.sobTrava("pontos", () => armazem.sobTrava("exclusoes", acao));
+  async function terminarTroca() {
+    const snapshot = JSON.parse(armazem.ler(RECONCILIACAO_PENDENTE).toString("utf8")) as {
+      esquecidas: number;
+      eventos: EventoDeExclusao[];
+      forgotten_identity: string | null;
+    };
+    if (!armazem.listar(RECONCILIACAO_COMPLETA).length) {
+      armazem.guardar(RECONCILIACAO_COMPLETA, Buffer.from("completa necessária"));
+    }
+    for (const nome of ["pontos", "exclusoes", CABECA_PONTOS, CABECA_EXCLUSOES]) {
+      await rm(join(op.pasta, nome), { recursive: true, force: true });
+    }
+    completarExclusoes(armazem, snapshot.eventos, snapshot.esquecidas, snapshot.forgotten_identity);
+    await rm(join(op.pasta, RECONCILIACAO_PENDENTE));
+    const diretorio = openSync(join(op.pasta, "reconciliacao"), "r");
+    try {
+      fsyncSync(diretorio);
+    } finally {
+      closeSync(diretorio);
+    }
+  }
+  for (;;) {
+    const recuperou = await travar(async () => {
+      if (!armazem.listar(RECONCILIACAO_PENDENTE).length) return false;
+      await terminarTroca();
+      return true;
+    });
+    if (recuperou) return true;
+    if (!armazem.listar(CABECA_EXCLUSOES).length) return false;
+    const aberto = inicial ?? (await abrirAcervo({ ...op, escritor: true }));
+    inicial = undefined;
+    let remoto: Awaited<ReturnType<typeof exclusoesDoAcervo>>;
+    try {
+      remoto = await exclusoesDoAcervo(aberto);
+    } catch (erro) {
+      if (erro instanceof ExclusoesDoAcervoIlegiveis) return false;
+      throw erro;
+    }
+    if (!remoto) return false;
+    const local = await travar(() => {
+      if (armazem.listar(RECONCILIACAO_PENDENTE).length) return null;
+      return lerExclusoes(armazem);
+    });
+    if (!local) continue;
+    const esquecidas = remoto.esquecidas ?? 0;
+    const deslocamento = esquecidas - local.inicio;
+    const sobrepostas = deslocamento >= 0 ? local.eventos.slice(deslocamento) : [];
+    const eventoDoMarco = local.eventos[deslocamento - 1];
+    const marcoLocal =
+      deslocamento === 0
+        ? local.identidadeInicio
+        : eventoDoMarco
+          ? resumoDaIdentidade(eventoDoMarco)
+          : undefined;
+    const divergente =
+      (esquecidas > 0 && marcoLocal !== remoto.forgotten_identity) ||
+      deslocamento < 0 ||
+      deslocamento > local.eventos.length ||
+      sobrepostas.length < remoto.eventos.length ||
+      sobrepostas.some(
+        (evento, i) =>
+          remoto.eventos[i] &&
+          identidadeDoEvento(evento) !== identidadeDoEvento(remoto.eventos[i]!),
+      );
+    if (!divergente) {
       if (consulta) consulta.remoto = remoto;
-      const local = lerExclusoes(armazem);
-      const esquecidas = remoto.esquecidas ?? 0;
-      const deslocamento = esquecidas - local.inicio;
-      const sobrepostas = deslocamento >= 0 ? local.eventos.slice(deslocamento) : [];
-      const divergente =
-        deslocamento < 0 ||
-        deslocamento > local.eventos.length ||
-        sobrepostas.length < remoto.eventos.length ||
-        sobrepostas.some(
-          (evento, i) =>
-            remoto.eventos[i] &&
-            identidadeDoEvento(evento) !== identidadeDoEvento(remoto.eventos[i]!),
-        );
-      if (!divergente) return false;
-      const conhecidos = new Set(remoto.eventos.map(identidadeDoEvento));
-      const eventos = [...remoto.eventos];
-      for (const evento of local.eventos) {
-        const identidade = identidadeDoEvento(evento);
-        if (!conhecidos.has(identidade)) {
-          eventos.push(evento);
-          conhecidos.add(identidade);
-        }
+      return false;
+    }
+    const conhecidos = new Set(remoto.eventos.map(identidadeDoEvento));
+    const eventos = [...remoto.eventos];
+    for (const evento of local.eventos) {
+      const identidade = identidadeDoEvento(evento);
+      if (!conhecidos.has(identidade)) {
+        eventos.push(evento);
+        conhecidos.add(identidade);
       }
-      const confirmado =
-        eventos.length === remoto.eventos.length && !remoto.degradada
-          ? remoto
-          : await aberto.publicarExclusoes(eventos, esquecidas);
+    }
+    const confirmado =
+      eventos.length === remoto.eventos.length && !remoto.degradada
+        ? remoto
+        : await aberto.publicarExclusoes(eventos, esquecidas, remoto.forgotten_identity);
+    const mudou = await travar(async () => {
+      if (
+        armazem.listar(RECONCILIACAO_PENDENTE).length ||
+        JSON.stringify(lerExclusoes(armazem)) !== JSON.stringify(local)
+      )
+        return false;
       armazem.guardar(
         RECONCILIACAO_PENDENTE,
         Buffer.from(
           JSON.stringify({
             esquecidas,
             eventos: confirmado.eventos,
+            forgotten_identity: confirmado.forgotten_identity,
           }),
         ),
       );
       await terminarTroca();
       return true;
-    }),
-  );
+    });
+    if (mudou) return true;
+  }
 }
 
 /** Registra as exclusões antes de auditar ou transportar o ponto. */
@@ -353,6 +377,26 @@ export async function publicarCopia(op: Operacao) {
   if (ponto.segments.length && armazem.listar(RECONCILIACAO_COMPLETA).length) {
     throw new Error("A reconciliação exige uma completa antes de publicar trechos.");
   }
+  const ancora = ponto.exclusion_anchor;
+  const esquecidasNaLista = exclusoes.esquecidas ?? 0;
+  if (
+    !ancora ||
+    !Number.isSafeInteger(ancora.number) ||
+    ancora.number < esquecidasNaLista ||
+    ancora.number > esquecidasNaLista + exclusoes.eventos.length
+  ) {
+    throw new ParteIlegivel("Identidade da exclusão ausente ou fora da lista na captura.");
+  }
+  const eventoDaAncora = exclusoes.eventos[ancora.number - esquecidasNaLista - 1];
+  const identidadeEsperada =
+    ancora.number === esquecidasNaLista
+      ? exclusoes.forgotten_identity
+      : eventoDaAncora
+        ? resumoDaIdentidade(eventoDaAncora)
+        : undefined;
+  if (ancora.identity !== identidadeEsperada) {
+    throw new ParteIlegivel("Identidade da exclusão na captura diverge do acervo.");
+  }
   const nomes: MapaDeObjetos = {};
   let incompleto = false;
   for (const objeto of new Set([ponto.full, ...ponto.segments])) {
@@ -410,14 +454,11 @@ export async function publicarCopia(op: Operacao) {
   const data = Date.parse(ponto.covered_until);
   const base = nomes[ponto.full];
   const pontoAnterior = Object.values(indice.pontos).find((p) => p.base === base);
-  const fimNaCaptura = ponto.exclusions.at(-1);
-  const exclusoesNaBase =
-    pontoAnterior?.exclusoesNaBase ??
-    (ponto.segments.length
-      ? 0
-      : fimNaCaptura
-        ? Number(fimNaCaptura.slice("exclusoes/".length))
-        : lerExclusoes(armazem).inicio);
+  const exclusoesNaBase = pontoAnterior?.exclusoesNaBase ?? ancora.number;
+  const identidadeNaBase = pontoAnterior ? pontoAnterior.identidadeNaBase : ancora.identity;
+  if (identidadeNaBase === undefined) {
+    throw new ParteIlegivel("Formato do ponto sem identidade da exclusão na base.");
+  }
   const esquecidas = exclusoes.esquecidas ?? 0;
   if (
     !Number.isSafeInteger(exclusoesNaBase) ||
@@ -435,6 +476,7 @@ export async function publicarCopia(op: Operacao) {
     desde: pontoAnterior?.desde ?? data,
     exclusoes: exclusoes.rodada,
     exclusoesNaBase,
+    identidadeNaBase,
     cabeca: referenciaDaCabeca,
     estavel: !incompleto,
     ...(base && { base }),
@@ -490,6 +532,7 @@ export async function abrirCopia(op: Operacao) {
   }
 
   async function atualizarExclusoes() {
+    if (!guardado) throw new ParteIlegivel("O ponto solicitado não está disponível no acervo.");
     const recente = await abrirAcervo(op);
     const snapshot = await recente.ultimoRegistroDeExclusoes();
     const semConfirmacao = recente.avisos
@@ -529,10 +572,27 @@ export async function abrirCopia(op: Operacao) {
     if (snapshot.rodada < (guardado?.exclusoes ?? 0)) {
       throw new Error("A lista de exclusões no acervo está atrasada.");
     }
-    if ((guardado?.exclusoesNaBase ?? 0) < (snapshot.esquecidas ?? 0)) {
+    const marco = guardado.exclusoesNaBase;
+    const esquecidas = snapshot.esquecidas ?? 0;
+    if (marco === undefined || marco < esquecidas || marco > esquecidas + snapshot.eventos.length) {
       throw new ParteIlegivel("Recusado: o ponto é anterior à lista de exclusões guardada.");
     }
-    completarExclusoes(armazem, snapshot.eventos);
+    const evento = snapshot.eventos[marco - esquecidas - 1];
+    const identidade =
+      marco === esquecidas
+        ? snapshot.forgotten_identity
+        : evento
+          ? resumoDaIdentidade(evento)
+          : undefined;
+    if (guardado.identidadeNaBase === undefined || guardado.identidadeNaBase !== identidade) {
+      throw new ParteIlegivel("Identidade da exclusão da base diverge do acervo.");
+    }
+    completarExclusoes(
+      armazem,
+      snapshot.eventos,
+      snapshot.esquecidas ?? 0,
+      snapshot.forgotten_identity,
+    );
   }
 
   await armazem.sobTrava("exclusoes", atualizarExclusoes);
@@ -582,7 +642,7 @@ export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
   }
   if (numeroDoUltimoPonto(armazem) !== null) return estadoDoPreparo();
   if (remoto.indice.cabeca) {
-    const lista = await exclusoesDoAcervo(remoto, op);
+    const lista = await exclusoesDoAcervo(remoto);
     const pai = dirname(op.pasta);
     await mkdir(pai, { recursive: true });
     const oficina = await mkdtemp(join(pai, "preparo-op06-"));
@@ -603,7 +663,12 @@ export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
             gravarCifrado(op.pasta, nome, readFileSync(caminhoDoObjeto(oficina, nome)));
           }
           // A trava local continua no mesmo lugar. Uma queda antes da cabeceira permite retomar.
-          completarExclusoes(armazem, lista?.eventos ?? [], lista?.esquecidas ?? 0);
+          completarExclusoes(
+            armazem,
+            lista?.eventos ?? [],
+            lista?.esquecidas ?? 0,
+            lista?.forgotten_identity ?? null,
+          );
           armazem.publicarCabeca("pontos", reaberto.armazem.ler(CABECA_PONTOS));
         }),
       );
@@ -615,9 +680,14 @@ export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
       await rm(oficina, { recursive: true, force: true });
     }
   }
-  const lista = await exclusoesDoAcervo(remoto, op);
+  const lista = await exclusoesDoAcervo(remoto);
   await armazem.sobTrava("exclusoes", () =>
-    completarExclusoes(armazem, lista?.eventos ?? [], lista?.esquecidas ?? 0),
+    completarExclusoes(
+      armazem,
+      lista?.eventos ?? [],
+      lista?.esquecidas ?? 0,
+      lista?.forgotten_identity ?? null,
+    ),
   );
   return { armazem, numeroMinimo, completa: true };
 }

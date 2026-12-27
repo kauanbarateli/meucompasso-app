@@ -147,6 +147,7 @@ export function criarProjetosNoServidor({
     excluidos: { prazoEmDias: DIAS_PARA_DESFAZER_EXCLUSAO, apagarAnteriores },
     // O vínculo sai antes da tarefa que a limpeza de Tarefas vai apagar.
     antesDeApagar: { tarefas: soltarTarefasVencidas },
+
     dadosDaConta: {
       leitura: {
         projetos: {

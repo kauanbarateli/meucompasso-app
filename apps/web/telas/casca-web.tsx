@@ -84,8 +84,22 @@ function levandoAoAceite(dados: PortaDeDados, janelas: RegistroDeJanelas): Porta
     }
   };
   janelas.observar(desviar);
+  const consultarComCorpo = dados.consultarComCorpo;
   return {
     ...dados,
+    ...(consultarComCorpo && {
+      async consultarComCorpo(nome: string, entrada: unknown) {
+        const ordem = ++sequencia;
+        try {
+          const resposta = await consultarComCorpo(nome, entrada);
+          confirmado(ordem);
+          return resposta;
+        } catch (erro) {
+          recusado(erro, ordem);
+          throw erro;
+        }
+      },
+    }),
     async consultar(nome, parametros) {
       const ordem = ++sequencia;
       try {

@@ -7,7 +7,7 @@ import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { sql } from "kysely";
 import { versaoDasAcoes } from "./atividade.ts";
-import type { Banco } from "./banco.ts";
+import { type Banco, CopiaPausada } from "./banco.ts";
 import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
 import { exigirModuloLigado, type Interruptores } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
@@ -190,7 +190,12 @@ export function criarApi(fontes: FontesDaApi): Api {
     const interruptores = fontes.interruptores;
     if (!interruptores || modulo.nuncaDesliga) return;
     if (await interruptores.desligado("module", modulo.id))
-      await comConta(sessao, (contexto) => interruptores.exigirModulo(modulo, contexto.fuso));
+      await comConta(
+        sessao,
+        (contexto) => interruptores.exigirModulo(modulo, contexto.fuso),
+        undefined,
+        true,
+      );
   }
 
   /** Conta e trabalho na mesma transação, já no papel da pessoa. */
@@ -198,9 +203,11 @@ export function criarApi(fontes: FontesDaApi): Api {
     sessao: Sessao,
     trabalho: (contexto: Contexto) => Promise<T>,
     evento?: "consulta" | "comando",
+    leitura = false,
   ) {
     const { capacidades } = sessao;
-    return banco.comoPessoa(sessao.titular, async (transacao: Transacao) => {
+    const executar = leitura ? banco.lerComoPessoa : banco.comoPessoa;
+    return executar(sessao.titular, async (transacao: Transacao) => {
       const dados = await contaComAceite(fontes, transacao, sessao.titular);
       const resultado = await trabalho({
         banco: transacao,
@@ -308,23 +315,36 @@ export function criarApi(fontes: FontesDaApi): Api {
       nome: nomeAdicional,
       ...preparar(encontrar(nomeAdicional), {}),
     }));
-    const resultado = await comConta(
-      sessao,
-      async (contexto) => {
-        const ler = async ({ consulta, entrada }: typeof principal) =>
-          consulta.montar(await consulta.carregar(contexto, entrada), entrada);
-        const data = await ler(principal);
-        const extras: Record<string, unknown> = {};
-        for (const outra of outras) {
-          // A consulta que veio de carona fica de fora; quem precisa dela pede e recebe o aviso.
-          const { id, nuncaDesliga } = outra.dono;
-          if (!nuncaDesliga && (await fontes.interruptores?.desligado("module", id))) continue;
-          extras[outra.nome] = await ler(outra);
-        }
-        return { data, extras };
-      },
-      "consulta",
-    );
+    const executarConsulta = (somenteLeitura: boolean) =>
+      comConta(
+        sessao,
+        async (contexto) => {
+          const ler = async ({ consulta, entrada }: typeof principal) => {
+            const carregar = somenteLeitura
+              ? (consulta.carregarSemEfeito ?? consulta.carregar)
+              : consulta.carregar;
+            return consulta.montar(await carregar(contexto, entrada), entrada);
+          };
+          const data = await ler(principal);
+          const extras: Record<string, unknown> = {};
+          for (const outra of outras) {
+            // A consulta que veio de carona fica de fora; quem precisa dela pede e recebe o aviso.
+            const { id, nuncaDesliga } = outra.dono;
+            if (!nuncaDesliga && (await fontes.interruptores?.desligado("module", id))) continue;
+            extras[outra.nome] = await ler(outra);
+          }
+          return { data, extras };
+        },
+        "consulta",
+        somenteLeitura,
+      );
+    let resultado: Awaited<ReturnType<typeof executarConsulta>>;
+    try {
+      resultado = await executarConsulta(false);
+    } catch (erro) {
+      if (!(erro instanceof CopiaPausada)) throw erro;
+      resultado = await executarConsulta(true);
+    }
     if (resultado.data === null) throw new Recusa("nao_encontrado");
     return adicionais.length
       ? { data: resultado.data, adicionais: resultado.extras }
@@ -408,7 +428,7 @@ export function criarApi(fontes: FontesDaApi): Api {
           const pedidoDeRecebimento = await lerPedidoDeRecebimento();
           // O formato só é recusado depois do aceite, que a transação confere antes de tudo.
           if (!pedidoDeRecebimento)
-            throw await comConta(sessao, async () => new Recusa("invalido"));
+            throw await comConta(sessao, async () => new Recusa("invalido"), undefined, true);
           const fonte = procurar((modulo) => modulo.consultas, consultaDoRecebimento, sessao);
           // Pedidos antigos conservam também as recusas anteriores.
           if (!pedidoDeRecebimento.types) {
@@ -448,12 +468,21 @@ export function criarApi(fontes: FontesDaApi): Api {
             nota.nome = consultaDoRecebimento;
             nota.modulo = fonte.modulo;
           }
-          const pagina = await comConta(
-            sessao,
-            (contexto) =>
-              paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave, permitidas),
-            "consulta",
-          );
+          const lerPagina = (leitura: boolean) =>
+            comConta(
+              sessao,
+              (contexto) =>
+                paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave, permitidas),
+              "consulta",
+              leitura,
+            );
+          let pagina: Awaited<ReturnType<typeof lerPagina>>;
+          try {
+            pagina = await lerPagina(false);
+          } catch (erro) {
+            if (!(erro instanceof CopiaPausada)) throw erro;
+            pagina = await lerPagina(true);
+          }
           nota.codigo = pagina.status;
           nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
           corpo = pagina;

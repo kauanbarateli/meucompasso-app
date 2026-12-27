@@ -230,7 +230,7 @@ extension Casca {
     func recusaDuranteASaida(_ pedido: PedidoDaPonte) -> RespostaDoServico? {
         guard terminandoSaida else { return nil }
         switch pedido {
-        case .copia, .drive, .enviar, .entrar, .saida(.sair), .atualizacao(.atualizar):
+        case .copia, .drive, .enviar, .preverExtrato, .entrar, .saida(.sair), .atualizacao(.atualizar):
             return RespostaDoServico(
                 .falha(codigo: "indisponivel", mensagem: "O app está saindo da conta."))
         default: return nil

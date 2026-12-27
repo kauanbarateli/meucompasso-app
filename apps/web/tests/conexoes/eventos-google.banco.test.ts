@@ -496,6 +496,33 @@ async function lerEventos(pessoa: Pessoa, conexao: Id) {
   return (await resposta.json()).data as { title: string | null }[];
 }
 
+it("consulta eventos durante a pausa sem registrar leitura nem agendar trabalho", async () => {
+  const pessoa = await bancada.pessoa();
+  const outra = await bancada.pessoa();
+  const { conexao } = await conectar(pessoa);
+  await bancada.executor.executar();
+  const antes = await bancada.ambiente.comoAdmin(
+    "SELECT events_read_at FROM connections WHERE id = $1",
+    [conexao],
+  );
+  const trabalhos = await bancada.ambiente.comoAdmin(
+    "SELECT id, run_at, status FROM jobs ORDER BY id",
+  );
+  await bancada.ambiente.comoAdmin(
+    "UPDATE recovery.copy_control SET configured = true, protection_enabled = true; UPDATE recovery.changes SET recorded_at = clock_timestamp() - interval '55 minutes'",
+  );
+  expect(await lerEventos(pessoa, conexao)).toHaveLength(3);
+  expect(await lerEventos(outra, conexao)).toEqual([]);
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT events_read_at FROM connections WHERE id = $1", [
+      conexao,
+    ]),
+  ).toEqual(antes);
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id, run_at, status FROM jobs ORDER BY id"),
+  ).toEqual(trabalhos);
+});
+
 it("ler a cópia adia o registro por dez minutos e adianta sem duplicar uma conferência atrasada", async () => {
   const pessoa = await bancada.pessoa();
   const outra = await bancada.pessoa();

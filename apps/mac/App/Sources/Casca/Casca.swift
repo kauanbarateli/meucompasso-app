@@ -16,14 +16,40 @@ public final class Casca: NSObject {
     private let pacote: Pacote
     let dados: WKWebsiteDataStore
     /// A conta da última página que a perguntou.
-    var conta: String?
+    var conta: String? {
+        didSet { if oldValue != conta { bloquearResumoDaBarra() } }
+    }
+    var resumoDaBarra: ResumoDaBarra?
+    var resumoBloqueado = true
+    var geracaoDoResumo = 0
+    var aoMudarResumoDaBarra: (@MainActor (ResumoDaBarra?) -> Void)?
+    func bloquearResumoDaBarra() {
+        geracaoDoResumo += 1
+        resumoBloqueado = true
+        resumoDaBarra = nil
+        aoMudarResumoDaBarra?(nil)
+    }
+    @discardableResult
+    func receberResumoDaBarra(_ resumo: ResumoDaBarra) -> Bool {
+        guard !terminandoSaida, !resumoBloqueado, conta == resumo.titular else { return false }
+        let proximo = resumo.proximo.map {
+            ResumoDaBarra.Proximo(inicio: $0.inicio, titulo: alertas?.mostrarTitulo == true ? $0.titulo : nil)
+        }
+        let autorizado = ResumoDaBarra(titular: resumo.titular, abertas: resumo.abertas,
+                                      concluidas: resumo.concluidas, proximo: proximo)
+        resumoDaBarra = autorizado
+        aoMudarResumoDaBarra?(autorizado)
+        return true
+    }
     let servico: any Servico
     let copia: (any CopiaNaCasca)?
     let entrada: any PortaDeEntrada
     /// Onde fica anotada a saída começada. Sem ela, uma queda no meio não é retomada.
     var marcaDaSaida: SaidaEmAndamento?
     /// Enquanto uma saída está em andamento, nenhuma página é carregada nem muda nada.
-    var terminandoSaida = false
+    var terminandoSaida = false {
+        didSet { if terminandoSaida { bloquearResumoDaBarra() } }
+    }
     /// A limpeza falhou: verdadeiro tenta de novo, falso encerra o app.
     var avisarSaidaIncompleta: @MainActor (NSWindow?) async -> Bool = ConfirmacaoDaCopia.saidaIncompleta
     /// "Sair da conta…" não pôde acontecer, e a pessoa precisa saber por quê.
@@ -262,16 +288,23 @@ extension Casca: WKScriptMessageHandlerWithReply {
             let resposta = await servico.consultar(nome, parametros: parametros, tela: tela)
             await observarRecusa(resposta.resultado)
             return (responder(resposta), nil)
+        case .success(.preverExtrato(let corpo)):
+            let resposta = await servico.preverExtrato(corpo, tela: tela)
+            await observarRecusa(resposta.resultado)
+            return (Ponte.resposta(resposta.resultado, hora: resposta.hora, limiteDaResposta: 4_000_000), nil)
         case .success(.conta):
             let resposta = await servico.conta(tela: tela)
             if case .conta(let atual) = resposta.resultado { seguir(atual, de: quemPediu) }
             return (responder(resposta), nil)
         case .success(.copia(let pedido)):
             guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
+            let geracao = geracaoDoResumo
             let resposta = await copia.responder(pedido, tela: tela)
             await observarRecusa(resposta.resultado)
             // A leitura do serviço leva a relação junto; a gravação local só replaneja.
             if case .dados = resposta.resultado, case .motor(let motor) = pedido {
+                if case .ler = motor, !terminandoSaida, quemPediu === webView,
+                   geracao == geracaoDoResumo { resumoBloqueado = false }
                 if case .receber = motor { acompanharAlertas(consultando: true) }
                 if case .gravar = motor { acompanharAlertas(consultando: false) }
             }
@@ -290,6 +323,10 @@ extension Casca: WKScriptMessageHandlerWithReply {
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.alertas(let pedido)):
             return (responder(await atenderOsAlertas(pedido)), nil)
+        case .success(.resumoDaBarra(let resumo)):
+            guard quemPediu === webView, receberResumoDaBarra(resumo)
+            else { return recusar(.campoInvalido) }
+            return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.atualizacao(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             return (responder(await atenderAAtualizacao(pedido)), nil)

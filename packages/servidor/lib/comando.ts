@@ -219,7 +219,7 @@ async function decidir(
       message: MENSAGENS.versao_antiga,
     };
   }
-  const conflitos = (semJuncao ? [] : nomes)
+  const conflitos: Recibo["conflicts"] = (semJuncao ? [] : nomes)
     .filter(
       (nome) =>
         !iguais(atual.campos[nome], changes[nome]?.seen) &&
@@ -230,6 +230,9 @@ async function decidir(
         ? { field: nome }
         : { field: nome, current: atual.campos[nome] },
     );
+  conflitos.push(
+    ...((comando as ComandoComImpedimento).conflitosAdicionais?.(atual, lido.campos) ?? []),
+  );
   if (conflitos.length) return emConflito(atual, conflitos);
   if (!partiuDoVisto && exigeVersaoVista?.(lido.campos)) return emConflito(atual, []);
 

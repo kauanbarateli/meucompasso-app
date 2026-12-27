@@ -55,6 +55,8 @@ export interface Pendencia {
    * conta, como na criação.
    */
   epocaDaVersao: string | null;
+  /** Valores associados que a tela mostrava, guardados fora do envelope para uma escolha. */
+  camposVistos?: Campos;
   recibo?: Recibo;
   /** A época do diário em que o recibo chegou: a versão dele não vale em outra. */
   epocaDoRecibo?: string;
@@ -161,6 +163,7 @@ export interface Visao {
     atual: OutroLado | null;
     /** A versão de onde a operação partiu e a época dela, guardadas junto na fila. */
     partida?: { version: number; epoca: string | null };
+    camposVistos?: Campos;
   }[];
 }
 
@@ -194,7 +197,9 @@ export type Escolha =
   | { tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos; operacao?: string }
   /** Só depois de o serviço recusar o identificador. */
   | { tipo: "enviar_como_nova"; visto: OutroLado | null; correcoes?: Campos }
-  | { tipo: "descartar"; operacao?: string };
+  | { tipo: "descartar"; operacao?: string }
+  | { tipo: "descartar_primeira"; operacao: string; visto: OutroLado | null }
+  | { tipo: "descartar_exclusao"; operacao: string; exclusao: string; visto: OutroLado | null };
 
 export interface Motor {
   /** Grava a ação da pessoa na fila. Sem nada a mudar, não grava. */
@@ -206,6 +211,8 @@ export interface Motor {
   /** Busca, envia e busca de novo até não haver o que mandar. Uma rodada por vez. */
   sincronizar(): Promise<Resultado>;
   visao(): Promise<Visao>;
+  /** Retira uma mudança ainda não entregue, se nenhuma outra depender dela. */
+  desfazer(operationId: string): Promise<void>;
   /** Decide o que espera a pessoa naquele registro, e tudo o que se apoia nisso. */
   resolver(entityId: string, escolha: Escolha, type?: string): Promise<void>;
   /** Ao trocar de sessão ou de conta: daqui em diante, nenhuma resposta grava. */
@@ -259,6 +266,26 @@ type Visivel = Omit<RegistroLocal, "entity_id" | "version">;
 /** O que havia quando uma página foi pedida. */
 type AntesDaBusca = Pick<Marcos, "paginas"> & { confirmadas: ReadonlySet<string> };
 type Novo = Omit<Comando, "contract" | "operation_id" | "created_at">;
+
+/** Aceita somente valores que o JSON mantém, inclusive objetos do contrato de cada módulo. */
+function valorRepresentavel(valor: unknown, niveis = 20): boolean {
+  if (valor === null || typeof valor === "string" || typeof valor === "boolean") return true;
+  if (typeof valor === "number") return Number.isFinite(valor);
+  if (niveis === 0 || typeof valor !== "object") return false;
+  if (Array.isArray(valor)) {
+    if (Object.getOwnPropertySymbols(valor).length) return false;
+    if (
+      Object.keys(valor).some(
+        (chave) => !/^(0|[1-9]\d*)$/.test(chave) || Number(chave) >= valor.length,
+      )
+    )
+      return false;
+    return Array.from(valor).every((item) => valorRepresentavel(item, niveis - 1));
+  }
+  if (![Object.prototype, null].includes(Object.getPrototypeOf(valor))) return false;
+  if (Object.getOwnPropertySymbols(valor).length) return false;
+  return Object.values(valor).every((item) => valorRepresentavel(item, niveis - 1));
+}
 
 const temTexto = (pendencia: Pendencia) => Object.keys(pendencia.comando.changes).length > 0;
 
@@ -397,7 +424,24 @@ export function criarMotor({
     );
     const citada = tx.fila().find((p) => p.comando.operation_id === comando.after);
     const epocaVista = visto && comando.observed_version ? (visto.epoca ?? "") : null;
+    const entrada = acaoDe(comando.command);
+    const associados =
+      entrada.acao === "editar"
+        ? Object.keys(comando.changes).flatMap((campo) => [
+            ...(entrada.acompanha?.[campo] ?? []),
+            ...(entrada.limpaAoNulo?.[campo] ?? []),
+          ])
+        : [];
+    const camposVistos =
+      visto &&
+      Object.fromEntries(
+        associados.flatMap((campo) => {
+          const valor = visto.fields[campo];
+          return valor === undefined ? [] : [[campo, valor]];
+        }),
+      );
     tx.enfileirar({
+      ...(camposVistos && Object.keys(camposVistos).length ? { camposVistos } : {}),
       epocaDaVersao: citada?.epocaDaVersao ?? epocaVista,
       comando,
       type: acaoDe(comando.command).type,
@@ -412,6 +456,10 @@ export function criarMotor({
 
   async function registrar({ command, entityId, changes = {}, visto }: Acontecimento) {
     const entrada = acaoDe(command);
+    exigir(
+      Object.values(changes).every((valor) => valorRepresentavel(valor)),
+      "Valor inválido.",
+    );
     exigir(entrada.acao === "criar" || entityId, "Diga qual registro.");
     if (entrada.acao === "criar") {
       exigir(
@@ -455,6 +503,23 @@ export function criarMotor({
       }
       const exclui = entrada.acao === "excluir";
       if (!exclui && Object.keys(alteracoes).length === 0) return nada;
+      if (entrada.acao === "editar") {
+        // Os acompanhantes preservam o que a tela via, mesmo sem mudança de valor.
+        for (const campo of Object.keys(alteracoes)) {
+          for (const acompanhante of entrada.acompanha?.[campo] ?? []) {
+            if (acompanhante in alteracoes) continue;
+            const seen = tela.fields[acompanhante] ?? null;
+            alteracoes[acompanhante] = { seen, next: seen };
+          }
+          if (changes[campo] === null) {
+            for (const acompanhante of entrada.limpaAoNulo?.[campo] ?? []) {
+              if (acompanhante in alteracoes) continue;
+              const seen = tela.fields[acompanhante] ?? null;
+              alteracoes[acompanhante] = { seen, next: null };
+            }
+          }
+        }
+      }
       const parte = entrada.porCampo ? Object.keys(alteracoes).sort().join() : null;
       // Excluído em outro lugar com a tela aberta: excluir já está feito, e o texto fica guardado.
       if (!visivel && exclui) return nada;
@@ -498,13 +563,7 @@ export function criarMotor({
     exigir(bytesDe(comando) <= LIMITES.bytesPorComando, "Este texto é grande demais para enviar.");
     exigir(
       Object.values(comando.changes).every(({ next, seen }) =>
-        [next, ...(seen === undefined ? [] : [seen])].every(
-          (valor) =>
-            valor === null ||
-            typeof valor === "string" ||
-            typeof valor === "boolean" ||
-            (typeof valor === "number" && Number.isFinite(valor)),
-        ),
+        [next, ...(seen === undefined ? [] : [seen])].every((valor) => valorRepresentavel(valor)),
       ),
       "Valor inválido.",
     );
@@ -916,7 +975,8 @@ export function criarMotor({
         ];
       });
       const pendencias = fila.map((pendencia) => {
-        const { comando, type, estado, criadaEm, recibo, recusa, epocaDaVersao } = pendencia;
+        const { comando, type, estado, criadaEm, recibo, recusa, epocaDaVersao, camposVistos } =
+          pendencia;
         return {
           operationId: comando.operation_id,
           entityId: comando.entity_id,
@@ -924,6 +984,7 @@ export function criarMotor({
           estado,
           criadaEm,
           changes: comando.changes,
+          ...(camposVistos && { camposVistos }),
           recibo: recibo ?? null,
           recusa: recusa ?? null,
           atual: outroLado(tx, comando.entity_id, type),
@@ -1050,23 +1111,39 @@ export function criarMotor({
       const necessarios = new Set(
         [...permitidos].filter((campo) => (fields[campo] ?? null) !== (iniciais[campo] ?? null)),
       );
+      const efeitos = new Set(
+        soltas.flatMap(({ comando }) => {
+          const entrada = acaoDe(comando.command);
+          return entrada.acao === "criar" ? [] : [...(entrada.camposAfetados ?? [])];
+        }),
+      );
+      // Uma ação posterior pode desfazer o efeito indireto mesmo quando o valor final coincide
+      // com o da cópia: ambas precisam ser refeitas na ordem em que a pessoa as pediu.
+      for (const campo of efeitos) {
+        if (!(campo in (correcoes ?? {})) && soltas.some(({ comando }) => campo in comando.changes))
+          necessarios.add(campo);
+      }
       const ultimaPorCampo = new Map<string, number>();
       for (const [indice, { comando }] of soltas.entries()) {
         for (const campo of Object.keys(comando.changes)) ultimaPorCampo.set(campo, indice);
       }
-      const grupos: { command: string; changes: Alteracoes }[] = [];
+      const grupos: { command: string; changes: Alteracoes; vistos: Campos }[] = [];
       for (const [indice, { comando }] of soltas.entries()) {
         const entrada = acaoDe(comando.command);
         if (entrada.acao === "excluir") continue;
         const command =
           entrada.acao === "criar" ? comandoPara(base.type, "editar") : comando.command;
+        let grupoDaAcao = -1;
         for (const [campo, mudanca] of Object.entries(comando.changes)) {
           if (!necessarios.has(campo)) continue;
           const next =
-            ultimaPorCampo.get(campo) === indice ? (fields[campo] ?? null) : mudanca.next;
-          // Agrupa o mesmo comando desde que outra ação não tenha tocado nesse campo.
-          let grupo = -1;
-          for (let i = grupos.length - 1; i >= 0; i--) {
+            ultimaPorCampo.get(campo) === indice &&
+            (!efeitos.has(campo) || campo in (correcoes ?? {}))
+              ? (fields[campo] ?? null)
+              : mudanca.next;
+          // Com efeito indireto, nenhuma ação atravessa outra na reconstrução.
+          let grupo = efeitos.size ? grupoDaAcao : -1;
+          for (let i = efeitos.size ? -1 : grupos.length - 1; i >= 0; i--) {
             const anterior = grupos[i] as (typeof grupos)[number];
             if (anterior.command === command) {
               grupo = i;
@@ -1075,10 +1152,14 @@ export function criarMotor({
             if (campo in anterior.changes) break;
           }
           if (grupo < 0) {
-            grupos.push({ command, changes: {} });
+            grupos.push({ command, changes: {}, vistos: {} });
             grupo = grupos.length - 1;
+            grupoDaAcao = grupo;
           }
-          (grupos[grupo] as (typeof grupos)[number]).changes[campo] = { next };
+          const escolhido = grupos[grupo] as (typeof grupos)[number];
+          escolhido.changes[campo] = { next };
+          if (!(campo in escolhido.vistos) && mudanca.seen !== undefined)
+            escolhido.vistos[campo] = mudanca.seen;
         }
       }
       const extras: Alteracoes = {};
@@ -1087,24 +1168,39 @@ export function criarMotor({
           extras[campo] = { next: fields[campo] ?? null };
       }
       if (Object.keys(extras).length)
-        grupos.push({ command: comandoPara(base.type, "editar"), changes: extras });
+        grupos.push({ command: comandoPara(base.type, "editar"), changes: extras, vistos: {} });
       const atuais = { ...iniciais };
       let after = comum.after;
       let primeira = true;
+      const mostrados = new Set(Object.keys(correcoes ?? {}));
       for (const grupo of grupos) {
         const changes: Alteracoes = {};
         for (const [campo, { next }] of Object.entries(grupo.changes)) {
-          const seen = atuais[campo] ?? null;
+          // O cartão não autoriza a substituir um campo que não apresentou à pessoa.
+          const vistoOriginal = grupo.vistos[campo];
+          const seen =
+            !mostrados.has(campo) && vistoOriginal !== undefined
+              ? vistoOriginal
+              : (atuais[campo] ?? null);
           if (seen !== next) changes[campo] = { seen, next };
         }
         if (!Object.keys(changes).length) continue;
         const entrada = acaoDe(grupo.command);
         if (entrada.acao !== "criar") {
+          if (entrada.aoRefazer && Object.hasOwn(correcoes ?? {}, entrada.aoRefazer.campo))
+            Object.assign(changes, entrada.aoRefazer.ajustar(atuais, changes));
           for (const campo of Object.keys(changes)) {
             for (const acompanhante of entrada.acompanha?.[campo] ?? []) {
               if (!(acompanhante in changes)) {
                 const valor = atuais[acompanhante] ?? null;
                 changes[acompanhante] = { seen: valor, next: valor };
+              }
+            }
+            if (changes[campo]?.next === null) {
+              for (const acompanhante of entrada.limpaAoNulo?.[campo] ?? []) {
+                if (!(acompanhante in changes)) {
+                  changes[acompanhante] = { seen: atuais[acompanhante] ?? null, next: null };
+                }
               }
             }
           }
@@ -1122,7 +1218,20 @@ export function criarMotor({
           visto,
         );
         primeira = false;
-        for (const [campo, mudanca] of Object.entries(changes)) atuais[campo] = mudanca.next;
+        for (const [campo, mudanca] of Object.entries(changes)) {
+          atuais[campo] = mudanca.next;
+          mostrados.add(campo);
+        }
+        if (entrada.acao !== "criar") {
+          if (entrada.projetarEfeitos) {
+            const projetados = entrada.projetarEfeitos(atuais, changes);
+            for (const campo of entrada.camposAfetados ?? []) {
+              if (projetados[campo] !== atuais[campo]) mostrados.add(campo);
+            }
+            Object.assign(atuais, projetados);
+          }
+          for (const campo of entrada.camposEfemeros ?? []) atuais[campo] = null;
+        }
       }
     }
   }
@@ -1144,6 +1253,24 @@ export function criarMotor({
       visto !== null &&
       comando.observed_version !== visto.version;
     return !recibo && recusa?.code !== "operacao_anterior_desconhecida" && !outraVersao;
+  }
+
+  function desfazer(recebido: string): Promise<void> {
+    const operationId = recebido.toLowerCase();
+    return armazem.transacao((tx) => {
+      exigir(!encerrado, JA_ENCERRADO);
+      const fila = tx.fila();
+      const pendencia = fila.find((item) => item.comando.operation_id === operationId);
+      exigir(
+        pendencia && pendencia.estado === "pendente" && !pendencia.enviada,
+        "Só é possível desfazer uma mudança que ainda não foi enviada.",
+      );
+      exigir(
+        !fila.some((item) => item.comando.after === operationId),
+        "Há outra mudança apoiada nesta. Desfaça a mais recente primeiro.",
+      );
+      tx.retirar(operationId);
+    });
   }
 
   function resolver(recebido: string, escolha: Escolha, type?: string): Promise<void> {
@@ -1170,6 +1297,44 @@ export function criarMotor({
       // O que se apoia no que está preso vai junto. O que só veio depois de um rascunho, não.
       const parte = primeira < 0 ? null : parteDe((naFila[primeira] as Pendencia).comando);
       const vivas = primeira < 0 ? [] : mesmaCadeia(naFila.slice(primeira), parte);
+      if (escolha.tipo === "descartar_exclusao") {
+        const [presa] = vivas;
+        exigir(presa && presa.comando.operation_id === escolha.operacao, MUDOU);
+        const copia = tx.registro(entityId, tipoDaFila);
+        exigir(escolha.visto ? !deOutraEpoca(tx, escolha.visto) : !copia, MUDOU);
+        const indice = vivas.findIndex((p) => p.comando.operation_id === escolha.exclusao);
+        const exclusao = vivas[indice];
+        exigir(exclusao && acaoDe(exclusao.comando.command).acao === "excluir", MUDOU);
+        // O que veio antes mantém o envelope original, inclusive quando está em dúvida.
+        const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
+        const antes = vivas.slice(0, indice);
+        const depois = vivas.slice(indice + 1);
+        if (indice > 0)
+          exigir(
+            (exclusao.estado === "pendente" || exclusao.estado === "conferir") && !exclusao.enviada,
+            MUDOU,
+          );
+        tx.retirar(exclusao.comando.operation_id);
+        if (depois.length)
+          refazer(tx, entityId, [...anteriores, ...antes], depois, {
+            visto: escolha.visto,
+            comoNova: false,
+          });
+        return;
+      }
+      if (escolha.tipo === "descartar_primeira") {
+        const [presa, ...depois] = vivas;
+        exigir(presa && presa.comando.operation_id === escolha.operacao, MUDOU);
+        const copia = tx.registro(entityId, tipoDaFila);
+        exigir(escolha.visto ? !deOutraEpoca(tx, escolha.visto) : !copia, MUDOU);
+        // A pessoa descarta apenas a ação recusada; as vontades posteriores são refeitas.
+        tx.retirar(presa.comando.operation_id);
+        if (depois.length) {
+          const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
+          refazer(tx, entityId, anteriores, depois, { visto: escolha.visto, comoNova: false });
+        }
+        return;
+      }
       if (escolha.tipo === "descartar") {
         // Descartar o que está preso não desfaz o que o servidor já confirmou.
         for (const { comando, estado } of [...rascunhos, ...vivas]) {
@@ -1237,6 +1402,7 @@ export function criarMotor({
       return emCurso;
     },
     visao,
+    desfazer,
     resolver,
     encerrar() {
       encerrado = true;

@@ -537,7 +537,7 @@ export function comAsPorSair(
       const { notebook_name, ...campos } = chegada;
       const depois = aplicar(id, { ...campos, content: null, created_at: "" }, operacoes);
       if (!depois) return [];
-      const item = { ...naLista(depois, daqui), versoes: chegada.versoes };
+      const item = { ...naLista(depois, daqui), versoes: chegada.versoes ?? 0 };
       const mesmo = depois.notebook_id === chegada.notebook_id;
       return [mesmo ? { ...item, notebook_id: chegada.notebook_id, notebook_name } : item];
     }

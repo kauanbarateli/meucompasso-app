@@ -43,6 +43,11 @@ const entidade: Entidade = {
 
 export const painelNoServidor = definirServidor({
   id: "painel",
+  desativacao: {
+    desativavel: false,
+    motivo: "O Painel é a tela inicial do aplicativo.",
+    foraDaLista: true,
+  },
   inventario: [
     {
       tabela: "public.panel_profiles",

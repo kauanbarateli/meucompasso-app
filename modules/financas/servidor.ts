@@ -94,6 +94,7 @@ import {
 } from "./lib/serie.ts";
 import { tabelas } from "./lib/tabelas.ts";
 
+export { conferirLinhasDoExtrato } from "./lib/conferencia-de-extrato.ts";
 export { contasParaAvisos } from "./lib/leitura.ts";
 
 /** Confere a conta na mesma transação da reserva, sem devolver nome nem valor. */
@@ -602,7 +603,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             },
             amount_cents: { rotulo: "Valor em centavos" },
             occurred_on: { rotulo: "Dia", formato: "dia" },
-            description: { rotulo: "Descrição" },
+            description: { rotulo: "Descrição", protegerPlanilha: true },
             category: {
               rotulo: "Categoria",
               codigos: CATEGORIAS,
@@ -668,7 +669,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
           arquivo: "compras-no-cartao",
           campos: {
             card_id: { rotulo: "Identificador do cartão" },
-            description: { rotulo: "Descrição" },
+            description: { rotulo: "Descrição", protegerPlanilha: true },
             category: {
               rotulo: "Categoria",
               codigos: CATEGORIAS,
@@ -690,7 +691,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             kind: { rotulo: "Tipo", codigos: TIPOS_DE_ITEM, valores: ROTULOS_DOS_TIPOS_DE_ITEM },
             installment: { rotulo: "Parcela" },
             installments: { rotulo: "Parcelas" },
-            description: { rotulo: "Descrição" },
+            description: { rotulo: "Descrição", protegerPlanilha: true },
             category: {
               rotulo: "Categoria",
               codigos: CATEGORIAS_DE_GASTO,
@@ -730,6 +731,42 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
               valores: ROTULOS_DOS_GASTOS,
             },
             amount_cents: { rotulo: "Valor em centavos" },
+          },
+        },
+        mapas_extrato: {
+          titulo: "Formatos dos extratos",
+          arquivo: "formatos-dos-extratos",
+          campos: {
+            account_id: { rotulo: "Conta bancária" },
+            mapping: { rotulo: "Formato" },
+            changed_at: { rotulo: "Alterado em", formato: "instante" },
+          },
+        },
+        lotes_extrato: {
+          titulo: "Lotes de extrato",
+          arquivo: "lotes-de-extrato",
+          campos: {
+            account_id: { rotulo: "Conta bancária" },
+            created_at: { rotulo: "Importado em", formato: "instante" },
+            reverted_at: { rotulo: "Revertido em", formato: "instante" },
+          },
+        },
+        linhas_extrato: {
+          titulo: "Linhas de extrato",
+          arquivo: "linhas-de-extrato",
+          campos: {
+            batch_id: { rotulo: "Lote" },
+            account_id: { rotulo: "Conta bancária" },
+            row_number: { rotulo: "Linha" },
+            occurred_on: { rotulo: "Dia", formato: "dia" },
+            description: { rotulo: "Descrição", protegerPlanilha: true },
+            amount_cents: { rotulo: "Valor em centavos" },
+            occurrence: { rotulo: "Ocorrência" },
+            action: { rotulo: "Ação" },
+            entry_id: { rotulo: "Lançamento" },
+            bill_id: { rotulo: "Conta a pagar" },
+            payment_id: { rotulo: "Pagamento" },
+            reverted_at: { rotulo: "Revertido em", formato: "instante" },
           },
         },
         preferencia: {
@@ -928,6 +965,34 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .orderBy("invoice_month")
             .orderBy("category")
             .execute(),
+          mapas_extrato: await banco
+            .selectFrom("statement_import_maps")
+            .select(["account_id", "mapping", "changed_at"])
+            .where("owner_id", "=", contexto.titular)
+            .execute(),
+          lotes_extrato: await banco
+            .selectFrom("statement_import_batches")
+            .select(["id", "version", "account_id", "created_at", "reverted_at"])
+            .where("owner_id", "=", contexto.titular)
+            .execute(),
+          linhas_extrato: await banco
+            .selectFrom("statement_import_rows")
+            .select([
+              "batch_id",
+              "account_id",
+              "row_number",
+              sql<string>`occurred_on::text`.as("occurred_on"),
+              "description",
+              "amount_cents",
+              "occurrence",
+              "action",
+              "entry_id",
+              "bill_id",
+              "payment_id",
+              "reverted_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .execute(),
           preferencia: await banco
             .selectFrom("money_preferences")
             .select(["hidden", "changed_at"])
@@ -937,6 +1002,9 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       },
       async excluir(contexto) {
         for (const tabela of [
+          "statement_import_rows",
+          "statement_import_batches",
+          "statement_import_maps",
           "card_payment_parts",
           "card_payments",
           "card_items",

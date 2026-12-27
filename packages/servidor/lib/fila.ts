@@ -119,7 +119,13 @@ export async function tomar(
   const corte = somar(agora, -IDADE_DA_FILA_MS);
   const {
     rows: [estado],
-  } = await sql<{ correio: boolean; atrasada: boolean; alerta_ativo: boolean }>`
+  } = await sql<{
+    correio: boolean;
+    atrasada: boolean;
+    alerta_ativo: boolean;
+    alertas: AlertaDeOperacao[];
+    bloqueada: boolean;
+  }>`
     SELECT pg_advisory_xact_lock(hashtext('jobs')),
       CASE WHEN ${verificarCorreio} THEN public.correio_pendente(${agora}::timestamptz)
            ELSE false END AS correio,
@@ -130,11 +136,12 @@ export async function tomar(
       ) ELSE false END AS atrasada,
       CASE WHEN ${Boolean(conferirFila)} THEN coalesce((
         SELECT active FROM operation_diagnostics.episodes WHERE code = 'fila_atrasada'
-      ), false) ELSE false END AS alerta_ativo
+      ), false) ELSE false END AS alerta_ativo,
+      recovery.observe_copy(${agora}::timestamptz) AS alertas,
+      recovery.write_blocked() AS bloqueada
   `.execute(banco);
   let alertaFila: AlertaDeOperacao | null = null;
   if (conferirFila && (estado?.atrasada || estado?.alerta_ativo)) {
-    // Um diagnóstico indisponível não cancela a tomada dos trabalhos.
     await sql`SAVEPOINT diagnostico_da_fila`.execute(banco);
     try {
       alertaFila = await conferirFila(banco, agora);
@@ -143,9 +150,23 @@ export async function tomar(
     }
     await sql`RELEASE SAVEPOINT diagnostico_da_fila`.execute(banco);
   }
+  if (estado?.bloqueada !== false)
+    return {
+      recuperadas: [],
+      posses: [],
+      correio: false,
+      alertas: estado?.alertas ?? [],
+      alertaFila,
+    };
   const recuperadas = await recuperarVencidas(banco, agora);
   const { rows } = await consultaDeTomada(modulos, agora).execute(banco);
-  return { recuperadas, posses: rows as Posse[], correio: estado?.correio ?? false, alertaFila };
+  return {
+    recuperadas,
+    posses: rows as Posse[],
+    correio: estado?.correio ?? false,
+    alertas: estado?.alertas ?? [],
+    alertaFila,
+  };
 }
 
 /** Passado o tempo, o banco encerra a conexão, e nada da transação fica. */
@@ -221,13 +242,16 @@ export async function devolver(
   posse: Posse,
   agora: Instante,
   esperaMs: number | null,
+  pausaDaCopia = false,
 ) {
   const { numAffectedRows } = await sql`
     UPDATE jobs SET status = 'pending', attempts = attempts - 1,
       run_at = ${esperaMs === null ? sql`run_at` : sql`${somar(agora, esperaMs)}`},
       lease_until = NULL, version = version + 1,
-      error_type = 'Desligado', error_code = 'modulo_desligado'
-    WHERE ${daPosse(posse)} AND lease_until > ${agora}
+      error_type = ${pausaDaCopia ? "PausaDaCopia" : "Desligado"},
+      error_code = ${pausaDaCopia ? "indisponivel" : "modulo_desligado"}
+    WHERE ${daPosse(posse)} AND status = 'running'
+      AND (${pausaDaCopia} OR lease_until > ${agora})
   `.execute(banco);
   return numAffectedRows === 1n;
 }

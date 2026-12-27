@@ -22,4 +22,4 @@ Quem opera desliga um módulo ou um conector gravando uma linha no banco, sem pu
 - Até 10 segundos, um processo ainda atende o que foi desligado. Um trabalho que já passou da conferência termina.
 - A cópia para o aparelho não passa pelo interruptor, em nenhum tipo: desligar um módulo não para a cópia dos registros dele. Tirar o tipo da cópia poderia fazer o aparelho apagar o que já tem. **Confirmado em 27/12/2026: fica assim.** Barrar a cópia numa suspeita de vazamento seria outro trabalho.
 - O que o Assistente, os Avisos e a Captura leem de outro módulo não é barrado pelo desligamento desse módulo.
-- A previsão vencida vai ao registro do serviço uma vez, quando a fila toma trabalho ou na limpeza diária: com o serviço parado, pode levar até um dia. 
+- A previsão vencida vai ao registro do serviço uma vez, quando a fila toma trabalho ou na limpeza diária: com o serviço parado, pode levar até um dia.

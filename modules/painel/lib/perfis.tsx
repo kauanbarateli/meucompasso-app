@@ -114,9 +114,11 @@ export function ProvedorDePerfis({
   useEffect(() => {
     if (janela) dialogo.current?.showModal();
   }, [janela]);
-  const atual =
+  const escolhido =
     estado.perfis.find((perfil) => perfil.id === estado.selecionado) ?? estado.perfis[0];
-  if (!atual) throw new Error("Nenhum perfil no Painel.");
+  if (!escolhido) throw new Error("Nenhum perfil no Painel.");
+  // Com o tipo dito, a certeza vale também dentro das funções declaradas abaixo.
+  const atual: PerfilDoPainel = escolhido;
   const sujo =
     janela === "editar" && rascunho !== null && JSON.stringify(rascunho) !== JSON.stringify(atual);
   useProtegerRascunho(sujo);

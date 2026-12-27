@@ -54,6 +54,8 @@ export interface PortaDeDados {
     parametros?: Record<string, string>,
     opcoes?: OpcoesDaConsulta,
   ): Promise<unknown>;
+  /** Leitura sem escrita quando a entrada precisa viajar no corpo, sem endereço nem fila. */
+  consultarComCorpo?(nome: string, entrada: unknown): Promise<unknown>;
   /** Lança `FalhaDeDados` quando não há recibo. */
   enviar(operacao: Operacao): Promise<Recibo>;
   /** Acrescenta a correção a um envio guardado sem resposta, quando a casca oferece fila. */

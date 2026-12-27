@@ -28,7 +28,7 @@ Com o app aberto e sem mudanças, a próxima sincronização fica em uma janela 
 
 Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem internet, esperando, enviando ou precisa de você. Em dia, não mostra nada. A janela que ele abre traz a última atualização, quantas mudanças esperam, a próxima tentativa e "Tentar agora".
 
-Campo mudado nos dois lados mostra os dois valores, e a escolha vira um comando novo. Tarefa excluída em outro lugar não volta sozinha: o que foi escrito neste Mac fica como rascunho, para criar de novo ou descartar. `pacote/envio.ts` é a lógica, testada com o motor em memória; `pacote/indicador-do-envio.tsx` é a tela. Editar e excluir sem internet ainda não existem na tela.
+Campo mudado nos dois lados mostra os dois valores, e a escolha vira um comando novo. Dia e hora são escolhidos juntos. Tarefa excluída em outro lugar não volta sozinha: o que foi escrito neste Mac fica como rascunho, para criar de novo ou descartar. `pacote/envio.ts` é a lógica; `pacote/indicador-do-envio.tsx` é a tela. Na cópia conferida, Lista, detalhe e Quadro usam a fila para criar, editar, mudar situação, mover e excluir. Uma exclusão ainda não enviada e sem dependentes pode ser desfeita.
 
 ## Comandos
 

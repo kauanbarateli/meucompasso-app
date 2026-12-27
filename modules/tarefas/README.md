@@ -25,12 +25,12 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - A lista e o Painel usam a mesma classificação no fuso da conta. Atrasadas ainda estão em aberto. Uma concluída com prazo passado fica em Hoje até virar o dia e depois passa a Concluídas antes. Canceladas e excluídas têm filtros próprios.
 - A lista ordena por prazo, hora e identificador. Hora ausente vem por último no dia. A tela mostra até 100 linhas por grupo e pode mostrar mais sob demanda.
 - Lista e Quadro usam a mesma consulta e preservam o filtro no endereço. O Quadro agrupa pausadas em Em andamento e mostra as 20 conclusões mais recentes antes de “Ver mais”.
-- O comando de mover leva a coluna de origem e confirma situação e posição juntos. Quando origem e destino coincidem, altera só a ordem e conserva a situação atual e a data de conclusão. Na troca de coluna vale a última gravação confirmada pelo servidor, inclusive entre abas. Prazo e prioridade continuam os mesmos.
+- O comando de mover leva a coluna de origem e confirma situação e posição juntos. Quando origem e destino coincidem, altera só a ordem e conserva a situação atual e a data de conclusão. Na troca de coluna há conflito quando a coluna atual não é a origem nem o destino vistos no pedido; reordenar na mesma coluna preserva a situação atual sem conflito. Prazo e prioridade continuam os mesmos.
 - O aplicativo é o único que move no Quadro, pois o pedido altera a ordem pessoal. Clientes de fora continuam usando os comandos de situação da tarefa.
 - A posição pertence ao titular. Tarefas antigas usam o identificador como posição virtual. Quando as posições vizinhas não deixam espaço, só a coluna de destino é espaçada de novo. A exportação usa números de ordem.
 - A criação manda todos os campos: o serviço não completa o que a tela não mostrou.
 - A tarefa nasce em aberto, na posição virtual correspondente ao seu identificador, entre as posições existentes. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.
-- Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa.
+- Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa. Uma escolha de conflito decide dia e hora juntos, inclusive quando apenas um deles foi alterado nos dois aparelhos.
 - Excluir marca a tarefa por 30 dias, preservando identificador e histórico de versão; restaurar retorna a mesma tarefa. Depois do prazo, a limpeza do serviço a remove.
 - A exclusão só é aplicada à versão vista. Nas edições, campos independentes se combinam e o mesmo campo alterado em dois lugares gera conflito. A folha confere a versão antes de salvar e conserva os valores da pessoa até a confirmação.
 - A folha lateral guarda no endereço só o identificador. Usa o histórico compartilhado para voltar, protege o envio em andamento e devolve foco e posição à lista.
@@ -71,6 +71,7 @@ Na amostra local do Chromium a 1440 px, com 2.000 tarefas sintéticas no Postgre
 
 A cópia inclui a ordem escolhida no Quadro, sem expor as chaves internas de ordenação. **Ameaça:** omitir posições perde a organização; consultar sem titular expõe a de outra conta. **Motivo:** a exportação usa a leitura filtrada e a política por linha. **Limite:** a ordem e as tarefas são tipos com retratos separados e podem refletir instantes diferentes; a leitura da ordem materializa as tarefas do titular.
 
+Uma redistribuição toca no máximo 500 cartões da coluna de destino e publica cada posição alterada no diário, na mesma transação, sem avançar a versão de conteúdo dos outros cartões.
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.

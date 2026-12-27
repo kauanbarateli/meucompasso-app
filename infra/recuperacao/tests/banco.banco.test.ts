@@ -830,6 +830,16 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM credit_cards c JOIN ledger_entries l USING (owner_id) LIMIT 1`,
     `INSERT INTO card_payment_parts (owner_id, payment_id, invoice_month, category, amount_cents)
        SELECT owner_id, id, '2026-04', 'outros', amount_cents FROM card_payments`,
+    `INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at)
+       SELECT owner_id, id, '{"data":"dia_mes_ano"}'::jsonb, now() FROM bank_accounts`,
+    `INSERT INTO statement_import_batches
+         (owner_id, id, account_id, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, now(), now(), 'web' FROM bank_accounts`,
+    `INSERT INTO statement_import_rows
+         (owner_id, batch_id, account_id, row_number, occurred_on, description, amount_cents,
+          occurrence, action, entry_id, entry_version)
+       SELECT owner_id, id, account_id, 1, '2026-03-17', 'Extrato sintético', -5000, 1,
+              'create', NULL, NULL FROM statement_import_batches`,
     `INSERT INTO money_preferences (owner_id, version, hidden, changed_at, changed_channel)
        SELECT owner_id, 2, TRUE, now(), 'web' FROM accounts ORDER BY owner_id LIMIT 1`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
@@ -2339,7 +2349,7 @@ describe("quando a trilha não basta", () => {
   it.each([
     ["a origem voltou no tempo", "UPDATE recovery.state SET last_point = 'de-antes'"],
     ["o esquema mudou", "INSERT INTO migrations.applied (name, checksum) VALUES ('nova', 'x')"],
-    ["uma tabela foi esvaziada", "TRUNCATE task_positions, tasks"],
+    ["uma tabela foi esvaziada", "TRUNCATE project_tasks, task_positions, tasks"],
   ])("faz outra completa quando %s", async (_caso, mudanca) => {
     const { origem, armazem } = await doisPontos();
     await cenario.sql(origem.base, mudanca);

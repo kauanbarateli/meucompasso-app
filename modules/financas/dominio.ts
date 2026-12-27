@@ -587,4 +587,15 @@ export function progressoDaMeta(alvo: Centavos, aportes: readonly Centavos[]) {
   return { separado, porcentagem: Math.floor((separado * 100) / alvo) };
 }
 
+export {
+  type EfeitoDoExtrato,
+  type LinhaDoExtrato,
+  lerExtratoCsv,
+  type MapaDoExtrato,
+  type OcorrenciaImportada,
+  type PossivelVinculo,
+  planejarReversaoDoExtrato,
+  preverExtrato,
+  protegerTextoNaPlanilha,
+} from "./lib/extrato.ts";
 export { type LinhaDoOfx, lerExtratoOfx } from "./lib/ofx.ts";

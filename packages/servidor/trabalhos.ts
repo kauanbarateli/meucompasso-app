@@ -293,8 +293,10 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     let preparado: unknown;
     try {
       preparado = await preparar(posse);
-      const codigo = await banco.comoPessoa(posse.titular, (transacao) =>
-        efetivar(transacao, posse, preparado, inicio),
+      const codigo = await banco.comoPessoa(
+        posse.titular,
+        (transacao) => efetivar(transacao, posse, preparado, inicio),
+        { prazoFila: true },
       );
       if (codigo === "cancelado") await compensarPreparacao(posse, preparado).catch(() => {});
       anotar(posse.modulo, codigo, posse.tentativas, inicio, undefined, posse.titular);
@@ -303,6 +305,22 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       if (erro instanceof PossePerdida) {
         anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio, undefined, posse.titular);
         return;
+      }
+      {
+        const pausada = await banco
+          .comoExecutor(async (transacao) => {
+            const { rows } = await sql<{
+              bloqueada: boolean;
+            }>`SELECT recovery.write_blocked() AS bloqueada`.execute(transacao);
+            if (!rows[0]?.bloqueada) return false;
+            await devolver(transacao, posse, relogio.agora(), null, true);
+            return true;
+          })
+          .catch(() => false);
+        if (pausada) {
+          anotar(posse.modulo, "desligado", posse.tentativas, inicio, undefined, posse.titular);
+          return;
+        }
       }
       if (erro instanceof Desativado) {
         // Sem resposta do banco, a posse vence e o trabalho volta: a pergunta se repete.
@@ -359,8 +377,8 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
    */
   async function reivindicar(parados: Set<string>, verificarCorreio: boolean) {
     const inicio = performance.now();
-    const { recuperadas, posses, correio, vencidas, alertaFila } = await banco.comoExecutor(
-      async (transacao) => {
+    const { recuperadas, posses, correio, vencidas, alertas, alertaFila } =
+      await banco.comoExecutor(async (transacao) => {
         const alvos = [...modulos.keys()].filter((id) => !parados.has(id));
         const tomada = await tomar(
           transacao,
@@ -383,11 +401,11 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
           recuperadas: tomada.recuperadas,
           posses: ligadas,
           correio: tomada.correio,
+          alertas: tomada.alertas,
           alertaFila: tomada.alertaFila,
           vencidas: await anotarPrevisoesVencidas(transacao, relogio.agora()),
         };
-      },
-    );
+      });
     try {
       fontes.diagnosticoDaFila?.avisar(alertaFila);
     } catch {
@@ -397,6 +415,9 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       if (status === "failed") anotar(modulo, "falha_definitiva", tentativas, performance.now());
     }
     await registrarVencidas(vencidas, inicio);
+    if (fontes.enviarAlerta) {
+      for (const alerta of alertas) await enviarComRepeticao(fontes.enviarAlerta, alerta, () => {});
+    }
     return { posses, correio };
   }
 
@@ -555,9 +576,12 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   async function limpar() {
     await apagarDaIdentidade();
     const inicio = performance.now();
-    const apagadas = await banco.comoExecutor((transacao) =>
-      apagarVencidos(transacao, relogio.agora()),
-    );
+    let apagadas = 0;
+    let lote: number;
+    do {
+      lote = await banco.comoExecutor((transacao) => apagarVencidos(transacao, relogio.agora()));
+      apagadas += lote;
+    } while (lote >= LIMITES.loteDaLimpeza);
     await apagarExcluidos();
     await apagarChavesSemTitular();
     anotarLimpeza(null, "ok", inicio, { contagem: apagadas });

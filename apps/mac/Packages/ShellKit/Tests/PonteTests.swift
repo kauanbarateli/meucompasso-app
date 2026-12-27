@@ -122,6 +122,14 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(resposta as NSDictionary, esperado as NSDictionary)
     }
 
+    func testDiagnosticoDistingueAsTelasNovas() throws {
+        for tela in [AvisoDeDiagnostico.Tela.habitos, .agenda, .financas] {
+            let pedido: [String: Any] = ["contract": "ponte-mac/v1", "type": "diagnostico",
+                                         "code": "falha_interface", "screen": tela.rawValue]
+            XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: tela)))
+        }
+    }
+
     func testAEntradaVaiEVoltaComoNosExemplos() throws {
         for (arquivo, pedido) in [
             ("pedido.acesso.exemplo.json", PedidoDaPonte.acesso),
@@ -166,6 +174,22 @@ final class PonteTests: XCTestCase {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("../../../../../contracts/ponte-mac/v1")
             .standardized
+    }
+
+    func testPreviaDeExtratoAceitaApenasArquivoLimitado() throws {
+        let exemplo = try json(pasta().appendingPathComponent("pedido.previa-extrato.exemplo.json"))
+        guard case .preverExtrato(let corpo) = try Ponte.ler(exemplo).get(),
+              let lido = try JSONSerialization.jsonObject(with: corpo) as? [String: Any] else {
+            return XCTFail("A prévia deve viajar em JSON pela ponte.")
+        }
+        XCTAssertEqual(lido["format"] as? String, "ofx")
+        let grande: [String: Any] = [
+            "contract": "ponte-mac/v1", "type": "preverExtrato", "body": [
+                "account_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12", "format": "ofx",
+                "content": String(repeating: "A", count: 2_666_672),
+            ],
+        ]
+        XCTAssertThrowsError(try Ponte.ler(grande).get())
     }
 
     private func arquivosDoContrato() throws -> [URL] {

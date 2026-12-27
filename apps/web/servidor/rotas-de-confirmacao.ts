@@ -1,6 +1,7 @@
 import { confirmarEmail, trocarEmail } from "@app/conta/contrato";
 import { solicitarConfirmacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
+import { comPrazoDaCopia } from "@app/servidor/banco";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -64,51 +65,53 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
     const conta = await titular(pedido, servico);
     if (!conta) return recusa();
     const corpo = await lerCorpo(pedido);
-    if (tipo === "trocar") {
-      const dados = trocarEmail.safeParse(corpo);
-      if (!dados.success) return recusa();
-      const aceita = await servico.identidade.trocarEmail(
-        conta,
-        dados.data.email,
-        dados.data.senhaAtual,
-        servico.relogio.agora(),
-      );
-      if (aceita === "senha_incorreta")
-        return responder(403, {
-          error: { code: "senha_atual_incorreta", message: "A senha atual está incorreta." },
-        });
-      if (aceita === "mudou")
-        return responder(409, {
-          error: { code: "conflito", message: "Os dados mudaram. Tente novamente." },
-        });
-      servico.depoisDaResposta(async () => {
-        await enviarConfirmacao(servico, conta);
-      });
-      return responder(200, { data: { ok: true } });
-    }
-    if (tipo === "reenviar") {
-      await enviarConfirmacao(servico, conta);
-      return responder(200, { data: { ok: true } });
-    }
-    const prova = confirmarEmail.safeParse(corpo);
-    if (!prova.success) return recusa();
-    const confirmado = await servico.identidade.confirmacaoDeEmail.confirmar(
-      conta,
-      prova.data,
-      servico.relogio.agora(),
-      (para) =>
-        servico.enviarEmail?.({
-          tipo: "email_trocado",
+    return await comPrazoDaCopia(servico.banco, async () => {
+      if (tipo === "trocar") {
+        const dados = trocarEmail.safeParse(corpo);
+        if (!dados.success) return recusa();
+        const aceita = await servico.identidade.trocarEmail(
           conta,
-          para,
-          assunto: "O e-mail da sua conta mudou",
-          texto:
-            "O endereço da sua conta foi alterado. Se não reconhece esta alteração, procure atendimento.",
-        }),
-    );
-    return confirmado ? responder(200, { data: { ok: true } }) : recusa();
+          dados.data.email,
+          dados.data.senhaAtual,
+          servico.relogio.agora(),
+        );
+        if (aceita === "senha_incorreta")
+          return responder(403, {
+            error: { code: "senha_atual_incorreta", message: "A senha atual está incorreta." },
+          });
+        if (aceita === "mudou")
+          return responder(409, {
+            error: { code: "conflito", message: "Os dados mudaram. Tente novamente." },
+          });
+        servico.depoisDaResposta(async () => {
+          await comPrazoDaCopia(servico.banco, () => enviarConfirmacao(servico, conta));
+        });
+        return responder(200, { data: { ok: true } });
+      }
+      if (tipo === "reenviar") {
+        await enviarConfirmacao(servico, conta);
+        return responder(200, { data: { ok: true } });
+      }
+      const prova = confirmarEmail.safeParse(corpo);
+      if (!prova.success) return recusa();
+      const confirmado = await servico.identidade.confirmacaoDeEmail.confirmar(
+        conta,
+        prova.data,
+        servico.relogio.agora(),
+        (para) =>
+          servico.enviarEmail?.({
+            tipo: "email_trocado",
+            conta,
+            para,
+            assunto: "O e-mail da sua conta mudou",
+            texto:
+              "O endereço da sua conta foi alterado. Se não reconhece esta alteração, procure atendimento.",
+          }),
+      );
+      return confirmado ? responder(200, { data: { ok: true } }) : recusa();
+    });
   } catch (erro) {
-    if (erro instanceof Recusa) return recusa();
+    if (erro instanceof Recusa && erro.codigo !== "indisponivel") return recusa();
     return responder(503, {
       error: { code: "indisponivel", message: "Não foi possível concluir agora. Tente novamente." },
     });

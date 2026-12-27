@@ -34,8 +34,10 @@ const PASTA = "exclusoes/";
 const CABECA = "cabecas/exclusoes";
 
 interface Cabeca {
+  format_version: 2;
   number: number;
   after?: number;
+  after_identity: string | null;
   digest: string | null;
 }
 
@@ -51,6 +53,7 @@ interface Item extends EventoDeExclusao {
 
 export interface ListaDeExclusoes {
   inicio: number;
+  identidadeInicio: string | null;
   nomes: string[];
   eventos: EventoDeExclusao[];
   exclusoes: Exclusao[];
@@ -73,8 +76,23 @@ function exigirSoIdentificadores(exclusao: Exclusao) {
 const nomeDoItem = (numero: number) => `${PASTA}${String(numero).padStart(12, "0")}`;
 const resumo = (corpo: Buffer) => createHash("sha256").update(corpo).digest("hex");
 
-function publicar(armazem: Armazem, numero: number, digest: string | null, inicio = 0) {
-  const cabeca: Cabeca = { number: numero, digest, ...(inicio && { after: inicio }) };
+function publicar(
+  armazem: Armazem,
+  numero: number,
+  digest: string | null,
+  inicio = 0,
+  identidadeInicio: string | null = null,
+) {
+  if ((inicio === 0 && identidadeInicio !== null) || (inicio > 0 && !identidadeInicio)) {
+    throw new ListaDeExclusoesIlegivel("Formato sem identidade do marco de exclusões.");
+  }
+  const cabeca: Cabeca = {
+    format_version: 2,
+    number: numero,
+    digest,
+    after_identity: identidadeInicio,
+    ...(inicio && { after: inicio }),
+  };
   armazem.publicarCabeca("exclusoes", Buffer.from(JSON.stringify(cabeca)));
 }
 
@@ -93,6 +111,13 @@ function lerLista(armazem: Armazem, recuperarPendente = false) {
   const cabeca = JSON.parse(lerComMarca(armazem, CABECA).toString("utf8")) as Cabeca;
   const nomes = armazem.listar(PASTA);
   const inicio = cabeca.after ?? 0;
+  if (
+    cabeca.format_version !== 2 ||
+    (inicio === 0 && cabeca.after_identity !== null) ||
+    (inicio > 0 && !/^[0-9a-f]{64}$/.test(cabeca.after_identity ?? ""))
+  ) {
+    throw new ListaDeExclusoesIlegivel("Formato de exclusões sem identidade do marco.");
+  }
   if (
     !Number.isSafeInteger(inicio) ||
     inicio < 0 ||
@@ -144,6 +169,7 @@ function lerLista(armazem: Armazem, recuperarPendente = false) {
   }
   return {
     inicio,
+    identidadeInicio: cabeca.after_identity,
     fim,
     nomes,
     eventos,
@@ -155,8 +181,8 @@ function lerLista(armazem: Armazem, recuperarPendente = false) {
 }
 
 export function lerExclusoes(armazem: Armazem): ListaDeExclusoes {
-  const { inicio, nomes, eventos, exclusoes, resumos } = lerLista(armazem);
-  return { inicio, nomes, eventos, exclusoes, resumos };
+  const { inicio, identidadeInicio, nomes, eventos, exclusoes, resumos } = lerLista(armazem);
+  return { inicio, identidadeInicio, nomes, eventos, exclusoes, resumos };
 }
 
 export function prepararExclusoes(armazem: Armazem, primeiroPonto: boolean) {
@@ -186,10 +212,10 @@ export function registrarExclusao(armazem: Armazem, exclusao: Exclusao, quando: 
     if (armazem.listar("reconciliacao/pendente").length) {
       throw new Error("Termine a reconciliação do preparo antes de anotar uma exclusão.");
     }
-    const { inicio, fim, resumos, pendente, ultimo } = lerLista(armazem, true);
+    const { inicio, identidadeInicio, fim, resumos, pendente, ultimo } = lerLista(armazem, true);
     const anterior = resumos.at(-1) ?? null;
     if (pendente) {
-      publicar(armazem, fim, anterior, inicio);
+      publicar(armazem, fim, anterior, inicio, identidadeInicio);
       if (
         ultimo?.occurred_at === data &&
         JSON.stringify(ultimo.exclusion) === JSON.stringify(exclusao)
@@ -197,7 +223,14 @@ export function registrarExclusao(armazem: Armazem, exclusao: Exclusao, quando: 
         return;
       }
     }
-    guardarEvento(armazem, fim + 1, anterior, { occurred_at: data, exclusion: exclusao }, inicio);
+    guardarEvento(
+      armazem,
+      fim + 1,
+      anterior,
+      { occurred_at: data, exclusion: exclusao },
+      inicio,
+      identidadeInicio,
+    );
   });
 }
 
@@ -207,12 +240,13 @@ function guardarEvento(
   anterior: string | null,
   evento: EventoDeExclusao,
   inicio: number,
+  identidadeInicio: string | null,
 ) {
   const item: Item = { number: numero, previous: anterior, ...evento };
   const corpo = Buffer.from(JSON.stringify(item));
   armazem.guardar(nomeDoItem(numero), corpo);
   const digest = resumo(corpo);
-  publicar(armazem, numero, digest, inicio);
+  publicar(armazem, numero, digest, inicio, identidadeInicio);
   return digest;
 }
 
@@ -223,16 +257,33 @@ export function identidadeDoEvento({ occurred_at, exclusion }: EventoDeExclusao)
   ]);
 }
 
+export function resumoDaIdentidade(evento: EventoDeExclusao) {
+  return resumo(Buffer.from(identidadeDoEvento(evento)));
+}
+
 /** Completa a lista local dentro da trava de exclusões, usando o acervo já autenticado. */
 export function completarExclusoes(
   armazem: Armazem,
   eventos: EventoDeExclusao[],
   depoisDe?: number,
+  identidadeInicio: string | null = null,
 ) {
   if (!armazem.listar(CABECA).includes(CABECA) && !armazem.listar(PASTA).length) {
-    publicar(armazem, depoisDe ?? 0, null, depoisDe);
+    publicar(armazem, depoisDe ?? 0, null, depoisDe, identidadeInicio);
   }
   const lista = lerLista(armazem, true);
+  if (depoisDe !== undefined && depoisDe > 0) {
+    const eventoDoMarco = lista.eventos[depoisDe - lista.inicio - 1];
+    const local =
+      depoisDe === lista.inicio
+        ? lista.identidadeInicio
+        : eventoDoMarco
+          ? resumoDaIdentidade(eventoDoMarco)
+          : undefined;
+    if (local !== identidadeInicio) {
+      throw new ListaDeExclusoesIlegivel("Identidade do marco de exclusões diverge.");
+    }
+  }
   let novos = eventos;
   if (depoisDe !== undefined) {
     const deslocamento = depoisDe - lista.inicio;
@@ -251,12 +302,19 @@ export function completarExclusoes(
   const conhecidas = new Set(lista.eventos.map(identidadeDoEvento));
   let anterior = lista.resumos.at(-1) ?? null;
   let numero = lista.fim;
-  if (lista.pendente) publicar(armazem, numero, anterior, lista.inicio);
+  if (lista.pendente) publicar(armazem, numero, anterior, lista.inicio, lista.identidadeInicio);
   for (const evento of novos) {
     exigirSoIdentificadores(evento.exclusion);
     const identidade = identidadeDoEvento(evento);
     if (depoisDe === undefined && conhecidas.has(identidade)) continue;
-    anterior = guardarEvento(armazem, ++numero, anterior, evento, lista.inicio);
+    anterior = guardarEvento(
+      armazem,
+      ++numero,
+      anterior,
+      evento,
+      lista.inicio,
+      lista.identidadeInicio,
+    );
     conhecidas.add(identidade);
   }
 }
@@ -413,6 +471,28 @@ async function reaplicarUma(conexao: pg.Client, e: Exclusao, doTitular: string[]
   } else {
     if (!doTitular.includes(e.table)) {
       throw new Error(`Exclusão de uma tabela que o ponto não tem: ${e.table}.`);
+    }
+    if (e.table === "google_calendars") {
+      return emTransacaoDeExclusao(conexao, async () => {
+        const valores = [e.owner_id, e.id, e.version];
+        const elegivel = await conexao.query(
+          "SELECT 1 FROM google_calendars WHERE owner_id = $1 AND id = $2 AND version <= $3::numeric FOR UPDATE",
+          valores,
+        );
+        if (!elegivel.rowCount) return false;
+        for (const filha of ["google_event_loads", "google_events"]) {
+          if (doTitular.includes(filha))
+            await conexao.query(
+              `DELETE FROM public."${filha}" WHERE owner_id = $1 AND calendar_id = $2`,
+              valores.slice(0, 2),
+            );
+        }
+        const apagado = await conexao.query(
+          "DELETE FROM google_calendars WHERE owner_id = $1 AND id = $2 AND version <= $3::numeric",
+          valores,
+        );
+        return Boolean(apagado.rowCount);
+      });
     }
     if (e.table === "drive_entries") {
       return emTransacaoDeExclusao(conexao, async () => {

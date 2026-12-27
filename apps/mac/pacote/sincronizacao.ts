@@ -60,6 +60,54 @@ function sessaoOuTransporteParou(codigo: string) {
   ].includes(codigo);
 }
 
+/** O app usa o mesmo ponto de comandos do navegador, um envelope por pedido. */
+export async function enviarLoteDoMac(
+  pedido: PedidoDeEnvio,
+  enviar: PortaDeDadosDoMac["enviar"],
+  exigirTelaLiberada: () => void,
+  agora: FontesDaOperacao["relogio"]["agora"],
+  aoReceberRecibo: (comando: Comando, recibo: Recibo) => void,
+): Promise<RespostaDeEnvio> {
+  const results: Extract<RespostaDeEnvio, { results: unknown }>["results"] = [];
+  let parada: ReturnType<typeof erroDaPonte> | undefined;
+  for (const comando of pedido.commands) {
+    if (parada) {
+      results.push({ operation_id: comando.operation_id, error: parada });
+      continue;
+    }
+    try {
+      exigirTelaLiberada();
+      const receipt = (await enviar({
+        ...comando,
+        created_at: instante(comando.created_at),
+      })) as Recibo;
+      if (
+        receipt.operation_id !== comando.operation_id ||
+        receipt.entity_id !== comando.entity_id
+      ) {
+        throw new FalhaDeDados("sem_resposta", "O recibo não corresponde ao envio.");
+      }
+      results.push({ operation_id: comando.operation_id, receipt });
+      aoReceberRecibo(comando, receipt);
+    } catch (erro) {
+      const error = erroDaPonte(erro);
+      if (sessaoOuTransporteParou(error.code)) {
+        if (!results.length)
+          return { contract: pedido.contract, request_id: pedido.request_id, error };
+        parada = error;
+      }
+      results.push({ operation_id: comando.operation_id, error });
+    }
+  }
+  return {
+    contract: pedido.contract,
+    request_id: pedido.request_id,
+    epoch: pedido.epoch,
+    server_time: agora(),
+    results,
+  };
+}
+
 export function criarSincronizacaoDoMac(
   canal: CanalDaPonte,
   dados: PortaDeDadosDoMac,
@@ -125,47 +173,14 @@ export function criarSincronizacaoDoMac(
     }
   }
 
-  /** O app usa o mesmo ponto de comandos do navegador, um envelope por pedido. */
-  async function enviar(pedido: PedidoDeEnvio): Promise<RespostaDeEnvio> {
-    const results: Extract<RespostaDeEnvio, { results: unknown }>["results"] = [];
-    let parada: ReturnType<typeof erroDaPonte> | undefined;
-    for (const comando of pedido.commands) {
-      if (parada) {
-        results.push({ operation_id: comando.operation_id, error: parada });
-        continue;
-      }
-      try {
-        exigirTelaLiberada();
-        const receipt = (await dados.enviar({
-          ...comando,
-          created_at: instante(comando.created_at),
-        })) as Recibo;
-        if (
-          receipt.operation_id !== comando.operation_id ||
-          receipt.entity_id !== comando.entity_id
-        ) {
-          throw new FalhaDeDados("sem_resposta", "O recibo não corresponde ao envio.");
-        }
-        results.push({ operation_id: comando.operation_id, receipt });
-        aoReceberRecibo(comando, receipt);
-      } catch (erro) {
-        const error = erroDaPonte(erro);
-        if (sessaoOuTransporteParou(error.code)) {
-          if (!results.length)
-            return { contract: pedido.contract, request_id: pedido.request_id, error };
-          parada = error;
-        }
-        results.push({ operation_id: comando.operation_id, error });
-      }
-    }
-    return {
-      contract: pedido.contract,
-      request_id: pedido.request_id,
-      epoch: pedido.epoch,
-      server_time: fontes.relogio.agora(),
-      results,
-    };
-  }
+  const enviar = (pedido: PedidoDeEnvio) =>
+    enviarLoteDoMac(
+      pedido,
+      (operacao) => dados.enviar(operacao),
+      exigirTelaLiberada,
+      () => fontes.relogio.agora(),
+      aoReceberRecibo,
+    );
 
   const motor = criarMotor({
     ...fontes,
@@ -202,6 +217,7 @@ export function criarSincronizacaoDoMac(
     ...ciclo,
     visao: motor.visao,
     adotar: motor.adotar,
+    desfazer: motor.desfazer,
     resolver: motor.resolver,
     capturas: capturasNoServico(dados, fontes),
     ultimaLeitura: () => armazem.transacao((tx) => tx.marcos().ultimaLeitura ?? null),

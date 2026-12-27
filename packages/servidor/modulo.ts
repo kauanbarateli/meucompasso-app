@@ -158,6 +158,11 @@ export type ComandoComImpedimento = Comando & {
    * tela, é conflito. Só na edição.
    */
   exigeVersaoVista?(campos: Campos): boolean;
+  /** Divergências que dependem da semântica do pedido, comparadas dentro da transação. */
+  conflitosAdicionais?(
+    atual: Registro,
+    campos: Campos,
+  ): readonly { field: string; current?: unknown }[];
   /**
    * Um comando de outro registro, na mesma transação e antes de gravar este. Não sendo aplicado,
    * este é recusado e nada muda. Só na edição.
@@ -179,6 +184,8 @@ export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
   entrada: ZodType<Entrada>;
   /** Onde estão as linhas. */
   carregar(contexto: Contexto, entrada: Entrada): Promise<Linhas>;
+  /** Leitura sem os efeitos opcionais quando a escrita está pausada. */
+  carregarSemEfeito?(contexto: Contexto, entrada: Entrada): Promise<Linhas>;
   /** O que aparece. Nulo quer dizer que o registro pedido não existe para este titular. */
   montar(linhas: Linhas, entrada: Entrada): unknown;
 };
@@ -186,6 +193,8 @@ export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
 export type CampoDaCopia = {
   rotulo: string;
   formato?: "instante" | "dia" | "arquivos" | "arquivo-da-copia";
+  /** Protege texto pessoal se a leitura for copiada para uma planilha. */
+  protegerPlanilha?: boolean;
 } & (
   | { valores?: never; codigos?: never }
   | {

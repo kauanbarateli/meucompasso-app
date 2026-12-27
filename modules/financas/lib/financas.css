@@ -244,3 +244,18 @@
     grid-row: 1;
   }
 }
+
+.financas-extrato-colunas {
+  display: grid;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  border-radius: var(--mc-radius-10);
+}
+.financas-extrato-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-10) var(--mc-space-6);
+}

@@ -1,11 +1,13 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./casca.ts";
+import { observarCapa } from "./diagnostico-da-capa.ts";
 
 const imagem = fileURLToPath(new URL("../tests/fixtures/imagem-larga.png", import.meta.url));
 const pequena = fileURLToPath(new URL("../tests/fixtures/imagem-valida.png", import.meta.url));
 
 test("escolhe a capa pelo teclado, cancela e restaura a paisagem", async ({ page, app, casca }) => {
   test.skip(casca !== "next", "A prova usa a guarda privada de arquivos da casca web.");
+  const diagnosticar = observarCapa(page);
   await app.abrir();
   await page.getByRole("link", { name: /Minha conta/ }).click();
   const ajustes = page.locator("section.conta-aparencia");
@@ -24,7 +26,7 @@ test("escolhe a capa pelo teclado, cancela e restaura a paisagem", async ({ page
   await ajustes.getByRole("button", { name: "Escolher imagem do Painel" }).click();
   await janela.getByLabel("Escolher imagem JPEG ou PNG").setInputFiles(imagem);
   await janela.getByRole("button", { name: "Aplicar imagem" }).click();
-  await expect(janela).toBeHidden();
+  await diagnosticar(janela, ["imagem-larga.png", "imagem-valida.png"]);
   await page.getByRole("link", { name: "Painel", exact: true }).click();
   await expect(page.locator(".painel-cabecalho img")).toHaveAttribute("src", /^data:image\//);
   await page.getByRole("link", { name: /Minha conta/ }).click();

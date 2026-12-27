@@ -19,6 +19,7 @@ const rotulos: Record<string, string> = {
   due_on: "Prazo",
   due_time: "Hora",
   status: "Situação",
+  board_move: "Movimento no Quadro",
 };
 
 /** O prazo como a lista escreve: dia, mês e ano, sem passar por fuso. */
@@ -30,6 +31,16 @@ const diaEscrito = new Intl.DateTimeFormat("pt-BR", {
 });
 
 function escrever(campo: string, valor: unknown): string {
+  if (campo === "board_move" && valor && typeof valor === "object" && "column" in valor) {
+    const nomes: Record<string, string> = {
+      open: "A fazer",
+      in_progress: "Em andamento",
+      done: "Concluída",
+    };
+    const coluna = valor.column;
+    return typeof coluna === "string" ? (nomes[coluna] ?? "Mover cartão") : "Mover cartão";
+  }
+  if (campo === "board_move") return "Manter a coluna atual";
   if (typeof valor !== "string" || !valor) return campo === "due_on" ? "Sem data" : "Vazio";
   if (campo === "status") return nomesDasSituacoes[valor as Situacao] ?? valor;
   if (campo === "due_on") return diaEscrito.format(new Date(`${valor}T00:00:00Z`));
@@ -71,7 +82,9 @@ export function ResolverConflito({
   const titulo = useTituloEmFoco();
   // Nenhum vem marcado: a tela não escolhe pela pessoa.
   const [escolhas, setEscolhas] = useState<Record<string, "meu" | "outro">>({});
-  const falta = conflito.campos.some(({ campo }) => !escolhas[campo]);
+  const falta = conflito.acaoDaFila
+    ? !escolhas.acao
+    : conflito.campos.some(({ campo }) => !escolhas[campo]);
 
   function salvar(evento: FormEvent) {
     evento.preventDefault();
@@ -83,39 +96,100 @@ export function ResolverConflito({
       <h3 id={`${nome}-titulo`} ref={titulo} tabIndex={-1}>
         {conflito.titulo}
       </h3>
-      <p>Mudou neste Mac e no outro aparelho. Escolha o que fica em cada campo.</p>
+      {conflito.acaoDaFila ? (
+        <>
+          <p>
+            {conflito.acaoDaFila === "exclusao"
+              ? "Esta tarefa mudou desde que você pediu a exclusão."
+              : "O serviço não aceitou esta alteração."}
+          </p>
+          <EscolhaPorCampo
+            legenda="O que fazer?"
+            nome={`${nome}-acao`}
+            escolha={escolhas.acao}
+            aoEscolher={(lado) => setEscolhas({ acao: lado })}
+            opcoes={
+              conflito.acaoDaFila === "exclusao"
+                ? [
+                    { valor: "meu", rotulo: "Excluir assim mesmo" },
+                    { valor: "outro", rotulo: "Manter o que está no outro aparelho" },
+                  ]
+                : [{ valor: "outro", rotulo: "Descartar esta alteração" }]
+            }
+          />
+        </>
+      ) : (
+        <p>Mudou neste Mac e no outro aparelho. Escolha o que fica em cada campo.</p>
+      )}
       {conflito.aviso && <p>{conflito.aviso}</p>}
-      {conflito.campos.map(({ campo, rotulo, meu, meuMomento, outro, outroMomento }) => (
-        <EscolhaPorCampo
-          key={campo}
-          legenda={rotulo ?? rotulos[campo] ?? campo}
-          nome={`${nome}-${campo}`}
-          escolha={escolhas[campo]}
-          aoEscolher={(lado) => setEscolhas({ ...escolhas, [campo]: lado })}
-          opcoes={[
-            {
-              valor: "meu",
-              rotulo: (
-                <span className="conflito-lado">
-                  <strong>Neste Mac</strong>
-                  <span className="conflito-valor">{escrever(campo, meu)}</span>
-                  <small>{quando(meuMomento, fuso)}</small>
-                </span>
-              ),
-            },
-            {
-              valor: "outro",
-              rotulo: (
-                <span className="conflito-lado">
-                  <strong>No outro aparelho</strong>
-                  <span className="conflito-valor">{escrever(campo, outro)}</span>
-                  {outroMomento && <small>{quando(outroMomento, fuso)}</small>}
-                </span>
-              ),
-            },
-          ]}
-        />
-      ))}
+      {conflito.acaoDaFila === "exclusao" && conflito.campos.length > 0 && (
+        <section aria-label="O que está no outro aparelho">
+          <p>O que está no outro aparelho:</p>
+          <dl>
+            {conflito.campos.map(({ campo, rotulo, outro }) => (
+              <div key={campo}>
+                <dt>{rotulo ?? rotulos[campo] ?? campo}</dt>
+                <dd>{escrever(campo, outro)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {!conflito.acaoDaFila &&
+        conflito.campos.map(
+          ({ campo, rotulo, meu, meuMomento, outro, outroMomento, meuIndisponivel }) => {
+            const dia = conflito.campos.find((item) => item.campo === "due_on");
+            const hora = conflito.campos.find((item) => item.campo === "due_time");
+            const junto = Boolean(dia && hora);
+            if (junto && campo === "due_time") return null;
+            const prazo = junto && campo === "due_on";
+            const apresentar = (lado: "meu" | "outro") =>
+              prazo && dia && hora
+                ? `${escrever("due_on", dia[lado])} · ${escrever("due_time", hora[lado])}`
+                : escrever(campo, lado === "meu" ? meu : outro);
+            return (
+              <EscolhaPorCampo
+                key={campo}
+                legenda={prazo ? "Prazo e hora" : (rotulo ?? rotulos[campo] ?? campo)}
+                nome={`${nome}-${campo}`}
+                escolha={escolhas[campo]}
+                aoEscolher={(lado) =>
+                  setEscolhas((anteriores) => ({
+                    ...anteriores,
+                    [campo]: lado,
+                    ...(prazo ? { due_time: lado } : {}),
+                  }))
+                }
+                opcoes={[
+                  ...(!meuIndisponivel
+                    ? [
+                        {
+                          valor: "meu" as const,
+                          rotulo: (
+                            <span className="conflito-lado">
+                              <strong>Neste Mac</strong>
+                              <span className="conflito-valor">{apresentar("meu")}</span>
+                              <small>{quando(meuMomento, fuso)}</small>
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
+                  {
+                    valor: "outro",
+                    rotulo: (
+                      <span className="conflito-lado">
+                        <strong>No outro aparelho</strong>
+                        <span className="conflito-valor">{apresentar("outro")}</span>
+                        {outroMomento && <small>{quando(outroMomento, fuso)}</small>}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            );
+          },
+        )}
       {erro && (
         <p role="alert" className="erro">
           {erro}
@@ -149,7 +223,12 @@ export function RascunhoRecuperado({
   fuso: Fuso;
   ocupado?: boolean;
   erro?: string | null;
-  aoCriarDeNovo: (campos: { title: string; description: string; due_on: string | null }) => void;
+  aoCriarDeNovo: (campos: {
+    title: string;
+    description: string;
+    due_on: string | null;
+    due_time?: string | null;
+  }) => void;
   aoDescartar: () => void;
   aoVoltar: () => void;
 }) {
@@ -173,6 +252,9 @@ export function RascunhoRecuperado({
       title: titulo,
       description: typeof escrito.description === "string" ? escrito.description : "",
       due_on: typeof escrito.due_on === "string" ? escrito.due_on : null,
+      ...(typeof escrito.due_on === "string" && typeof escrito.due_time === "string"
+        ? { due_time: escrito.due_time }
+        : {}),
     };
     const motivo = recusaDaTarefa({
       ...campos,

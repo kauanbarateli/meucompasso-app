@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import type { Fuso, Instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
+import { sql } from "kysely";
 import type { Banco } from "../banco.ts";
 import { type FonteDaExportacao, lerPaginasDaParte, nomeDeRegistro } from "../exportacao-dados.ts";
 import type { Contexto, LeitorDeConta, LeituraDaCopia } from "../modulo.ts";
@@ -19,6 +20,9 @@ export function noRetrato<T>(ambiente: AmbienteDoRetrato, ler: (contexto: Contex
   return ambiente.banco.comoPessoa(
     ambiente.titular,
     async (banco) => {
+      // O retrato é somente leitura: todas as páginas e arquivos precisam do mesmo instante.
+      // O volume não tem teto de duração medido; 10 minutos limitam a retenção do retrato.
+      await sql`SET LOCAL transaction_timeout = '10min'`.execute(banco);
       const conta = await ambiente.conta.ler(banco, ambiente.titular);
       if (!conta) throw new Error("Conta da exportação ausente.");
       return ler({ banco, titular: ambiente.titular, fuso: conta.fuso, agora: ambiente.agora() });

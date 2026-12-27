@@ -48,7 +48,7 @@ public struct AvisoDeDiagnostico: Sendable, Equatable {
     }
 
     public enum Tela: String, Sendable {
-        case painel, tarefas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case painel, tarefas, habitos, agenda, financas, biblioteca, drive, ajustes, perfil, conexoes, entrada
         case desconhecida = "nao_encontrado"
     }
 
@@ -71,8 +71,25 @@ public enum PedidoDeAlertas: String, Sendable, Equatable {
     case situacao, pedir, ligar, desligar, mostrarTitulo, esconderTitulo
 }
 
+public struct ResumoDaBarra: Sendable, Equatable {
+    public struct Proximo: Sendable, Equatable {
+        public let inicio: String
+        public let titulo: String?
+        public init(inicio: String, titulo: String?) { (self.inicio, self.titulo) = (inicio, titulo) }
+    }
+    public let titular: String
+    public let abertas: Int
+    public let concluidas: Int
+    public let proximo: Proximo?
+    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?) {
+        (self.titular, self.abertas, self.concluidas, self.proximo) = (titular, abertas, concluidas, proximo)
+    }
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
+    /// Só a leitura de extrato leva um arquivo em memória no corpo.
+    case preverExtrato(corpo: Data)
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
     case conta
     /// O envelope de `sync/v1`, já conferido, como JSON.
@@ -88,6 +105,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case saida(PedidoDeSaida)
     case atualizacao(PedidoDeAtualizacao)
     case alertas(PedidoDeAlertas)
+    case resumoDaBarra(ResumoDaBarra)
 }
 
 public enum Ponte {
@@ -143,12 +161,13 @@ public enum Ponte {
         catch { return .failure(.mensagemInvalida) }
     }
 
-    public static func resposta(_ resultado: ResultadoDoServico, hora: String? = nil) -> [String: Any] {
+    public static func resposta(_ resultado: ResultadoDoServico, hora: String? = nil,
+                                limiteDaResposta: Int = limite) -> [String: Any] {
         /// O limite vale para tudo que volta, erro inclusive: a mensagem vem do serviço.
         func com(_ campos: [String: Any]) -> [String: Any] {
             var resposta = campos.merging(["contract": contrato]) { $1 }
             resposta["server_time"] = hora
-            if let tamanho = tamanho(resposta), tamanho <= limite { return resposta }
+            if let tamanho = tamanho(resposta), tamanho <= limiteDaResposta { return resposta }
             resposta["ok"] = false
             resposta["data"] = nil
             resposta["receipt"] = nil
@@ -192,12 +211,24 @@ public enum Ponte {
         guard let pedido = corpo as? [String: Any], cabe(pedido, niveis: profundidade),
             let bytes = tamanho(pedido)
         else { throw RecusaDaPonte.mensagemInvalida }
-        guard bytes <= limite else { throw RecusaDaPonte.grandeDemais }
+        let limiteDoPedido = pedido["type"] as? String == "preverExtrato" ? 2_683_052 : limite
+        guard bytes <= limiteDoPedido else { throw RecusaDaPonte.grandeDemais }
         guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
         if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
             return .drive(try PedidoDoDrive.ler(tipo, pedido))
         }
         switch pedido["type"] as? String {
+        case "preverExtrato":
+            guard campos(pedido, ["contract", "type", "body"]),
+                let corpo = pedido["body"] as? [String: Any],
+                campos(corpo, ["account_id", "format", "content"]) || campos(corpo, ["account_id", "format", "content", "mapping"]),
+                let conta = corpo["account_id"] as? String, casa(conta, formatoDeIdentificador),
+                let formato = corpo["format"] as? String, ["csv", "ofx"].contains(formato),
+                let conteudo = corpo["content"] as? String, conteudo.utf8.count <= 2_666_668,
+                let arquivo = Data(base64Encoded: conteudo), arquivo.count <= 2_000_000,
+                formato == "ofx" || corpo["mapping"] is [String: Any]
+            else { throw RecusaDaPonte.campoInvalido }
+            return .preverExtrato(corpo: try JSONSerialization.data(withJSONObject: corpo))
         case "consultar":
             let esperados: Set<String> = ["contract", "type", "name"]
             guard campos(pedido, esperados) || campos(pedido, esperados.union(["params"])),
@@ -228,6 +259,21 @@ public enum Ponte {
                 let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
             else { throw RecusaDaPonte.campoInvalido }
             return .alertas(acao)
+        case "resumoDaBarra":
+            guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
+                  let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),
+                  let abertas = contagem(pedido["open"]), let concluidas = contagem(pedido["completed"])
+            else { throw RecusaDaPonte.campoInvalido }
+            var proximo: ResumoDaBarra.Proximo?
+            if !(pedido["next"] is NSNull) {
+                guard let valor = pedido["next"] as? [String: Any], campos(valor, ["start", "title"]),
+                      let inicio = valor["start"] as? String,
+                      casa(inicio, #"([01][0-9]|2[0-3]):[0-5][0-9]"#),
+                      valor["title"] is NSNull || (valor["title"] as? String).map({ $0.unicodeScalars.count <= 200 }) == true
+                else { throw RecusaDaPonte.campoInvalido }
+                proximo = .init(inicio: inicio, titulo: valor["title"] as? String)
+            }
+            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -386,6 +432,13 @@ public enum Ponte {
         texto(valor, formatoDeIdentificador)
     }
 
+    private static func contagem(_ valor: Any?) -> Int? {
+        guard let numero = valor as? NSNumber, CFGetTypeID(numero) != CFBooleanGetTypeID(),
+              numero.doubleValue >= 0, numero.doubleValue <= 1_000_000,
+              numero.doubleValue == numero.doubleValue.rounded() else { return nil }
+        return numero.intValue
+    }
+
     /// Sim ou não chega como `NSNumber` também: o tipo é o que separa.
     private static func versao(_ valor: Any?) -> Bool {
         guard let numero = valor as? NSNumber, CFGetTypeID(numero) != CFBooleanGetTypeID() else {
@@ -430,6 +483,8 @@ public protocol Servico: Sendable {
     /// `tela` conta os documentos carregados na janela: cada um nasce para uma conta só, e o
     /// pedido de um que já foi trocado não vale.
     func consultar(_ nome: String, parametros: [String: String], tela: Int) async -> RespostaDoServico
+    /// Prévia sem gravação e sem guardar o arquivo.
+    func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico
     /// A conta da sessão em uso. A tela que a recebe fica presa a ela.
     func conta(tela: Int) async -> RespostaDoServico
     /// `operacao` é o envelope de `sync/v1` em JSON.
@@ -438,5 +493,8 @@ public protocol Servico: Sendable {
 }
 
 extension Servico {
+    public func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
+        RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "A prévia não está disponível."))
+    }
     public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
 }

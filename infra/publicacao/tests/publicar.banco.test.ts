@@ -71,7 +71,7 @@ function copiaCom(migracoes: Record<string, string> = {}): string {
  * a tabela é só delas. Senão, uma migração real quebraria estes testes ao ser publicada.
  */
 const PROVA = "999901010000_prova.sql";
-const TABELA = { [PROVA]: "CREATE TABLE prova_de_publicacao (id integer);\n" };
+const TABELA = { [PROVA]: "CREATE TABLE prova_de_publicacao (id integer PRIMARY KEY);\n" };
 
 function mundo(versoes: Record<string, string>) {
   const passos: string[] = [];

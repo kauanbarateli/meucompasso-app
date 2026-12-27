@@ -111,5 +111,7 @@
   "ponte-mac/v1/resposta-drive.imagem.exemplo.json": "dab4b31302fb2eaa96f42e3bbe72c2f9c14181c419a38aa0ed58a2e671acefe2",
   "ponte-mac/v1/pedido.alterar-capa.exemplo.json": "b81f3bee47eed3a9af8c9ec0694739d7b37328ae5f28bdb308fb8b2011309e68",
   "ponte-mac/v1/pedido.eventos-google.exemplo.json": "e7f851fcf372702ae4792cdc4f38709d4fc212a6d55084cdf1775289686d4c9d",
-  "ponte-mac/v1/pedido.filtro-google.exemplo.json": "907701307a03ee7521ff525bdad3002af3987136ce9d3f942eb695a10cbfdeb4"
+  "ponte-mac/v1/pedido.filtro-google.exemplo.json": "907701307a03ee7521ff525bdad3002af3987136ce9d3f942eb695a10cbfdeb4",
+  "ponte-mac/v1/pedido.resumo-barra.exemplo.json": "9ec9ce5474fa1b9488b63a5cddc54e546e618c2ee0d2835e71305e064f7ebc03",
+  "ponte-mac/v1/pedido.previa-extrato.exemplo.json": "ffd93ca69b57c8bc8b12c854af7e471175d182bb920d899902df87ad88d30ee8"
 }

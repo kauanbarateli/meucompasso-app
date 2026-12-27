@@ -113,10 +113,11 @@ export function montarDiagnostico({
       if (!limpar) return;
       after(async () => {
         const agora = relogio.agora();
-        if (ativo)
+        if (ativo) {
           await guarda.conferirFila(agora).catch(() => {
             falhasDeManutencao++;
           });
+        }
         if (limpar)
           await guarda.limpar(agora).catch(() => {
             falhasDeManutencao++;

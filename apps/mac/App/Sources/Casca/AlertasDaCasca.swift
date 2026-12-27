@@ -83,7 +83,11 @@ extension Casca {
 
     /// A recusa que o serviço ou a cópia deram à página também vale para os alertas.
     func observarRecusa(_ resultado: ResultadoDoServico) async {
-        guard alertas != nil, case .falha(let codigo, _) = resultado else { return }
+        guard case .falha(let codigo, _) = resultado else { return }
+        if ["sem_contato", "conta_excluida", "conta_suspensa", "sem_sessao"].contains(codigo) {
+            bloquearResumoDaBarra()
+        }
+        guard alertas != nil else { return }
         switch codigo {
         case "sem_contato", "conta_excluida", "conta_suspensa": esquecerAlertas()
         case "sem_sessao":
@@ -106,6 +110,15 @@ extension Casca {
         case .desligar: alertas.ligados = false
         case .mostrarTitulo: alertas.mostrarTitulo = true
         case .esconderTitulo: alertas.mostrarTitulo = false
+        }
+        if pedido == .esconderTitulo, let resumo = resumoDaBarra, let proximo = resumo.proximo {
+            let semTitulo = ResumoDaBarra(titular: resumo.titular, abertas: resumo.abertas,
+                concluidas: resumo.concluidas, proximo: .init(inicio: proximo.inicio, titulo: nil))
+            resumoDaBarra = semTitulo
+            aoMudarResumoDaBarra?(semTitulo)
+        }
+        if pedido == .mostrarTitulo || pedido == .esconderTitulo {
+            webView.evaluateJavaScript("window.dispatchEvent(new Event('casca:barra'))", completionHandler: nil)
         }
         // Trocar o que o alerta mostra não pede a relação de novo.
         if pedido != .situacao {

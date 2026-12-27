@@ -89,6 +89,11 @@
       "arquivo": "202612271320_series_e_filmes.sql",
       "sha256": "9a5234bce2f1855fe08785e7d5e86f4cb1399527be6db41bd69b9765c8dd2527",
       "motivo": "Aceita antes da primeira publicação: nada foi publicado. As regras trocadas ficam mais largas, e livro segue com a mesma exigência de página ou minutos. O texto montado só cita o nome da regra lido do catálogo."
+    },
+    {
+      "arquivo": "202612271200_restringe_exclusao_de_calendarios.sql",
+      "sha256": "992e6ca0410037e7f1aec448bd6bef3cb8fb74ad660f0d0695bd098986732a1b",
+      "motivo": "Aceita antes da primeira publicação: substitui cascatas por exclusão explícita dos filhos."
     }
   ],
   "horarioRepetido": [
@@ -97,8 +102,30 @@
       "motivo": "Nasceram em branches paralelas. A ordem pelo nome é sempre a mesma e nada foi publicado."
     },
     {
-      "arquivos": ["202612271120_aviso_por_email.sql", "202612271120_detalhes_eventos_google.sql"],
+      "arquivos": [
+        "202612271120_aviso_por_email.sql",
+        "202612271120_detalhes_eventos_google.sql",
+        "202612271120_prazo_da_copia.sql"
+      ],
       "motivo": "Nasceram em branches paralelas e mexem em tabelas diferentes. A ordem pelo nome é sempre a mesma e nada foi publicado."
+    },
+    {
+      "arquivos": [
+        "202612271180_captura_das_repeticoes.sql",
+        "202612271180_orcamentos_e_metas.sql"
+      ],
+      "motivo": "Nasceram em branches paralelas; a ordem pelo nome é fixa e nada foi publicado."
+    },
+    {
+      "arquivos": ["202612271190_cartao.sql", "202612271190_copia_configurada.sql"],
+      "motivo": "Nasceram em branches paralelas; a ordem pelo nome é fixa e nada foi publicado."
+    },
+    {
+      "arquivos": [
+        "202612271200_restringe_exclusao_de_calendarios.sql",
+        "202612271200_versoes_de_nota.sql"
+      ],
+      "motivo": "Nasceram em branches paralelas; a ordem pelo nome é fixa e nada foi publicado."
     }
   ]
 }

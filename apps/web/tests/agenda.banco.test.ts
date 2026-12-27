@@ -828,8 +828,9 @@ it("junta origens da série na semana e retira só a conta que precisa reconecta
   );
   expect(refeita.occurrences).toMatchObject([{ category: "work" }]);
   expect(refeita.google?.filter).toEqual(filtro);
-  const moduloAgenda = MODULOS.find((modulo) => modulo.id === "agenda");
-  if (!moduloAgenda || moduloAgenda.dadosDaConta.soNoAplicativo)
+  const registro: readonly import("@app/servidor/modulo").ModuloNoServidor[] = MODULOS;
+  const dadosDaAgenda = registro.find((modulo) => modulo.id === "agenda")?.dadosDaConta;
+  if (!dadosDaAgenda || dadosDaAgenda.soNoAplicativo)
     throw new Error("Agenda não disponível para cópia.");
   const naConta = <T>(
     titular: typeof a.titular,
@@ -838,7 +839,7 @@ it("junta origens da série na semana e retira só a conta que precisa reconecta
     ambiente.banco.comoPessoa(titular, (banco) =>
       fazer({ banco, titular, fuso: fuso("America/New_York"), agora: ambiente.relogio.agora() }),
     );
-  const copia = await naConta(a.titular, moduloAgenda.dadosDaConta.exportar);
+  const copia = await naConta(a.titular, dadosDaAgenda.exportar);
   expect(copia).toMatchObject({
     preferencias_google: {
       filter: filtro,
@@ -874,7 +875,7 @@ it("junta origens da série na semana e retira só a conta que precisa reconecta
     "INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel) VALUES ($1,2,true,'{}','{}',now(),'web')",
     [b.titular],
   );
-  await naConta(a.titular, moduloAgenda.dadosDaConta.excluir);
+  await naConta(a.titular, dadosDaAgenda.excluir);
   const preferencias = await ambiente.comoAdmin(
     "SELECT owner_id FROM agenda_google_preferences WHERE owner_id IN ($1,$2)",
     [a.titular, b.titular],

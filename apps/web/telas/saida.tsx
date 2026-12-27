@@ -70,8 +70,13 @@ export function pausandoSemSessao(dados: PortaDeDados): PortaDeDados {
       throw erro;
     }
   }
+  const consultarComCorpo = dados.consultarComCorpo;
   return {
     ...dados,
+    ...(consultarComCorpo && {
+      consultarComCorpo: (nome: string, entrada: unknown) =>
+        atento(consultarComCorpo(nome, entrada)),
+    }),
     consultar: (nome, parametros) => atento(dados.consultar(nome, parametros)),
     enviar: (operacao) => atento(dados.enviar(operacao)),
   };

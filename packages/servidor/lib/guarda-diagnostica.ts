@@ -1,7 +1,9 @@
 import type { Id } from "@app/base/identificadores";
+import { LIMITES_DA_COPIA } from "@app/base/politica-da-copia";
 import { type Instante, instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import type { Banco } from "../banco.ts";
+import { estadoDaCopiaNaTransacao } from "../copia.ts";
 import type { Transacao } from "../modulo.ts";
 import { type CatalogoDeDiagnostico, type Diagnostico, filtrarDiagnostico } from "./diagnostico.ts";
 import { cortes } from "./limpeza.ts";
@@ -195,6 +197,37 @@ export function criarGuardaDiagnostica({
       avisar(alerta);
     },
 
+    async conferirCopia(agora: Instante) {
+      const alertas = await banco.comoExecutor(async (transacao) => {
+        const estado = await estadoDaCopiaNaTransacao(transacao, agora);
+        const saida: AlertaDeOperacao[] = [];
+        for (const [codigo, limite] of [
+          ["copia_atrasada", LIMITES_DA_COPIA.alertaMs],
+          ["copia_incidente", LIMITES_DA_COPIA.incidenteMs],
+        ] as const) {
+          const anterior = (
+            await sql<{ active: boolean }>`
+            SELECT active FROM recovery.copy_episodes WHERE code = ${codigo} FOR UPDATE
+          `.execute(transacao)
+          ).rows[0];
+          if (!anterior) throw new Error("Episódio da cópia ausente.");
+          const ativo = estado.configurada && estado.idadeMs !== null && estado.idadeMs >= limite;
+          if (ativo === anterior.active) continue;
+          await sql`UPDATE recovery.copy_episodes SET active = ${ativo} WHERE code = ${codigo}`.execute(
+            transacao,
+          );
+          if (ativo) {
+            const contagem = Math.min(estado.contagem, 2_147_483_647);
+            await sql`INSERT INTO recovery.copy_alerts (code, count, observed_at)
+              VALUES (${codigo}, ${contagem}, ${agora})`.execute(transacao);
+            saida.push({ codigo, contagem, horario: agora });
+          }
+        }
+        return saida;
+      });
+      for (const alerta of alertas) avisar(alerta);
+    },
+
     async limpar(agora: Instante) {
       await banco.comoExecutor(async (transacao) => {
         const corte = (await cortes(transacao, agora))(GUARDA_DIAS);
@@ -205,6 +238,10 @@ export function criarGuardaDiagnostica({
         await sql`DELETE FROM operation_diagnostics.usage_totals WHERE ctid IN (
           SELECT ctid FROM operation_diagnostics.usage_totals WHERE day < ${corte}::date
           ORDER BY day LIMIT 5000
+        )`.execute(transacao);
+        await sql`DELETE FROM recovery.copy_alerts WHERE ctid IN (
+          SELECT ctid FROM recovery.copy_alerts WHERE observed_at <= ${corte}
+          ORDER BY observed_at LIMIT 5000
         )`.execute(transacao);
         await sql`DELETE FROM operation_diagnostics.account_usage WHERE ctid IN (
           SELECT ctid FROM operation_diagnostics.account_usage WHERE day < ${corte}::date
@@ -259,7 +296,22 @@ export function criarGuardaDiagnostica({
           ORDER BY observed_at DESC LIMIT 20
         `.execute(transacao)
         ).rows;
-        return { pedidos, erros, alertas, fila: await contarFila(transacao, agora) };
+        const daCopia = (
+          await sql<{ codigo: Codigo; contagem: number; horario: Date }>`
+          SELECT code AS codigo, count AS contagem, observed_at AS horario
+          FROM recovery.copy_alerts WHERE observed_at > ${corte} ORDER BY observed_at DESC LIMIT 20
+        `.execute(transacao)
+        ).rows;
+        const todosAlertas = [...alertas, ...daCopia]
+          .sort((a, b) => b.horario.getTime() - a.horario.getTime())
+          .slice(0, 20);
+        return {
+          pedidos,
+          erros,
+          alertas: todosAlertas,
+          fila: await contarFila(transacao, agora),
+          copia: await estadoDaCopiaNaTransacao(transacao, agora),
+        };
       });
     },
 

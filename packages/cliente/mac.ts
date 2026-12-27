@@ -155,6 +155,9 @@ function parametrosValidos(valor: unknown, consulta: string): boolean {
 const TELAS_DE_DIAGNOSTICO = [
   "painel",
   "tarefas",
+  "habitos",
+  "agenda",
+  "financas",
   "biblioteca",
   "drive",
   "ajustes",
@@ -173,11 +176,29 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     return { recusa: "mensagem_invalida" };
   }
   const escrito = JSON.stringify(pedido);
-  if (new TextEncoder().encode(escrito).length > LIMITE) return { recusa: "grande_demais" };
+  // Só a prévia de arquivo recebe a folga necessária para 2 MB em base64.
+  const maximo = pedido.type === "preverExtrato" ? Math.ceil(2_000_000 / 3) * 4 + 16_384 : LIMITE;
+  if (new TextEncoder().encode(escrito).length > maximo) return { recusa: "grande_demais" };
   const mensagem = JSON.parse(escrito) as Objeto;
   if (mensagem.contract !== CONTRATO) return { recusa: "contrato_desconhecido" };
   if (typeof mensagem.type === "string" && TIPOS_DRIVE.has(mensagem.type)) {
     return pedidoDoDrive(mensagem) ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "preverExtrato") {
+    const body = mensagem.body;
+    const valida =
+      campos(mensagem, ["contract", "type", "body"]) &&
+      objeto(body) &&
+      (campos(body, ["account_id", "format", "content"]) ||
+        campos(body, ["account_id", "format", "content", "mapping"])) &&
+      texto(body.account_id, ID) &&
+      (body.format === "csv" || body.format === "ofx") &&
+      typeof body.content === "string" &&
+      body.content.length <= Math.ceil(2_000_000 / 3) * 4 &&
+      body.content.length % 4 === 0 &&
+      /^[A-Za-z0-9+/]*={0,2}$/.test(body.content) &&
+      (body.format === "ofx" || objeto(body.mapping));
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "consultar") {
     const comParametros = Object.hasOwn(mensagem, "params");
@@ -189,6 +210,23 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   }
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "resumoDaBarra") {
+    const proximo = mensagem.next;
+    const inteiro = (valor: unknown) =>
+      Number.isSafeInteger(valor) && Number(valor) >= 0 && Number(valor) <= 1_000_000;
+    const valido =
+      campos(mensagem, ["contract", "type", "account", "open", "completed", "next"]) &&
+      texto(mensagem.account, CONTA) &&
+      inteiro(mensagem.open) &&
+      inteiro(mensagem.completed) &&
+      (proximo === null ||
+        (objeto(proximo) &&
+          campos(proximo, ["start", "title"]) &&
+          texto(proximo.start, /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/) &&
+          (proximo.title === null ||
+            (typeof proximo.title === "string" && [...proximo.title].length <= 200))));
+    return valido ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "alertas") {
     const acoes = ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"];
@@ -506,6 +544,10 @@ export async function abrirDadosDoMac({
       );
       await perguntarAConta();
       return dados;
+    },
+    async consultarComCorpo(nome, body) {
+      if (nome !== "extratos/previa" || !conta) throw new FalhaDeDados("invalido", NAO_LEVA);
+      return pedir({ type: "preverExtrato", body }, "data");
     },
     async enviar(operation) {
       if (!conta) {

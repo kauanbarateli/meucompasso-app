@@ -8,12 +8,17 @@ export function criarSimuladorS3({
   acessoRemocao,
   agora,
   respeitarCondicao = true,
+  retencaoMs = 0,
 }: {
   acesso: AcessoS3;
   acessoRemocao?: AcessoS3;
   agora: () => Date;
   respeitarCondicao?: boolean;
+  /** Prazo sintético de retenção de cada objeto. */
+  retencaoMs?: number;
 }) {
+  if (!Number.isSafeInteger(retencaoMs) || retencaoMs < 0) throw new Error("Retenção inválida.");
+  const protegidosAte = new Map<string, number>();
   const objetos = new Map<string, ArrayBuffer>();
   let falhaNaRemocao: "antes" | "depois" | undefined;
 
@@ -117,6 +122,9 @@ export function criarSimuladorS3({
         leitor.releaseLock();
       }
       if (recebidos !== tamanho) return new Response(null, { status: 400 });
+      if (objetos.has(url.pathname) && agora().getTime() < (protegidosAte.get(url.pathname) ?? 0)) {
+        return new Response(null, { status: 403 });
+      }
       if (respeitarCondicao && objetos.has(url.pathname))
         return new Response(null, { status: 412 });
       const bytes = new Uint8Array(recebidos);
@@ -126,14 +134,19 @@ export function criarSimuladorS3({
         posicao += pedaco.byteLength;
       }
       objetos.set(url.pathname, bytes.buffer);
+      protegidosAte.set(url.pathname, agora().getTime() + retencaoMs);
       return new Response(null, { status: 200 });
     }
     if (pedido.method === "DELETE") {
       if (assinados !== "host") return new Response(null, { status: 403 });
+      if (agora().getTime() < (protegidosAte.get(url.pathname) ?? 0)) {
+        return new Response(null, { status: 403 });
+      }
       const falha = falhaNaRemocao;
       falhaNaRemocao = undefined;
       if (falha === "antes") return new Response(null, { status: 503 });
       objetos.delete(url.pathname);
+      protegidosAte.delete(url.pathname);
       return new Response(null, { status: falha === "depois" ? 503 : 204 });
     }
     if (pedido.method === "GET") {

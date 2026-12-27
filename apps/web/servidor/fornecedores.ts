@@ -59,6 +59,17 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     conectores: ["google"],
     enderecos: [],
   },
+  {
+    id: "clickup",
+    nome: "ClickUp",
+    papel: "Autorizar e ler as tarefas atribuídas a você",
+    pais: "Ainda será definido na publicação",
+    dados:
+      "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso.",
+    situacao: "previsto",
+    conectores: ["clickup"],
+    enderecos: [],
+  },
 ];
 
 /** As diretivas que aceitam endereço: nelas, o que não for palavra reservada é endereço. */

@@ -17,6 +17,54 @@ import {
 } from "./dominio.ts";
 import { FREQUENCIAS } from "./lib/repeticao.ts";
 
+/** O mapa é dado pela pessoa; nada na posição das colunas é presumido pelo serviço. */
+export const mapaDoExtrato = z.strictObject({
+  colunas: z
+    .strictObject({
+      dia: z.number().int().min(0).max(999),
+      descricao: z.number().int().min(0).max(999),
+      valor: z.number().int().min(0).max(999),
+    })
+    .refine(({ dia, descricao, valor }) => new Set([dia, descricao, valor]).size === 3),
+  data: z.enum(["dia_mes_ano", "mes_dia_ano", "ano_mes_dia"]),
+  decimal: z.enum([",", "."]),
+  sinalPositivo: z.enum(["entrada", "saida"]),
+  primeiraLinha: z.enum(["cabecalho", "dados"]),
+  separador: z.enum([",", ";", "\t"]).optional(),
+});
+
+const possibilidadeDoExtrato = z.object({
+  id: z.string(),
+  tipo: z.enum(["conta_a_pagar", "lancamento"]),
+  dia: z.string(),
+  centavos: z.number().int(),
+  version: z.number().int(),
+});
+const linhaPreviaDoExtrato = z.union([
+  z.object({
+    situacao: z.literal("erro"),
+    linha: z.number().int(),
+    erro: z.enum(["coluna_ausente", "data_invalida", "descricao_invalida", "valor_invalido"]),
+  }),
+  z.object({
+    situacao: z.enum(["conhecida", "nova", "possivel_vinculo"]),
+    linha: z.number().int(),
+    dia: z.string(),
+    descricao: z.string(),
+    centavos: z.number().int(),
+    repeticao: z.number().int(),
+    possiveis: z.array(possibilidadeDoExtrato),
+  }),
+]);
+export const respostaDaPreviaDeExtrato = z.object({
+  oculto: z.boolean(),
+  versaoDaPreferencia: z.number().int(),
+  linhas: z.array(linhaPreviaDoExtrato),
+  codificacao: z.string(),
+  separador: z.string().nullable(),
+});
+export type PreviaDeExtrato = z.infer<typeof respostaDaPreviaDeExtrato>;
+
 const nome = z.string().trim().min(1).max(TAMANHO_DO_NOME);
 const centavos = z.number().int().min(VALOR_MINIMO).max(VALOR_MAXIMO);
 const dia = z.iso.date();

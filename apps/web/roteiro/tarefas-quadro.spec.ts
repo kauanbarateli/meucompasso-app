@@ -264,6 +264,47 @@ test("dois cartões movidos em abas diferentes convergem para a mesma ordem", as
   }
 });
 
+test("movimentos concorrentes do mesmo cartão mostram a coluna confirmada", async ({
+  page,
+  app,
+  casca,
+  context,
+}) => {
+  test.skip(casca !== "next", "As duas abas usam a mesma conta no serviço de ensaio.");
+  const titulo = "Uma tarefa em duas abas";
+  await abrirQuadro(page, app, titulo);
+  const segunda = await context.newPage();
+  try {
+    await segunda.goto(page.url());
+    await expect(
+      coluna(segunda, "A fazer").getByRole("button", { name: titulo, exact: true }),
+    ).toBeVisible();
+    await coluna(page, "A fazer")
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: titulo, exact: true }) })
+      .getByRole("button", { name: "Iniciar", exact: true })
+      .click();
+    await expect(
+      coluna(page, "Em andamento").getByRole("button", { name: titulo, exact: true }),
+    ).toBeVisible();
+    await alca(segunda, titulo).focus();
+    await segunda.keyboard.press("Space");
+    await segunda.keyboard.press("ArrowRight");
+    await segunda.keyboard.press("ArrowRight");
+    await segunda.keyboard.press("Space");
+    await expect(segunda.getByRole("alert").filter({ hasText: "Em andamento" })).toBeVisible();
+    await expect(
+      coluna(segunda, "Em andamento").getByRole("button", { name: titulo, exact: true }),
+    ).toBeVisible();
+    await expect(
+      coluna(segunda, "Concluídas").getByRole("button", { name: titulo, exact: true }),
+    ).toHaveCount(0);
+    await expect(segunda.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+  } finally {
+    await segunda.close();
+  }
+});
+
 async function fotografar(
   page: Page,
   info: TestInfo,

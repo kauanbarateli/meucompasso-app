@@ -1,4 +1,5 @@
 import { fuso } from "@app/base/tempo";
+import { ResolverConflito } from "@app/tarefas/interface";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { EnvioNaTela, ResumoDoEnvio } from "../pacote/envio.ts";
@@ -74,4 +75,39 @@ describe("indicador do envio", () => {
     expect(tela).toContain("foi excluída em outro lugar");
     expect(tela).toContain("2 tarefas pedem atenção");
   });
+});
+
+it("mostra prazo e hora do conflito em uma escolha conjunta", () => {
+  const tela = renderToStaticMarkup(
+    <ResolverConflito
+      conflito={{
+        id: "tarefa",
+        titulo: "Sintética",
+        operacao: "operação",
+        campos: [
+          {
+            campo: "due_on",
+            meu: "2026-03-21",
+            outro: null,
+            meuMomento: "2026-03-16T14:00:00.000Z",
+            outroMomento: null,
+          },
+          {
+            campo: "due_time",
+            meu: "10:00",
+            outro: null,
+            meuMomento: "2026-03-16T14:00:00.000Z",
+            outroMomento: null,
+          },
+        ],
+      }}
+      fuso={fuso("America/Sao_Paulo")}
+      aoSalvar={() => {}}
+      aoVoltar={() => {}}
+    />,
+  );
+  expect(tela.match(/<fieldset/g)).toHaveLength(1);
+  expect(tela).toContain("Prazo e hora");
+  expect(tela).toContain("10:00");
+  expect(tela).toContain("Sem data");
 });

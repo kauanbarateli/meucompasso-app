@@ -53,6 +53,7 @@ import {
 import { Bloco, Botao } from "@app/ui";
 import { createContext, createElement, Fragment, useContext } from "react";
 import { AlertasDesteMac } from "./alertas.tsx";
+import { BaixarDadosNoMac } from "./baixar-dados.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 
@@ -192,6 +193,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 2 },
     precisaDeInternet: true,
     Secao: DispositivosDeTranscricao,
+  },
+  {
+    id: "baixar-dados",
+    modulo: "conta",
+    titulo: "Baixar meus dados",
+    icone: "lista",
+    endereco: "/ajustes/baixar-dados",
+    lugar: { coluna: "larga", ordem: 3 },
+    precisaDeInternet: false,
+    Secao: BaixarDadosNoMac,
   },
   {
     id: "aparencia",

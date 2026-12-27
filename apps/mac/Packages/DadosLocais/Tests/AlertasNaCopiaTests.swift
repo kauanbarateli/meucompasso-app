@@ -56,8 +56,9 @@ final class AlertasNaCopiaTests: XCTestCase {
     func testDizQueTarefasNaoTemMaisOQueAvisar() throws {
         let geracao = try publicada(try conta("conta-a"))
         let motor = try ArmazemDoMotor(geracao: geracao)
-        let ids = (1...5).map { "01990000-0000-7000-8000-00000000004\($0)" }
+        let ids = (1...8).map { "01990000-0000-7000-8000-00000000004\($0)" }
         let (aberta, feita, concluidaAqui, excluidaAqui, reabertaAqui) = (ids[0], ids[1], ids[2], ids[3], ids[4])
+        let (iniciadaAqui, movidaFeita, movidaAberta) = (ids[5], ids[6], ids[7])
         func registro(_ id: String, _ status: String) -> [String: Any] {
             ["tipo": "gravar", "id": "copia." + id,
              "valor": ["type": "tarefa", "entity_id": id, "version": 1, "fields": ["status": status]]]
@@ -67,20 +68,30 @@ final class AlertasNaCopiaTests: XCTestCase {
              "valor": ["ordem": numero,
                        "pendencia": ["estado": estado, "comando": ["command": comando, "entity_id": id]]]]
         }
+        func movimento(_ numero: Int, _ id: String, _ origem: String, _ destino: String) -> [String: Any] {
+            ["tipo": "gravar", "id": "fila.01990000-0000-7000-8000-00000000005\(numero)",
+             "valor": ["ordem": numero, "pendencia": ["estado": "pendente", "comando": [
+                "command": "moverTarefa", "entity_id": id,
+                "changes": ["board_move": ["next": ["source_column": origem, "column": destino]]],
+             ]]]]
+        }
         let pagina = try XCTUnwrap(JSONSerialization.jsonObject(
             with: motor.ler(geracao: geracao, depois: nil, revisao: nil, fuso: "America/Sao_Paulo"))
             as? [String: Any])
         let mudancas = [
             registro(aberta, "open"), registro(feita, "done"), registro(concluidaAqui, "open"),
             registro(excluidaAqui, "open"), registro(reabertaAqui, "done"),
+            registro(iniciadaAqui, "paused"), registro(movidaFeita, "open"), registro(movidaAberta, "done"),
             fila(1, "concluirTarefa", concluidaAqui), fila(2, "excluirTarefa", excluidaAqui),
             fila(3, "reabrirTarefa", reabertaAqui), fila(4, "excluirTarefa", aberta, estado: "rascunho"),
+            fila(5, "iniciarTarefa", iniciadaAqui), movimento(6, movidaFeita, "open", "done"),
+            movimento(7, movidaAberta, "done", "open"),
         ]
         _ = try motor.aplicar(
             JSONSerialization.data(withJSONObject: mudancas), revisao: try XCTUnwrap(pagina["revisao"] as? String))
 
         let tarefas = try motor.tarefasNoMac()
         XCTAssertEqual(tarefas.presentes, Set(ids))
-        XCTAssertEqual(tarefas.inativas, [feita, concluidaAqui, excluidaAqui])
+        XCTAssertEqual(tarefas.inativas, [feita, concluidaAqui, excluidaAqui, movidaFeita])
     }
 }

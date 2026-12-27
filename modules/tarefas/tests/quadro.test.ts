@@ -41,6 +41,29 @@ describe("ordem do Quadro", () => {
     ]);
   });
 
+  it("acrescenta cartões com um passo inteiro, sem redistribuir os anteriores", () => {
+    const linhas: TarefaNoQuadro[] = [];
+    const posicoes: bigint[] = [];
+    for (const fim of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
+      const plano = planejarOrdemNoQuadro(linhas, id(fim), { coluna: "open", antesDe: null });
+      expect(plano).toHaveLength(1);
+      const position = plano[0]?.position;
+      if (!position) throw new Error("A posição do cartão não foi planejada.");
+      posicoes.push(BigInt(`0x${position}`));
+      linhas.push(linha(fim, position));
+    }
+    const [primeira, segunda] = posicoes;
+    if (primeira === undefined || segunda === undefined) throw new Error("Faltam posições.");
+    const passo = segunda - primeira;
+    expect(passo).toBeGreaterThan(0n);
+    for (let i = 2; i < posicoes.length; i++) {
+      const atual = posicoes[i];
+      const anterior = posicoes[i - 1];
+      if (atual === undefined || anterior === undefined) throw new Error("Faltam posições.");
+      expect(atual - anterior).toBe(passo);
+    }
+  });
+
   it("redistribui só a coluna de destino se não houver espaço entre as chaves", () => {
     const linhas = [
       linha("1", "00000000000000000000000000000010"),

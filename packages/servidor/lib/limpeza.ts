@@ -36,14 +36,15 @@ export async function apagarVencidos(banco: Transacao, agora: Instante): Promise
     SELECT activity_private.purge_useful_activity((${agora}::timestamptz AT TIME ZONE 'UTC')::date) AS apagadas
   `.execute(banco);
   const comandos = [
-    sql`DELETE FROM draft_keys WHERE expires_at < ${corte(0)}`,
-    sql`DELETE FROM operation_receipts
-        WHERE recorded_at < ${corte(LIMITES.recibosDias)}`,
-    sql`DELETE FROM change_log WHERE changed_at < ${corte(LIMITES.diarioDias)}`,
-    sql`DELETE FROM jobs
+    sql`DELETE FROM draft_keys WHERE ctid IN (SELECT ctid FROM draft_keys WHERE expires_at < ${corte(0)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM operation_receipts WHERE ctid IN (SELECT ctid FROM operation_receipts
+        WHERE recorded_at < ${corte(LIMITES.recibosDias)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM change_log WHERE ctid IN (SELECT ctid FROM change_log WHERE changed_at < ${corte(LIMITES.diarioDias)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM jobs WHERE ctid IN (SELECT ctid FROM jobs
         WHERE (status IN ('done', 'canceled')
                AND finished_at < ${corte(LIMITES.concluidosDias)})
-           OR (status = 'failed' AND finished_at < ${corte(LIMITES.comFalhaDias)})`,
+           OR (status = 'failed' AND finished_at < ${corte(LIMITES.comFalhaDias)})
+        LIMIT ${LIMITES.loteDaLimpeza})`,
   ];
   let apagadas = atividade?.apagadas ?? 0;
   for (const comando of comandos) {

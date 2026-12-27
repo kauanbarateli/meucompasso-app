@@ -19,6 +19,7 @@ import type { Desfazivel } from "./janela.tsx";
 import { JanelaDaConta } from "./janela.tsx";
 import { JanelaDaFatura } from "./janela-da-fatura.tsx";
 import { JanelaDeBanco } from "./janela-de-banco.tsx";
+import { JanelaDeExtrato } from "./janela-de-extrato.tsx";
 import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
 import { JanelaDaCompra, JanelaDoCartao } from "./janelas-do-cartao.tsx";
 import { Lancamentos, Resumo } from "./lancamentos.tsx";
@@ -108,6 +109,7 @@ type Janela = { acionador: HTMLElement } & (
   | { de: "conta"; id: string | null; sentido?: "receber" }
   | { de: "lancamento"; id: string | null; transferencia: boolean }
   | { de: "banco"; id: string | null }
+  | { de: "extrato" }
   | AbrirDoCartao
 );
 
@@ -236,6 +238,7 @@ export function TelaFinancas() {
           </div>
           <Lancamentos
             extrato={mostrar.extrato}
+            importar={(acionador) => setJanela({ de: "extrato", acionador })}
             novo={(acionador) =>
               setJanela({ de: "lancamento", id: null, transferencia: false, acionador })
             }
@@ -284,6 +287,14 @@ export function TelaFinancas() {
             guardar(desfazivel ?? null);
             recarregar();
           }}
+        />
+      )}
+      {janela?.de === "extrato" && dados && (
+        <JanelaDeExtrato
+          contas={contas}
+          oculto={dados.extrato.oculto}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
         />
       )}
       {janela?.de === "banco" && (

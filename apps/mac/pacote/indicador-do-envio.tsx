@@ -94,7 +94,10 @@ export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
   );
 }
 
-type Vista = { tipo: "resumo" } | { tipo: "conflito" | "rascunho" | "captura"; id: string };
+type Vista =
+  | { tipo: "resumo" }
+  | { tipo: "conflito" | "rascunho"; id: string }
+  | { tipo: "captura"; id: string; tipoDaFila: "captura" | "nota" | "caderno" };
 
 function JanelaDoEnvio({
   envio,
@@ -128,7 +131,11 @@ function JanelaDoEnvio({
   const rascunho =
     vista.tipo === "rascunho" ? resumo.rascunhos.find(({ id }) => id === vista.id) : undefined;
   const captura =
-    vista.tipo === "captura" ? resumo.capturas.find(({ id }) => id === vista.id) : undefined;
+    vista.tipo === "captura"
+      ? resumo.capturas.find(
+          ({ id, tipoDaFila }) => id === vista.id && (tipoDaFila ?? "captura") === vista.tipoDaFila,
+        )
+      : undefined;
   const noResumo = !conflito && !rascunho && !captura;
   // De volta ao resumo, o foco vai ao título: o controle em que estava saiu da tela.
   const jaSaiu = useRef(false);
@@ -210,7 +217,11 @@ function JanelaDoEnvio({
             presa={captura}
             ocupado={ocupado}
             erro={erro}
-            aoDescartar={() => void escolher(() => envio.descartarRascunho(captura.id))}
+            aoDescartar={() =>
+              void escolher(() =>
+                envio.descartarRascunho(captura.id, captura.tipoDaFila ?? "captura"),
+              )
+            }
             aoVoltar={voltar}
           />
         ) : (
@@ -233,7 +244,7 @@ export function DetalheDoEnvio({
 }: {
   resumo: ResumoDoEnvio;
   fuso: Fuso;
-  aoAbrir: (vista: { tipo: "conflito" | "rascunho" | "captura"; id: string }) => void;
+  aoAbrir: (vista: Exclude<Vista, { tipo: "resumo" }>) => void;
 }) {
   const { conflitos, rascunhos, paradas, ultimaLeitura, proximaTentativa, situacao } = resumo;
   const marcas = resumo.marcasParadas ?? 0;
@@ -283,8 +294,8 @@ export function DetalheDoEnvio({
               </Botao>
             </li>
           ))}
-          {capturas.map(({ id, texto, emConflito, sobre }) => (
-            <li key={id}>
+          {capturas.map(({ id, texto, emConflito, sobre, tipoDaFila }) => (
+            <li key={`${tipoDaFila ?? "captura"}~${id}`}>
               <span>
                 <strong>{sobre === "nota" ? "Uma nota" : "Uma captura"}</strong>{" "}
                 {emConflito ? "mudou nos dois aparelhos." : "não saiu deste Mac."}
@@ -294,7 +305,9 @@ export function DetalheDoEnvio({
                 aria-label={`Ver a ${sobre ?? "captura"} que não saiu${
                   texto ? `: ${texto.slice(0, 60)}` : ""
                 }`}
-                onClick={() => aoAbrir({ tipo: "captura", id })}
+                onClick={() =>
+                  aoAbrir({ tipo: "captura", id, tipoDaFila: tipoDaFila ?? "captura" })
+                }
               >
                 Ver
               </Botao>

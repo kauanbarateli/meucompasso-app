@@ -175,7 +175,15 @@ public final class ArmazemDoMotor {
         struct Pendencia: Decodable {
             struct Comando: Decodable {
                 let command: String
+                struct Mudancas: Decodable {
+                    struct Movimento: Decodable {
+                        struct Pedido: Decodable { let source_column: String; let column: String }
+                        let next: Pedido
+                    }
+                    let board_move: Movimento?
+                }
                 let entity_id: String
+                let changes: Mudancas?
             }
             let estado: String
             let comando: Comando
@@ -203,7 +211,13 @@ public final class ArmazemDoMotor {
                 let id = pendencia.comando.entity_id
                 switch pendencia.comando.command {
                 case "concluirTarefa", "excluirTarefa", "cancelarTarefa", "pausarTarefa": inativas.insert(id)
-                case "reabrirTarefa", "restaurarTarefa": inativas.remove(id)
+                case "reabrirTarefa", "restaurarTarefa", "iniciarTarefa": inativas.remove(id)
+                case "moverTarefa":
+                    if let pedido = pendencia.comando.changes?.board_move?.next,
+                        pedido.source_column != pedido.column {
+                        if pedido.column == "done" { inativas.insert(id) }
+                        else if pedido.column == "open" || pedido.column == "in_progress" { inativas.remove(id) }
+                    }
                 case "criarTarefa": presentes.insert(id)
                 default: break
                 }

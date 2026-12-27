@@ -372,12 +372,20 @@ export async function enviarArquivo(
       conta: contaNoServidor,
       aceitesExigidos: exigidos(),
       modulos: [
+        contaNoServidor,
         {
           ...MODULO_DE_TESTE,
           id: "ensaio",
           dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
           finalidadesDeArquivo: {
             documento: { tamanhoMaximo: 1_000_000, tipos: ["application/pdf"], imagem: false },
+            capa_painel: {
+              tamanhoMaximo: 10_000_000,
+              tipos: ["image/jpeg", "image/png"],
+              imagem: true,
+              ladoMaximo: 4096,
+              larguraMinima: 1224,
+            },
           },
         },
       ],

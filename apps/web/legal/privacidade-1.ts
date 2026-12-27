@@ -88,7 +88,7 @@ export default {
         {
           nome: "Suas contas bancárias e lançamentos",
           paraQue:
-            "Calcular o saldo, o resultado do mês e os gastos por período com o que você registra: nome e tipo das contas, saldo inicial, valores, dias, descrições, categorias e se os valores estão ocultos. Nenhum banco é consultado.",
+            "Calcular o saldo, o resultado do mês e os gastos por período com o que você registra: nome e tipo das contas, saldo inicial, valores, dias, descrições, categorias e se os valores estão ocultos. Para conferir um extrato, guardamos as linhas confirmadas e o formato escolhido, não o arquivo. Nenhum banco é consultado.",
           prazo:
             "Enquanto a conta existir. Um lançamento excluído pode ser desfeito até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
         },
@@ -222,6 +222,7 @@ export default {
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
         "Google: autorizar e consultar calendários e seus eventos. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar calendários e eventos, renovar ou encerrar o acesso. Previsto para a publicação.",
+        "ClickUp: autorizar e ler as tarefas atribuídas a você. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Previsto para a publicação.",
       ],
     },
     {
@@ -236,6 +237,7 @@ export default {
       paragrafos: [
         "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
         "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. O pedido de exclusão da conta é feito pelo contato.",
+        "A cópia não leva o material de trabalho de uma atualização em andamento com o Google ou o ClickUp, como pedidos, cargas e páginas ainda não publicadas: ele é temporário, e a cópia leva os eventos e as tarefas já publicados.",
       ],
     },
     {
@@ -533,6 +535,21 @@ export default {
           nome: "Quanto de cada pagamento foi para cada categoria de cada fatura.",
           paraQue: "Contar o gasto no mês do pagamento, na categoria da compra.",
           prazo: "Enquanto o pagamento existir.",
+        },
+        {
+          nome: "A escolha de colunas e formatos do extrato para cada conta bancária.",
+          paraQue: "Lembrar como ler o próximo extrato dessa conta.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Os lotes de extrato importados e se foram revertidos.",
+          paraQue: "Permitir conferir e reverter uma importação.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As linhas do extrato importado, com dia, descrição, valor e a ligação escolhida.",
+          paraQue: "Reconhecer linhas repetidas e reverter somente alterações do lote.",
+          prazo: "Enquanto a conta existir. O arquivo original não fica guardado.",
         },
         {
           nome: "Se você deixou os valores ocultos.",

@@ -15,7 +15,6 @@ import { criarEnvioNaTela } from "../pacote/envio.ts";
 
 const CATALOGO: Catalogo = {
   ...catalogoLocalDeTarefas,
-  editarTarefa: { type: "tarefa", acao: "editar" },
   excluirTarefa: { type: "tarefa", acao: "excluir" },
 };
 
@@ -264,4 +263,115 @@ describe("sem internet", () => {
     expect(envio.resumo()).toMatchObject({ situacao: "em_dia", esperando: 0 });
     expect(avisos).toBeGreaterThan(0);
   });
+});
+
+describe("prazo e hora no conflito", () => {
+  async function prazoEmConflito() {
+    const cena = await doisAparelhos();
+    const { mac, web, id } = cena;
+    await mac.editar(id, { due_on: "2026-03-20", due_time: "09:00" });
+    await mac.motor.sincronizar();
+    await web.motor.sincronizar();
+    await web.editar(id, { due_on: null, due_time: null });
+    await web.motor.sincronizar();
+    await mac.editar(id, { due_on: "2026-03-21", due_time: "10:00" });
+    await mac.motor.sincronizar();
+    const envio = mac.envio();
+    await envio.atualizar();
+    const conflito = envio.resumo()?.conflitos[0];
+    if (!conflito) throw new Error("Era para haver conflito de prazo.");
+    return { ...cena, envio, conflito };
+  }
+
+  it("recusa escolhas de lados diferentes para dia e hora", async () => {
+    const { envio, conflito } = await prazoEmConflito();
+    await expect(
+      envio.resolverConflito(conflito, { due_on: "outro", due_time: "meu" }),
+    ).rejects.toThrow("dia e hora");
+    await envio.atualizar();
+    expect(envio.resumo()?.conflitos).toHaveLength(1);
+  });
+
+  it.each(["meu", "outro"] as const)("a escolha %s conserva dia e hora juntos", async (lado) => {
+    const { mac, envio, conflito, noServidor } = await prazoEmConflito();
+    await envio.resolverConflito(conflito, { due_on: lado, due_time: lado });
+    await mac.motor.sincronizar();
+    expect(noServidor()).toMatchObject([
+      { due_on: lado === "meu" ? "2026-03-21" : null, due_time: lado === "meu" ? "10:00" : null },
+    ]);
+    await envio.atualizar();
+    expect(envio.resumo()?.conflitos).toEqual([]);
+  });
+});
+
+it.each(["meu", "outro"] as const)(
+  "conserva o par visto mesmo com conflito só no dia: %s",
+  async (lado) => {
+    const { mac, web, id, noServidor } = await doisAparelhos();
+    await mac.editar(id, { due_on: "2026-03-20", due_time: "09:00" });
+    await mac.motor.sincronizar();
+    await web.motor.sincronizar();
+    await web.editar(id, { due_on: null, due_time: null });
+    await web.motor.sincronizar();
+    await mac.editar(id, { due_on: "2026-03-21" });
+    await mac.motor.sincronizar();
+    const envio = mac.envio();
+    await envio.atualizar();
+    const conflito = envio.resumo()?.conflitos[0];
+    if (!conflito) throw new Error("Era para haver conflito de prazo.");
+    expect(conflito.campos).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ campo: "due_on", meu: "2026-03-21", outro: null }),
+        expect.objectContaining({ campo: "due_time", meu: "09:00", outro: null }),
+      ]),
+    );
+    await envio.resolverConflito(conflito, { due_on: lado, due_time: lado });
+    await mac.motor.sincronizar();
+    expect(noServidor()).toMatchObject([
+      { due_on: lado === "meu" ? "2026-03-21" : null, due_time: lado === "meu" ? "09:00" : null },
+    ]);
+  },
+);
+
+it("uma tarefa parada não bloqueia a captura de mesmo identificador", async () => {
+  const id = "01990000-0000-7000-8000-000000000001";
+  const visao = {
+    registros: [],
+    pendencias: [
+      {
+        operationId: "operacao-tarefa",
+        entityId: id,
+        command: "editarTarefa",
+        estado: "corrigir",
+        criadaEm: "2026-03-16T14:00:00.000Z",
+        changes: { title: { seen: "A", next: "B" } },
+        recibo: null,
+        recusa: null,
+        atual: null,
+      },
+      {
+        operationId: "operacao-captura",
+        entityId: id,
+        command: "criarCaptura",
+        estado: "pendente",
+        criadaEm: "2026-03-16T14:00:00.000Z",
+        changes: { text: { next: "Captura" } },
+        recibo: null,
+        recusa: null,
+        atual: null,
+      },
+    ],
+  } as unknown as import("@app/sync/motor").Visao;
+  const fonte = {
+    visao: async () => visao,
+    registrar: async () => ({ entityId: id, operationId: null }),
+    resolver: async () => {},
+    retomar: async () => {},
+    emCurso: () => false,
+    proximaTentativa: () => null,
+    ultimaLeitura: async () => null,
+  };
+  const envio = criarEnvioNaTela(fonte, () => false);
+  await envio.atualizar();
+  expect(envio.resumo()).toMatchObject({ esperando: 1, paradas: 1 });
 });

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
 import { cadastrar } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
+import { comPrazoDaCopia } from "@app/servidor/banco";
 import { cookieDeRascunhoNaEntrada } from "@app/servidor/rascunho";
 import { pendenciasDePublicacao, TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { lerCorpo } from "./corpo-json.ts";
@@ -88,9 +89,8 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
       }),
     );
   try {
-    const resultado = await cadastrar(
-      { identidade, banco, agora: relogio.agora(), textos: textosAtuais() },
-      lido.data,
+    const resultado = await comPrazoDaCopia(banco, () =>
+      cadastrar({ identidade, banco, agora: relogio.agora(), textos: textosAtuais() }, lido.data),
     );
     if (resultado.situacao === "sem_aceite") {
       registrar("invalido");
@@ -116,7 +116,7 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
     registrar("ok");
     const servico = montagem();
     servico.depoisDaResposta(async () => {
-      await enviarConfirmacao(servico, resultado.conta);
+      await comPrazoDaCopia(servico.banco, () => enviarConfirmacao(servico, resultado.conta));
     });
     // Só a contagem por versão: quem aceitou está no banco, não no diagnóstico.
     for (const { documento, versao } of resultado.aceitos) {

@@ -205,8 +205,16 @@ Tarefas declara a parte paginada pela própria porta de servidor. A parte inclui
 
 **Arquivos.** Um retrato de metadados no Postgres fixa versões, ordem e contagem. Cada trabalho processa até quatro arquivos e até 50 MB de bytes originais por padrão, preservando o cursor só ao confirmar o lote. Uma queda repete o lote incompleto. Antes de buscar os bytes, uma leitura atual, no papel do titular, confere se a versão ainda existe. Se saiu, confirma só a contagem junto do cursor e informa o total no LEIA-ME. Se a versão continua no banco, bytes ausentes sem remoção confirmada da guarda impedem a publicação. A organização do Drive liga pelo identificador do objeto às versões atuais do retrato de arquivos. O vínculo continua válido depois de renomear e, se a versão sair durante a montagem, a página de destino indica a exclusão.
 
+O retrato de registros é somente leitura e tem prazo próprio de 10 minutos para manter o mesmo instante durante a montagem. O plano de arquivos é gravado atomicamente e tem prazo de transação de 30 segundos e de instrução de 25 segundos; a guarda de atraso da cópia é conferida antes dele. Estes prazos não foram medidos para o volume real.
+
 **Temporários.** Cada passo varre as pastas na entrada e na saída, mesmo quando a montagem falha. A pasta registra o processo que a criou para remover sobras assim que ele sair. Pastas recentes de processos vivos ficam protegidas. Depois de um dia, a limpeza também remove pastas antigas sem número de processo, ou cujo número voltou a ser usado. O limite não inclui cabeçalhos, metadados e fragmentos de HTML. Para os atalhos do Drive, a montagem lê o plano paginado no papel do titular e guarda apenas os identificadores dos arquivos com versão atual num índice temporário em disco. Cada página consulta esse índice, que é removido com a pasta do passo.
 
 **Aplicativos e aceite.** A cópia inclui os aplicativos autorizados da própria conta, as capacidades aprovadas e a data do último aceite da autorização. A função do banco só devolve essa projeção. A sessão web do titular continua exigida durante um aceite pendente, com confirmação de senha no pedido. A exceção pertence à rota da cópia.
 
 Provas com PostgreSQL local e dados sintéticos em `packages/servidor/tests/exportacao.banco.test.ts` e `packages/servidor/tests/retrato.banco.test.ts`.
+
+A futura exclusão da conta (LG-02) deve chamar `comoPessoa` com `exclusaoDaConta: true` somente no fluxo autenticado de exclusão, para continuar disponível quando a cópia estiver atrasada. A opção não deve ser usada para outros comandos.
+
+Durante a pausa por atraso da cópia, o e-mail de recuperação de senha não é enviado; a pessoa pode tentar de novo depois da retomada.
+
+A limpeza em lotes lê somente `ctid` e a coluna de prazo em `draft_keys`, `operation_receipts` e `change_log`, sem acesso à chave ou aos demais campos. O PostgreSQL permite concessão por coluna ([GRANT no PostgreSQL 18](https://www.postgresql.org/docs/18/sql-grant.html)); `ctid` é coluna de sistema ([colunas de sistema](https://www.postgresql.org/docs/18/ddl-system-columns.html)). Consulta em 27/12/2026.

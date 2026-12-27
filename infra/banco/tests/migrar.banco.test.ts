@@ -93,6 +93,13 @@ it("o grupo da cópia lê apenas as tabelas de diagnóstico sem poder alterá-la
   );
 });
 
+it("captura a tabela de repetições criada depois da primeira instalação", async () => {
+  const { rows } = await conexao.query<{ captured: boolean }>(
+    "SELECT captured FROM recovery.tables WHERE schema_name = 'public' AND table_name = 'bill_series'",
+  );
+  expect(rows).toEqual([{ captured: true }]);
+});
+
 it("operação lê apenas os totais de consumo, sem acesso à ligação com a conta", async () => {
   const { rows } = await conexao.query(`SELECT
     has_schema_privilege('app_operator', 'operation_diagnostics', 'USAGE') AS esquema,

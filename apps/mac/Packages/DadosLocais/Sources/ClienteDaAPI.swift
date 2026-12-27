@@ -129,6 +129,12 @@ public actor ClienteDaAPI: Servico {
         return await autenticado(pedido("GET", caminho), tela: tela, leitura: .consulta(formato)).resposta
     }
 
+    public func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
+        await autenticado(
+            pedido("POST", "/api/v1/extratos/previa", corpo), tela: tela,
+            leitura: .consulta(RespostaDoContrato.previaDoExtrato)).resposta
+    }
+
     /// Sem sessão, a conta de ensaio entra antes de dizer. A tela que pergunta fica presa à
     /// conta respondida: se ela passar a ser outra, nada dela é lido nem gravado por essa tela.
     public func conta(tela: Int) async -> RespostaDoServico {

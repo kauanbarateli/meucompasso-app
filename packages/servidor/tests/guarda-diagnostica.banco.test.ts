@@ -145,7 +145,7 @@ it("responde com o código do pedido antes de um destino demorado e depois permi
     ...ambiente.fontes,
     banco: {
       ...ambiente.banco,
-      comoPessoa: () => Promise.reject(new Error("MARCADOR-DESTINO-DEMORADO")),
+      lerComoPessoa: () => Promise.reject(new Error("MARCADOR-DESTINO-DEMORADO")),
     },
     registrar: entrega.registrar,
   });

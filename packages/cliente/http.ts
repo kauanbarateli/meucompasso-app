@@ -74,6 +74,17 @@ export function criarDadosHttp(
       const busca = parametros ? `?${new URLSearchParams(parametros)}` : "";
       return (await pedir(`/api/v1/consultas/${nome}${busca}`)).data;
     },
+    async consultarComCorpo(nome, entrada) {
+      if (!/^[a-z]+(?:\/[a-z]+)*$/.test(nome))
+        throw new FalhaDeDados("invalido", "Consulta inválida.");
+      return (
+        await pedir(`/api/v1/${nome}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(entrada),
+        })
+      ).data;
+    },
     async enviar(operacao) {
       const body = JSON.stringify(operacao);
       const bytes = new TextEncoder().encode(body).byteLength;

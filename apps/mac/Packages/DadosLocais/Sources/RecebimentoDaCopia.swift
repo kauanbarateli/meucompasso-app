@@ -73,13 +73,14 @@ public struct TarefaEmCopia: Codable, Sendable {
     public let due_on: String?
     public let due_time: String?
     public let priority: PrioridadeEmCopia?
+    public let position: String?
     public let status: String
     public let completed_at: String?
 
     var situacaoConhecida: Bool { Self.situacoesConhecidas.contains(status) }
 
     private enum Campo: String, CodingKey {
-        case title, description, due_on, due_time, priority, status, completed_at
+        case title, description, due_on, due_time, priority, position, status, completed_at
     }
 
     /// Prazo e conclusão ausentes são campos explícitos do registro que vai ao motor.
@@ -90,6 +91,7 @@ public struct TarefaEmCopia: Codable, Sendable {
         try campos.encode(due_on, forKey: .due_on)
         try campos.encode(due_time, forKey: .due_time)
         try campos.encodeIfPresent(priority, forKey: .priority)
+        try campos.encodeIfPresent(position, forKey: .position)
         try campos.encode(status, forKey: .status)
         try campos.encode(completed_at, forKey: .completed_at)
     }
@@ -192,6 +194,10 @@ public struct MudancaDaCopia: Codable, Sendable {
         guard !fields.status.isEmpty, !fields.title.isEmpty, fields.title.unicodeScalars.count <= 200,
               fields.description.unicodeScalars.count <= 10_000
         else { return false }
+        if let posicao = fields.position,
+           posicao.range(of: #"\A[0-9a-f]{32}\z"#, options: .regularExpression) == nil {
+            return false
+        }
         if let dia = fields.due_on,
            dia.range(of: #"\A\d{4}-\d{2}-\d{2}\z"#, options: .regularExpression) == nil {
             return false

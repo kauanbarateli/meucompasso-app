@@ -47,6 +47,10 @@ export async function migrar(conexao: Client): Promise<string[]> {
       }
       novas.push(nome);
     }
+    // A junção pode acrescentar tabelas depois da migração que criou a captura.
+    await conexao.query(`DO $$ BEGIN
+      IF to_regprocedure('recovery.install()') IS NOT NULL THEN PERFORM recovery.install(); END IF;
+    END $$`);
     return novas;
   } finally {
     await conexao.query("SELECT pg_advisory_unlock(hashtext('migracoes'))");

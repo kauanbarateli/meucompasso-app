@@ -46,6 +46,8 @@ Não reconhece pedido repetido: duas chamadas, duas gravações. É assim que um
 
 `programar` recebe o que as próximas escritas fazem: responder, recusar por permissão, por limite de uso ou por versão, gravar sem responder, não gravar nem responder, gravar tarde (`gravarAtrasadas`) ou esperar uma promessa antes de gravar. `programarConferencia` faz a conferência não saber, falhar ou demorar.
 
+O simulador S3 aceita um prazo de retenção sintético: enquanto vigente, recusa remoção e sobrescrita mesmo com a credencial de limpeza. A identidade da cópia não recebe acesso de remoção.
+
 O armazenamento usa `aws4fetch` 1.0.20 (MIT) para assinar pedidos. O simulador confere assinatura, prazo, método e tamanho; por padrão também aplica a condição de não sobrescrever, mas pode ignorá-la para provar a cópia de bytes conferidos. Ele não comprova interoperabilidade com um provedor real.
 
 O adaptador ClickUp não reenvia pedidos: retorna limite ou revogação e deixa a retomada ao chamador. A leitura de cada página confirma a atribuição e o prazo de tarefas fechadas; erro não repete conteúdo do provedor. A interoperabilidade com o serviço real ainda não foi medida. Testar: `pnpm vitest run packages/conectores/tests/clickup.test.ts`.

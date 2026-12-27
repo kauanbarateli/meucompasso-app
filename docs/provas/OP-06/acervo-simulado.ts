@@ -38,11 +38,13 @@ export interface PontoGuardado {
   desde?: number;
   exclusoes?: number;
   exclusoesNaBase?: number;
+  identidadeNaBase?: string | null;
   cabeca?: string;
   estavel?: boolean;
 }
 
 export interface Indice {
+  format_version: 2;
   rodada: number;
   conferidoAte: number | null;
   objetos: Record<string, Objeto>;
@@ -57,8 +59,10 @@ export interface Indice {
 }
 
 export interface ExclusoesGuardadas {
+  format_version: 2;
   rodada: number;
   esquecidas?: number;
+  forgotten_identity: string | null;
   eventos: EventoDeExclusao[];
 }
 
@@ -71,6 +75,7 @@ const PARTE = 16 * 1024 * 1024;
 export const DIA_MS = 86_400_000;
 const CICLO = 30;
 const vazio = (): Indice => ({
+  format_version: 2,
   rodada: 0,
   conferidoAte: null,
   objetos: {},
@@ -202,6 +207,9 @@ export async function abrirAcervo({
         `indices/${ordinal(geracao)}`,
         prefixoIndice + ordinal(geracao),
       );
+      if (indice.format_version !== 2) {
+        throw new Error("Formato legado do acervo sem identidade das exclusões.");
+      }
       if (indice.rodada !== geracao) throw new ParteIlegivel("Índice inválido.");
       candidatas.push(indice);
       break;
@@ -209,6 +217,9 @@ export async function abrirAcervo({
       if (!controleIlegivel(erro)) throw erro;
       invalidos += 1;
     }
+  }
+  if (invalidos && !candidatas.length) {
+    throw new ParteIlegivel("Todos os índices presentes estão ilegíveis.");
   }
   if (invalidos) avisos.push({ codigo: "INDICE_ILEGIVEL", contagem: invalidos });
   const indice = candidatas[0] ?? vazio();
@@ -295,6 +306,13 @@ export async function abrirAcervo({
       if (!presentes.has(chave)) continue;
       try {
         const marca = await decodificar<ComprovanteDasExclusoes>(nome, chave);
+        if (
+          marca.format_version !== 2 ||
+          ((marca.esquecidas ?? 0) > 0 && !/^[0-9a-f]{64}$/.test(marca.forgotten_identity ?? "")) ||
+          ((marca.esquecidas ?? 0) === 0 && marca.forgotten_identity !== null)
+        ) {
+          throw new Error("Formato do acervo sem identidade do marco de exclusões.");
+        }
         if (marca.rodada === geracao && Number.isSafeInteger(marca.quantidade)) return marca;
       } catch (erro) {
         if (!controleIlegivel(erro)) throw erro;
@@ -317,6 +335,14 @@ export async function abrirAcervo({
             `indices/exclusoes-${numero}`,
             `${grupo}-${via}`,
           );
+          if (
+            copia.format_version !== 2 ||
+            ((copia.esquecidas ?? 0) > 0 &&
+              !/^[0-9a-f]{64}$/.test(copia.forgotten_identity ?? "")) ||
+            ((copia.esquecidas ?? 0) === 0 && copia.forgotten_identity !== null)
+          ) {
+            throw new Error("Formato do acervo sem identidade do marco de exclusões.");
+          }
           if (copia.rodada !== geracao) throw new ParteIlegivel("Lista de exclusões inválida.");
           copias.push(copia);
         } catch (erro) {
@@ -531,17 +557,35 @@ export async function abrirAcervo({
 
     ultimoRegistroDeExclusoes,
 
-    async publicarExclusoes(eventos: EventoDeExclusao[], esquecidas: number) {
+    async publicarExclusoes(
+      eventos: EventoDeExclusao[],
+      esquecidas: number,
+      forgottenIdentity: string | null = null,
+    ) {
+      if (
+        (esquecidas > 0 && !/^[0-9a-f]{64}$/.test(forgottenIdentity ?? "")) ||
+        (esquecidas === 0 && forgottenIdentity !== null)
+      ) {
+        throw new Error("Formato do acervo sem identidade do marco de exclusões.");
+      }
       const rodada =
         Math.max(
           sequencias(prefixoExclusoes)[0] ?? 0,
           sequencias(prefixoRegistroExclusoes)[0] ?? 0,
         ) + 1;
       const numero = ordinal(rodada);
-      const corpo = { rodada, eventos, esquecidas };
+      const corpo: ExclusoesGuardadas = {
+        format_version: 2,
+        rodada,
+        eventos,
+        esquecidas,
+        forgotten_identity: forgottenIdentity,
+      };
       const comprovante: ComprovanteDasExclusoes = {
+        format_version: 2,
         rodada,
         esquecidas,
+        forgotten_identity: forgottenIdentity,
         quantidade: eventos.length,
         resumo: resumo(JSON.stringify(eventos)),
       };

@@ -80,6 +80,27 @@ async function rastro(idade: string) {
 }
 const rastros = async () => [await de("operation_receipts"), await de("change_log")];
 
+describe("permissões dos lotes", () => {
+  it("lê só a posição e o prazo, sem abrir os dados das três tabelas", async () => {
+    for (const [tabela, prazo, privado] of [
+      ["draft_keys", "expires_at", "key_bytes"],
+      ["operation_receipts", "recorded_at", "owner_id"],
+      ["change_log", "changed_at", "owner_id"],
+    ] as const) {
+      await expect(
+        ambiente.banco.comoExecutor((banco) =>
+          sql.raw(`SELECT ctid, ${prazo} FROM ${tabela} LIMIT 1`).execute(banco),
+        ),
+      ).resolves.toBeDefined();
+      await expect(
+        ambiente.banco.comoExecutor((banco) =>
+          sql.raw(`SELECT ${privado} FROM ${tabela} LIMIT 1`).execute(banco),
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+    }
+  });
+});
+
 describe("chaves vencidas de rascunho", () => {
   it("limpa só o que venceu com a folga, sem dar ao executor leitura da conta ou da chave", async () => {
     await ambiente.banco.comoPessoa(a.titular, async (banco) => {
@@ -344,4 +365,16 @@ describe("o papel do executor", () => {
       ambiente.banco.comoExecutor((banco) => sql.raw(consulta).execute(banco)),
     ).rejects.toMatchObject({ code: "42501" });
   });
+});
+
+it("confirma lotes sucessivos da limpeza de chaves vencidas", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
+     SELECT $1, lpad(i::text, 43, '0'), decode(repeat('01', 32), 'hex'), true,
+            now() - interval '5 days' FROM generate_series(1, 1101) AS i`,
+    [a.titular],
+  );
+  expect(await de("draft_keys")).toBe(1101);
+  await limpar();
+  expect(await de("draft_keys")).toBe(0);
 });

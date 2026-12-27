@@ -123,6 +123,7 @@ describe("com o serviço", () => {
     expect(somada.items.find(({ id }) => id === NOTA)).toMatchObject({
       first_line: "Escrito sem rede",
       notebook_name: "Trabalho",
+      versoes: 0,
     });
   });
 

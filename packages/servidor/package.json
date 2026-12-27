@@ -6,6 +6,7 @@
     "./api": "./api.ts",
     "./atividade": "./atividade.ts",
     "./banco": "./banco.ts",
+    "./copia": "./copia.ts",
     "./diagnostico": "./diagnostico.ts",
     "./exportacao": "./exportacao.ts",
     "./exportacao-dados": "./exportacao-dados.ts",

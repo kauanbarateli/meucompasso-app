@@ -13,4 +13,3 @@ A última leitura dos eventos por uma tela fica em um campo técnico da conexão
 A falha de um calendário não segura os outros: cada um conta as próprias falhas e espera de 1 minuto a 6 horas, crescendo a cada uma. Se o erro não for resposta do Google e a fila esgotar as tentativas, o calendário não para de vez: conta mais uma falha, descarta a carga pela metade e volta depois da espera dele. Abrir a tela não antecipa nenhuma dessas esperas.
 
 Está atrasado o calendário com falha contada ou com pedido em repetição. Conexões mostra, na linha da conta, o nome de cada um e desde quando: a última leitura completa ou, sem nenhuma, a escolha. Reconectar uma conta zera a espera e pede de novo só os calendários dela; desmarcar e marcar um calendário recomeça só ele. Nada disso pede coluna nova.
-

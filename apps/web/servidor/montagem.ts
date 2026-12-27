@@ -46,7 +46,7 @@ import {
   recusarPorVersao,
 } from "@app/servidor/api";
 import { versaoDasAcoes } from "@app/servidor/atividade";
-import { type Banco, criarBanco } from "@app/servidor/banco";
+import { type Banco, criarBanco, foraDoPrazoDaCopia } from "@app/servidor/banco";
 import { criarRecebimentoDeDiagnostico, type EnviarAlerta } from "@app/servidor/diagnostico";
 import {
   type Correio,
@@ -112,6 +112,7 @@ export const NOMES_DOS_ALVOS = {
   conexoes: "Conexões",
   cofre: "Cofre",
   busca: "Busca",
+  painel: "Painel",
   assistente: "Assistente",
   conta: "Conta",
   google: "A conexão com o Google",
@@ -143,7 +144,6 @@ function notasAoAlcance(titular: Id): TipoVinculavel | undefined {
 
 const AREAS = [
   contaNoServidor,
-  painelNoServidor,
   tarefasNoServidor,
   clickupNoServidor,
   // Os tipos vinculáveis saem do próprio registro: quem chega depois só declara os seus.
@@ -177,6 +177,7 @@ const AREAS = [
     ],
     conexoes: [],
   }),
+  painelNoServidor,
 ] as const;
 
 export const MODULOS = definirModulos([
@@ -514,7 +515,7 @@ export function montar(
     });
   };
   const depoisDaResposta: Montagem["depoisDaResposta"] = (trabalho) => {
-    const executar = () => acompanhar(trabalho);
+    const executar = () => foraDoPrazoDaCopia(() => acompanhar(trabalho));
     // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
     if (process.env.NODE_ENV === "test") void executar();
     else after(executar);

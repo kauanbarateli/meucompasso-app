@@ -74,6 +74,7 @@ enum RespostaDoContrato {
         "destino_indisponivel": "Este destino não está disponível.",
         "destino_mudou": "O que a captura virou já mudou ou foi excluído. Nada foi desfeito.",
         "situacao_invalida": "Essa mudança de situação não está disponível.",
+        "limite_redistribuicao": "Esta coluna tem cartões demais para reorganizar de uma vez.",
         "situacao_externa": "A situação é definida na origem.",
         "pagamento_no_futuro": "A data do pagamento não pode ser no futuro.",
         "ja_paga": "Esta conta já está paga.",
@@ -504,6 +505,26 @@ enum RespostaDoContrato {
         "hora": .nulavel(hora),
     ])
 
+    /// A prévia passa pelo mesmo filtro das consultas, sem conservar o arquivo.
+    static let previaDoExtrato = Formato.objeto([
+        "oculto": .logico, "versaoDaPreferencia": .positivo, "codificacao": .texto,
+        "separador": .nulavel(.um([",", ";", "\t"])),
+        "linhas": .lista(.alternativas([
+            .objeto([
+                "situacao": .um(["erro"]), "linha": .positivo,
+                "erro": .um(["coluna_ausente", "data_invalida", "descricao_invalida", "valor_invalido"]),
+            ]),
+            .objeto([
+                "situacao": .um(["conhecida", "nova", "possivel_vinculo"]), "linha": .positivo,
+                "dia": dia, "descricao": .texto, "centavos": centavos, "repeticao": .positivo,
+                "possiveis": .lista(.objeto([
+                    "id": identificador, "tipo": .um(["conta_a_pagar", "lancamento"]),
+                    "dia": dia, "centavos": centavos, "version": .positivo,
+                ])),
+            ]),
+        ])),
+    ])
+
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     private static let tipoNaBusca = Formato.como("[a-z0-9_]{1,40}")
     private static let destinoDaBusca = Formato.objeto([
@@ -761,7 +782,7 @@ enum RespostaDoContrato {
     private static let recibo = Formato.objeto([
         "contract": .um(["sync/v1"]), "operation_id": identificador, "entity_id": identificador,
         "result": .um(["applied", "conflict", "rejected"]),
-        "code": .nulavel(.um(Array(frasesDoRecibo.keys))),
+        "code": .nulavel(.texto),
         // Lido só para exigir o formato: quem escreve a frase é `lerRecibo`.
         "message": .nulavel(.texto),
         "version": .nulavel(.positivo), "change_number": .nulavel(.positivo), "recorded_at": instante,
@@ -777,6 +798,18 @@ enum RespostaDoContrato {
 
     static func lerRecibo(_ valor: Any) -> Any? {
         guard var lido = recibo.ler(valor) as? [String: Any] else { return nil }
+        if let codigo = lido["code"] as? String, frasesDoRecibo[codigo] == nil {
+            if lido["result"] as? String == "applied" {
+                // Um efeito já aplicado não pode ser tratado como recusado e repetido.
+                lido["code"] = NSNull()
+                lido["message"] = NSNull()
+            } else {
+                lido["result"] = "rejected"
+                lido["code"] = "invalido"
+                lido["message"] = frasesDoRecibo["invalido"] ?? NSNull()
+            }
+            return lido
+        }
         let frase = (lido["code"] as? String).flatMap { frasesDoRecibo[$0] }
         lido["message"] = frase ?? NSNull()
         return lido

@@ -57,10 +57,12 @@ function registroLegivel(
         return typeof valor === "string"
           ? `<dt>${escapar(campo.rotulo)}</dt><dd><a href="${paginaDeArquivo(valor)}.html">Abrir em Arquivos</a></dd>`
           : "";
-      const formatado = escapar(valorLegivel(valor, campo, dataHora, () => avisar(nome))).replace(
-        /\r?\n/g,
-        "<br>",
-      );
+      const legivel = valorLegivel(valor, campo, dataHora, () => avisar(nome));
+      const protegido =
+        campo.protegerPlanilha && typeof valor === "string" && /^\s*[=+\-@]/u.test(legivel)
+          ? `'${legivel}`
+          : legivel;
+      const formatado = escapar(protegido).replace(/\r?\n/g, "<br>");
       if (campo.formato === "arquivos" && Array.isArray(valor) && valor.length) {
         const itens = valor.map((caminho, indice) => {
           if (typeof caminho !== "string" || !/^arquivos\/[a-z0-9][a-z0-9.-]*$/.test(caminho))
