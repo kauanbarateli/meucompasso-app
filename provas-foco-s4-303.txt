@@ -1,0 +1,4 @@
+provas/foco-s4-303 (0671a31a0e6cee415e022ecb0fd3bca9df80098c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 25 passaram, 0 falharam, 0 pulados
