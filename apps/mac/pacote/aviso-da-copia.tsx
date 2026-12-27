@@ -13,7 +13,9 @@ function textoDasPendencias(pendencias: number | null): string {
 export function MotivoDaRestricao({ comFila = false }: { comFila?: boolean }) {
   return (
     <p id={MOTIVO_EDICAO_SEM_INTERNET}>
-      {comFila ? "É preciso internet para editar." : "É preciso internet para salvar."}
+      {comFila
+        ? "Para criar pela Lista ou editar, conecte-se à internet."
+        : "É preciso internet para salvar."}
     </p>
   );
 }
@@ -37,7 +39,7 @@ export function AvisoDaCopia({
           titulo="Sem internet"
           descricao={`Dados de ${hora}. ${
             comFila
-              ? "Você pode criar, concluir e reabrir tarefas no Painel. Para editar, conecte-se à internet."
+              ? "Você pode criar, concluir e reabrir tarefas no Painel."
               : "Você pode consultar as tarefas. Para criar ou editar, conecte-se à internet."
           }`}
           icone="offline"

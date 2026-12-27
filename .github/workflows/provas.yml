@@ -283,6 +283,9 @@ jobs:
       # `shell: bash` liga o pipefail: a compilação que falha continua reprovando o trabalho.
       - name: compilar
         shell: bash
+        env:
+          # Aqui só se prova que compila: a trava dos textos pendentes continua valendo para publicar.
+          COMPILACAO_DE_PROVA: "1"
         run: pnpm --filter @app/web build 2>&1 | tee "$RUNNER_TEMP/saida.log"
       - name: relatar
         if: ${{ !cancelled() }}
