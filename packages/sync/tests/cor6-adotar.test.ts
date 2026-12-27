@@ -66,7 +66,7 @@ test("edição após a criação em dúvida mantém a ordem e o último texto", 
   const edicao = await motor.registrar({
     command: "editarTarefa",
     entityId: comando.entity_id,
-    visto,
+    visto: vista,
     changes: { title: "Corrigido" },
   });
   await motor.sincronizar();
