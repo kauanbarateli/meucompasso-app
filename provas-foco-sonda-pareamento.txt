@@ -1,0 +1,9 @@
+provas/foco-sonda-pareamento (08fd0221041f09ce9f4e8fabefda2816c7e99285): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 32 s, 20 passaram, 2 falharam, 0 pulados
+  1x a pessoa pareia o Timbro pelas rotas publicadas e a consulta curta responde ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-a.banco.test.ts:57:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
+  1x a conta separada, sem endereço, recebe a consulta curta em vez de serviço fora ⇒ AssertionError: expected 503 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-c.banco.test.ts:61:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-ap
+  diferença: - 200
+  diferença: + 403
+  diferença: + 503
