@@ -1,0 +1,6 @@
+provas/foco-agenda-rev3-antes (31b3f97c7be8d8dd59f82c9f558dc52ee10a2e54): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 186 s, 0 passaram, 6 falharam, 0 pulados
+  3x [next] rev3-foco.spec.ts › rev3 1. tarefa aberta pelo Painel: ao fechar, o foco vai para a linha dela ⇒ Test timeout of 30000ms exceeded.
+  3x [next] rev3-foco.spec.ts › rev3 2. depois de mover, o foco que a pessoa já levou a um evento fica nele ⇒ Error: expect(locator).toBeFocused() failed Locator: getByRole('button', { name: /^Mover duas vezes/ }) Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('button', { name: /^Mover duas vezes/ }) with timeout 5000ms - waiting for getByRole('button', { nam
