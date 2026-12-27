@@ -608,7 +608,10 @@ it.each([
   expect(mudou, mudanca).toBe(true);
   expect(resposta.status).toBe(status);
   expect(await resposta.json()).toMatchObject({ code });
-  expect((await pessoa.consulta("drive")).corpo.data.items).toEqual([]);
+  expect(await ambiente.comoAdmin(
+    "SELECT id FROM drive_entries WHERE owner_id = $1",
+    [pessoa.titular],
+  )).toEqual([]);
   expect(await ambiente.comoAdmin(
     "SELECT document_id FROM meeting_publications WHERE owner_id = $1 AND id = $2",
     [pessoa.titular, dados.publicationId],
