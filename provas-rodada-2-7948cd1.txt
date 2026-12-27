@@ -1,11 +1,59 @@
-provas/rodada-2-7948cd1 (4cd5f1af06f5dc4cdf7e0c48a37271ed8251f460): VERMELHO
-minutos: 14
+provas/rodada-2-7948cd1 (6a4344d3efa00861e666d80ab7ebd444cdadb6bc): VERMELHO
+minutos: 43
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: failure, 26 s
-roteiro-1de4: failure, 58 s
-roteiro-2de4: failure, 53 s
-roteiro-3de4: failure, 50 s
-roteiro-4de4: failure, 54 s
-testes-1de2: success, 247 s (preparo 19 s), 1230 passaram, 0 falharam, 99 pulados
-testes-2de2: success, 151 s (preparo 21 s), 1230 passaram, 0 falharam, 78 pulados
+compilacao: success, 29 s
+roteiro-1de4: success, 501 s (preparo 60 s), 239 passaram, 0 falharam, 128 pulados
+roteiro-2de4: success, 437 s (preparo 80 s), 141 passaram, 0 falharam, 58 pulados
+roteiro-3de4: failure, 435 s (preparo 52 s), 160 passaram, 2 falharam, 83 pulados
+  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
+roteiro-4de4: success, 487 s (preparo 57 s), 241 passaram, 0 falharam, 152 pulados
+testes-1de2: success, 235 s (preparo 16 s), 1293 passaram, 0 falharam, 98 pulados
+testes-2de2: success, 127 s (preparo 17 s), 1167 passaram, 0 falharam, 79 pulados
 tipos: failure, 18 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/biblioteca.spec.ts:3:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+    × Sort the imported names.
+      1 │ import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
+      2 │ import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+    > 3 │ import { type OpcoesDoRoteiro, expect, test } from "./casca.ts";
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      4 │
+      5 │ const estreitas = process.env.MC16_CAPTURAS === "estreitas";
+    i Safe fix: Organize imports and exports (Biome)
+        1   1 │   import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
+        2   2 │   import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+        3     │ - import·{·type·OpcoesDoRoteiro,·expect,·test·}·from·"./casca.ts";
+            3 │ + import·{·expect,·type·OpcoesDoRoteiro,·test·}·from·"./casca.ts";
+        4   4 │
+        5   5 │   const estreitas = process.env.MC16_CAPTURAS === "estreitas";
+  apps/web/roteiro/biblioteca.spec.ts:108:25 lint/correctness/noEmptyPattern ━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Unexpected empty object pattern.
+      106 │   test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
+      107 │   let navegador: Browser;
+    > 108 │   test.beforeAll(async ({}, { project }) => {
+          │                         ^^
+      109 │     if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
+      110 │     // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.
+    i An empty pattern does not create any variables, but it can still throw an error for an invalid value.
+    i Add the names you want to extract, or remove the pattern.
+  apps/web/roteiro/cadastro.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       88  88 │             status: resposta.status(),
+       89  89 │             contemTarefa: resposta.ok()
+       90     │ - ············?·(await·resposta.json()).data.tarefas.some(({·id·}:·{·id:·string·})·=>·id·===·entity_id)
+           90 │ + ············?·(await·resposta.json()).data.tarefas.some(
+           91 │ + ················({·id·}:·{·id:·string·})·=>·id·===·entity_id,
+           92 │ + ··············)
+       91  93 │               : null,
+       92  94 │           }))
+  apps/web/roteiro/capturas-percurso.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       92  92 │           if (tema === "dark" && saudacao === "Bom dia, Pessoa." && largura === 1280) {
+       93  93 │             const mutacao = await page.addStyleTag({
+       94     │ - ············content:·".painel-cabecalho·h1·span·{·color:·#ff00ff·!important;·transition:·none·!important;·}",
+           94 │ + ············content:
+           95 │ + ··············".painel-cabecalho·h1·span·{·color:·#ff00ff·!important;·transition:·none·!important;·}",
+       95  96 │             });
+       96  97 │             try {
