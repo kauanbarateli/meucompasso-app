@@ -1,0 +1,20 @@
+provas/foco-tipos-leva-8 (f689271678b0ef145b1dfe3b2a25368e5243e0f2): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 22 s
+  $ tsc -b
+  modules/tarefas/tests/quadro.banco.test.ts(7,31): error TS2305: Module '"./apoio.ts"' has no exported member 'tarefasDaCopia'.
+  modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts(5,31): error TS2305: Module '"./apoio.ts"' has no exported member 'tarefasDaCopia'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1339 files in 917ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
