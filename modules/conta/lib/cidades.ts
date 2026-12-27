@@ -61,12 +61,12 @@ const EM_PORTUGUES: Record<string, string> = {
   "Pacific/Honolulu": "Honolulu",
 };
 
-/** "Lisboa (UTC+1)": a cidade e a diferença no instante pedido. */
+/** "Lisboa (UTC+1)": a cidade e a diferença no instante pedido, também quando ela é zero. */
 export function rotuloDoFuso(regiao: Fuso, momento: Instante): string {
   const nome = nomeDoFuso(regiao, momento);
   const corte = nome.lastIndexOf(" (");
   const cidade = EM_PORTUGUES[regiao] ?? nome.slice(0, corte);
-  return `${cidade}${nome.slice(corte).replace("GMT", "UTC")}`;
+  return `${cidade}${nome.slice(corte).replace("(GMT)", "(UTC+0)").replace("GMT", "UTC")}`;
 }
 
 const semAcento = (texto: string) =>
@@ -78,17 +78,19 @@ const semAcento = (texto: string) =>
 
 /**
  * Os fusos cujo nome em português ou identificador contém o que foi escrito, sem depender de
- * acento nem de maiúscula. As cidades do Brasil vêm primeiro.
+ * acento nem de maiúscula. As cidades do Brasil vêm primeiro. Sem nada escrito, o fuso de
+ * `manter` abre a lista quando ficaria de fora do corte.
  */
 export function buscarFusos(
   termo: string,
   regioes: readonly Fuso[],
   momento: Instante,
-  limite = 40,
+  { limite = 40, manter }: { limite?: number; manter?: Fuso | null | undefined } = {},
 ): { fuso: Fuso; nome: string }[] {
   const procurado = semAcento(termo.trim());
-  return opcoesDeFuso(regioes, momento)
-    .map(({ fuso }) => ({ fuso, nome: rotuloDoFuso(fuso, momento) }))
+  const achados = opcoesDeFuso(regioes, momento, rotuloDoFuso)
     .filter(({ fuso, nome }) => semAcento(`${nome} ${fuso}`).includes(procurado))
     .slice(0, limite);
+  if (!manter || procurado || achados.some(({ fuso }) => fuso === manter)) return achados;
+  return [{ fuso: manter, nome: rotuloDoFuso(manter, momento) }, ...achados];
 }

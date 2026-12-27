@@ -93,7 +93,10 @@ it("uma tela com o fuso antigo não marca um dia que ainda não chegou para a co
     changes: { day_2026_03_17: { seen: false, next: true } },
   });
 
-  expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "dia_sem_marca" });
+  // O dia futuro não tem campo no registro: o que a tela velha diz ter visto não confere, e
+  // o serviço responde conflito antes de olhar a regra. O que vale é não marcar.
+  expect(resposta.corpo.receipt.result).toBe("conflict");
+  expect((await ler(a, "rotinaDeHabitos")).habitos[0].marcas).toEqual([]);
 });
 
 it("quem escolheu sobre um fuso que já mudou em outro aparelho recebe o conflito", async () => {

@@ -1,3 +1,4 @@
+// capturas: COR-TB02-02
 import { fileURLToPath } from "node:url";
 import type { ConsultaDoDrive, ItemDoDrive } from "@app/arquivos/contrato";
 import type { Page } from "@playwright/test";
@@ -754,3 +755,45 @@ for (const largura of larguras) {
     });
   }
 }
+
+test("transcrição no Drive indica origem e leitura indisponível", async ({
+  app,
+  browserName,
+  casca,
+  page,
+}) => {
+  const capturar = casca === "next" && browserName === "chromium";
+  const combinacoes = capturar
+    ? ([1440, 320] as const).flatMap((largura) => temas.map((tema) => ({ largura, tema })))
+    : [{ largura: 1440, tema: "claro" }];
+  const transcricao: ItemDoDrive = {
+    ...item(21, "Alinhamento sintético", "file"),
+    origin: "timbro",
+    media_type: "application/json",
+  };
+  await app.abrir();
+  const dados = { ...dadosDoDrive(), items: [transcricao] };
+  if (casca === "memoria") {
+    await page.evaluate((drive) => {
+      window.memoria.drive = drive;
+    }, dados);
+  } else {
+    await page.route("**/api/v1/consultas/drive", (rota) =>
+      rota.fulfill({ json: { data: dados } }),
+    );
+  }
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  const linha = page.getByRole("row").filter({ hasText: transcricao.name });
+  await expect(linha.getByRole("cell", { name: "Timbro", exact: true })).toBeVisible();
+  await expect(linha.getByText("Leitura ainda não disponível", { exact: true })).toBeVisible();
+  await expect(linha.getByRole("button", { name: transcricao.name, exact: true })).toHaveCount(0);
+  await linha.getByLabel(`Ações de ${transcricao.name}`).click();
+  await expect(linha.getByRole("button", { name: "Abrir", exact: true })).toHaveCount(0);
+  await linha.getByLabel(`Ações de ${transcricao.name}`).click();
+  for (const { largura, tema } of combinacoes) {
+    await configurarTela(page, largura, tema);
+    if (capturar) {
+      await fotografar(page, largura, tema, `../COR-TB02-02/transcricao-${tema}-${largura}.png`);
+    }
+  }
+});

@@ -88,7 +88,12 @@ const PROJECOES = [
     modulo: "conta",
     tipo: "conta",
     tabela: "public.accounts",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle interno de quando o fuso mudou.",
+      changed_channel: "Controle interno de onde o fuso mudou.",
+    },
   },
   {
     modulo: "conta",
@@ -117,6 +122,21 @@ const PROJECOES = [
     complementares: ["kind", "folder_path"],
   },
   {
+    modulo: "arquivos",
+    tipo: "transcricoes",
+    tabela: "public.drive_transcripts",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "reunioes",
+    tipo: "publicacoes",
+    tabela: "public.meeting_publications",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      digest: "Resumo técnico usado para identificar reenvios.",
+    },
+  },
+  {
     modulo: "identidade",
     tipo: "perfil",
     tabela: "identity.user",
@@ -131,6 +151,7 @@ const PROJECOES = [
 ];
 
 const TABELAS_TECNICAS = {
+  "public.meeting_delivery_keys": "Chaves técnicas de repetição e recibos de envio.",
   "public.connection_requests": "Autorização transitória com marcas internas de estado e sessão.",
   "public.connection_revocations": "Fila técnica de revogação dos acessos.",
   "public.connection_account_deletions": "Controle técnico da etapa de desconexão na exclusão.",
@@ -151,6 +172,10 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
       "public.connection_permissions",
+      "public.habits",
+      "public.habit_goals",
+      "public.habit_marks",
+      "public.habit_pauses",
       "public.agenda_events",
       "public.task_positions",
       "public.ai_permissions",
@@ -257,6 +282,25 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   expect(pasta.corpo.receipt.result).toBe("applied");
   const outra = await ambiente.pessoa();
   await aceitar(ambiente.banco, outra.titular, textosAtuais());
+  for (const [titular, texto] of [
+    [pessoa.titular, "Transcrição sintética de A"],
+    [outra.titular, "Transcrição sintética de B"],
+  ]) {
+    const documento = ambiente.novoId();
+    await ambiente.comoAdmin(
+      "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reunião sintética', now(), 'timbro')",
+      [titular, documento],
+    );
+    await ambiente.comoAdmin(
+      "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, $3::jsonb, 100)",
+      [titular, documento, JSON.stringify({ text: texto })],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at, document_id, digest)
+       VALUES ($1, $2, $3, 'cliente-sintetico', '1', now(), $4, decode(repeat('ab', 32), 'hex'))`,
+      [titular, ambiente.novoId(), ambiente.novoId(), documento],
+    );
+  }
   const tarefaDaOutra = ambiente.novoId();
   const criadaDaOutra = await outra.comando("criarTarefa", {
     entity_id: tarefaDaOutra,
@@ -462,6 +506,8 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     leitura.some((parte) => /segredo-sintetico|token-sintetico|Aplicativo de B/.test(parte)),
   ).toBe(false);
   conferirColunas(dados);
+  expect(JSON.stringify(dados)).toContain("Transcrição sintética de A");
+  expect(JSON.stringify(dados)).not.toContain("Transcrição sintética de B");
   expect(dados.filter(({ modulo, tipo }) => modulo === "agenda" && tipo === "eventos")).toEqual([
     expect.objectContaining({ registro: expect.objectContaining({ id: eventoA }) }),
   ]);
@@ -658,6 +704,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "public.jobs",
         "public.stored_keys",
         "storage_private.removal_queue",
+        "sync_meta.journal_epoch",
       ],
     },
   ];

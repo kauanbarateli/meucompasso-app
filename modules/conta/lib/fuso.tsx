@@ -19,7 +19,15 @@ import {
   DialogoRodape,
   Icone,
 } from "@app/ui";
-import { type ComponentType, type FormEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type FormEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { respostaFusoDaConta } from "../contrato.ts";
 import { fusoSugerido, regiaoConhecida } from "../dominio.ts";
 import { buscarFusos, rotuloDoFuso } from "./cidades.ts";
@@ -37,6 +45,12 @@ export function useFusoDaConta() {
 
 /** O fuso do aparelho, como o navegador o diz. Só serve para sugerir. */
 const doAparelho = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+const semAviso = () => () => {};
+/**
+ * No servidor não há aparelho: o fuso de lá não é o de ninguém. A sugestão só existe no
+ * navegador, depois de a tela estar de pé.
+ */
+const useFusoDoAparelho = () => useSyncExternalStore(semAviso, doAparelho, () => undefined);
 
 function regioesDoSistema(): Fuso[] {
   return Intl.supportedValuesOf("timeZone").flatMap((nome) => regiaoConhecida(nome) ?? []);
@@ -57,6 +71,8 @@ function useComandoDoFuso() {
   const { dados: porta, ids, relogio } = useCliente();
   const relerTudo = useRelerTudo();
   const [enviando, setEnviando] = useState(false);
+  /** O mesmo, sem esperar o redesenho: a janela fecha logo depois do recibo. */
+  const noAr = useRef(false);
   const [falha, setFalha] = useState<string | null>(null);
   /** Sem recibo, o mesmo pedido sai de novo com o mesmo identificador. */
   const semRecibo = useRef<Operacao | null>(null);
@@ -77,6 +93,7 @@ function useComandoDoFuso() {
           { command, entity_id: atual.id, observed_version: atual.version, changes },
           { ids, relogio },
         );
+    noAr.current = true;
     setEnviando(true);
     setFalha(null);
     try {
@@ -94,12 +111,13 @@ function useComandoDoFuso() {
       semRecibo.current = operacao;
       setFalha(causa instanceof FalhaDeDados ? causa.message : "Não foi possível mudar o fuso.");
     } finally {
+      noAr.current = false;
       setEnviando(false);
     }
     return false;
   }
 
-  return { mandar, enviando, falha };
+  return { mandar, enviando, noAr, falha };
 }
 
 export interface PreviaDoFuso {
@@ -125,18 +143,18 @@ function JanelaDoFuso({
   const [termo, setTermo] = useState("");
   const [escolhido, setEscolhido] = useState<Fuso | null>(sugerido ?? null);
   const [regioes] = useState(regioesDoSistema);
-  const { mandar, enviando, falha } = useComandoDoFuso();
+  const { mandar, enviando, noAr, falha } = useComandoDoFuso();
   const dialogoRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
   }, []);
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef,
-    segurar: () => enviando,
+    segurar: () => noAr.current,
     aoFechar,
   });
   const momento = relogio.agora();
-  const opcoes = buscarFusos(termo, regioes, momento);
+  const opcoes = buscarFusos(termo, regioes, momento, { manter: sugerido });
   const daConta = regiaoConhecida(atual.fuso);
   const muda = escolhido !== null && escolhido !== daConta;
 
@@ -293,10 +311,11 @@ export function SugestaoDeFuso({ Previa }: PreviaDoFuso) {
   const { dados } = useFusoDaConta();
   const [janela, setJanela] = useState<HTMLElement | null>(null);
   const { mandar, enviando, falha } = useComandoDoFuso();
+  const aparelho = useFusoDoAparelho();
   if (!dados) return null;
   const sugerido = fusoSugerido({
     daConta: dados.fuso,
-    doAparelho: doAparelho(),
+    doAparelho: aparelho,
     recusados: dados.recusados,
   });
   if (!sugerido && !janela) return null;

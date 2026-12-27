@@ -572,7 +572,9 @@ test("a marca pendente continua depois de trocar de tela, e o aviso ao sair tamb
   const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
   await app.enviando(() => hoje.click());
   await expect(hoje).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  // No Painel, outros blocos mantêm regiões de aviso vazias: a conta é a do bloco.
+  await expect(bloco(page).getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Marcas sem confirmação" })).toHaveCount(0);
   expect(await sairAvisa(page)).toBe(false);
 });
 

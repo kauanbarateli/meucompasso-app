@@ -47,6 +47,8 @@ it("a abertura acrescenta no máximo uma ida ao banco", async () => {
   expect(pagina.situacao).toBe("pronta");
   if (pagina.situacao !== "pronta") throw new Error("Pintura indisponível");
   expect(pagina.minhaConta).toMatchObject({ nome: expect.any(String), email: expect.any(String) });
+  // O fuso vem pronto, para a sugestão não esperar outra ida, e a conta se lê uma vez só.
+  expect(pagina.fusoDaConta).toMatchObject({ fuso: "America/Sao_Paulo", recusados: [] });
   expect(consultas.length, `antes: 8; depois: ${consultas.length}`).toBe(9);
 });
 

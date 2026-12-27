@@ -20,6 +20,10 @@ A sugestão pelo fuso do aparelho nunca troca sozinha. "Agora não" fica na linh
 
 As leituras usam `America/Sao_Paulo` enquanto durar, a conta continua abrindo, e a tela diz e oferece trocar. O valor gravado fica como está até a pessoa escolher.
 
+## No Mac
+
+Até a primeira carga da cópia local não há fuso da conta guardado no aparelho, e a cópia usa o do próprio Mac, porque não há outro dado. A partir da primeira leitura vale o da conta.
+
 ## O que fica fora
 
 Eventos da Agenda mantêm o fuso de origem. O recálculo dos avisos é do MC28-01.

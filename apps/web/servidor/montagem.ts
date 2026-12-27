@@ -12,6 +12,7 @@ import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
+import { reunioesNoServidor } from "@app/reunioes/servidor";
 import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
@@ -48,6 +49,7 @@ export const MODULOS = [
   agendaNoServidor,
   bibliotecaNoServidor,
   arquivosNoServidor,
+  reunioesNoServidor,
   moduloDosPacotes,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
   criarCofreNoServidor(cofreLiberado),

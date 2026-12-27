@@ -111,6 +111,9 @@ export async function excluirConta(servidor: Servidor, titular: string) {
     for (const texto of [
       `UPDATE stored_objects SET current_version_id = NULL, current_key = NULL,
               current_sequence = NULL WHERE owner_id = $1`,
+      "DELETE FROM meeting_delivery_keys WHERE owner_id = $1",
+      "DELETE FROM meeting_publications WHERE owner_id = $1",
+      "DELETE FROM drive_transcripts WHERE owner_id = $1",
       "DELETE FROM drive_entries WHERE owner_id = $1",
       "DELETE FROM stored_versions WHERE owner_id = $1",
       "DELETE FROM stored_keys WHERE owner_id = $1",
