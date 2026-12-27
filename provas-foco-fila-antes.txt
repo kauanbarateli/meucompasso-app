@@ -1,0 +1,26 @@
+provas/foco-fila-antes (d3f53f330f51bba82e210196bed94b1a84c9f9d9): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 29 s, 29 passaram, 11 falharam, 0 pulados
+  1x sequências sorteadas de falhas 120 sequências sem violar invariante, passando por cada tipo de falha ⇒ Error: semente 22: web-A manda description=A:6, que a pessoa não escolheu mac-B cria B:10 mac-B edita dca3 {"title":"B:12"} mac-B cria B:13 web-A fecha servidor recebe de mac-B (receber) mac-B recebe a resposta (receber) web-A edita 10e5 {"due_on":null} servidor recebe de web-A (receber) web-A edita
+  1x retomar durante uma rodada que falha inicia outra sem esperar o próximo foco ⇒ AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/ciclo.test.ts:106:23 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@typ
+  1x a criação refeita já guarda o último valor se a fila parar depois dela ⇒ AssertionError: expected [ { type: 'tarefa', …(5) } ] to match object [ { …(2) } ] (7 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_
+  1x a criação recusada usa o título já corrigido por edição ⇒ AssertionError: expected [] to match object [ { …(2) } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1767:10) at Proxy.<
+  1x semente 1316647, 400 passos (motor: uma edição de tela antiga bifurcava a fila, e a exclusão pulava o meio) ⇒ Error: semente 1316647: mac-B manda due_on=3100-02-18, que a pessoa não escolheu sessão de mac-B revogada web grava direto em 6c79 description=A:85 Mac passa para A servidor recebe de mac-B (receber) mac-A escolhe enviar 6c79 mac-B recebe a resposta (receber) servidor recebe de web-A (receber) web g
+  1x semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) ⇒ Error: semente 3101434: web-A manda due_on=null, que a pessoa não escolheu web grava direto em 11c2 description=A:90 mac-B recebe a resposta (receber) web grava direto em 11c2 description=A:91 web-A troca de motor mac-B exclui b0e8 mac-B cria B:92 servidor recebe de mac-B (enviar) web-A exclui 67c7 
+  1x corrige a criação recusada antes de concluir, reabre=false ⇒ ErroDeDominio: Comando desconhecido. at exigir (/home/runner/work/meucompasso-app/meucompasso-app/packages/base/erros.ts:15:24) at acaoDe (/home/runner/work/meucompasso-app/meucompasso-app/packages/sync/motor.ts:258:5) at Object.registrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/s
+  1x corrige a criação recusada antes de concluir, reabre=true ⇒ ErroDeDominio: Comando desconhecido. at exigir (/home/runner/work/meucompasso-app/meucompasso-app/packages/base/erros.ts:15:24) at acaoDe (/home/runner/work/meucompasso-app/meucompasso-app/packages/sync/motor.ts:258:5) at Object.registrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/s
+  1x corrige a criação recusada depois de concluir, reabre=false ⇒ ErroDeDominio: Comando desconhecido. at exigir (/home/runner/work/meucompasso-app/meucompasso-app/packages/base/erros.ts:15:24) at acaoDe (/home/runner/work/meucompasso-app/meucompasso-app/packages/sync/motor.ts:258:5) at Object.registrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/s
+  1x corrige a criação recusada depois de concluir, reabre=true ⇒ ErroDeDominio: Comando desconhecido. at exigir (/home/runner/work/meucompasso-app/meucompasso-app/packages/base/erros.ts:15:24) at acaoDe (/home/runner/work/meucompasso-app/meucompasso-app/packages/sync/motor.ts:258:5) at Object.registrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/s
+  1x criação recusada usa título corrigido por edição na API ⇒ ErroDeDominio: Comando desconhecido. at exigir (/home/runner/work/meucompasso-app/meucompasso-app/packages/base/erros.ts:15:24) at acaoDe (/home/runner/work/meucompasso-app/meucompasso-app/packages/sync/motor.ts:258:5) at Object.registrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/s
+  diferença: -       "description": "última",
+  diferença: +       "description": "primeira",
+  diferença: - [
+  diferença: -   {
+  diferença: -     "entity_id": "019ca945-0a00-726b-bcec-b15044dbde4c",
+  diferença: -     "fields": {
+  diferença: -       "title": "Corrigida",
+  diferença: -     },
+  diferença: -   },
+  diferença: - ]
+  diferença: + []
