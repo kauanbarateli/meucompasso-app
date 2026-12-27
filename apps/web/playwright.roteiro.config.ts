@@ -63,6 +63,7 @@ export default defineConfig<OpcoesDoRoteiro>({
       name: "next-safari",
       testIgnore: ignorar(),
       testMatch: [
+        "**/medida-toque-painel.spec.ts",
         "aceite.spec.ts",
         provaDaGuardaLocal,
         "aparencia.spec.ts",

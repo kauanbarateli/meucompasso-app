@@ -999,6 +999,8 @@ jobs:
               pulados: quantos("skipped"),
               nomes: casos.filter((caso) => caso[3] === "failed").map((caso) => `${caso[1]} › ${caso[2]}`),
             });
+            // Valores sintéticos que o próprio teste escreve para explicar uma queda.
+            if (parte.falharam > 0) parte.nomes.push(...(log.match(/^reaberto: .*/gm) ?? []).slice(0, 5).map((linha) => linha.slice(0, 300)));
             // Morreu no meio: diz em que caso estava e o motivo do processo.
             if (SITUACAO !== "success" && parte.falharam === 0) {
               const abertos = [...log.matchAll(/^Test Case '-\[([\w.]+) (\w+)\]' started/gm)].map((caso) => `${caso[1]} › ${caso[2]}`);
