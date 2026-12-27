@@ -1,0 +1,445 @@
+"use client";
+
+/**
+ * Alterar uma tarefa no ClickUp: reler, escolher a mudança, revisar e confirmar (ADR 0109). Nada
+ * sai sem a confirmação, e a tela só diz que foi feito quando o ClickUp confirma.
+ */
+import type { Fuso } from "@app/base/tempo";
+import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { useCliente, useJanelaAberta } from "@app/cliente/interface";
+import {
+  Botao,
+  Campo,
+  CampoEscolha,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Esqueleto,
+} from "@app/ui";
+import { ConfirmacaoDeOperacao } from "@app/ui/confirmacao";
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { respostaDaAlteracao, respostaDaOperacao } from "../contrato.ts";
+import { consequenciaDe, mudancasDe, type Operacional, situacaoDe } from "./apresentacao.ts";
+import "@app/ui/confirmacao.css";
+import "./alterar.css";
+
+type Tarefa = ReturnType<typeof respostaDaAlteracao.parse>;
+type Comando = Parameters<typeof criarOperacao>[0];
+
+/** De quanto em quanto tempo a janela pergunta enquanto espera a fila. */
+const INTERVALO = 2000;
+const SEM_SERVICO = "Não foi possível falar com o serviço. Tente de novo.";
+const SEM_INTERNET = "Sem internet. Para alterar no ClickUp, conecte-se e tente de novo.";
+const motivoDaFalha = (erro: unknown) =>
+  erro instanceof FalhaDeDados && erro.codigo === "sem_internet" ? SEM_INTERNET : SEM_SERVICO;
+const SEM_PERMISSAO =
+  "A sua conexão com o ClickUp não permite alterar tarefas. Em Ajustes, Contas e conexões, autorize a alteração.";
+const FALHAS = {
+  sem_acesso: "O ClickUp não deixou ler esta tarefa. Confira a conexão em Ajustes.",
+  limite: "O ClickUp pediu para esperar. Tente de novo daqui a pouco.",
+  grande: "Esta tarefa é grande demais para alterar aqui. Altere no ClickUp.",
+} as const;
+
+type Coluna = "open" | "in_progress" | "done";
+
+/** O botão no detalhe de uma tarefa do ClickUp. De outra origem, não aparece nada. */
+export function AlterarNoClickUp({
+  tarefa,
+  aoMudar,
+  destino,
+}: {
+  tarefa: { id: string; source?: { id: string } | undefined };
+  /** A origem confirmou: quem mostra a lista relê. */
+  aoMudar: () => void;
+  /** Vindo do Quadro: a janela já abre, com a coluna para onde o cartão foi levado. */
+  destino?: { coluna: Coluna; aoFechar: () => void } | undefined;
+}) {
+  const janela = useJanelaAberta<true>();
+  if (tarefa.source?.id !== "clickup") return null;
+  if (destino) {
+    return (
+      <div className="clickup-alterar">
+        <Janela
+          id={tarefa.id}
+          coluna={destino.coluna}
+          aoMudar={aoMudar}
+          aoFechar={destino.aoFechar}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="clickup-alterar">
+      <Botao variante="contorno" onClick={() => janela.abrir(true)}>
+        Alterar no ClickUp
+      </Botao>
+      {janela.montar((_, fechar) => (
+        <Janela id={tarefa.id} aoMudar={aoMudar} aoFechar={fechar} />
+      ))}
+    </div>
+  );
+}
+
+type Preparar = (operacao: string) => Promise<{ result: string; message: string | null }>;
+
+/**
+ * A proposta do assistente ou de um agente (ADR 0127): a mesma janela relê a tarefa, quem propôs
+ * prepara a operação, e a pessoa confirma aqui como em qualquer mudança.
+ */
+export function ConfirmarPropostaNoClickUp({
+  tarefa,
+  preparar,
+  aoMudar,
+  aoFechar,
+}: {
+  tarefa: string;
+  preparar: Preparar;
+  aoMudar: () => void;
+  aoFechar: () => void;
+}) {
+  return (
+    <div className="clickup-alterar">
+      <Janela id={tarefa} preparar={preparar} aoMudar={aoMudar} aoFechar={aoFechar} />
+    </div>
+  );
+}
+
+function Janela({
+  id,
+  coluna,
+  preparar,
+  aoMudar,
+  aoFechar,
+}: {
+  id: string;
+  coluna?: Coluna;
+  preparar?: Preparar;
+  aoMudar: () => void;
+  aoFechar: () => void;
+}) {
+  // Quem abre cria a função a cada desenho; ela não pode refazer a leitura.
+  const daProposta = Boolean(preparar);
+  const preparoDaProposta = useRef(preparar);
+  preparoDaProposta.current = preparar;
+  const cliente = useCliente();
+  const [tarefa, definirTarefa] = useState<Tarefa | null>(null);
+  const [operacaoId, definirOperacaoId] = useState<string | null>(null);
+  const [operacao, definirOperacao] = useState<Operacional | null>(null);
+  const [falha, definirFalha] = useState<string | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const [relendo, definirRelendo] = useState(true);
+  const [form, definirForm] = useState<{ status: string; due: string; descricao: string } | null>(
+    null,
+  );
+  /** A leitura que já havia quando a janela abriu: a nova é a que vale. */
+  const anterior = useRef<string | null | undefined>(undefined);
+  const janela = useRef<HTMLDialogElement>(null);
+  const confirmacao = useRef<HTMLDialogElement>(null);
+  const campos = useId();
+
+  const enviar = useCallback(
+    async (comando: Comando) => {
+      const pedido: Operacao = criarOperacao(comando, cliente);
+      return cliente.dados.enviar(pedido);
+    },
+    [cliente],
+  );
+  const consultar = useCallback(
+    (nome: string, parametros: Record<string, string>) =>
+      cliente.dados.consultar(nome, parametros, { somenteServico: true }),
+    [cliente.dados],
+  );
+
+  const lerTarefa = useCallback(async () => {
+    const dados = respostaDaAlteracao.parse(await consultar("alteracaoClickUp", { tarefa: id }));
+    definirTarefa(dados);
+    return dados;
+  }, [consultar, id]);
+
+  const reler = useCallback(async () => {
+    definirRelendo(true);
+    definirFalha(null);
+    try {
+      const dados = await lerTarefa();
+      anterior.current = dados.conferidaEm;
+      // A proposta prepara a sua própria operação, sobre a leitura que vai chegar.
+      if (dados.operacao && !daProposta) definirOperacaoId(dados.operacao.id);
+      if (!dados.podeAlterar) return definirRelendo(false);
+      const recibo = await enviar({
+        command: "conferirTarefaClickUp",
+        entity_id: dados.id,
+        observed_version: dados.version,
+        changes: { check: { seen: null, next: { requested: true } } },
+      });
+      if (recibo.result !== "applied") throw new Error("Não aplicada.");
+    } catch (erro) {
+      definirRelendo(false);
+      definirFalha(motivoDaFalha(erro));
+    }
+  }, [lerTarefa, enviar, daProposta]);
+
+  useEffect(() => {
+    void reler();
+  }, [reler]);
+
+  useEffect(() => {
+    if (!relendo) return;
+    const intervalo = setInterval(() => {
+      void lerTarefa()
+        .then((dados) => {
+          if (dados.conferidaEm !== anterior.current) definirRelendo(false);
+        })
+        .catch((erro) => {
+          definirRelendo(false);
+          definirFalha(motivoDaFalha(erro));
+        });
+    }, INTERVALO);
+    return () => clearInterval(intervalo);
+  }, [relendo, lerTarefa]);
+
+  const preparada = useRef(false);
+  useEffect(() => {
+    const preparo = preparoDaProposta.current;
+    if (!preparo || relendo || preparada.current || !tarefa?.lida || !tarefa.podeAlterar) return;
+    preparada.current = true;
+    const nova = cliente.ids.novo();
+    void preparo(nova)
+      .then((recibo) => {
+        if (recibo.result === "applied") definirOperacaoId(nova);
+        else definirFalha(recibo.message ?? "A tarefa mudou. Confira.");
+      })
+      .catch((erro) => definirFalha(motivoDaFalha(erro)));
+  }, [relendo, tarefa, cliente]);
+
+  // O formulário nasce da leitura nova, uma vez: depois é a pessoa quem manda nele.
+  useEffect(() => {
+    if (daProposta || relendo || form || !tarefa?.lida) return;
+    const daColuna = tarefa.situacoes.filter((situacao) => situacao.grupo === coluna);
+    definirForm({
+      // Com duas situações na mesma coluna, quem escolhe a exata é a pessoa.
+      status: !coluna ? tarefa.situacao : daColuna.length === 1 ? (daColuna[0]?.nome ?? "") : "",
+      due: tarefa.prazo ?? "",
+      descricao: tarefa.descricao,
+    });
+  }, [daProposta, relendo, form, tarefa, coluna]);
+
+  const lerOperacao = useCallback(
+    async (operacaoLida: string) => {
+      const dados = respostaDaOperacao.parse(
+        await consultar("detalheDaOperacao", { id: operacaoLida }),
+      );
+      definirOperacao(dados);
+      return dados;
+    },
+    [consultar],
+  );
+  useEffect(() => {
+    if (!operacaoId) return;
+    void lerOperacao(operacaoId).catch((erro) => definirFalha(motivoDaFalha(erro)));
+  }, [operacaoId, lerOperacao]);
+
+  const status = operacao?.status;
+  const andando =
+    operacao?.checking ||
+    status === "confirmed" ||
+    status === "executing" ||
+    status === "uncertain";
+  useEffect(() => {
+    if (!andando || !operacaoId) return;
+    const intervalo = setInterval(() => {
+      void lerOperacao(operacaoId).catch(() => {});
+    }, INTERVALO);
+    return () => clearInterval(intervalo);
+  }, [andando, operacaoId, lerOperacao]);
+
+  // A cópia é relida pela fila depois do "feito": a lista é avisada de novo um pouco depois.
+  const avisar = useRef(aoMudar);
+  avisar.current = aoMudar;
+  useEffect(() => {
+    if (status !== "done") return;
+    avisar.current();
+    const depois = setTimeout(() => avisar.current(), 2 * INTERVALO);
+    return () => clearTimeout(depois);
+  }, [status]);
+
+  const suspensa = tarefa && !tarefa.podeAlterar && (!status || status === "proposed");
+  const naConfirmacao = !!operacao?.content && !suspensa;
+  useEffect(() => {
+    const atual = naConfirmacao ? confirmacao.current : janela.current;
+    if (atual && !atual.open) atual.showModal();
+  }, [naConfirmacao]);
+
+  async function agir(comando: Omit<Comando, "entity_id" | "observed_version">) {
+    if (ocupado || !operacao) return;
+    definirOcupado(true);
+    definirFalha(null);
+    try {
+      const recibo = await enviar({
+        ...comando,
+        entity_id: operacao.id,
+        observed_version: operacao.version,
+      } as Comando);
+      if (recibo.result !== "applied") definirFalha(recibo.message ?? "A proposta mudou. Confira.");
+      return recibo.result === "applied";
+    } catch (erro) {
+      definirFalha(motivoDaFalha(erro));
+      return false;
+    } finally {
+      await lerOperacao(operacao.id).catch(() => {});
+      definirOcupado(false);
+    }
+  }
+
+  async function revisar(evento: FormEvent) {
+    evento.preventDefault();
+    if (!tarefa || !form || ocupado) return;
+    if (!form.status) return definirFalha("Escolha a situação no ClickUp.");
+    const changes = {
+      ...(form.status !== tarefa.situacao && { status: { next: form.status } }),
+      ...(form.due !== (tarefa.prazo ?? "") && { due_on: { next: form.due || null } }),
+      ...(form.descricao !== tarefa.descricao && { description: { next: form.descricao } }),
+    };
+    if (!Object.keys(changes).length) return definirFalha("Nada foi mudado.");
+    definirOcupado(true);
+    definirFalha(null);
+    try {
+      const proposta = cliente.ids.novo();
+      const recibo = await enviar({
+        command: "proporAlteracaoClickUp",
+        entity_id: proposta,
+        observed_version: null,
+        changes: { task_id: { next: tarefa.id }, ...changes },
+      });
+      if (recibo.result === "applied") definirOperacaoId(proposta);
+      else definirFalha(recibo.message ?? "A tarefa mudou. Confira.");
+    } catch (erro) {
+      definirFalha(motivoDaFalha(erro));
+    } finally {
+      definirOcupado(false);
+    }
+  }
+
+  if (naConfirmacao && operacao?.content) {
+    const conteudo = operacao.content;
+    const fuso = (tarefa?.fuso ?? "UTC") as Fuso;
+    return (
+      <>
+        <ConfirmacaoDeOperacao
+          ref={confirmacao}
+          titulo="Tarefa do ClickUp"
+          servico={{ nome: "ClickUp", artigo: "o", item: "a tarefa" }}
+          situacao={situacaoDe(operacao, {
+            ocupado,
+            confirmar: () =>
+              void agir({
+                command: "confirmarOperacao",
+                changes: {
+                  status: { seen: "proposed", next: "confirmed" },
+                  seal: { seen: operacao.seal, next: operacao.seal },
+                  expired: { seen: false, next: false },
+                },
+              }),
+            cancelar: () =>
+              void agir({
+                command: "cancelarOperacao",
+                changes: { status: { seen: "proposed", next: "canceled" } },
+              }).then((feito) => feito && confirmacao.current?.close()),
+            conferirDeNovo: () =>
+              void agir({
+                command: "conferirOperacaoDeNovo",
+                changes: { expired: { seen: true, next: false } },
+              }),
+            encerrar: () =>
+              void agir({
+                command: "encerrarOperacao",
+                changes: { status: { seen: "manual_review", next: "done" } },
+              }),
+            repropor: () =>
+              void agir({
+                command: "reproporOperacao",
+                changes: { status: { seen: "manual_review", next: "proposed" } },
+              }),
+            fuso,
+          })}
+          origem={{ texto: conteudo.destination, tom: "clickup" }}
+          objeto={conteudo.title}
+          conta={conteudo.account}
+          destino={conteudo.destination}
+          mudancas={mudancasDe(conteudo, fuso)}
+          consequencia={consequenciaDe(operacao)}
+          aoFechar={aoFechar}
+        />
+        {falha && <p role="alert">{falha}</p>}
+      </>
+    );
+  }
+
+  const motivo = suspensa
+    ? SEM_PERMISSAO
+    : tarefa && !relendo && tarefa.falha
+      ? FALHAS[tarefa.falha]
+      : null;
+  return (
+    <Dialogo ref={janela} aria-label="Alterar no ClickUp" onClose={aoFechar}>
+      <DialogoCabecalho>
+        <h2>{tarefa?.titulo ?? "Alterar no ClickUp"}</h2>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        {motivo && <p role="alert">{motivo}</p>}
+        {falha && <p role="alert">{falha}</p>}
+        {!motivo && (relendo || (daProposta && !falha)) && (
+          <Esqueleto rotulo="Conferindo no ClickUp…" />
+        )}
+        {!motivo && !relendo && tarefa && form && (
+          <form id={`${campos}-form`} onSubmit={(evento) => void revisar(evento)}>
+            <CampoEscolha
+              id={`${campos}-situacao`}
+              rotulo="Situação no ClickUp"
+              value={form.status}
+              onChange={(e) => definirForm({ ...form, status: e.currentTarget.value })}
+            >
+              {!form.status && <option value="">Escolha a situação</option>}
+              {tarefa.situacoes.map((situacao) => (
+                <option key={situacao.nome} value={situacao.nome}>
+                  {situacao.nome}
+                </option>
+              ))}
+            </CampoEscolha>
+            <Campo
+              id={`${campos}-prazo`}
+              rotulo="Prazo"
+              type="date"
+              value={form.due}
+              onChange={(e) => definirForm({ ...form, due: e.currentTarget.value })}
+            />
+            <div className="campo">
+              <label htmlFor={`${campos}-descricao`}>Descrição</label>
+              <textarea
+                id={`${campos}-descricao`}
+                rows={8}
+                value={form.descricao}
+                onChange={(e) => definirForm({ ...form, descricao: e.currentTarget.value })}
+              />
+            </div>
+          </form>
+        )}
+      </DialogoCorpo>
+      <DialogoRodape>
+        <Botao variante="texto" onClick={() => janela.current?.close()}>
+          Voltar
+        </Botao>
+        {!suspensa && (falha || tarefa?.falha) && !relendo && !form && (
+          <Botao variante="contorno" onClick={() => void reler()}>
+            Tentar de novo
+          </Botao>
+        )}
+        {!motivo && !relendo && form && (
+          <Botao type="submit" form={`${campos}-form`} carregando={ocupado}>
+            Revisar mudança
+          </Botao>
+        )}
+      </DialogoRodape>
+    </Dialogo>
+  );
+}
