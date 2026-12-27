@@ -1,0 +1,4 @@
+provas/foco-casa-verde-4 (77dcf8ea200954c1d0aee8e2c11236b651384f6b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 46 s, 163 passaram, 0 falharam, 0 pulados
