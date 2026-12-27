@@ -58,6 +58,11 @@ public struct AvisoDeDiagnostico: Sendable, Equatable {
     }
 }
 
+/// A versão do app: o que há de novo, instalar ou deixar para depois.
+public enum PedidoDeAtualizacao: String, Sendable, Equatable {
+    case situacao, atualizar, adiar
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
@@ -73,6 +78,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
     case saida(PedidoDeSaida)
+    case atualizacao(PedidoDeAtualizacao)
 }
 
 public enum Ponte {
@@ -101,6 +107,7 @@ public enum Ponte {
         "extratoDoMes": ["mes": formatoDeMes],
         "gastosDoDia": ["dia": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
         "gastosDoPeriodo": ["periodo": "semana|mes"],
+        "orcamentoDoMes": ["mes": formatoDeMes],
         "previsaoDoMes": ["mes": formatoDeMes],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
@@ -193,6 +200,11 @@ public enum Ponte {
         case "abrirAceite": return try semCampos(pedido, .abrirAceite)
         case "copia": return .copia(try conferirCopia(pedido))
         case "saida": return .saida(try conferirSaida(pedido))
+        case "atualizacao":
+            guard campos(pedido, ["contract", "type", "action"]),
+                let acao = (pedido["action"] as? String).flatMap(PedidoDeAtualizacao.init(rawValue:))
+            else { throw RecusaDaPonte.campoInvalido }
+            return .atualizacao(acao)
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)

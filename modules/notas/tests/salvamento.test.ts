@@ -210,3 +210,58 @@ describe("acima do limite", () => {
     expect(salvamento.rascunho()).toBe(enorme);
   });
 });
+
+describe("já estava feito", () => {
+  it("sem nada gravado, não adota a versão devolvida", async () => {
+    const pedidos: Operacao[] = [];
+    const { remoto } = abrir(guardada);
+    const salvamento = criarSalvamento({
+      nota: guardada,
+      operar: remoto.operar,
+      async enviar(operacao) {
+        pedidos.push(operacao);
+        return {
+          operation_id: operacao.operation_id,
+          entity_id: operacao.entity_id,
+          result: "applied",
+          code: null,
+          message: null,
+          version: 9,
+          change_number: null,
+        };
+      },
+      aoMudar: () => {},
+    });
+    salvamento.digitar(escrito("Antes", "Ata"));
+    await salvamento.salvarJa();
+
+    expect(salvamento.versao()).toBe(3);
+  });
+});
+
+describe("reaberta com envio na fila do Mac", () => {
+  it("não diz Salvo, e o texto novo sai depois do que já esperava", async () => {
+    const { remoto, salvamento } = abrir({
+      ...guardada,
+      fila: { ultima: "operacao-antiga", parada: false },
+    });
+    expect(salvamento.situacao()).toBe("neste_mac");
+
+    salvamento.digitar(escrito("Mais"));
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(remoto.pedidos[0]).toMatchObject({ after: "operacao-antiga" });
+  });
+
+  it("com envio recusado, diz que não foi salvo e não manda por cima", async () => {
+    const { remoto, salvamento } = abrir({
+      ...guardada,
+      fila: { ultima: "operacao-antiga", parada: true },
+    });
+    salvamento.digitar(escrito("Mais"));
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(salvamento.situacao()).toBe("nao_salvo");
+    expect(remoto.pedidos).toHaveLength(0);
+  });
+});

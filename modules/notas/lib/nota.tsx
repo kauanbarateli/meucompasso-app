@@ -3,7 +3,13 @@ import { useHistoricoDaJanela } from "@app/cliente/interface";
 import { Botao, CampoEscolha, Icone } from "@app/ui";
 import { type ComponentType, useEffect, useId, useRef, useState } from "react";
 import { LIMITES } from "../contrato.ts";
-import { type Documento, lerDocumento, pertoDoLimite, textoDoDocumento } from "../dominio.ts";
+import {
+  type Documento,
+  emUmaLinha,
+  lerDocumento,
+  pertoDoLimite,
+  textoDoDocumento,
+} from "../dominio.ts";
 import type { Edicao } from "./edicoes.ts";
 import { Editor } from "./editor.tsx";
 import type { Situacao } from "./salvamento.ts";
@@ -158,7 +164,10 @@ export function NotaAberta({
         maxLength={LIMITES.titulo}
         value={rascunho.title}
         onChange={(evento) =>
-          salvamento.digitar({ ...salvamento.rascunho(), title: evento.currentTarget.value })
+          salvamento.digitar({
+            ...salvamento.rascunho(),
+            title: emUmaLinha(evento.currentTarget.value),
+          })
         }
       />
       <p className="nota-situacao">
@@ -176,11 +185,9 @@ export function NotaAberta({
               Tentar de novo
             </Botao>
           )}
-          {(problema.tipo === "mudou" || problema.tipo === "grande") && (
-            <Botao variante="contorno" onClick={() => void copiar()}>
-              Copiar tudo
-            </Botao>
-          )}
+          <Botao variante="contorno" onClick={() => void copiar()}>
+            Copiar tudo
+          </Botao>
           {problema.tipo === "mudou" && (
             <Botao variante="texto" onClick={aoVerAtual}>
               Descartar o meu e ver a atual

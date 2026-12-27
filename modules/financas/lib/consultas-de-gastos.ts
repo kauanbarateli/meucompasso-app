@@ -21,7 +21,7 @@ const saidas = (contexto: Contexto, de: string, ate: string) =>
     .where("occurred_on", "<=", ate);
 
 /** Uma linha por dia e categoria, por mais lançamentos que haja. */
-async function somasPorDia(contexto: Contexto, de: DiaCivil, ate: DiaCivil) {
+export async function somasPorDia(contexto: Contexto, de: DiaCivil, ate: DiaCivil) {
   const linhas = await saidas(contexto, de, ate)
     .select([
       sql<string>`occurred_on::text`.as("dia"),

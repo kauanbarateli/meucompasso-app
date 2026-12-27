@@ -3,16 +3,11 @@ import { type Id, identificador } from "@app/base/identificadores";
 import { diaCivil, diaCivilDe, type Fuso, type Instante, instante } from "@app/base/tempo";
 import type { Visao } from "@app/sync/motor";
 import type { Catalogo } from "@app/sync/protocolo";
-import { filtroDeTarefas, movimentoDaTarefa } from "./contrato.ts";
+import { filtroDeTarefas } from "./contrato.ts";
 import {
-  colunaDoQuadro,
   montarListaDeTarefas,
   montarTarefasDeHoje,
   montarTarefasDoSeuDia,
-  planejarOrdemNoQuadro,
-  SITUACOES,
-  type Situacao,
-  situacaoDoMovimento,
   type TarefaDoDia,
 } from "./dominio.ts";
 
@@ -61,12 +56,7 @@ export async function listaDeTarefas(
   const tarefas = (await leitura.listar()).filter(
     (tarefa) => !tarefa.deleted_at && (status === undefined || tarefa.status === status),
   );
-  return montarListaDeTarefas(
-    tarefas.map((tarefa) => ({
-      ...linhaDaConsulta(tarefa),
-      ...(tarefa.position ? { position: tarefa.position } : {}),
-    })),
-  );
+  return montarListaDeTarefas(tarefas.map(linhaDaConsulta));
 }
 
 export async function tarefasDeHoje(
@@ -91,24 +81,14 @@ export async function detalheDaTarefa(leitura: LeituraLocalDeTarefas, { id }: { 
 /** Operações da fila local; editar preserva correções de um envio sem resposta. */
 export const catalogoLocalDeTarefas: Catalogo = {
   criarTarefa: { type: "tarefa", acao: "criar", campos: ["title", "description", "due_on"] },
-  editarTarefa: {
-    type: "tarefa",
-    acao: "editar",
-    acompanha: { due_time: ["due_on"], due_on: ["due_time"] },
-    limpaAoNulo: { due_on: ["due_time"] },
-  },
-  iniciarTarefa: { type: "tarefa", acao: "editar" },
-  pausarTarefa: { type: "tarefa", acao: "editar" },
-  cancelarTarefa: { type: "tarefa", acao: "editar" },
-  excluirTarefa: { type: "tarefa", acao: "excluir" },
-  moverTarefa: { type: "tarefa", acao: "editar" },
+  editarTarefa: { type: "tarefa", acao: "editar", acompanha: { due_time: ["due_on"] } },
   concluirTarefa: { type: "tarefa", acao: "editar" },
   reabrirTarefa: { type: "tarefa", acao: "editar" },
 };
 
 /** A versão interna de uma tarefa recém-gravada é zero até o primeiro recibo. */
 export function leituraDasTarefasDoMotor(visao: Visao): LeituraLocalDeTarefas {
-  let tarefas = visao.registros.flatMap(({ entity_id, type, version, fields }) => {
+  const tarefas = visao.registros.flatMap(({ entity_id, type, version, fields }) => {
     if (type !== "tarefa" || typeof fields.title !== "string") return [];
     const ultima = visao.pendencias.findLast(
       (pendencia) =>
@@ -135,82 +115,11 @@ export function leituraDasTarefasDoMotor(visao: Visao): LeituraLocalDeTarefas {
       description: String(fields.description ?? ""),
       due_on: typeof fields.due_on === "string" ? diaCivil(fields.due_on) : null,
       due_time: typeof fields.due_time === "string" ? fields.due_time : null,
-      ...(typeof fields.position === "string" ? { position: fields.position } : {}),
       completed_at: status === "done" && typeof conclusao === "string" ? instante(conclusao) : null,
       status,
     };
     return [tarefa];
   });
-  // A cópia do motor já sobrepõe situações, mas não conhece as regras do Quadro. Recua as
-  // situações pendentes e reaplica ações e movimentos na ordem em que a pessoa os fez.
-  const pendentes = visao.pendencias.filter((pendencia) => {
-    if (
-      pendencia.estado === "rascunho" ||
-      !Object.hasOwn(catalogoLocalDeTarefas, pendencia.command)
-    )
-      return false;
-    const registro = visao.registros.find(
-      (item) => item.type === "tarefa" && item.entity_id === pendencia.entityId,
-    );
-    return !(
-      pendencia.estado === "recebido" &&
-      pendencia.recibo?.version &&
-      registro &&
-      registro.version >= pendencia.recibo.version
-    );
-  });
-  const situacao = (valor: unknown): Situacao | null =>
-    (SITUACOES as readonly unknown[]).includes(valor) ? (valor as Situacao) : null;
-  for (const pendencia of [...pendentes].reverse()) {
-    const anterior = situacao(pendencia.changes.status?.seen);
-    if (anterior)
-      tarefas = tarefas.map((tarefa) =>
-        tarefa.id === pendencia.entityId ? { ...tarefa, status: anterior } : tarefa,
-      );
-  }
-  for (const pendencia of pendentes) {
-    const proxima = situacao(pendencia.changes.status?.next);
-    if (proxima) {
-      tarefas = tarefas.map((tarefa) =>
-        tarefa.id === pendencia.entityId
-          ? {
-              ...tarefa,
-              status: proxima,
-              completed_at: proxima === "done" ? instante(pendencia.criadaEm) : null,
-            }
-          : tarefa,
-      );
-    }
-    if (pendencia.command !== "moverTarefa") continue;
-    const pedido = movimentoDaTarefa.safeParse({ board_move: pendencia.changes.board_move?.next });
-    const tarefa = tarefas.find((item) => item.id === pendencia.entityId);
-    if (!pedido.success || !tarefa) continue;
-    const { source_column, column, before_id } = pedido.data.board_move;
-    const status =
-      source_column === column ? tarefa.status : situacaoDoMovimento(tarefa.status, column);
-    if (!status) continue;
-    const destino = source_column === column ? (colunaDoQuadro(tarefa.status) ?? column) : column;
-    const plano = new Map(
-      planejarOrdemNoQuadro(tarefas, tarefa.id, {
-        coluna: destino,
-        antesDe: before_id ? identificador(before_id) : null,
-      }).map(({ id, position }) => [id, position]),
-    );
-    tarefas = tarefas.map((item) => {
-      const position = plano.get(item.id);
-      return {
-        ...item,
-        ...(position && { position }),
-        ...(item.id === tarefa.id
-          ? {
-              status,
-              completed_at:
-                status === "done" ? (item.completed_at ?? instante(pendencia.criadaEm)) : null,
-            }
-          : {}),
-      };
-    });
-  }
   return {
     listar: async () => tarefas,
     procurar: async (id) => tarefas.find((tarefa) => tarefa.id === id) ?? null,

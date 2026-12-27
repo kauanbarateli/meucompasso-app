@@ -115,102 +115,11 @@ it("mantém a preferência até a exclusão definitiva e exporta a ordem como n�
     return limpeza.apagarAnteriores(contexto, depoisDaExclusao);
   });
   expect(await posicoes()).toEqual([]);
-  const todasDepoisDaLimpeza = await tarefasDaCopia(ambiente, pessoa);
-  expect(todasDepoisDaLimpeza).toMatchObject([{ id: antiga }]);
-  const parteDeTarefas = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
-    ({ tipo }) => tipo === "tarefas",
-  );
-  if (!parteDeTarefas) throw new Error("Falta a parte paginada de tarefas.");
-  const depoisDaLimpeza = await executar((contexto) => parteDeTarefas.ler(contexto, null, 100));
-  expect(depoisDaLimpeza.linhas).toMatchObject([{ id: antiga }]);
+  const depoisDaLimpeza = await tarefasDaCopia(ambiente, pessoa);
+  expect(depoisDaLimpeza).toMatchObject([{ id: antiga }]);
 
   expect((await mover(pessoa, antiga, "open")).corpo.receipt.result).toBe("applied");
   expect(await posicoes()).toEqual([{ task_id: antiga }]);
   await executar(tarefasNoServidor.dadosDaConta.excluir);
   expect(await posicoes()).toEqual([]);
-});
-
-it("publica a redistribuição no diário sem alterar a versão dos demais cartões", async () => {
-  const a = await criar(ambiente, pessoa, { title: "Primeira" });
-  const b = await criar(ambiente, pessoa, { title: "Segunda" });
-  const movida = await criar(ambiente, pessoa, { title: "Movida" });
-  const fora = await criar(ambiente, pessoa, { title: "Outra coluna" });
-  expect((await mover(pessoa, fora, "done")).corpo.receipt.result).toBe("applied");
-  await ambiente.comoAdmin(
-    `INSERT INTO task_positions (owner_id, task_id, position) VALUES
-      ($1, $2, '00000000000000000000000000000001'),
-      ($1, $3, '00000000000000000000000000000002'),
-      ($1, $4, '00000000000000000000000000000001')
-     ON CONFLICT (owner_id, task_id) DO UPDATE SET position = EXCLUDED.position`,
-    [pessoa.titular, a, b, fora],
-  );
-  const antes = await lerLista(pessoa);
-  const ultima = await ambiente.comoAdmin<{ numero: string }>(
-    "SELECT last_change::text AS numero FROM change_counters WHERE owner_id = $1",
-    [pessoa.titular],
-  );
-  const inicio = Number(ultima[0]?.numero);
-  const resposta = await mover(pessoa, movida, "open", b);
-  expect(resposta.corpo.receipt.result).toBe("applied");
-  const diario = await ambiente.comoAdmin<{
-    change_number: string;
-    entity_id: string;
-    entity_version: number;
-    operation_id: string;
-  }>(
-    "SELECT change_number::text, entity_id, entity_version, operation_id FROM change_log WHERE owner_id = $1 AND change_number > $2 ORDER BY change_number",
-    [pessoa.titular, inicio],
-  );
-  expect(diario.map((item) => Number(item.change_number))).toEqual([
-    inicio + 1,
-    inicio + 2,
-    inicio + 3,
-  ]);
-  expect(new Set(diario.map((item) => item.entity_id))).toEqual(new Set([a, b, movida]));
-  expect(diario.every((item) => item.operation_id === resposta.corpo.receipt.operation_id)).toBe(
-    true,
-  );
-  expect(
-    diario.filter((item) => item.entity_id !== movida).map((item) => item.entity_version),
-  ).toEqual([1, 1]);
-  const depois = await lerLista(pessoa);
-  for (const id of [a, b, fora]) {
-    expect(depois.find((item) => item.id === id)?.version).toBe(
-      antes.find((item) => item.id === id)?.version,
-    );
-  }
-  expect(depois.find((item) => item.id === fora)?.position).toBe(
-    antes.find((item) => item.id === fora)?.position,
-  );
-  expect(ordenarColunaDoQuadro(depois, "open").map((item) => item.id)).toEqual([a, movida, b]);
-});
-
-it("recusa uma redistribuição de mais de 500 cartões sem gravar posições", async () => {
-  const movida = await criar(ambiente, pessoa, { title: "Movida" });
-  await ambiente.comoAdmin(
-    `WITH inseridas AS (
-       INSERT INTO tasks (owner_id, id, title, created_at, changed_at, changed_channel)
-       SELECT $1, gen_random_uuid(), 'Sintética', now(), now(), 'web'
-       FROM generate_series(1, 500)
-       RETURNING id
-     )
-     INSERT INTO task_positions (owner_id, task_id, position)
-     SELECT $1, id, lpad(to_hex(row_number() OVER (ORDER BY id)), 32, '0') FROM inseridas`,
-    [pessoa.titular],
-  );
-  const posicoes = () =>
-    ambiente.comoAdmin<{ task_id: string; position: string }>(
-      "SELECT task_id, position FROM task_positions WHERE owner_id = $1 ORDER BY position",
-      [pessoa.titular],
-    );
-  const antes = await posicoes();
-  const ancora = antes[1]?.task_id;
-  if (!ancora) throw new Error("Falta a âncora da coluna sintética.");
-  const resposta = await mover(pessoa, movida, "open", ancora);
-  expect(resposta.corpo.receipt).toMatchObject({
-    result: "rejected",
-    code: "limite_redistribuicao",
-  });
-  expect(await posicoes()).toEqual(antes);
-  expect((await lerLista(pessoa)).find((item) => item.id === movida)?.version).toBe(1);
 });

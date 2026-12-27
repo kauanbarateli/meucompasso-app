@@ -4,11 +4,10 @@
  */
 import { type CapturaPresa, ehDeCaptura, presasDoMotor } from "@app/captura/local";
 import type { RascunhoNaFila } from "@app/cliente/envio";
-import { catalogoLocalDeHabitos, marcasNaFila } from "@app/habitos/local";
-import { ehDeNota, presasDeNotas } from "@app/notas/local";
+import { marcasNaFila } from "@app/habitos/local";
+import { deCopiaRefeita, ehDeNota, presasDeNotas } from "@app/notas/local";
 import type { CicloDeSincronizacao } from "@app/sync/ciclo";
 import type { Motor, Resultado, Visao } from "@app/sync/motor";
-import { catalogoLocalDeTarefas } from "@app/tarefas/local";
 import type { CapturasNoServico, TextoNoServico } from "./capturas-no-envio.ts";
 import { type ConflitoParaResolver, escolhasDaFila } from "./escolhas-da-fila.ts";
 
@@ -127,43 +126,30 @@ export function criarEnvioNaTela(
     const deCapturas = await capturasDaFila(visao);
     // A leitura que começou antes não cobre a que começou depois.
     if (meu !== pedido) return;
-    for (const { type, entity_id, fields } of visao.registros) {
-      if (type === "tarefa" && typeof fields.title === "string")
-        titulos.set(entity_id, fields.title);
+    for (const { entity_id, fields } of visao.registros) {
+      if (typeof fields.title === "string") titulos.set(entity_id, fields.title);
     }
     const { conflitos: deTarefas, rascunhos } = escolhasDaFila(visao);
     const conflitos = [...deTarefas, ...deCapturas.conflitos];
-    const emConflito = new Set(
-      conflitos.map(({ id, captura }) => `${captura ? "captura" : "tarefa"}~${id}`),
-    );
-    const chave = ({ command, entityId }: Visao["pendencias"][number]) => {
-      const tipo = ehDeCaptura(command)
-        ? "captura"
-        : ehDeNota(command)
-          ? "nota"
-          : Object.hasOwn(catalogoLocalDeHabitos, command)
-            ? "habito"
-            : Object.hasOwn(catalogoLocalDeTarefas, command)
-              ? "tarefa"
-              : command;
-      return `${tipo}~${entityId}`;
-    };
+    const emConflito = new Set(conflitos.map(({ id }) => id));
     const marcas = marcasNaFila(visao);
     const marcasParadas = marcas.filter(({ presa }) => presa).length;
     const deMarca = new Set(marcas.map(({ operacao }) => operacao));
     // Uma captura guardada e ainda não solta só espera o envio: a fila a solta sozinha.
-    const soEsperaEnvio = ({ estado, command }: Visao["pendencias"][number]) =>
-      estado === "conferir" && (ehDeCaptura(command) || ehDeNota(command));
+    const soEsperaEnvio = (pendencia: Visao["pendencias"][number]) =>
+      pendencia.estado === "conferir" &&
+      (ehDeCaptura(pendencia.command) || ehDeNota(pendencia.command)) &&
+      !deCopiaRefeita(pendencia);
     const presas = new Set(
       visao.pendencias
         .filter((p) => PARADAS.has(p.estado) && !soEsperaEnvio(p) && !deMarca.has(p.operationId))
-        .map(chave),
+        .map(({ entityId }) => entityId),
     );
     const esperando = visao.pendencias.filter(
-      (p) => (p.estado === "pendente" || soEsperaEnvio(p)) && !presas.has(chave(p)),
+      (p) => (p.estado === "pendente" || soEsperaEnvio(p)) && !presas.has(p.entityId),
     ).length;
     // Descartar um rascunho leva o que estiver preso no mesmo registro: o conflito vem antes.
-    const soltos = rascunhos.filter(({ id }) => !emConflito.has(`tarefa~${id}`));
+    const soltos = rascunhos.filter(({ id }) => !emConflito.has(id));
     const notas: PresaNaFila[] = presasDeNotas(visao).map((presa) => ({
       ...presa,
       sobre: "nota",
@@ -174,7 +160,7 @@ export function criarEnvioNaTela(
     const capturas = new Set(
       visao.pendencias
         .filter(({ command }) => ehDeCaptura(command) || ehDeNota(command))
-        .map(chave),
+        .map(({ entityId }) => entityId),
     );
     const paradas = [...presas].filter((id) => !emConflito.has(id) && !capturas.has(id)).length;
     const semInternet = semRede() || ultimo === "sem_rede";
@@ -241,14 +227,10 @@ export function criarEnvioNaTela(
             throw new Error("A captura mudou de novo. Confira os textos.");
           }
         }
-        await fonte.resolver(conflito.id, { tipo: "descartar" }, "captura");
+        await fonte.resolver(conflito.id, { tipo: "descartar" });
         await depoisDeEscolher();
         return;
       }
-      const temDia = conflito.campos.some(({ campo }) => campo === "due_on");
-      const temHora = conflito.campos.some(({ campo }) => campo === "due_time");
-      if (temDia && temHora && escolhas.due_on !== escolhas.due_time)
-        throw new Error("Escolha dia e hora do mesmo aparelho.");
       const correcoes = Object.fromEntries(
         conflito.campos.map(({ campo, meu, outro }) => {
           const lado = escolhas[campo];
@@ -256,26 +238,22 @@ export function criarEnvioNaTela(
           return [campo, lado === "meu" ? meu : outro];
         }),
       );
-      await fonte.resolver(
-        conflito.id,
-        {
-          tipo: "enviar",
-          operacao: conflito.operacao,
-          visto: conflito.visto,
-          correcoes,
-        },
-        "tarefa",
-      );
+      await fonte.resolver(conflito.id, {
+        tipo: "enviar",
+        operacao: conflito.operacao,
+        visto: conflito.visto,
+        correcoes,
+      });
       await depoisDeEscolher();
     },
     async descartarRascunho(id) {
-      await fonte.resolver(id, { tipo: "descartar" }, "tarefa");
+      await fonte.resolver(id, { tipo: "descartar" });
       await depoisDeEscolher();
     },
     async criarDeNovo(id, campos) {
       // Primeiro a tarefa nova: se algo falhar no meio, o texto continua guardado.
       await fonte.registrar({ command: "criarTarefa", changes: { ...campos } });
-      await fonte.resolver(id, { tipo: "descartar" }, "tarefa");
+      await fonte.resolver(id, { tipo: "descartar" });
       await depoisDeEscolher();
     },
   };

@@ -15,6 +15,7 @@ beforeAll(async () => {
     Object.fromEntries(Object.entries(campos).map(([campo, next]) => [campo, { next }]));
   const banco = ambiente.novoId();
   conta = ambiente.novoId();
+  const meta = ambiente.novoId();
   for (const [comando, entity_id, campos] of [
     ["criarContaBancaria", banco, { name: "Corrente", kind: "corrente", initial_cents: 7654321 }],
     [
@@ -35,6 +36,13 @@ beforeAll(async () => {
       conta,
       { name: "Aluguel", amount_cents: 1234567, due_on: "2026-03-20", alert_time: "09:00" },
     ],
+    ["criarOrcamento", ambiente.novoId(), { month: "2026-03", limits: { outros: 3456789 } }],
+    ["criarMeta", meta, { name: "Viagem", target_cents: 4567891, due_on: "2026-12-31" }],
+    [
+      "registrarAporte",
+      ambiente.novoId(),
+      { goal_id: meta, amount_cents: 1357913, contributed_on: "2026-03-16" },
+    ],
   ] as const) {
     const feito = await a.comando(comando, { entity_id, changes: novos(campos) });
     expect(feito.corpo.receipt.result, comando).toBe("applied");
@@ -43,13 +51,16 @@ beforeAll(async () => {
 afterAll(() => ambiente?.fechar());
 
 /** Os valores e as somas, em centavos e escritos. */
-const NUMEROS = /7654321|2345678|1234567|5308643|76\.543|23\.456|12\.345|53\.086/;
+const NUMEROS =
+  /7654321|2345678|1234567|5308643|3456789|4567891|1357913|76\.543|23\.456|12\.345|53\.086|34\.567|45\.678|13\.579/;
 const CONSULTAS = [
   "contasDoMes",
   "contasDoPainel",
   "extratoDoMes",
   "gastosDoPeriodo",
   "previsaoDoMes",
+  "orcamentoDoMes",
+  "metasDaConta",
   "centralDeAvisos",
   "preferenciasDeAvisos",
 ] as const;

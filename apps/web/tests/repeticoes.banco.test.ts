@@ -1,5 +1,5 @@
 /** Contas que se repetem e valores a receber, pela API e pela fila (MC18-03). */
-import { respostaDaConta, respostaDaPrevisao, respostaDoExtrato } from "@app/financas/contrato";
+import { respostaDaPrevisao, respostaDoExtrato } from "@app/financas/contrato";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -21,10 +21,11 @@ beforeEach(async () => {
 afterEach(() => ambiente.relogio.avancar(comeco - Date.parse(ambiente.relogio.agora())));
 afterAll(() => ambiente?.fechar());
 
+// Como no serviço, o executor conhece quem acompanha a conta: sem os Avisos, nada se marcaria.
 const fila = () =>
   criarExecutor({
     ...ambiente.fontes,
-    modulos: MODULOS.filter(({ id }) => id === "financas"),
+    modulos: MODULOS.filter(({ id }) => id === "financas" || id === "avisos"),
   }).executar();
 const novos = (campos: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(campos).map(([campo, next]) => [campo, { next }]));
@@ -81,8 +82,6 @@ const pagar = (pessoa: Pessoa, { id, version, valor }: Ocorrencia, dia = "2026-0
     },
   });
 
-const detalhe = async (pessoa: Pessoa, id: string) =>
-  respostaDaConta.parse((await pessoa.consulta("detalheDaConta", { id })).corpo.data);
 const previsao = async (pessoa: Pessoa, mes = "2026-03") =>
   respostaDaPrevisao.parse((await pessoa.consulta("previsaoDoMes", { mes })).corpo.data);
 const extrato = async (pessoa: Pessoa) =>
@@ -233,10 +232,6 @@ describe("as ocorrências", () => {
     );
     const pedidos = avisos.map((linha) => (linha as { entity_id: string }).entity_id);
     expect(pedidos).toContain((await na(pagarSerie, "2026-04")).id);
-    await criarExecutor({
-      ...ambiente.fontes,
-      modulos: MODULOS.filter(({ id }) => id === "avisos"),
-    }).executar();
     const marcados = await ambiente.comoAdmin("SELECT item_id FROM notices WHERE owner_id = $1", [
       a.titular,
     ]);
@@ -305,7 +300,8 @@ it("com os valores ocultos, a previsão não traz número nem linhas", async () 
 it("B não vê a regra de A, nem a muda, nem gera dela", async () => {
   const serie = await repetir(a);
   const abril = await na(serie, "2026-04");
-  expect(await detalhe(b, abril.id)).toBeNull();
+  // A consulta do que é de outra conta responde com erro, sem dados.
+  expect((await b.consulta("detalheDaConta", { id: abril.id })).corpo.data ?? null).toBeNull();
   for (const [comando, entity_id, changes] of [
     ["mudarRepeticao", serie, { paused: { seen: false, next: true } }],
     [

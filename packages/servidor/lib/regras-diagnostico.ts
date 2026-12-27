@@ -8,9 +8,17 @@ export const JANELA_DE_ERROS_MS = 5 * 60_000;
 export const IDADE_DA_FILA_MS = 60 * 60_000;
 
 export interface AlertaDeOperacao {
-  codigo: "erros_do_servidor" | "fila_atrasada" | "servico_sem_resposta" | "previsao_vencida";
+  codigo:
+    | "erros_do_servidor"
+    | "fila_atrasada"
+    | "servico_sem_resposta"
+    | "previsao_vencida"
+    | "cota_proxima";
   contagem: number;
   horario: Instante;
+  recurso?: string;
+  limiar?: number;
+  roteiro?: string;
 }
 
 export type EnviarAlerta = (alerta: AlertaDeOperacao) => void | Promise<void>;

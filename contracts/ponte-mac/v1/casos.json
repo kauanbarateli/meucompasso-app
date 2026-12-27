@@ -1928,6 +1928,52 @@
     }
   },
   {
+    "caso": "situação da versão",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "atualizacao",
+      "action": "situacao"
+    }
+  },
+  {
+    "caso": "atualizar",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "atualizacao",
+      "action": "atualizar"
+    }
+  },
+  {
+    "caso": "adiar a atualização",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "atualizacao",
+      "action": "adiar"
+    }
+  },
+  {
+    "caso": "atualização com ação fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "atualizacao",
+      "action": "instalar"
+    }
+  },
+  {
+    "caso": "atualização em que a página escolhe o pacote",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "atualizacao",
+      "action": "atualizar",
+      "url": "https://exemplo.invalid/app.dmg"
+    }
+  },
+  {
     "caso": "extrato de um mês",
     "recusa": null,
     "pedido": {

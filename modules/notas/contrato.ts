@@ -89,6 +89,8 @@ export const respostaNota = notaNaLista.omit({ first_line: true }).extend({
   /** Nulo quando o guardado não passa na conferência: a tela não tenta mostrar. */
   content: z.string().nullable(),
   created_at: z.string(),
+  /** Só no Mac: há envio desta nota na fila deste aparelho. */
+  fila: z.object({ ultima: z.string(), parada: z.boolean() }).optional(),
 });
 
 export const respostaExcluidas = z.object({

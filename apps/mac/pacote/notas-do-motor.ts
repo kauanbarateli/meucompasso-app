@@ -4,6 +4,7 @@ import {
   cadernos,
   catalogoLocalDeNotas,
   comAsPorSair,
+  comFila,
   haNotaPorSair,
   nota,
   notas,
@@ -43,15 +44,18 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
     if (nome === "notas") return { valor: notas(linhas, parametros) };
     const achada = nota(linhas, { id: parametros?.id ?? "" });
     // Fora da cópia, quem sabe é o serviço.
-    if (achada) return { valor: achada };
+    if (achada) return { valor: comFila(achada, visao) };
   }
 
   /** A resposta do serviço com o que ainda está por sair. */
   async function somar(nome: Nome, resposta: unknown, parametros?: Record<string, string>) {
     if (!aceitaDadosLocais()) return resposta;
     const visao = await motor.visao();
-    if (!haNotaPorSair(visao) || !aceitaDadosLocais()) return resposta;
-    return comAsPorSair(nome, resposta, visao, parametros);
+    if (!aceitaDadosLocais()) return resposta;
+    const somada = haNotaPorSair(visao)
+      ? comAsPorSair(nome, resposta, visao, parametros)
+      : resposta;
+    return nome === "nota" ? comFila(somada, visao) : somada;
   }
 
   return {

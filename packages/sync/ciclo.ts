@@ -1,6 +1,7 @@
 import type { Motor, Resultado } from "./motor.ts";
 
 const EM_USO = 5 * 60_000;
+const EM_REPOUSO = 60 * 60_000;
 const EM_SEGUNDO_PLANO = 60 * 60_000;
 const REPETIR = new Set(["indisponivel", "limite", "muitas_tentativas", "sem_resposta"]);
 
@@ -43,7 +44,9 @@ export function criarCicloDeSincronizacao(
     proxima = null;
     if (encerrado || pausado || rodada) return;
     const intervalo =
-      fundo && !gravou ? EM_SEGUNDO_PLANO : espera || (fundo ? EM_SEGUNDO_PLANO : EM_USO);
+      fundo && !gravou
+        ? EM_SEGUNDO_PLANO
+        : espera || (fundo ? EM_SEGUNDO_PLANO : gravou ? EM_USO : EM_REPOUSO);
     proxima = agora() + intervalo;
     agendada = setTimeout(() => void pedir(), intervalo);
   }

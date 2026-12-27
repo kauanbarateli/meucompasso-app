@@ -8,7 +8,6 @@ import {
   FalhaGuardadaNaFila,
   type Operacao,
 } from "@app/cliente/dados";
-import type { ValorNaFila } from "@app/cliente/envio";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, ItemLista, Lista, TelaEstado } from "@app/ui";
 import {
@@ -71,12 +70,6 @@ export interface EscritaDeTarefasNoPainel {
     manterPrazo?: boolean,
   ): Promise<Tarefa>;
   concluir(tarefa: TarefaDoDia, concluida: boolean): Promise<void>;
-  alterarLocal?(
-    tarefa: Tarefa,
-    command: string,
-    changes: Record<string, ValorNaFila>,
-  ): Promise<{ tarefa: Tarefa | null; operationId: string | null }>;
-  desfazerLocal?(operationId: string): Promise<void>;
   confirmarReenvio(id: string, operacao: string): Promise<void>;
   estado(id: string): EstadoDaTarefaNoMac | undefined;
   observar(ouvir: () => void): () => void;
@@ -713,7 +706,6 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     corrigir,
     mostrar,
     criar,
-    criarNoPainel,
     adicionar,
     janela,
     setJanela,
@@ -742,11 +734,10 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
         relerDia={tentarDeNovo}
         mostrar={mostrar}
         relerHoje={revalidar}
-        criar={somenteLeitura && escrita ? criarNoPainel : criar}
+        criar={criar}
         criada={criada}
         retorno={adicionar}
         somenteLeitura={somenteLeitura}
-        escritaLocal={escrita}
         motivoIndisponivel={motivoIndisponivel}
       />
       {janela !== null && dados && (
@@ -755,12 +746,12 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
           acionador={janela.acionador}
           fuso={dados.fuso}
           recuperada={recuperada}
-          indisponivel={somenteLeitura && !escrita && !janela.corrigida}
+          indisponivel={somenteLeitura && !janela.corrigida}
           motivoIndisponivel={motivoIndisponivel}
           tarefaInicial={janela.corrigida}
           motivoDaCorrecao={janela.corrigida && escrita?.estado(janela.corrigida.id)?.motivo}
           salvarNesteMac={
-            escrita && (somenteLeitura || janela.corrigida)
+            escrita && janela.corrigida
               ? (pedido, zona, manterPrazo) =>
                   escrita.salvar(pedido, zona, janela.corrigida, manterPrazo)
               : undefined

@@ -11,7 +11,11 @@ export { catalogoDeDiagnostico, type Diagnostico, filtrarDiagnostico } from "./l
 export { criarGuardaDiagnostica } from "./lib/guarda-diagnostica.ts";
 export { criarRecebimentoDeDiagnostico } from "./lib/recebimento-diagnostico.ts";
 
-export type { AlertaDeOperacao, EnviarAlerta } from "./lib/regras-diagnostico.ts";
+export {
+  type AlertaDeOperacao,
+  type EnviarAlerta,
+  enviarComRepeticao,
+} from "./lib/regras-diagnostico.ts";
 
 interface FontesDaEntrega {
   relogio: Relogio;

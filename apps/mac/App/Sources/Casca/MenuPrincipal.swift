@@ -4,9 +4,12 @@ import AppKit
 /// atalho sem ação confunde quem usa.
 @MainActor
 enum MenuPrincipal {
-    static func montar(nome: String, comVitrine: Bool, transparencia: NSMenuItem?) -> NSMenu {
+    /// `canalDeTeste` nulo: o app não procura versão, e o menu não oferece.
+    static func montar(nome: String, comVitrine: Bool, transparencia: NSMenuItem?, canalDeTeste: Bool? = nil)
+        -> NSMenu
+    {
         let principal = NSMenu()
-        for menu in [app(nome), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), janela()] {
+        for menu in [app(nome, canalDeTeste), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), janela()] {
             let item = NSMenuItem()
             item.submenu = menu
             principal.addItem(item)
@@ -15,9 +18,14 @@ enum MenuPrincipal {
         return principal
     }
 
-    private static func app(_ nome: String) -> NSMenu {
+    private static func app(_ nome: String, _ canalDeTeste: Bool?) -> NSMenu {
         let menu = NSMenu(title: nome)
         item(menu, "Sobre o \(nome)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        if let canalDeTeste {
+            item(menu, "Procurar atualizações…", #selector(Aplicativo.procurarAtualizacoes(_:)))
+            item(menu, "Receber versões de teste", #selector(Aplicativo.alternarCanalDeTeste(_:)))
+            menu.items.last?.state = canalDeTeste ? .on : .off
+        }
         menu.addItem(.separator())
         item(menu, "Sair da conta…", #selector(Aplicativo.sairDaConta(_:)))
         menu.addItem(.separator())

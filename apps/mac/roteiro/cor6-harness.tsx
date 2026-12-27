@@ -7,9 +7,8 @@ import type { CanalDaPonte, PortaDeDadosDoMac } from "@app/cliente/mac";
 import type { AlteracaoDoArmazem, LinhaDoArmazem } from "@app/sync/armazem";
 import type { Comando, PedidoDeRecebimento } from "@app/sync/protocolo";
 import { criarServidorEmMemoria } from "@app/sync/servidor";
-import { ListaDeTarefas, ProvedorDeTarefas, TarefasDeHoje } from "@app/tarefas/interface";
+import { ProvedorDeTarefas, TarefasDeHoje } from "@app/tarefas/interface";
 import { catalogoLocalDeTarefas } from "@app/tarefas/local";
-import { useState } from "react";
 import { ligarTarefasAoMotor } from "../pacote/tarefas-do-motor.ts";
 
 const relogio = { agora: () => instante("2026-12-27T12:00:00.000Z") };
@@ -35,40 +34,8 @@ function inverter(valor: unknown): unknown {
       .map(([chave, item]) => [chave, inverter(item)]),
   );
 }
-let avisarRede = (_boa: boolean) => {};
 const controle = {
   falhas: [] as string[],
-  mudarRede(boa: boolean) {
-    controle.redeBoa = boa;
-    avisarRede(boa);
-    window.dispatchEvent(new Event("focus"));
-  },
-  prepararTarefa() {
-    const id = ids.novo();
-    servidor.enviar(token, {
-      contract: "sync/v1",
-      request_id: ids.novo(),
-      epoch: "1",
-      commands: [
-        {
-          contract: "sync/v1",
-          operation_id: ids.novo(),
-          entity_id: id,
-          command: "criarTarefa",
-          created_at: relogio.agora(),
-          observed_version: null,
-          after: null,
-          changes: {
-            title: { next: "Tarefa para editar" },
-            description: { next: "Original" },
-            due_on: { next: null },
-          },
-        },
-      ],
-    });
-    controle.redeBoa = true;
-    ligacao.retomar();
-  },
   redeBoa: false,
   falharGravacao: false,
   gravacoes: 0,
@@ -231,7 +198,7 @@ const ligacao = ligarTarefasAoMotor(
   base,
   { ids, relogio },
   () => true,
-  () => new URLSearchParams(location.search).get("cor6") === "lista" && !controle.redeBoa,
+  () => false,
   () => null,
 );
 const navegacao = { endereco: "/", irPara() {} };
@@ -240,19 +207,6 @@ export function Cor6Harness() {
     <ProvedorDoCliente dados={ligacao.dados} ids={ids} relogio={relogio} navegacao={navegacao}>
       <ProvedorDeTarefas retomar={false} escrita={ligacao.escrita}>
         <TarefasDeHoje />
-      </ProvedorDeTarefas>
-    </ProvedorDoCliente>
-  );
-}
-
-/** A lista real usa a mesma ponte e o mesmo motor do cenário de criação. */
-export function Mc06Harness() {
-  const [redeBoa, setRedeBoa] = useState(true);
-  avisarRede = setRedeBoa;
-  return (
-    <ProvedorDoCliente dados={ligacao.dados} ids={ids} relogio={relogio} navegacao={navegacao}>
-      <ProvedorDeTarefas retomar={false} somenteLeitura={!redeBoa} escrita={ligacao.escrita}>
-        <ListaDeTarefas />
       </ProvedorDeTarefas>
     </ProvedorDoCliente>
   );

@@ -12,6 +12,7 @@ import {
   JanelaDeExclusao,
   JanelaDeNome,
   JanelaDeNotaRapida,
+  JanelaDeTextoPorSalvar,
 } from "./janelas.tsx";
 import { type ExtraDaNota, NotaAberta, VoltaDaNota } from "./nota.tsx";
 import { quando, tituloNaLista } from "./textos.ts";
@@ -21,7 +22,10 @@ type Filtro = "todas" | "quick" | "arquivadas" | "excluidas" | (string & {});
 const GUARDADAS = new Set<Filtro>(["arquivadas", "excluidas"]);
 
 type Janela =
-  { tipo: "rapida" } | { tipo: "novo" } | { tipo: "renomear" | "excluir"; caderno: CadernoVisto };
+  | { tipo: "rapida" }
+  | { tipo: "novo" }
+  | { tipo: "nao-salva" }
+  | { tipo: "renomear" | "excluir"; caderno: CadernoVisto };
 
 const ESTREITA = "(max-width: 719px)";
 const observarLargura = (avisar: () => void) => {
@@ -183,12 +187,17 @@ export function TelaNotas({
     revalidar(["cadernos", "notas"]);
   }
 
-  async function excluir() {
+  async function excluir(confirmado = false) {
     const edicao = aberta && edicoes.notas.get(aberta);
     if (!edicao) return;
     const { salvamento } = edicao;
     await salvamento.salvarJa();
-    const versao = salvamento.versao();
+    if (!confirmado && salvamento.pendente()) {
+      setJanela({ tipo: "nao-salva" });
+      return;
+    }
+    // A que já foi excluída em outro lugar não se exclui de novo: só sai desta tela.
+    const versao = salvamento.problema()?.tipo === "excluida" ? null : salvamento.versao();
     if (versao !== null) {
       const motivo = await enviar(excluirNota(salvamento.id, versao));
       if (motivo) {
@@ -433,6 +442,12 @@ export function TelaNotas({
             setFiltro(id);
             revalidar(["cadernos", "notas"]);
           }}
+          aoFechar={() => setJanela(null)}
+        />
+      )}
+      {janela?.tipo === "nao-salva" && (
+        <JanelaDeTextoPorSalvar
+          aoExcluir={() => void excluir(true)}
           aoFechar={() => setJanela(null)}
         />
       )}

@@ -179,6 +179,14 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
+  if (mensagem.type === "atualizacao") {
+    const valida =
+      campos(mensagem, ["contract", "type", "action"]) &&
+      (mensagem.action === "situacao" ||
+        mensagem.action === "atualizar" ||
+        mensagem.action === "adiar");
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "saida") {
     const basicos = ["contract", "type", "action"];
     const valida =

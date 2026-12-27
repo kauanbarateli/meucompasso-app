@@ -1,6 +1,6 @@
 import type { Canal, Contexto } from "@app/servidor/modulo";
 import type { Generated, Kysely } from "kysely";
-import type { Categoria, Movimento, TipoDeConta } from "../dominio.ts";
+import type { Categoria, Limites, Movimento, TipoDeConta } from "../dominio.ts";
 
 interface Tabelas {
   bills: {
@@ -76,6 +76,40 @@ interface Tabelas {
     account_id: string | null;
     destination_id: string | null;
     origin: "manual" | "conta_a_pagar";
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+    deleted_at: Generated<Date | string | null>;
+  };
+  budgets: {
+    owner_id: string;
+    id: string;
+    version: number;
+    month: string;
+    limits: Limites;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+  };
+  savings_goals: {
+    owner_id: string;
+    id: string;
+    version: number;
+    name: string;
+    target_cents: number;
+    due_on: string;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+    deleted_at: Generated<Date | string | null>;
+  };
+  goal_contributions: {
+    owner_id: string;
+    id: string;
+    version: number;
+    goal_id: string;
+    amount_cents: number;
+    contributed_on: string;
     created_at: Date | string;
     changed_at: Date | string;
     changed_channel: Canal;

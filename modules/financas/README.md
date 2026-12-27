@@ -7,7 +7,7 @@ Conta a pagar com baixa, contas bancárias, lançamentos, saldo, gastos por sema
 
 - `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado, previsto e gastos por período.
 - `contrato`: formatos dos comandos e das respostas.
-- `interface`: `TelaFinancas` e `blocoDeContasAPagar`.
+- `interface`: `TelaFinancas`, `blocoDeContasAPagar` e `blocoDeOrcamento`.
 - `servidor`: `criarFinancasNoServidor({ ids })` e `contasParaAvisos`, com que o aplicativo liga a conta a pagar à Central.
 
 ## Regras

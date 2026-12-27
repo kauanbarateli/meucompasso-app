@@ -45,7 +45,7 @@ export interface LancamentoGuardado extends Lancamento {
 
 export async function lancamentosDoTitular(
   contexto: Contexto,
-  filtro: { id?: Id; comExcluidos?: boolean } = {},
+  filtro: { id?: Id; de?: DiaCivil; ate?: DiaCivil; comExcluidos?: boolean } = {},
 ): Promise<LancamentoGuardado[]> {
   let consulta = tabelas(contexto)
     .selectFrom("ledger_entries")
@@ -67,8 +67,13 @@ export async function lancamentosDoTitular(
     .where("owner_id", "=", contexto.titular);
   if (!filtro.comExcluidos) consulta = consulta.where("deleted_at", "is", null);
   if (filtro.id) consulta = consulta.where("id", "=", filtro.id);
+  if (filtro.de) consulta = consulta.where("occurred_on", ">=", filtro.de);
+  if (filtro.ate) consulta = consulta.where("occurred_on", "<=", filtro.ate);
   const linhas = await consulta.execute();
-  const comConta = await baixasComConta(contexto);
+  const comConta = await baixasComConta(
+    contexto,
+    linhas.filter(({ origin }) => origin === "conta_a_pagar").map(({ id }) => id),
+  );
   return linhas.map((linha) => ({
     id: linha.id as Id,
     version: linha.version,
@@ -84,6 +89,30 @@ export async function lancamentosDoTitular(
     alteradoEm: linha.changed_at,
     canal: linha.changed_channel,
     excluidoEm: linha.deleted_at,
+  }));
+}
+
+/**
+ * O que já aconteceu nas contas, somado no banco por tipo e contas. Cada linha vale por todos os
+ * lançamentos iguais, e o saldo passa pela mesma regra, sem trazer um a um.
+ */
+export async function movimentoAte(contexto: Contexto, hoje: DiaCivil): Promise<Lancamento[]> {
+  const linhas = await tabelas(contexto)
+    .selectFrom("ledger_entries")
+    .select(["kind", "account_id", "destination_id", sql<string>`sum(amount_cents)`.as("valor")])
+    .where("owner_id", "=", contexto.titular)
+    .where("deleted_at", "is", null)
+    .where("occurred_on", "<=", hoje)
+    // Sem conta bancária, não muda saldo.
+    .where("account_id", "is not", null)
+    .groupBy(["kind", "account_id", "destination_id"])
+    .execute();
+  return linhas.map((linha) => ({
+    tipo: linha.kind,
+    valor: Number(linha.valor),
+    dia: hoje,
+    conta: linha.account_id,
+    destino: linha.destination_id,
   }));
 }
 
@@ -244,7 +273,8 @@ export const lancamentoParaRestaurar: Entidade = {
 };
 
 /** As baixas cuja conta a pagar segue na lista. Excluída a conta, o lançamento fica solto. */
-async function baixasComConta(contexto: Contexto) {
+async function baixasComConta(contexto: Contexto, ids: readonly string[]) {
+  if (!ids.length) return new Set<string>();
   const linhas = await tabelas(contexto)
     .selectFrom("bill_payments")
     .innerJoin("bills", (junta) =>
@@ -254,6 +284,7 @@ async function baixasComConta(contexto: Contexto) {
     )
     .select("bill_payments.id")
     .where("bill_payments.owner_id", "=", contexto.titular)
+    .where("bill_payments.id", "in", [...ids])
     .where("bill_payments.undone_at", "is", null)
     .where("bills.deleted_at", "is", null)
     .execute();
@@ -315,7 +346,7 @@ export async function impedimentoDaExclusao(
   contexto: Contexto,
   id: Id,
 ): Promise<Impedimento | null> {
-  if (!(await baixasComConta(contexto)).has(id)) return null;
+  if (!(await baixasComConta(contexto, [id])).has(id)) return null;
   const [antes] = await lancamentosDoTitular(contexto, { id });
   return recusaDaBaixa(antes?.tipo);
 }

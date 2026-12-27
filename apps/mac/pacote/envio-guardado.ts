@@ -15,6 +15,9 @@ export type MotorDoEnvio = Pick<Motor, "adotar" | "resolver" | "visao"> & {
   retomar(): unknown;
 };
 
+const NAO_SAIU =
+  "Guardado neste Mac, mas o envio não saiu. Confira em Envio deste Mac antes de fechar.";
+
 export const semServico = (erro: unknown) =>
   erro instanceof FalhaDeDados && SEM_SERVICO.has(erro.codigo);
 
@@ -41,9 +44,23 @@ export function criarEnvioGuardado({
   const ehDaqui = (comando: string) => Object.hasOwn(comandos, comando);
   /** Os registros que este instante está enviando direto: a retomada não os toca. */
   const noAr = new Set<string>();
-  /** O que o motor segura só sai por escolha. Aqui a escolha é sempre a mesma: enviar. */
+  /**
+   * O que o motor segura só sai por escolha. Aqui a escolha é sempre a mesma: enviar, dizendo a
+   * versão de onde a operação partiu. A da cópia de agora não serve: com o recibo vencido, o
+   * motor refaz a operação sobre ela e gravaria por cima do texto de outro aparelho.
+   */
   async function soltar(entityId: string) {
-    await motor.resolver(entityId, { tipo: "enviar", visto: null });
+    const primeira = (await motor.visao()).pendencias.find(
+      (p) => p.entityId === entityId && ehDaqui(p.command) && p.estado === "conferir",
+    );
+    if (!primeira) return;
+    const { atual, partida } = primeira;
+    const visto = atual && {
+      version: partida?.version ?? 0,
+      fields: atual.fields,
+      epoca: partida?.version ? partida.epoca : atual.epoca,
+    };
+    await motor.resolver(entityId, { tipo: "enviar", visto });
   }
 
   /** O que ficou entre guardar e enviar quando o app fechou. */
@@ -59,8 +76,11 @@ export function criarEnvioGuardado({
         .filter((p) => !recusadas.has(p.entityId) && !noAr.has(p.entityId))
         .map((p) => p.entityId),
     );
-    for (const id of paradas) await soltar(id);
+    // Uma que não solta não segura as outras; o erro segue para quem chamou.
+    const falhas: unknown[] = [];
+    for (const id of paradas) await soltar(id).catch((erro) => falhas.push(erro));
     if (paradas.size) void motor.retomar();
+    if (falhas.length) throw falhas[0];
   }
   let soltando: Promise<void> | null = null;
   /** Na abertura, a cada uso e a cada reconexão. Falhando, a tentativa seguinte recomeça. */
@@ -70,7 +90,8 @@ export function criarEnvioGuardado({
     });
     return soltando;
   }
-  // Sem o armazém não há o que soltar agora: a falha aparece a quem chamar de novo.
+  // Quem lê não para por causa disso: o que não saiu fica na fila, à vista em Envio deste Mac,
+  // e quem escreve de novo recebe o erro.
   const tentarSoltar = () => retomar().catch(() => {});
   void tentarSoltar();
 
@@ -95,9 +116,18 @@ export function criarEnvioGuardado({
     }
     await motor.resolver(entity_id, { tipo: "descartar" });
     await motor.adotar(base.conta, operacao as Comando);
-    await soltar(entity_id);
+    await soltarOuAvisar(entity_id);
     void motor.retomar();
     throw new FalhaGuardadaNaFila(entity_id);
+  }
+
+  /** Guardado e sem sair não é "guardado na fila": a tela diz que o envio não saiu. */
+  async function soltarOuAvisar(entityId: string) {
+    try {
+      await soltar(entityId);
+    } catch {
+      throw new FalhaDeDados("envio_parado", NAO_SAIU);
+    }
   }
 
   /** O armazém deste Mac não guarda: a rede ainda serve, e sem ela o texto fica na tela. */
@@ -151,8 +181,7 @@ export function criarEnvioGuardado({
         }
       }
     }
-    // Sem soltar agora, sai quando a fila for retomada.
-    await soltar(entity_id).catch(() => {});
+    await soltarOuAvisar(entity_id);
     void motor.retomar();
     throw new FalhaGuardadaNaFila(entity_id);
   }

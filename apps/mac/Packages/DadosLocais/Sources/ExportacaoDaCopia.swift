@@ -46,7 +46,6 @@ struct TarefaExportada: Encodable, Sendable {
     let id: String
     let version: Int
     let campos: TarefaEmCopia
-    var incluirPosicao = false
 
     func encode(to encoder: any Encoder) throws {
         var registro = encoder.container(keyedBy: Campo.self)
@@ -57,12 +56,11 @@ struct TarefaExportada: Encodable, Sendable {
         try registro.encode(campos.due_on, forKey: .due_on)
         try registro.encode(campos.due_time, forKey: .due_time)
         try registro.encodeIfPresent(campos.priority, forKey: .priority)
-        if incluirPosicao { try registro.encodeIfPresent(campos.position, forKey: .position) }
         try registro.encode(campos.status, forKey: .status)
         try registro.encode(campos.completed_at, forKey: .completed_at)
     }
 
     private enum Campo: String, CodingKey {
-        case id, version, title, description, due_on, due_time, priority, position, status, completed_at
+        case id, version, title, description, due_on, due_time, priority, status, completed_at
     }
 }

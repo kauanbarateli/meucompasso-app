@@ -5,6 +5,7 @@ import { diaCivilDe } from "@app/base/tempo";
 import type { Consulta, Contexto } from "@app/servidor/modulo";
 import { contaPedida, mesPedido, semEntrada } from "../contrato.ts";
 import {
+  limitesDoMes,
   listaDoMes,
   paraOPainel,
   previsto,
@@ -14,7 +15,7 @@ import {
 } from "../dominio.ts";
 import { type ContaGuardada, contasDoTitular } from "./leitura.ts";
 import { preferenciaDeValores } from "./privacidade.ts";
-import { contasBancariasDoTitular, lancamentosDoTitular } from "./razao.ts";
+import { contasBancariasDoTitular, lancamentosDoTitular, movimentoAte } from "./razao.ts";
 import { seriesDoTitular } from "./serie.ts";
 
 const LER = "financas.ler";
@@ -84,7 +85,7 @@ const contasDoPainel: Consulta<object, unknown> = {
       temContasBancarias: bancarias.length > 0,
       saldo: preferencia.oculto
         ? null
-        : saldoTotal(bancarias, await lancamentosDoTitular(contexto), hoje),
+        : saldoTotal(bancarias, await movimentoAte(contexto, hoje), hoje),
       hoje,
       fuso: contexto.fuso,
       linhas: painel.linhas.map(linha(preferencia.oculto)),
@@ -177,8 +178,9 @@ const extratoDoMes: Consulta<{ mes?: string | undefined }, unknown> = {
     const preferencia = await preferenciaDeValores(contexto);
     const { oculto } = preferencia;
     const bancarias = await contasBancariasDoTitular(contexto);
-    // Oculto, nenhum lançamento é lido.
-    const lancamentos = oculto ? [] : await lancamentosDoTitular(contexto);
+    // Oculto, nenhum lançamento é lido. À vista, vêm só os do mês; o saldo chega somado.
+    const lancamentos = oculto ? [] : await lancamentosDoTitular(contexto, limitesDoMes(mes));
+    const movimento = oculto ? [] : await movimentoAte(contexto, hoje);
     return {
       ...preferencia,
       temContasBancarias: bancarias.length > 0,
@@ -190,12 +192,11 @@ const extratoDoMes: Consulta<{ mes?: string | undefined }, unknown> = {
         nome: conta.nome,
         tipo: conta.tipo,
         saldoInicial: oculto ? null : conta.saldoInicial,
-        saldo: oculto ? null : saldoDaConta(conta, lancamentos, hoje),
+        saldo: oculto ? null : saldoDaConta(conta, movimento, hoje),
       })),
-      saldo: oculto ? null : saldoTotal(bancarias, lancamentos, hoje),
+      saldo: oculto ? null : saldoTotal(bancarias, movimento, hoje),
       resultado: oculto ? null : resultadoDoMes(lancamentos, mes, hoje),
       lancamentos: lancamentos
-        .filter(({ dia }) => dia.startsWith(mes))
         .sort((a, b) => b.dia.localeCompare(a.dia) || b.id.localeCompare(a.id))
         .map((l) => ({
           id: l.id,

@@ -24,18 +24,31 @@ export interface NotaEmEdicao extends Rascunho {
   /** Nula enquanto a nota não foi criada no serviço. */
   version: number | null;
   notebook_id: string | null;
+  fila?: FilaDaNota | undefined;
 }
 
 export type Situacao = "salvo" | "salvando" | "neste_mac" | "nao_salvo";
 
 export interface Problema {
-  tipo: "sem_resposta" | "recusado" | "mudou" | "grande";
+  /** `excluida` e `parada` não se resolvem tentando de novo. */
+  tipo: "sem_resposta" | "recusado" | "mudou" | "grande" | "excluida" | "parada";
   mensagem: string;
 }
 
 const MENSAGEM_GRANDE =
   "A nota passou do limite. Copie o texto ou divida em mais de uma nota para guardar.";
 const MENSAGEM_MUDOU = "A nota mudou em outro lugar. O seu texto continua aqui.";
+const MENSAGEM_EXCLUIDA = "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.";
+const MENSAGEM_PARADA =
+  "Há um envio desta nota esperando você em Envio deste Mac. Resolva lá primeiro.";
+
+/** O que desta nota ainda está na fila deste aparelho, quando ela é aberta. */
+export interface FilaDaNota {
+  /** A última operação por sair: o que for escrito agora sai depois dela. */
+  ultima: string;
+  /** Alguma foi recusada ou não sai sozinha. */
+  parada: boolean;
+}
 
 export function criarSalvamento({
   nota,
@@ -53,10 +66,14 @@ export function criarSalvamento({
   let atual = salvo;
   let versao = nota.version;
   let caderno = nota.notebook_id;
-  let depoisDe: string | null = null;
+  let depoisDe: string | null = nota.fila?.ultima ?? null;
   let semResposta: { operacao: Operacao; rascunho: Rascunho } | null = null;
-  let problema: Problema | null = null;
-  let naFila = false;
+  /** Mover ou arquivar sem resposta: a mesma operação sai de novo antes de qualquer texto. */
+  let organizacao: { operacao: Operacao; aplicar: () => void } | null = null;
+  let problema: Problema | null = nota.fila?.parada
+    ? { tipo: "parada", mensagem: MENSAGEM_PARADA }
+    : null;
+  let naFila = nota.fila !== undefined;
   let envio: Promise<void> | null = null;
   let parado: ReturnType<typeof setTimeout> | undefined;
   let semPausa: ReturnType<typeof setTimeout> | undefined;
@@ -66,12 +83,13 @@ export function criarSalvamento({
     const lido = lerDocumento(content);
     return "documento" in lido && documentoVazio(lido.documento);
   };
-  /** Nota nova que ficou vazia não é guardada. */
-  const pendente = () =>
+  const textoPendente = () =>
     semResposta !== null ||
     (versao === null
       ? !vazia(atual)
       : atual.title !== salvo.title || atual.content !== salvo.content);
+  /** Nota nova que ficou vazia não é guardada. */
+  const pendente = () => organizacao !== null || textoPendente();
 
   function desarmar() {
     clearTimeout(parado);
@@ -122,7 +140,42 @@ export function criarSalvamento({
     return { operacao: operar(comando, depoisDe), rascunho };
   }
 
+  /** Devolve o motivo quando não entra. Sem resposta, a operação fica para a vez seguinte. */
+  async function concluirOrganizacao(): Promise<string | null> {
+    if (!organizacao) return null;
+    const { operacao, aplicar } = organizacao;
+    try {
+      const recibo = await enviar(operacao);
+      organizacao = null;
+      if (recibo.result !== "applied") {
+        // A resposta chegou: não há mais o que tentar de novo.
+        problema = null;
+        return recibo.message ?? MENSAGEM_MUDOU;
+      }
+      versao = recibo.version ?? (versao ?? 0) + 1;
+      // A próxima parte desta versão, e não da operação que veio antes da organização.
+      depoisDe = null;
+      problema = null;
+      aplicar();
+      return null;
+    } catch (erro) {
+      const mensagem = erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar.";
+      if (erro instanceof FalhaGuardadaNaFila) {
+        organizacao = null;
+        versao = (versao ?? 0) + 1;
+        depoisDe = operacao.operation_id;
+        naFila = true;
+        aplicar();
+        return null;
+      }
+      problema = { tipo: "sem_resposta", mensagem };
+      return mensagem;
+    }
+  }
+
   async function enviarPendencia() {
+    await concluirOrganizacao();
+    if (organizacao || !textoPendente()) return;
     const pedido = semResposta ?? montar();
     if (!pedido) return;
     try {
@@ -130,12 +183,16 @@ export function criarSalvamento({
       semResposta = null;
       if (recibo.result === "applied") {
         salvo = pedido.rascunho;
-        versao = recibo.version ?? (versao ?? 0) + 1;
+        // Sem nada gravado, a versão devolvida pode ter texto que esta tela nunca viu: adotá-la
+        // deixaria o envio seguinte gravar por cima dele.
+        if (recibo.change_number !== null) versao = recibo.version ?? (versao ?? 0) + 1;
         depoisDe = null;
         naFila = false;
         problema = null;
       } else if (recibo.result === "conflict") {
         problema = { tipo: "mudou", mensagem: MENSAGEM_MUDOU };
+      } else if (recibo.code === "nao_encontrado") {
+        problema = { tipo: "excluida", mensagem: MENSAGEM_EXCLUIDA };
       } else {
         problema = { tipo: "recusado", mensagem: recibo.message ?? "Não foi possível salvar." };
       }
@@ -158,7 +215,9 @@ export function criarSalvamento({
   function disparar(): Promise<void> {
     desarmar();
     if (envio) return envio;
-    if (problema?.tipo === "mudou" || !pendente()) return Promise.resolve();
+    if (problema?.tipo === "mudou" || problema?.tipo === "parada" || !pendente()) {
+      return Promise.resolve();
+    }
     envio = enviarPendencia().finally(() => {
       envio = null;
       // O tempo de um texto novo venceu durante o envio: ele vai agora.
@@ -187,25 +246,17 @@ export function criarSalvamento({
       return null;
     }
     if (problema) return antesDeSalvar;
+    organizacao = {
+      operacao: operar(
+        { command: "organizarNota", entity_id: nota.id, observed_version: versao, changes },
+        depoisDe,
+      ),
+      aplicar,
+    };
     let motivo: string | null = null;
-    const operacao = operar(
-      { command: "organizarNota", entity_id: nota.id, observed_version: versao, changes },
-      depoisDe,
-    );
-    envio = enviar(operacao)
-      .then((recibo) => {
-        if (recibo.result === "applied") {
-          versao = recibo.version ?? (versao ?? 0) + 1;
-          aplicar();
-        } else motivo = recibo.message ?? MENSAGEM_MUDOU;
-      })
-      .catch((erro) => {
-        if (erro instanceof FalhaGuardadaNaFila) {
-          versao = (versao ?? 0) + 1;
-          depoisDe = operacao.operation_id;
-          naFila = true;
-          aplicar();
-        } else motivo = erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar.";
+    envio = concluirOrganizacao()
+      .then((recusa) => {
+        motivo = recusa;
       })
       .finally(() => {
         envio = null;
@@ -232,7 +283,7 @@ export function criarSalvamento({
     },
     digitar(novo: Rascunho) {
       atual = novo;
-      if (problema?.tipo !== "mudou") {
+      if (problema?.tipo !== "mudou" && problema?.tipo !== "parada") {
         // Texto mudado é outra tentativa; sem resposta, a operação anterior sai antes.
         if (problema && problema.tipo !== "sem_resposta") problema = null;
         if (pendente()) armar();

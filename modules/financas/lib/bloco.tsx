@@ -1,6 +1,6 @@
 /** O bloco "Finanças" do Painel: o saldo e as contas que faltam, com as vencidas primeiro. */
 import type { Fuso } from "@app/base/tempo";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useEsquecer } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { useState } from "react";
 import { respostaDoPainel } from "../contrato.ts";
@@ -20,6 +20,7 @@ const useContas = () => useConsulta(CONSULTA, { validar: validar(respostaDoPaine
 export function ContasAPagarDoPainel() {
   const { dados, erro, tentarDeNovo, revalidar, alterar } = useContas();
   const { navegacao } = useCliente();
+  const esquecer = useEsquecer();
   const [janela, setJanela] = useState<{ id: string | null; acionador: HTMLElement } | null>(null);
   const { guardar, aviso } = useDesfazer(() => void revalidar());
   const abrir = (id: string | null, acionador: HTMLElement) => setJanela({ id, acionador });
@@ -40,6 +41,8 @@ export function ContasAPagarDoPainel() {
                 aoMudar={(oculto) => {
                   // Os números saem da memória antes da releitura.
                   if (oculto) alterar(cobrirPainel);
+                  // O orçamento segue a mesma preferência.
+                  void esquecer(["orcamentoDoMes"]);
                   void revalidar();
                 }}
               />

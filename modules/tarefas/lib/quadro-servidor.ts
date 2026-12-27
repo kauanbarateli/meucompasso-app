@@ -14,61 +14,15 @@ import { tarefasComPosicao } from "./leitura.ts";
 import { tabelas } from "./tabelas.ts";
 
 const recusada = { code: "situacao_invalida", message: "Essa tarefa não pode ser movida." };
-/** Uma redistribuição toca no máximo 500 cartões da coluna de destino. */
-const LIMITE_DA_REDISTRIBUICAO = 500;
-
-async function linhasDoQuadro(contexto: Contexto) {
-  const linhas = await tarefasComPosicao(contexto)
-    .clearSelect()
-    .select(["tasks.id", "tasks.status", "tasks.version", "task_positions.position"])
-    .execute();
-  return linhas.map((linha) => ({ ...linha, id: linha.id as Id }));
-}
-
-function planejar(
-  linhas: Awaited<ReturnType<typeof linhasDoQuadro>>,
-  id: Id,
-  pedido: z.infer<typeof movimentoDaTarefa>["board_move"],
-) {
-  const atual = linhas.find((linha) => linha.id === id);
-  if (!atual) return null;
-  return planejarOrdemNoQuadro(linhas, id, {
-    coluna:
-      pedido.source_column === pedido.column
-        ? (colunaDoQuadro(atual.status) ?? pedido.column)
-        : pedido.column,
-    antesDe: pedido.before_id as Id | null,
-  });
-}
 
 export const moverTarefa: ComandoComImpedimento = {
   operacao: "editar",
   // O pedido também escolhe a posição na apresentação pessoal do aplicativo.
   soNoAplicativo: true,
   campos: movimentoDaTarefa,
-  async tambemMudam(contexto, id, campos) {
-    const linhas = await linhasDoQuadro(contexto);
-    const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
-    const posicoes = planejar(linhas, id, pedido) ?? [];
-    return posicoes.flatMap((posicao) => {
-      const anterior = linhas.find((linha) => linha.id === posicao.id);
-      return anterior && anterior.id !== id && anterior.position !== posicao.position
-        ? [{ tipo: "tarefa", id: anterior.id, versao: anterior.version }]
-        : [];
-    });
-  },
-  async impedimento(contexto, id, campos) {
+  async impedimento(contexto, id) {
     const atual = await tarefa.ler(contexto, id);
-    if (atual?.campos.status === "cancelled") return recusada;
-    const linhas = await linhasDoQuadro(contexto);
-    const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
-    const posicoes = planejar(linhas, id, pedido);
-    if (posicoes && posicoes.length > LIMITE_DA_REDISTRIBUICAO)
-      return {
-        code: "limite_redistribuicao",
-        message: "Esta coluna tem cartões demais para reorganizar de uma vez.",
-      };
-    return null;
+    return atual?.campos.status === "cancelled" ? recusada : null;
   },
   entidade: {
     ...tarefa,
@@ -81,16 +35,21 @@ export const moverTarefa: ComandoComImpedimento = {
       const { source_column, column, before_id } = (
         alteracao.campos as z.infer<typeof movimentoDaTarefa>
       ).board_move;
-      const linhas = await linhasDoQuadro(contexto);
+      const lidas = await tarefasComPosicao(contexto)
+        .clearSelect()
+        .select(["tasks.id", "tasks.status", "task_positions.position"])
+        .execute();
+      const linhas = lidas.map((linha) => ({ ...linha, id: linha.id as Id }));
       const atual = linhas.find((linha) => linha.id === id);
       const situacao =
         atual &&
         (source_column === column ? atual.status : situacaoDoMovimento(atual.status, column));
       if (!atual || !situacao) throw new Error("Tarefa indisponível durante o movimento.");
 
-      const posicoes = planejar(linhas, id, { source_column, column, before_id });
-      if (!posicoes || posicoes.length > LIMITE_DA_REDISTRIBUICAO)
-        throw new Error("Não foi possível reorganizar a coluna.");
+      const posicoes = planejarOrdemNoQuadro(linhas, id, {
+        coluna: source_column === column ? (colunaDoQuadro(atual.status) ?? column) : column,
+        antesDe: before_id as Id | null,
+      });
       await tabelas(contexto)
         .insertInto("task_positions")
         .values(

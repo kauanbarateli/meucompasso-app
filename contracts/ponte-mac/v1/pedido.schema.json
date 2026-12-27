@@ -16,6 +16,7 @@
     { "$ref": "#/$defs/motor" },
     { "$ref": "#/$defs/drive" },
     { "$ref": "#/$defs/saida" },
+    { "$ref": "#/$defs/atualizacao" },
     { "$ref": "#/$defs/diagnostico" }
   ],
   "$defs": {
@@ -288,7 +289,7 @@
                 "if": {
                   "properties": {
                     "name": {
-                      "enum": ["contasDoMes", "extratoDoMes", "previsaoDoMes"]
+                      "enum": ["contasDoMes", "extratoDoMes", "previsaoDoMes", "orcamentoDoMes"]
                     }
                   }
                 },
@@ -419,6 +420,16 @@
       "if": { "properties": { "action": { "const": "sair" } } },
       "then": { "required": ["pendencias"] },
       "else": { "properties": { "pendencias": false } }
+    },
+    "atualizacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "atualizacao" },
+        "action": { "enum": ["situacao", "atualizar", "adiar"] }
+      }
     },
     "linhaDoMotor": {
       "type": "string",

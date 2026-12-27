@@ -93,6 +93,13 @@ export default {
             "Enquanto a conta existir. Um lançamento excluído pode ser desfeito até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
         },
         {
+          nome: "Seus orçamentos e metas",
+          paraQue:
+            "Mostrar quanto do mês você já usou e quanto já separou: os limites por categoria, o nome, o valor e o prazo das metas e os aportes que você registrou. Nenhum dinheiro é movido.",
+          prazo:
+            "Enquanto a conta existir. Uma meta ou um aporte excluído pode ser restaurado até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Seus eventos e reservas na Agenda",
           paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
           prazo:
@@ -171,7 +178,7 @@ export default {
       titulo: "O que o serviço anota para funcionar",
       paragrafos: [
         "O serviço também registra o que aconteceu em cada pedido: tipo, duração, resultado e números de identificação. Esse registro não leva o que você escreveu, nem o seu nome ou e-mail.",
-        "O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido.",
+        "O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido. Também guardamos contagens diárias de consultas e comandos por uma referência trocada da conta para planejar as cotas, sem o conteúdo ou código do pedido.",
       ],
       dados: [
         {
@@ -289,6 +296,12 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
+          nome: "Contagens diárias de consultas e comandos por uma referência trocada da conta, sem conteúdo ou código de pedido.",
+          paraQue: "Estimar o consumo de recursos e planejar as cotas do serviço.",
+          prazo:
+            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
+        },
+        {
           nome: "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
           paraQue:
             "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
@@ -373,6 +386,11 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
         },
         {
+          nome: "As contas que se repetem: o nome, o valor, de quanto em quanto tempo e até quando.",
+          paraQue: "Criar cada ocorrência no dia certo.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "Os pagamentos que você registrou, com o valor e o dia, e os que desfez.",
           paraQue: "Lembrar o que já foi pago. O registro é manual, e nenhum dinheiro é movido.",
           prazo: "Enquanto a conta a pagar existir.",
@@ -388,6 +406,23 @@ export default {
             "Montar o saldo, o resultado do mês, os gastos por período e a lista do que aconteceu.",
           prazo:
             "Enquanto a conta existir. Você pode desfazer a exclusão de um lançamento até o 30º dia. A limpeza diária apaga o lançamento em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os limites que você definiu por categoria, mês a mês.",
+          paraQue: "Mostrar quanto do mês você já usou e quanto ainda tem.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As suas metas de economia: o nome, o valor e o prazo.",
+          paraQue: "Acompanhar quanto você já separou. Nenhum dinheiro é movido.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma meta até o 30º dia após a exclusão. A limpeza diária apaga a meta em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os aportes que você registrou nas metas, com o valor e o dia.",
+          paraQue: "Somar o que já foi separado. O registro é manual e não muda saldo.",
+          prazo:
+            "Enquanto a meta existir. Um aporte excluído pode ser restaurado até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
         },
         {
           nome: "Se você deixou os valores ocultos.",

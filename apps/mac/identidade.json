@@ -8,5 +8,6 @@
   "hostDoPacote": "app",
   "versao": "0.1.0",
   "compilacao": "1",
+  "chaveDasVersoes": "",
   "sistemaMinimo": "13.3"
 }
