@@ -1,0 +1,4 @@
+provas/foco-tipos-fila-2 (8ff02e792dbdad31ba3b8eca20d6206581265faa): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
