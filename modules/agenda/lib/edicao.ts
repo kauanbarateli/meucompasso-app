@@ -313,7 +313,11 @@ export function editarComandoDeEvento(
     !alterouHorario || ocorrenciaAlterada
       ? vistos
       : base.recurrence && quando.recurrence
-        ? reagendarSerie(base, acao === "mover" ? ocorrencia.schedule : original.schedule, quando)
+        ? quando.schedule.date ===
+            (acao === "mover" ? ocorrencia.schedule.date : original.schedule.date) &&
+          comparar(quando.recurrence, base.recurrence)
+          ? { ...quando, schedule: { ...quando.schedule, date: base.schedule.date } }
+          : reagendarSerie(base, acao === "mover" ? ocorrencia.schedule : original.schedule, quando)
         : quando,
   );
   const changes: Comando["changes"] = {};
