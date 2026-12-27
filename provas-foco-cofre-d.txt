@@ -1,0 +1,7 @@
+provas/foco-cofre-d (d4c31094bfaeda9912606c3a05a2ee611c946a2e): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 63 s, 524 passaram, 1 falharam, 0 pulados
+  1x [guarda] editar um item durante a troca nunca o perde, e a aba antiga não grava depois ⇒ AssertionError: expected [ { …(2) } ] to match object [ { …(2) } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.j
+  diferença: -     "version": 2,
+  diferença: +     "version": "2",
