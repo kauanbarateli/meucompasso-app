@@ -1,0 +1,4 @@
+provas/foco-tipos-trava-3 (e5714ebbb357d0c89065829c2821e6e625b727da): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 28 s
