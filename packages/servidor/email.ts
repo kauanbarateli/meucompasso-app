@@ -290,7 +290,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     const { total, primeiro, ultimo } = rows[0] ?? { total: 0, primeiro: null, ultimo: null };
     if (total < LIMITES_DE_EMAIL.porDiaEEndereco || !primeiro || !ultimo) return null;
     const vaga =
-      kind === "recuperacao"
+      kind === "recuperacao" || kind === "disputa"
         ? new Date(ultimo.getTime() + HORA)
         : new Date(primeiro.getTime() + DIA);
     return vaga > new Date(agora()) ? vaga : null;
