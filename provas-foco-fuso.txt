@@ -1,7 +1,4 @@
-provas/foco-fuso (f13120dbd604a83f9bcff9392f85e73c07011fd4): VERMELHO
+provas/foco-fuso (d0bd1d7744e55833b47dfbba4d586a11b5c883fc): VERDE
 minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 113 s, 123 passaram, 1 falharam, 0 pulados
-  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: public.accounts: expected [ 'created_at', …(2) ] to deeply equal [ 'changed_at', …(4) ] at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:199:52) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exp
-  diferença: -   "changed_at",
-  diferença: -   "changed_channel",
+foco: success, 100 s, 316 passaram, 0 falharam, 0 pulados
