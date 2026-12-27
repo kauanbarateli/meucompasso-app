@@ -1,0 +1,30 @@
+provas/foco-financas (a3dd092c8a906c6fb204cccb2b84b5e0c08a8ab7): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 266 s, 207 passaram, 6 falharam, 0 pulados
+  1x a política de agora promete o prazo que a limpeza cumpre, e não o que ela usa de corte ⇒ AssertionError: expected '[{"titulo":"Em poucas palavras","para…' not to match /(?<!\d)(30|90|91|31|92|32) dias/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:84:57 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
+  1x adiar, ver e desligar desligar o tipo cancela os próximos e mantém o histórico; religar devolve ⇒ AssertionError: expected { …(6) } to match object { proximos: [], …(2) } (3 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1
+  1x aviso da conta a pagar aparece na Central com o nome e a hora, e toca ⇒ AssertionError: expected [] to match object [ { tipo: 'contaapagar', …(3) } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ Array(17) ] to deeply equal [ Array(13) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:205:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_export_file_plan', …(41) ] to deeply equal [ 'account_export_file_plan', …(42) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:430:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at a
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: expected '42703' to match /^(42501|23505)$/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:710:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/ap
+  diferença: +       "rotulo": "Tarefas",
+  diferença: +     },
+  diferença: +     {
+  diferença: +       "ligado": true,
+  diferença: +       "rotulo": "Contas a pagar",
+  diferença: +       "tipo": "contaapagar",
+  diferença: - [
+  diferença: -   {
+  diferença: -     "horario": "2026-03-16T20:00:00.000Z",
+  diferença: -     "item": "019cf6f2-4b00-7335-bc0e-283980f0c34f",
+  diferença: -     "tipo": "contaapagar",
+  diferença: -     "titulo": "Energia elétrica",
+  diferença: -   },
+  diferença: - ]
+  diferença: + []
+  diferença: +   "aviso",
+  diferença: +   "contaapagar",
+  diferença: +   "escolha_de_aviso",
+  diferença: +   "preferencia_de_aviso",
+  diferença: -   "bill_payments",
