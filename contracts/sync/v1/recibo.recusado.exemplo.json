@@ -1,0 +1,13 @@
+{
+  "contract": "sync/v1",
+  "operation_id": "01980000-0000-7000-8000-000000000002",
+  "entity_id": "01970000-0000-7000-8000-000000000001",
+  "result": "rejected",
+  "code": "nao_encontrado",
+  "message": "Registro não encontrado.",
+  "version": null,
+  "change_number": null,
+  "recorded_at": "2026-03-16T14:02:12.000Z",
+  "conflicts": [],
+  "last_change": null
+}

@@ -1,0 +1,25 @@
+# Segredos e ligação local com serviços
+.env
+.env.*
+!.env.example
+.neon
+
+# Dependências e saídas
+node_modules/
+.DS_Store
+
+# Andares e papéis do Maestri
+.maestri
+
+# Saídas de compilação e de teste
+.next/
+.next-uso/
+.next-uso-b/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+dist/
+test-results/
+
+# Compilação do Swift fora do caminho dos scripts
+.build/
