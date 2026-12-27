@@ -1,0 +1,57 @@
+/** A primeira pintura: a mesma consulta da API, executada no servidor com o cookie do pedido. */
+import { instante } from "@app/base/tempo";
+import { temCookieDeSessao } from "@app/servidor/identidade";
+import { montagem } from "./montagem.ts";
+
+export type Pagina =
+  | { situacao: "sem_sessao" }
+  | { situacao: "indisponivel" }
+  /** Há texto novo para aceitar: a página leva à tela do aceite, sem dado nenhum. */
+  | { situacao: "aceite_pendente" }
+  /** Sem dado, a tela carrega de novo e mostra o erro com nova tentativa. */
+  | { situacao: "pronta"; conta: string; agora: string; dados: unknown; minhaConta?: unknown };
+
+export async function consultarNaPagina(nome: string, cookie: string | null): Promise<Pagina> {
+  // Visitante: nem serviço montado, nem banco.
+  if (!temCookieDeSessao(cookie)) return { situacao: "sem_sessao" };
+  let conta: string;
+  let resposta: Response;
+  try {
+    const { apiDaPintura, identidade, origem } = montagem();
+    const url = `${origem}/api/v1/consultas/${nome}`;
+    const sessao = await identidade.sessaoDe(
+      new Request(url, { headers: { cookie } }),
+      instante(new Date().toISOString()),
+      { renovar: false },
+    );
+    if (!sessao) return { situacao: "sem_sessao" };
+    conta = sessao.titular;
+    const api = apiDaPintura(sessao);
+    const pedido = () => new Request(url, { headers: { cookie, "x-app-account": conta } });
+    resposta = await api.tratar(pedido(), {
+      consultasAdicionais: nome === "tarefasDeHoje" ? ["minhaConta"] : [],
+    });
+    // Se o perfil falhar, a tela ainda pode receber as tarefas e tentar o perfil separadamente.
+    if (!resposta.ok && resposta.status !== 401 && nome === "tarefasDeHoje") {
+      resposta = await api.tratar(pedido());
+    }
+  } catch {
+    // Serviço fora do ar não é sessão perdida: não manda a pessoa entrar de novo.
+    return { situacao: "indisponivel" };
+  }
+  if (resposta.status === 401) return { situacao: "sem_sessao" };
+  if (resposta.status === 403) {
+    const { error } = (await resposta.json()) as { error: { code: string } };
+    if (error.code === "aceite_pendente") return { situacao: "aceite_pendente" };
+  }
+  const corpo = resposta.ok
+    ? ((await resposta.json()) as { data: unknown; adicionais?: { minhaConta?: unknown } })
+    : undefined;
+  return {
+    situacao: "pronta",
+    conta,
+    agora: new Date().toISOString(),
+    dados: corpo?.data,
+    ...(corpo?.adicionais?.minhaConta != null && { minhaConta: corpo.adicionais.minhaConta }),
+  };
+}
