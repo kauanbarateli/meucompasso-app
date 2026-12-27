@@ -115,16 +115,7 @@ test("a folha que reabre coberta deixa escrever no primeiro campo escolhido", as
 
   const descricao = folha(page).getByLabel("Descrição");
   await descricao.click();
-  await page.keyboard.type("Texto depois da cobertura", { delay: 30 });
-  const medida = await page.evaluate(() => {
-    const folha = document.querySelector<HTMLDialogElement>("dialog.tarefa-lateral");
-    return {
-      aberta: folha?.open ?? false,
-      descricao: folha?.querySelectorAll("textarea")[1]?.value ?? null,
-      ativo: document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName,
-    };
-  });
-  console.log(JSON.stringify({ gesto: "clique e teclas uma a uma", ...medida }));
+  await page.keyboard.type("Texto depois da cobertura");
   await expect(descricao).toBeFocused();
   await expect(descricao).toHaveValue("Texto depois da cobertura");
 });
