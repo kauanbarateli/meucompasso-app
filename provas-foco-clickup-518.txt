@@ -1,0 +1,10 @@
+provas/foco-clickup-518 (4ec529458e7fee4f1e173ea90a43be0323581a7b): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 150 s, 668 passaram, 1 falharam, 180 pulados
+  1x acha o contato pelo endereço, em qualquer página, e busca a imagem sem a credencial ⇒ AssertionError: expected { tipo: 'image/png', …(1) } to deeply equal { tipo: 'image/png', …(1) } at /home/runner/work/meucompasso-app/meucompasso-app/packages/conectores/tests/fotos-api.test.ts:43:20 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home
+  diferença: -   "imagem": Uint8Array [
+  diferença: +   "imagem": {
+  diferença: +     "data": [
+  diferença: +     "type": "Buffer",
+  diferença: +   },
