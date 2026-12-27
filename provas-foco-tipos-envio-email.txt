@@ -1,4 +1,4 @@
-provas/foco-tipos-envio-email (47e2316b77afc5ffadf99f185ea6b4774900cae9): VERDE
+provas/foco-tipos-envio-email (fb4f8d5170549e48271ba8d311b9a387472d8ace): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 23 s
+tipos: success, 28 s
