@@ -1,0 +1,4 @@
+provas/foco-safari-etapas-b (e88b3e480468a6a14324e287e3115113f3108ebc): VERDE
+minutos: 11
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 615 s, 260 passaram, 0 falharam, 0 pulados
