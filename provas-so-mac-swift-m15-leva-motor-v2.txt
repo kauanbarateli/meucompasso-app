@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-leva-motor-v2 (9f10786824e4721908b0d3362a871f0794ffdbaf): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
