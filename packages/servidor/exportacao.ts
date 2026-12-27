@@ -87,7 +87,7 @@ export const moduloDosPacotes = definirServidor({
   },
   comandos: {},
   consultas: {},
-  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
   inventario: [
     {
       tabela: "public.account_exports",

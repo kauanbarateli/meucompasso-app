@@ -6,6 +6,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { aceitaResultado } from "../dominio.ts";
 import { geracaoDoConteudo } from "./conteudo.ts";
+import { apagarEventos, travarDiario } from "./diario-google.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
 import { inicioDaJanela } from "./janela-google.ts";
@@ -174,6 +175,7 @@ export async function prepararRetencao(
 
 export async function gravarRetencao(contexto: Contexto, id: Id, preparada: RetencaoPreparada) {
   if (!preparada.resultado) return;
+  await travarDiario(contexto);
   const conexao = await lerConexao(contexto, preparada.conexao, "escrita");
   if (!conexao || !aceitaResultado(conexao, preparada.geracao)) return;
   if (
@@ -201,11 +203,7 @@ export async function gravarRetencao(contexto: Contexto, id: Id, preparada: Rete
     .executeTakeFirst();
   if (!evento || Number(evento.version) !== preparada.versao) return;
   if (preparada.resultado.situacao === "apagar") {
-    await contexto.banco
-      .deleteFrom("google_events")
-      .where("owner_id", "=", contexto.titular)
-      .where("id", "=", id)
-      .execute();
+    await apagarEventos(contexto, sql`e.id=${id}::uuid`);
   } else {
     await contexto.banco
       .updateTable("google_events")

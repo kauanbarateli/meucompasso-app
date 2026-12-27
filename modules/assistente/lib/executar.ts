@@ -8,7 +8,13 @@ import type { Banco } from "@app/servidor/banco";
 import { type Contexto, type LeitorDeConta, travarContadorDeMudancas } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { z } from "zod";
-import { centavosDoCusto, chaveDaFonte, conferirFontes, type Fonte } from "../dominio.ts";
+import {
+  centavosDoCusto,
+  chaveDaFonte,
+  conferirFontes,
+  type Fonte,
+  reservarNoTeto,
+} from "../dominio.ts";
 import {
   corresponde,
   type FonteDisponivel,
@@ -45,6 +51,10 @@ export interface PedidoDaIa<T> {
   titular: Id;
   fuso: Fuso;
   fontes: readonly { fonte: Fonte; registros: readonly Id[] }[];
+  operacao?: "resumo_reuniao";
+  maximoEmCentavos?: number;
+  /** Entrega a confirmação para a transação que conclui o trabalho e verifica sua posse. */
+  adiar?(confirmar: (contexto: Contexto) => Promise<boolean>): void;
   interpretar(texto: string): T | null;
   /** Só grava no banco, na transação que conferiu novamente as permissões. */
   gravar(contexto: Contexto, resposta: T): Promise<void>;
@@ -52,6 +62,7 @@ export interface PedidoDaIa<T> {
 
 type Codigo =
   | "gravado"
+  | "preparado"
   | "indisponivel"
   | "sem_teto"
   | "sem_fontes"
@@ -60,7 +71,8 @@ type Codigo =
   | "descartado"
   | "teto_atingido"
   | "resposta_invalida"
-  | "provedor_indisponivel";
+  | "provedor_indisponivel"
+  | "custo_alterado";
 export interface ResultadoDaIa {
   codigo: Codigo;
   fontes: readonly Fonte[];
@@ -95,7 +107,9 @@ function visao(
   return { banco, titular, fuso, agora: ambiente.relogio.agora() };
 }
 
-async function montarTrechos<T>(ambiente: AmbienteDaIa, pedido: PedidoDaIa<T>) {
+export type PedidoDePrevisao = Pick<PedidoDaIa<unknown>, "titular" | "fuso" | "fontes">;
+
+async function montarTrechos(ambiente: AmbienteDaIa, pedido: PedidoDePrevisao) {
   return ambiente.banco.lerComoPessoa(pedido.titular, async (banco) => {
     const contexto = visao(ambiente, pedido.titular, pedido.fuso, banco);
     await contaComAceite(ambiente, banco, pedido.titular);
@@ -112,8 +126,15 @@ async function montarTrechos<T>(ambiente: AmbienteDaIa, pedido: PedidoDaIa<T>) {
       const entrada = entradas.get(chave);
       if (!disponivel?.ler || !entrada) continue;
       const texto = await disponivel.ler(contexto, entrada.registros);
-      if (texto)
-        trechos.push({ texto, fonte: disponivel.fonte, versao, geracao: disponivel.geracao });
+      for (const parte of typeof texto === "string" ? [texto] : (texto ?? [])) {
+        if (parte)
+          trechos.push({
+            texto: parte,
+            fonte: disponivel.fonte,
+            versao,
+            geracao: disponivel.geracao,
+          });
+      }
     }
     return trechos;
   });
@@ -148,6 +169,7 @@ async function chamar(
   provedor: ProvedorDeIa,
   trechos: readonly TrechoDaIa[],
   prazoMs: number,
+  operacao?: "resumo_reuniao",
 ): Promise<RespostaDoProvedor> {
   const sinal = AbortSignal.timeout(prazoMs);
   try {
@@ -155,7 +177,7 @@ async function chamar(
       const parar = () => rejeitar(sinal.reason);
       sinal.addEventListener("abort", parar, { once: true });
       void provedor
-        .chamar(trechos, sinal)
+        .chamar(trechos, sinal, operacao ? { operacao } : undefined)
         .then((resposta) => resolver({ resposta }), rejeitar)
         .finally(() => sinal.removeEventListener("abort", parar));
     });
@@ -179,8 +201,10 @@ async function processar<T>(
   if (!trechos.length) return { codigo: "sem_fontes", fontes: [] };
 
   const carga = trechos.map(({ texto }) => ({ texto }));
-  const fontes = trechos.map(({ fonte }) => fonte);
+  const fontes = [...new Map(trechos.map(({ fonte }) => [chaveDaFonte(fonte), fonte])).values()];
   const reserva = centavosDoCusto(milionesimos.parse(configuracao.provedor.reservar(carga)));
+  if (pedido.maximoEmCentavos !== undefined && reserva > pedido.maximoEmCentavos)
+    return { codigo: "custo_alterado", fontes: [] };
   const id = ids.novo();
   const despacho: { resposta?: Promise<RespostaDoProvedor> } = {};
   let confirmado = false;
@@ -209,7 +233,12 @@ async function processar<T>(
         return "descartado";
 
       // Inicia sob as travas. A transação termina sem esperar pela resposta do provedor.
-      despacho.resposta = chamar(configuracao.provedor, carga, configuracao.prazoMs ?? 10_000);
+      despacho.resposta = chamar(
+        configuracao.provedor,
+        carga,
+        configuracao.prazoMs ?? 10_000,
+        pedido.operacao,
+      );
       return null;
     });
     if (recusa) return { codigo: recusa, fontes: [] };
@@ -254,18 +283,22 @@ async function processar<T>(
   try {
     const interpretada = pedido.interpretar(resposta.data.texto);
     if (interpretada === null) return { codigo: "resposta_invalida", fontes };
-    return await naConta(async (contexto) => {
-      // A revogação já usa o contador antes das fontes. A gravação segue a mesma ordem.
-      // Uma gravação que passar do prazo não segura uma revogação até o lock_timeout da API.
-      await sql`SET LOCAL transaction_timeout = 0`.execute(contexto.banco);
-      await sql`SET LOCAL transaction_timeout = '3s'`.execute(contexto.banco);
+    const confirmar = async (contexto: Contexto) => {
+      if (contexto.titular !== pedido.titular) return false;
       await travarContadorDeMudancas(contexto);
       await contaComAceite(ambiente, contexto.banco, pedido.titular);
-      if (!(await continuamAutorizadas(ambiente, contexto, trechos))) {
-        return { codigo: "descartado", fontes };
-      }
+      if (!(await continuamAutorizadas(ambiente, contexto, trechos))) return false;
       await pedido.gravar(contexto, interpretada);
-      return { codigo: "gravado", fontes };
+      return true;
+    };
+    if (pedido.adiar) {
+      pedido.adiar(confirmar);
+      return { codigo: "preparado", fontes };
+    }
+    return await naConta(async (contexto) => {
+      await sql`SET LOCAL transaction_timeout = 0`.execute(contexto.banco);
+      await sql`SET LOCAL transaction_timeout = '3s'`.execute(contexto.banco);
+      return { codigo: (await confirmar(contexto)) ? "gravado" : "descartado", fontes };
     });
   } catch {
     return { codigo: "indisponivel", fontes };
@@ -304,4 +337,34 @@ export async function executarIa<T>(
     contagem: resultado.fontes.length,
   });
   return resultado;
+}
+
+/** Só calcula o teto local depois de conferir o aceite e a permissão de cada fonte. */
+export async function preverIa(ambiente: AmbienteDaIa, pedido: PedidoDePrevisao) {
+  if (!ambiente.configuracao) return { codigo: "indisponivel" as const };
+  if (ambiente.configuracao.tetoEmCentavos === null) return { codigo: "sem_teto" as const };
+  if (new Set(pedido.fontes.map(({ fonte }) => chaveDaFonte(fonte))).size !== pedido.fontes.length)
+    return { codigo: "fonte_repetida" as const };
+  try {
+    const trechos = await montarTrechos(ambiente, pedido);
+    if (!trechos.length) return { codigo: "sem_fontes" as const };
+    const carga = trechos.map(({ texto }) => ({ texto }));
+    const centavos = centavosDoCusto(
+      milionesimos.parse(ambiente.configuracao.provedor.reservar(carga)),
+    );
+    const teto = ambiente.configuracao.tetoEmCentavos;
+    const cabe = await ambiente.banco.lerComoPessoa(pedido.titular, async (banco) => {
+      const contexto = visao(ambiente, pedido.titular, pedido.fuso, banco);
+      return reservarNoTeto(teto, await comprometido(contexto, mesDaIa(contexto)), centavos);
+    });
+    if (cabe !== "reservado") return { codigo: "teto_atingido" as const };
+    return { codigo: "disponivel" as const, centavos, partes: carga.length };
+  } catch (erro) {
+    return {
+      codigo:
+        erro instanceof Recusa && erro.codigo === "aceite_pendente"
+          ? ("aceite_pendente" as const)
+          : ("indisponivel" as const),
+    };
+  }
 }

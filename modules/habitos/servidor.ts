@@ -221,7 +221,7 @@ export const habitosNoServidor = definirServidor({
           .execute(),
       };
     },
-    async excluir(contexto) {
+    async excluirDoTitular(contexto) {
       // As filhas primeiro: nenhuma cai sozinha com o hábito.
       for (const tabela of ["habit_marks", "habit_goals", "habit_pauses", "habits"] as const) {
         await tabelas(contexto)

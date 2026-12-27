@@ -24,7 +24,7 @@ it("montagem configura trabalhos de todos os módulos registrados", async () => 
     inventario: [],
     comandos: {},
     consultas: {},
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     trabalho: { gravar: async () => {} },
   };
   registrados.push(adicional);

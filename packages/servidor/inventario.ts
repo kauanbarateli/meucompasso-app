@@ -387,6 +387,25 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "public.account_erasures",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico:
+        "reason stage started_at revocation_started_at retry_at claim_until version trace_id",
+    }),
+    guarda:
+      "O andamento da exclusão da sua conta: a etapa, quando começou e quando o serviço volta a ela.",
+    para: "Terminar a exclusão mesmo depois de uma falha.",
+    prazo: "Até a exclusão terminar; o registro sai junto com a conta.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.deleted_account_tokens",
+    colunas: colunas({ tecnico: "token_hash expires_at" }),
+    semDadoPessoal:
+      "Resumos de códigos de aplicativo que já não valem, sem referência à conta, para o aplicativo saber que ela foi excluída. Saem na limpeza diária depois de vencer.",
+  },
+  {
     tabela: "identity.answered_consent",
     colunas: colunas({ tecnico: "request_hash expires_at" }),
     semDadoPessoal: "Marca que um pedido de autorização já foi respondido.",
@@ -397,11 +416,82 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     semDadoPessoal: "Um identificador do histórico do diário, comum a todas as contas.",
   },
   {
+    // A chave é a da linha que mudou: pode ser a conta ou o resumo de um endereço.
+    tabela: "recovery.changes",
+    colunas: colunas({
+      identificacao: "key",
+      tecnico: "seq schema_name table_name recorded_at",
+    }),
+    guarda:
+      "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
+    para: "Levar à cópia de segurança só o que mudou.",
+    prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "recovery.state",
+    colunas: colunas({ tecnico: "only_row last_point" }),
+    semDadoPessoal: "Até onde a cópia de segurança recebeu as mudanças.",
+  },
+  {
+    tabela: "recovery.origin",
+    colunas: colunas({ tecnico: "only_row id" }),
+    semDadoPessoal: "Um identificador do banco, para juntar as partes da mesma cópia.",
+  },
+  {
+    tabela: "recovery.copy_control",
+    colunas: colunas({ tecnico: "only_row protection_enabled configured" }),
+    semDadoPessoal: "Se a cópia de segurança está configurada e protegida.",
+  },
+  {
+    tabela: "recovery.copy_episodes",
+    colunas: colunas({ tecnico: "code active" }),
+    semDadoPessoal: "Se há um atraso ou um incidente da cópia em andamento.",
+  },
+  {
+    tabela: "recovery.copy_alerts",
+    colunas: colunas({ tecnico: "id code count observed_at" }),
+    semDadoPessoal: "Quantas vezes a cópia atrasou ou falhou, e quando.",
+  },
+  {
     tabela: "public.change_counters",
     colunas: colunas({ identificacao: "owner_id", tecnico: "version last_change" }),
     guarda: "A contagem de mudanças feitas na sua conta.",
     para: "Manter as telas em dia.",
     prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.private_access_attempts",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "scope resource_id channel failures blocked_until updated_at version",
+    }),
+    guarda: "Contadores técnicos de tentativas de acesso privado.",
+    para: "Limitar tentativas repetidas sem guardar provas ou conteúdo.",
+    prazo: "Após pelo menos dois dias sem uso, na limpeza periódica, ou na exclusão da conta.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.private_access_epochs",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "scope resource_id epoch updated_at version",
+    }),
+    guarda: "Épocas técnicas de acesso privado.",
+    para: "Impedir que uma autorização antiga volte a valer.",
+    prazo: "Após pelo menos dois dias sem uso, na limpeza periódica, ou na exclusão da conta.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "public.private_access_passes",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "scope resource_id generation epoch session_hash pass_hash expires_at version",
+    }),
+    guarda: "Resumos técnicos de passes de acesso privado, sem o passe em claro.",
+    para: "Limitar o acesso à sessão e ao recurso autorizados.",
+    prazo: "Até a limpeza depois do vencimento ou a exclusão da conta.",
     recebe: RECEBE,
   },
   {

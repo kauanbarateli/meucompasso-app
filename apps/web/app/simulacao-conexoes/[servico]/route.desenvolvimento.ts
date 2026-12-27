@@ -1,4 +1,5 @@
 import { montagem } from "../../../servidor/montagem.ts";
+import { usoLocal } from "../../../servidor/uso-local.ts";
 
 const cabecalhos = {
   "cache-control": "no-store",
@@ -10,7 +11,7 @@ const cabecalhos = {
 type Rota = { params: Promise<{ servico: string }> };
 
 async function pedidoSimulado(pedido: Request, { params }: Rota) {
-  if (process.env.NODE_ENV === "production") return null;
+  if (process.env.NODE_ENV === "production" && !usoLocal()) return null;
   const { origem, simulados } = montagem();
   const { servico } = await params;
   const provedor = simulados.find((registro) => registro.servico === servico);
@@ -35,7 +36,7 @@ export async function GET(pedido: Request, rota: Rota) {
   // Nome e permissões saem do cadastro sintético fixo, sem interpolar dados do pedido.
   const permissoes = provedor.permissoes.map(({ nome }) => `<li>${nome}</li>`).join("");
   const parte = provedor.servico === "google" ? "Conceder só a identidade" : "Conceder consulta";
-  const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${provedor.nome}</title><main><h1>${provedor.nome}</h1><ul>${permissoes}</ul><form method="post"><label for="conta">Conta de teste</label><select name="conta" id="conta"><option value="1">Conta 1</option><option value="2">Conta 2</option><option value="3">Conta 3</option><option value="4">Conta 4</option></select><p><button name="decisao" value="conceder">Conceder tudo</button> <button name="decisao" value="parcial">${parte}</button> <button name="decisao" value="recusar">Recusar</button></p></form></main></html>`;
+  const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${provedor.nome}</title><main><h1>${provedor.nome}</h1><p>Isto é uma simulação: nada sai deste computador.</p><ul>${permissoes}</ul><form method="post"><label for="conta">Conta de teste</label><select name="conta" id="conta"><option value="1">Conta 1</option><option value="2">Conta 2</option><option value="3">Conta 3</option><option value="4">Conta 4</option></select><p><button name="decisao" value="conceder">Conceder tudo</button> <button name="decisao" value="parcial">${parte}</button> <button name="decisao" value="recusar">Recusar</button></p></form></main></html>`;
   return new Response(html, {
     headers: {
       ...cabecalhos,

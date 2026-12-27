@@ -84,6 +84,34 @@ it("FN-07 · recusa o consentimento simulado e as credenciais sintéticas no com
   }
 });
 
+it("a compilação comum recusa a rota e o código que são só do ambiente de uso", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-uso-"));
+  try {
+    const servidor = join(pasta, "server");
+    mkdirSync(servidor);
+    const manifesto = join(servidor, "app-paths-manifest.json");
+    const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+    const executar = () =>
+      spawnSync(process.execPath, [script, manifesto, join(pasta, "static"), servidor], {
+        encoding: "utf8",
+        env: EM_PROVA,
+      });
+    writeFileSync(manifesto, JSON.stringify({ "/uso/caixa/route": "app/exemplo.js" }));
+    expect(executar().stderr).toContain("/uso/caixa");
+
+    writeFileSync(manifesto, JSON.stringify({ "/page": "app/page.js" }));
+    expect(executar().status).toBe(0);
+    // A marca que a página leva de verdade: se ela mudar lá, este teste cai.
+    const fonte = readFileSync(new URL("../servidor/caixa-de-uso.ts", import.meta.url), "utf8");
+    writeFileSync(join(servidor, "inclusao.js"), fonte);
+    const recusado = executar();
+    expect(recusado.status).not.toBe(0);
+    expect(recusado.stderr).toContain("A caixa do ambiente de uso entrou na produção");
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
 it("a verificação de produção aponta credencial ausente somente pelo nome", () => {
   const pasta = mkdtempSync(join(tmpdir(), "producao-armazenamento-"));
   try {

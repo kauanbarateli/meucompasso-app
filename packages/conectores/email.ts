@@ -14,6 +14,16 @@ export type MensagemDeEmail =
       conta?: string;
     }
   | { tipo: "recuperacao"; para: string; assunto: string; texto: string; link: string }
+  /** O pedido de exclusão: até quando dá para desistir. */
+  | {
+      tipo: "exclusao";
+      para: string;
+      assunto: string;
+      texto: string;
+      link: string;
+      prazo: string;
+      conta: string;
+    }
   | { tipo: "disputa"; para: string; assunto: string; texto: string; link: string }
   | {
       tipo: "aviso";

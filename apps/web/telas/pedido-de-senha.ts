@@ -1,3 +1,13 @@
+/** Sem resposta, ou com o serviço caído no meio: a troca pode ter entrado. */
+const incerta = (caminho: string) => ({
+  ok: false as const,
+  semResposta: true,
+  mensagem:
+    caminho === "/api/trocar-senha"
+      ? "A senha pode já ter sido trocada. Se precisar entrar, use a nova."
+      : "Sem resposta. Confira a conexão e tente de novo.",
+});
+
 type Resultado =
   /** `semResposta`: não se sabe se o pedido entrou. */
   { ok: true } | { ok: false; codigo?: string; mensagem: string; semResposta?: boolean };
@@ -18,6 +28,7 @@ export async function pedirSobreSenha(
         : AbortSignal.timeout(15_000),
     });
     if (resposta.ok) return { ok: true };
+    if (resposta.status >= 500 && caminho === "/api/trocar-senha") return incerta(caminho);
     const corpo = (await resposta.json().catch(() => null)) as {
       error?: { code?: string; message?: string };
     } | null;
@@ -27,13 +38,6 @@ export async function pedirSobreSenha(
       mensagem: corpo?.error?.message ?? "Não foi possível concluir. Tente de novo.",
     };
   } catch {
-    return {
-      ok: false,
-      semResposta: true,
-      mensagem:
-        caminho === "/api/trocar-senha"
-          ? "A senha pode já ter sido trocada. Se precisar entrar, use a nova."
-          : "Sem resposta. Confira a conexão e tente de novo.",
-    };
+    return incerta(caminho);
   }
 }

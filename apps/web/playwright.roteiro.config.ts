@@ -1,4 +1,8 @@
 /** O mesmo roteiro nas duas cascas, com um navegador de cada vez. */
+import { randomBytes } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { exigirPortasLivres, origemDoRoteiro, portas } from "@app/testes/portas";
 import { defineConfig, devices } from "@playwright/test";
 import type { OpcoesDoRoteiro } from "./roteiro/casca.ts";
@@ -12,6 +16,19 @@ const capturasDoDrive = process.env.MC21_CAPTURAS === "1";
 const capturasDaIa = process.env.MC24_CAPTURAS === "1";
 const provaDaGuardaLocal = "**/diagnostico.spec.ts";
 const janelasDoDrive = "**/drive-janelas.spec.ts";
+
+/**
+ * `roteiro:uso`: o servidor sobe como o ambiente de uso, com a compilação de
+ * `roteiro:uso:compilar`, pasta descartável e as chaves desta execução.
+ */
+const emUso = process.env.ROTEIRO_USO === "1";
+if (emUso) process.env.USO_PASTA ??= mkdtempSync(join(tmpdir(), "roteiro-uso-"));
+const AMBIENTE_DE_USO = {
+  USO_LOCAL: "1",
+  USO_DIST: ".next-uso",
+  CONEXOES_CHAVES: `1:${randomBytes(32).toString("base64")}`,
+  EMAIL_SEGREDO: `1:${randomBytes(32).toString("hex")}`,
+};
 
 // Antes de o Playwright subir os servidores; os trabalhadores releem este arquivo com eles no ar.
 if (process.env.TEST_WORKER_INDEX === undefined) {
@@ -98,7 +115,8 @@ export default defineConfig<OpcoesDoRoteiro>({
       : [
           {
             command: `pnpm exec next start -H localhost -p ${roteiroNext}`,
-            env: { DIAGNOSTICO_ATIVO: "1" },
+            // Enviar capa e arquivo pede armazenamento: o simulado, só com tudo nesta máquina.
+            env: { DIAGNOSTICO_ATIVO: "1", ARQUIVOS_SIMULADOS: "1", ...(emUso && AMBIENTE_DE_USO) },
             url: `${NEXT}/entrar`,
             reuseExistingServer: false,
           },

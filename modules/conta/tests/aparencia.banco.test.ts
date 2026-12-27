@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { type Ambiente, abrirAmbiente } from "../../../packages/testes/ambiente.ts";
+import {
+  type Ambiente,
+  abrirAmbiente,
+  apagarLinhaDaConta,
+} from "../../../packages/testes/ambiente.ts";
 import { contaNoServidor } from "../servidor.ts";
 
 let ambiente: Ambiente;
@@ -63,8 +67,9 @@ it("a exportação inclui apenas a aparência da conta e a exclusão a remove", 
     await ambiente.comoAdmin(`DELETE FROM ${tabela} WHERE owner_id = $1`, [a.titular]);
   }
   await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    contaNoServidor.dadosDaConta.excluir({ banco, titular: a.titular } as never),
+    contaNoServidor.dadosDaConta.excluirDoTitular({ banco, titular: a.titular } as never),
   );
+  await apagarLinhaDaConta(ambiente.banco, a.titular);
   expect(
     await ambiente.comoAdmin("SELECT owner_id FROM appearance WHERE owner_id = $1", [a.titular]),
   ).toEqual([]);

@@ -6,11 +6,16 @@ import { passar } from "../dominio.ts";
 import { apagarPedido, bloquearIdentidadeDosPedidos } from "./autorizacao.ts";
 import { apagarCalendariosDoGoogle } from "./calendarios-google.ts";
 import { acabouPrazoDaExclusao, encerrarRevogacao, garantirRevogacao, RENOVAR } from "./ciclo.ts";
-import { calendariosNaCopia, conexoesNaCopia, eventosGoogleNaCopia } from "./conexoes-na-copia.ts";
+import {
+  arquivosGoogleNaCopia,
+  calendariosNaCopia,
+  conexoesNaCopia,
+  eventosGoogleNaCopia,
+} from "./conexoes-na-copia.ts";
 import { carregarContas } from "./consulta.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
-import { GOOGLE } from "./google-constantes.ts";
+import { GOOGLE, SELETOR_DRIVE } from "./google-constantes.ts";
 import { gravarConexao, lerConexao, listarConexoes, travarContas } from "./linhas.ts";
 import { despertarRevogacoes, marcarExclusao, prepararRevogacoesDaExclusao } from "./revogacoes.ts";
 
@@ -71,7 +76,11 @@ async function desligar(
     .selectFrom("connection_requests")
     .select("id")
     .where("owner_id", "=", titular)
-    .where("service", "=", conexao.servico)
+    .where(
+      "service",
+      "in",
+      conexao.servico === GOOGLE ? [GOOGLE, SELETOR_DRIVE] : [conexao.servico],
+    )
     .where("connection_id", "=", id)
     .where("consumed_at", "is", null)
     .execute();
@@ -145,11 +154,38 @@ export async function prepararExclusao(fontes: FontesDoModulo, contexto: Context
   return (await prepararRevogacoesDaExclusao(fontes, contexto)) && concluiu;
 }
 
+/**
+ * Depois das revogações, ou do prazo delas, sai tudo o que é da conta, com as credenciais que
+ * restarem. Os filhos antes dos pais.
+ */
+export async function excluirDoTitular({ banco, titular }: Contexto) {
+  for (const tabela of [
+    "connection_private.connection_secrets",
+    "connection_requests",
+    "connection_request_starts",
+    "connection_revocations",
+    "connection_permissions",
+    "google_event_loads",
+    "google_events",
+    "google_calendars",
+    "google_drive_items",
+    "connections",
+    "connection_account_deletions",
+  ]) {
+    await sql`DELETE FROM ${sql.table(tabela)} WHERE owner_id = ${titular}`.execute(banco);
+  }
+}
+
 export function dadosDasConexoes(
   fontes: FontesDoModulo,
 ): Extract<DadosDaConta, { soNoAplicativo?: never }> {
   return {
-    partes: [conexoesNaCopia(fontes.provedores), calendariosNaCopia, eventosGoogleNaCopia],
+    partes: [
+      conexoesNaCopia(fontes.provedores),
+      calendariosNaCopia,
+      eventosGoogleNaCopia,
+      arquivosGoogleNaCopia,
+    ],
     async exportar(contexto) {
       const { conexoes, permissoes } = await carregarContas(contexto);
       const calendarios = await contexto.banco
@@ -184,7 +220,14 @@ export function dadosDasConexoes(
         .where("owner_id", "=", contexto.titular)
         .orderBy("id")
         .execute();
+      const arquivosGoogle = await contexto.banco
+        .selectFrom("google_drive_items")
+        .select(["id", "connection_id", "external_id", "status", "created_at"])
+        .where("owner_id", "=", contexto.titular)
+        .orderBy("id")
+        .execute();
       return {
+        ...(arquivosGoogle.length > 0 && { arquivos_google: arquivosGoogle }),
         ...(calendarios.length > 0 && { calendarios }),
         ...(eventosGoogle.length > 0 && { eventos_google: eventosGoogle }),
         conexoes: conexoes.map(
@@ -208,10 +251,6 @@ export function dadosDasConexoes(
         ),
       };
     },
-    async excluir(contexto) {
-      if (!(await prepararExclusao(fontes, contexto))) {
-        throw new Error("A exclusão ainda aguarda a revogação das conexões.");
-      }
-    },
+    excluirDoTitular,
   };
 }

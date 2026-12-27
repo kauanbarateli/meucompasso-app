@@ -23,6 +23,7 @@ import { Entrada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
 import { criarFotosDoPerfil } from "./foto-perfil.ts";
 import { criarGerenciadorDeRascunhos } from "./gerenciador-de-rascunhos.ts";
+import { secoesDisponiveis } from "./painel.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
 import { limparNaEntrada } from "./rascunhos-web.ts";
@@ -160,6 +161,8 @@ interface DaPintura {
   enderecoInicial?: string;
   cofre?: unknown;
   cofreLiberado?: boolean;
+  /** Há registro de exclusões: a seção "Excluir minha conta" aparece. */
+  exclusaoDisponivel?: boolean;
 }
 
 /** As telas de quem entrou, com o que a primeira pintura já leu. */
@@ -214,7 +217,10 @@ function ComConta({
 export function PainelWeb(pintura: DaPintura) {
   return (
     <ComConta {...pintura}>
-      <EstruturaDaCasca abrirCofre={pintura.cofreLiberado === true} />
+      <EstruturaDaCasca
+        secoes={secoesDisponiveis(pintura.exclusaoDisponivel === true)}
+        abrirCofre={pintura.cofreLiberado === true}
+      />
     </ComConta>
   );
 }
@@ -223,6 +229,7 @@ export function PrimeiroAcessoWeb(pintura: DaPintura) {
   return (
     <ComConta {...pintura} enderecoInicial="/primeiro-acesso">
       <EstruturaDaCasca
+        secoes={secoesDisponiveis(pintura.exclusaoDisponivel === true)}
         primeiroAcesso={<PrimeiroAcesso />}
         abrirCofre={pintura.cofreLiberado === true}
       />

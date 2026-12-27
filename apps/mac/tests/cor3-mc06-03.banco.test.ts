@@ -286,3 +286,80 @@ it("exclusão após criação parada por 60 dias oferece escolha", async () => {
   expect(restantes.map((p) => p.command)).toEqual(["criarTarefa"]);
   expect(restantes[0]?.operationId).toBe(criada.operationId);
 });
+
+it("COR4: movimento e reabertura próprios não criam conflito falso de situação", async () => {
+  const c = await cena();
+  await c.agir("editarTarefa", { title: "Do Mac" });
+  await c.agir("moverTarefa", movimento("open", "done"));
+  await c.agir("reabrirTarefa", { status: "open" });
+  await c.navegador("editarTarefa", 1, { title: { seen: "Sintética", next: "Do navegador" } });
+  await c.motor.sincronizar();
+  await c.escolherTudo("meu");
+  expect((await c.noServico()).status).toBe("open");
+});
+
+it("COR4: escolher a situação do navegador descarta movimento e conclusão juntos", async () => {
+  const c = await cena();
+  await c.navegador("concluirTarefa", 1, { status: { seen: "open", next: "done" } });
+  await c.motor.sincronizar();
+  await c.agir("editarTarefa", { title: "Do Mac" });
+  await c.agir("moverTarefa", movimento("done", "in_progress"));
+  await c.agir("concluirTarefa", { status: "done" });
+  await c.navegador("reabrirTarefa", 2, { status: { seen: "done", next: "open" } });
+  await c.navegador("editarTarefa", 3, { title: { seen: "Sintética", next: "Do navegador" } });
+  await c.motor.sincronizar();
+  await c.escolherTudo("outro");
+  expect((await c.noServico()).status).toBe("open");
+});
+
+it("COR4: movimento e conclusão continuam concluídos quando o navegador também concluiu", async () => {
+  const c = await cena();
+  await c.agir("moverTarefa", movimento("open", "in_progress"));
+  await c.agir("concluirTarefa", { status: "done" });
+  await c.navegador("concluirTarefa", 1, { status: { seen: "open", next: "done" } });
+  await c.motor.sincronizar();
+  await c.escolherTudo("meu");
+  expect((await c.noServico()).status).toBe("done");
+  expect((await c.resumo()).conflitos).toEqual([]);
+});
+
+it("QUEDAS-106: escolher o outro lado não refaz movimento nem conclusão dispensáveis", async () => {
+  const c = await cena();
+  await c.agir("moverTarefa", movimento("open", "in_progress"));
+  await c.agir("concluirTarefa", { status: "done" });
+  await c.navegador("concluirTarefa", 1, { status: { seen: "open", next: "done" } });
+  await c.motor.sincronizar();
+  const antes = await c.noServico();
+  await c.escolherTudo("outro");
+  expect(await c.noServico()).toMatchObject({ status: "done", version: antes.version });
+  expect((await c.resumo()).conflitos).toEqual([]);
+});
+
+it("COR5: conflito de título preserva conclusão depois do movimento quando a web também concluiu", async () => {
+  const c = await cena();
+  await c.agir("editarTarefa", { title: "Do Mac" });
+  await c.agir("moverTarefa", movimento("open", "in_progress"));
+  await c.agir("concluirTarefa", { status: "done" });
+  await c.navegador("editarTarefa", 1, { title: { seen: "Sintética", next: "Do navegador" } });
+  await c.navegador("concluirTarefa", 2, { status: { seen: "open", next: "done" } });
+  await c.motor.sincronizar();
+  await c.escolherTudo("meu");
+  expect(await c.noServico()).toMatchObject({ title: "Do Mac", status: "done" });
+  expect((await c.resumo()).conflitos).toEqual([]);
+});
+
+it("COR5: o cartão apresenta a situação final depois da última ação e do movimento", async () => {
+  const c = await cena();
+  await c.agir("iniciarTarefa", { status: "in_progress" });
+  await c.agir("moverTarefa", movimento("in_progress", "done"));
+  await c.navegador("iniciarTarefa", 1, { status: { seen: "open", next: "in_progress" } });
+  await c.navegador("pausarTarefa", 2, { status: { seen: "in_progress", next: "paused" } });
+  await c.motor.sincronizar();
+  const conflito = (await c.resumo()).conflitos.find((item) => item.id === c.id);
+  expect(conflito?.campos.find(({ campo }) => campo === "status")).toMatchObject({
+    meu: "in_progress",
+    textos: { meu: "Concluída", outro: "Pausada" },
+  });
+  await c.escolherTudo("meu");
+  expect((await c.noServico()).status).toBe("done");
+});

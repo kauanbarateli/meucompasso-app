@@ -20,6 +20,14 @@ import { novaReserva, respostaAgendaDoPainel, respostaAgendaDoSeuDia } from "./c
 import { DURACAO_MAXIMA_MINUTOS } from "./dominio.ts";
 import { useAbertura } from "./lib/abertura.ts";
 import { DetalheExterno } from "./lib/detalhe-externo.tsx";
+
+export {
+  type EscritaDaAgendaNoMac,
+  type EstadoDaAgendaNoMac,
+  type MudancaPresa,
+  ProvedorDaAgendaNoMac,
+} from "./lib/no-mac.tsx";
+
 import { filtrosIguais, mascararFiltro, useMascaraDoFiltro } from "./lib/mascara-filtro.ts";
 import { HorariosJaReservados, useReservasDaTarefa } from "./lib/reservas-da-tarefa.tsx";
 import {

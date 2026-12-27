@@ -180,3 +180,17 @@ describe("operações reservadas ao aplicativo", () => {
     expect(await dados(b)).toMatchObject({ data: { anotacoes: ["só da conta B"] } });
   });
 });
+
+it("trocar a autorização do mesmo comando não muda o recibo nem a gravação", async () => {
+  const pessoa = await ambiente.pessoa();
+  const operacao = pessoa.envelope("criarAnotacao", novaAnotacao("sintética"));
+  const primeira = await pessoa.enviar({ ...operacao, authorization: "passe-sintetico-um" });
+  const outra = await pessoa.enviar({ ...operacao, authorization: "passe-sintetico-dois" });
+  expect(primeira.corpo.receipt.result).toBe("applied");
+  expect(outra.corpo.receipt).toEqual(primeira.corpo.receipt);
+  expect(JSON.stringify([primeira.corpo, outra.corpo, ambiente.diagnosticos])).not.toContain(
+    "passe-sintetico",
+  );
+  const consulta = await pessoa.consulta("listaDeAnotacoes");
+  expect(consulta.corpo.data.anotacoes).toEqual(["sintética"]);
+});

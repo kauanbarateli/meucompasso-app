@@ -40,7 +40,7 @@ export function criarRotaDeAvisosClickUp(fontes: {
         return null;
       }
       const { rows } = await fontes.banco.conexoes.query<{ titular: string | null }>(
-        "SELECT public.clickup_notice_owner($1::uuid) AS titular",
+        "SELECT channel_entry.clickup_notice_owner($1::uuid) AS titular",
         [canal],
       );
       if (!rows[0]?.titular) return null;

@@ -1,9 +1,10 @@
+import { fuso } from "@app/base/tempo";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { type Ambiente, ORIGEM } from "../../testes/ambiente.ts";
+import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
 import { criarApi } from "../api.ts";
 import { comPrazoDaCopia, criarBanco } from "../banco.ts";
-import { abrirAnotacoes, novaAnotacao } from "./apoio.ts";
+import { abrirAnotacoes, contaDeTeste, novaAnotacao } from "./apoio.ts";
 
 let ambiente: Ambiente;
 beforeAll(async () => {
@@ -18,9 +19,42 @@ afterAll(async () => {
 
 it("pausa comandos sem recibo, preserva leitura e exclusão e retoma pelo interruptor", async () => {
   const pessoa = await ambiente.pessoa();
-  const outra = await ambiente.pessoa();
+  const outra = await comSenha();
   await ambiente.comoAdmin(`INSERT INTO recovery.changes (schema_name, table_name, key, recorded_at)
     VALUES ('sintetico', 'protecao', NULL, clock_timestamp() - interval '54 minutes')`);
+  try {
+    await provarAPausa(pessoa, outra);
+  } finally {
+    await ambiente.comoAdmin("UPDATE recovery.copy_control SET protection_enabled = true");
+    await ambiente.comoAdmin(
+      "DELETE FROM recovery.changes WHERE schema_name = 'sintetico' AND table_name = 'protecao'",
+    );
+  }
+});
+
+/** Uma conta cuja senha a prova conhece, para o pedido de exclusão valer. */
+async function comSenha() {
+  const email = "exclusao-na-pausa@exemplo.invalid";
+  const senha = "Uma senha sintética longa para esta prova";
+  const titular = await ambiente.identidade.criarAcesso({ nome: "Sintética", email, senha });
+  await ambiente.banco.comoPessoa(titular, (banco) =>
+    contaDeTeste.criar(
+      banco,
+      { titular, fuso: fuso("America/Fortaleza") },
+      ambiente.relogio.agora(),
+    ),
+  );
+  const cookie = await ambiente.identidade.entrar({ email, senha });
+  const prova = await ambiente.identidade.provarSenha(
+    new Request(ORIGEM, { headers: { cookie } }),
+    titular,
+    senha,
+  );
+  if (!prova) throw new Error("A senha sintética não foi provada.");
+  return { titular, ...prova };
+}
+
+async function provarAPausa(pessoa: Pessoa, outra: Awaited<ReturnType<typeof comSenha>>) {
   const api = criarApi(ambiente.fontes);
   const envelope = pessoa.envelope("criarAnotacao", novaAnotacao("Sintético"));
   const enviar = () =>
@@ -46,26 +80,25 @@ it("pausa comandos sem recibo, preserva leitura e exclusão e retoma pelo interr
     new Request(`${ORIGEM}/api/v1/consultas/listaDeAnotacoes`, { headers: pessoa.cabecalhos }),
   );
   expect(leitura.status).toBe(200);
-  await ambiente.banco.comoPessoa(
+  // Na pausa, quem quer sair continua pedindo; apagar é só do papel da exclusão.
+  const prazo = await ambiente.banco.comoPessoa(
     outra.titular,
     async (tx) => {
-      await sql`SELECT delete_current_account()`.execute(tx);
+      const { rows } = await sql<{ prazo: Date | null }>`
+        SELECT pedir_exclusao_atual(${outra.derivado}, ${outra.sessao}::uuid,
+          ${ambiente.relogio.agora()}::timestamptz) AS prazo
+      `.execute(tx);
+      return rows[0]?.prazo;
     },
-    { exclusaoDaConta: true },
+    { exclusaoDaConta: true, escreveNaConta: true },
   );
+  expect(prazo).toBeInstanceOf(Date);
   await ambiente.comoAdmin("UPDATE recovery.copy_control SET protection_enabled = false");
-  try {
-    const retomada = await enviar();
-    expect(retomada.status).toBe(200);
-    const corpo = (await retomada.json()) as { receipt: { result: string } };
-    expect(corpo.receipt.result).toBe("applied");
-  } finally {
-    await ambiente.comoAdmin("UPDATE recovery.copy_control SET protection_enabled = true");
-    await ambiente.comoAdmin(
-      "DELETE FROM recovery.changes WHERE schema_name = 'sintetico' AND table_name = 'protecao'",
-    );
-  }
-});
+  const retomada = await enviar();
+  expect(retomada.status).toBe(200);
+  const corpo = (await retomada.json()) as { receipt: { result: string } };
+  expect(corpo.receipt.result).toBe("applied");
+}
 
 it("um pedido autorizado conserva a autorização e não inicia consulta após o prazo", async () => {
   const pessoa = await ambiente.pessoa();

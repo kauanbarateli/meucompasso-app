@@ -1,3 +1,4 @@
+import { catalogoLocalDaAgenda, comandoParaOServico, reciboParaAFila } from "@app/agenda/local";
 import { type Fuso, fuso, instante } from "@app/base/tempo";
 import { catalogoLocalDeCaptura } from "@app/captura/local";
 import { FalhaDeDados, type FontesDaOperacao } from "@app/cliente/dados";
@@ -22,6 +23,7 @@ import type {
   Recibo,
   RespostaDeEnvio,
   RespostaDeRecebimento,
+  Valor,
 } from "@app/sync/protocolo";
 import { catalogoLocalDeTarefas } from "@app/tarefas/local";
 import { capturasNoServico } from "./capturas-no-envio.ts";
@@ -78,8 +80,9 @@ export async function enviarLoteDoMac(
     }
     try {
       exigirTelaLiberada();
+      // A fila guarda valor simples; o serviço recebe a forma que a tela mandaria.
       const receipt = (await enviar({
-        ...comando,
+        ...comandoParaOServico(comando),
         created_at: instante(comando.created_at),
       })) as Recibo;
       if (
@@ -88,7 +91,10 @@ export async function enviarLoteDoMac(
       ) {
         throw new FalhaDeDados("sem_resposta", "O recibo não corresponde ao envio.");
       }
-      results.push({ operation_id: comando.operation_id, receipt });
+      results.push({
+        operation_id: comando.operation_id,
+        receipt: reciboParaAFila(comando, receipt),
+      });
       aoReceberRecibo(comando, receipt);
     } catch (erro) {
       const error = erroDaPonte(erro);
@@ -187,6 +193,7 @@ export function criarSincronizacaoDoMac(
     ...fontes,
     armazem,
     catalogo: {
+      ...catalogoLocalDaAgenda,
       ...catalogoLocalDeTarefas,
       ...catalogoLocalDeCaptura,
       ...catalogoLocalDeHabitos,
@@ -222,6 +229,12 @@ export function criarSincronizacaoDoMac(
     desfazer: motor.desfazer,
     resolver: motor.resolver,
     capturas: capturasNoServico(dados, fontes),
+    lerMetadado: (chave: string) =>
+      armazem.transacao((tx) => tx.marcos().metadados?.[chave] ?? null),
+    gravarMetadado: (chave: string, valor: Valor) =>
+      armazem.transacao((tx) => {
+        tx.marcar({ metadados: { ...tx.marcos().metadados, [chave]: valor } });
+      }),
     ultimaLeitura: () => armazem.transacao((tx) => tx.marcos().ultimaLeitura ?? null),
     temLeituraConferida: () => armazem.transacao((tx) => Boolean(tx.marcos().ultimaLeitura)),
     fuso: (): Fuso => zona,

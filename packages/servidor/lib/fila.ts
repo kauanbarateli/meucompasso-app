@@ -20,6 +20,8 @@ export interface Posse {
   criadoEm: Date;
   /** Até quando a posse vale, pelo relógio de quem a tomou. */
   venceEm: Date;
+  /** Trabalho de uma conta em exclusão: roda na transação dela. */
+  naExclusao: boolean;
 }
 
 export const somar = (momento: Instante, ms: number) => new Date(Date.parse(momento) + ms);
@@ -29,18 +31,21 @@ export const somar = (momento: Instante, ms: number) => new Date(Date.parse(mome
  * tocado: a própria transação dele se recusa a concluir.
  */
 export async function recuperarVencidas(banco: Transacao, agora: Instante) {
-  const esgotado = sql`attempts >= ${LIMITES.tentativas}`;
+  const suspensa = sql`NOT public.conta_ativa_para_limpeza(jobs.owner_id)`;
+  const esgotado = sql`attempts >= ${LIMITES.tentativas} AND NOT (${suspensa})`;
   const { rows } = await sql<{ modulo: string; status: string; tentativas: number }>`
     UPDATE jobs SET
       status = CASE WHEN ${esgotado} THEN 'failed' ELSE 'pending' END,
       finished_at = CASE WHEN ${esgotado} THEN ${agora}::timestamptz END,
       lease_until = NULL,
+      attempts = CASE WHEN ${suspensa} THEN greatest(attempts - 1, 0) ELSE attempts END,
       version = version + 1,
       error_type = 'PosseVencida',
       error_code = NULL
     WHERE ctid = ANY (ARRAY(
       SELECT ctid FROM jobs
       WHERE status = 'running' AND lease_until <= ${agora}
+        AND public.conta_ativa_para_limpeza(owner_id) IS NOT NULL
       FOR UPDATE SKIP LOCKED
     ))
     RETURNING kind AS modulo, status, attempts AS tentativas
@@ -52,7 +57,12 @@ export async function recuperarVencidas(banco: Transacao, agora: Instante) {
  * Toma, de cada módulo, os vencidos mais antigos que cabem no limite dele. De cada conta
  * conectada, só o mais antigo, e nenhum enquanto outro dela estiver em curso.
  */
-export function consultaDeTomada(modulos: readonly string[], agora: Instante) {
+export function consultaDeTomada(
+  modulos: readonly string[],
+  agora: Instante,
+  /** `módulo:tipo` do que ainda roda numa conta em exclusão. */
+  revogacoes: readonly string[] = [],
+) {
   const vencido = (j: string) =>
     sql`${sql.ref(`${j}.status`)} = 'pending'
         AND coalesce(${sql.ref(`${j}.run_at`)}, ${sql.ref(`${j}.created_at`)}) <= ${agora}`;
@@ -66,6 +76,7 @@ export function consultaDeTomada(modulos: readonly string[], agora: Instante) {
     tentativas: number;
     criadoEm: Date;
     venceEm: Date;
+    naExclusao: boolean;
   }>`
     WITH escolhidos AS MATERIALIZED (
       SELECT c.linha
@@ -73,6 +84,13 @@ export function consultaDeTomada(modulos: readonly string[], agora: Instante) {
       CROSS JOIN LATERAL (
         SELECT j.ctid AS linha FROM jobs j
         WHERE j.kind = m.kind AND ${vencido("j")}
+          AND CASE
+            WHEN public.conta_ativa_para_limpeza(j.owner_id) THEN true
+            -- Conta suspensa só anda para revogar o que a exclusão dela precisa revogar.
+            WHEN j.kind || ':' || j.entity_type = ANY(${[...revogacoes]}::text[])
+              THEN public.em_revogacao(j.owner_id)
+            ELSE false
+          END
           AND (j.connection_id IS NULL OR (
             NOT EXISTS (
               SELECT 1 FROM jobs r
@@ -101,7 +119,8 @@ export function consultaDeTomada(modulos: readonly string[], agora: Instante) {
     WHERE jobs.ctid = ANY (ARRAY(SELECT linha FROM escolhidos))
     RETURNING jobs.owner_id AS titular, jobs.id, jobs.version AS versao, jobs.kind AS modulo,
       jobs.entity_type AS tipo, jobs.entity_id AS entidade, jobs.attempts AS tentativas,
-      jobs.created_at AS "criadoEm", jobs.lease_until AS "venceEm"
+      jobs.created_at AS "criadoEm", jobs.lease_until AS "venceEm",
+      public.em_revogacao(jobs.owner_id) AS "naExclusao"
   `;
 }
 
@@ -113,14 +132,21 @@ export async function tomar(
   banco: Transacao,
   modulos: readonly string[],
   agora: Instante,
-  verificarCorreio = false,
-  conferirFila?: (banco: Transacao, agora: Instante) => Promise<AlertaDeOperacao | null>,
+  {
+    verificarCorreio = false,
+    verificarExclusoes = false,
+    revogacoes = [] as readonly string[],
+    conferirFila = undefined as
+      | ((banco: Transacao, agora: Instante) => Promise<AlertaDeOperacao | null>)
+      | undefined,
+  } = {},
 ) {
   const corte = somar(agora, -IDADE_DA_FILA_MS);
   const {
     rows: [estado],
   } = await sql<{
     correio: boolean;
+    exclusoes: boolean;
     atrasada: boolean;
     alerta_ativo: boolean;
     alertas: AlertaDeOperacao[];
@@ -129,6 +155,8 @@ export async function tomar(
     SELECT pg_advisory_xact_lock(hashtext('jobs')),
       CASE WHEN ${verificarCorreio} THEN public.correio_pendente(${agora}::timestamptz)
            ELSE false END AS correio,
+      CASE WHEN ${verificarExclusoes} THEN public.ha_exclusao_a_fazer(${agora}::timestamptz)
+           ELSE false END AS exclusoes,
       CASE WHEN ${Boolean(conferirFila)} THEN EXISTS (
         SELECT 1 FROM jobs WHERE
           status = 'pending' AND coalesce(run_at, created_at) <= ${corte}
@@ -155,15 +183,17 @@ export async function tomar(
       recuperadas: [],
       posses: [],
       correio: false,
+      exclusoes: false,
       alertas: estado?.alertas ?? [],
       alertaFila,
     };
   const recuperadas = await recuperarVencidas(banco, agora);
-  const { rows } = await consultaDeTomada(modulos, agora).execute(banco);
+  const { rows } = await consultaDeTomada(modulos, agora, revogacoes).execute(banco);
   return {
     recuperadas,
     posses: rows as Posse[],
     correio: estado?.correio ?? false,
+    exclusoes: estado?.exclusoes ?? false,
     alertas: estado?.alertas ?? [],
     alertaFila,
   };

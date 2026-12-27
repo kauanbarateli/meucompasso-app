@@ -367,6 +367,45 @@ describe("o papel do executor", () => {
   });
 });
 
+it("controles privados vencidos são limpos sem apagar os recentes", async () => {
+  const velho = ambiente.novoId();
+  const recente = ambiente.novoId();
+  await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+    for (const [recurso, idade] of [
+      [velho, "3 days"],
+      [recente, "1 hour"],
+    ] as const) {
+      await sql`INSERT INTO private_access_attempts (owner_id, scope, resource_id, channel, updated_at)
+        VALUES (${a.titular}, 'sintetico', ${recurso}, 'senha', now() - ${idade}::interval)`.execute(
+        banco,
+      );
+      const epoca = await sql<{
+        epoch: string;
+      }>`INSERT INTO private_access_epochs (owner_id, scope, resource_id, updated_at)
+        VALUES (${a.titular}, 'sintetico', ${recurso}, now() - ${idade}::interval) RETURNING epoch`.execute(
+        banco,
+      );
+      await sql`INSERT INTO private_access_passes (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+        VALUES (${a.titular}, 'sintetico', ${recurso}, 1, ${epoca.rows[0]?.epoch}, ${"A".repeat(43)}, ${Buffer.alloc(32, recurso === velho ? 1 : 2)}, now() - ${idade}::interval)`.execute(
+        banco,
+      );
+    }
+  });
+  await limpar();
+  for (const tabela of [
+    "private_access_attempts",
+    "private_access_epochs",
+    "private_access_passes",
+  ]) {
+    expect(
+      await contar(ambiente, tabela, `owner_id = '${a.titular}' AND resource_id = '${velho}'`),
+    ).toBe(0);
+    expect(
+      await contar(ambiente, tabela, `owner_id = '${a.titular}' AND resource_id = '${recente}'`),
+    ).toBe(1);
+  }
+});
+
 it("confirma lotes sucessivos da limpeza de chaves vencidas", async () => {
   await ambiente.comoAdmin(
     `INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)

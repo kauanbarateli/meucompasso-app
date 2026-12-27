@@ -283,7 +283,7 @@ export function criarProjetosNoServidor({
             .execute(),
         };
       },
-      async excluir(contexto) {
+      async excluirDoTitular(contexto) {
         const capas = await tabelas(contexto)
           .selectFrom("projects")
           .select(["cover_id", "pending_cover_id"])

@@ -39,10 +39,11 @@ export function criarRecebedorDeAvisos(fontes: FontesDoRecebimento) {
   return async (pedido: Request, id: string): Promise<Response> => {
     if (pedido.method !== "POST") return new Response(null, { status: 405 });
     try {
-      const canal = await fontes.localizar(id);
-      if (!canal) return new Response(null, { status: 401 });
+      // O limite vem antes da busca: corpo grande responde igual em canal que existe ou não.
       const bytes = await lerBytes(pedido);
       if (!bytes) return new Response(null, { status: 413 });
+      const canal = await fontes.localizar(id);
+      if (!canal) return new Response(null, { status: 401 });
       const aviso = conferirAvisoClickUp(bytes, pedido.headers.get("x-signature"), canal.segredo);
       if (!aviso) return new Response(null, { status: 401 });
       const resultado = await fontes.registrar(canal, aviso);

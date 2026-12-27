@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Autorizador, Concessao } from "../autorizacao.ts";
 import { ESCOPO_DE_CALENDARIOS_GOOGLE } from "./calendarios.ts";
+import { ESCOPO_DE_ARQUIVOS_SELECIONADOS, ESCOPO_DE_DRIVE_INTEIRO } from "./drive.ts";
 import { ESCOPO_DE_EVENTOS_GOOGLE } from "./eventos.ts";
 
 const CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -55,6 +56,8 @@ export function escoposDeAutorizacaoGoogle(escopos: readonly string[]) {
     "email",
     ...(agenda ? [ESCOPO_DE_CALENDARIOS_GOOGLE] : []),
     ...(eventos ? [ESCOPO_DE_EVENTOS_GOOGLE] : []),
+    ...(escopos.includes(ESCOPO_DE_ARQUIVOS_SELECIONADOS) ? [ESCOPO_DE_ARQUIVOS_SELECIONADOS] : []),
+    ...(escopos.includes(ESCOPO_DE_DRIVE_INTEIRO) ? [ESCOPO_DE_DRIVE_INTEIRO] : []),
   ];
 }
 
@@ -134,7 +137,7 @@ export function criarAutorizadorGoogle({
   }
 
   return {
-    enderecoDeAutorizacao({ retorno, estado, desafio, escopos }) {
+    enderecoDeAutorizacao({ retorno, estado, desafio, escopos, dicaDeConta }) {
       const url = new URL(CONSENTIMENTO);
       url.search = new URLSearchParams({
         client_id: cliente,
@@ -145,9 +148,11 @@ export function criarAutorizadorGoogle({
         nonce: desafio,
         code_challenge_method: "S256",
         access_type: "offline",
+        include_granted_scopes: "true",
         prompt: "consent select_account",
         scope: escoposDeAutorizacaoGoogle(escopos).join(" "),
       }).toString();
+      if (dicaDeConta) url.searchParams.set("login_hint", dicaDeConta);
       return url.href;
     },
 

@@ -42,7 +42,7 @@ export interface RascunhoProtegido {
    * Só da captura nova: os identificadores dela e do destino. Salvar depois de recarregar fala do
    * mesmo registro, e não cria outro.
    */
-  envio?: { captura: string; destino: string };
+  envio?: { captura: string; destino: string } | { evento: string };
 }
 
 type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -65,11 +65,20 @@ const PRAZO = 30 * 24 * 60 * 60 * 1000;
 const CAMPOS = ["tela", "registro", "versao", "titulo", "descricao", "prazo", "hora"];
 const TELAS_CONHECIDAS = new Set<string>([...SEM_REGISTRO, ...COM_REGISTRO]);
 
-function envioValido(valor: unknown): valor is NonNullable<RascunhoProtegido["envio"]> {
+/** Os identificadores que cada tela de criação guarda, e nenhuma outra. */
+const CHAVES_DO_ENVIO: Partial<Record<string, string>> = {
+  "nova-captura": "captura,destino",
+  "novo-compromisso": "evento",
+};
+
+function envioValido(
+  tela: unknown,
+  valor: unknown,
+): valor is NonNullable<RascunhoProtegido["envio"]> {
   if (!valor || typeof valor !== "object") return false;
   const envio = valor as Record<string, unknown>;
   return (
-    Object.keys(envio).sort().join(",") === "captura,destino" &&
+    Object.keys(envio).sort().join(",") === CHAVES_DO_ENVIO[tela as string] &&
     Object.values(envio).every((id) => typeof id === "string" && id.length > 0 && id.length <= 128)
   );
 }
@@ -84,8 +93,7 @@ function valido(valor: unknown, lendo = false): valor is RascunhoProtegido {
   const chaves = Object.keys(dado);
   if (CAMPOS.some((chave) => !chaves.includes(chave)) || (!lendo && !chaves.every(conhecida)))
     return false;
-  if (dado.envio !== undefined && (dado.tela !== "nova-captura" || !envioValido(dado.envio)))
-    return false;
+  if (dado.envio !== undefined && !envioValido(dado.tela, dado.envio)) return false;
   if (dado.base !== undefined) {
     if (
       dado.tela !== "detalhe-tarefa" ||
@@ -130,11 +138,18 @@ function valido(valor: unknown, lendo = false): valor is RascunhoProtegido {
   return dado.registro === null && dado.versao === null;
 }
 
+/** Em blocos: os 700 KB de uma vez, como argumentos, estouram a pilha. */
 function base64(dados: Uint8Array): string {
-  return btoa(Array.from(dados, (byte) => String.fromCharCode(byte)).join(""));
+  let binario = "";
+  for (let i = 0; i < dados.length; i += 0x8000)
+    binario += String.fromCharCode(...dados.subarray(i, i + 0x8000));
+  return btoa(binario);
 }
 function bytes(texto: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(texto), (letra) => letra.charCodeAt(0));
+  const binario = atob(texto);
+  const dados = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) dados[i] = binario.charCodeAt(i);
+  return dados;
 }
 
 /** Reserve antes de pedir a chave: a troca de conta invalida a resposta que chegar depois. */
@@ -546,9 +561,7 @@ export function criarDepositoDeRascunhos({
         const lido = Object.fromEntries(
           Object.entries(guardado).filter(([chave]) => conhecida(chave)),
         ) as unknown as RascunhoProtegido;
-        return tela === "nova-captura" && envioValido(encontrada?.envio)
-          ? { ...lido, envio: encontrada.envio }
-          : lido;
+        return envioValido(tela, encontrada?.envio) ? { ...lido, envio: encontrada.envio } : lido;
       });
     },
     remover(tela: TelaDeRascunho, registro: string | null): Promise<boolean> {

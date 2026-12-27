@@ -28,14 +28,23 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   await expect(central).toBeChecked();
   await expect(email).not.toBeChecked();
   await expect(page.getByText("Confirme seu e-mail para receber avisos por ele.")).toBeVisible();
+  // A caixa muda na hora; recarregar antes da resposta abortaria a gravação.
+  const gravado = () => page.waitForResponse("**/api/v1/comandos");
+  let resposta = gravado();
   await email.check();
   await expect(email).toBeChecked();
+  await resposta;
   await page.reload();
   await expect(email).toBeChecked();
   await expect(central).toBeChecked();
+  resposta = gravado();
+  const relido = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
   await email.uncheck();
   await expect(email).not.toBeChecked();
   await expect(central).toBeChecked();
+  await resposta;
+  // Sem leitura no ar ao encerrar: o desvio dela falharia depois do fim do roteiro.
+  await relido;
 });
 
 test("sem correio configurado a opção de e-mail não aparece", async ({ page, app, casca }) => {

@@ -15,6 +15,10 @@ struct Emissao: Sendable {
         case tokens(Tokens)
         /// `invalid_grant`: a única resposta que encerra o acesso.
         case recusada
+        /// 410 `conta_excluida`: não há mais conta para entrar de novo.
+        case contaExcluida
+        /// 403 `conta_suspensa`: o acesso continua guardado e volta se a pessoa desistir.
+        case contaSuspensa
         case semInternet
         /// Sem resposta ou resposta que não serve: o serviço pode ter processado o pedido.
         case semResposta
@@ -78,6 +82,8 @@ struct Emissao: Sendable {
         guard let corpo = try? JSONSerialization.jsonObject(with: dados) as? [String: Any] else {
             return .semResposta
         }
+        if status == 410, corpo["error"] as? String == "conta_excluida" { return .contaExcluida }
+        if status == 403, corpo["error"] as? String == "conta_suspensa" { return .contaSuspensa }
         if status == 400, corpo["error"] as? String == "invalid_grant" { return .recusada }
         guard status == 200, let tokens = Self.ler(corpo) else { return .semResposta }
         return .tokens(tokens)

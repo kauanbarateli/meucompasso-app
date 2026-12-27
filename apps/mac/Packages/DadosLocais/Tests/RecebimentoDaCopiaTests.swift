@@ -7,7 +7,8 @@ final class RecebimentoDaCopiaTests: XCTestCase {
         let pedido = PedidoDeCopia(cursor: nil, titular: "a")
         let corpo = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(pedido)) as? [String: Any])
         XCTAssertEqual(corpo["types"] as? [String], [
-            "caderno", "habito", "nota", "perfis_painel", "projeto", "projeto_da_tarefa", "tarefa",
+            "caderno", "evento", "evento_google", "habito", "nota", "perfis_painel",
+            "preferencia_agenda_google", "projeto", "projeto_da_tarefa", "reserva", "tarefa",
             "versao_de_nota", "vinculo_de_projeto",
         ])
     }
@@ -46,6 +47,36 @@ final class RecebimentoDaCopiaTests: XCTestCase {
         XCTAssertEqual(nota["first_line"] as? String, "Linha")
         XCTAssertEqual(nota["archived"] as? Bool, false)
         XCTAssertTrue(nota["content"] is NSNull)
+    }
+
+    func testPaginaAceitaAAgendaEDevolveOsCamposDeNomeVariavel() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[
+             {"type":"evento","entity_id":"01990000-0000-7000-8000-000000000041","version":3,
+              "operation":"upsert","fields":{"title":"Sintético","category":"work","location":"",
+              "description":"","quando":"{}","exceptions_version":2,"excluido":false,
+              "exception_2026_03_17":"{\\"replacement\\":null}"}},
+             {"type":"reserva","entity_id":"01990000-0000-7000-8000-000000000042","version":1,
+              "operation":"upsert","fields":{"task_id":"01990000-0000-7000-8000-000000000043",
+              "quando":"{}","excluido":false}},
+             {"type":"evento_google","entity_id":"01990000-0000-7000-8000-000000000044","version":1,
+              "operation":"upsert","fields":{"connection_id":"01990000-0000-7000-8000-000000000045",
+              "connection_label":"Conta","calendar_id":"c","external_id":"e","title":null,
+              "cancelled":false,"attendees":"[]","attendees_incomplete":false,"recurrence":"[]",
+              "event_changed_at":"2026-03-16T14:00:00.000Z"}}]}
+            """
+        let paraMotor = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(Data(json.utf8), pedido: pedido))
+        let lido = try XCTUnwrap(JSONSerialization.jsonObject(with: paraMotor) as? [String: Any])
+        let mudancas = try XCTUnwrap(lido["changes"] as? [[String: Any]])
+
+        XCTAssertEqual(mudancas.count, 3)
+        let evento = try XCTUnwrap(mudancas.first?["fields"] as? [String: Any])
+        XCTAssertEqual(evento["exception_2026_03_17"] as? String, #"{"replacement":null}"#)
+        XCTAssertEqual(evento["exceptions_version"] as? Int, 2)
+        XCTAssertEqual(evento["excluido"] as? Bool, false)
     }
 
     func testTipoDesconhecidoNaoPassaNemComoExclusao() {

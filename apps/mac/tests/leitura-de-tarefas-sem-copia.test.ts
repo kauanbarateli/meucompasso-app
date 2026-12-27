@@ -22,6 +22,8 @@ function abrir(comCopia: boolean, tipo: string, semRede: boolean) {
     removeEventListener() {},
   });
   copia.abrir.mockReturnValue({
+    lerMetadado: async () => null,
+    gravarMetadado: async () => {},
     visao: async () => ({
       registros: [
         {

@@ -1,8 +1,9 @@
 /** A barra recebe só uma projeção pronta do mesmo motor que atende as telas do Mac. */
 
 import { respostaAgendaDoPainel } from "@app/agenda/contrato";
+import { agendaDoPainel, leituraDaAgendaDoMotor, temAgendaNaCopia } from "@app/agenda/local";
 import type { Relogio } from "@app/base/relogio";
-import { diaCivilDe, type Fuso, intervaloDoDia } from "@app/base/tempo";
+import { diaCivilDe, type Fuso, instante, intervaloDoDia } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import type { CanalDaPonte } from "@app/cliente/mac";
 import type { Motor } from "@app/sync/motor";
@@ -14,13 +15,20 @@ export function resumoDaBarra({
   relogio,
   canal,
   permitido,
+  semRede,
   consultarAgenda,
 }: {
   conta: string;
-  motor: Pick<Motor, "visao"> & { fuso(): Fuso; temLeituraConferida(): Promise<boolean> };
+  motor: Pick<Motor, "visao"> & {
+    fuso(): Fuso;
+    temLeituraConferida(): Promise<boolean>;
+    ultimaLeitura(): Promise<string | null>;
+  };
   relogio: Relogio;
   canal: CanalDaPonte;
   permitido: () => boolean;
+  semRede: () => boolean;
+  /** Só enquanto a cópia ainda não traz nada da Agenda. */
   consultarAgenda: () => Promise<unknown>;
 }) {
   let geracao = 0;
@@ -39,8 +47,16 @@ export function resumoDaBarra({
       const fuso = motor.fuso();
       const tarefas = await tarefasDeHoje(leituraDasTarefasDoMotor(visao), { agora, fuso });
       if (encerrado || vez !== geracao || !permitido()) return;
+      // Como as tarefas, o compromisso sai da cópia com a fila por cima, com rede ou sem.
+      const copiadoEm = await motor.ultimaLeitura();
+      const daCopia = temAgendaNaCopia(visao)
+        ? await agendaDoPainel(leituraDaAgendaDoMotor(visao), { agora, fuso, copiadoEm }).catch(
+            () => undefined,
+          )
+        : undefined;
+      if (encerrado || vez !== geracao || !permitido()) return;
       const [agenda, preferencia] = await Promise.all([
-        consultarAgenda()
+        (daCopia ? Promise.resolve<unknown>(daCopia) : consultarAgenda())
           .then((dados) => respostaAgendaDoPainel.safeParse(dados))
           .catch((erro: unknown) =>
             erro instanceof FalhaDeDados && erro.codigo === "sem_internet"
@@ -67,15 +83,26 @@ export function resumoDaBarra({
           "titulo" in dadosDaPreferencia &&
           dadosDaPreferencia.titulo === true,
       );
+      const formatar = (quando: string, comDia = false) =>
+        new Intl.DateTimeFormat("pt-BR", {
+          timeZone: fuso,
+          ...(comDia && { day: "2-digit", month: "2-digit" }),
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        })
+          .format(new Date(quando))
+          .replace(",", "");
+      // Sem rede, o que se mostra é da cópia, e a barra diz de quando ela é.
+      const copiado =
+        daCopia && copiadoEm && semRede()
+          ? formatar(copiadoEm, diaCivilDe(instante(copiadoEm), fuso) !== diaCivilDe(agora, fuso))
+          : null;
       const proximo = compromisso
         ? {
-            start: new Intl.DateTimeFormat("pt-BR", {
-              timeZone: fuso,
-              hour: "2-digit",
-              minute: "2-digit",
-              hourCycle: "h23",
-            }).format(new Date(compromisso.starts_at)),
+            start: formatar(compromisso.starts_at),
             title: mostrarTitulo && "title" in compromisso ? compromisso.title : null,
+            ...(copiado && { copied: copiado }),
           }
         : agenda === "sem_internet"
           ? "sem_internet"

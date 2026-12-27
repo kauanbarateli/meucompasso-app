@@ -3,13 +3,15 @@
  * de propósito: operação nova só entra aqui por decisão, e a reservada responde como se não
  * existisse (ADR 0029).
  */
+import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { expect, it } from "vitest";
 import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
 import { MODULOS } from "../servidor/montagem.ts";
 
-const operacoes = MODULOS.flatMap((modulo) =>
-  Object.entries({ ...modulo.comandos, ...modulo.consultas }),
-);
+const operacoes = MODULOS.flatMap((montado) => {
+  const modulo: ModuloNoServidor = montado;
+  return Object.entries({ ...modulo.comandos, ...modulo.consultas, ...modulo.privadas });
+});
 const nomes = (reservada: boolean) =>
   operacoes
     .filter(([, operacao]) => Boolean(operacao.soNoAplicativo) === reservada)
@@ -18,25 +20,39 @@ const nomes = (reservada: boolean) =>
 
 it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta", () => {
   expect(nomes(true)).toEqual([
+    "abrirCofrePorRecuperacao",
+    "abrirCofrePorSenha",
     "acertarOcorrencia",
     "adiarAviso",
     "ajustesDeIa",
     "alterarCapaDoPainel",
+    "alterarCapaDoProjeto",
     "alterarFonteDaIa",
     "alterarPreferenciaGoogle",
+    "alterarRegraDeTranscricao",
+    "alterarVinculoDaTranscricao",
+    // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
+    "apagarResumoDaReuniao",
     "arquivarProjeto",
+    "arquivosGoogle",
     "autorizarFonteDaIa",
     "avisoDoItem",
+    "bloquearCofre",
     "buscar",
     "buscasRecentes",
+    "atalhos",
     "calendariosDoGoogle",
+    "cancelarOperacao",
+    "candidatosDeVinculoDeTranscricao",
     "capaDoPainel",
     "cartoes",
     "catalogoClickUp",
     "centralDeAvisos",
     "conexoesDeTranscricao",
+    "conferirOperacaoDeNovo",
     "configurarCofre",
     "confirmarCofre",
+    "confirmarOperacao",
     "contasConectadas",
     "contasDoMes",
     "contasDoPainel",
@@ -45,26 +61,31 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "criarContaAPagar",
     "criarContaBancaria",
     "criarEscolhaDeModulo",
+    "criarItemDoCofre",
     "criarLancamento",
     "criarMeta",
     "criarOrcamento",
     "criarPreferenciaDeAviso",
     "criarProjeto",
+    "criarRegraDeTranscricao",
     "criarRepeticao",
     "desarquivarProjeto",
     "desconectarServico",
     "desfazerPagamento",
     "desfazerPagamentoDeFatura",
     "desligarAgendaDoGoogle",
+    "desligarDriveDoGoogle",
     "desligarNotaDaObra",
     "desvincularRegistro",
     "detalheDaConta",
+    "detalheDaOperacao",
     "detalheDaTranscricao",
     "detalheDoProjeto",
     "dividirRepeticao",
     "editarCartao",
     "editarContaAPagar",
     "editarContaBancaria",
+    "editarItemDoCofre",
     "editarLancamento",
     "editarMeta",
     "editarOrcamento",
@@ -72,6 +93,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "editarPreferenciaDeAviso",
     "editarProjeto",
     "encerrarConexaoDeTranscricao",
+    "encerrarOperacao",
     "escolhasDeModulos",
     "escolherCalendarioDoGoogle",
     "esvaziarLixeiraDoDrive",
@@ -89,9 +111,13 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "gastosDoDia",
     "gastosDoPeriodo",
     "gerarOcorrencia",
+    // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
+    "gerarResumoDaReuniao",
+    "historicoDeOperacoes",
     "itensDoProjeto",
     "lancarNaFatura",
     "ligarNotaAObra",
+    "listarItensDoCofre",
     "marcarAviso",
     "marcarAvisoVisto",
     "metasDaConta",
@@ -103,10 +129,12 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "mudarPainel",
     "mudarRepeticao",
     "mudarValoresOcultos",
+    "navegarDriveGoogle",
     "notasDasObras",
     "orcamentoDoMes",
     "pagarConta",
     "pagarFatura",
+    "pedirPasseDoCofre",
     "perfilDaConta",
     "perfisDoPainel",
     "preferenciasDeAvisos",
@@ -119,9 +147,16 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "recusarFuso",
     "refazerVinculo",
     "registrarAbertura",
+    "salvarAtalhos",
     "registrarAporte",
+    "registrarArquivoGoogle",
     "registrosVinculaveis",
+    "regrasDeTranscricao",
     "religarNotaAObra",
+    "reproporOperacao",
+    // A resposta pronta lê os dados pela permissão do assistente (MC25-01).
+    "respostaProntaDeAvisos",
+    "respostaProntaDeHoje",
     "restaurarAporte",
     "restaurarCompra",
     "restaurarContaAPagar",
@@ -129,12 +164,15 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "restaurarLancamento",
     "restaurarMeta",
     "restaurarProjeto",
+    // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
+    "resumoDaReuniao",
     "situacaoDoCofre",
     "tarefasClickUp",
     "trechosDaTranscricao",
     "trocarFuso",
     "vincularRegistro",
     "vincularTarefa",
+    "vincularTranscricaoAoEvento",
   ]);
 });
 
@@ -159,6 +197,9 @@ it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
     "financas.escrever",
     "avisos.ler",
     "avisos.escrever",
+    // Sem tela própria: a janela de alterar no ClickUp confirma por elas (ADR 0109).
+    "operacoes.ler",
+    "operacoes.confirmar",
     "biblioteca.ler",
     "biblioteca.escrever",
     "arquivos:ler",

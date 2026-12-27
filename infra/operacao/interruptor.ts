@@ -18,6 +18,8 @@ const USO = `Use:
 const MOTIVOS = ["defeito", "manutencao", "fornecedor", "seguranca", "cota"];
 /** Conta, Painel e cópia dos dados nunca são desligadas por este comando. */
 const NUNCA = ["conta", "exportacao", "modulos", "painel"];
+/** Fica em `packages/servidor`, e não em `modules/`: as ações confirmadas em outros serviços. */
+const DO_SERVICO = ["operacoes"];
 
 export { CONECTORES };
 
@@ -26,10 +28,10 @@ const INSTANTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d
 
 /** Os módulos que têm lado servidor: são os que respondem a comandos, consultas e trabalhos. */
 export function modulosDoRepositorio(pasta = new URL("../../modules/", import.meta.url)) {
-  return readdirSync(pasta)
-    .filter((nome) => existsSync(new URL(`${nome}/servidor.ts`, pasta)))
-    .filter((nome) => !NUNCA.includes(nome))
-    .sort();
+  const daPasta = readdirSync(pasta).filter((nome) =>
+    existsSync(new URL(`${nome}/servidor.ts`, pasta)),
+  );
+  return [...daPasta, ...DO_SERVICO].filter((nome) => !NUNCA.includes(nome)).sort();
 }
 
 interface Linha {

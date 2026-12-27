@@ -201,6 +201,10 @@
   position: relative;
   height: var(--mc-altura-faixa-painel);
 }
+/* O quadro com perfis reserva uma faixa mais alta para os controles e a saudação. */
+.painel-cabecalho:has(.perfis-controles) {
+  height: var(--mc-altura-faixa-com-perfis);
+}
 .painel-cabecalho h1 {
   margin: 0;
   font: var(--mc-type-painel);
@@ -321,6 +325,12 @@
   background: var(--mc-capa-nevoa);
   opacity: calc(var(--opacidade-capa) * 1);
 }
+.painel-cabecalho:has(.perfis-controles):not(.painel-cabecalho--capa) .painel-foto {
+  height: var(--mc-altura-foto-com-perfis);
+}
+.painel-cabecalho:has(.perfis-controles)::before {
+  height: var(--mc-altura-faixa-com-perfis);
+}
 .painel-cabecalho--capa h1,
 .painel-cabecalho--capa p {
   color: var(--mc-capa-texto);
@@ -428,11 +438,11 @@
     padding: 0 var(--mc-space-6);
     white-space: nowrap;
   }
-  /* A tela atual não sai de vista. */
+  /* A tela atual não sai de vista; a folga também protege seu anel de foco. */
   .estrutura .menu nav a[aria-current="page"] {
     position: sticky;
-    left: 0;
-    right: 0;
+    left: var(--mc-space-6);
+    right: var(--mc-space-6);
     z-index: 1;
   }
   .estrutura .menu nav a:focus-visible:not([aria-current="page"]) {

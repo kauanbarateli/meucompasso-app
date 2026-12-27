@@ -52,6 +52,13 @@ const agenda = {
   ],
 };
 
+const motorSobre = (copia: Visao) => ({
+  visao: async () => copia,
+  fuso: () => regiao,
+  temLeituraConferida: async () => true,
+  ultimaLeitura: async () => "2026-03-16T13:00:00.000Z",
+});
+
 function montar(titulo: boolean, permitido: () => boolean = () => true) {
   const postMessage = vi.fn(async (mensagem: unknown) =>
     typeof mensagem === "object" &&
@@ -63,10 +70,11 @@ function montar(titulo: boolean, permitido: () => boolean = () => true) {
   );
   const barra = resumoDaBarra({
     conta: "conta-a",
-    motor: { visao: async () => visao, fuso: () => regiao, temLeituraConferida: async () => true },
+    motor: motorSobre(visao),
     relogio: { agora: () => agora },
     canal: { postMessage },
     permitido,
+    semRede: () => false,
     consultarAgenda: async () => agenda,
   });
   return { barra, postMessage };
@@ -111,15 +119,74 @@ it("mostra falta de internet no lugar do próximo compromisso", async () => {
   }));
   const barra = resumoDaBarra({
     conta: "conta-a",
-    motor: { visao: async () => visao, fuso: () => regiao, temLeituraConferida: async () => true },
+    motor: motorSobre(visao),
     relogio: { agora: () => agora },
     canal: { postMessage },
     permitido: () => true,
+    semRede: () => true,
     consultarAgenda: async () => {
       throw new FalhaDeDados("sem_internet", "Sem internet");
     },
   });
   await barra.atualizar();
   expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ next: "sem_internet" }));
+  barra.encerrar();
+});
+
+const copiaComCompromisso: Visao = {
+  ...visao,
+  registros: [
+    ...visao.registros,
+    {
+      type: "evento",
+      entity_id: "01990000-0000-7000-8000-000000000003",
+      version: 1,
+      fields: {
+        title: "Título sintético",
+        category: "personal",
+        location: "",
+        description: "",
+        quando: JSON.stringify({
+          schedule: {
+            date: "2026-03-16",
+            time: "12:00",
+            time_zone: regiao,
+            duration_minutes: 60,
+          },
+          recurrence: null,
+        }),
+        exceptions_version: 1,
+        excluido: false,
+      },
+      epoca: "a",
+      apos: null,
+      situacao: "em_dia",
+    },
+  ],
+};
+
+it.each([
+  [true, { start: "12:00", title: null, copied: "10:00" }],
+  [false, { start: "12:00", title: null }],
+])("o próximo compromisso sai da cópia; sem rede (%s), com a hora dela", async (fora, next) => {
+  vi.useFakeTimers();
+  const postMessage = vi.fn(async () => ({
+    contract: "ponte-mac/v1",
+    ok: true,
+    data: { titulo: false },
+  }));
+  const consultarAgenda = vi.fn(async () => agenda);
+  const barra = resumoDaBarra({
+    conta: "conta-a",
+    motor: motorSobre(copiaComCompromisso),
+    relogio: { agora: () => agora },
+    canal: { postMessage },
+    permitido: () => true,
+    semRede: () => fora,
+    consultarAgenda,
+  });
+  await barra.atualizar();
+  expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ next }));
+  expect(consultarAgenda).not.toHaveBeenCalled();
   barra.encerrar();
 });

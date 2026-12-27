@@ -10,7 +10,7 @@ import type { Instante } from "@app/base/tempo";
 import { oauthProvider, verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { getCookies, getSessionCookie } from "better-auth/cookies";
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { jwt } from "better-auth/plugins";
 import { serializeSignedCookie } from "better-call";
 import { Kysely, PostgresDialect, sql } from "kysely";
@@ -32,12 +32,14 @@ import { confirmacaoDeEmail } from "./lib/confirmacao-de-email.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
 import { disputaDeEndereco } from "./lib/disputa-de-endereco.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
+import { eraDeContaExcluida } from "./lib/exclusao-de-identidade.ts";
 import {
   navegadorDoCookie,
   resumoAntigoDoNavegador,
   resumoDoNavegador,
 } from "./lib/navegador-rascunho.ts";
 import { trocarChaveDoNavegador } from "./lib/rascunhos-sessao.ts";
+import { Recusa } from "./lib/recusa.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
 import { trocaDeEmail } from "./lib/troca-de-email.ts";
 import type { Canal, Transacao } from "./modulo.ts";
@@ -49,6 +51,8 @@ export interface Sessao {
   titular: Id;
   canal: Canal;
   cliente: string;
+  /** Identificador opaco e estável durante a sessão, sem expor a credencial. */
+  sessao?: string;
   capacidades: "todas" | ReadonlySet<string>;
   /**
    * Sessão de primeira parte: o cookie da web ou um app instalado da lista fechada, com aparelho
@@ -57,6 +61,8 @@ export interface Sessao {
   doAplicativo: boolean;
   /** Cliente nativo delegado, sem acesso de primeira parte. */
   nativoDelegado?: boolean;
+  /** Identificador do aparelho autenticado; não vem do pedido nem segue à tela. */
+  aparelho?: string;
   /** Identificador interno da sessão web, nunca entregue à tela. */
   idDaSessao?: string;
   /** Cabeçalhos adicionais que o verificador pede na resposta. */
@@ -177,6 +183,13 @@ export interface Identidade extends VerificadorDeSessao {
   cadastrar(dados: { nome: string; email: string; senha: string }): Promise<SessaoAberta | null>;
   /** Nulo quando o e-mail e a senha não conferem. */
   abrirSessao(dados: { email: string; senha: string }): Promise<SessaoAberta | null>;
+  /** Devolve a prova interna para ser reconferida na transação; nunca sai do serviço. */
+  provarSenha(
+    pedido: Request,
+    titular: Id,
+    senha: string,
+  ): Promise<{ derivado: string; sessao: string; email: string } | null>;
+  provarSessao(pedido: Request, titular: Id): Promise<string | null>;
   /** Confere a senha do cookie, sem renovar nem abrir sessão. Falso indica senha incorreta. */
   confirmarSenha(pedido: Request, senha: string): Promise<boolean>;
   /** Encerra a sessão do cookie. Devolve os `Set-Cookie` que o apagam no navegador. */
@@ -369,6 +382,11 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
 
   const recusa = (error: string) =>
     Response.json({ error }, { status: 400, headers: { "cache-control": "no-store" } });
+  const marcaDeSessao = (via: "web" | "aplicativo", id: string) =>
+    createHmac("sha256", fontes.segredo)
+      .update(`sessao-privada/v1\n${via}\n`)
+      .update(id)
+      .digest("base64url");
 
   async function corpoDoToken(pedido: Request): Promise<Record<string, unknown> | null> {
     const tipo = pedido.headers.get("content-type") ?? "";
@@ -445,6 +463,13 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     );
   }
 
+  const contaExcluida = (token: string, agora: Instante) =>
+    eraDeContaExcluida(
+      (consulta, parametros) => fontes.conexoes.query(consulta, parametros),
+      resumoDe(token),
+      agora,
+    );
+
   async function renovarAcesso(
     pedido: Request,
     corpo: Record<string, unknown>,
@@ -468,7 +493,24 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       [resumoDe(token), cliente, agora, DIAS_SEM_CONTATO],
     );
     const linha = rows[0];
+    if (!linha && (await contaExcluida(token, agora))) {
+      return Response.json(
+        { error: "conta_excluida" },
+        { status: 410, headers: { "cache-control": "no-store" } },
+      );
+    }
+    if (!linha?.owner_id) return recusa("invalid_grant");
+    const { rows: estados } = await fontes.conexoes.query<{ ativa: boolean }>(
+      "SELECT public.conta_ativa_para_renovacao($1::uuid) AS ativa",
+      [linha.owner_id],
+    );
+    if (!estados[0]?.ativa)
+      return Response.json(
+        { error: "conta_suspensa" },
+        { status: 403, headers: { "cache-control": "no-store" } },
+      );
     const doAparelho = aplicativo(cliente) !== undefined || nativoDelegado(cliente) !== undefined;
+
     // O aplicativo instalado vive pelo aparelho dele; o resto, pela sessão do navegador.
     const vivo = doAparelho ? linha?.aparelho_ativo : linha?.session_id && linha.session_active;
     if (!linha?.owner_id || linha.revoked_at || !linha.code_hash || !vivo)
@@ -900,7 +942,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
              LEFT JOIN identity."session" s ON s.id = t."sessionId" AND s."userId" = t."userId" AND s."expiresAt" > $2
              LEFT JOIN identity.device d ON d.owner_id = g.owner_id AND d.client_id = g.client_id AND d.id = g.device_id
                    AND d.generation = g.device_generation AND d.ended_at IS NULL
-                   AND d.last_contact_at > $2::timestamptz - make_interval(days => $4)
+                   AND d.last_contact_at > public.referencia_atividade(g.owner_id, $2::timestamptz) - make_interval(days => $4)
              LEFT JOIN identity.client_capability p ON p.owner_id = a.owner_id AND p.client_id = a.client_id
              LEFT JOIN identity.approved_client_capability v ON v.owner_id = p.owner_id AND v.client_id = p.client_id AND v.capability = p.capability
             WHERE t.token = $1 AND t."expiresAt" > $2 AND t.revoked IS NULL
@@ -915,6 +957,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           ],
         );
         const registro = rows[0];
+        // Sem isto o app pediria para entrar de novo e guardaria a cópia de uma conta que acabou.
+        if (!registro && (await contaExcluida(token, agora))) throw new Recusa("conta_excluida");
         if (!registro || !["mac", "timbro", "agente"].includes(registro.channel)) return null;
         if (registro.copia_sobrando)
           await apagarCopiasAnteriores(fontes.conexoes, registro.concessao, registro.refreshId);
@@ -928,11 +972,14 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           titular: identificador(registro.userId),
           canal: registro.channel as Canal,
           cliente: registro.clientId,
+          ...(registro.aparelho && { aparelho: registro.aparelho as string }),
+          sessao: marcaDeSessao("aplicativo", registro.concessao),
           capacidades: new Set<string>(registro.capabilities),
           // O canal não serve de prova: quem é do aplicativo é o cliente da lista.
           doAplicativo: aplicativo(registro.clientId) !== undefined && registro.aparelho !== null,
           nativoDelegado:
             nativoDelegado(registro.clientId) !== undefined && registro.aparelho !== null,
+          ...(registro.aparelho ? { aparelho: String(registro.aparelho) } : {}),
         };
       }
       if (!cookie) return null;
@@ -945,6 +992,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         titular: identificador(response.user.id),
         canal: "web",
         cliente: "navegador",
+        sessao: marcaDeSessao("web", response.session.id),
         capacidades: "todas",
         doAplicativo: true,
         idDaSessao: response.session.id,
@@ -976,6 +1024,31 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       if (resposta.status === 401) return null;
       if (!resposta.ok) throw new Error("Não foi possível entrar.");
       return sessaoAberta(resposta);
+    },
+    async provarSessao(pedido, titular) {
+      const acesso = await login.api.getSession({
+        headers: pedido.headers,
+        query: { disableRefresh: true, disableCookieCache: true },
+      });
+      return acesso?.user.id === titular ? acesso.session.id : null;
+    },
+    async provarSenha(pedido, titular, senha) {
+      const sessao = await portas.provarSessao(pedido, titular);
+      if (!sessao) return null;
+      const { rows } = await fontes.conexoes.query<{ password: string; email: string }>(
+        `SELECT c.password, u.email FROM identity.account c
+         JOIN identity."user" u ON u.id = c."userId"
+         WHERE c."userId" = $1 AND c."providerId" = 'credential' AND c.password IS NOT NULL`,
+        [titular],
+      );
+      const derivado = rows[0]?.password;
+      if (
+        !rows[0] ||
+        !derivado ||
+        !(await verifyPassword({ hash: derivado, password: naFormaGuardada(senha) }))
+      )
+        return null;
+      return { derivado, sessao, email: rows[0].email };
     },
     async confirmarSenha(pedido, digitada) {
       if (pedido.headers.has("authorization"))

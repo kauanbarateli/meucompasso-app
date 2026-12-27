@@ -144,3 +144,106 @@ it("paginação preserva a ordem e todos os trechos além de uma página", async
     ),
   ).toEqual(utterances.map(({ text }) => text));
 });
+
+it("oferece eventos próximos e grava só a escolha explícita do titular", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const documento = ambiente.novoId();
+  const conexao = ambiente.novoId();
+  const calendario = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_entries (owner_id,id,name,modified_at,channel) VALUES ($1,$2,'Reunião sintética',now(),'timbro')",
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_transcripts (owner_id,id,content,stored_size) VALUES ($1,$2,$3::jsonb,$4)",
+    [a.titular, documento, JSON.stringify(exemplo), Buffer.byteLength(JSON.stringify(exemplo))],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO connections (owner_id,id,service,external_id,label,connected_at,changed_at,changed_channel) VALUES ($1,$2,'google','sintetica','Sintética',now(),now(),'web')",
+    [a.titular, conexao],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO connection_permissions (owner_id,connection_id,permission) VALUES ($1,$2,'consultar_eventos')",
+    [a.titular, conexao],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO google_calendars (owner_id,id,connection_id,external_id,name,changed_at,changed_channel) VALUES ($1,$2,$3,'sintetico','Trabalho',now(),'web')",
+    [a.titular, calendario, conexao],
+  );
+  const inicio = "2027-03-16T13:00:00.000Z";
+  const fim = "2027-03-16T14:00:00.000Z";
+  const eventos = ["primeiro", "segundo"].map((ocorrencia) => ({
+    calendario,
+    ocorrencia,
+    versao: "versao-1",
+    titulo: "Reunião sintética",
+    inicio,
+    fim,
+  }));
+  const fonte = {
+    calendarios: async () => [{ id: calendario, nome: "Trabalho" }],
+    ocorrencias: async () => eventos,
+    ocorrencia: async () => ({ existe: true, versao: "versao-1" }),
+  };
+  const { criarApi } = await import("@app/servidor/api");
+  const { criarReunioesNoServidor } = await import("@app/reunioes/servidor");
+  const api = criarApi({
+    ...ambiente.fontes,
+    modulos: MODULOS.map((modulo) =>
+      modulo.id === "reunioes" ? criarReunioesNoServidor(undefined, undefined, fonte) : modulo,
+    ),
+  });
+  const consultar = (pessoa: typeof a) =>
+    api.tratar(
+      new Request(
+        `http://localhost:3000/api/v1/consultas/candidatosDeVinculoDeTranscricao?id=${documento}`,
+        { headers: pessoa.cabecalhos },
+      ),
+    );
+  const consulta = await consultar(a);
+  expect(consulta.status).toBe(200);
+  expect((await consulta.json()).data.candidates).toHaveLength(2);
+  expect((await consultar(b)).status).toBe(404);
+  expect(
+    await ambiente.comoAdmin("SELECT document_id FROM meeting_event_links WHERE owner_id=$1", [
+      a.titular,
+    ]),
+  ).toEqual([]);
+  const campos = {
+    calendar_id: calendario,
+    occurrence_key: "segundo",
+    occurrence_version: "versao-1",
+    starts_at: inicio,
+    ends_at: fim,
+  };
+  const enviar = (pessoa: typeof a) =>
+    api.tratar(
+      new Request("http://localhost:3000/api/v1/comandos", {
+        method: "POST",
+        headers: {
+          ...pessoa.cabecalhos,
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify(
+          pessoa.envelope("vincularTranscricaoAoEvento", {
+            entity_id: documento,
+            changes: Object.fromEntries(
+              Object.entries(campos).map(([campo, next]) => [campo, { next }]),
+            ),
+          }),
+        ),
+      }),
+    );
+  const recusa = await enviar(b);
+  expect((await recusa.json()).receipt.result).toBe("rejected");
+  const escolha = await enviar(a);
+  expect((await escolha.json()).receipt.result).toBe("applied");
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT occurrence_key FROM meeting_event_links WHERE owner_id=$1 AND document_id=$2",
+      [a.titular, documento],
+    ),
+  ).toEqual([{ occurrence_key: "segundo" }]);
+});

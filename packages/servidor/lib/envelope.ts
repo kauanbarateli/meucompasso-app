@@ -5,6 +5,7 @@ import esquema from "../../../contracts/sync/v1/comando.schema.json" with { type
 export interface Envelope {
   contract: "sync/v1";
   command: string;
+  authorization?: string;
   operation_id: Id;
   entity_id: Id;
   observed_version: number | null;

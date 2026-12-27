@@ -1,4 +1,5 @@
 /** "Capturar", "Editar captura" e "Converter captura": uma janela só, sem abrir outra por cima. */
+import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
 import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
@@ -40,6 +41,8 @@ export interface Feito {
   nesteAparelho: boolean;
   /** Guardada, mas o destino não entrou. */
   recusa: string | null;
+  /** O texto que a captura já tinha antes desta janela. Ausente, ela nasceu aqui. */
+  jaHavia?: string | undefined;
   /** O informado no destino que o serviço não gravou, porque a captura já tinha virado algo. */
   naoGravado?: Record<string, string | number | null> | undefined;
 }
@@ -93,6 +96,25 @@ export function JanelaDeCaptura({
   /** O texto que já saiu para criar a captura, e se ela pode ter saído antes desta janela. */
   const enviado = useRef<string | null>(null);
   const retomado = useRef(false);
+  /** Os textos que esta janela já mandou gravar: um deles na captura guardada é obra daqui. */
+  const enviados = useRef(new Set<string>());
+  const jaHavia = useRef<string | null>(null);
+  /** Lendo a captura guardada: o que se digitasse agora ficaria fora do que vai ser gravado. */
+  const conferindo = useRef(false);
+  const [aConferir, setAConferir] = useState(false);
+  const [, redesenhar] = useState(0);
+  /** Deixa como está a captura destes identificadores: o texto daqui vira outra. */
+  const outraCaptura = () => {
+    const novos = { captura: ids.novo(), destino: ids.novo() };
+    sorteados.current = novos;
+    enviado.current = null;
+    retomado.current = false;
+    enviados.current.clear();
+    jaHavia.current = null;
+    setDestino((antes) => antes && { ...antes, id: novos.destino });
+    // O rascunho guardado passa a levar os identificadores novos.
+    redesenhar((vez) => vez + 1);
+  };
   const { emOrdem, enviando, noAr } = useEnvio();
 
   const sujo =
@@ -127,7 +149,7 @@ export function JanelaDeCaptura({
         : null,
     aoContinuar: (guardado) => {
       const { envio } = guardado;
-      if (envio) {
+      if (envio && "captura" in envio) {
         sorteados.current = envio;
         retomado.current = true;
         setDestino((antes) => antes && { ...antes, id: envio.destino });
@@ -153,7 +175,7 @@ export function JanelaDeCaptura({
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef,
     // Lido na hora do pedido: salvo, o fechamento vem antes de a janela se redesenhar.
-    segurar: () => noAr.current || (sujoAgora.current && !feito.current),
+    segurar: () => noAr.current || conferindo.current || (sujoAgora.current && !feito.current),
     // Com texto por salvar, o Esc e o Voltar do navegador chegam aqui, e não à tecla da janela.
     aoImpedirVolta: () => voltar(),
     aoFechar() {
@@ -162,7 +184,7 @@ export function JanelaDeCaptura({
     },
   });
   const pedirFechamento = () => {
-    if (noAr.current) return;
+    if (noAr.current || conferindo.current) return;
     if (sujoAgora.current) perguntar();
     else fechar();
   };
@@ -187,7 +209,7 @@ export function JanelaDeCaptura({
 
   /** Escape volta um passo; no texto, pede para fechar. */
   function voltar() {
-    if (noAr.current) return;
+    if (noAr.current || conferindo.current) return;
     if (perguntando) setPerguntando(false);
     else if (escolhendo && modo.tipo !== "converter") setEscolhendo(false);
     else if (escolhendo && destino) setEscolhendo(false);
@@ -202,7 +224,7 @@ export function JanelaDeCaptura({
   }
 
   async function salvar() {
-    if (feito.current || versaoMudou) return;
+    if (feito.current || versaoMudou || conferindo.current) return;
     const recusa = modo.tipo === "converter" ? null : recusaDoTexto(texto);
     if (recusa) {
       setErro({ campo: "texto", mensagem: recusa });
@@ -220,15 +242,52 @@ export function JanelaDeCaptura({
 
     let captura: Vista;
     let guardada: Awaited<ReturnType<typeof capturaGuardada>>;
+    /** Lida, e não está entre as que existem. */
+    let ausente = false;
     if (modo.tipo === "nova") {
-      const id = identificadores().captura;
       // O mesmo texto repete as mesmas operações. Outro texto, ou o rascunho retomado, pode achar
-      // a captura já criada, e criar de novo seria recusado. Sem leitura, segue a criação.
+      // a captura já criada, e criar de novo seria recusado.
       if (enviado.current !== texto && (retomado.current || enviado.current !== null)) {
-        guardada = await capturaGuardada(porta, id).catch(() => undefined);
+        conferindo.current = true;
+        setAConferir(true);
+        try {
+          guardada = await capturaGuardada(porta, identificadores().captura);
+          ausente = !guardada;
+        } catch (falha) {
+          // Sem ter enviado nada daqui, criar às cegas poderia passar por cima do que há lá.
+          if (enviado.current === null) {
+            setQuedaDeRede(true);
+            setErro({
+              campo: "envio",
+              mensagem:
+                falha instanceof FalhaDeDados
+                  ? falha.message
+                  : "Não foi possível conferir a captura. Tente de novo.",
+            });
+            return;
+          }
+        } finally {
+          conferindo.current = false;
+          setAConferir(false);
+        }
       }
+      if (guardada && enviado.current === null) jaHavia.current ??= guardada.text;
+      // Mudada depois por outra mão: nunca se grava por cima.
+      if (
+        guardada &&
+        !guardada.convertida &&
+        guardada.version > 1 &&
+        guardada.text !== texto &&
+        !enviados.current.has(guardada.text)
+      ) {
+        outraCaptura();
+        guardada = undefined;
+      }
+      const id = identificadores().captura;
       captura = { id, version: guardada?.version ?? 1, text: guardada?.text ?? texto };
     } else captura = modo.captura;
+    // Lido dos identificadores: podem ter acabado de ser trocados.
+    const alvo = destino && { ...destino, id: identificadores().destino };
 
     const comandos = [];
     if (modo.tipo === "nova" && !guardada) {
@@ -236,17 +295,28 @@ export function JanelaDeCaptura({
       comandos.push(criar(captura.id, texto));
     }
     // Já convertida, o serviço recusa o texto novo, e a janela fica com ele.
-    const jaHavia = modo.tipo === "editar" ? original : guardada?.text;
-    if (jaHavia !== undefined && texto !== jaHavia) {
-      comandos.push(editar(captura, { text: { seen: jaHavia, next: texto } }));
+    const antes = modo.tipo === "editar" ? original : guardada?.text;
+    if (antes !== undefined && texto !== antes) {
+      comandos.push(editar(captura, { text: { seen: antes, next: texto } }));
     }
-    if (destino && lidos) {
-      comandos.push(converter(captura, destino.tipo.tipo, destino.id, lidos.campos));
+    if (alvo && lidos) {
+      comandos.push(converter(captura, alvo.tipo.tipo, alvo.id, lidos.campos));
     }
+    enviados.current.add(texto);
     const resultado = comandos.length
       ? await emOrdem(comandos)
       : { tipo: "aplicado" as const, semGravar: false };
     if (!resultado) return;
+    // Excluída, o identificador dela não volta a servir.
+    if (
+      ausente &&
+      resultado.tipo === "nao_entrou" &&
+      !resultado.semResposta &&
+      comandos[resultado.passo]?.command === "criarCaptura"
+    ) {
+      outraCaptura();
+      return salvar();
+    }
     // Sem resposta a janela fica: salvar de novo repete as mesmas operações.
     // Recusado o destino, a captura já está guardada, e a janela fecha dizendo isso.
     const guardou =
@@ -265,10 +335,11 @@ export function JanelaDeCaptura({
     const editada = guardada !== undefined && texto !== guardada.text;
     feito.current = {
       captura: { ...captura, version: captura.version + (editada ? 1 : 0), text: texto },
-      destino: recusaDoServico ? null : destino,
+      destino: recusaDoServico ? null : alvo,
       modo: modo.tipo,
       nesteAparelho: resultado.tipo === "neste_aparelho",
       recusa: recusaDoServico,
+      ...(jaHavia.current !== null && { jaHavia: jaHavia.current }),
       naoGravado: resultado.tipo === "aplicado" && resultado.semGravar ? lidos?.campos : undefined,
     };
     fechar();
@@ -412,6 +483,7 @@ export function JanelaDeCaptura({
                 ref={campo}
                 rows={5}
                 value={texto}
+                readOnly={aConferir}
                 aria-invalid={erro?.campo === "texto" || undefined}
                 aria-describedby={erro?.campo === "texto" ? `${base}-texto-erro` : undefined}
                 onChange={(evento) => {
@@ -428,12 +500,18 @@ export function JanelaDeCaptura({
           )}
           {modo.tipo !== "editar" && destinos.length > 0 && (
             <div className="captura-destino">
-              <Botao variante="texto" ref={linhaDoDestino} onClick={() => setEscolhendo(true)}>
+              <Botao
+                variante="texto"
+                ref={linhaDoDestino}
+                disabled={aConferir}
+                onClick={() => setEscolhendo(true)}
+              >
                 {destino ? `Destino: ${destino.tipo.rotulo}` : "Escolher destino"}
               </Botao>
               {destino && modo.tipo === "nova" && (
                 <Botao
                   variante="texto"
+                  disabled={aConferir}
                   onClick={() => {
                     setDestino(null);
                     linhaDoDestino.current?.focus();
@@ -445,7 +523,7 @@ export function JanelaDeCaptura({
             </div>
           )}
           {destino && destino.tipo.campos.length > 0 && (
-            <fieldset className="captura-campos">
+            <fieldset className="captura-campos" disabled={aConferir}>
               <legend>{destino.tipo.rotulo}</legend>
               <p>O texto fica guardado na captura.</p>
               {destino.tipo.campos.map((definicao) => (
@@ -496,7 +574,7 @@ export function JanelaDeCaptura({
           <Botao
             type="submit"
             variante="principal"
-            carregando={enviando}
+            carregando={enviando || aConferir}
             disabled={modo.tipo === "converter" && !destino}
           >
             {modo.tipo === "converter" ? "Converter" : "Salvar"}

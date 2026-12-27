@@ -6,6 +6,7 @@ import type { Id } from "@app/base/identificadores";
 import type { Fuso, Instante } from "@app/base/tempo";
 import { type SelectQueryBuilder, sql, type Transaction } from "kysely";
 import type { ZodType } from "zod";
+import { LIMITES } from "./lib/limites.ts";
 
 /** Por onde o comando entrou. Vem da sessão, nunca do pedido. */
 export const CANAIS = ["web", "mac", "timbro", "assistente", "agente", "trabalho"] as const;
@@ -20,6 +21,8 @@ export interface Contexto {
   titular: Id;
   fuso: Fuso;
   agora: Instante;
+  /** Marca opaca da sessão; trabalhos não possuem sessão. */
+  sessao?: string;
   /** A sessão pertence ao aplicativo; ausente vale como falso. */
   doAplicativo?: boolean;
   cadastro?: Instante | undefined;
@@ -90,14 +93,27 @@ export interface Entidade {
 
 /** Uma capacidade delegável ou o acesso reservado à primeira parte do aplicativo. */
 export type AcessoDaOperacao =
-  | { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never }
-  | { capacidade?: never; soNoAplicativo: true; capacidadeDoAplicativo?: string };
+  | {
+      capacidade: string;
+      soNoAplicativo?: never;
+      capacidadeDoAplicativo?: never;
+      recusaDita?: never;
+    }
+  | {
+      capacidade?: never;
+      soNoAplicativo: true;
+      capacidadeDoAplicativo?: string;
+      /** Quem é de fora ouve que não pode (403), em vez de não achar a operação. */
+      recusaDita?: true;
+    };
 
 export type Comando = AcessoDaOperacao & {
   operacao: "criar" | "editar" | "excluir";
   entidade: Entidade;
   /** Uma confirmação por iniciativa da pessoa entra na métrica de atividade. */
   acaoUtil?: true;
+  /** Grava na linha da conta: a transação a trava forte desde a abertura. */
+  escreveNaConta?: true;
   /**
    * Só conta num comando reservado ao aplicativo: aceita ser o segundo comando de outro. Sem
    * isto, nenhuma junta o alcança; com isto, ainda valem a sessão do aplicativo e a capacidade.
@@ -107,8 +123,14 @@ export type Comando = AcessoDaOperacao & {
   campos?: ZodType<Campos>;
   /** Regra pura do módulo. Devolve o motivo, sem repetir o que a pessoa escreveu. */
   regra?: (campos: Campos) => string | null;
+  /** Rejeita edição baseada em versão antiga, mesmo que os campos vistos coincidam. */
+  versaoExata?: boolean;
   /** Campos que nunca entram em recibo, diário, valor atual de conflito ou diagnóstico. */
   sigilosos?: readonly string[];
+  /** Exige passe técnico conferido e travado na transação do comando. */
+  passe?: ConfiguracaoDoPasse;
+  /** Revoga passes do recurso na mesma transação de uma troca de credencial. */
+  invalidarPasses?: { grupo: string; campoRecurso: string };
   /** Em bytes, quando o corpo deste comando precisa passar do limite geral do pedido. */
   corpoMaximo?: number;
 };
@@ -287,7 +309,13 @@ export function parteDaContaPorId<DB, TB extends keyof DB, Linha extends { id: s
   };
 }
 
-export type DadosDaConta = { excluir(contexto: Contexto): Promise<void> } & (
+export type DadosDaConta = {
+  /**
+   * Apaga tudo o que é do titular neste módulo, na exclusão da conta, com o papel dela. Repetir
+   * não faz mal, e não fala com ninguém de fora.
+   */
+  excluirDoTitular(contexto: Contexto): Promise<void>;
+} & (
   | {
       soNoAplicativo?: never;
       /** Quando declaradas, a exportação lê estas partes no lugar de materializar exportar. */
@@ -365,6 +393,9 @@ export interface Excluidos {
   apagarAnteriores(contexto: Contexto, instante: Instante): Promise<void>;
 }
 
+/** Quanto dura a posse de um trabalho: de quando ela vence se sabe quando foi tomado. */
+export const POSSE_DO_TRABALHO_MS = LIMITES.posseMs;
+
 /** Trabalho avulso, como o de hora marcada. O da mudança o próprio comando grava. */
 export async function agendar(
   { banco, titular, agora }: Contexto,
@@ -435,6 +466,41 @@ export interface FinalidadeDeArquivo {
   ): Promise<{ nome: string; cancelada: boolean } | null>;
 }
 
+/** Os nomes referem-se a campos previamente validados da entrada ou do comando. */
+export interface ConfiguracaoDoPasse {
+  grupo: string;
+  campoRecurso: string;
+  campoGeracao: string;
+  validadeSegundos: number;
+}
+
+export interface ConfiguracaoDasTentativas {
+  grupo: string;
+  via: string;
+  campoRecurso: string;
+  limite: number;
+  esperaInicialSegundos: number;
+  esperaMaximaSegundos: number;
+}
+
+/** O banco rejeita gravações mesmo que um módulo contorne a limitação de tipos. */
+export type ContextoPrivado = Omit<Contexto, "banco"> & {
+  banco: Pick<Transacao, "selectFrom">;
+};
+
+/** Leitura privada por POST, com reserva técnica opcional antes da conferência. */
+export type OperacaoPrivada<Entrada = unknown> = AcessoDaOperacao & {
+  entrada: ZodType<Entrada>;
+  tentativas?: ConfiguracaoDasTentativas;
+  passe?: ConfiguracaoDoPasse;
+  /** Exige passe no corpo antes e depois da leitura, sem dar escrita ao módulo. */
+  exigirPasse?: ConfiguracaoDoPasse & { campoAutorizacao: string };
+  /** Usa o passe enviado no corpo para invalidar os passes daquele recurso. */
+  bloquear?: ConfiguracaoDoPasse & { campoAutorizacao: string };
+  /** Com tentativa ou passe, o sucesso exige { comprovada: true, dados }; recusa não concede passe. */
+  executar(contexto: ContextoPrivado, entrada: Entrada): Promise<unknown>;
+};
+
 /** O que a busca mostra de um registro, lido na fonte na hora de mostrar. */
 export interface ItemDaBusca {
   id: Id;
@@ -461,11 +527,8 @@ export type FonteDeBusca = AcessoDaOperacao & {
   ler(contexto: Contexto, ids: readonly Id[]): Promise<readonly ItemDaBusca[]>;
   /** Identificadores que existem, depois de `depois`, em ordem: é por onde o índice se monta. */
   listar(contexto: Contexto, depois: Id | null, limite: number): Promise<readonly Id[]>;
-  /**
-   * O que o tipo mostra e não é do módulo, como o que vem de outro serviço. Não passa pelo índice:
-   * é lido inteiro a cada busca, já com a permissão do pedido.
-   */
-  deFora?(contexto: Contexto): Promise<readonly ItemDaBusca[]>;
+  /** Quantos registros por vez na montagem do índice. Menos, para os de texto grande. */
+  porPagina?: number;
 };
 
 /** De onde é um registro de outro módulo, como o projeto de uma tarefa. */
@@ -520,6 +583,8 @@ export interface ModuloNoServidor {
   /** Os registros deste módulo que podem ser ligados a um projeto. O Cofre nunca declara. */
   vinculaveis?: readonly TipoVinculavel[];
   comandos: Record<string, Comando>;
+  // biome-ignore lint/suspicious/noExplicitAny: cada operação valida a própria entrada.
+  privadas?: Record<string, OperacaoPrivada<any>>;
   // biome-ignore lint/suspicious/noExplicitAny: cada consulta tem os próprios tipos.
   consultas: Record<string, Consulta<any, any>>;
   /** Projeções para a cópia: cada vista filtra pelo titular e expõe owner_id, id, version e fields. */
@@ -528,6 +593,8 @@ export interface ModuloNoServidor {
   acompanha?: readonly string[];
   /** Executa os trabalhos gravados para este módulo. */
   trabalho?: Trabalho;
+  /** As perguntas que este módulo pode responder; o Cofre não declara fontes. */
+  perguntas?: readonly FonteDePergunta[];
   /** O que a pessoa pode achar deste módulo pela busca. O Cofre não declara. */
   busca?: { fontes?: readonly FonteDeBusca[]; origens?: readonly OrigemDaBusca[] };
   excluidos?: Excluidos;
@@ -535,6 +602,16 @@ export interface ModuloNoServidor {
   inventario: readonly DeclaracaoDeTabela[];
   /** Obrigatório: módulo que guarda dado e não sabe exportar e excluir não compila. */
   dadosDaConta: DadosDaConta;
+  /** O que precisa acontecer fora do serviço antes de os dados saírem. */
+  revogacoes?: {
+    /** Os tipos de trabalho do módulo que a fila continua atendendo na conta em exclusão. */
+    trabalhos: readonly string[];
+    /**
+     * Planeja o que falta, sem falar com ninguém de fora. Verdadeiro quando não há mais o que
+     * esperar. Repetir não faz mal.
+     */
+    preparar(contexto: Contexto): Promise<boolean>;
+  };
 }
 
 /**
@@ -565,6 +642,16 @@ export type Desativacao =
       /** Trabalho que segue desativado: limpeza do que já saiu e o que a exclusão da conta pede. */
       segue?(contexto: Pick<Contexto, "banco" | "titular">, alvo: Alvo): Promise<boolean>;
     };
+
+/** Uma resposta pronta traz apenas dados necessários e referências para registros lidos. */
+export type FonteDePergunta = AcessoDaOperacao & {
+  tipo: string;
+  titulo: string;
+  ler(contexto: Contexto): Promise<{
+    total: number;
+    registros: readonly { id: Id; titulo: string; destino: string; hora: string | null }[];
+  }>;
+};
 
 /** O registro do produto: todo módulo diz o que a pessoa pode fazer com ele. */
 export type ModuloDeclarado = ModuloNoServidor & { desativacao: Desativacao };

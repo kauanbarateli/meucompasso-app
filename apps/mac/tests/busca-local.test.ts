@@ -78,6 +78,33 @@ describe("busca na cópia do Mac", () => {
     await expect(procurar("tipografia", null, nenhuma)).rejects.toThrow();
   });
 
+  it("diz o que a cópia não alcança e marca a nota arquivada", async () => {
+    const arquivada: Visao = {
+      registros: [
+        registro("nota", NOTA, {
+          title: "Tipografia da capa",
+          content: null,
+          first_line: "",
+          archived: true,
+          changed_at: "2026-12-20T12:00:00.000Z",
+        }),
+      ],
+      pendencias: [],
+    };
+    const com = (guardadas: string[]) =>
+      criarProcuraNaCopia(
+        { visao: async () => arquivada, temLeituraConferida: async () => true },
+        () => true,
+        async () => guardadas,
+      )("tipografia", null, nenhuma);
+
+    const resposta = await com([]);
+    expect(resposta.fora).toEqual(["Projetos", "Biblioteca"]);
+    expect(resposta.grupos[0]?.itens[0]?.origem).toBe("Notas rápidas · Arquivada");
+    // Área desativada não é falta da cópia.
+    expect((await com(["projetos"])).fora).toEqual(["Biblioteca"]);
+  });
+
   it("sem leitura conferida, diz que não há cópia em vez de dizer que nada foi achado", async () => {
     const procurar = criarProcuraNaCopia(
       {

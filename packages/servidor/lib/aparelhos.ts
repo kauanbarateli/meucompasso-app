@@ -102,7 +102,8 @@ export async function marcarContato(
   await conexoes.query(
     `UPDATE identity.device SET last_contact_at = $4
       WHERE owner_id = $1 AND client_id = $2 AND id = $3
-        AND last_contact_at <= $4::timestamptz - interval '1 hour'`,
+        AND last_contact_at <= $4::timestamptz - interval '1 hour'
+        AND public.conta_ativa_para_limpeza(owner_id)`,
     [aparelho.titular, aparelho.cliente, aparelho.id, agora],
   );
 }
@@ -119,7 +120,8 @@ export async function apagarCopiasAnteriores(
   await conexoes.query(
     `UPDATE identity."oauthRefreshToken" SET "rotationReplayResponse" = NULL
       WHERE "authorizationCodeId" = $1 AND id <> $2 AND revoked IS NOT NULL
-        AND "rotationReplayResponse" IS NOT NULL`,
+        AND "rotationReplayResponse" IS NOT NULL
+        AND public.conta_ativa_para_limpeza("userId")`,
     [concessao, parEmUso],
   );
 }

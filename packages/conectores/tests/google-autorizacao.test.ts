@@ -198,3 +198,20 @@ it("espera o Google recusar o acesso antes de dar a revogação como concluída"
   );
   expect(corpos).toEqual(["renovacao-sintetica", "renovacao-sintetica", "acesso-sintetico"]);
 });
+
+it("só pede drive.file quando solicitado e aceita dica de conta sem tomá-la como identidade", () => {
+  const url = new URL(
+    google(vi.fn<(pedido: Request) => Promise<Response>>()).enderecoDeAutorizacao({
+      retorno: RETORNO,
+      estado: "estado-sintetico",
+      desafio: "desafio-sintetico",
+      escopos: ["https://www.googleapis.com/auth/drive.file"],
+      dicaDeConta: "sub-sintetico",
+    }),
+  );
+  expect(url.searchParams.get("scope")).toBe(
+    "openid email https://www.googleapis.com/auth/drive.file",
+  );
+  expect(url.searchParams.get("login_hint")).toBe("sub-sintetico");
+  expect(url.searchParams.get("nonce")).toBe("desafio-sintetico");
+});

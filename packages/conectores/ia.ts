@@ -13,5 +13,9 @@ export interface ProvedorDeIa {
    * Inicia uma chamada imediatamente, respeita o sinal e não tenta novamente.
    * Informa custo conhecido em `custoEmMilionesimos`, inclusive em resposta com falha.
    */
-  chamar(trechos: readonly TrechoDaIa[], sinal: AbortSignal): Promise<unknown>;
+  chamar(
+    trechos: readonly TrechoDaIa[],
+    sinal: AbortSignal,
+    opcoes?: { operacao: "resumo_reuniao" },
+  ): Promise<unknown>;
 }

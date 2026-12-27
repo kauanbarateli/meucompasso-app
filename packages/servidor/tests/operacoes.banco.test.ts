@@ -376,7 +376,7 @@ describe("dados", () => {
     if (dadosDaConta.soNoAplicativo) throw new Error("As operações participam da exportação.");
 
     const exportado = (await de(a, dadosDaConta.exportar)) as { operacoes: object[] };
-    await de(a, dadosDaConta.excluir);
+    await de(a, dadosDaConta.excluirDoTitular);
 
     expect(exportado).toMatchObject({ operacoes: [{ content: CONTEUDO }] });
     const inventario = cena.operacoes.modulo.inventario.find(

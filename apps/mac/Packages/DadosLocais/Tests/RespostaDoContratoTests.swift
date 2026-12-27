@@ -38,6 +38,8 @@ final class RespostaDoContratoTests: XCTestCase {
             let resposta =
                 if let consulta = caso["consulta"] as? String {
                     await cliente.consultar(consulta, tela: 1)
+                } else if let privada = caso["privada"] as? String {
+                    await cliente.privada(privada, entrada: Data("{}".utf8), tela: 1)
                 } else if caso["rota"] as? String == "previa_extrato" {
                     await cliente.preverExtrato(Data("{}".utf8), tela: 1)
                 } else if caso["rota"] as? String == "pedir" {

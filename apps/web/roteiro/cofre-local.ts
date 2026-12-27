@@ -1,5 +1,6 @@
 /** Prova local do mesmo cliente empacotado para os dois motores. Usa somente dados sintéticos. */
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
@@ -55,6 +56,12 @@ async function provarTela(pagina: Page, origem: string, tema: string) {
   let situacao: Record<string, unknown> = { state: "empty" };
   let configuracoes = 0;
   let confirmacoes = 0;
+  let configuracao: Record<string, string> = {};
+  let passeAtivo = false;
+  const passe = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  const itens = new Map<string, { item_id: string; version: number; envelope: string }>();
+  const resumo = (texto: string) =>
+    createHash("sha256").update(Buffer.from(texto, "base64url")).digest("base64url");
   pagina.on("request", (pedido) => {
     pedidos.push(
       pedido
@@ -98,6 +105,9 @@ async function provarTela(pagina: Page, origem: string, tema: string) {
         "recovery_verifier_hash",
         "vault_id",
       ]);
+      configuracao = Object.fromEntries(
+        Object.entries(campos).map(([nome, valor]) => [nome, (valor as { next: string }).next]),
+      );
       situacao = {
         format: campos.format.next,
         kdf: campos.kdf.next,
@@ -107,16 +117,60 @@ async function provarTela(pagina: Page, origem: string, tema: string) {
         revision: 1,
         generation: 1,
       };
-    } else {
+    } else if (pedido.command === "confirmarCofre") {
       confirmacoes++;
       assert.equal(pedido.command, "confirmarCofre");
       assert.deepEqual(Object.keys(campos).sort(), ["revision", "state", "vault_id"]);
       assert.equal(campos.vault_id.next, situacao.vault_id);
       situacao = { ...situacao, state: "confirmed", revision: 2 };
+    } else {
+      assert.ok(passeAtivo && pedido.authorization === passe);
+      assert.ok(["criarItemDoCofre", "editarItemDoCofre"].includes(pedido.command));
+      const antes = itens.get(pedido.entity_id);
+      if (pedido.command === "editarItemDoCofre" && antes?.version !== pedido.observed_version) {
+        await rota.fulfill({ json: { receipt: { result: "conflict", version: antes?.version } } });
+        return;
+      }
+      const version = (antes?.version ?? 0) + 1;
+      if (campos.deleted.next) itens.delete(pedido.entity_id);
+      else
+        itens.set(pedido.entity_id, {
+          item_id: pedido.entity_id,
+          version,
+          envelope: campos.envelope.next,
+        });
+      await rota.fulfill({ json: { receipt: { result: "applied", version } } });
+      return;
     }
     await rota.fulfill({
       json: { receipt: { result: "applied", version: situacao.revision } },
     });
+  });
+  await pagina.route("**/api/v1/privadas/*", async (rota) => {
+    const nome = new URL(rota.request().url()).pathname.split("/").at(-1);
+    const corpo = rota.request().postDataJSON();
+    if (
+      nome === "abrirCofrePorSenha" &&
+      resumo(corpo.verifier) === configuracao.password_verifier_hash
+    ) {
+      await rota.fulfill({ json: { data: { envelope: configuracao.password_envelope } } });
+    } else if (
+      nome === "pedirPasseDoCofre" &&
+      resumo(corpo.proof) === configuracao.pass_proof_hash
+    ) {
+      passeAtivo = true;
+      await rota.fulfill({ json: { data: { aberto: true }, authorization: passe } });
+    } else if (nome === "listarItensDoCofre" && passeAtivo && corpo.authorization === passe) {
+      await rota.fulfill({ json: { data: { items: [...itens.values()], after: null } } });
+    } else if (nome === "bloquearCofre" && corpo.authorization === passe) {
+      passeAtivo = false;
+      await rota.fulfill({ json: { data: { bloqueado: true } } });
+    } else {
+      await rota.fulfill({
+        status: 403,
+        json: { error: { code: "sem_permissao", message: "Recusado." } },
+      });
+    }
   });
 
   const captura = (nome: string) =>
@@ -190,10 +244,54 @@ async function provarTela(pagina: Page, origem: string, tema: string) {
   await responder(false);
   await expect(pagina.getByRole("alert")).toContainText("Os grupos não conferem");
   assert.equal(confirmacoes, 0);
+  const revalidacao = pagina.waitForResponse(
+    (resposta) =>
+      new URL(resposta.url()).pathname === "/api/v1/consultas/situacaoDoCofre" && resposta.ok(),
+  );
   await responder(true);
+  await revalidacao;
   await expect(pagina.getByRole("status")).toContainText("Chave confirmada");
   assert.equal(configuracoes, 2);
   assert.equal(confirmacoes, 1);
+
+  // O mesmo cliente deriva, abre, cifra e bloqueia sem pôr os textos em pedidos.
+  await pagina.getByRole("button", { name: "Desbloquear" }).first().click();
+  await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(senha);
+  await pagina.getByRole("button", { name: "Desbloquear" }).click();
+  await expect(pagina.getByRole("heading", { name: "Itens privados" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await pagina.getByRole("button", { name: "Novo item" }).click();
+  await pagina.getByLabel("Título").fill("Marcador sintético do item");
+  await pagina.getByLabel("Usuário").fill("usuario-sintetico");
+  await pagina.getByLabel("Senha", { exact: true }).fill("segredo-sintetico-do-item");
+  await pagina.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(pagina.getByRole("button", { name: "Marcador sintético do item" })).toBeVisible();
+  await expect(pagina.getByRole("heading", { name: "Marcador sintético do item" })).toBeVisible();
+  await pagina.getByRole("button", { name: "Bloquear", exact: true }).click();
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect(pagina.getByText("Marcador sintético do item")).toHaveCount(0);
+
+  // A casca protege a página ao dormir ou bloquear a tela, inclusive com edição em curso.
+  await pagina.getByRole("button", { name: "Desbloquear" }).first().click();
+  await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(senha);
+  await pagina.getByRole("button", { name: "Desbloquear" }).click();
+  await expect(pagina.getByRole("heading", { name: "Itens privados" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await pagina.getByRole("button", { name: "Novo item" }).click();
+  await pagina.getByLabel("Título").fill("Rascunho sintético de repouso");
+  await pagina.evaluate(() => window.dispatchEvent(new Event("casca:proteger")));
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect(pagina.getByText("Rascunho sintético de repouso")).toHaveCount(0);
+  await expect(
+    pagina.getByText("O Cofre foi bloqueado e a edição não salva foi perdida."),
+  ).toBeVisible();
+  // Uma segunda notificação, ao voltar, não apaga o aviso de perda.
+  await pagina.evaluate(() => window.dispatchEvent(new Event("casca:proteger")));
+  await expect(
+    pagina.getByText("O Cofre foi bloqueado e a edição não salva foi perdida."),
+  ).toBeVisible();
 
   const armazenamento = await pagina.evaluate(async () => ({
     local: { ...localStorage },
@@ -213,6 +311,9 @@ async function provarTela(pagina: Page, origem: string, tema: string) {
   ]);
   const marcadores = [
     senha,
+    "Marcador sintético do item",
+    "usuario-sintetico",
+    "segredo-sintetico-do-item",
     encodeURIComponent(senha),
     anterior,
     atual,

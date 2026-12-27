@@ -43,8 +43,19 @@
               },
               "mode": {
                 "const": "manual"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "description": "Revisão autorizada; ausente significa 1 para clientes anteriores. Cada correção exige autorização manual própria."
+              },
+              "takeOver": {
+                "type": "boolean",
+                "description": "A pessoa confirmou a troca da instalação emissora para esta revisão. Ausente equivale a false."
               }
-            }
+            },
+            "description": "Autoriza uma revisão específica após prévia individual. A confirmação de troca de emissor vale só para esta autorização."
           },
           {
             "type": "object",
@@ -71,6 +82,16 @@
               "mode": {
                 "const": "calendar"
               },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "description": "Revisão autorizada; ausente significa 1."
+              },
+              "takeOver": {
+                "type": "boolean",
+                "description": "A pessoa confirmou a troca da instalação emissora para esta revisão."
+              },
               "ruleId": {
                 "type": "string",
                 "format": "uuid",
@@ -85,7 +106,7 @@
                 "pattern": "^[A-Za-z0-9_-]{8,256}$"
               }
             },
-            "description": "Reservado ao TB02-06. Uma mensagem válida recebe calendario_indisponivel até a regra por calendário entrar."
+            "description": "A regra, a versão, a referência e a instalação são conferidas na autorização e novamente ao gravar."
           }
         ]
       },
@@ -152,6 +173,11 @@
         "additionalProperties": false,
         "required": ["code", "requestId"],
         "properties": {
+          "currentRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Em revisao_antiga e revisao_indisponivel: a revisão atual desta sessão na conta que pede. Zero quando nada foi recebido."
+          },
           "code": {
             "type": "string",
             "description": "Código estável de recusa; conta_suspensa indica que o cliente deve interromper os envios até a conta voltar a ficar disponível."
@@ -171,6 +197,56 @@
     }
   },
   "paths": {
+    "/v1/timbro/occurrences": {
+      "get": {
+        "summary": "Listar reuniões em andamento e nas próximas 24 horas dos calendários autorizados",
+        "description": "Exige transcricoes.ocorrencias. A referência é vinculada à instalação e vence no máximo 30 dias após o fim.",
+        "responses": {
+          "200": {
+            "description": "Somente ocorrências da conta e de regras ativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["occurrences"],
+                  "properties": {
+                    "occurrences": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "occurrenceRef",
+                          "ruleId",
+                          "ruleVersion",
+                          "calendarName",
+                          "title",
+                          "startsAt",
+                          "endsAt"
+                        ],
+                        "properties": {
+                          "occurrenceRef": { "type": "string", "format": "uuid" },
+                          "ruleId": { "type": "string", "format": "uuid" },
+                          "ruleVersion": { "type": "integer", "minimum": 1 },
+                          "calendarName": { "type": "string" },
+                          "title": { "type": "string" },
+                          "startsAt": { "type": "string", "format": "date-time" },
+                          "endsAt": { "type": "string", "format": "date-time" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credencial ou aparelho encerrado" },
+          "403": { "description": "Capacidade ou aceite ausente" },
+          "503": { "description": "Ocorrências temporariamente indisponíveis" }
+        }
+      }
+    },
     "/v1/timbro/account": {
       "get": {
         "summary": "Consultar a conta conectada e as versões aceitas",
@@ -184,17 +260,33 @@
                   "additionalProperties": false,
                   "required": ["name", "email", "lastReceivedAt", "acceptedContractVersions"],
                   "properties": {
-                    "name": { "type": "string" },
-                    "email": { "type": ["string", "null"] },
-                    "lastReceivedAt": { "type": ["string", "null"], "format": "date-time" },
-                    "acceptedContractVersions": { "type": "array", "items": { "type": "integer" } }
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": ["string", "null"]
+                    },
+                    "lastReceivedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "acceptedContractVersions": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
                   }
                 }
               }
             }
           },
-          "401": { "description": "Credencial ou aparelho encerrado" },
-          "403": { "description": "Capacidade ou aceite ausente" }
+          "401": {
+            "description": "Credencial ou aparelho encerrado"
+          },
+          "403": {
+            "description": "Capacidade ou aceite ausente"
+          }
         }
       }
     },
@@ -220,6 +312,32 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Consent"
+              },
+              "examples": {
+                "primeira": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual"
+                  }
+                },
+                "correcao": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual",
+                    "revision": 2
+                  }
+                },
+                "trocaDeEmissor": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual",
+                    "revision": 2,
+                    "takeOver": true
+                  }
+                }
               }
             }
           }
@@ -276,7 +394,7 @@
             }
           },
           "409": {
-            "description": "sessao_ja_autorizada ou autorizacao_diferente.",
+            "description": "autorizacao_diferente, revisao_antiga, revisao_indisponivel ou outro_emissor.",
             "content": {
               "application/json": {
                 "schema": {
@@ -592,6 +710,9 @@
               "examples": {
                 "transcricaoSintetica": {
                   "externalValue": "./transcricao.exemplo.json"
+                },
+                "correcaoSintetica": {
+                  "externalValue": "./transcricao.correcao.exemplo.json"
                 }
               }
             }
@@ -604,6 +725,17 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Receipt"
+                },
+                "examples": {
+                  "revisao2": {
+                    "value": {
+                      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30203",
+                      "documentId": "4f3ce111-9b07-40c2-83c7-3e650add0505",
+                      "revision": 2,
+                      "status": "received"
+                    }
+                  }
                 }
               }
             }
@@ -649,11 +781,32 @@
             }
           },
           "409": {
-            "description": "conteudo_diferente, drive_indisponivel ou revisao_indisponivel.",
+            "description": "conteudo_diferente, drive_indisponivel, revisao_antiga, revisao_indisponivel ou outro_emissor.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "antiga": {
+                    "value": {
+                      "code": "revisao_antiga",
+                      "requestId": "pedido-sintetico",
+                      "currentRevision": 2
+                    }
+                  },
+                  "outroEmissor": {
+                    "value": {
+                      "code": "outro_emissor",
+                      "requestId": "pedido-sintetico"
+                    }
+                  },
+                  "foraDeSequencia": {
+                    "value": {
+                      "code": "revisao_indisponivel",
+                      "requestId": "pedido-sintetico"
+                    }
+                  }
                 }
               }
             }

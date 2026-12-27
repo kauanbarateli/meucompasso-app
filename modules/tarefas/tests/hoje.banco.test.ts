@@ -1,7 +1,8 @@
 /** O bloco de hoje, concluir e reabrir, pela API. */
-import { instante } from "@app/base/tempo";
+import { fuso, instante } from "@app/base/tempo";
 import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { tarefasNoServidor } from "../servidor.ts";
 import { abrirTarefas, criacao, criar } from "./apoio.ts";
 
 let ambiente: Ambiente;
@@ -55,6 +56,27 @@ describe("criação completa", () => {
     const resposta = await a.comando("criarTarefa", { changes: criacao({ status: "done" }) });
 
     expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "invalido" });
+  });
+});
+
+describe("fonte do assistente", () => {
+  it("usa a mesma contagem do Painel e não lê tarefas de outra conta", async () => {
+    const b = await ambiente.pessoa();
+    await criar(ambiente, a, { title: "Hoje A", due_on: HOJE });
+    await criar(ambiente, b, { title: "Hoje B", due_on: HOJE });
+    const fonte = tarefasNoServidor.perguntas[0];
+    if (!fonte) throw new Error("Fonte de Tarefas ausente.");
+    const resposta = await ambiente.banco.lerComoPessoa(a.titular, (banco) =>
+      fonte.ler({
+        banco,
+        titular: a.titular,
+        fuso: fuso("America/Sao_Paulo"),
+        agora: ambiente.relogio.agora(),
+      }),
+    );
+    expect(resposta.total).toBe((await doDia(a)).abertas);
+    expect(resposta.registros.map((item) => item.titulo)).toEqual(["Hoje A"]);
+    expect(resposta.registros[0]?.destino).toMatch(/^\/tarefas\?tarefa=/);
   });
 });
 

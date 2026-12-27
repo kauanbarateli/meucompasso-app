@@ -2,6 +2,7 @@ import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { moduloDeConexoes } from "@app/conexoes/servidor";
 import { aceitar } from "@app/conta/servidor";
+import { documentoDoTexto } from "@app/notas/dominio";
 import { criarApi } from "@app/servidor/api";
 import { calcularPessoasAtivas, definirAtividade } from "@app/servidor/atividade";
 import { criarApiDeExportacao, criarExportacao } from "@app/servidor/exportacao";
@@ -102,6 +103,12 @@ const PROJECOES = [
   },
   {
     modulo: "conexoes",
+    tipo: "arquivos_google",
+    tabela: "public.google_drive_items",
+    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+  },
+  {
+    modulo: "conexoes",
     tipo: "eventos_google",
     tabela: "public.google_events",
     omitidas: {
@@ -135,6 +142,8 @@ const PROJECOES = [
     omitidas: {
       owner_id: VINCULO_INTERNO,
       version: VERSAO_INTERNA,
+      deletion_requested_at: "A conta suspensa só pode desistir, e uma conta ativa não tem pedido.",
+      deletion_due_at: "O prazo só existe durante a suspensão, quando a cópia não é acessível.",
       changed_at: "Controle interno de quando o fuso mudou.",
       changed_channel: "Controle interno de onde o fuso mudou.",
       diagnostic_ref: "Referência interna de falha que ligaria o diagnóstico à conta.",
@@ -147,6 +156,36 @@ const PROJECOES = [
     omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
   },
   // ClickUp: saem os dados que a pessoa reconhece; o que está em andamento é técnico, abaixo.
+  {
+    modulo: "clickup",
+    tipo: "tarefasIndisponiveis",
+    tabela: "public.clickup_notice_losses",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "clickup",
+    tipo: "canaisDeAviso",
+    tabela: "public.clickup_notice_channels",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "clickup",
+    tipo: "avisosRecebidos",
+    tabela: "public.clickup_notice_events",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "clickup",
+    tipo: "sequenciasDeAviso",
+    tabela: "public.clickup_notice_watermarks",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "clickup",
+    tipo: "avisosPendentes",
+    tabela: "public.clickup_notice_pending",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
   {
     modulo: "clickup",
     tipo: "posicoes",
@@ -182,6 +221,20 @@ const PROJECOES = [
     tabela: "public.clickup_catalog",
     omitidas: { owner_id: VINCULO_INTERNO },
   },
+  ...(
+    [
+      ["canaisDeAviso", "public.clickup_notice_channels"],
+      ["avisosRecebidos", "public.clickup_notice_events"],
+      ["sequenciasDeAviso", "public.clickup_notice_watermarks"],
+      ["avisosPendentes", "public.clickup_notice_pending"],
+      ["tarefasIndisponiveis", "public.clickup_notice_losses"],
+    ] as const
+  ).map(([tipo, tabela]) => ({
+    modulo: "clickup",
+    tipo,
+    tabela,
+    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+  })),
   {
     modulo: "biblioteca",
     tipo: "obras",
@@ -222,7 +275,31 @@ const PROJECOES = [
     omitidas: {
       owner_id: VINCULO_INTERNO,
       digest: "Resumo técnico usado para identificar reenvios.",
+      occurrence_ref: "Referência transitória usada para validar a ocorrência.",
     },
+  },
+  {
+    modulo: "reunioes",
+    tipo: "regras_de_transcricao_por_calendario",
+    tabela: "public.meeting_calendar_rules",
+    omitidas: { owner_id: VINCULO_INTERNO, changed_channel: "Canal técnico da última alteração." },
+  },
+  {
+    modulo: "reunioes",
+    tipo: "vinculos_de_reunioes",
+    tabela: "public.meeting_event_links",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      document_id: "Identificador da transcrição, representado como id.",
+      changed_channel: "Canal técnico da última alteração.",
+    },
+    complementares: ["id"],
+  },
+  {
+    modulo: "reunioes",
+    tipo: "derivados-de-transcricoes",
+    tabela: "public.meeting_derivatives",
+    omitidas: { owner_id: VINCULO_INTERNO },
   },
   {
     modulo: "identidade",
@@ -247,11 +324,14 @@ const TABELAS_TECNICAS = {
   "operation_diagnostics.episodes": "Estado dos alertas de operação, sem dados da conta.",
   "operation_diagnostics.alerts": "Alertas agregados da operação, sem dados da conta.",
   "operation_diagnostics.usage_totals": "Totais de uso agregados, sem referência à conta.",
+  "public.meeting_summary_state": "Estado técnico transitório da geração do resumo.",
   "public.clickup_discoveries": "Pedidos temporários de descoberta de espaços.",
   "public.clickup_loads": "Andamento de uma carga ainda não concluída.",
   "public.clickup_load_items": "Páginas temporárias, ainda não publicadas, de uma carga.",
   "public.meeting_delivery_keys": "Chaves técnicas de repetição e recibos de envio.",
+  "public.meeting_occurrence_refs": "Referências transitórias vinculadas à instalação.",
   "public.connection_requests": "Autorização transitória com marcas internas de estado e sessão.",
+  "public.connection_request_starts": "Contagem de abuso por sessão, que vale por minutos.",
   "public.connection_revocations": "Fila técnica de revogação dos acessos.",
   "public.connection_account_deletions": "Controle técnico da etapa de desconexão na exclusão.",
   "connection_private.connection_secrets": "Credenciais de acesso a serviços externos.",
@@ -277,6 +357,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
       "public.appearance",
+      "public.shortcut_choices",
       "public.connection_permissions",
       "public.account_profiles",
       "public.habits",
@@ -316,6 +397,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.notebooks",
       "public.notes",
       "public.note_versions",
+      "public.external_operations",
       ...Object.keys(TABELAS_TECNICAS),
     ].sort(),
   );
@@ -458,6 +540,27 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     },
   });
   expect(leituraRegistrada.corpo.receipt.result).toBe("applied");
+  const notaDaObra = ambiente.novoId();
+  const notaEscrita = await pessoa.comando("criarNota", {
+    entity_id: notaDaObra,
+    changes: {
+      title: { next: "Nota sintética sobre a obra" },
+      content: { next: documentoDoTexto("Anotação sintética") },
+      notebook_id: { next: null },
+    },
+  });
+  expect(notaEscrita.corpo.receipt.result).toBe("applied");
+  const notaLigada = await pessoa.comando("ligarNotaAObra", {
+    changes: {
+      work_id: { next: obra },
+      note_id: { next: notaDaObra },
+      chapter: { next: null },
+      page: { next: 20 },
+      season: { next: null },
+      episode: { next: null },
+    },
+  });
+  expect(notaLigada.corpo.receipt.result).toBe("applied");
   const pasta = await pessoa.comando("criarPasta", {
     changes: { name: { next: "Pasta sintética na cópia" }, parent_id: { next: null } },
   });
@@ -495,6 +598,11 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     await ambiente.comoAdmin(
       "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, $3::jsonb, 100)",
       [titular, documento, JSON.stringify({ text: texto })],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+       VALUES ($1, $2, $3, 1, 'resumo', $4::jsonb, now())`,
+      [titular, ambiente.novoId(), documento, JSON.stringify({ pontos: [texto] })],
     );
     await ambiente.comoAdmin(
       `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at, document_id, digest)
@@ -582,6 +690,20 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       instanteDaConclusao,
     ],
   );
+  for (const [titular, calendario] of [
+    [pessoa.titular, calendarioA],
+    [outra.titular, calendarioB],
+  ] as const) {
+    await ambiente.comoAdmin(
+      "INSERT INTO meeting_calendar_rules (owner_id,id,calendar_id,enabled,changed_at,changed_channel) VALUES ($1,$2,$3,true,now(),'web')",
+      [titular, ambiente.novoId(), calendario],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_event_links (owner_id,document_id,calendar_id,occurrence_key,occurrence_version,starts_at,ends_at,changed_at,changed_channel)
+       SELECT owner_id,id,$2,'evento-sintetico','v1',now(),now(),now(),'web' FROM drive_transcripts WHERE owner_id=$1 LIMIT 1`,
+      [titular, calendario],
+    );
+  }
   await ambiente.comoAdmin(
     `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_day,end_day,changed_at)
      VALUES ($1,$3,$5,'evento-a','Evento sintético de A','2026-03-16','2026-03-17',$7),
@@ -593,6 +715,21 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       ambiente.novoId(),
       calendarioA,
       calendarioB,
+      instanteDaConclusao,
+    ],
+  );
+  const arquivoA = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO google_drive_items (owner_id,id,connection_id,external_id,created_at,changed_at,changed_channel)
+     VALUES ($1,$3,$5,'arquivo-externo-a',$7,$7,'web'),
+            ($2,$4,$6,'arquivo-externo-b',$7,$7,'web')`,
+    [
+      pessoa.titular,
+      outra.titular,
+      arquivoA,
+      ambiente.novoId(),
+      conexaoA,
+      conexaoB,
       instanteDaConclusao,
     ],
   );
@@ -623,6 +760,25 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
        VALUES ($1, gen_random_uuid(), $2, 'espaco', 'aberta', 'open', now(), 'web')`,
   ])
     await ambiente.comoAdmin(texto, [pessoa.titular, conexaoA]);
+  const canal = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO clickup_notice_channels (owner_id, id, connection_id, workspace_id, generation, health, checked_at)
+       VALUES ($1, $2, $3, 'espaco', 1, 'active', now())`,
+    [pessoa.titular, canal, conexaoA],
+  );
+  for (const texto of [
+    `INSERT INTO clickup_notice_events (owner_id, channel_id, event_id, task_id, sequence, received_at)
+       VALUES ($1, $2, 'aviso', 'externa', 1, now())`,
+    `INSERT INTO clickup_notice_watermarks (owner_id, channel_id, task_id, sequence)
+       VALUES ($1, $2, 'externa', 1)`,
+    `INSERT INTO clickup_notice_pending (owner_id, channel_id, task_id, sequence)
+       VALUES ($1, $2, 'externa', 1)`,
+  ])
+    await ambiente.comoAdmin(texto, [pessoa.titular, canal]);
+  await ambiente.comoAdmin(
+    "INSERT INTO clickup_notice_losses (owner_id, task_id, connection_id, lost_at) VALUES ($1, $2, $3, now())",
+    [pessoa.titular, externa, conexaoA],
+  );
   const segredoDeTeste = "credencial de conexão sintética A";
   await ambiente.comoAdmin(
     `
@@ -759,7 +915,18 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   // Há linha de A nas três, e nenhuma sai: são material de trabalho da sincronização.
   expect(
     [...new Set(dados.filter(({ modulo }) => modulo === "clickup").map(({ tipo }) => tipo))].sort(),
-  ).toEqual(["acessos", "escolhas", "posicoes", "situacoes", "vinculos"]);
+  ).toEqual([
+    "acessos",
+    "avisosPendentes",
+    "avisosRecebidos",
+    "canaisDeAviso",
+    "escolhas",
+    "posicoes",
+    "sequenciasDeAviso",
+    "situacoes",
+    "tarefasIndisponiveis",
+    "vinculos",
+  ]);
   for (const { referencia } of referencias) expect(JSON.stringify(dados)).not.toContain(referencia);
   expect(JSON.stringify(dados)).not.toContain("diagnostic_ref");
   expect(JSON.stringify(dados)).toContain("Transcrição sintética de A");
@@ -797,6 +964,14 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       }),
     }),
   ]);
+  expect(
+    dados.filter(({ modulo, tipo }) => modulo === "conexoes" && tipo === "arquivos_google"),
+  ).toEqual([
+    expect.objectContaining({
+      registro: expect.objectContaining({ id: arquivoA, external_id: "arquivo-externo-a" }),
+    }),
+  ]);
+  expect(JSON.stringify(dados)).not.toContain("arquivo-externo-b");
   expect(JSON.stringify(dados)).not.toContain("Evento sintético de B");
   const conexoes = dados.filter(({ tipo }) => tipo === "conexoes");
   expect(conexoes).toEqual([
@@ -994,6 +1169,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "identity.oauthRefreshToken",
         "identity.authorization_code_grant",
         "identity.answered_consent",
+        "identity.deleted_account_tokens",
       ],
     },
     {
@@ -1002,6 +1178,15 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "identity.oauthResource",
         "identity.oauthClientResource",
         "identity.client_capability",
+      ],
+    },
+    {
+      motivo:
+        "Controle técnico de tentativas e autorizações de acesso privado, sem provas nem passes em claro.",
+      tabelas: [
+        "public.private_access_attempts",
+        "public.private_access_epochs",
+        "public.private_access_passes",
       ],
     },
     {
@@ -1023,12 +1208,24 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "public.change_log",
         "public.used_identifiers",
         "public.jobs",
+        "public.account_erasures",
         "public.stored_keys",
         "storage_private.removal_queue",
         "sync_meta.journal_epoch",
         "activity_private.test_accounts",
         "activity_private.action_series",
         "activity_private.active_people_daily",
+      ],
+    },
+    {
+      motivo: "Controle técnico da cópia de segurança: chaves do que mudou, sem conteúdo, e avisos.",
+      tabelas: [
+        "recovery.changes",
+        "recovery.state",
+        "recovery.origin",
+        "recovery.copy_control",
+        "recovery.copy_episodes",
+        "recovery.copy_alerts",
       ],
     },
   ];

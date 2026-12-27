@@ -1,4 +1,8 @@
-import { DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { comandosDaCasca } from "@app/busca/dominio";
+import { AjustesDeAtalhos } from "@app/busca/interface";
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
+import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
 import {
@@ -13,11 +17,12 @@ import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/in
 import {
   AtalhoDePendentes,
   BotaoCapturar,
+  COMANDOS_DA_CAPTURA,
   origemDaNota,
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
-import { buscaDoClickUp } from "@app/clickup/interface";
+import { AlterarNoClickUp, buscaDoClickUp } from "@app/clickup/interface";
 import { useCliente } from "@app/cliente/interface";
 import {
   AjustesDeAparencia,
@@ -30,8 +35,8 @@ import {
   usePessoaDoPerfil,
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
-import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
-import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
+import { blocoDeHabitos, COMANDOS_DOS_HABITOS, TelaHabitos } from "@app/habitos/interface";
+import { COMANDOS_DAS_NOTAS, TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
@@ -42,9 +47,11 @@ import {
   type SecaoDeAjustes,
   SeuDia,
   type TelaRegistrada,
+  useAreas,
 } from "@app/painel/interface";
 import {
   blocoDeProjetos,
+  COMANDOS_DOS_PROJETOS,
   campoDoProjeto,
   colunaDoProjeto,
   ProjetosDoRegistro,
@@ -54,15 +61,17 @@ import {
   type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
+  COMANDOS_DAS_TAREFAS,
   ContadorDeTarefas,
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
-import { type ComponentProps, createElement, Fragment } from "react";
+import { type ComponentProps, createElement, Fragment, useMemo } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
+import { ExcluirContaWeb } from "./excluir-conta.tsx";
 import { MeuPerfilWeb } from "./perfil-web.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 
@@ -174,7 +183,11 @@ const TelaPainel = () => {
     createElement(AtalhosDoPerfil),
   );
 };
-const TelaTarefas = () => createElement(ListaDeTarefas);
+const TelaTarefas = () =>
+  createElement(ListaDeTarefas, {
+    acoesDaOrigem: (tarefa, aoMudar, destino) =>
+      createElement(AlterarNoClickUp, { tarefa, aoMudar, destino }),
+  });
 const SuporteNaWeb = () =>
   createElement(SecaoDeSuporte, { contato: "/contato", situacao: "/situacao" });
 const TelaDasCapturas = () => {
@@ -191,12 +204,35 @@ const TelaDasNotas = () => {
 /** Aberta pelo Painel: entra no menu só enquanto se está nela. */
 export const CAPTURAS: TelaRegistrada = {
   id: "capturas",
+  aceitaAssistente: true,
   modulo: "captura",
   titulo: "Capturas",
   endereco: ENDERECOS.capturas,
   icone: "lista",
   Tela: TelaDasCapturas,
 };
+/** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
+const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
+  ...COMANDOS_DA_CAPTURA,
+  ...COMANDOS_DAS_TAREFAS,
+  ...COMANDOS_DAS_NOTAS,
+  ...COMANDOS_DOS_PROJETOS,
+  ...COMANDOS_DOS_HABITOS,
+];
+
+/** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
+export function useComandosDaCasca(
+  telas: readonly TelaRegistrada[] = TELAS,
+): readonly ComandoDeTeclado[] {
+  const { desativadas } = useAreas();
+  return useMemo(
+    () => comandosDaCasca(COMANDOS_DECLARADOS, telas, desativadas),
+    [telas, desativadas],
+  );
+}
+
+const SecaoDeAtalhos = () => createElement(AjustesDeAtalhos, { comandos: useComandosDaCasca() });
+
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",
@@ -217,6 +253,26 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: true,
     Secao: ConexoesWeb,
+  },
+  {
+    id: "excluir-conta",
+    modulo: "conta",
+    titulo: "Excluir minha conta",
+    icone: "lista",
+    endereco: "/ajustes/excluir-conta",
+    lugar: { coluna: "larga", ordem: 10 },
+    precisaDeInternet: true,
+    Secao: ExcluirContaWeb,
+  },
+  {
+    id: "timbro",
+    modulo: "reunioes",
+    titulo: "Timbro",
+    icone: "permissao",
+    endereco: "/ajustes/timbro",
+    lugar: { coluna: "larga", ordem: 9 },
+    precisaDeInternet: true,
+    Secao: AjustesDeTranscricao,
   },
   {
     id: "dispositivos",
@@ -269,6 +325,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: AjustesDeIa,
   },
   {
+    id: "atalhos",
+    modulo: "busca",
+    titulo: "Atalhos do teclado",
+    icone: "lista",
+    endereco: "/ajustes/atalhos",
+    lugar: { coluna: "larga", ordem: 7 },
+    precisaDeInternet: true,
+    Secao: SecaoDeAtalhos,
+  },
+  {
     id: "areas",
     modulo: "painel",
     titulo: "Áreas",
@@ -290,19 +356,32 @@ export const SECOES: readonly SecaoDeAjustes[] = [
   },
 ];
 
+/** Sem onde anotar a exclusão, a tela não oferece o que o serviço recusaria (ADR 0070). */
+export const secoesDisponiveis = (exclusaoDisponivel: boolean): readonly SecaoDeAjustes[] =>
+  exclusaoDisponivel ? SECOES : SECOES.filter(({ id }) => id !== "excluir-conta");
+
 export const TELAS: readonly TelaRegistrada[] = [
-  { id: "painel", titulo: "Painel", endereco: ENDERECOS.painel, icone: "painel", Tela: TelaPainel },
+  {
+    id: "painel",
+    aceitaAssistente: true,
+    titulo: "Painel",
+    endereco: ENDERECOS.painel,
+    icone: "painel",
+    Tela: TelaPainel,
+  },
   {
     id: "tarefas",
+    aceitaAssistente: true,
     titulo: "Tarefas",
     endereco: ENDERECOS.tarefas,
     icone: "tarefas",
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
-  { ...telaDaAgenda, Tela: TelaDaAgendaComAviso },
+  { ...telaDaAgenda, aceitaAssistente: true, Tela: TelaDaAgendaComAviso },
   {
     id: "projetos",
+    aceitaAssistente: true,
     titulo: "Projetos",
     endereco: ENDERECOS.projetos,
     icone: "pastas",
@@ -310,6 +389,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "habitos",
+    aceitaAssistente: true,
     titulo: "Hábitos",
     endereco: ENDERECOS.habitos,
     icone: "alvo",
@@ -317,6 +397,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "notas",
+    aceitaAssistente: true,
     titulo: "Notas",
     endereco: ENDERECOS.notas,
     icone: "arquivo",
@@ -324,6 +405,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "financas",
+    aceitaAssistente: true,
     titulo: "Finanças",
     endereco: ENDERECOS.financas,
     icone: "carteira",
@@ -331,6 +413,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "biblioteca",
+    aceitaAssistente: true,
     titulo: "Biblioteca",
     endereco: ENDERECOS.biblioteca,
     icone: "biblioteca",
@@ -338,6 +421,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "drive",
+    aceitaAssistente: true,
     modulo: "arquivos",
     titulo: "Drive",
     endereco: ENDERECOS.drive,

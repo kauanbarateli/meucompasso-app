@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONSULTAS_DE_FORA } from "@app/cliente/dados";
+import type { ModuloNoServidor } from "@app/servidor/modulo";
 import {
   isCallExpression,
   isImportDeclaration,
@@ -30,6 +31,7 @@ const exemplos = JSON.parse(
   readFileSync(join(raiz, "contracts/ponte-mac/v1/respostas-do-servico.json"), "utf8"),
 ) as {
   consulta?: string;
+  privada?: string;
   comandos?: string[];
   servico: { receipt?: { code?: string | null; result?: string } };
   pagina: { dados?: unknown; recibo?: { code?: string | null; result?: string } };
@@ -54,7 +56,7 @@ function modulosMontados(arquivo: string, lidos = new Set<string>()): string[] {
   });
 }
 
-function chavesDoSwift(nome: "consultas" | "frasesDoRecibo"): Set<string> {
+function chavesDoSwift(nome: "consultas" | "privadas" | "frasesDoRecibo"): Set<string> {
   const tabela = new RegExp(`static let ${nome}(?:: [^=\\n]+)? = \\[\\n([\\s\\S]*?)^    \\]`, "m");
   const corpo = tabela.exec(contrato)?.[1];
   if (!corpo) throw new Error(`RespostaDoContrato.swift: lista ${nome} não encontrada.`);
@@ -130,6 +132,7 @@ it("toda consulta de fora tem formato e exemplo no Mac", () => {
 it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo", () => {
   const faltas: string[] = [];
   const consultas = chavesDoSwift("consultas");
+  const privadas = chavesDoSwift("privadas");
   const frases = chavesDoSwift("frasesDoRecibo");
   const capacidades = new Set(CAPACIDADES_DOS_APLICATIVOS.map(({ nome }) => nome));
   const montados = [...new Set(modulosMontados(join(pacote, "principal.tsx")))];
@@ -144,7 +147,7 @@ it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade
   ];
 
   for (const nome of montados) {
-    const modulo = MODULOS.find(({ id }) => id === nome);
+    const modulo: ModuloNoServidor | undefined = MODULOS.find(({ id }) => id === nome);
     if (!modulo) {
       faltas.push(`${nome}: módulo do pacote ausente na montagem do serviço`);
       continue;
@@ -152,6 +155,7 @@ it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade
     for (const [operacao, acesso] of Object.entries({
       ...modulo.consultas,
       ...modulo.comandos,
+      ...modulo.privadas,
     })) {
       if (!acesso.soNoAplicativo && (!acesso.capacidade || !capacidades.has(acesso.capacidade)))
         faltas.push(`${nome}.${operacao}: falta capacidade delegável em aplicativos.ts`);
@@ -163,6 +167,12 @@ it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade
         !exemplos.some((caso) => caso.consulta === consulta && Object.hasOwn(caso.pagina, "dados"))
       )
         faltas.push(`${nome}.${consulta}: falta exemplo de dados em respostas-do-servico.json`);
+    }
+    for (const privada of Object.keys(modulo.privadas ?? {})) {
+      if (!privadas.has(privada))
+        faltas.push(`${nome}.${privada}: falta formato privado em RespostaDoContrato.swift`);
+      if (!exemplos.some((caso) => caso.privada === privada && Object.hasOwn(caso.pagina, "dados")))
+        faltas.push(`${nome}.${privada}: falta exemplo privado em respostas-do-servico.json`);
     }
     for (const comando of Object.keys(modulo.comandos)) {
       if (

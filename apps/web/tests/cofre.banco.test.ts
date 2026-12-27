@@ -1,4 +1,4 @@
-import { fuso } from "@app/base/tempo";
+import { fuso, instante } from "@app/base/tempo";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { criarApi } from "@app/servidor/api";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
@@ -55,7 +55,259 @@ function confirmar(pessoa: Pessoa, id: unknown, cofre: string, revisao = 1) {
   });
 }
 
+async function privada(pessoa: Pessoa, nome: string, dados: object) {
+  const resposta = await ambiente.api.tratar(
+    new Request(`${ORIGEM}/api/v1/privadas/${nome}`, {
+      method: "POST",
+      headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+      body: JSON.stringify(dados),
+    }),
+  );
+  return { status: resposta.status, corpo: await resposta.json() };
+}
+
+async function cofreConfirmado() {
+  const pessoa = await ambiente.pessoa();
+  lista.add(pessoa.titular);
+  const vault_id = ambiente.novoId();
+  const pedido = configurar(pessoa, vault_id);
+  expect((await pessoa.enviar(pedido)).corpo.receipt.result).toBe("applied");
+  expect((await confirmar(pessoa, pedido.entity_id, vault_id)).corpo.receipt.result).toBe(
+    "applied",
+  );
+  return { pessoa, vault_id };
+}
+
 describe("API privada do Cofre", () => {
+  it("grava só envelopes com passe, isola contas, detecta conflito e limpa o item excluído", async () => {
+    const { pessoa, vault_id } = await cofreConfirmado();
+    const outra = await ambiente.pessoa();
+    lista.add(outra.titular);
+    const proof = "47xmR0bue6_8Kr-dg1JdZSi29vwpX3P6Y2XeV8P57fk";
+    const primeiroPasse = await privada(pessoa, "pedirPasseDoCofre", {
+      vault_id,
+      generation: 1,
+      proof,
+    });
+    const authorization = primeiroPasse.corpo.authorization as string;
+    const cifrado = (byte: number) => {
+      const envelope = Buffer.alloc(285, byte);
+      envelope[0] = 1;
+      return envelope.toString("base64url");
+    };
+    const primeiro = cifrado(1);
+    const segundo = cifrado(2);
+    const terceiro = cifrado(3);
+    const item_id = ambiente.novoId();
+    const campos = { vault_id, generation: 1, envelope: primeiro, deleted: false };
+    const criar = pessoa.envelope("criarItemDoCofre", {
+      entity_id: item_id,
+      changes: Object.fromEntries(
+        Object.entries(campos).map(([campo, valor]) => [campo, { next: valor }]),
+      ),
+    });
+    const enviarCom = async (comando: object, passe: string, titular = pessoa) => {
+      const resposta = await ambiente.api.tratar(
+        new Request(`${ORIGEM}/api/v1/comandos`, {
+          method: "POST",
+          headers: { ...titular.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({ ...comando, authorization: passe }),
+        }),
+      );
+      return { status: resposta.status, corpo: await resposta.json() };
+    };
+    const receber = async (cursor: string | null) => {
+      const resposta = await ambiente.api.tratar(
+        new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+          method: "POST",
+          headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({
+            contract: "sync/v1",
+            request_id: ambiente.novoId(),
+            cursor,
+            types: ["cofre", "itemDoCofre"],
+          }),
+        }),
+      );
+      expect(resposta.status).toBe(200);
+      return resposta.json();
+    };
+    const fotografia = await receber(null);
+    expect(fotografia.changes).toEqual([]);
+    expect((await enviarCom(criar, "", pessoa)).status).toBe(403);
+    expect((await enviarCom({ ...criar, created_at: "invalido" }, "", pessoa)).status).toBe(403);
+    expect(
+      (await enviarCom({ ...criar, created_at: "invalido" }, authorization, pessoa)).status,
+    ).toBe(400);
+    expect((await enviarCom(criar, authorization, outra)).status).toBe(403);
+    const gravada = await enviarCom(criar, authorization);
+    expect(gravada.corpo.receipt).toMatchObject({ result: "applied", version: 1 });
+    const recriar = pessoa.envelope("criarItemDoCofre", {
+      entity_id: item_id,
+      changes: Object.fromEntries(
+        Object.entries({ ...campos, envelope: segundo }).map(([campo, valor]) => [
+          campo,
+          { next: valor },
+        ]),
+      ),
+    });
+    expect((await enviarCom(recriar, authorization)).corpo.receipt).toMatchObject({
+      result: "rejected",
+      code: "invalido",
+    });
+    const diarioDaCopia = await receber(fotografia.cursor);
+    expect(diarioDaCopia.changes).toEqual([]);
+    const copia = JSON.stringify(diarioDaCopia);
+    expect(copia).not.toContain(item_id);
+    expect(copia).not.toContain(vault_id);
+    expect(copia).not.toContain(primeiro);
+    expect(copia).not.toContain("itemDoCofre");
+    const passeNovo = (
+      await privada(pessoa, "pedirPasseDoCofre", { vault_id, generation: 1, proof })
+    ).corpo.authorization as string;
+    expect((await enviarCom(criar, passeNovo)).corpo.receipt).toEqual(gravada.corpo.receipt);
+    const consulta = { vault_id, generation: 1, authorization };
+    const listaA = await privada(pessoa, "listarItensDoCofre", consulta);
+    expect(listaA.corpo).toEqual({
+      request_id: expect.any(String),
+      data: { items: [{ item_id, version: 1, envelope: primeiro }], after: null },
+    });
+    expect((await privada(outra, "listarItensDoCofre", consulta)).status).toBe(403);
+    const editar = (versao: number, visto: string, novo: string, deleted = false) =>
+      pessoa.envelope("editarItemDoCofre", {
+        entity_id: item_id,
+        observed_version: versao,
+        changes: {
+          vault_id: { seen: vault_id, next: vault_id },
+          generation: { seen: 1, next: 1 },
+          envelope: { seen: visto, next: novo },
+          deleted: { seen: false, next: deleted },
+        },
+      });
+    expect(
+      (await enviarCom(editar(1, primeiro, segundo), authorization)).corpo.receipt,
+    ).toMatchObject({ result: "applied", version: 2 });
+    const conflito = await enviarCom(editar(1, segundo, terceiro), authorization);
+    expect(conflito.corpo.receipt).toMatchObject({ result: "conflict", version: 2 });
+    expect(JSON.stringify(conflito.corpo)).not.toContain(segundo);
+    expect(
+      (await enviarCom(editar(2, segundo, terceiro, true), authorization)).corpo.receipt,
+    ).toMatchObject({ result: "applied", version: 3 });
+    expect((await privada(pessoa, "listarItensDoCofre", consulta)).corpo.data.items).toEqual([]);
+    const modulo = criarCofreNoServidor();
+    const agora = ambiente.relogio.agora();
+    const corte = instante(new Date(Date.parse(agora) - 30 * 24 * 60 * 60 * 1000).toISOString());
+    const limpar = () =>
+      ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+        modulo.excluidos.apagarAnteriores(
+          { banco, titular: pessoa.titular, fuso: fuso("UTC"), agora },
+          corte,
+        ),
+      );
+    const linhas = () =>
+      ambiente.comoAdmin("SELECT 1 FROM vault_items WHERE owner_id = $1 AND item_id = $2", [
+        pessoa.titular,
+        item_id,
+      ]);
+    await limpar();
+    expect(await linhas()).toHaveLength(1);
+    await ambiente.comoAdmin(
+      "UPDATE vault_items SET deleted_at = $3 WHERE owner_id = $1 AND item_id = $2",
+      [pessoa.titular, item_id, new Date(Date.parse(agora) - 34 * 24 * 60 * 60 * 1000)],
+    );
+    await limpar();
+    expect(await linhas()).toEqual([]);
+  });
+
+  it("abre cada via só com verificador e emite passe apenas pela prova própria", async () => {
+    const { pessoa, vault_id } = await cofreConfirmado();
+    const vetor = vetores.cofres.a;
+    for (const [nome, via] of [
+      ["abrirCofrePorSenha", vetor.senha],
+      ["abrirCofrePorRecuperacao", vetor.recuperacao],
+    ] as const) {
+      const resposta = await privada(pessoa, nome, { vault_id, verifier: via.verifier });
+      expect(resposta.status).toBe(200);
+      expect(resposta.corpo).toEqual({
+        request_id: expect.any(String),
+        data: { envelope: via.envelope },
+      });
+      expect(JSON.stringify(resposta.corpo)).not.toContain("authorization");
+    }
+    const proof = "47xmR0bue6_8Kr-dg1JdZSi29vwpX3P6Y2XeV8P57fk";
+    const negada = await privada(pessoa, "pedirPasseDoCofre", {
+      vault_id,
+      generation: 1,
+      proof: vetor.senha.verifier,
+    });
+    expect(negada.status).toBe(403);
+    const pedido = { vault_id, generation: 1, proof };
+    const um = await privada(pessoa, "pedirPasseDoCofre", pedido);
+    const dois = await privada(pessoa, "pedirPasseDoCofre", pedido);
+    expect(um.status).toBe(200);
+    expect(um.corpo.authorization).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(dois.corpo.authorization).not.toBe(um.corpo.authorization);
+    const bloqueio = { vault_id, generation: 1, authorization: um.corpo.authorization };
+    expect((await privada(pessoa, "bloquearCofre", bloqueio)).status).toBe(200);
+    expect(
+      (
+        await privada(pessoa, "bloquearCofre", {
+          ...bloqueio,
+          authorization: dois.corpo.authorization,
+        })
+      ).status,
+    ).toBe(403);
+    expect((await privada(pessoa, "pedirPasseDoCofre", { ...pedido, generation: 2 })).status).toBe(
+      403,
+    );
+  });
+
+  it("limita tentativas por via e não devolve envelope de outra conta ou cofre pendente", async () => {
+    const { pessoa, vault_id } = await cofreConfirmado();
+    const outra = await ambiente.pessoa();
+    lista.add(outra.titular);
+    const pendente = ambiente.novoId();
+    await outra.enviar(configurar(outra, pendente));
+    const errada = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    for (let n = 0; n < 6; n++) {
+      expect(
+        (await privada(pessoa, "abrirCofrePorSenha", { vault_id, verifier: errada })).status,
+      ).toBe(403);
+    }
+    expect(
+      (
+        await privada(pessoa, "abrirCofrePorSenha", {
+          vault_id,
+          verifier: vetores.cofres.a.senha.verifier,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await privada(pessoa, "abrirCofrePorRecuperacao", {
+          vault_id,
+          verifier: vetores.cofres.a.recuperacao.verifier,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await privada(outra, "abrirCofrePorSenha", {
+          vault_id,
+          verifier: vetores.cofres.a.senha.verifier,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await privada(outra, "abrirCofrePorSenha", {
+          vault_id: pendente,
+          verifier: vetores.cofres.a.senha.verifier,
+        })
+      ).status,
+    ).toBe(403);
+  });
+
   it.each([
     { nome: "web", canal: "web", doAplicativo: true, geral: true },
     { nome: "Mac reconhecido", canal: "mac", doAplicativo: true, geral: false },
@@ -204,7 +456,7 @@ describe("API privada do Cofre", () => {
     expect(dadosDaConta.soNoAplicativo).toBe(true);
     expect(dadosDaConta.motivoDaExclusao).toBeTruthy();
     await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-      dadosDaConta.excluir({
+      dadosDaConta.excluirDoTitular({
         banco,
         titular: pessoa.titular,
         fuso: fuso("UTC"),

@@ -161,7 +161,9 @@ for (const tema of ["light", "dark"] as const) {
           overflow: estiloConteudo.textOverflow,
           nowrap: estiloConteudo.whiteSpace,
           scroll: document.documentElement.scrollWidth,
-          bloco: document.querySelector(".tarefas-de-hoje")?.getBoundingClientRect().top,
+          bloco:
+            (document.querySelector(".tarefas-de-hoje")?.getBoundingClientRect().top ?? 0) +
+            window.scrollY,
         };
       });
       expect(medidas.altura).toBeCloseTo(Number.parseFloat(medidas.linha), 0);
@@ -178,11 +180,14 @@ for (const tema of ["light", "dark"] as const) {
         await semProtecao();
         expect(comProtecao.equals(anterior), `Reticência mudou em ${largura}`).toBe(true);
       }
+      // Fotografar um elemento pode rolar a janela; compare a posição no documento.
       const blocoComNomeCurto = await titulo.evaluate((el) => {
         const conteudo = el.querySelector("span") ?? el;
         const texto = conteudo.textContent;
         conteudo.textContent = "Olá, Lia.";
-        const topo = document.querySelector(".tarefas-de-hoje")?.getBoundingClientRect().top;
+        const topo =
+          (document.querySelector(".tarefas-de-hoje")?.getBoundingClientRect().top ?? 0) +
+          window.scrollY;
         conteudo.textContent = texto;
         return topo;
       });

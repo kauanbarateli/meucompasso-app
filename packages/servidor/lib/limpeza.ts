@@ -36,6 +36,9 @@ export async function apagarVencidos(banco: Transacao, agora: Instante): Promise
     SELECT activity_private.purge_useful_activity((${agora}::timestamptz AT TIME ZONE 'UTC')::date) AS apagadas
   `.execute(banco);
   const comandos = [
+    sql`DELETE FROM private_access_passes WHERE ctid IN (SELECT ctid FROM private_access_passes WHERE expires_at < ${corte(0)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM private_access_attempts WHERE ctid IN (SELECT ctid FROM private_access_attempts WHERE updated_at < ${corte(0)} AND (blocked_until IS NULL OR blocked_until < now()) LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM private_access_epochs WHERE ctid IN (SELECT ctid FROM private_access_epochs WHERE updated_at < ${corte(0)} LIMIT ${LIMITES.loteDaLimpeza})`,
     sql`DELETE FROM draft_keys WHERE ctid IN (SELECT ctid FROM draft_keys WHERE expires_at < ${corte(0)} LIMIT ${LIMITES.loteDaLimpeza})`,
     sql`DELETE FROM operation_receipts WHERE ctid IN (SELECT ctid FROM operation_receipts
         WHERE recorded_at < ${corte(LIMITES.recibosDias)} LIMIT ${LIMITES.loteDaLimpeza})`,
@@ -69,6 +72,13 @@ const DE_AUTORIZACAO: ReadonlyArray<{
     lote: (corte, linhas) => sql`
       DELETE FROM identity."oauthRefreshToken" WHERE id IN (
         SELECT id FROM identity."oauthRefreshToken" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.deleted_account_tokens",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.deleted_account_tokens WHERE token_hash IN (
+        SELECT token_hash FROM identity.deleted_account_tokens
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
   },
   {
     tabela: "identity.answered_consent",

@@ -1,16 +1,19 @@
 import { formatoDaFonte } from "@app/assistente/contrato";
 import type { Fonte, FonteDoModulo } from "@app/assistente/dominio";
 import { criarAssistente, moduloDoAssistente } from "@app/assistente/servidor";
+import { criarAvisosNoServidor } from "@app/avisos/servidor";
 import type { Id } from "@app/base/identificadores";
 import { criarIaSimulada } from "@app/conectores/simulador-ia";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarApi } from "@app/servidor/api";
 import type { Banco } from "@app/servidor/banco";
 import type { Contexto } from "@app/servidor/modulo";
+import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
+import { criarResumoComIa } from "../servidor/resumo-ia.ts";
 import { AGENDA, montarBancada } from "./conexoes/apoio.ts";
 
 let bancada: Awaited<ReturnType<typeof montarBancada>>;
@@ -123,6 +126,84 @@ async function cenario(
   }
   return { ambiente, a, b, montar, simulador };
 }
+
+it("a resposta pronta não consulta o fornecedor nem precisa de autorização de IA", async () => {
+  const { ambiente, a, simulador } = await cenario();
+  const assistente = moduloDoAssistente(
+    {
+      fontes: [],
+      conexoes: [],
+      configuracao: {
+        fornecedor: "simulado",
+        retencao: "nenhuma",
+        politica: "teste-1",
+        tetoEmCentavos: 10,
+        provedor: simulador,
+      },
+    },
+    {
+      modulos: [
+        tarefasNoServidor,
+        criarAvisosNoServidor({ fontes: [], ids: ambiente.fontes.ids, destinoDoAviso: () => null }),
+      ],
+    },
+  );
+  const api = criarApi({ ...ambiente.fontes, modulos: [contaNoServidor, assistente] });
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/consultas/respostaProntaDeHoje`, { headers: a.cabecalhos }),
+  );
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toMatchObject({
+    data: { situacao: "encontrada", total: 0, registros: [] },
+  });
+  const avisos = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/consultas/respostaProntaDeAvisos`, { headers: a.cabecalhos }),
+  );
+  expect(avisos.status).toBe(200);
+  expect(await avisos.json()).toMatchObject({
+    data: { situacao: "encontrada", fonte: "Avisos", total: 0 },
+  });
+  expect(simulador.chamadas).toEqual([]);
+  expect(await ambiente.comoAdmin("SELECT 1 FROM ai_usage WHERE owner_id=$1", [a.titular])).toEqual(
+    [],
+  );
+});
+
+it("o assistente com a fila de resumos também responde sem reservar ou chamar IA", async () => {
+  const { ambiente, a, simulador } = await cenario();
+  const conjunto = [
+    tarefasNoServidor,
+    criarAvisosNoServidor({ fontes: [], ids: ambiente.fontes.ids, destinoDoAviso: () => null }),
+  ];
+  const resumo = criarResumoComIa({
+    banco: ambiente.banco,
+    conta: contaNoServidor,
+    aceitesExigidos: {},
+    relogio: ambiente.relogio,
+    ids: ambiente.fontes.ids,
+    configuracao: {
+      fornecedor: "simulado",
+      retencao: "nenhuma",
+      politica: "teste-1",
+      tetoEmCentavos: 10,
+      provedor: simulador,
+    },
+  });
+  const assistente = resumo.moduloComPerguntas({ modulos: conjunto, desligado: async () => false });
+  expect(assistente.trabalho).toBeDefined();
+  const api = criarApi({ ...ambiente.fontes, modulos: [contaNoServidor, assistente] });
+  for (const consulta of ["respostaProntaDeHoje", "respostaProntaDeAvisos"]) {
+    const resposta = await api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/${consulta}`, { headers: a.cabecalhos }),
+    );
+    expect(resposta.status).toBe(200);
+    expect((await resposta.json()).data.situacao).toBe("encontrada");
+  }
+  expect(simulador.chamadas).toEqual([]);
+  expect(await ambiente.comoAdmin("SELECT 1 FROM ai_usage WHERE owner_id=$1", [a.titular])).toEqual(
+    [],
+  );
+});
 
 it("envia só a fonte autorizada e a montagem deixa um módulo novo desligado", async () => {
   const { a, montar, simulador } = await cenario();
@@ -265,7 +346,7 @@ it("exporta e exclui permissões e metadados de uso do titular sem expor o conte
     uso: [{ sources: ["modulo:tarefas"], tokens: "15", cost_cents: "1" }],
   });
   expect(JSON.stringify(exportado)).not.toContain("sintético");
-  await naConta(a.titular, daConta.excluir);
+  await naConta(a.titular, daConta.excluirDoTitular);
   expect(await naConta(a.titular, exportar)).toEqual({ permissoes: [], uso: [] });
   expect(await naConta(b.titular, exportar)).toMatchObject({
     permissoes: [{ source_module: "tarefas" }],
@@ -492,4 +573,125 @@ it("recusa fonte repetida e aceite pendente antes de ler ou de chamar", async ()
   expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "aceite_pendente" });
   expect(leu).not.toHaveBeenCalled();
   expect(simulador.chamadas).toEqual([]);
+});
+
+it("estima sem chamar o provedor e não lê fonte sem autorização", async () => {
+  const { a, montar, simulador, ambiente } = await cenario();
+  const leu = vi.fn(async () => {});
+  const ia = montar([tarefas], leu);
+  const pedido = {
+    titular: a.titular,
+    fuso: "UTC" as Contexto["fuso"],
+    fontes: [{ fonte: tarefas, registros: [ambiente.novoId()] }],
+  };
+  expect(await ia.assistente.prever(pedido)).toMatchObject({ codigo: "sem_fontes" });
+  expect(leu).not.toHaveBeenCalled();
+  await ia.autorizar(a, tarefas);
+  expect(await ia.assistente.prever(pedido)).toMatchObject({ codigo: "disponivel", centavos: 1 });
+  expect(leu).toHaveBeenCalledTimes(1);
+  expect(simulador.chamadas).toEqual([]);
+});
+
+it("não despacha se a reserva passou do valor confirmado", async () => {
+  const { a, montar, simulador, ambiente } = await cenario(10);
+  const ia = montar();
+  await ia.autorizar(a, tarefas);
+  simulador.reservar = () => 20_000;
+  const gravar = vi.fn(async () => {});
+  expect(
+    await ia.assistente.executar({
+      titular: a.titular,
+      fuso: "UTC" as Contexto["fuso"],
+      fontes: [{ fonte: tarefas, registros: [ambiente.novoId()] }],
+      maximoEmCentavos: 1,
+      interpretar: (texto) => texto,
+      gravar,
+    }),
+  ).toMatchObject({ codigo: "custo_alterado" });
+  expect(simulador.chamadas).toHaveLength(0);
+  expect(gravar).not.toHaveBeenCalled();
+  expect(await ambiente.comoAdmin("SELECT 1 FROM ai_usage WHERE owner_id=$1", [a.titular])).toEqual(
+    [],
+  );
+});
+
+it("adiar a gravação não entrega o resultado antes da transação do trabalho", async () => {
+  const { a, b, montar, ambiente } = await cenario();
+  const ia = montar();
+  await ia.autorizar(a, tarefas);
+  await ia.autorizar(b, tarefas);
+  const gravar = vi.fn(async () => {});
+  const preparo: { confirmar?: (contexto: Contexto) => Promise<boolean> } = {};
+  const resultado = await ia.assistente.executar({
+    titular: a.titular,
+    fuso: "UTC" as Contexto["fuso"],
+    fontes: [{ fonte: tarefas, registros: [ambiente.novoId()] }],
+    interpretar: (texto) => texto,
+    gravar,
+    adiar: (confirmar) => {
+      preparo.confirmar = confirmar;
+    },
+  });
+  expect(resultado.codigo).toBe("preparado");
+  expect(gravar).not.toHaveBeenCalled();
+  if (!preparo.confirmar) throw new Error("Falta confirmar o resultado.");
+  const confirmar = preparo.confirmar;
+  await ambiente.banco.comoPessoa(b.titular, async (banco) => {
+    expect(
+      await confirmar({
+        banco,
+        titular: b.titular,
+        fuso: "UTC" as Contexto["fuso"],
+        agora: ambiente.relogio.agora(),
+      }),
+    ).toBe(false);
+  });
+  expect(gravar).not.toHaveBeenCalled();
+  await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+    expect(
+      await confirmar({
+        banco,
+        titular: a.titular,
+        fuso: "UTC" as Contexto["fuso"],
+        agora: ambiente.relogio.agora(),
+      }),
+    ).toBe(true);
+  });
+  expect(gravar).toHaveBeenCalledTimes(1);
+});
+
+it("uma revogação antes da confirmação adiada descarta o resultado", async () => {
+  const { a, montar, ambiente } = await cenario();
+  const ia = montar();
+  const permissao = await ia.autorizar(a, tarefas);
+  const gravar = vi.fn(async () => {});
+  const preparo: { confirmar?: (contexto: Contexto) => Promise<boolean> } = {};
+  expect(
+    (
+      await ia.assistente.executar({
+        titular: a.titular,
+        fuso: "UTC" as Contexto["fuso"],
+        fontes: [{ fonte: tarefas, registros: [ambiente.novoId()] }],
+        interpretar: (texto) => texto,
+        gravar,
+        adiar: (confirmar) => {
+          preparo.confirmar = confirmar;
+        },
+      })
+    ).codigo,
+  ).toBe("preparado");
+  expect((await ia.alterar(a, permissao, false, 1)).receipt.result).toBe("applied");
+  if (!preparo.confirmar) throw new Error("Falta confirmar o resultado.");
+  const confirmar = preparo.confirmar;
+  await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+    expect(
+      await confirmar({
+        banco,
+        titular: a.titular,
+        fuso: "UTC" as Contexto["fuso"],
+        agora: ambiente.relogio.agora(),
+      }),
+    ).toBe(false);
+  });
+  expect(gravar).not.toHaveBeenCalled();
 });

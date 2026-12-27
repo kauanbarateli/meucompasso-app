@@ -25,6 +25,7 @@
     "@app/cliente": "workspace:*",
     "@app/cofre": "workspace:*",
     "@app/conta": "workspace:*",
+    "@app/conexoes": "workspace:*",
     "@app/financas": "workspace:*",
     "@app/habitos": "workspace:*",
     "@app/notas": "workspace:*",

@@ -14,3 +14,6 @@ Tudo começa desligado. O Cofre fica fora do catálogo. Retirar a autorização 
 O simulador sintético está em `@app/conectores/simulador-ia`. Rode `pnpm vitest run modules/assistente/tests/dominio.test.ts apps/web/tests/assistente.banco.test.ts --maxWorkers=2` pela fila da máquina. Veja as ameaças e os limites em [ADR 0056](../../docs/adr/0056-autorizacao-por-fonte-da-ia.md).
 
 A cópia inclui as permissões e o uso de inteligência artificial. **Ameaça:** uma leitura sem filtro pode expor escolhas de outra conta. **Motivo:** as projeções filtram o titular e usam a política por linha. **Limite:** o retrato legado materializa as linhas deste módulo e pode ter instante diferente dos demais.
+
+A previsão local consulta apenas fontes já autorizadas e não despacha ao fornecedor. Uma fonte pode fornecer partes do mesmo pedido; a reserva e a confirmação de permissão continuam valendo para o conjunto inteiro.
+A fonte de perguntas de Tarefas compartilha o cálculo do bloco de hoje. A resposta pronta usa a capacidade da sessão e as permissões nativas das origens, sem chamar um fornecedor; a pergunta livre ainda não está ligada. Decisão: [ADR 0114](../../docs/adr/0114-perguntas-com-fontes.md).

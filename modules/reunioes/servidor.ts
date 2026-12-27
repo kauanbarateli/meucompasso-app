@@ -4,9 +4,11 @@ import {
   cabecalhoDaTranscricao,
   existeTranscricaoNoDrive,
   registrarTranscricaoNoDrive,
+  revisarTranscricaoNoDrive,
   travarDrive,
   trechosDaTranscricaoNoDrive,
 } from "@app/arquivos/servidor";
+import { type Id, identificador } from "@app/base/identificadores";
 import {
   contaComAceite,
   type Diagnostico,
@@ -29,9 +31,11 @@ import {
   reabrirCancelados,
   SEM_PENDENCIAS,
   type Transacao,
+  travarContadorDeMudancas,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
+  type AutorizacaoDeCalendario,
   type AutorizacaoManual,
   idDaPublicacao,
   pedidoDeTranscricao,
@@ -40,17 +44,46 @@ import {
   validarAutorizacao,
   validarTranscricao,
 } from "./contrato.ts";
+import { permiteTranscricaoPorCalendario } from "./dominio.ts";
 import { conexoesDeTranscricao, encerrarConexaoDeTranscricao } from "./lib/dispositivos.ts";
+import type { FonteDeOcorrenciasDeTranscricao } from "./lib/fontes-de-calendario.ts";
 import { inventario } from "./lib/inventario.ts";
 import { FalhaDePublicacao, lerPedido } from "./lib/pedido.ts";
+import {
+  type AoAlterarRegra,
+  comandosDeCalendario,
+  consultaDeRegrasDeTranscricao,
+} from "./lib/regras-de-calendario.ts";
+import { comandosDeResumo, consultarResumo, type PreverResumo } from "./lib/resumo.ts";
 import { reuniaoVinculavel } from "./lib/vinculavel.ts";
+import { comandosDeVinculo, consultaDeCandidatos } from "./lib/vinculo-manual.ts";
+
+/** TB03 chama esta porta na transação da revisão ou da retirada, sob a trava do titular. */
+export async function apagarDerivadosDaTranscricao(
+  contexto: Contexto,
+  transcricao: string,
+  novaRevisao: number,
+): Promise<void> {
+  if (!Number.isSafeInteger(novaRevisao) || novaRevisao < 1)
+    throw new RangeError("Revisão inválida.");
+  await travarContadorDeMudancas(contexto);
+  await sql`DELETE FROM meeting_derivatives
+    WHERE owner_id = ${contexto.titular} AND transcript_id = ${transcricao}`.execute(
+    contexto.banco,
+  );
+  await sql`UPDATE meeting_summary_state SET status = 'desatualizado', source_revision = ${novaRevisao},
+      request_id = NULL, estimated_cents = NULL, version = version + 1, changed_at = ${contexto.agora}, changed_channel = 'trabalho'
+    WHERE owner_id = ${contexto.titular} AND id = ${transcricao}`.execute(contexto.banco);
+}
 
 export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
+const CAPACIDADE_DE_OCORRENCIAS = "transcricoes.ocorrencias";
 
 const PUBLICACOES = "/api/v1/timbro/publications";
 const TRANSCRICOES = "/api/v1/timbro/transcripts";
 const CONTA_LIGADA = "/api/v1/timbro/account";
-export const CAMINHOS_DO_TIMBRO = [PUBLICACOES, TRANSCRICOES, CONTA_LIGADA] as const;
+const OCORRENCIAS = "/api/v1/timbro/occurrences";
+export const CAMINHOS_DO_TIMBRO = [PUBLICACOES, TRANSCRICOES, CONTA_LIGADA, OCORRENCIAS] as const;
 
 function idNoCaminho(caminho: string, prefixo: string) {
   const id = caminho.slice(prefixo.length + 1);
@@ -64,20 +97,74 @@ interface Publicacao {
   document_id: string | null;
   version: number;
   digest: Buffer | null;
+  mode: "manual" | "calendar";
+  rule_id: string | null;
+  rule_version: number | null;
+  occurrence_ref: string | null;
+  device_id: string | null;
+  take_over: boolean;
 }
 
-type TitularDaPublicacao = Pick<Sessao, "titular" | "cliente">;
+type TitularDaPublicacao = Pick<Sessao, "titular" | "cliente" | "aparelho">;
 
-async function lerPublicacao(banco: Transacao, sessao: TitularDaPublicacao, id: string) {
+/** O cliente é o mesmo em todos os Macs: quem distingue a instalação é o aparelho. */
+const instalacaoDe = (sessao: TitularDaPublicacao) => sessao.aparelho ?? sessao.cliente;
+
+const daMesmaInstalacao = (publicacao: Publicacao, sessao: TitularDaPublicacao) =>
+  publicacao.device_id === null || publicacao.device_id === instalacaoDe(sessao);
+
+async function buscarPublicacao(banco: Transacao, sessao: TitularDaPublicacao, id: string) {
   const {
     rows: [publicacao],
   } = await sql<Publicacao>`
-    SELECT id, session_id, notice_version, document_id, version, digest
+    SELECT id, session_id, notice_version, document_id, version, digest, mode, rule_id, rule_version, occurrence_ref, device_id, take_over
     FROM meeting_publications
     WHERE owner_id = ${sessao.titular} AND client_id = ${sessao.cliente} AND id = ${id}
   `.execute(banco);
+  return publicacao;
+}
+
+async function lerPublicacao(banco: Transacao, sessao: TitularDaPublicacao, id: string) {
+  const publicacao = await buscarPublicacao(banco, sessao, id);
   if (!publicacao) throw new Recusa("nao_encontrado");
   return publicacao;
+}
+
+interface Recebida {
+  version: number;
+  document_id: Id;
+  device_id: string | null;
+}
+
+/** A atual é a maior revisão recebida da sessão, por qualquer instalação do mesmo titular. */
+async function revisaoRecebida(banco: Transacao, titular: Sessao["titular"], sessao: string) {
+  const {
+    rows: [atual],
+  } = await sql<Recebida>`
+    SELECT version, document_id, device_id FROM meeting_publications
+    WHERE owner_id = ${titular} AND session_id = ${sessao} AND document_id IS NOT NULL
+    ORDER BY version DESC LIMIT 1
+  `.execute(banco);
+  return atual;
+}
+
+/** A ordem do contrato: retirada, revisão antiga, salto e, só então, o emissor. */
+async function conferirSequencia(
+  banco: Transacao,
+  sessao: TitularDaPublicacao,
+  atual: Recebida | undefined,
+  { revisao, troca }: { revisao: number; troca: boolean },
+) {
+  if (atual && !(await existeTranscricaoNoDrive(banco, sessao.titular, atual.document_id))) {
+    throw new FalhaDePublicacao(410, "publicacao_retirada");
+  }
+  const corrente = atual?.version ?? 0;
+  if (revisao <= corrente) throw new FalhaDePublicacao(409, "revisao_antiga", corrente);
+  // Com o número: depois de uma cópia restaurada, o aplicativo volta a contar daqui.
+  if (revisao > corrente + 1) throw new FalhaDePublicacao(409, "revisao_indisponivel", corrente);
+  if (atual?.device_id && atual.device_id !== instalacaoDe(sessao) && !troca) {
+    throw new FalhaDePublicacao(409, "outro_emissor");
+  }
 }
 
 function estado(publicacao: Publicacao) {
@@ -104,33 +191,167 @@ async function estadoAtual(banco: Transacao, titular: Sessao["titular"], publica
   return estado(publicacao);
 }
 
+async function conferirCalendario(
+  contexto: Contexto,
+  sessao: TitularDaPublicacao,
+  dados: Pick<AutorizacaoDeCalendario, "ruleId" | "ruleVersion" | "occurrenceRef">,
+  fonte: FonteDeOcorrenciasDeTranscricao | undefined,
+) {
+  if (!fonte || !sessao.aparelho || !idDaPublicacao.safeParse(dados.occurrenceRef).success)
+    throw new FalhaDePublicacao(403, "calendario_indisponivel");
+  const { rows } = await sql<{
+    titular: string;
+    regra: string;
+    versao_da_regra: number;
+    calendario: string;
+    ativa: boolean;
+    instalacao: string;
+    ocorrencia: string;
+    versao_da_ocorrencia: string;
+    inicio: Date;
+    fim: Date;
+    expira: Date;
+    versao_referencia: number;
+  }>`SELECT r.owner_id AS titular, r.id AS regra, r.version AS versao_da_regra,
+      r.calendar_id AS calendario, r.enabled AS ativa, o.device_id AS instalacao,
+      o.occurrence_key AS ocorrencia, o.occurrence_version AS versao_da_ocorrencia,
+      o.starts_at AS inicio, o.ends_at AS fim, o.expires_at AS expira, o.rule_version AS versao_referencia
+    FROM meeting_calendar_rules r JOIN meeting_occurrence_refs o
+      ON o.owner_id = r.owner_id AND o.rule_id = r.id
+    WHERE r.owner_id = ${contexto.titular} AND r.id = ${dados.ruleId} AND o.id = ${dados.occurrenceRef}
+    FOR UPDATE OF r, o`.execute(contexto.banco);
+  const linha = rows[0];
+  if (!linha) throw new FalhaDePublicacao(403, "calendario_indisponivel");
+  const atual = await fonte.ocorrencia(contexto, {
+    calendario: linha.calendario,
+    ocorrencia: linha.ocorrencia,
+    desde: new Date(linha.inicio.getTime() - 1).toISOString(),
+    ate: new Date(linha.fim.getTime() + 1).toISOString(),
+  });
+  if (
+    !atual.existe ||
+    !atual.versao ||
+    !permiteTranscricaoPorCalendario(
+      {
+        titular: contexto.titular,
+        instalacao: sessao.aparelho,
+        regra: dados.ruleId,
+        versaoDaRegra: dados.ruleVersion,
+        ocorrencia: linha.ocorrencia,
+        versaoDaOcorrencia: atual.versao,
+        agoraMs: Date.parse(contexto.agora),
+      },
+      {
+        titular: linha.titular,
+        id: linha.regra,
+        versao: linha.versao_da_regra,
+        calendario: linha.calendario,
+        ativa: linha.ativa,
+      },
+      {
+        titular: linha.titular,
+        instalacao: linha.instalacao,
+        regra: linha.regra,
+        versaoDaRegra: linha.versao_referencia,
+        calendario: linha.calendario,
+        ocorrencia: linha.ocorrencia,
+        versaoDaOcorrencia: linha.versao_da_ocorrencia,
+        fimMs: linha.fim.getTime(),
+        expiraMs: linha.expira.getTime(),
+      },
+    )
+  )
+    throw new FalhaDePublicacao(403, "calendario_indisponivel");
+}
+
 async function autorizar(
-  { banco, agora }: Contexto,
+  contexto: Contexto,
   sessao: TitularDaPublicacao,
   id: string,
-  dados: AutorizacaoManual,
+  dados: AutorizacaoManual | AutorizacaoDeCalendario,
+  fonte: FonteDeOcorrenciasDeTranscricao | undefined,
 ) {
-  const { numAffectedRows } = await sql`
-    INSERT INTO meeting_publications (owner_id, id, session_id, client_id, mode, notice_version, authorized_at)
-    VALUES (${sessao.titular}, ${id}, ${dados.sessionId}, ${sessao.cliente}, ${dados.mode}, ${dados.noticeVersion}, ${agora})
-    ON CONFLICT DO NOTHING
-  `.execute(banco);
-  if (!numAffectedRows) {
-    const {
-      rows: [emOutraPublicacao],
-    } = await sql<{ id: string }>`
-      SELECT id FROM meeting_publications
-      WHERE owner_id = ${sessao.titular} AND client_id = ${sessao.cliente} AND session_id = ${dados.sessionId}
+  const { banco, agora } = contexto;
+  if (dados.mode === "calendar") await conferirCalendario(contexto, sessao, dados, fonte);
+  const pedida = { revisao: dados.revision ?? 1, troca: dados.takeOver ?? false };
+  if (!(await buscarPublicacao(banco, sessao, id))) {
+    const atual = await revisaoRecebida(banco, sessao.titular, dados.sessionId);
+    await conferirSequencia(banco, sessao, atual, pedida);
+    await sql`
+      INSERT INTO meeting_publications
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, version, device_id, take_over, rule_id, rule_version, occurrence_ref)
+      VALUES (${sessao.titular}, ${id}, ${dados.sessionId}, ${sessao.cliente}, ${dados.mode},
+        ${dados.noticeVersion}, ${agora}, ${pedida.revisao}, ${instalacaoDe(sessao)}, ${pedida.troca},
+        ${dados.mode === "calendar" ? dados.ruleId : null}, ${dados.mode === "calendar" ? dados.ruleVersion : null},
+        ${dados.mode === "calendar" ? dados.occurrenceRef : null})
+      ON CONFLICT (owner_id, id) DO NOTHING
     `.execute(banco);
-    if (emOutraPublicacao && emOutraPublicacao.id !== id) {
-      throw new FalhaDePublicacao(409, "sessao_ja_autorizada");
-    }
   }
-  const atual = await lerPublicacao(banco, sessao, id);
-  if (atual.session_id !== dados.sessionId || atual.notice_version !== dados.noticeVersion) {
+  // Repetir a mesma autorização vale mesmo depois de revisão mais nova: ela não grava texto.
+  const publicacao = await lerPublicacao(banco, sessao, id);
+  if (
+    publicacao.session_id !== dados.sessionId ||
+    publicacao.notice_version !== dados.noticeVersion ||
+    publicacao.version !== pedida.revisao ||
+    publicacao.take_over !== pedida.troca ||
+    !daMesmaInstalacao(publicacao, sessao) ||
+    publicacao.mode !== dados.mode ||
+    (dados.mode === "calendar" &&
+      (publicacao.rule_id !== dados.ruleId ||
+        publicacao.rule_version !== dados.ruleVersion ||
+        publicacao.occurrence_ref !== dados.occurrenceRef ||
+        publicacao.device_id !== sessao.aparelho))
+  ) {
     throw new FalhaDePublicacao(409, "autorizacao_diferente");
   }
-  return estadoAtual(banco, sessao.titular, atual);
+  return estadoAtual(banco, sessao.titular, publicacao);
+}
+
+async function revisarDocumento(
+  contexto: Contexto,
+  documento: Id,
+  dados: Transcricao,
+  json: string,
+) {
+  const revisado = await revisarTranscricaoNoDrive(contexto, {
+    id: documento,
+    revisao: dados.revision,
+    json,
+    bytes: Buffer.byteLength(json, "utf8"),
+  });
+  if (!revisado) throw new FalhaDePublicacao(410, "publicacao_retirada");
+  await apagarDerivadosDaTranscricao(contexto, documento, dados.revision);
+  return documento;
+}
+
+async function criarDocumento(
+  contexto: Contexto,
+  dados: Transcricao,
+  json: string,
+  ids: FontesDaApi["ids"],
+) {
+  const id = ids.novo();
+  const registrado = await registrarTranscricaoNoDrive(contexto, {
+    id,
+    pasta: ids.novo(),
+    mes: dados.startedAt.slice(0, 7),
+    titulo: dados.title,
+    json,
+    bytes: Buffer.byteLength(json, "utf8"),
+  });
+  if (!registrado) throw new FalhaDePublicacao(409, "drive_indisponivel");
+  return id;
+}
+
+/** Um preparo que ainda espera já vai ler o texto novo: só agenda outro se não houver. */
+async function agendarPreparo(contexto: Contexto, documento: Id, id: Id) {
+  const { rows } = await sql`
+    SELECT 1 FROM jobs WHERE owner_id = ${contexto.titular} AND kind = 'reunioes'
+      AND entity_type = 'transcricao' AND entity_id = ${documento} AND status = 'pending'
+  `.execute(contexto.banco);
+  if (rows.length) return;
+  // A fila só toma o trabalho quando o módulo de indexação estiver instalado.
+  await agendar(contexto, { id, modulo: "reunioes", tipo: "transcricao", entidade: documento });
 }
 
 async function publicar(
@@ -139,11 +360,31 @@ async function publicar(
   dados: Transcricao,
   chave: string,
   fontes: Pick<FontesDaApi, "chave" | "ids">,
+  fonte: FonteDeOcorrenciasDeTranscricao | undefined,
 ) {
   const { banco, titular, agora } = contexto;
   const atual = await lerPublicacao(banco, sessao, dados.publicationId);
-  if (atual.session_id !== dados.sessionId) throw new Recusa("nao_encontrado");
-  if (dados.revision !== 1) throw new FalhaDePublicacao(409, "revisao_indisponivel");
+  if (atual.session_id !== dados.sessionId || !daMesmaInstalacao(atual, sessao))
+    throw new Recusa("nao_encontrado");
+  if (atual.mode === "calendar") {
+    if (
+      !atual.rule_id ||
+      !atual.rule_version ||
+      !atual.occurrence_ref ||
+      atual.device_id !== sessao.aparelho
+    )
+      throw new FalhaDePublicacao(403, "calendario_indisponivel");
+    await conferirCalendario(
+      contexto,
+      sessao,
+      {
+        ruleId: atual.rule_id,
+        ruleVersion: atual.rule_version,
+        occurrenceRef: atual.occurrence_ref,
+      },
+      fonte,
+    );
+  }
 
   // O validador devolve os campos na ordem do esquema, preservando a ordem das listas.
   const json = JSON.stringify(dados);
@@ -157,60 +398,76 @@ async function publicar(
     SELECT publication_id FROM meeting_delivery_keys
     WHERE owner_id = ${titular} AND client_id = ${sessao.cliente} AND id = ${chave}
   `.execute(banco);
-  if (
-    (repeticao && repeticao.publication_id !== dados.publicationId) ||
-    (atual.digest && !timingSafeEqual(atual.digest, digest))
-  ) {
-    throw new FalhaDePublicacao(409, "conteudo_diferente");
-  }
-
-  let documento = atual.document_id;
-  if (documento) {
-    if (!(await existeTranscricaoNoDrive(banco, titular, documento))) {
+  // Só a mesma chave com o mesmo conteúdo é repetição: devolve o recibo original, mesmo depois
+  // de uma revisão mais nova. Outra chave concorre como qualquer entrega.
+  if (repeticao) {
+    if (
+      repeticao.publication_id !== dados.publicationId ||
+      !atual.digest ||
+      !timingSafeEqual(atual.digest, digest)
+    ) {
+      throw new FalhaDePublicacao(409, "conteudo_diferente");
+    }
+    if (atual.document_id && !(await existeTranscricaoNoDrive(banco, titular, atual.document_id))) {
       throw new FalhaDePublicacao(410, "publicacao_retirada");
     }
-  } else {
-    const id = fontes.ids.novo();
-    const registrado = await registrarTranscricaoNoDrive(contexto, {
-      id,
-      pasta: fontes.ids.novo(),
-      mes: dados.startedAt.slice(0, 7),
-      titulo: dados.title,
-      json,
-      bytes: Buffer.byteLength(json, "utf8"),
-    });
-    if (!registrado) throw new FalhaDePublicacao(409, "drive_indisponivel");
-    documento = id;
-    await sql`
-      UPDATE meeting_publications SET document_id = ${documento}, digest = ${digest}
-      WHERE owner_id = ${titular} AND id = ${atual.id} AND client_id = ${sessao.cliente}
-    `.execute(banco);
-    // A fila só toma o trabalho quando o módulo de indexação estiver instalado.
-    await agendar(contexto, {
-      id: fontes.ids.novo(),
-      modulo: "reunioes",
-      tipo: "transcricao",
-      entidade: id,
-    });
+    return estado(atual);
   }
-  if (!repeticao) {
-    await sql`
-      INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
-      VALUES (${titular}, ${sessao.cliente}, ${chave}, ${atual.id}, ${agora})
-    `.execute(banco);
+
+  const anterior = await revisaoRecebida(banco, titular, dados.sessionId);
+  await conferirSequencia(banco, sessao, anterior, {
+    revisao: dados.revision,
+    troca: atual.take_over,
+  });
+  // O texto é o da revisão que a pessoa autorizou.
+  if (dados.revision !== atual.version) {
+    throw new FalhaDePublicacao(409, "revisao_indisponivel", anterior?.version ?? 0);
   }
+
+  const documento = anterior
+    ? await revisarDocumento(contexto, anterior.document_id, dados, json)
+    : await criarDocumento(contexto, dados, json, fontes.ids);
+  await sql`
+    UPDATE meeting_publications SET document_id = ${documento}, digest = ${digest}
+    WHERE owner_id = ${titular} AND id = ${atual.id} AND client_id = ${sessao.cliente}
+  `.execute(banco);
+  await agendarPreparo(contexto, documento, fontes.ids.novo());
+  await sql`
+    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+    VALUES (${titular}, ${sessao.cliente}, ${chave}, ${atual.id}, ${agora})
+  `.execute(banco);
   return estado({ ...atual, document_id: documento });
 }
 
+/** Pergunta usada pela montagem para manter sincronizado um calendário autorizado. */
+export async function calendarioComTranscricaoAutorizada(contexto: Contexto, calendario: string) {
+  const { rows } = await sql`SELECT 1 FROM meeting_calendar_rules
+    WHERE owner_id = ${contexto.titular} AND calendar_id = ${calendario} AND enabled = true`.execute(
+    contexto.banco,
+  );
+  return rows.length > 0;
+}
+
+export type {
+  FonteDeOcorrenciasDeTranscricao,
+  OcorrenciaDoCalendario,
+} from "./lib/fontes-de-calendario.ts";
+
 export function criarApiDoTimbro(
   fontes: FontesDaApi,
-  { recebimentoAtivo = true }: { recebimentoAtivo?: boolean } = {},
+  {
+    recebimentoAtivo = true,
+    fonteDeOcorrencias,
+  }: {
+    recebimentoAtivo?: boolean;
+    fonteDeOcorrencias?: FonteDeOcorrenciasDeTranscricao;
+  } = {},
 ) {
   return {
     async tratar(pedido: Request): Promise<Response> {
       const inicio = performance.now();
       const consulta = pedido.method === "GET";
-      const nota: Diagnostico & { revisao?: number } = {
+      const nota: Diagnostico = {
         evento: consulta ? "consulta" : "comando",
         nome: "publicacaoDeTranscricao",
         canal: null,
@@ -225,10 +482,15 @@ export function criarApiDoTimbro(
         });
         if (!sessao) throw new Recusa("sem_sessao");
         nota.canal = sessao.canal;
+        const caminho = new URL(pedido.url).pathname;
+        const listaDeOcorrencias = caminho === OCORRENCIAS && pedido.method === "GET";
+        const capacidade = listaDeOcorrencias
+          ? CAPACIDADE_DE_OCORRENCIAS
+          : CAPACIDADE_DE_PUBLICACAO;
         if (
           sessao.canal !== "timbro" ||
           sessao.capacidades === "todas" ||
-          !sessao.capacidades.has(CAPACIDADE_DE_PUBLICACAO)
+          !sessao.capacidades.has(capacidade)
         ) {
           await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
             contaComAceite(fontes, banco, sessao.titular),
@@ -245,7 +507,6 @@ export function criarApiDoTimbro(
               { banco, titular: sessao.titular },
             ),
           );
-        const caminho = new URL(pedido.url).pathname;
         if (caminho === CONTA_LIGADA && pedido.method === "GET") {
           const conta = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
             await contaComAceite(fontes, banco, sessao.titular);
@@ -274,6 +535,81 @@ export function criarApiDoTimbro(
             },
             { headers },
           );
+        }
+        if (listaDeOcorrencias) {
+          if (!fonteDeOcorrencias || !sessao.aparelho) throw new Recusa("sem_permissao");
+          const fonte = fonteDeOcorrencias;
+          const aparelho = sessao.aparelho;
+          const ocorrencias = await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
+            const { fuso } = await contaComAceite(fontes, banco, sessao.titular);
+            const agora = fontes.relogio.agora();
+            const contexto: Contexto = { banco, titular: sessao.titular, agora, fuso };
+            await travarDrive(contexto);
+            await exigirModuloLigado(fontes.interruptores, { id: "reunioes" }, contexto);
+            const recusa = await conferirClienteNaTransacao(
+              banco,
+              pedido,
+              sessao,
+              capacidade,
+              agora,
+            );
+            if (recusa) throw new Recusa(recusa);
+            const { rows: regras } = await sql<{
+              id: string;
+              calendar_id: string;
+              version: number;
+            }>`
+              SELECT id, calendar_id, version FROM meeting_calendar_rules
+              WHERE owner_id = ${sessao.titular} AND enabled = true FOR SHARE`.execute(banco);
+            if (!regras.length) return [];
+            const nomes = await fonte.calendarios(contexto);
+            const ate = new Date(Date.parse(agora) + 24 * 60 * 60 * 1000).toISOString();
+            const candidatas = await fonte.ocorrencias(contexto, {
+              desde: agora,
+              ate,
+              calendarios: regras.map((regra) => regra.calendar_id),
+            });
+            if (candidatas.length > 1000) throw new Recusa("indisponivel");
+            await sql`DELETE FROM meeting_occurrence_refs WHERE owner_id = ${sessao.titular} AND expires_at <= ${agora}`.execute(
+              banco,
+            );
+            const resultado = [];
+            for (const item of candidatas) {
+              const regra = regras.find((valor) => valor.calendar_id === item.calendario);
+              const calendario = nomes.find((valor) => valor.id === item.calendario);
+              const inicioMs = Date.parse(item.inicio),
+                fimMs = Date.parse(item.fim);
+              if (
+                !regra ||
+                !calendario ||
+                !Number.isFinite(inicioMs) ||
+                !Number.isFinite(fimMs) ||
+                inicioMs > Date.parse(ate) ||
+                fimMs <= Date.parse(agora) ||
+                fimMs <= inicioMs ||
+                !item.versao
+              )
+                continue;
+              const id = fontes.ids.novo();
+              const expira = new Date(fimMs + 30 * 24 * 60 * 60 * 1000).toISOString();
+              await sql`INSERT INTO meeting_occurrence_refs
+                (owner_id,id,rule_id,rule_version,device_id,occurrence_key,occurrence_version,starts_at,ends_at,expires_at)
+                VALUES (${sessao.titular},${id},${regra.id},${regra.version},${aparelho},${item.ocorrencia},${item.versao},${item.inicio},${item.fim},${expira})`.execute(
+                banco,
+              );
+              resultado.push({
+                occurrenceRef: id,
+                ruleId: regra.id,
+                ruleVersion: regra.version,
+                calendarName: calendario.nome,
+                title: item.titulo,
+                startsAt: item.inicio,
+                endsAt: item.fim,
+              });
+            }
+            return resultado;
+          });
+          return Response.json({ occurrences: ocorrencias }, { headers });
         }
         const publicacao = idNoCaminho(caminho, PUBLICACOES);
         const envio = pedido.method === "PUT" ? idNoCaminho(caminho, TRANSCRICOES) : undefined;
@@ -333,18 +669,17 @@ export function criarApiDoTimbro(
           nota.revisao = dados.revision;
           if (dados.sessionId !== id) throw new FalhaDePublicacao(422, "sessao_diferente");
           const resposta = await gravar((contexto) =>
-            publicar(contexto, sessao, dados, chave.data, fontes),
+            publicar(contexto, sessao, dados, chave.data, fontes, fonteDeOcorrencias),
           );
           return Response.json(resposta, { headers });
         }
         if (pedido.method === "PUT") {
           const entrada = validarAutorizacao(await ler());
-          if (entrada.code !== undefined) {
-            const status = entrada.code === "calendario_indisponivel" ? 403 : 422;
-            throw new FalhaDePublicacao(status, entrada.code);
-          }
+          if (entrada.code !== undefined) throw new FalhaDePublicacao(422, entrada.code);
           const dados = entrada.dados;
-          const resposta = await gravar((contexto) => autorizar(contexto, sessao, id, dados));
+          const resposta = await gravar((contexto) =>
+            autorizar(contexto, sessao, id, dados, fonteDeOcorrencias),
+          );
           return Response.json(resposta, { headers });
         }
 
@@ -370,6 +705,7 @@ export function criarApiDoTimbro(
           {
             code: falha.code,
             requestId: nota.request_id,
+            ...(falha.revisaoAtual !== undefined && { currentRevision: falha.revisaoAtual }),
             ...(falha.code === "drive_indisponivel" && {
               message: "Libere espaço na pasta Reuniões no Drive e tente enviar novamente.",
             }),
@@ -398,6 +734,10 @@ const publicacoesNaCopia = parteDaContaPorId(
         "authorized_at",
         "version",
         "document_id",
+        "rule_id",
+        "rule_version",
+        "device_id",
+        "take_over",
       ])
       .where("owner_id", "=", titular),
   "id",
@@ -408,10 +748,104 @@ const publicacoesNaCopia = parteDaContaPorId(
       campos: {
         session_id: { rotulo: "Identificador da sessão" },
         client_id: { rotulo: "Cliente autorizado" },
-        mode: { rotulo: "Modo de autorização", codigos: ["manual"], valores: { manual: "Manual" } },
+        mode: {
+          rotulo: "Modo de autorização",
+          codigos: ["manual", "calendar"],
+          valores: { manual: "Manual", calendar: "Calendário" },
+        },
         notice_version: { rotulo: "Versão do aviso" },
         authorized_at: { rotulo: "Autorizada em", formato: "instante" },
+        version: { rotulo: "Revisão" },
         document_id: { rotulo: "Identificador da transcrição no Drive" },
+        rule_id: { rotulo: "Regra de calendário" },
+        rule_version: { rotulo: "Versão da regra" },
+        device_id: { rotulo: "Instalação que pediu" },
+        take_over: { rotulo: "Troca de instalação confirmada" },
+      },
+    },
+  },
+);
+
+const regrasNaCopia = parteDaContaPorId(
+  "regras_de_transcricao_por_calendario",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("meeting_calendar_rules")
+      .select(["id", "calendar_id", "enabled", "version", "changed_at"])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Regras de transcrição por calendário",
+      arquivo: "regras-de-transcricao-por-calendario",
+      campos: {
+        calendar_id: { rotulo: "Identificador do calendário" },
+        enabled: { rotulo: "Envio autorizado" },
+        changed_at: { rotulo: "Última alteração", formato: "instante" },
+      },
+    },
+  },
+);
+
+const vinculosNaCopia = parteDaContaPorId(
+  "vinculos_de_reunioes",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("meeting_event_links")
+      .select([
+        "document_id as id",
+        "calendar_id",
+        "occurrence_key",
+        "occurrence_version",
+        "starts_at",
+        "ends_at",
+        "version",
+        "changed_at",
+      ])
+      .where("owner_id", "=", titular),
+  "document_id",
+  {
+    leitura: {
+      titulo: "Vínculos de reuniões",
+      arquivo: "vinculos-de-reunioes",
+      campos: {
+        calendar_id: { rotulo: "Identificador do calendário" },
+        occurrence_key: { rotulo: "Referência da ocorrência" },
+        occurrence_version: { rotulo: "Versão da ocorrência" },
+        starts_at: { rotulo: "Início", formato: "instante" },
+        ends_at: { rotulo: "Fim", formato: "instante" },
+        changed_at: { rotulo: "Última alteração", formato: "instante" },
+      },
+    },
+  },
+);
+
+const derivadosNaCopia = parteDaContaPorId(
+  "derivados-de-transcricoes",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("meeting_derivatives")
+      .select([
+        "id",
+        "version",
+        "transcript_id",
+        "source_revision",
+        "kind",
+        "content",
+        "created_at",
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Derivados de transcrições",
+      arquivo: "derivados-de-transcricoes",
+      campos: {
+        transcript_id: { rotulo: "Identificador da transcrição" },
+        source_revision: { rotulo: "Revisão da transcrição" },
+        kind: { rotulo: "Tipo" },
+        content: { rotulo: "Conteúdo" },
+        created_at: { rotulo: "Criado em", formato: "instante" },
       },
     },
   },
@@ -434,41 +868,97 @@ const trechosDaTranscricao: Consulta<{ id: string; offset: number }, unknown> = 
   montar: (dados) => dados,
 };
 
-export const reunioesNoServidor = definirServidor({
-  id: "reunioes",
-  desativacao: {
-    desativavel: true,
-    para: {
-      conexoes: ["Envio de transcrições pelo Timbro"],
-      avisos: [],
-      trabalhos: ["Preparo das transcrições recebidas"],
+export function criarReunioesNoServidor(
+  prever?: PreverResumo,
+  aoAlterarRegra?: AoAlterarRegra,
+  fonte?: FonteDeOcorrenciasDeTranscricao,
+) {
+  const resumoDaReuniao: Consulta<{ id: string }, unknown> = {
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "arquivos:ler",
+    entrada: pedidoDeTranscricao,
+    carregar: (contexto, { id }) => consultarResumo(contexto, identificador(id), prever),
+    montar: (dados) => dados,
+  };
+  return definirServidor({
+    id: "reunioes",
+    desativacao: {
+      desativavel: true,
+      para: {
+        conexoes: ["Envio de transcrições pelo Timbro"],
+        avisos: [],
+        trabalhos: ["Preparo das transcrições recebidas", "Geração de resumos de reuniões"],
+      },
+      pausar: SEM_PENDENCIAS,
+      async retomar(contexto) {
+        await reabrirCancelados(contexto, "reunioes");
+        await sql`UPDATE jobs SET status='pending', attempts=0, finished_at=NULL, version=version+1,
+          error_type=NULL, error_code=NULL WHERE owner_id=${contexto.titular}
+          AND kind='assistente' AND entity_type='resumo_reuniao' AND status='canceled'
+          AND error_code='modulo_desativado'`.execute(contexto.banco);
+      },
     },
-    pausar: SEM_PENDENCIAS,
-    retomar: (contexto) => reabrirCancelados(contexto, "reunioes"),
-  },
-  vinculaveis: [reuniaoVinculavel],
-  inventario,
-  rotulosDeCapacidade: {
-    "transcricoes.publicar": "Publicar transcrições confirmadas",
-    "transcricoes.consultar": "Consultar recibos de publicações",
-    "transcricoes.retirar": "Retirar publicações autorizadas",
-  },
-  comandos: { encerrarConexaoDeTranscricao },
-  consultas: { conexoesDeTranscricao, detalheDaTranscricao, trechosDaTranscricao },
-  dadosDaConta: {
-    partes: [publicacoesNaCopia],
-    async exportar({ banco, titular }: Contexto) {
-      const { rows } = await sql`
-        SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id
+    vinculaveis: [reuniaoVinculavel],
+    inventario,
+    rotulosDeCapacidade: {
+      "transcricoes.publicar": "Publicar transcrições confirmadas",
+      "transcricoes.consultar": "Consultar recibos de publicações",
+      "transcricoes.ocorrencias": "Ver reuniões dos calendários autorizados",
+      "transcricoes.retirar": "Retirar publicações autorizadas",
+    },
+    comandos: {
+      encerrarConexaoDeTranscricao,
+      ...comandosDeResumo(prever),
+      ...comandosDeCalendario(aoAlterarRegra),
+      ...comandosDeVinculo(fonte),
+    },
+    consultas: {
+      conexoesDeTranscricao,
+      detalheDaTranscricao,
+      trechosDaTranscricao,
+      resumoDaReuniao,
+      regrasDeTranscricao: consultaDeRegrasDeTranscricao(fonte),
+      candidatosDeVinculoDeTranscricao: consultaDeCandidatos(fonte),
+    },
+    dadosDaConta: {
+      partes: [publicacoesNaCopia, regrasNaCopia, vinculosNaCopia, derivadosNaCopia],
+      async exportar({ banco, titular }: Contexto) {
+        const { rows } = await sql`
+        SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id, rule_id, rule_version, device_id, take_over
         FROM meeting_publications WHERE owner_id = ${titular} ORDER BY id
       `.execute(banco);
-      return { publications: rows };
+        const regras =
+          await sql`SELECT id, calendar_id, enabled, version, changed_at FROM meeting_calendar_rules WHERE owner_id = ${titular} ORDER BY id`.execute(
+            banco,
+          );
+        const vinculos =
+          await sql`SELECT document_id, calendar_id, occurrence_key, occurrence_version, starts_at, ends_at, version, changed_at FROM meeting_event_links WHERE owner_id = ${titular} ORDER BY document_id`.execute(
+            banco,
+          );
+        const derivados =
+          await sql`SELECT id, transcript_id, source_revision, kind, content, created_at, version FROM meeting_derivatives WHERE owner_id = ${titular} ORDER BY id`.execute(
+            banco,
+          );
+        return {
+          publications: rows,
+          regras: regras.rows,
+          vinculos: vinculos.rows,
+          derivatives: derivados.rows,
+        };
+      },
+      async excluirDoTitular({ banco, titular }: Contexto) {
+        await sql`DELETE FROM meeting_derivatives WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_summary_state WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_event_links WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_delivery_keys WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_publications WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_occurrence_refs WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_calendar_rules WHERE owner_id = ${titular}`.execute(banco);
+      },
     },
-    async excluir({ banco, titular }: Contexto) {
-      await sql`DELETE FROM meeting_delivery_keys WHERE owner_id = ${titular}`.execute(banco);
-      await sql`DELETE FROM meeting_publications WHERE owner_id = ${titular}`.execute(banco);
-    },
-  },
-});
+  });
+}
+
+export const reunioesNoServidor = criarReunioesNoServidor();
 
 export { comFalhasProgramadas, type FalhaSimulada } from "./lib/simulacao.ts";

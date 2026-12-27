@@ -60,6 +60,33 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertTrue(Servidor.pedidos.isEmpty)
     }
 
+    /// É a resposta que faz a cópia local ser apagada: ela precisa dizer de qual conta.
+    func testContaExcluidaNaRenovacaoChegaComAContaDela() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        _ = await cliente.conta(tela: 1)
+        await portador.falhar(.contaExcluida)
+
+        let resultado = await cliente.consultar("tarefasDeHoje", tela: 1).resultado
+        let conta = await cliente.contaDaJanela(1)
+
+        guard case .falha("conta_excluida", _) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertEqual(conta, "conta-a")
+        XCTAssertTrue(Servidor.pedidos.isEmpty)
+    }
+
+    func testContaSuspensaNaRenovacaoNaoViraFaltaDeResposta() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        _ = await cliente.conta(tela: 1)
+        await portador.falhar(.contaSuspensa)
+
+        let resultado = await cliente.consultar("tarefasDeHoje", tela: 1).resultado
+
+        guard case .falha("conta_suspensa", _) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertTrue(Servidor.pedidos.isEmpty)
+    }
+
     func testSoGetAdotaARenovacaoQueDevolveSemRedeNaPrimeiraFalha() async throws {
         let portador = PortadorDeMentira()
         let cliente = try cliente(portador)

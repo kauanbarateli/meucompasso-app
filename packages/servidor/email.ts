@@ -27,7 +27,7 @@ const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
 
 /** Avisos de segurança: não contam em limite nenhum, e um pedido novo não os tira da fila. */
-const AVISOS: readonly TipoDeEmail[] = ["senha_trocada", "email_trocado"];
+const AVISOS: readonly TipoDeEmail[] = ["senha_trocada", "email_trocado", "exclusao"];
 
 export const LIMITES_DE_EMAIL = {
   /** Na recuperação, contam só os envios cujo link ainda vale. Ajustar à cota do provedor. */
@@ -51,6 +51,7 @@ export const LIMITES_DE_EMAIL = {
     disputa: HORA,
     senha_trocada: DIA,
     email_trocado: DIA,
+    exclusao: DIA,
     aviso: DIA,
   },
   supressaoMs: 180 * DIA,
@@ -146,6 +147,8 @@ interface Conteudo {
   codigo?: string;
   ocorrencia?: string;
   cancelamento?: string;
+  /** Até quando dá para desistir da exclusão, já escrito. */
+  prazo?: string;
 }
 
 async function emTransacao<T>(pool: Pool, executar: (conexao: PoolClient) => Promise<T>) {
@@ -383,7 +386,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     const mensagem = {
       tipo: linha.kind,
       para,
-      ...modeloDeEmail(linha.kind),
+      ...modeloDeEmail(linha.kind, conteudo),
       ...(link && { link }),
       ...(codigo && { codigo }),
       ...(cancelamento && { cancelamento }),
@@ -550,7 +553,8 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     async enfileirar(mensagem, aoGravar) {
       const para = normalizar(mensagem.para);
       if (!ENDERECO.test(para)) return anotar(mensagem.tipo, "endereco_invalido");
-      const { link, codigo, conta, ocorrencia, cancelamento } = mensagem as {
+      const { link, codigo, conta, ocorrencia, cancelamento, prazo } = mensagem as {
+        prazo?: string;
         link?: string;
         codigo?: string;
         conta?: string;
@@ -564,6 +568,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
         ...(conta && mensagem.tipo !== "aviso" && { declarada: true }),
         ...(ocorrencia && { ocorrencia }),
         ...(cancelamento && { cancelamento }),
+        ...(prazo && { prazo }),
       };
       const address_hash = resumo(para);
       const retiradas: unknown[] = [];

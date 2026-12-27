@@ -1,5 +1,6 @@
 /** A janela da busca: o campo em cima, e embaixo os recentes ou os resultados por tipo. */
 import { lerProduto } from "@app/base/produto";
+import { alvoDoComando, type ComandoDeTeclado, pedirComando } from "@app/cliente/comandos";
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
 import {
@@ -15,13 +16,21 @@ import {
 import { type KeyboardEvent as TeclaDoCampo, useEffect, useId, useRef, useState } from "react";
 import { respostaDosRecentes } from "../contrato.ts";
 import {
+  nomeDaCombinacao,
   type Parte,
   palavrasDoTermo,
   quantidadeDeResultados,
   TAMANHO_DO_TERMO,
 } from "../dominio.ts";
 import { type ProcurarNoAparelho, useBusca } from "./consulta.ts";
-import { type Grupo, grupoDosRecentes, gruposDosResultados, type Opcao } from "./opcoes.ts";
+import {
+  type Grupo,
+  grupoDosComandos,
+  grupoDosRecentes,
+  gruposDosResultados,
+  type Opcao,
+} from "./opcoes.ts";
+import type { ItemDoMenu } from "./usar-atalhos.ts";
 
 export type { ProcurarNoAparelho } from "./consulta.ts";
 
@@ -30,6 +39,10 @@ export interface BuscaDaCasca {
   icones: Readonly<Record<string, NomeIcone>>;
   /** No Mac sem internet, procura só no que está neste computador. */
   procurarNoAparelho?: ProcurarNoAparelho;
+  /** Os comandos que os módulos declararam e que esta casca oferece agora. */
+  comandos?: readonly ComandoDeTeclado[];
+  /** No Mac: recebe os comandos e as combinações para o menu do sistema. */
+  publicarNoMenu?: (itens: readonly ItemDoMenu[]) => void;
 }
 
 /** Só depois de a pessoa parar de digitar o leitor de tela ouve a quantidade. */
@@ -52,7 +65,16 @@ export function JanelaDeBusca({
   aoFechar,
   icones,
   procurarNoAparelho,
-}: BuscaDaCasca & { acionador: HTMLElement; aoFechar: () => void }) {
+  comandos,
+  atalhos,
+  apple,
+}: BuscaDaCasca & {
+  comandos: readonly ComandoDeTeclado[];
+  atalhos: ReadonlyMap<string, string | null>;
+  apple: boolean;
+  acionador: HTMLElement;
+  aoFechar: () => void;
+}) {
   const base = useId();
   const produto = lerProduto();
   const { navegacao, dados: porta, ids, relogio } = useCliente();
@@ -68,7 +90,11 @@ export function JanelaDeBusca({
     validar: (valor) => respostaDosRecentes.parse(valor),
   });
 
-  const escolhido = useRef<Extract<Opcao, { tipo: "item" }> | null>(null);
+  // O que dá para fazer a partir de onde a pessoa estava, antes de o foco vir para a janela.
+  const [oferecidos] = useState(() =>
+    comandos.filter((comando) => comando.tela || alvoDoComando(comando, acionador)),
+  );
+  const escolhido = useRef<Extract<Opcao, { tipo: "item" | "comando" }> | null>(null);
   const dialogoRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
@@ -79,6 +105,11 @@ export function JanelaDeBusca({
       const item = escolhido.current;
       aoFechar();
       if (!item) return;
+      if (item.tipo === "comando") {
+        // Depois de o foco voltar para onde estava.
+        setTimeout(() => pedirComando(item.comando, (tela) => navegacao.irPara(tela), acionador));
+        return;
+      }
       // Depois de a janela sair do histórico: a tela do registro lê o parâmetro do endereço.
       setTimeout(() => {
         navegacao.irPara(item.destino.tela);
@@ -93,13 +124,18 @@ export function JanelaDeBusca({
 
   const noAparelho = achado.situacao === "lida" && achado.noAparelho;
   const resposta = achado.situacao === "lida" ? achado.resposta : null;
-  const grupos: readonly Grupo[] = termo
+  const registros: readonly Grupo[] = termo
     ? resposta
       ? gruposDosResultados(resposta, grupo !== null)
       : []
     : recentes.dados
       ? grupoDosRecentes(recentes.dados)
       : [];
+  // Enquanto a resposta não vem, nenhum comando toma o lugar do que o Enter vai abrir.
+  const grupos: readonly Grupo[] =
+    grupo !== null || (termo && achado.situacao === "carregando")
+      ? registros
+      : [...registros, ...grupoDosComandos(oferecidos, atalhos, termo)];
   const opcoes = grupos.flatMap((um) => um.opcoes);
   const atual = Math.min(ativa, Math.max(opcoes.length - 1, 0));
   const idDaOpcao = (opcao: Opcao) => `${base}-${opcao.chave}`;
@@ -109,7 +145,7 @@ export function JanelaDeBusca({
     if (idAtivo) document.getElementById(idAtivo)?.scrollIntoView({ block: "nearest" });
   }, [idAtivo]);
 
-  const itens = opcoes.filter((opcao) => opcao.tipo === "item").length;
+  const itens = opcoes.filter((opcao) => opcao.tipo !== "mais").length;
   const haMais = opcoes.some((opcao) => opcao.tipo === "mais");
   const avisos = resposta
     ? [
@@ -119,11 +155,18 @@ export function JanelaDeBusca({
             : `${nome} está fora do ar por um tempo.`,
         ),
         ...(resposta.preparando ? ["Ainda preparando a busca."] : []),
+        ...(resposta.incompleta ? ["A busca está incompleta: pode faltar algo mais antigo."] : []),
       ]
     : [];
+  const fora = noAparelho && resposta?.fora?.length ? resposta.fora.join(" e ") : null;
+  const semRede = `Sem internet: procurando só no que está neste Mac.${
+    fora ? ` Ficam de fora: ${fora}.` : ""
+  }`;
   const frase =
     termo && resposta
-      ? [quantidadeDeResultados(itens, haMais), ...avisos].join(". ").replaceAll("..", ".")
+      ? [quantidadeDeResultados(itens, haMais), ...(noAparelho ? [semRede] : []), ...avisos]
+          .join(". ")
+          .replaceAll("..", ".")
       : "";
   useEffect(() => {
     setAnuncio("");
@@ -132,6 +175,17 @@ export function JanelaDeBusca({
     return () => clearTimeout(espera);
   }, [frase]);
 
+  /** Enter antes da resposta: fica esperando a do texto que está escrito, e de mais nenhum. */
+  const enterNaEspera = useRef<string | null>(null);
+  useEffect(() => {
+    if (enterNaEspera.current === null) return;
+    if (enterNaEspera.current === termo && achado.situacao === "carregando") return;
+    const vale = enterNaEspera.current === termo;
+    enterNaEspera.current = null;
+    const primeira = opcoes[0];
+    if (vale && primeira) ativar(primeira);
+  });
+
   function ativar(opcao: Opcao) {
     if (opcao.tipo === "mais") {
       setGrupo(opcao.grupo);
@@ -139,7 +193,7 @@ export function JanelaDeBusca({
     }
     escolhido.current = opcao;
     // Guardar o que foi aberto não pode atrasar nem impedir a abertura.
-    if (!noAparelho) {
+    if (opcao.tipo === "item" && !noAparelho) {
       void porta
         .enviar(
           criarOperacao(
@@ -173,13 +227,14 @@ export function JanelaDeBusca({
       evento.preventDefault();
       const opcao = opcoes[atual];
       if (opcao) ativar(opcao);
+      else if (termo && achado.situacao === "carregando") enterNaEspera.current = termo;
     }
   }
 
   function corpo() {
     if (!termo) {
       if (recentes.dados)
-        return grupos.length ? null : (
+        return registros.length ? null : (
           <p className="busca-vazio">O que você abrir pela busca aparece aqui.</p>
         );
       return recentes.erro ? (
@@ -208,7 +263,11 @@ export function JanelaDeBusca({
       );
     }
     if (itens || resposta?.preparando) return null;
-    return <p className="busca-vazio">Nada encontrado.</p>;
+    return (
+      <p className="busca-vazio">
+        {noAparelho ? "Nada encontrado neste Mac." : "Nada encontrado."}
+      </p>
+    );
   }
 
   return (
@@ -262,7 +321,7 @@ export function JanelaDeBusca({
         {noAparelho && (
           <p className="busca-aviso">
             <Icone nome="offline" tamanho={16} />
-            <span>Sem internet: procurando só no que está neste Mac.</span>
+            <span>{semRede}</span>
           </p>
         )}
         {termo &&
@@ -272,6 +331,7 @@ export function JanelaDeBusca({
               <span>{aviso}</span>
             </p>
           ))}
+        {corpo()}
         {/* O foco fica no campo, que aponta a opção ativa. */}
         <div id={`${base}-lista`} className="busca-lista" role="listbox" aria-label="Resultados">
           {grupos.map((um) => (
@@ -296,6 +356,19 @@ export function JanelaDeBusca({
                 >
                   {opcao.tipo === "mais" ? (
                     opcao.rotulo
+                  ) : opcao.tipo === "comando" ? (
+                    <>
+                      <Icone
+                        nome={(opcao.comando.icone as NomeIcone | undefined) ?? "avancar"}
+                        tamanho={19}
+                      />
+                      <span className="busca-textos">
+                        <span className="busca-titulo">{opcao.comando.nome}</span>
+                      </span>
+                      {opcao.atalho && (
+                        <kbd className="busca-atalho">{nomeDaCombinacao(opcao.atalho, apple)}</kbd>
+                      )}
+                    </>
                   ) : (
                     <>
                       <Icone nome={icones[opcao.registro.tipo] ?? "arquivo"} tamanho={19} />
@@ -319,7 +392,6 @@ export function JanelaDeBusca({
             </div>
           ))}
         </div>
-        {corpo()}
         <p className="leitor" role="status">
           {anuncio}
         </p>

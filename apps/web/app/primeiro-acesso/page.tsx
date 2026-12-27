@@ -9,6 +9,7 @@ export default async function Pagina() {
   const pagina = await consultarNaPagina("tarefasDeHoje", (await headers()).get("cookie"));
   if (pagina.situacao === "sem_sessao") redirect("/entrar");
   if (pagina.situacao === "aceite_pendente") redirect("/aceite");
+  if (pagina.situacao === "conta_suspensa") redirect("/conta-suspensa");
   if (pagina.situacao === "indisponivel") return <PainelIndisponivel />;
   const numero = (await headers()).get("x-nonce") ?? undefined;
   return (
@@ -19,6 +20,7 @@ export default async function Pagina() {
         tarefasDeHoje={pagina.dados}
         minhaConta={pagina.minhaConta}
         fusoDaConta={pagina.fusoDaConta}
+        exclusaoDisponivel={pagina.exclusaoDisponivel}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
       />
     </PaginaComConta>

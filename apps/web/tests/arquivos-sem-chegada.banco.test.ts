@@ -29,7 +29,7 @@ async function bancada() {
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
     },

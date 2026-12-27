@@ -52,6 +52,7 @@ async function preparar(page: Page, casca: "next" | "memoria") {
       json: {
         data: {
           title: id === longa ? "Reunião sintética de quatro horas" : "Reunião sintética curta",
+          revision: 1,
           startedAt: "2026-03-16T14:00:00Z",
           durationMs: id === longa ? 14_400_000 : 15_000,
           speakers: [
@@ -82,7 +83,7 @@ async function preparar(page: Page, casca: "next" | "memoria") {
       };
     });
     return rota.fulfill({
-      json: { data: { items, nextOffset: limite < quantidade ? limite : null } },
+      json: { data: { revision: 1, items, nextOffset: limite < quantidade ? limite : null } },
     });
   });
 }
@@ -133,4 +134,184 @@ test("mostra que a transcrição não foi encontrada", async ({ app, casca, page
   await expect(page.getByText("Transcrição não encontrada.")).toBeVisible();
   await page.getByRole("button", { name: "Voltar ao Drive" }).click();
   await expect(page.getByRole("button", { name: "Reunião ausente", exact: true })).toBeVisible();
+});
+
+test("oferece dois eventos e vincula somente a escolha confirmada", async ({
+  app,
+  casca,
+  page,
+}) => {
+  const calendario = "00000000-0000-4000-8000-000000000601";
+  const candidates = ["evento-a", "evento-b"].map((chave) => ({
+    calendar_id: calendario,
+    calendar_name: "Trabalho sintético",
+    occurrence_key: chave,
+    occurrence_version: "versao-sintetica",
+    title: `Reunião ${chave}`,
+    starts_at: "2026-03-16T14:00:00.000Z",
+    ends_at: "2026-03-16T15:00:00.000Z",
+  }));
+  let escolhido = "";
+  await page.route("**/api/v1/consultas/candidatosDeVinculoDeTranscricao?*", (rota) =>
+    rota.fulfill({ json: { data: { link: null, candidates } } }),
+  );
+  await page.route("**/api/v1/comandos", async (rota) => {
+    const operacao = rota.request().postDataJSON();
+    if (operacao.command !== "vincularTranscricaoAoEvento") return rota.fallback();
+    escolhido = operacao.changes.occurrence_key.next;
+    return rota.fulfill({
+      json: {
+        receipt: {
+          contract: "sync/v1",
+          operation_id: operacao.operation_id,
+          entity_id: operacao.entity_id,
+          result: "applied",
+          code: null,
+          message: null,
+          version: 1,
+          change_number: 1,
+          recorded_at: "2026-03-16T14:00:00.000Z",
+          conflicts: [],
+          last_change: null,
+        },
+      },
+    });
+  });
+  await app.abrir();
+  await preparar(page, casca);
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await page.getByRole("button", { name: "Escolher evento" }).click();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Confirmar vínculo" })).toBeDisabled();
+  await page.getByRole("radio", { name: /Reunião evento-b/ }).check();
+  await page.getByRole("button", { name: "Confirmar vínculo" }).click();
+  await expect(page.getByText("Evento vinculado à transcrição.")).toBeVisible();
+  if (casca === "next") expect(escolhido).toBe("evento-b");
+});
+
+test("o resumo mostra custo e leva do ponto à fala mesmo com a lista filtrada", async ({
+  app,
+  casca,
+  page,
+}) => {
+  await app.abrir();
+  await preparar(page, casca);
+  const resumo = {
+    revision: 1,
+    version: 1,
+    status: "pronto" as const,
+    points: [{ texto: "Ponto sintético", falas: ["00000000-0000-4000-8000-000000000002"] }],
+    availability: "disponivel" as const,
+    estimated_cents: 1,
+    parts: 2,
+  };
+  if (casca === "memoria")
+    await page.evaluate((valor) => {
+      window.memoria.resumoDaReuniao = valor;
+    }, resumo);
+  else
+    await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) =>
+      rota.fulfill({ json: { data: resumo } }),
+    );
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await expect(page.getByText("Ponto sintético")).toBeVisible();
+  await expect(page.getByText(/Custo previsto: até/)).toContainText("2 partes");
+  await page.getByLabel("Buscar na transcrição").fill("não aparece");
+  await page.getByRole("button", { name: "Ver fala 0:04" }).click();
+  await expect(page.getByText("Fala sintética 2.")).toBeVisible();
+  await expect(page.locator("#fala-00000000-0000-4000-8000-000000000002")).toBeFocused();
+});
+
+test("sem autorização o texto continua legível e o resumo orienta os ajustes", async ({
+  app,
+  casca,
+  page,
+}) => {
+  await app.abrir();
+  await preparar(page, casca);
+  if (casca === "next")
+    await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) =>
+      rota.fulfill({
+        json: {
+          data: {
+            revision: 1,
+            version: null,
+            status: "vazio",
+            points: [],
+            availability: "sem_fontes",
+            estimated_cents: null,
+            parts: null,
+          },
+        },
+      }),
+    );
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await expect(page.getByText(/autorize o Drive nos Ajustes/)).toBeVisible();
+  await expect(page.getByText("<script>texto sintético</script>", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gerar resumo" })).toHaveCount(0);
+});
+
+test("gera e apaga um resumo depois de mostrar o custo", async ({ app, casca, page }) => {
+  await app.abrir();
+  await preparar(page, casca);
+  let estado = {
+    revision: 1,
+    version: null as number | null,
+    status: "vazio" as "vazio" | "pronto",
+    points: [] as { texto: string; falas: string[] }[],
+    availability: "disponivel" as const,
+    estimated_cents: 1,
+    parts: 1,
+  };
+  if (casca === "memoria")
+    await page.evaluate((valor) => {
+      window.memoria.resumoDaReuniao = valor;
+    }, estado);
+  else {
+    await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) =>
+      rota.fulfill({ json: { data: estado } }),
+    );
+    await page.route("**/api/v1/comandos", async (rota) => {
+      const pedido = rota.request().postDataJSON();
+      if (!["gerarResumoDaReuniao", "apagarResumoDaReuniao"].includes(pedido.command))
+        return rota.continue();
+      const gerou = pedido.command === "gerarResumoDaReuniao";
+      estado = {
+        ...estado,
+        version: (estado.version ?? 0) + 1,
+        status: gerou ? "pronto" : "vazio",
+        points: gerou
+          ? [{ texto: "Ponto sintético", falas: ["00000000-0000-4000-8000-000000000002"] }]
+          : [],
+      };
+      return rota.fulfill({
+        json: {
+          receipt: {
+            contract: "sync/v1",
+            operation_id: pedido.operation_id,
+            entity_id: pedido.entity_id,
+            result: "applied",
+            code: null,
+            message: null,
+            version: estado.version,
+            change_number: 1,
+            recorded_at: "2026-03-16T14:00:00Z",
+            conflicts: [],
+            last_change: null,
+          },
+        },
+      });
+    });
+  }
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await expect(page.getByText(/Custo previsto: até/)).toBeVisible();
+  await page.getByRole("button", { name: "Gerar resumo" }).click();
+  await expect(page.getByText("Ponto sintético")).toBeVisible();
+  await page.getByRole("button", { name: "Apagar resumo" }).click();
+  await expect(page.getByText("Ainda não há resumo desta reunião.")).toBeVisible();
+  await expect(page.getByText("Ponto sintético")).toHaveCount(0);
 });

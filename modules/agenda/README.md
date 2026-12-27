@@ -34,8 +34,13 @@ Enquanto o cliente da conta está montado, a Agenda reaproveita o envelope de um
 
 A cópia da conta inclui compromissos e reservas no retrato da Agenda. **Ameaça:** uma leitura sem filtro pode revelar compromissos de outra conta. **Motivo:** a projeção filtra o titular e usa a política por linha. **Limite:** a exportação legada materializa os registros da Agenda antes de montar as páginas; ela não garante o mesmo instante que os outros tipos.
 
-A consulta agendaDoSeuDia retorna até seis compromissos distintos ainda não encerrados; não há leitura local da Agenda.
+A consulta agendaDoSeuDia retorna até seis compromissos distintos ainda não encerrados.
+
+Sem internet, o Mac lê a semana, o Painel, o Seu dia e os detalhes pela porta `local.ts`, sobre a cópia, e guarda na fila a criação, a edição, a mudança de horário e a exclusão de eventos e reservas. A janela e o que se perde estão no [ADR 0111](../../docs/adr/0111-agenda-sem-internet.md).
 
 A semana e o Painel leem eventos Google pela porta de Conexões. A projeção expande séries em um ponto, substitui originais pelas exceções e junta somente identidades e ocorrências iguais. A porta de Conexões expande as séries para sessões sem detalhes e devolve somente a união dos intervalos ocupados, sem identificadores nem conteúdo. Quando uma regra detalhada não puder ser calculada, a semana avisa. O detalhe relê as origens autorizadas antes de mostrar participantes ou links. O filtro de contas e a categoria local são guardados por titular, incluídos na exportação e removidos na exclusão da conta; ocultar uma origem retira seus dados antes de reunir os convites.
 As janelas de criação e edição de compromissos usam a peça comum de rascunho protegido da casca web. Se a versão mudou, a pessoa compara antes de escolher. Reserva, movimento e confirmação não entram no rascunho.
+Retomar um rascunho nunca grava por cima de algo que mudou depois dele: o evento mudado abre comparação, e o rascunho de evento novo guarda o identificador dele. Se o evento já está na Agenda, a janela avisa e não grava; se foi excluído, a criação usa outro identificador. O evento repetido tem um rascunho por dia, e o primeiro dia da série usa a chave do evento: o que foi escrito antes de ele passar a repetir continua a ser oferecido. Fechar um evento novo escrito e não guardado (sem proteção, com oferta aberta ou com falha ao gravar) pergunta antes.
 Para os avisos, `compromissosDaAgenda` entrega eventos próprios e reservas de tarefa aberta, com hora, num intervalo; `compromissosDosConvites` junta os convites das contas por identificador e ocorrência original, sem cancelado, recusado em todas nem dia inteiro.
+
+A porta `ocorrenciaAutorizadaParaTranscricao` confirma apenas existência e versão depois de a fonte verificar a regra daquele calendário. A montagem fornece as fontes; a escolha de visibilidade da Agenda não autoriza nem desautoriza o envio.

@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { conectar, criarBase } from "../local.ts";
 import { migrar } from "../migrar.ts";
@@ -28,6 +31,38 @@ describe("migrações", () => {
     await conexao.query("UPDATE migrations.applied SET checksum = 'outro'");
 
     await expect(migrar(conexao)).rejects.toThrow(/Migração já aplicada foi alterada/);
+  });
+});
+
+// A atualização de quem usa: se uma falha, o banco fica como estava antes da primeira.
+describe("tudo ou nada", () => {
+  it("desfaz também a migração que tinha dado certo antes da que falhou", async () => {
+    const pasta = mkdtempSync(join(tmpdir(), "migracoes-"));
+    writeFileSync(join(pasta, "900000000001_entra.sql"), "CREATE TABLE public.entrou (id int)");
+    writeFileSync(join(pasta, "900000000002_falha.sql"), "SELECT 1/0");
+
+    await expect(
+      migrar(conexao, { tudoOuNada: true, pasta: pathToFileURL(pasta + sep) }),
+    ).rejects.toThrow(/division by zero/);
+
+    const { rows } = await conexao.query(
+      `SELECT to_regclass('public.entrou') AS tabela,
+              (SELECT count(*)::int FROM migrations.applied WHERE name LIKE '9%') AS anotadas`,
+    );
+    expect(rows).toEqual([{ tabela: null, anotadas: 0 }]);
+  });
+
+  it("o que uma migração define só para si não vale na seguinte", async () => {
+    const pasta = mkdtempSync(join(tmpdir(), "migracoes-"));
+    writeFileSync(join(pasta, "900000000003_define.sql"), "SET LOCAL search_path TO pg_temp");
+    writeFileSync(join(pasta, "900000000004_cria.sql"), "CREATE TABLE ficou_no_lugar (id int)");
+
+    await migrar(conexao, { tudoOuNada: true, pasta: pathToFileURL(pasta + sep) });
+
+    const { rows } = await conexao.query(
+      "SELECT to_regclass('public.ficou_no_lugar')::text AS tabela",
+    );
+    expect(rows).toEqual([{ tabela: "ficou_no_lugar" }]);
   });
 });
 
@@ -60,9 +95,21 @@ describe("migração com data anterior à de uma já aplicada", () => {
       const { rows } = await migrador.query(
         `SELECT has_table_privilege('app_person', 'accounts', 'DELETE') AS apaga_conta,
                 has_table_privilege('app_person', 'external_operations', 'DELETE') AS apaga_operacao,
+                has_function_privilege('app_person', 'public.delete_current_account()', 'EXECUTE')
+                  AS pessoa_exclui,
+                has_function_privilege('app_eraser', 'public.delete_current_account()', 'EXECUTE')
+                  AS exclusao_exclui,
                 to_regclass('public.policy_acceptances') IS NOT NULL AS aceites`,
       );
-      expect(rows).toEqual([{ apaga_conta: false, apaga_operacao: true, aceites: true }]);
+      expect(rows).toEqual([
+        {
+          apaga_conta: false,
+          apaga_operacao: true,
+          pessoa_exclui: false,
+          exclusao_exclui: true,
+          aceites: true,
+        },
+      ]);
     } finally {
       await migrador.end();
       await fundacao.query(`DROP DATABASE IF EXISTS ${outra} WITH (FORCE)`);

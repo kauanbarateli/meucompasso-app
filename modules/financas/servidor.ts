@@ -76,6 +76,7 @@ import { inventario } from "./lib/inventario.ts";
 import { preferencia } from "./lib/privacidade.ts";
 import {
   contaBancaria,
+  contaMudadaPeloLancamento,
   impedimentoDaExclusao,
   impedimentoDoLancamento,
   lancamento,
@@ -163,8 +164,21 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     ...naConta("editar", pagamento),
     acaoUtil: true,
     impedimento: impedimentoDoPagamento,
+    // Outro aparelho pode ter acabado de registrar exatamente a mesma baixa.
+    jaCumprido: (atual, campos) =>
+      atual.campos.paid_on !== null &&
+      atual.campos.paid_on === campos.paid_on &&
+      ["amount_cents", "account_id", "category"].every(
+        (nome) => campos[nome] === undefined || campos[nome] === atual.campos[nome],
+      ),
     // Sem o valor visto (oculto), a baixa só vale sobre a conta como ela estava na tela.
     exigeVersaoVista: (campos) => campos.amount_cents === undefined,
+  };
+
+  // O desfazer se refere à baixa que a pessoa viu, não a outra feita depois no mesmo dia.
+  const desfazerPagamento: ComandoComImpedimento = {
+    ...naConta("editar", pagamentoDesfeito),
+    semJuncao: true,
   };
 
   const noLancamento = (
@@ -178,6 +192,11 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     sigilosos,
     impedimento: impedimentoDoLancamento,
   });
+  const editarLancamento: ComandoComImpedimento = {
+    ...noLancamento("editar", lancamentoEditado),
+    acaoUtil: true,
+    tambemMudam: contaMudadaPeloLancamento,
+  };
   const excluirLancamento: ComandoComImpedimento = {
     operacao: "excluir",
     entidade: lancamento,
@@ -322,7 +341,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       criarContaAPagar: { ...naConta("criar", contaNova), acaoUtil: true, podeSerJunto: true },
       editarContaAPagar,
       pagarConta,
-      desfazerPagamento: naConta("editar", pagamentoDesfeito),
+      desfazerPagamento,
       excluirContaAPagar: { operacao: "excluir", entidade: conta, ...ESCRITA },
       restaurarContaAPagar: {
         operacao: "editar",
@@ -355,7 +374,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       criarContaBancaria: naBancaria("criar", contaBancariaNova),
       editarContaBancaria: naBancaria("editar", contaBancariaEditada),
       criarLancamento: { ...noLancamento("criar", lancamentoNovo), acaoUtil: true },
-      editarLancamento: { ...noLancamento("editar", lancamentoEditado), acaoUtil: true },
+      editarLancamento,
       excluirLancamento,
       restaurarLancamento: {
         operacao: "editar",
@@ -967,7 +986,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .execute(),
           mapas_extrato: await banco
             .selectFrom("statement_import_maps")
-            .select(["account_id", "mapping", "changed_at"])
+            .select(["version", "account_id", "mapping", "changed_at"])
             .where("owner_id", "=", contexto.titular)
             .execute(),
           lotes_extrato: await banco
@@ -978,6 +997,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
           linhas_extrato: await banco
             .selectFrom("statement_import_rows")
             .select([
+              "version",
               "batch_id",
               "account_id",
               "row_number",
@@ -1000,7 +1020,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .execute(),
         };
       },
-      async excluir(contexto) {
+      async excluirDoTitular(contexto) {
         for (const tabela of [
           "statement_import_rows",
           "statement_import_batches",

@@ -41,6 +41,7 @@ export interface Recibo {
  */
 export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set([
   "buscar",
+  "navegarDriveGoogle",
   "procurarNoClickUp",
   "tarefaNoClickUp",
 ]);
@@ -50,6 +51,7 @@ export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set([
  * internet e a tela diz quando falta.
  */
 export const CONSULTAS_DE_FORA: ReadonlySet<string> = new Set([
+  "navegarDriveGoogle",
   "procurarNoClickUp",
   "tarefaNoClickUp",
 ]);

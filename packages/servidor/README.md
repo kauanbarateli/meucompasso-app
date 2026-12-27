@@ -8,6 +8,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `atividade.ts` | lista os totais diários por série para a operação e calcula a série vigente no agendador |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
+| `eliminacao.ts` | `criarEliminacao`: a exclusão de fato da conta, em etapas gravadas que podem repetir, e `excluirAgora` para a conta separada ([ADR 0070](../../docs/adr/0070-suspensao-e-exclusao-da-conta.md)) |
 | `exportacao.ts` | pedido, montagem em segundo plano, entrega e remoção da cópia da conta |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
 | `rascunho.ts` | entrega à sessão web a chave que abre o rascunho cifrado |

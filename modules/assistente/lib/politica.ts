@@ -6,7 +6,7 @@ import type { FonteDoModulo } from "../dominio.ts";
 export type FonteRegistrada = FonteDoModulo & {
   titulo: string;
   dados: string;
-  ler?(contexto: Contexto, registros: readonly Id[]): Promise<string | null>;
+  ler?(contexto: Contexto, registros: readonly Id[]): Promise<string | readonly string[] | null>;
 };
 
 export interface ContaRegistrada {

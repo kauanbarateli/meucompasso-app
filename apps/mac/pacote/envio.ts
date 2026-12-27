@@ -2,6 +2,7 @@
  * O que a tela do Mac sabe do envio: em que pé a fila está e o que espera uma escolha. Lê a visão
  * do motor e devolve a escolha como comando novo; nada se descarta antes dela.
  */
+import { catalogoLocalDaAgenda, mudancasDaAgendaPresas } from "@app/agenda/local";
 import { type CapturaPresa, ehDeCaptura, presasDoMotor } from "@app/captura/local";
 import type { RascunhoNaFila } from "@app/cliente/envio";
 import { catalogoLocalDeHabitos, marcasNaFila } from "@app/habitos/local";
@@ -35,6 +36,8 @@ export interface ResumoDoEnvio {
   paradas: number;
   /** Marcas de hábito paradas, que se resolvem na tela Hábitos. Ausente sem nenhuma. */
   marcasParadas?: number;
+  /** Mudanças da Agenda paradas, que se resolvem na tela Agenda. Ausente sem nenhuma. */
+  compromissosParados?: number;
   /** Capturas e notas que o serviço não levou e que não se resolvem escolhendo um lado. */
   capturas: PresaNaFila[];
 }
@@ -170,17 +173,22 @@ export function criarEnvioNaTela(
     const marcas = marcasNaFila(visao);
     const marcasParadas = marcas.filter(({ presa }) => presa).length;
     const deMarca = new Set(marcas.map(({ operacao }) => operacao));
+    const daAgenda = mudancasDaAgendaPresas(visao);
+    const compromissosParados = new Set(daAgenda.map(({ id }) => id)).size;
     // Uma captura guardada e ainda não solta só espera o envio: a fila a solta sozinha. O vínculo
     // que espera a tarefa dele, também.
     const soEsperaEnvio = (pendencia: Visao["pendencias"][number]) =>
       pendencia.estado === "conferir" &&
       (ehDeCaptura(pendencia.command) ||
         ehDeNota(pendencia.command) ||
-        ehComandoDeProjeto(pendencia.command)) &&
+        ehComandoDeProjeto(pendencia.command) ||
+        Object.hasOwn(catalogoLocalDaAgenda, pendencia.command)) &&
       !deCopiaRefeita(pendencia);
     const presas = new Set(
       visao.pendencias
         .filter((p) => PARADAS.has(p.estado) && !soEsperaEnvio(p) && !deMarca.has(p.operationId))
+        // O que é da Agenda aparece na própria tela dela.
+        .filter((p) => !Object.hasOwn(catalogoLocalDaAgenda, p.command))
         .map(chave),
     );
     const esperando = visao.pendencias.filter(
@@ -218,7 +226,8 @@ export function criarEnvioNaTela(
       deCapturas.presas.length ||
       notas.length ||
       deProjetos.length ||
-      marcasParadas
+      marcasParadas ||
+      compromissosParados
         ? "precisa_de_voce"
         : semInternet
           ? "sem_internet"
@@ -239,6 +248,7 @@ export function criarEnvioNaTela(
       })),
       paradas,
       ...(marcasParadas && { marcasParadas }),
+      ...(compromissosParados && { compromissosParados }),
       capturas: [...deCapturas.presas, ...notas, ...deProjetos],
     };
     const texto = JSON.stringify(novo);
@@ -318,13 +328,25 @@ export function criarEnvioNaTela(
         await depoisDeEscolher();
         return;
       }
+      const ladoDoMovimento = conflito.movimentoSituacao
+        ? (escolhas.status ?? escolhas.board_move)
+        : undefined;
+      if (
+        conflito.movimentoSituacao &&
+        escolhas.status &&
+        escolhas.board_move &&
+        escolhas.status !== escolhas.board_move
+      )
+        throw new Error("Escolha situação e movimento do mesmo aparelho.");
       const temDia = conflito.campos.some(({ campo }) => campo === "due_on");
       const temHora = conflito.campos.some(({ campo }) => campo === "due_time");
       if (temDia && temHora && escolhas.due_on !== escolhas.due_time)
         throw new Error("Escolha dia e hora do mesmo aparelho.");
       const correcoes = Object.fromEntries(
         conflito.campos.map(({ campo, meu, outro, meuIndisponivel }) => {
-          const lado = escolhas[campo];
+          const lado =
+            escolhas[campo] ??
+            (campo === "status" || campo === "board_move" ? ladoDoMovimento : undefined);
           if (!lado) throw new Error("Escolha todos os campos antes de salvar.");
           if (lado === "meu" && meuIndisponivel)
             throw new Error("Escolha uma alteração que possa ser aplicada.");

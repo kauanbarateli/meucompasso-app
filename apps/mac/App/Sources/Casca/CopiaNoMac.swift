@@ -264,6 +264,30 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         return resposta
     }
 
+    func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
+        let sessao = ativa
+        if let sessao, sessao.tela == tela {
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
+            if sessao.offline { return Self.falha("sem_internet", "Essa ação precisa de internet.") }
+        }
+        let pedido = sessao?.registrarPedido()
+        let resposta = await cliente.privada(nome, entrada: entrada, tela: tela)
+        if let sessao, let pedido, ativa === sessao, sessao.tela == tela {
+            switch resposta.resultado {
+            case .dados:
+                if !sessao.recebeuDados(do: pedido), let recusa = sessao.recusa {
+                    return Self.responderRecusa(recusa, de: sessao)
+                }
+            case .falha("sem_internet", _):
+                sessao.offline = !sessao.coberta
+            default:
+                await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
+            }
+            return Self.manterRecusaNaQueda(resposta, de: sessao)
+        }
+        return resposta
+    }
+
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
         let sessao = ativa
         if let sessao, sessao.tela == tela {

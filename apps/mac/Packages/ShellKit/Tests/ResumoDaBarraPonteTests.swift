@@ -20,6 +20,16 @@ final class ResumoDaBarraPonteTests: XCTestCase {
         ]) else { return XCTFail("Os ajustes não recebem texto.") }
     }
 
+    func testRecebeAHoraDaCopia() throws {
+        let pedido: [String: Any] = [
+            "contract": Ponte.contrato, "type": "resumoDaBarra", "account": "conta-a",
+            "open": 0, "completed": 0, "next": ["start": "15:00", "title": NSNull(), "copied": "15/03 10:00"],
+        ]
+        XCTAssertEqual(try Ponte.ler(pedido).get(), .resumoDaBarra(.init(
+            titular: "conta-a", abertas: 0, concluidas: 0,
+            proximo: .init(inicio: "15:00", titulo: nil, copiado: "15/03 10:00"))))
+    }
+
     func testSemInternetNaoSeConfundeComAgendaVazia() throws {
         let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "resumoDaBarra", "account": "conta-a",
                                      "open": 1, "completed": 0, "next": "sem_internet"]

@@ -310,6 +310,20 @@ body {
   background: transparent;
 }
 
+/* Em espera até o código chegar. A aparência só muda se demorar, para a carga rápida não piscar. */
+.botao[data-antes-da-carga] {
+  cursor: progress;
+  animation: botao-em-espera var(--mc-duracao-dialogo) var(--mc-curva-andamento)
+    var(--mc-duracao-andamento) forwards;
+}
+
+@keyframes botao-em-espera {
+  to {
+    color: var(--mc-texto-discreto);
+    background: var(--mc-superficie-botao);
+  }
+}
+
 .botao:is(:hover, [data-exemplo="cursor"]):not(:disabled):not([aria-disabled="true"]) {
   text-decoration: underline;
 }

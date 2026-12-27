@@ -18,6 +18,8 @@ Orçamento, metas, gastos por semana e por mês, cartão com parcelas e faturas.
 - **O tipo do registro é `contaapagar`**: "conta", sozinho, é a conta do Meu Compasso.
 - **Saldo se calcula** do saldo inicial e dos lançamentos; previsto não entra. Sem conta bancária é "sem saldo".
 - **Baixa e lançamento** nascem e se desfazem na mesma transação; o identificador é o mesmo.
+- **Baixa já feita:** dois aparelhos com os mesmos dados recebem aplicado, mas só o primeiro grava. O segundo não oferece desfazer uma mudança que não fez. Repetir a mesma operação recebe o mesmo recibo.
+- **Desfazer a baixa** exige a versão da conta que a pessoa viu. Editar o lançamento de uma baixa ativa atualiza também a versão da conta e seu diário; um desfazer antigo pede nova conferência, e a pessoa pode desfazer depois de reler.
 - **Valores ocultos:** a preferência é da conta, e a resposta não traz número, nem a forma do gráfico.
 - **Gasto** é a saída já paga, no dia do pagamento, no fuso da conta. Transferência, previsto e excluído não entram.
 - **A soma dos gastos existe uma vez:** o banco soma por dia e categoria, e `gastosDoPeriodo` monta o resto. A tela não soma.
@@ -40,8 +42,10 @@ A estrutura e os campos seguem a [especificação OFX 2.2 da Financial Data Exch
 
 ## Conferência de extratos
 
-CSV e OFX são lidos no serviço, em memória, com limite de 2 MB e 5.000 linhas. A prévia usa os dados da conta, mostra erros e marca ocorrências já importadas; com valores ocultos não entrega linhas. O arquivo original não é guardado e a operação é reservada ao aplicativo. As tabelas de mapa, lotes e linhas participam da cópia, inventário e exclusão. O mapa só será lembrado quando houver confirmação segura.
+CSV e OFX são lidos no serviço, em memória, com limite de 2 MB e 5.000 linhas. A prévia usa os dados da conta, mostra erros e marca ocorrências já importadas; com valores ocultos não entrega linhas. O arquivo original não é guardado e a operação é reservada ao aplicativo. As tabelas de mapa, lotes e linhas participam da cópia, inventário e exclusão. O mapa só será lembrado quando houver confirmação segura. Mapa, lote e linha levam versão: o mapa pode mudar por conta bancária e a linha pode ser revertida; quando essas gravações forem habilitadas, cada alteração deverá avançar sua versão.
 
 **Confirmar importação está desativado.** Com os comandos de Finanças existentes, uma baixa pode já ter sido registrada antes e o comando de desfazer não confere na mesma transação a versão do lançamento alterado depois. Um recibo fixo por linha resolve o reenvio, mas não prova essa proveniência nem protege a reversão concorrente. Não há gravação parcial nem reversão disponível nesta entrega. O [ADR 0087](../../docs/adr/0087-conferencia-de-extratos.md) registra o motivo e a decisão pendente.
 
 Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts`, os testes da ponte do Mac e o roteiro `financas-extrato.spec.ts`. Não foram executadas neste andar.
+
+As provas de concorrência e retomada do pagamento estão em `apps/web/tests/pagamentos-concorrentes.banco.test.ts` e `apps/web/roteiro/financas-resposta-perdida.spec.ts`.

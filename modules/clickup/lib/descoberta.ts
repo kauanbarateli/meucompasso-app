@@ -31,8 +31,21 @@ export function trabalhoDaDescoberta(
   portas: PortasDaCarga,
   ids: GeradorDeIds,
   transportar: TransporteClickUp,
-): Trabalho<Preparo> {
+): Trabalho<Preparo> & {
+  desistir(contexto: Contexto, alvo: { tipo: string; id: Id }): Promise<void>;
+} {
+  /** Sem trabalho que a termine, a tela ficaria "descobrindo" para sempre. */
+  async function abandonar({ banco, titular }: Contexto, id: Id) {
+    await banco
+      .deleteFrom("clickup_discoveries")
+      .where("owner_id", "=", titular)
+      .where("id", "=", id)
+      .execute();
+  }
   return {
+    async desistir(contexto, alvo) {
+      if (alvo.tipo === DESCOBRIR) await abandonar(contexto, alvo.id);
+    },
     async preparar(alvo, ler) {
       if (alvo.tipo !== DESCOBRIR) return { situacao: "ignorar" };
       const descoberta = await ler(({ banco, titular }) =>
@@ -113,7 +126,7 @@ export function trabalhoDaDescoberta(
       return resposta.valor;
     },
     async gravar(contexto, alvo, _acoes, preparado) {
-      if (preparado.situacao === "ignorar") return;
+      if (preparado.situacao === "ignorar") return abandonar(contexto, alvo.id);
       if (preparado.situacao === "aguardar") {
         await agendar(contexto, {
           id: ids.novo(),
@@ -130,11 +143,13 @@ export function trabalhoDaDescoberta(
         return;
       }
       if (preparado.situacao === "revogada") {
+        await abandonar(contexto, alvo.id);
         await portas.informarRevogacao(contexto, preparado.conexao, preparado.geracao);
         return;
       }
-      if (!(await portas.servicoValido(contexto, preparado.conexao))) return;
-      await portas.publicarConteudo(
+      if (!(await portas.servicoValido(contexto, preparado.conexao)))
+        return abandonar(contexto, alvo.id);
+      const publicada = await portas.publicarConteudo(
         contexto,
         { conexao: preparado.conexao, permissao: CONSULTAR_TAREFAS, geracao: preparado.geracao },
         async ({ banco, titular, agora }) => {
@@ -210,6 +225,7 @@ export function trabalhoDaDescoberta(
             .execute();
         },
       );
+      if (!publicada) await abandonar(contexto, alvo.id);
     },
   };
 }

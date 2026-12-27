@@ -99,6 +99,41 @@
       "arquivo": "202612271300_capa_de_projeto.sql",
       "sha256": "5f0bffac333a6acee98cfa63f9fe052e356c1f311b946588119d5e2769ef0f4d",
       "motivo": "As regras e o índice valem só para colunas novas, criadas vazias na mesma migração. Nada foi publicado."
+    },
+    {
+      "arquivo": "202612271380_revisoes_de_transcricao.sql",
+      "sha256": "3d37c776a59c8d49c885d3a8df75566314aae63223db33e7e6aca8a4686d2d19",
+      "motivo": "Troca regras de unicidade e de versão para aceitar várias revisões da mesma reunião, e soma duas colunas. Nenhuma linha é apagada; nada foi publicado."
+    },
+    {
+      "arquivo": "202612261390_suspensao_da_conta.sql",
+      "sha256": "43c5d808d23b51c67c3b9ae2d20b237b8854b91684d967899c7f6e78cb320fd7",
+      "motivo": "Duas colunas novas e vazias, e a regra confere só linhas sem data. Nada foi publicado e nenhum dado é apagado."
+    },
+    {
+      "arquivo": "202612271230_exclusao_efetiva.sql",
+      "sha256": "e8377d743e82006b366db5cef06e393e0857692af2c0f665af1fe447320e975d",
+      "motivo": "O texto montado só dá leitura e exclusão ao papel app_eraser, preso à conta da transação, em cada tabela com titular. Lido linha a linha; nada foi publicado."
+    },
+    {
+      "arquivo": "202612271410_protecao_que_vence.sql",
+      "sha256": "017072d67260a86e73a722a3b744bf92a942083b942dd3bb9812f4b7fee41a7d",
+      "motivo": "Troca duas funções por versões com mais parâmetros, no mesmo passo. Nenhuma tabela nem linha é apagada; nada foi publicado."
+    },
+    {
+      "arquivo": "202612271420_acerto_da_exclusao.sql",
+      "sha256": "fee5543143df5c5ce3002ee66b8b1417519bb738b790ae5f3746e7149119d1ef",
+      "motivo": "Só diminui o que o executor e a pessoa alcançam, e refaz duas listas de tipos de e-mail com um item a mais. Nenhuma linha é apagada; nada foi publicado."
+    },
+    {
+      "arquivo": "202612271480_regra_de_transcricao_por_calendario.sql",
+      "sha256": "e96d19b025a5a65c359486ae36fb9afba08a717455f8ede0ab17811b94c6bf65",
+      "motivo": "Amplia o modo de autorização: todos os registros manuais existentes continuam válidos, e os novos campos são nulos para eles."
+    },
+    {
+      "arquivo": "202612271640_painel_nunca_desliga.sql",
+      "sha256": "e241b341fcc86b3fdc37396576f58bfc0c60f6c271e4289ecee256f0ae2c8aa6",
+      "motivo": "A regra só recusa desligar o Painel, que nenhuma tela oferece desligar. A tabela é da operação e tem poucas linhas; nada foi publicado."
     }
   ],
   "horarioRepetido": [

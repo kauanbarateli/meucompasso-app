@@ -143,6 +143,7 @@ export function ResolverConflito({
             const hora = conflito.campos.find((item) => item.campo === "due_time");
             const junto = Boolean(dia && hora);
             if (junto && campo === "due_time") return null;
+            if (conflito.movimentoSituacao && campo === "board_move") return null;
             const prazo = junto && campo === "due_on";
             const apresentar = (lado: "meu" | "outro") =>
               prazo && dia && hora
@@ -151,7 +152,13 @@ export function ResolverConflito({
             return (
               <EscolhaPorCampo
                 key={campo}
-                legenda={prazo ? "Prazo e hora" : (rotulo ?? rotulos[campo] ?? campo)}
+                legenda={
+                  prazo
+                    ? "Prazo e hora"
+                    : conflito.movimentoSituacao && campo === "status"
+                      ? "Situação e movimento"
+                      : (rotulo ?? rotulos[campo] ?? campo)
+                }
                 nome={`${nome}-${campo}`}
                 escolha={escolhas[campo]}
                 aoEscolher={(lado) =>
@@ -159,6 +166,9 @@ export function ResolverConflito({
                     ...anteriores,
                     [campo]: lado,
                     ...(prazo ? { due_time: lado } : {}),
+                    ...(conflito.movimentoSituacao && campo === "status"
+                      ? { board_move: lado }
+                      : {}),
                   }))
                 }
                 opcoes={[

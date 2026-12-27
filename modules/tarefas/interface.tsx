@@ -2,6 +2,7 @@
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
 import { diaCivil, instante, fuso as lerFuso } from "@app/base/tempo";
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import {
   criarOperacao,
   FalhaDeDados,
@@ -9,7 +10,16 @@ import {
   type Operacao,
 } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, ItemLista, Lista, TelaEstado } from "@app/ui";
+import {
+  Bloco,
+  Botao,
+  Esqueleto,
+  Icone,
+  ItemLista,
+  Lista,
+  TelaEstado,
+  useCliqueAntesDaCarga,
+} from "@app/ui";
 import {
   createContext,
   type MouseEvent,
@@ -35,10 +45,38 @@ import type {
   ColunaRegistradaDaTarefa,
 } from "./lib/acoes-registradas.tsx";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
-import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
+import { type AcoesDaOrigem, ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
 import "./lib/tarefas.css";
+
+/** Os comandos pelo teclado desta área. */
+export const COMANDOS_DAS_TAREFAS: readonly ComandoDeTeclado[] = [
+  {
+    id: "tarefas.nova",
+    modulo: "tarefas",
+    nome: "Nova tarefa",
+    icone: "tarefas",
+    atalho: "Alt+Shift+KeyT",
+    tela: "/tarefas",
+  },
+  {
+    id: "tarefas.concluir",
+    modulo: "tarefas",
+    nome: "Concluir ou reabrir a tarefa em foco",
+    icone: "tarefas",
+    atalho: "Alt+Shift+Enter",
+    noFoco: true,
+  },
+  {
+    id: "tarefas.alternar",
+    modulo: "tarefas",
+    nome: "Alternar entre Lista e Quadro",
+    icone: "painel",
+    atalho: "Alt+Shift+KeyQ",
+    tela: "/tarefas",
+  },
+];
 
 export type {
   AcaoRegistradaDaBarra,
@@ -515,6 +553,7 @@ export function TarefasDeHoje() {
     acoesExtras,
   } = useTarefasDeHoje();
   const bloqueada = somenteLeitura && !escrita;
+  const antesDaCarga = useCliqueAntesDaCarga(adicionar, "adicionar-tarefa");
   function abrirNoPainel(id: Tarefa["id"]) {
     navegacao.irPara("/tarefas");
     const endereco = new URL(location.href);
@@ -530,6 +569,7 @@ export function TarefasDeHoje() {
       aria-describedby={bloqueada ? motivoIndisponivel : undefined}
       disabled={bloqueada}
       onClick={criarNoPainel}
+      {...antesDaCarga}
     >
       <Icone nome="mais" />
     </Botao>
@@ -600,6 +640,7 @@ export function TarefasDeHoje() {
               disabled={bloqueada}
               aria-describedby={bloqueada ? motivoIndisponivel : undefined}
               onClick={criarNoPainel}
+              {...antesDaCarga}
             >
               Adicionar tarefa
             </Botao>
@@ -627,6 +668,7 @@ export function TarefasDeHoje() {
                 );
               return (
                 <ItemLista
+                  comandoDaCaixa="tarefas.concluir"
                   key={tarefa.id}
                   compacta
                   titulo={tarefa.title}
@@ -709,7 +751,11 @@ export const blocoDeTarefasDeHoje = {
 };
 
 /** Lista e Painel usam a mesma leitura e a mesma atualização em memória. */
-export function ListaDeTarefas({ acoesExtras, acoesDaBarra }: AcoesExtras = {}) {
+export function ListaDeTarefas({
+  acoesExtras,
+  acoesDaBarra,
+  acoesDaOrigem,
+}: AcoesExtras & { acoesDaOrigem?: AcoesDaOrigem | undefined }) {
   const {
     dados,
     hoje,
@@ -737,6 +783,7 @@ export function ListaDeTarefas({ acoesExtras, acoesDaBarra }: AcoesExtras = {}) 
       <ListaDeTarefasInterna
         observarAlteracoes={escrita?.observar}
         acoesExtras={acoesExtras ?? acoesDoProvedor}
+        acoesDaOrigem={acoesDaOrigem}
         acoesDaBarra={acoesDaBarra ?? barraDoProvedor}
         colunaExtra={colunaExtra}
         avisoDoEnvio={

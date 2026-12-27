@@ -4,6 +4,7 @@ import type { Id } from "@app/base/identificadores";
 import { type Instante, instante } from "@app/base/tempo";
 import type { Autorizador } from "@app/conectores/autorizacao";
 import type { CalendarioDoGoogle } from "@app/conectores/google/calendarios";
+import type { ArquivoDoGoogle, UnidadeDoGoogle } from "@app/conectores/google/drive";
 import type { PaginaDeEventos, PontoDoEvento } from "@app/conectores/google/eventos";
 import type { Segredos } from "@app/servidor/segredos";
 import { z } from "zod";
@@ -21,6 +22,31 @@ export interface Provedor {
   /** A identidade autorizada pode continuar ligada mesmo sem acesso ao conteúdo. */
   aceitaSomenteIdentidade?: boolean;
   autorizador: Autorizador;
+  seletorDrive?: {
+    endereco(pedido: { estado: string; desafio: string }): string;
+    trocarCodigo(codigo: string, verificador: string, sinal: AbortSignal): Promise<void>;
+    conferir(
+      acesso: string,
+      ids: readonly string[],
+      depois: () => Promise<void>,
+      sinal: AbortSignal,
+    ): Promise<readonly string[]>;
+  };
+  lerArquivoDrive?(
+    acesso: string,
+    id: string,
+    sinal: AbortSignal,
+  ): Promise<{ situacao: "disponivel"; arquivo: ArquivoDoGoogle } | { situacao: "indisponivel" }>;
+  navegarDrive?(
+    acesso: string,
+    entrada: { pasta?: string; unidade?: string; nome?: string; pagina?: string },
+    sinal: AbortSignal,
+  ): Promise<{ arquivos: ArquivoDoGoogle[]; proxima: string | null }>;
+  unidadesDrive?(
+    acesso: string,
+    pagina: string | undefined,
+    sinal: AbortSignal,
+  ): Promise<{ unidades: UnidadeDoGoogle[]; proxima: string | null }>;
   listarCalendarios?(acesso: string, sinal: AbortSignal): Promise<readonly CalendarioDoGoogle[]>;
   listarEventos?(
     acesso: string,
@@ -37,6 +63,11 @@ export interface Provedor {
     desde: string,
     sinal: AbortSignal,
   ): Promise<PontoDoEvento | null>;
+  /**
+   * A autorização valeu, pela primeira vez ou de novo: o provedor remonta o que mantém para a
+   * conta, na transação dela e sem chamar o serviço.
+   */
+  aoAutorizar?(contexto: NaConta, alvo: { conexao: Id; geracao: number }): Promise<void>;
   /**
    * Apaga a cópia local do conteúdo que veio desta conexão, na transação de quem pede. Com
    * `permissoes`, só o que dependia delas. Sem ele, o provedor não guarda cópia.

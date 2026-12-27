@@ -358,6 +358,16 @@ it("a elegibilidade do endereço confirmado respeita conta e supressão", async 
     ]);
     expect(await conferir()).toBe(true);
     await conexao.query(
+      "UPDATE accounts SET deletion_requested_at = $2, deletion_due_at = $2::timestamptz + interval '7 days' WHERE owner_id = $1",
+      [a.titular, ambiente.relogio.agora()],
+    );
+    expect(await conferir()).toBe(false);
+    await conexao.query(
+      "UPDATE accounts SET deletion_requested_at = NULL, deletion_due_at = NULL WHERE owner_id = $1",
+      [a.titular],
+    );
+    expect(await conferir()).toBe(true);
+    await conexao.query(
       "INSERT INTO identity.email_suppression (address_hash, reason, expires_at) VALUES ($1, 'devolvido', $2::timestamptz + interval '1 day')",
       [resumo, ambiente.relogio.agora()],
     );

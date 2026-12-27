@@ -100,7 +100,7 @@ export const painelNoServidor = definirServidor({
       const linha = await ler(contexto);
       return { perfis: linha ? [{ state: linha.state }] : [] };
     },
-    async excluir(contexto) {
+    async excluirDoTitular(contexto) {
       await sql`DELETE FROM panel_profiles WHERE owner_id = ${contexto.titular}`.execute(
         contexto.banco,
       );

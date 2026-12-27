@@ -4,6 +4,7 @@ import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
 import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arquivos/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
+import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { useAreas } from "@app/painel/interface";
 import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
@@ -164,6 +165,16 @@ export function DriveWeb() {
         abrirTranscricao={abrirTranscricao}
         arquivos={arquivos}
         fuso={conta?.fuso ?? "UTC"}
+        googleDrive={
+          <DriveGoogle
+            vincular={
+              projetos
+                ? (id, nome, acionador) =>
+                    abrirJanela({ tipo: "arquivo_google", id, nome, acionador })
+                : undefined
+            }
+          />
+        }
         navegacao={{ lugar: atual, endereco, irPara }}
         acaoNoArquivo={
           projetos

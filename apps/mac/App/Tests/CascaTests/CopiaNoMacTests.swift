@@ -29,6 +29,7 @@ final class CopiaNoMacTests: XCTestCase {
              "epoch":"epoca","snapshot":true,"cursor":"diario","has_more":false,"changes":[]}
             """.utf8))
         try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: titular, depoisDe: 0)
+        try geracao.abrirPendencias().gravar(Data("pendência sintética".utf8), id: "pendencia")
         try copia.publicar(geracao)
 
         for codigo in ["aceite_pendente", "conta_suspensa", "app_desatualizado", "sem_sessao"] {
@@ -52,6 +53,14 @@ final class CopiaNoMacTests: XCTestCase {
             }
             XCTAssertEqual(naQueda, codigo)
             mac.contaMudou(de: titular, para: nil)
+            XCTAssertNotNil(try copia.abrir(), codigo)
+            XCTAssertEqual(copia.pendenciasGuardadas(), 1, codigo)
+            let outra = try CopiaPorTitular(
+                pasta: pasta, titular: "conta-b",
+                chaves: ChavesDaCopia(ler: cofre.ler, abrir: cofre.lerPerguntando, guardar: cofre.guardar,
+                                      apagar: cofre.apagar, nomes: cofre.nomes))
+            XCTAssertNil(try outra.abrir(), codigo)
+            XCTAssertEqual(outra.pendenciasGuardadas(), 0, codigo)
 
             let reaberto = CopiaNoMac(cliente: cliente, pasta: pasta, chaveiro: cofre, nomes: cofre.nomes)
             _ = await reaberto.conta(tela: tela)
@@ -67,6 +76,8 @@ final class CopiaNoMacTests: XCTestCase {
             guard case .dados = confirmou.resultado else { return XCTFail("O serviço respondeu") }
             let liberada = await reaberto.responder(.motor(.ler(depois: nil, revisao: nil)), tela: tela)
             guard case .dados = liberada.resultado else { return XCTFail("O serviço liberou a cópia") }
+            XCTAssertNotNil(try copia.abrir(), codigo)
+            XCTAssertEqual(copia.pendenciasGuardadas(), 1, codigo)
             reaberto.contaMudou(de: titular, para: nil)
         }
     }

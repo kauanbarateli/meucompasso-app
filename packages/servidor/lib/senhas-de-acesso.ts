@@ -3,6 +3,7 @@ import type { Instante } from "@app/base/tempo";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import type { Pool, PoolClient } from "pg";
 import { trocarChavesDaConta } from "./rascunhos-sessao.ts";
+import { Recusa } from "./recusa.ts";
 import { resumoDoEndereco } from "./travas-de-email.ts";
 
 type ValidarSenha = (email: string) => string | null;
@@ -28,6 +29,14 @@ async function emTransacao<T>(pool: Pool, executar: (conexao: PoolClient) => Pro
   } finally {
     conexao.release();
   }
+}
+
+async function exigirContaAtiva(conexao: PoolClient, titular: string) {
+  const { rows } = await conexao.query<{ ativa: boolean }>(
+    "SELECT public.conta_ativa_para_limpeza($1::uuid) AS ativa",
+    [titular],
+  );
+  if (!rows[0]?.ativa) throw new Recusa("conta_suspensa");
 }
 
 export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: string) {
@@ -76,7 +85,8 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
           ' FROM identity.account c WHERE c."userId" = identity.recovery_owner($4)' +
           " AND " +
           credencial +
-          " AND c.password IS NOT NULL FOR SHARE OF c",
+          ' AND c.password IS NOT NULL AND public.conta_recuperavel(c."userId", $2::timestamptz)' +
+          " FOR SHARE OF c",
         [
           resumo(token),
           agora,
@@ -94,7 +104,8 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
         confirmado: boolean;
         address_hash: string | null;
       }>(
-        `SELECT u.email, u."emailVerified" AS confirmado, r.address_hash FROM identity.password_recovery r JOIN identity."user" u ON u.id = r.owner_id WHERE r.token_hash = $1 AND r.${prazo}`,
+        `SELECT u.email, u."emailVerified" AS confirmado, r.address_hash FROM identity.password_recovery r JOIN identity."user" u ON u.id = r.owner_id WHERE r.token_hash = $1 AND r.${prazo} AND public.conta_recuperavel(r.owner_id, $2::timestamptz)`,
+
         [resumo(token), agora],
       );
       const registro = resultado.rows[0];
@@ -127,6 +138,12 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
       const derivado = await hashPassword(dados.senha.normalize("NFKC"));
 
       return emTransacao(pool, async (conexao) => {
+        // Quem esqueceu a senha precisa entrar para desistir. Recuperar não desiste sozinho.
+        const { rows: conta } = await conexao.query<{ pode: boolean }>(
+          "SELECT public.conta_recuperavel($1::uuid, $2::timestamptz) AS pode",
+          [pedido.owner_id, dados.agora],
+        );
+        if (!conta[0]?.pode) throw new Recusa("conta_suspensa");
         // Todos os caminhos travam a credencial antes de apagar links. A transação que chega
         // depois confere o prazo e se o link ainda existe com a trava já adquirida.
         const {
@@ -199,6 +216,7 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: st
       const token = randomBytes(32).toString("base64url");
       const cookie = await emitirCookie(token);
       return emTransacao(pool, async (conexao) => {
+        await exigirContaAtiva(conexao, acesso.titular);
         // Reconfere a senha depois de tomar a trava, pois outro pedido pode tê-la trocado
         // enquanto este calculava o derivado.
         const atual = await conexao.query(

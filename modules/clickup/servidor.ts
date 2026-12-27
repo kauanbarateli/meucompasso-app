@@ -1,6 +1,6 @@
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Id, identificador } from "@app/base/identificadores";
-import { diaCivilDe, instante } from "@app/base/tempo";
+import { diaCivilDe, fuso, instante } from "@app/base/tempo";
 import {
   lerPaginaClickUp,
   type PaginaClickUp,
@@ -8,9 +8,10 @@ import {
 } from "@app/conectores/clickup/tarefas";
 import {
   gravarPosicoesDoQuadro,
+  LIMITE_DA_REDISTRIBUICAO,
   lerQuadroPessoal,
   type OrigemDeTarefas,
-  planejarOrdemNoQuadro,
+  planejarMovimentoDoQuadro,
 } from "@app/tarefas/servidor";
 import { z } from "zod";
 
@@ -67,20 +68,28 @@ export async function avancarCargaClickUp(opcoes: {
 }
 
 import {
+  type Campos,
   type ComandoComImpedimento,
   type Contexto,
   definirServidor,
   type LeituraDaCopia,
   type ModuloDeclarado,
   reabrirCancelados,
-  SEM_PENDENCIAS,
 } from "@app/servidor/modulo";
 import { pedidoDeCatalogo, semEntrada, tarefaRecebida } from "./contrato.ts";
 import { agruparSituacao } from "./dominio.ts";
 import {
+  CONFERIR,
+  comandosDeAlteracao,
+  consultaDaAlteracao,
+  type PortasDaAlteracao,
+  trabalhoDaConferencia,
+} from "./lib/alteracao.ts";
+import {
   CONFERIR_AVISO,
   CONFERIR_PERIODICA,
   type FontesDosCanais,
+  retomarAvisos,
   trabalhoDosAvisos,
 } from "./lib/avisos-persistidos.ts";
 import { consultasDaBuscaDoClickUp, type FontesDaBusca } from "./lib/busca.ts";
@@ -93,13 +102,25 @@ import {
 } from "./lib/comandos.ts";
 import { DESCOBRIR, trabalhoDaDescoberta } from "./lib/descoberta.ts";
 import { inventario } from "./lib/inventario.ts";
-import { type PortasDaCarga, trabalhoDaCarga } from "./lib/trabalho.ts";
+import { apagarTrabalhoDaArea, CONSULTAR_TAREFAS } from "./lib/persistencia.ts";
+import { CARREGAR, type PortasDaCarga, trabalhoDaCarga } from "./lib/trabalho.ts";
 
+export { ALTERAR_TAREFAS, reconferirTarefa, TIPO_DA_ALTERACAO } from "./lib/alteracao.ts";
 export {
   apagarCopiaDaConexao,
   gravarPaginaPersistida,
   iniciarCargaPersistida,
 } from "./lib/persistencia.ts";
+
+/** Quem monta chama isto quando a conta do ClickUp é autorizada, na transação da autorização. */
+export function retomarAvisosDaConexao(
+  contexto: Pick<Contexto, "banco" | "titular" | "agora">,
+  ids: GeradorDeIds,
+  alvo: { conexao: Id; geracao: number },
+) {
+  // A autorização não tem fuso, e nada daqui o lê.
+  return retomarAvisos({ ...contexto, fuso: fuso("UTC") }, ids, alvo);
+}
 
 /** Antes do módulo montado logo abaixo, que já o usa. */
 const movimentoDeOrigem = z.strictObject({
@@ -257,6 +278,8 @@ export function criarClickupNoServidor(
     portas: PortasDaCarga & AutorizacaoDaCarga;
     ids: GeradorDeIds;
     transportar: TransporteClickUp;
+    /** Sem elas, o que veio do ClickUp só se consulta. */
+    alteracao?: Pick<PortasDaAlteracao, "contaQueAltera" | "operacoes">;
     avisos?: FontesDosCanais;
     /** Os nomes das contas, para a busca dizer de onde cada resultado veio. */
     contas?: FontesDaBusca["contas"];
@@ -264,44 +287,67 @@ export function criarClickupNoServidor(
 ): ModuloDeclarado {
   const paginas = carga && trabalhoDaCarga(carga.portas, carga.ids, carga.transportar);
   const descobertas = carga && trabalhoDaDescoberta(carga.portas, carga.ids, carga.transportar);
+  const alteracao: PortasDaAlteracao | undefined = carga?.alteracao && {
+    ...carga.portas,
+    ...carga.alteracao,
+    autorizadas,
+  };
+  const conferencias = alteracao && carga && trabalhoDaConferencia(alteracao, carga.transportar);
   const avisos = carga && trabalhoDosAvisos(carga.ids, carga.portas, carga.avisos);
   const trabalho =
     paginas && descobertas && avisos
       ? {
+          desistir: async (
+            contexto: Parameters<typeof paginas.desistir>[0],
+            alvo: Parameters<typeof paginas.desistir>[1],
+          ) => {
+            await paginas.desistir(contexto, alvo);
+            await descobertas.desistir(contexto, alvo);
+            await avisos.desistir(contexto, alvo);
+          },
           preparar: async (
             alvo: Parameters<NonNullable<typeof paginas.preparar>>[0],
             ler: Parameters<NonNullable<typeof paginas.preparar>>[1],
           ) =>
-            alvo.tipo === CONFERIR_AVISO || alvo.tipo === CONFERIR_PERIODICA
-              ? avisos.preparar(alvo, ler)
-              : alvo.tipo === DESCOBRIR
-                ? descobertas.preparar?.(alvo, ler)
-                : paginas.preparar?.(alvo, ler),
+            alvo.tipo === CONFERIR && conferencias
+              ? conferencias.preparar?.(alvo, ler)
+              : alvo.tipo === CONFERIR_AVISO || alvo.tipo === CONFERIR_PERIODICA
+                ? avisos.preparar(alvo, ler)
+                : alvo.tipo === DESCOBRIR
+                  ? descobertas.preparar?.(alvo, ler)
+                  : paginas.preparar?.(alvo, ler),
           gravar: (
             contexto: Parameters<typeof paginas.gravar>[0],
             alvo: Parameters<typeof paginas.gravar>[1],
             acoes: Parameters<typeof paginas.gravar>[2],
             preparado: unknown,
           ) =>
-            alvo.tipo === CONFERIR_AVISO || alvo.tipo === CONFERIR_PERIODICA
-              ? avisos.gravar(
+            alvo.tipo === CONFERIR && conferencias
+              ? conferencias.gravar(
                   contexto,
                   alvo,
-                  preparado as Awaited<ReturnType<typeof avisos.preparar>>,
+                  acoes,
+                  preparado as Parameters<typeof conferencias.gravar>[3],
                 )
-              : alvo.tipo === DESCOBRIR
-                ? descobertas.gravar(
+              : alvo.tipo === CONFERIR_AVISO || alvo.tipo === CONFERIR_PERIODICA
+                ? avisos.gravar(
                     contexto,
                     alvo,
-                    acoes,
-                    preparado as Parameters<typeof descobertas.gravar>[3],
+                    preparado as Awaited<ReturnType<typeof avisos.preparar>>,
                   )
-                : paginas.gravar(
-                    contexto,
-                    alvo,
-                    acoes,
-                    preparado as Parameters<typeof paginas.gravar>[3],
-                  ),
+                : alvo.tipo === DESCOBRIR
+                  ? descobertas.gravar(
+                      contexto,
+                      alvo,
+                      acoes,
+                      preparado as Parameters<typeof descobertas.gravar>[3],
+                    )
+                  : paginas.gravar(
+                      contexto,
+                      alvo,
+                      acoes,
+                      preparado as Parameters<typeof paginas.gravar>[3],
+                    ),
         }
       : undefined;
   return definirServidor({
@@ -315,8 +361,29 @@ export function criarClickupNoServidor(
         avisos: [],
         trabalhos: ["Atualização das tarefas trazidas do ClickUp"],
       },
-      pausar: SEM_PENDENCIAS,
-      retomar: (contexto) => reabrirCancelados(contexto, "clickup"),
+      pausar: apagarTrabalhoDaArea,
+      async retomar(contexto) {
+        await reabrirCancelados(contexto, "clickup");
+        if (!carga?.avisos) return;
+        // A limpeza da fila já pode ter levado os trabalhos cancelados: recria pela escolha.
+        const escolhidas = await contexto.banco
+          .selectFrom("clickup_catalog")
+          .select("connection_id")
+          .distinct()
+          .where("owner_id", "=", contexto.titular)
+          .where("kind", "=", "list")
+          .where("selected", "=", true)
+          .execute();
+        for (const { connection_id } of escolhidas) {
+          const conexao = connection_id as Id;
+          const geracao = await carga.portas.geracaoDoConteudo(contexto, {
+            conexao,
+            permissao: CONSULTAR_TAREFAS,
+          });
+          // Parada, ela volta quando for autorizada de novo.
+          if (geracao !== null) await retomarAvisos(contexto, carga.ids, { conexao, geracao });
+        }
+      },
     },
     inventario,
     comandos: {
@@ -329,9 +396,11 @@ export function criarClickupNoServidor(
             agruparSituacaoClickUp: comandoDeAgrupamento(carga.portas),
           }
         : {}),
+      ...(alteracao && carga ? comandosDeAlteracao(alteracao, carga.ids) : {}),
     },
     ...(trabalho && { trabalho }),
     consultas: {
+      ...(alteracao && { alteracaoClickUp: consultaDaAlteracao(alteracao) }),
       ...(carga &&
         consultasDaBuscaDoClickUp({
           portas: carga.portas,
@@ -411,6 +480,8 @@ export function criarClickupNoServidor(
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .where("kind", "=", "clickup")
+            // A conferência marcada para depois não é o ClickUp pedindo para esperar.
+            .where("entity_type", "in", [CARREGAR, DESCOBRIR])
             .where("status", "=", "pending")
             .where("run_at", ">", contexto.agora)
             .executeTakeFirst();
@@ -544,7 +615,7 @@ export function criarClickupNoServidor(
           escolhas,
         };
       },
-      async excluir({ banco, titular }: Contexto) {
+      async excluirDoTitular({ banco, titular }: Contexto) {
         await banco.deleteFrom("clickup_notice_losses").where("owner_id", "=", titular).execute();
         await banco.deleteFrom("clickup_notice_events").where("owner_id", "=", titular).execute();
         await banco
@@ -678,15 +749,49 @@ function enderecoClickUp(valor: string | null): string | null {
 }
 
 function comandoDeOrdem(autorizadas: ConexoesAtivas): ComandoComImpedimento {
+  async function plano(contexto: Contexto, id: ReturnType<typeof identificador>, campos: Campos) {
+    const pedido = movimentoDeOrigem.parse(campos).board_move;
+    const externas = (await projetarTarefas(contexto, autorizadas)).map(({ tarefa }) => tarefa);
+    const pessoais = await lerQuadroPessoal(contexto);
+    const idsPessoais = new Set(pessoais.map((item) => item.id));
+    const externasVisiveis = externas.filter((tarefa) => !idsPessoais.has(tarefa.id));
+    const atual = externasVisiveis.find((tarefa) => tarefa.id === id);
+    if (!atual) return null;
+    const posicoes = planejarMovimentoDoQuadro([...pessoais, ...externasVisiveis], id, pedido);
+    if (!posicoes) return null;
+    const idsExternos = new Set(externasVisiveis.map((tarefa) => tarefa.id));
+    return { pessoais, idsExternos, posicoes };
+  }
+  const preparados = new WeakMap<
+    Contexto,
+    { id: ReturnType<typeof identificador>; plano: NonNullable<Awaited<ReturnType<typeof plano>>> }
+  >();
   return {
     operacao: "editar",
     soNoAplicativo: true,
     campos: movimentoDeOrigem,
-    async impedimento(_contexto, _id, campos) {
+    async impedimento(contexto, id, campos) {
       const { source_column, column } = movimentoDeOrigem.parse(campos).board_move;
-      return source_column === column
-        ? null
-        : { code: "situacao_externa", message: "A situação é definida na origem." };
+      if (source_column !== column)
+        return { code: "situacao_externa", message: "A situação é definida na origem." };
+      const previsto = await plano(contexto, id, campos);
+      if (previsto && previsto.posicoes.length > LIMITE_DA_REDISTRIBUICAO)
+        return {
+          code: "limite_redistribuicao",
+          message: "Esta coluna tem cartões demais para reorganizar de uma vez.",
+        };
+      return null;
+    },
+    async tambemMudam(contexto, id, campos) {
+      const previsto = await plano(contexto, id, campos);
+      if (!previsto) return [];
+      preparados.set(contexto, { id, plano: previsto });
+      return previsto.posicoes.flatMap(({ id, position }) => {
+        const pessoal = previsto.pessoais.find((item) => item.id === id);
+        return pessoal && pessoal.position !== position
+          ? [{ tipo: "tarefa", id, versao: pessoal.version }]
+          : [];
+      });
     },
     entidade: {
       tipo: "ordemClickUp",
@@ -711,24 +816,21 @@ function comandoDeOrdem(autorizadas: ConexoesAtivas): ComandoComImpedimento {
         };
       },
       async atualizar(contexto, id, alteracao) {
-        const { before_id } = movimentoDeOrigem.parse(alteracao.campos).board_move;
-        const externas = (await projetarTarefas(contexto, autorizadas)).map(({ tarefa }) => tarefa);
-        const pessoais = await lerQuadroPessoal(contexto);
-        const idsPessoais = new Set(pessoais.map((item) => item.id));
-        const externasVisiveis = externas.filter((tarefa) => !idsPessoais.has(tarefa.id));
-        const atual = externasVisiveis.find((tarefa) => tarefa.id === id);
-        if (!atual) throw new Error("Tarefa externa indisponível.");
-        const posicoes = planejarOrdemNoQuadro([...pessoais, ...externasVisiveis], id, {
-          coluna: atual.status,
-          antesDe: before_id ? identificador(before_id) : null,
-        });
-        const idsExternos = new Set(externasVisiveis.map((tarefa) => tarefa.id));
-        const externasAlteradas = posicoes.filter((item) => idsExternos.has(item.id));
+        const anterior = preparados.get(contexto);
+        preparados.delete(contexto);
+        const previsto =
+          anterior?.id === id ? anterior.plano : await plano(contexto, id, alteracao.campos);
+        if (!previsto || previsto.posicoes.length > LIMITE_DA_REDISTRIBUICAO)
+          throw new Error("Tarefa externa indisponível para ordenar.");
         await gravarPosicoesDoQuadro(
           contexto,
-          posicoes.filter((item) => !idsExternos.has(item.id)),
+          previsto.posicoes.filter((item) => !previsto.idsExternos.has(item.id)),
         );
-        await gravarPosicoesExternas(contexto, autorizadas, externasAlteradas);
+        await gravarPosicoesExternas(
+          contexto,
+          autorizadas,
+          previsto.posicoes.filter((item) => previsto.idsExternos.has(item.id)),
+        );
         await contexto.banco
           .updateTable("clickup_task_links")
           .set({ version: alteracao.versao })

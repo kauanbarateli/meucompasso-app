@@ -156,6 +156,22 @@ const inteiroNoMenu = (page: Page, endereco: string) =>
     );
   }, endereco);
 
+test("a tela atual mantém o foco inteiro quando o menu foi rolado", async ({ page, app }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await app.abrir();
+  const menu = page.locator(".menu nav");
+  const painel = menu.locator(`a[href="${ENDERECOS.painel}"]`);
+  await expect(painel).toHaveAttribute("aria-current", "page");
+  await menu.evaluate((nav) => {
+    nav.scrollLeft = nav.scrollWidth;
+  });
+  expect(await menu.evaluate((nav) => nav.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press("Tab");
+  await painel.focus();
+  await expect(painel).toBeFocused();
+  await expect.poll(() => inteiroNoMenu(page, ENDERECOS.painel)).toBe(true);
+});
+
 for (const tema of ["light", "dark"] as const) {
   test(`em 320 o menu rola por dentro, com o contador, pelo teclado (${tema})`, async ({
     page,

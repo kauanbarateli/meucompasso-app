@@ -848,6 +848,7 @@ test("acesso encerrado no meio do uso pausa, sem confundir com falta de rede", a
 
   await expect(page.getByRole("heading", titulo("Pausado até entrar de novo"))).toBeVisible();
   await expect(page.getByText("Nada foi apagado.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/reuso|erro de segurança/i);
   await expect(page.getByText("Sem internet")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();

@@ -1,5 +1,5 @@
 /** Um envio de cada vez. Sem resposta, o mesmo pedido sai de novo como a mesma operação. */
-import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { useRef, useState } from "react";
 
@@ -14,6 +14,7 @@ export function useEnvio() {
   async function enviar(
     comando: Parameters<typeof criarOperacao>[0],
     aoConflitar?: () => Promise<string>,
+    aoAplicar?: (recibo: Recibo) => void,
   ): Promise<boolean> {
     if (noAr.current) return false;
     noAr.current = true;
@@ -28,7 +29,10 @@ export function useEnvio() {
     try {
       const recibo = await porta.enviar(operacao);
       anterior.current = null;
-      if (recibo.result === "applied") return true;
+      if (recibo.result === "applied") {
+        aoAplicar?.(recibo);
+        return true;
+      }
       const relido = recibo.result === "conflict" ? await aoConflitar?.() : undefined;
       setFalha(relido ?? recibo.message ?? "Isto mudou em outro lugar. Feche e confira.");
     } catch (erro) {

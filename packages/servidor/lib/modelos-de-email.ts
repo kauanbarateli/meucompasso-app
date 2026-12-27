@@ -5,9 +5,22 @@
 import { lerProduto } from "@app/base/produto";
 
 export type TipoDeEmail =
-  "confirmacao" | "troca" | "recuperacao" | "disputa" | "senha_trocada" | "email_trocado" | "aviso";
+  | "confirmacao"
+  | "troca"
+  | "recuperacao"
+  | "disputa"
+  | "senha_trocada"
+  | "email_trocado"
+  | "aviso"
+  | "exclusao";
 
-const MODELOS: Record<TipoDeEmail, (nome: string) => { assunto: string; texto: string }> = {
+type Modelo = (nome: string, prazo?: string) => { assunto: string; texto: string };
+
+const MODELOS: Record<TipoDeEmail, Modelo> = {
+  exclusao: (nome, prazo) => ({
+    assunto: `Pedido de exclusão da sua conta no ${nome}`,
+    texto: `Recebemos o pedido de exclusão da sua conta. Ela será apagada ${prazo ? `em ${prazo}` : "em sete dias"}. Para desistir, entre antes disso e escolha Desistir da exclusão. Se não lembra a senha, peça a recuperação na tela de entrada. Se não foi você, peça a recuperação da senha, entre com a senha nova e desista.`,
+  }),
   aviso: () => ({
     assunto: "Você tem um aviso no aplicativo",
     texto: "Abra o aplicativo para ver seu aviso.",
@@ -49,7 +62,7 @@ export const emUmaLinha = (texto: string) => texto.replace(/[\r\n\u2028\u2029]+/
 
 export const nomeDoRemetente = () => emUmaLinha(lerProduto().nome);
 
-export function modeloDeEmail(tipo: TipoDeEmail) {
-  const { assunto, texto } = MODELOS[tipo](nomeDoRemetente());
+export function modeloDeEmail(tipo: TipoDeEmail, { prazo }: { prazo?: string } = {}) {
+  const { assunto, texto } = MODELOS[tipo](nomeDoRemetente(), prazo);
   return { assunto: emUmaLinha(assunto), texto };
 }

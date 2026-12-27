@@ -1,11 +1,19 @@
 "use client";
 
 import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape } from "@app/ui";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { Tarefa } from "../dominio.ts";
 
-/** A origem fornece somente conteúdo de leitura; o destino externo é aberto pela casca. */
-export function DetalheDeOrigem({ tarefa, aoFechar }: { tarefa: Tarefa; aoFechar: () => void }) {
+/** A origem fornece o conteúdo de leitura; o que se altera nela a casca encaixa em `acoes`. */
+export function DetalheDeOrigem({
+  tarefa,
+  acoes,
+  aoFechar,
+}: {
+  tarefa: Tarefa;
+  acoes?: ReactNode;
+  aoFechar: () => void;
+}) {
   const dialogo = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialogo.current?.showModal();
@@ -35,6 +43,7 @@ export function DetalheDeOrigem({ tarefa, aoFechar }: { tarefa: Tarefa; aoFechar
             Abrir no {origem?.name}
           </a>
         )}
+        {acoes}
       </DialogoCorpo>
       <DialogoRodape>
         <Botao variante="texto" onClick={() => dialogo.current?.close()}>

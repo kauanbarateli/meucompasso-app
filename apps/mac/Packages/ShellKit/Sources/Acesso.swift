@@ -66,6 +66,10 @@ public enum FalhaDeAcesso: Error, Equatable, Sendable {
     case semSessao
     case semInternet
     case semResposta
+    /// O serviço excluiu a conta: a cópia dela sai deste Mac.
+    case contaExcluida
+    /// Exclusão pedida e ainda no prazo: nada é apagado, e desistir é pela web.
+    case contaSuspensa
 }
 
 /// De onde o cliente da API tira a credencial de cada pedido.

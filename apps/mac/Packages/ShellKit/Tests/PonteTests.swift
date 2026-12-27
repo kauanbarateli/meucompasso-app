@@ -4,6 +4,11 @@ import XCTest
 
 /// Os mesmos arquivos que os testes em TypeScript leem.
 final class PonteTests: XCTestCase {
+    func testAbrirDriveGoogleNaoAceitaEnderecoDaPagina() {
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirDriveGoogle"]).get(), .abrirDriveGoogle)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirDriveGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+    }
+
     func testAceitaTodosOsExemplosDePedido() throws {
         let exemplos = try arquivosDoContrato().filter {
             $0.lastPathComponent.hasPrefix("pedido.") && $0.lastPathComponent.hasSuffix(".exemplo.json")
@@ -136,6 +141,8 @@ final class PonteTests: XCTestCase {
             ("pedido.entrar.exemplo.json", .entrar),
             ("pedido.cancelar-entrada.exemplo.json", .cancelarEntrada),
             ("pedido.abrir-aceite.exemplo.json", .abrirAceite),
+            ("pedido.abrir-drive-google.exemplo.json", .abrirDriveGoogle),
+            ("pedido.navegar-google.exemplo.json", .consultar(nome: "navegarDriveGoogle", parametros: ["conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31", "nome": "arquivo sintetico"])),
             ("pedido.procurar-clickup.exemplo.json",
              .consultar(nome: "procurarNoClickUp", parametros: ["termo": "etapa sintética"])),
         ] {

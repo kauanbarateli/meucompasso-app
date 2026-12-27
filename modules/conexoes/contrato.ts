@@ -4,6 +4,9 @@ import { z } from "zod";
 export const LIMITES = {
   /** Uma autorização aberta e não concluída. */
   autorizacaoMinutos: 10,
+  /** Quantas autorizações uma sessão começa dentro da janela. */
+  iniciosPorSessao: 10,
+  iniciosJanelaMinutos: 10,
   contasGoogle: 3,
   /** A cópia de uma conta que precisa reconectar: escondida na hora, apagada depois disto. */
   copiaDias: 30,
@@ -28,11 +31,13 @@ export const semEntrada = z.object({});
 
 export const pedidoDeAutorizacao = z.strictObject({
   reconectar: z.uuid().toLowerCase().optional(),
+  finalidade: z.enum(["drive", "drive_amplo"]).optional(),
 });
 
 /** Só vai num sentido: conectar é outro caminho. */
 export const desconexao = z.object({ connected: z.literal(false) });
 export const desligarAgenda = z.object({ agenda_enabled: z.literal(false) });
+export const desligarDrive = z.object({ drive_enabled: z.literal(false) });
 
 export const iconeDeServico = z.enum(["plug", "calendar-days", "mail"]);
 const servico = z.object({
@@ -131,3 +136,61 @@ export const respostaEventosDoGoogle = z.array(
     recurrence: z.array(z.string()),
   }),
 );
+
+export const pedidoDeArquivosGoogle = z.object({
+  conexao: z.uuid().toLowerCase(),
+});
+export const respostaDeArquivosGoogle = z.object({
+  conta: z.string(),
+  itens: z.array(
+    z.object({
+      id: z.uuid(),
+      nome: z.string().nullable(),
+      destino: z.string().nullable(),
+      disponivel: z.boolean(),
+    }),
+  ),
+  mais: z.boolean(),
+});
+export type ArquivosGoogleLidos = z.infer<typeof respostaDeArquivosGoogle>;
+
+/** Busca ampla usa corpo do pedido: nomes não entram em endereços ou registros. */
+export const pedidoDeNavegacaoGoogle = z.strictObject({
+  conexao: z.uuid().toLowerCase(),
+  pasta: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,200}$/)
+    .optional(),
+  unidade: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,200}$/)
+    .optional(),
+  nome: z.string().max(200).optional(),
+  pagina: z.string().max(2000).optional(),
+  listarUnidades: z.enum(["true", "false"]).optional(),
+});
+export const respostaDeNavegacaoGoogle = z.object({
+  arquivos: z.array(
+    z.object({
+      id: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+      nome: z.string().min(1).max(1024),
+      tipo: z.string().min(1).max(255),
+      pasta: z.boolean(),
+      local: z.uuid().nullable(),
+      link: z
+        .string()
+        .url()
+        .refine((valor) => {
+          const url = new URL(valor);
+          return (
+            url.protocol === "https:" &&
+            url.hostname === "drive.google.com" &&
+            !url.username &&
+            !url.password
+          );
+        }),
+    }),
+  ),
+  unidades: z.array(z.object({ id: z.string(), nome: z.string() })),
+  proxima: z.string().nullable(),
+});

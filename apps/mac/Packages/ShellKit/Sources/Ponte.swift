@@ -76,7 +76,11 @@ public struct ResumoDaBarra: Sendable, Equatable {
     public struct Proximo: Sendable, Equatable {
         public let inicio: String
         public let titulo: String?
-        public init(inicio: String, titulo: String?) { (self.inicio, self.titulo) = (inicio, titulo) }
+        /// Quando a cópia foi lida, só quando o Mac está sem internet.
+        public let copiado: String?
+        public init(inicio: String, titulo: String?, copiado: String? = nil) {
+            (self.inicio, self.titulo, self.copiado) = (inicio, titulo, copiado)
+        }
     }
     public let titular: String
     public let abertas: Int
@@ -96,11 +100,14 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case conta
     /// O envelope de `sync/v1`, já conferido, como JSON.
     case enviar(operacao: Data)
+    /// Entrada e autorização privadas só passam em memória, pela rede nativa.
+    case privada(nome: String, entrada: Data)
     /// Onde a entrada está, e o que a página pode pedir dela: nenhum leva mais nada.
     case acesso
     case entrar
     case cancelarEntrada
     case abrirAceite
+    case abrirDriveGoogle
     case copia(PedidoDaCopiaNaPonte)
     case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
@@ -109,6 +116,19 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case alertas(PedidoDeAlertas)
     case resumoDaBarra(ResumoDaBarra)
     case ajustesDaCaptura
+    /// Os comandos que a tela oferece agora, para o menu.
+    case comandos([ComandoDoMenu])
+}
+
+public struct ComandoDoMenu: Sendable, Equatable {
+    public let id: String
+    public let nome: String
+    /// Como a página escreve a combinação, como `Alt+Shift+KeyT`. Nulo sem atalho.
+    public let atalho: String?
+
+    public init(id: String, nome: String, atalho: String?) {
+        (self.id, self.nome, self.atalho) = (id, nome, atalho)
+    }
 }
 
 public enum Ponte {
@@ -121,20 +141,27 @@ public enum Ponte {
     private static let formatoDeTipo = "[a-z][a-z_]{0,39}"
     /// Sem estes, o pedido com parâmetros não diz o que ler.
     private static let parametrosObrigatorios = [
+        "arquivosGoogle": ["conexao"], "navegarDriveGoogle": ["conexao"],
         "eventosDoGoogle": ["conexao"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
-        "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "buscar": ["termo"],
+        "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "resumoDaReuniao": ["id"],
+        "buscar": ["termo"],
         "itensDoProjeto": ["id"], "registrosVinculaveis": ["id"], "projetosDoRegistro": ["tipo", "alvo"],
         "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
+        "candidatosDeVinculoDeTranscricao": ["id"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "arquivosGoogle": ["conexao": formatoDeIdentificador],
+        "navegarDriveGoogle": ["conexao": formatoDeIdentificador, "pasta": "[A-Za-z0-9_-]{1,200}", "unidade": "[A-Za-z0-9_-]{1,200}", "nome": #"[\s\S]{1,200}"#, "pagina": #"[\s\S]{1,2000}"#, "listarUnidades": "true|false"],
+        "resumoDaReuniao": ["id": formatoDeIdentificador],
         // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
         "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
         "procurarNoClickUp": ["termo": #"[\s\S]{2,200}"#, "continuar": "[A-Za-z0-9_-]{1,2000}"],
         "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
         "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
+        "candidatosDeVinculoDeTranscricao": ["id": formatoDeIdentificador],
         "detalheDaTranscricao": ["id": formatoDeIdentificador],
         "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
         "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],
@@ -260,7 +287,25 @@ public enum Ponte {
         case "entrar": return try semCampos(pedido, .entrar)
         case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
         case "abrirAceite": return try semCampos(pedido, .abrirAceite)
+        case "abrirDriveGoogle": return try semCampos(pedido, .abrirDriveGoogle)
         case "copia": return .copia(try conferirCopia(pedido))
+        case "privada":
+            guard campos(pedido, ["contract", "type", "name", "input"]),
+                let nome = pedido["name"] as? String, casa(nome, "[a-z][A-Za-z0-9]{0,63}"),
+                let entrada = pedido["input"] as? [String: Any],
+                let bytes = tamanho(entrada), bytes <= 256 * 1024
+            else { throw RecusaDaPonte.campoInvalido }
+            return .privada(nome: nome, entrada: try JSONSerialization.data(withJSONObject: entrada))
+        case "enviarPrivado":
+            guard campos(pedido, ["contract", "type", "operation"]),
+                let operacao = pedido["operation"] as? [String: Any],
+                let autorizacao = operacao["authorization"] as? String,
+                casa(autorizacao, "[A-Za-z0-9_-]{43}")
+            else { throw RecusaDaPonte.campoInvalido }
+            var comum = operacao
+            comum.removeValue(forKey: "authorization")
+            guard envelope(comum) else { throw RecusaDaPonte.campoInvalido }
+            return .enviar(operacao: try JSONSerialization.data(withJSONObject: operacao))
         case "saida": return .saida(try conferirSaida(pedido))
         case "atualizacao":
             guard campos(pedido, ["contract", "type", "action"]),
@@ -275,6 +320,19 @@ public enum Ponte {
         case "ajustesDaCaptura":
             guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
             return .ajustesDaCaptura
+        case "comandos":
+            guard campos(pedido, ["contract", "type", "commands"]),
+                let lista = pedido["commands"] as? [[String: Any]], lista.count <= 60
+            else { throw RecusaDaPonte.campoInvalido }
+            return .comandos(try lista.map { um in
+                guard campos(um, ["id", "name", "shortcut"]),
+                    let id = um["id"] as? String, casa(id, #"[a-z]{1,30}\.[a-z0-9_-]{1,40}"#),
+                    let nome = um["name"] as? String, !nome.isEmpty, nome.unicodeScalars.count <= 80,
+                    um["shortcut"] is NSNull
+                        || texto(um["shortcut"], #"(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Meta\+)?[A-Za-z0-9]{1,12}"#)
+                else { throw RecusaDaPonte.campoInvalido }
+                return ComandoDoMenu(id: id, nome: nome, atalho: um["shortcut"] as? String)
+            })
         case "resumoDaBarra":
             guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
                   let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),
@@ -283,12 +341,17 @@ public enum Ponte {
             var proximo: ResumoDaBarra.Proximo?
             let semInternet = pedido["next"] as? String == "sem_internet"
             if !(pedido["next"] is NSNull) && !semInternet {
-                guard let valor = pedido["next"] as? [String: Any], campos(valor, ["start", "title"]),
+                guard let valor = pedido["next"] as? [String: Any],
+                      campos(valor, ["start", "title"]) || campos(valor, ["start", "title", "copied"]),
+                      valor["copied"] == nil || (valor["copied"] as? String).map({
+                          casa($0, #"((0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2]) )?([01][0-9]|2[0-3]):[0-5][0-9]"#)
+                      }) == true,
                       let inicio = valor["start"] as? String,
                       casa(inicio, #"([01][0-9]|2[0-3]):[0-5][0-9]"#),
                       valor["title"] is NSNull || (valor["title"] as? String).map({ $0.unicodeScalars.count <= 200 }) == true
                 else { throw RecusaDaPonte.campoInvalido }
-                proximo = .init(inicio: inicio, titulo: valor["title"] as? String)
+                proximo = .init(inicio: inicio, titulo: valor["title"] as? String,
+                                copiado: valor["copied"] as? String)
             }
             return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo, semInternet: semInternet))
         case "enviar":
@@ -395,7 +458,7 @@ public enum Ponte {
 
     /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.
     private static func parametros(_ valor: Any?, de consulta: String) -> [String: String]? {
-        guard let valor else { return [:] }
+        guard let valor else { return consulta == "resumoDaReuniao" ? nil : [:] }
         guard let pedidos = valor as? [String: Any], !pedidos.isEmpty,
             let lista = parametrosDasConsultas[consulta]
         else { return nil }
@@ -506,12 +569,16 @@ public protocol Servico: Sendable {
     func conta(tela: Int) async -> RespostaDoServico
     /// `operacao` é o envelope de `sync/v1` em JSON.
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
+    func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
 }
 
-extension Servico {
-    public func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
+public extension Servico {
+    func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
+        RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "Não foi possível concluir agora."))
+    }
+    func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
         RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "A prévia não está disponível."))
     }
-    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
 }

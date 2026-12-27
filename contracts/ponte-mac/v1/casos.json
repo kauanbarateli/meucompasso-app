@@ -2178,6 +2178,60 @@
     }
   },
   {
+    "caso": "privada aceita entrada sintética no corpo",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "lerSintetico",
+      "input": {
+        "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  },
+  {
+    "caso": "privada recusa nome com endereço",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "../../fora",
+      "input": {}
+    }
+  },
+  {
+    "caso": "privada recusa campo extra",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "lerSintetico",
+      "input": {},
+      "url": "https://exemplo.invalid"
+    }
+  },
+  {
+    "caso": "privada recusa entrada em texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "lerSintetico",
+      "input": "não é objeto"
+    }
+  },
+  {
+    "caso": "envio privado recusa passe curto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviarPrivado",
+      "operation": {
+        "authorization": "curto"
+      }
+    }
+  },
+  {
     "caso": "alertas deste Mac: situacao",
     "recusa": null,
     "pedido": {
@@ -2285,6 +2339,18 @@
           }
         }
       }
+    }
+  },
+  {
+    "caso": "resumo da barra com hora da cópia fora do formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "resumoDaBarra",
+      "account": "conta-a",
+      "open": 0,
+      "completed": 0,
+      "next": { "start": "12:00", "title": null, "copied": "ontem" }
     }
   },
   {
@@ -2397,6 +2463,94 @@
         "identificador": "86a1b2c3",
         "conexao": "minha"
       }
+    }
+  },
+  {
+    "caso": "cópia privada com texto sintético",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "copiarNoCofre",
+      "input": {
+        "text": "segredo-sintetico"
+      }
+    }
+  },
+  {
+    "caso": "resumo pede a transcrição",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "resumoDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "resumo sem transcrição é recusado",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "resumoDaReuniao"
+    }
+  },
+  {
+    "caso": "os comandos do menu",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "comandos",
+      "commands": [{ "id": "tarefas.nova", "name": "Nova tarefa", "shortcut": "Alt+Shift+KeyT" }]
+    }
+  },
+  {
+    "caso": "menu sem comando nenhum",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "comandos",
+      "commands": []
+    }
+  },
+  {
+    "caso": "comando com identificador fora do formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "comandos",
+      "commands": [{ "id": "nova", "name": "Nova", "shortcut": null }]
+    }
+  },
+  {
+    "caso": "comando com campo a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "comandos",
+      "commands": [{ "id": "a.b", "name": "Nova", "shortcut": null, "url": "x" }]
+    }
+  },
+  {
+    "caso": "comando com combinação fora do formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "comandos",
+      "commands": [{ "id": "a.b", "name": "Nova", "shortcut": "Alt+Shift+T\n" }]
+    }
+  },
+  {
+    "caso": "comandos com dado adicional",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "comandos",
+      "commands": [{ "id": "tarefas.nova", "name": "Nova tarefa", "shortcut": "Alt+Shift+KeyT" }],
+      "account": "conta-a"
     }
   }
 ]

@@ -30,6 +30,7 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "indisponivel": "A origem da âncora está indisponível. Tente de novo.",
         "registro_indisponivel": "Este registro não está mais disponível.",
         "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
         "documento_invalido": "Não foi possível guardar esta formatação.",
@@ -56,6 +57,9 @@ enum RespostaDoContrato {
         "fonte_indisponivel": "Esta fonte está indisponível.",
         "politica_desatualizada": "As informações sobre o uso mudaram. Atualize os Ajustes para conferir.",
         "fonte_existente": "Esta fonte já está nos Ajustes. Atualize a tela.",
+        "resumo_existente": "O resumo já está pronto ou em andamento.",
+        "resumo_em_andamento": "Aguarde a geração terminar.",
+        "custo_alterado": "O custo previsto mudou. Confira novamente.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
@@ -77,6 +81,9 @@ enum RespostaDoContrato {
         "limite_redistribuicao": "Esta coluna tem cartões demais para reorganizar de uma vez.",
         "situacao_externa": "A situação é definida na origem.",
         "sem_listas": "Escolha ao menos uma lista.",
+        "conferir_antes": "Confira a tarefa no ClickUp antes de propor a mudança.",
+        "ja_ha_mudanca": "Já há uma mudança desta tarefa a caminho do ClickUp. Espere o resultado.",
+        "nada_mudou": "Nada foi mudado.",
         "pagamento_no_futuro": "A data do pagamento não pode ser no futuro.",
         "ja_paga": "Esta conta já está paga.",
         "conta_indisponivel": "Esta conta bancária não está disponível.",
@@ -110,7 +117,6 @@ enum RespostaDoContrato {
         "nao_desativavel": "Esta área não pode ser desativada.",
         "escolha_existente": "Esta área já foi ajustada. Atualize a tela.",
         "projeto_indisponivel": "Este projeto não está disponível.",
-        "registro_indisponivel": "Este registro não está disponível.",
         "ja_vinculado": "Este registro já está no projeto.",
     ]
 
@@ -195,6 +201,24 @@ enum RespostaDoContrato {
 
     private static let identificador = Formato.como(
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    /// A ponte devolve só os campos previstos da operação privada, sem texto extra do serviço.
+    private static let envelopeDeChave = Formato.como("A[Q-Za-f][A-Za-z0-9_-]{79}[AQgw]")
+    private static let envelopeDeItem = Formato.como("A[Q-Za-f][A-Za-z0-9_-]{378,43728}")
+    private static let passePrivado = Formato.como("[A-Za-z0-9_-]{43}")
+    static let privadas: [String: Formato] = [
+        "abrirCofrePorSenha": .objeto(["data": .objeto(["envelope": envelopeDeChave])]),
+        "abrirCofrePorRecuperacao": .objeto(["data": .objeto(["envelope": envelopeDeChave])]),
+        "pedirPasseDoCofre": .objeto([
+            "data": .objeto(["aberto": .verdadeiro]), "authorization": passePrivado,
+        ]),
+        "bloquearCofre": .objeto(["data": .objeto(["bloqueado": .verdadeiro])]),
+        "listarItensDoCofre": .objeto(["data": .objeto([
+            "items": .lista(.objeto([
+                "item_id": identificador, "version": .positivo, "envelope": envelopeDeItem,
+            ])),
+            "after": .nulavel(identificador),
+        ])]),
+    ]
     private static let dia = Formato.como(#"\d{4}-\d{2}-\d{2}"#)
     private static let instante = Formato.como(
         #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})"#)
@@ -569,6 +593,13 @@ enum RespostaDoContrato {
     private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
 
     static let consultas: [String: Formato] = [
+        "resumoDaReuniao": .objeto([
+            "revision": .positivo, "version": .nulavel(.positivo),
+            "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
+            "points": .lista(.objeto(["texto": .texto, "falas": .lista(identificador)])),
+            "availability": .um(["disponivel", "sem_fontes", "sem_teto", "teto_atingido", "indisponivel", "aceite_pendente", "fonte_repetida"]),
+            "estimated_cents": .nulavel(.inteiro), "parts": .nulavel(.positivo),
+        ]),
         // Só o serviço responde estas duas, e nada do que vem delas é guardado.
         "procurarNoClickUp": .objeto([
             "tarefas": .lista(tarefaEncontrada), "continuar": .nulavel(.texto), "parcial": .logico,
@@ -596,6 +627,34 @@ enum RespostaDoContrato {
             ])),
             "descobrindo": .logico, "esperando": .logico,
         ]),
+        // A janela de alterar no ClickUp: só o serviço responde, e nada disto é guardado.
+        "alteracaoClickUp": .objeto([
+            "id": identificador, "version": .positivo, "titulo": .texto, "situacao": .texto,
+            "situacoes": .lista(.objeto([
+                "nome": .texto, "tipo": .texto, "grupo": .um(["open", "in_progress", "done"]),
+            ])),
+            "prazo": .nulavel(dia), "descricao": .texto, "conferidaEm": .nulavel(instante),
+            "lida": .logico, "falha": .nulavel(.um(["sem_acesso", "limite", "grande"])),
+            "podeAlterar": .logico, "fuso": fuso,
+            "operacao": .nulavel(.objeto(["id": identificador, "situacao": .texto])),
+        ]),
+        "detalheDaOperacao": .nulavel(.objeto([
+            "id": identificador, "version": .positivo,
+            "status": .um([
+                "proposed", "confirmed", "executing", "uncertain", "done", "canceled", "refused",
+                "manual_review",
+            ]),
+            "reason": .nulavel(.texto),
+            "content": .nulavel(.objeto([
+                "title": .texto, "action": .texto, "account": .texto, "destination": .texto,
+                "consequence": .texto,
+                "changes": .lista(.objeto(
+                    ["field": .texto, "before": .nulavel(.texto), "after": .nulavel(.texto)],
+                    opcionais: ["previous": .nulavel(.texto)])),
+            ])),
+            "seal": .nulavel(.texto), "expired": .logico, "checking": .logico,
+            "can_repropose": .logico, "repropose_from": .nulavel(instante),
+        ])),
         "perfisDoPainel": .objeto(["version": .positivo, "state": .nulavel(.texto)]),
         "buscar": .objeto([
             "grupos": .lista(.objeto([
@@ -606,7 +665,7 @@ enum RespostaDoContrato {
                 ])),
             ])),
             "desativados": .lista(.objeto(["nome": .texto, "por": .um(["voce", "operacao"])])),
-            "preparando": .logico,
+            "preparando": .logico, "incompleta": .logico,
         ]),
         "buscasRecentes": .objeto([
             "itens": .lista(.objeto([
@@ -614,8 +673,9 @@ enum RespostaDoContrato {
                 "titulo": .texto,
             ])),
         ]),
+        "atalhos": .objeto(["combos": .texto, "version": .positivo]),
         "detalheDaTranscricao": .objeto([
-            "title": .texto, "startedAt": instante, "durationMs": .inteiro,
+            "title": .texto, "revision": .positivo, "startedAt": instante, "durationMs": .inteiro,
             "speakers": .lista(.objeto([
                 "id": .como("s[1-9][0-9]{0,5}"), "label": .texto,
                 "labelStatus": .um(["provisional", "suggested", "confirmed"]),
@@ -634,6 +694,7 @@ enum RespostaDoContrato {
                     "gapKind": .um(["missing", "interrupted"]),
                 ]),
             ])),
+            "revision": .positivo,
             "nextOffset": .nulavel(.inteiro),
         ]),
         "cadernos": .objeto(["items": .lista(caderno), "quick_total": .inteiro, "total": .inteiro]),
@@ -642,6 +703,26 @@ enum RespostaDoContrato {
         "notasExcluidas": .objeto(["items": .lista(notaExcluida), "mais": .logico]),
         "versoesDaNota": versoesDaNota,
         "sobrasDeVersoes": .objeto(["items": .lista(sobraDeVersao)]),
+        "candidatosDeVinculoDeTranscricao": .objeto([
+            "link": .nulavel(.objeto([
+                "calendar_id": identificador, "occurrence_key": .texto, "version": .positivo,
+            ])),
+            "candidates": .lista(.objeto([
+                "calendar_id": identificador, "calendar_name": .texto,
+                "occurrence_key": .texto, "occurrence_version": .texto, "title": .texto,
+                "starts_at": instante, "ends_at": instante,
+            ])),
+        ]),
+        "regrasDeTranscricao": .objeto([
+            "calendars": .lista(.objeto([
+                "calendar_id": identificador, "name": .texto,
+                "next": .nulavel(.objeto(["title": .texto, "starts_at": instante])),
+                "rule": .nulavel(.objeto([
+                    "id": identificador, "calendar_id": identificador,
+                    "enabled": .logico, "version": .positivo,
+                ])),
+            ])),
+        ]),
         "conexoesDeTranscricao": .objeto([
             "devices": .lista(.objeto([
                 "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
@@ -757,6 +838,28 @@ enum RespostaDoContrato {
                 ]),
             ]),
         ]),
+        "contasConectadas": .objeto([
+            "servicos": .lista(.objeto(["servico": .texto, "nome": .texto, "descricao": .texto], opcionais: ["icone": .um(["plug", "calendar-days", "mail"])])),
+            "conectando": .lista(.objeto(["servico": .texto, "nome": .texto, "descricao": .texto], opcionais: ["icone": .um(["plug", "calendar-days", "mail"])])),
+            "conexoes": .lista(.objeto([
+                "id": identificador, "version": .positivo, "servico": .texto, "nome": .texto, "descricao": .texto, "rotulo": .texto,
+                "situacao": .um(["conectando", "conectado", "conectado_em_parte", "atualizacao_atrasada", "precisa_reconectar", "desconectando"]),
+                "motivo": .nulavel(.um(["expirada", "recusada", "revogada"])), "acesso": .nulavel(.um(["consultar", "editar", "confirmar"])),
+                "permissoes": .lista(.objeto(["id": .texto, "nome": .texto, "concedida": .logico], opcionais: ["desligada": .logico])),
+                "conectadaEm": instante, "atualizadaEm": .nulavel(instante),
+            ], opcionais: ["icone": .um(["plug", "calendar-days", "mail"]), "calendariosAtrasados": .lista(.objeto(["nome": .texto, "desde": instante]))])),
+        ]),
+        "navegarDriveGoogle": .nulavel(.objeto([
+            "arquivos": .lista(.objeto(["id": .texto, "nome": .texto, "tipo": .texto, "pasta": .logico, "local": .nulavel(identificador), "link": .como(#"https://drive\.google\.com/[^\s]{1,2040}"#)])),
+            "unidades": .lista(.objeto(["id": .texto, "nome": .texto])), "proxima": .nulavel(.texto),
+        ])),
+        "arquivosGoogle": .nulavel(.objeto([
+            "conta": .texto, "mais": .logico, "itens": .lista(.objeto([
+                "id": identificador, "nome": .nulavel(.texto),
+                "destino": .nulavel(.como(#"https://drive\.google\.com/[^\s]{1,2040}"#)),
+                "disponivel": .logico,
+            ])),
+        ])),
         "drive": .objeto([
             "items": .lista(.objeto([
                 "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
@@ -871,6 +974,26 @@ enum RespostaDoContrato {
             "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
         ]),
         "historicoDeLeitura": .nulavel(.objeto(["registros": .lista(registroDeLeitura), "mais": .logico])),
+        "respostaProntaDeHoje": .alternativas([
+            .objeto(["situacao": .um(["indisponivel"])]),
+            .objeto(["situacao": .um(["sem_permissao"]), "fonte": .texto]),
+            .objeto([
+                "situacao": .um(["encontrada"]), "fonte": .texto, "total": .inteiro,
+                "registros": .lista(.objeto([
+                    "id": identificador, "titulo": .texto, "destino": .texto, "hora": .nulavel(.texto),
+                ])),
+            ]),
+        ]),
+        "respostaProntaDeAvisos": .alternativas([
+            .objeto(["situacao": .um(["indisponivel"])]),
+            .objeto(["situacao": .um(["sem_permissao"]), "fonte": .texto]),
+            .objeto([
+                "situacao": .um(["encontrada"]), "fonte": .texto, "total": .inteiro,
+                "registros": .lista(.objeto([
+                    "id": identificador, "titulo": .texto, "destino": .texto, "hora": .nulavel(.texto),
+                ])),
+            ]),
+        ]),
         "ajustesDeIa": .objeto([
             "status": .um(["indisponivel", "sem_teto", "teto_atingido", "disponivel"]),
             "policy": .nulavel(politicaDaIa), "provider": .nulavel(.texto), "retention": .nulavel(.texto),

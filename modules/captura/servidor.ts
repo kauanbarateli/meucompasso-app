@@ -372,7 +372,7 @@ function dadosDaConta(destinos: DestinosDaCaptura) {
     async exportar(contexto: Contexto) {
       return { capturas: await colunas(contexto).orderBy("id").execute() };
     },
-    async excluir(contexto: Contexto) {
+    async excluirDoTitular(contexto: Contexto) {
       await tabelas(contexto)
         .deleteFrom("captures")
         .where("owner_id", "=", contexto.titular)

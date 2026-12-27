@@ -14,19 +14,28 @@ import {
   vagasGoogle,
 } from "./calendarios-google.ts";
 import { comValidade, garantirRevogacao, planejarRenovacao } from "./ciclo.ts";
+import { apagarEventos, eventosDosCalendarios, travarDiario } from "./diario-google.ts";
 import { recomecarEventos } from "./eventos-google.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { Fontes, FontesDoModulo } from "./fontes.ts";
-import { CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
+import {
+  CONSULTAR_CALENDARIOS,
+  CONSULTAR_DRIVE,
+  CONSULTAR_DRIVE_AMPLO,
+  CONSULTAR_EVENTOS,
+  GOOGLE,
+} from "./google-constantes.ts";
 import { gravarConexao, lerConexao, type NaConta, permissoesDe, travarContas } from "./linhas.ts";
 import { type Credencial, chamar, credencialGuardada, respostaDaTroca } from "./provedor.ts";
 import {
   anotarRevogacaoIncerta,
+  anotarRevogacaoSemIdentidade,
   compensarCredencial,
-  descartarConcessaoSemIdentidade,
+  confirmarRevogacao,
   destinarCredencial,
   exclusaoDesde,
   temRevogacaoEmCurso,
+  temRevogacaoGoogleNoAr,
   travarConcessoesGoogle,
 } from "./revogacoes.ts";
 
@@ -37,6 +46,7 @@ export interface Pedido {
   servico: string;
   /** A conexão que tem de voltar com a mesma identidade. */
   reconectar?: Id | undefined;
+  finalidade?: "drive" | "drive_amplo" | undefined;
 }
 
 export interface Retorno {
@@ -87,8 +97,16 @@ export async function limparPedidos(fontes: FontesDoModulo, contexto: NaConta) {
         e("consumed_at", "<=", em(contexto.agora, -2 * fontes.prazoMs)),
       ]),
     )
+    .where((e) =>
+      e.or([e("revoking_until", "is", null), e("revoking_until", "<=", contexto.agora)]),
+    )
     .execute();
   for (const { id } of vencidos) await apagarPedido(fontes.segredos, contexto, id as Id);
+  await contexto.banco
+    .deleteFrom("connection_request_starts")
+    .where("owner_id", "=", contexto.titular)
+    .where("created_at", "<=", em(contexto.agora, -LIMITES.iniciosJanelaMinutos * 60_000))
+    .execute();
 }
 
 export async function bloquearIdentidadeDosPedidos(
@@ -110,12 +128,19 @@ export async function bloquearIdentidadeDosPedidos(
 
 export async function iniciar(
   fontes: Fontes,
-  { titular, sessao, servico, reconectar }: Pedido,
+  { titular, sessao, servico, reconectar, finalidade }: Pedido,
 ): Promise<
-  { situacao: "abrir"; endereco: string } | { situacao: "nao_encontrado" | "limite_de_contas" }
+  | { situacao: "abrir"; endereco: string }
+  | { situacao: "nao_encontrado" | "limite_de_contas" | "muitas_tentativas" | "indisponivel" }
 > {
   const provedor = fontes.provedores.get(servico);
-  if (!provedor) return { situacao: "nao_encontrado" };
+  if (
+    !provedor ||
+    (finalidade && (servico !== GOOGLE || !reconectar)) ||
+    (finalidade === "drive_amplo" &&
+      !provedor.permissoes.some((item) => item.id === CONSULTAR_DRIVE_AMPLO))
+  )
+    return { situacao: "nao_encontrado" };
   const estado = sortear();
   const verificador = sortear();
 
@@ -126,7 +151,20 @@ export async function iniciar(
     await travarContas(contexto);
     if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
     if (await exclusaoDesde(contexto)) return "nao_encontrado" as const;
+    // Um acesso novo nasceria junto da revogação que ainda pode derrubá-lo.
+    if (servico === GOOGLE && (await temRevogacaoGoogleNoAr(fontes, contexto)))
+      return "indisponivel" as const;
     await limparPedidos(fontes, contexto);
+    // Depois da limpeza, o que sobra está dentro da janela.
+    const { total } = await banco
+      .selectFrom("connection_request_starts")
+      .select((e) => e.fn.countAll<string>().as("total"))
+      .where("owner_id", "=", titular)
+      .where("session_hash", "=", resumo(sessao))
+      .executeTakeFirstOrThrow();
+    if (Number(total) >= LIMITES.iniciosPorSessao) return "muitas_tentativas" as const;
+    let dicaDeConta: string | undefined;
+    let permissoesAnteriores: string[] = [];
     if (reconectar) {
       const conexao = await lerConexao(contexto, reconectar);
       if (conexao?.servico !== servico) return "nao_encontrado" as const;
@@ -134,6 +172,8 @@ export async function iniciar(
         await garantirRevogacao(fontes, contexto, reconectar);
         return "nao_encontrado" as const;
       }
+      if (servico === GOOGLE) dicaDeConta = conexao.identidade;
+      permissoesAnteriores = await permissoesDe(contexto, reconectar);
     } else if (servico === GOOGLE) {
       const { contas, pedidos } = await vagasGoogle(contexto);
       if (contas + pedidos >= LIMITES.contasGoogle) return "limite_de_contas" as const;
@@ -153,16 +193,41 @@ export async function iniciar(
         expires_at: emMs(contexto.agora, LIMITES.autorizacaoMinutos * 60_000),
       })
       .execute();
-    await fontes.segredos.guardar(banco, titular, id, { verificador });
-    return "abrir" as const;
+    await fontes.segredos.guardar(banco, titular, id, {
+      verificador,
+      finalidade: finalidade ?? null,
+    });
+    await banco
+      .insertInto("connection_request_starts")
+      .values({
+        owner_id: titular,
+        id: fontes.ids.novo(),
+        session_hash: resumo(sessao),
+        created_at: contexto.agora,
+      })
+      .execute();
+    return { situacao: "abrir" as const, dicaDeConta, permissoesAnteriores };
   });
-  if (aberto !== "abrir") return { situacao: aberto };
+  if (typeof aberto === "string") return { situacao: aberto };
 
   const endereco = provedor.autorizador.enderecoDeAutorizacao({
     estado,
     desafio: resumo(verificador).toString("base64url"),
     retorno: fontes.retorno(servico),
-    escopos: [...new Set(provedor.permissoes.flatMap((permissao) => permissao.escopos))],
+    escopos: [
+      ...new Set(
+        provedor.permissoes
+          .filter(
+            (permissao) =>
+              !permissao.opcional ||
+              aberto.permissoesAnteriores.includes(permissao.id) ||
+              (finalidade === "drive" && permissao.id === CONSULTAR_DRIVE) ||
+              (finalidade === "drive_amplo" && permissao.id === CONSULTAR_DRIVE_AMPLO),
+          )
+          .flatMap((permissao) => permissao.escopos),
+      ),
+    ],
+    ...(aberto.dicaDeConta && { dicaDeConta: aberto.dicaDeConta }),
   });
   return { situacao: "abrir", endereco };
 }
@@ -219,9 +284,10 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
     }
     const guardado = (await fontes.segredos.ler(contexto.banco, titular, id)) as {
       verificador: string;
+      finalidade?: "drive" | "drive_amplo" | null;
     };
     await fontes.segredos.apagar(contexto.banco, titular, id);
-    return { id, alvo, verificador: guardado.verificador };
+    return { id, alvo, verificador: guardado.verificador, finalidade: guardado.finalidade ?? null };
   });
   if (!pedido) return fim("pedido_invalido");
 
@@ -250,18 +316,20 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
   const credencialDaTroca = comValidade(troca, fontes.relogio.agora(), troca.validadeSegundos);
   if (troca.situacao === "identidade_indisponivel") {
     try {
-      const encerrada = await na(async (contexto) => {
-        await descartarConcessaoSemIdentidade(
-          fontes,
-          contexto,
-          provedor,
-          credencialDaTroca,
-          pedido.id,
-        );
-        await apagarPedido(fontes.segredos, contexto, pedido.id);
-        return true;
+      // Anota, fecha, chama e grava o resultado noutra transação.
+      const decisao = await na(async (contexto) => {
+        const decidido = await anotarRevogacaoSemIdentidade(fontes, contexto, servico, pedido.id);
+        if (decidido === "descartar") await apagarPedido(fontes.segredos, contexto, pedido.id);
+        return decidido;
       });
-      if (!encerrada) anotarRevogacaoIncerta(fontes, servico);
+      if (decisao === "revogar") {
+        if (!(await confirmarRevogacao(fontes, provedor, credencialDaTroca)))
+          anotarRevogacaoIncerta(fontes, servico);
+        // Se esta gravação falhar, a marca vence sozinha e a limpeza leva o pedido.
+        await na((contexto) => apagarPedido(fontes.segredos, contexto, pedido.id)).catch(() => {});
+      } else if (!decisao) {
+        anotarRevogacaoIncerta(fontes, servico);
+      }
     } catch {
       anotarRevogacaoIncerta(fontes, servico);
     }
@@ -338,6 +406,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         if (anterior && anterior.situacao !== "desconectada") return revogar("ja_conectado", id);
       }
       if (id) {
+        await travarDiario(contexto);
         await travarTrabalhos(contexto, id);
         const conexao = await lerConexao(contexto, id, "escrita");
         if (!conexao) return revogar("descartado", id);
@@ -400,37 +469,32 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
               permission,
               granted: concedidas.includes(permission),
               disabled_at:
-                desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
-                (servico === GOOGLE &&
-                [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(permission)
-                  ? (desligadas.find((linha) =>
-                      [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(
-                        linha.permission as string,
-                      ),
-                    )?.disabled_at ?? null)
-                  : null),
+                ((pedido.finalidade === "drive" && permission === CONSULTAR_DRIVE) ||
+                  (pedido.finalidade === "drive_amplo" && permission === CONSULTAR_DRIVE_AMPLO)) &&
+                concedidas.includes(permission)
+                  ? null
+                  : (desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
+                    (servico === GOOGLE &&
+                    [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(permission)
+                      ? (desligadas.find((linha) =>
+                          [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(
+                            linha.permission as string,
+                          ),
+                        )?.disabled_at ?? null)
+                      : null)),
             })),
           )
           .execute();
       }
       const perdidas = antes.filter((permissao) => !concedidas.includes(permissao));
       if (servico === GOOGLE && perdidas.includes(CONSULTAR_CALENDARIOS))
-        await apagarNomesDeCalendariosDoGoogle(contexto, id);
+        await apagarNomesDeCalendariosDoGoogle(fontes, contexto, id);
       if (servico === GOOGLE && perdidas.includes(CONSULTAR_EVENTOS)) {
-        const calendarios = banco
-          .selectFrom("google_calendars")
-          .select("id")
-          .where("owner_id", "=", titular)
-          .where("connection_id", "=", id);
         await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id IN
           (SELECT id FROM google_calendars WHERE owner_id=${titular}::uuid AND connection_id=${id}::uuid)`.execute(
           banco,
         );
-        await banco
-          .deleteFrom("google_events")
-          .where("owner_id", "=", titular)
-          .where("calendar_id", "in", calendarios)
-          .execute();
+        await apagarEventos(contexto, eventosDosCalendarios(contexto, id));
         await banco
           .updateTable("google_calendars")
           .set({ sync_cursor: null, synced_at: null, sync_failures: 0 })
@@ -468,9 +532,19 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         await substituirListaDoGoogle(fontes, contexto, id);
         await recomecarEventos(fontes, contexto, id);
       }
+      if (provedor.aoAutorizar) {
+        const autorizada = await lerConexao(contexto, id);
+        if (autorizada)
+          await provedor.aoAutorizar(contexto, { conexao: id, geracao: autorizada.geracao });
+      }
 
       return {
-        resultado: faltando.length ? "conectado_em_parte" : "conectado",
+        resultado:
+          faltando.length ||
+          (pedido.finalidade === "drive" && !concedidas.includes(CONSULTAR_DRIVE)) ||
+          (pedido.finalidade === "drive_amplo" && !concedidas.includes(CONSULTAR_DRIVE_AMPLO))
+            ? "conectado_em_parte"
+            : "conectado",
         conexao: id,
         impedimento: null,
       } satisfies Decisao;

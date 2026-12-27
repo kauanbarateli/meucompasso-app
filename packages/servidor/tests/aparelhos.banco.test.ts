@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
+import { type Ambiente, apagarLinhaDaConta, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
 import { instalacaoNova, mac } from "./aparelhos-apoio.ts";
 import { abrirAnotacoes } from "./apoio.ts";
 import { confirmarAceite } from "./autorizacao-apoio.ts";
@@ -406,9 +406,7 @@ it("excluir a conta apaga os aparelhos e o acesso deles, só os daquela conta", 
   const deAna = await app.entrar(ana);
   const deBeto = await app.entrar(beto);
 
-  await ambiente.banco.comoPessoa(ana.titular, (transacao) =>
-    sql`SELECT delete_current_account()`.execute(transacao),
-  );
+  await apagarLinhaDaConta(ambiente.banco, ana.titular);
 
   expect(await aparelhos(ana.titular)).toEqual([]);
   expect(await app.consultar(deAna.acesso)).toBe(401);
@@ -434,4 +432,87 @@ it("a pessoa lê os próprios aparelhos, e não os de outra conta nem a tabela",
       sql`SELECT 1 FROM identity.device`.execute(transacao),
     ),
   ).rejects.toMatchObject({ code: "42501" });
+});
+
+it("a identidade opaca do Mac sobrevive à renovação e muda na nova entrada", async () => {
+  const pessoa = await ambiente.pessoa();
+  const instalacao = instalacaoNova();
+  const primeira = await app.entrar(pessoa, instalacao);
+  const sessao = (acesso: string) =>
+    ambiente.identidade.sessaoDe(
+      new Request(ORIGEM, { headers: { authorization: `Bearer ${acesso}` } }),
+      ambiente.relogio.agora(),
+    );
+  const antes = await sessao(primeira.acesso);
+  const renovada = await app.renovar(primeira.renovacao);
+  expect(renovada.status).toBe(200);
+  const depois = await sessao(renovada.acesso);
+  expect(antes?.sessao).toBeTruthy();
+  expect(depois?.sessao).toBe(antes?.sessao);
+  expect(antes?.sessao).not.toContain(primeira.acesso);
+  await ambiente.identidade.aparelhos.encerrar(pessoa.titular, "app-mac", primeira.aparelho);
+  const nova = await app.entrar(pessoa, instalacao);
+  expect((await sessao(nova.acesso))?.sessao).not.toBe(antes?.sessao);
+});
+
+it("a identidade opaca da web é estável na renovação e muda ao entrar de novo", async () => {
+  const email = `${crypto.randomUUID()}@exemplo.invalid`;
+  const senha = "frase sintética para a sessão";
+  await ambiente.identidade.criarAcesso({ nome: "Sintética", email, senha });
+  const primeiro = await ambiente.identidade.entrar({ email, senha });
+  const consultar = (cookie: string) =>
+    ambiente.identidade.sessaoDe(
+      new Request(ORIGEM, { headers: { cookie } }),
+      ambiente.relogio.agora(),
+    );
+  const antes = await consultar(primeiro);
+  ambiente.relogio.avancar(2 * DIA);
+  const renovada = await consultar(primeiro);
+  expect(antes?.sessao).toBeTruthy();
+  expect(renovada?.sessao).toBe(antes?.sessao);
+  expect(antes?.sessao).not.toContain(primeiro);
+  await ambiente.identidade.sair(new Request(ORIGEM, { headers: { cookie: primeiro } }));
+  const segundo = await ambiente.identidade.entrar({ email, senha });
+  expect((await consultar(segundo))?.sessao).not.toBe(antes?.sessao);
+});
+
+it("encerrar aparelho invalida os passes e muda a época apenas da própria conta", async () => {
+  const [a, b] = await Promise.all([ambiente.pessoa(), ambiente.pessoa()]);
+  const aparelho = await app.entrar(a);
+  const recurso = ambiente.novoId();
+  const epocas = new Map<string, string>();
+  for (const pessoa of [a, b]) {
+    await ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+      const { rows } = await sql<{
+        epoch: string;
+      }>`INSERT INTO private_access_epochs (owner_id, scope, resource_id)
+        VALUES (${pessoa.titular}, 'sintetico', ${recurso}) RETURNING epoch`.execute(banco);
+      const epoca = rows[0]?.epoch;
+      if (!epoca) throw new Error("Época sintética ausente.");
+      epocas.set(pessoa.titular, epoca);
+      await sql`INSERT INTO private_access_passes (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+        VALUES (${pessoa.titular}, 'sintetico', ${recurso}, 1, ${epoca}, ${"A".repeat(43)}, ${Buffer.alloc(32)}, now() + interval '5 minutes')`.execute(
+        banco,
+      );
+    });
+  }
+  await ambiente.identidade.aparelhos.encerrar(a.titular, "app-mac", aparelho.aparelho);
+  const lista = await ambiente.comoAdmin<{ owner_id: string; epoch: string }>(
+    "SELECT owner_id, epoch FROM private_access_epochs WHERE owner_id = ANY($1::uuid[]) ORDER BY owner_id",
+    [[a.titular, b.titular]],
+  );
+  expect(lista.find((linha) => linha.owner_id === a.titular)?.epoch).not.toBe(
+    epocas.get(a.titular),
+  );
+  expect(lista.find((linha) => linha.owner_id === b.titular)?.epoch).toBe(epocas.get(b.titular));
+  expect(
+    await ambiente.comoAdmin("SELECT 1 FROM private_access_passes WHERE owner_id = $1", [
+      a.titular,
+    ]),
+  ).toHaveLength(0);
+  expect(
+    await ambiente.comoAdmin("SELECT 1 FROM private_access_passes WHERE owner_id = $1", [
+      b.titular,
+    ]),
+  ).toHaveLength(1);
 });

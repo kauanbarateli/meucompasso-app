@@ -106,6 +106,8 @@ export interface Permissao {
   escopos: readonly string[];
   /** O que ela deixa fazer no serviço. */
   acesso: Acesso;
+  /** Só é pedida depois da escolha explícita da pessoa. */
+  opcional?: boolean;
 }
 
 export function permissoesConcedidas(
@@ -115,8 +117,9 @@ export function permissoesConcedidas(
   const tem = new Set(escopos);
   const concedidas: string[] = [];
   const faltando: string[] = [];
-  for (const { id, escopos: precisos } of pedidas) {
-    (precisos.every((escopo) => tem.has(escopo)) ? concedidas : faltando).push(id);
+  for (const { id, escopos: precisos, opcional } of pedidas) {
+    if (precisos.every((escopo) => tem.has(escopo))) concedidas.push(id);
+    else if (!opcional) faltando.push(id);
   }
   return { concedidas, faltando };
 }

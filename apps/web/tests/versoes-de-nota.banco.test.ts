@@ -332,7 +332,7 @@ describe("os dados da conta", () => {
     if (!dados || !("exportar" in dados) || !dados.exportar) {
       throw new Error("Notas sem exportação.");
     }
-    return { exportar: dados.exportar, excluir: dados.excluir };
+    return { exportar: dados.exportar, excluirDoTitular: dados.excluirDoTitular };
   };
   const da = <Retorno>(pessoa: Pessoa, fazer: (contexto: never) => Promise<Retorno>) =>
     ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
@@ -359,7 +359,7 @@ describe("os dados da conta", () => {
     const deB = await criarNota(b);
     await guardar(b, ambiente.novoId(), deB);
 
-    await da(a, (contexto) => notas().excluir(contexto));
+    await da(a, (contexto) => notas().excluirDoTitular(contexto));
 
     expect(await guardadasNoBanco(a)).toEqual([]);
     expect(await guardadasNoBanco(b)).toHaveLength(1);

@@ -1,8 +1,7 @@
-import { fuso } from "@app/base/tempo";
 import { criarApi } from "@app/servidor/api";
 import { calcularPessoasAtivas, versaoDasAcoes } from "@app/servidor/atividade";
 import { criarExecutor } from "@app/servidor/trabalhos";
-import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
+import { type Ambiente, abrirAmbiente, apagarLinhaDaConta, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -120,19 +119,10 @@ it("apuração em curso não faz a pessoa esperar; exclusão espera", async () =
     "INSERT INTO accounts(owner_id, timezone, created_at) VALUES ($1,'UTC',now())",
     [nova],
   );
-  const erro = await a.banco
-    .comoPessoa(nova as never, (tx) =>
-      CONTA.dadosDaConta.excluir({
-        banco: tx,
-        titular: nova as never,
-        fuso: fuso("UTC"),
-        agora: a.relogio.agora(),
-      }),
-    )
-    .then(
-      () => "excluiu",
-      (e) => (e as { code?: string }).code,
-    );
+  const erro = await apagarLinhaDaConta(a.banco, nova as never).then(
+    () => "excluiu",
+    (e) => (e as { code?: string }).code,
+  );
   try {
     expect(erro).not.toBe("excluiu");
   } finally {

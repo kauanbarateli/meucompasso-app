@@ -365,12 +365,17 @@ export async function lerTitulosDeNotas(
 }
 
 /** O que a busca acha: título e texto das notas que não foram excluídas. */
+const origemNaBusca = (caderno: string | null, arquivada: boolean) =>
+  `${caderno ?? "Notas rápidas"}${arquivada ? " · Arquivada" : ""}`;
+
 const naBusca: FonteDeBusca = {
   capacidade: LER,
   tipo: "nota",
   grupo: "Notas",
   ordem: 2,
   destino: { tela: "/notas", parametro: "nota" },
+  // O texto de uma nota pode ser grande: a montagem do índice anda de vinte em vinte.
+  porPagina: 20,
   async ler(contexto, ids) {
     if (!ids.length) return [];
     const linhas = await comCaderno(contexto)
@@ -379,6 +384,7 @@ const naBusca: FonteDeBusca = {
         "notes.title",
         "notes.first_line",
         "notes.content",
+        "notes.archived",
         "notes.changed_at",
         "notebooks.name as notebook_name",
       ])
@@ -391,7 +397,7 @@ const naBusca: FonteDeBusca = {
         id: linha.id as Id,
         titulo: linha.title.trim() || linha.first_line || "Nota sem título",
         texto: "documento" in lido ? textoDoDocumento(lido.documento) : "",
-        origem: linha.notebook_name ?? "Notas rápidas",
+        origem: origemNaBusca(linha.notebook_name, linha.archived),
         mudadoEm: quando(linha.changed_at),
       };
     });
@@ -610,7 +616,7 @@ export const notasNoServidor = definirServidor({
         versoes_de_notas: await tudoDe(contexto, versoesNaCopia),
       };
     },
-    async excluir(contexto: Contexto) {
+    async excluirDoTitular(contexto: Contexto) {
       for (const tabela of ["note_versions", "notes", "notebooks"] as const) {
         await tabelas(contexto)
           .deleteFrom(tabela)

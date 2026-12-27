@@ -23,7 +23,7 @@ const modulo = definirServidor({
   finalidadesDeArquivo: { foto: { tamanhoMaximo: 10_000_000, tipos: ["image/png"], imagem: true } },
   dadosDaConta: {
     exportar: async () => ({}),
-    excluir: async () => {},
+    excluirDoTitular: async () => {},
     partes: [
       {
         tipo: "anotacao",
@@ -77,7 +77,7 @@ const moduloSoNoAplicativo = definirServidor({
   dadosDaConta: {
     soNoAplicativo: true,
     motivoDaExclusao: "Área de teste com acesso próprio.",
-    excluir: async () => {},
+    excluirDoTitular: async () => {},
   },
 });
 
@@ -133,6 +133,20 @@ it("atende dois pedidos concorrentes com um pacote, separa as partes e recusa ou
     "INSERT INTO export_test_restricted (owner_id, label) VALUES ($1, 'conteúdo sintético restrito')",
     [a.titular],
   );
+  const recursoDoControle = ambiente.novoId();
+  await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+    await sql`INSERT INTO private_access_attempts (owner_id, scope, resource_id, channel)
+      VALUES (${a.titular}, 'marcadordecontrole', ${recursoDoControle}, 'senha')`.execute(banco);
+    const epoca = await sql<{
+      epoch: string;
+    }>`INSERT INTO private_access_epochs (owner_id, scope, resource_id)
+      VALUES (${a.titular}, 'marcadordecontrole', ${recursoDoControle}) RETURNING epoch`.execute(
+      banco,
+    );
+    await sql`INSERT INTO private_access_passes (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+      VALUES (${a.titular}, 'marcadordecontrole', ${recursoDoControle}, 1, ${epoca.rows[0]?.epoch},
+        ${"A".repeat(43)}, ${Buffer.alloc(32)}, now() + interval '5 minutes')`.execute(banco);
+  });
   const armazenamento = criarArmazenamentoEmMemoria({
     agora: () => new Date(ambiente.relogio.agora()),
   });
@@ -283,6 +297,7 @@ it("atende dois pedidos concorrentes com um pacote, separa as partes e recusa ou
   expect(texto).not.toContain("privado de B");
   expect(texto).not.toContain(moduloSoNoAplicativo.id);
   expect(texto).not.toContain("conteúdo sintético restrito");
+  expect(texto).not.toContain("marcadordecontrole");
   expect(texto.includes("Área de teste com acesso próprio."), "motivo no LEIA-ME").toBe(true);
   expect(p).toMatchObject({
     data: { exclusions: expect.arrayContaining(["Área de teste com acesso próprio."]) },

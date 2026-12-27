@@ -13,6 +13,7 @@ const pedidoDe = (simulador: Simulador, chave = "pedido-1") => {
     conta: "conta-1",
     alvo: "tarefa-1",
     mudancas: [{ campo: "Status", antes: "Aberta", depois: "Concluída" }],
+    titular: "titular-1",
     versaoObservada: versao,
   };
 };

@@ -176,3 +176,36 @@ it("movimentos pessoais concorrentes para colunas diferentes conflitam com orige
     "conflict",
   ]);
 });
+
+it("não manda para o fim quando a origem da âncora não responde", async () => {
+  const movida = await criar(ambiente, pessoa, { title: "Pessoal" });
+  const resposta = await pessoa.comando("moverTarefa", {
+    entity_id: movida,
+    observed_version: 1,
+    changes: {
+      board_move: {
+        seen: null,
+        next: {
+          source_column: "open",
+          column: "open",
+          before_id: "01000000-0000-7000-8000-000000000099",
+        },
+      },
+    },
+  });
+  expect(resposta.corpo.receipt).toMatchObject({
+    result: "rejected",
+    code: "indisponivel",
+    message: expect.stringContaining("Tente de novo"),
+  });
+  const lista = await pessoa.consulta("listaDeTarefas");
+  expect(lista.corpo.data.tarefas.find((tarefa: Tarefa) => tarefa.id === movida)).toMatchObject({
+    version: 1,
+    status: "open",
+  });
+  const posicoes = await ambiente.comoAdmin(
+    "SELECT task_id FROM task_positions WHERE owner_id = $1",
+    [pessoa.titular],
+  );
+  expect(posicoes).toEqual([]);
+});

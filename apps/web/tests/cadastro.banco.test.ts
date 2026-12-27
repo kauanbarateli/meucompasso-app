@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import { criarIdentidade } from "@app/servidor/identidade";
-import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
+import { type Ambiente, abrirAmbiente, apagarLinhaDaConta, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
@@ -538,8 +538,9 @@ describe("o aceite dos textos", () => {
     const titular = corpo.data.conta as Id;
 
     await montagem().banco.comoPessoa(titular, (banco) =>
-      CONTA.dadosDaConta.excluir({ banco, titular } as never),
+      CONTA.dadosDaConta.excluirDoTitular({ banco, titular } as never),
     );
+    await apagarLinhaDaConta(montagem().banco, titular);
 
     expect(await aceitesDe(dados.email)).toEqual([]);
     expect((await doEmail(dados.email))[0]?.timezone).toBeNull();
@@ -552,8 +553,9 @@ describe("o aceite dos textos", () => {
 
     // Mesmo pedindo pela outra conta, sai a de quem abriu a transação.
     await montagem().banco.comoPessoa(titularDeA, (banco) =>
-      CONTA.dadosDaConta.excluir({ banco, titular: titularDeB } as never),
+      CONTA.dadosDaConta.excluirDoTitular({ banco, titular: titularDeB } as never),
     );
+    await apagarLinhaDaConta(montagem().banco, titularDeA);
 
     expect(await aceitesDe(a.email)).toEqual([]);
     expect((await doEmail(a.email))[0]?.timezone).toBeNull();

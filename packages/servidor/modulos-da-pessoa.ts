@@ -311,7 +311,7 @@ export function criarEscolhasDeModulos({
       async exportar(contexto: Contexto) {
         return { escolhas: await linhas(contexto) };
       },
-      async excluir({ banco, titular }: Contexto) {
+      async excluirDoTitular({ banco, titular }: Contexto) {
         await sql`DELETE FROM module_settings WHERE owner_id = ${titular}`.execute(banco);
       },
     },

@@ -82,7 +82,7 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   criarArquivo(
     raiz,
     `${pasta}/servidor.ts`,
-    `import { definirServidor, SO_COMANDOS_E_BLOCOS } from "@app/servidor/modulo";\n\nexport const ${nome}NoServidor = definirServidor({\n  id: "${id}",\n  desativacao: SO_COMANDOS_E_BLOCOS,\n  comandos: {},\n  consultas: {},\n  inventario: [],\n  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },\n});\n`,
+    `import { definirServidor, SO_COMANDOS_E_BLOCOS } from "@app/servidor/modulo";\n\nexport const ${nome}NoServidor = definirServidor({\n  id: "${id}",\n  desativacao: SO_COMANDOS_E_BLOCOS,\n  comandos: {},\n  consultas: {},\n  inventario: [],\n  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },\n});\n`,
   );
   criarArquivo(
     raiz,

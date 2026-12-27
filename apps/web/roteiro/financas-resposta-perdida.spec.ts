@@ -85,3 +85,93 @@ test("desligar um tipo de aviso de novo não cria outra preferência nem acusa e
   await expect(tarefas).not.toBeChecked();
   await expect(secao.getByRole("alert")).toHaveCount(0);
 });
+
+test("a janela antiga não oferece desfazer um pagamento feito por outro aparelho", async ({
+  page,
+  app,
+}) => {
+  await abrirFinancas(page, app);
+  const mes = await consultar(page, app, "contasDoMes");
+  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.getByRole("button", { name: "Conta a pagar", exact: true }).click();
+  const nova = page.getByRole("dialog", { name: "Adicionar conta" });
+  await nova.getByLabel("Nome da conta").fill("Conta sintética");
+  await nova.getByLabel("Valor em R$").fill("119,90");
+  await nova.getByLabel("Vencimento").fill(mes.hoje);
+  await nova.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(nova).toHaveCount(0);
+  await page.getByRole("button", { name: /Conta sintética/ }).click();
+  const detalhe = page.getByRole("dialog", { name: "Conta sintética" });
+  await detalhe.getByRole("button", { name: "Registrar pagamento" }).click();
+  const confirmar = page.getByRole("dialog", { name: "Registrar pagamento" });
+  const lida = await consultar(page, app, "contasDoMes");
+  const conta = lida.contas.find((item: { nome: string }) => item.nome === "Conta sintética");
+  const resposta = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      command: "pagarConta",
+      operation_id: crypto.randomUUID(),
+      entity_id: conta.id,
+      observed_version: conta.version,
+      after: null,
+      created_at: new Date().toISOString(),
+      changes: {
+        paid_on: { seen: null, next: mes.hoje },
+        amount_cents: { seen: 11990, next: 11990 },
+        account_id: { seen: null, next: null },
+        category: { seen: null, next: null },
+      },
+    },
+  });
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  await confirmar.getByRole("button", { name: "Confirmar pagamento" }).click();
+  await expect(confirmar).toHaveCount(0);
+  await expect(page.getByText("Pagamento registrado.")).toHaveCount(0);
+  expect((await consultar(page, app, "extratoDoMes")).lancamentos).toHaveLength(1);
+});
+
+test("o desfazer usa a versão do recibo quando a conta mudou em outra tela", async ({
+  page,
+  app,
+}) => {
+  await abrirFinancas(page, app);
+  const mes = await consultar(page, app, "contasDoMes");
+  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.getByRole("button", { name: "Conta a pagar", exact: true }).click();
+  const nova = page.getByRole("dialog", { name: "Adicionar conta" });
+  await nova.getByLabel("Nome da conta").fill("Conta sintética");
+  await nova.getByLabel("Valor em R$").fill("119,90");
+  await nova.getByLabel("Vencimento").fill(mes.hoje);
+  await nova.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(nova).toHaveCount(0);
+  await page.getByRole("button", { name: /Conta sintética/ }).click();
+  await page
+    .getByRole("dialog", { name: "Conta sintética" })
+    .getByRole("button", { name: "Registrar pagamento" })
+    .click();
+  const confirmar = page.getByRole("dialog", { name: "Registrar pagamento" });
+  const lida = await consultar(page, app, "contasDoMes");
+  const conta = lida.contas.find((item: { nome: string }) => item.nome === "Conta sintética");
+  const resposta = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      command: "editarContaAPagar",
+      operation_id: crypto.randomUUID(),
+      entity_id: conta.id,
+      observed_version: conta.version,
+      after: null,
+      created_at: new Date().toISOString(),
+      changes: { name: { seen: "Conta sintética", next: "Conta atualizada" } },
+    },
+  });
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  await confirmar.getByRole("button", { name: "Confirmar pagamento" }).click();
+  await expect(confirmar).toHaveCount(0);
+  const aviso = page.getByRole("status").filter({ hasText: "Pagamento registrado." });
+  await aviso.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("Pagamento registrado.")).toHaveCount(0);
+  const apos = await consultar(page, app, "contasDoMes");
+  expect(apos.contas.find((item: { id: string }) => item.id === conta.id).pagaEm).toBeNull();
+});

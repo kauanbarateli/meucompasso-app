@@ -358,7 +358,7 @@ it("guarda a ordem externa entre tarefas próprias, exporta e isola a preferênc
     ]),
   );
   await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    dadosDaConta.excluir({
+    dadosDaConta.excluirDoTitular({
       banco,
       titular: a.titular,
       fuso: fuso("UTC"),
@@ -409,6 +409,8 @@ it("aviso repetido relê uma vez; aviso antigo não substitui o estado atual", a
   const conexao = await conectar(p, dados(1, 1));
   await preparar(p, conexao);
   await carregar(p, conexao);
+  // A releitura pedida por aviso respeita o intervalo mínimo desde a última carga.
+  ambiente.relogio.avancar(60_000);
   const canal = ambiente.novoId();
   await ambiente.banco.comoPessoa(p.titular, (banco) =>
     banco
@@ -454,6 +456,8 @@ it("aviso repetido relê uma vez; aviso antigo não substitui o estado atual", a
   ]);
   simulado.registrar(token, dados(1, 1));
   expect(await registrar("antigo", 1)).toBe("ignorado");
+  // Sem passar do intervalo, um aviso antigo aceito só ficaria adiado, e o teste não o veria.
+  ambiente.relogio.avancar(60_000);
   await executarFila();
   expect(await lista(p)).toMatchObject([{ status: "done" }]);
 });
@@ -517,4 +521,63 @@ it("a conferência periódica recupera canal suspenso e mudanças não avisadas"
   await executor.executar();
   expect(await lista(p)).toHaveLength(1);
   expect((await p.consulta("catalogoClickUp", { conexao })).corpo.data.perdas).toBe(0);
+});
+
+it("redistribuição ao mover cartão externo publica cada posição pessoal sem alterar sua versão", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(1, 1));
+  await preparar(p, conexao);
+  await carregar(p, conexao);
+  const pessoais: Id[] = [];
+  for (const title of ["Primeira", "Segunda"]) {
+    const criada = await p.comando("criarTarefa", {
+      changes: { title: { next: title }, description: { next: "" }, due_on: { next: null } },
+    });
+    expect(criada.corpo.receipt.result).toBe("applied");
+    pessoais.push(criada.corpo.receipt.entity_id as Id);
+  }
+  const [primeira, segunda] = pessoais;
+  if (!primeira || !segunda) throw new Error("Faltaram tarefas pessoais.");
+  const externa = (await lista(p)).find((item: { source?: unknown }) => item.source);
+  if (!externa) throw new Error("Faltou o cartão externo.");
+  await ambiente.comoAdmin(
+    "INSERT INTO task_positions (owner_id, task_id, position) VALUES ($1, $2, '00000000000000000000000000000010'), ($1, $3, '00000000000000000000000000000011')",
+    [p.titular, primeira, segunda],
+  );
+  const anterior = await ambiente.comoAdmin<{ numero: string }>(
+    "SELECT last_change::text AS numero FROM change_counters WHERE owner_id = $1",
+    [p.titular],
+  );
+  const resposta = await p.comando("moverTarefaClickUp", {
+    entity_id: externa.id,
+    observed_version: externa.version,
+    changes: {
+      board_move: {
+        seen: null,
+        next: { source_column: "open", column: "open", before_id: segunda },
+      },
+    },
+  });
+  expect(resposta.corpo.receipt.result).toBe("applied");
+  const depois = await lista(p);
+  expect(ordenarColunaDoQuadro(depois, "open").map((item) => item.id)).toEqual([
+    primeira,
+    externa.id,
+    segunda,
+  ]);
+  expect(
+    depois
+      .filter((item: { id: string }) => pessoais.includes(item.id as Id))
+      .map((item: { version: number }) => item.version),
+  ).toEqual([1, 1]);
+  const diario = await ambiente.comoAdmin<{ entity_id: string; entity_version: number }>(
+    "SELECT entity_id, entity_version FROM change_log WHERE owner_id = $1 AND change_number > $2 ORDER BY change_number",
+    [p.titular, Number(anterior[0]?.numero)],
+  );
+  expect(diario).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ entity_id: primeira, entity_version: 1 }),
+      expect.objectContaining({ entity_id: segunda, entity_version: 1 }),
+    ]),
+  );
 });

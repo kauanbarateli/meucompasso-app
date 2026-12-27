@@ -192,6 +192,7 @@ function camposDoEvento(gravada: DefinicaoGravada, versao: number): Campos {
     quando: quandoDoEvento(gravada),
     exceptions_version: gravada.exceptions_version ?? 0,
     delete_version: versao,
+    excluido: false,
     ...Object.fromEntries(porDia),
   };
 }
@@ -241,7 +242,7 @@ export const evento: Entidade = {
   },
   async atualizar(contexto, id, { versao, campos, agora, canal }) {
     const mudanca = { version: versao, changed_at: agora, changed_channel: canal };
-    if (campos.delete_version === null) {
+    if (campos.delete_version === null || campos.excluido === true) {
       await alterar(contexto, id)
         .set({ ...mudanca, deleted_at: agora })
         .execute();
@@ -285,6 +286,7 @@ export const reserva: Entidade = {
       campos: {
         quando: linha.definition.schedule,
         delete_version: linha.version,
+        excluido: false,
       },
       alteradoEm: instante(linha.changed_at.toISOString()),
       canal: linha.changed_channel,
@@ -301,7 +303,7 @@ export const reserva: Entidade = {
   },
   async atualizar(contexto, id, { campos, versao, agora, canal }) {
     const mudanca = { version: versao, changed_at: agora, changed_channel: canal };
-    if (campos.delete_version === null) {
+    if (campos.delete_version === null || campos.excluido === true) {
       await alterar(contexto, id)
         .set({ ...mudanca, deleted_at: agora })
         .execute();

@@ -79,6 +79,7 @@ describe("o provedor responde", () => {
     expect(cena.simulador.chamadas[0]).toMatchObject({
       alvo: CONTEUDO.target,
       mudancas: [{ campo: "Status", antes: "Aberta", depois: "Concluída" }],
+      titular: a.titular,
       versaoObservada: "1",
     });
   });

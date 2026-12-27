@@ -2,7 +2,7 @@
  * Os cabeçalhos de segurança das páginas. A ameaça é um texto de fora virar código na tela de
  * quem tem conta, ou a tela ser posta dentro da de outro site para colher cliques.
  */
-import { emCasa } from "./cadastro.ts";
+import { emCasa } from "./casa.ts";
 import { FORNECEDORES, type Fornecedor } from "./fornecedores.ts";
 
 type Ambiente = Readonly<Record<string, string | undefined>>;

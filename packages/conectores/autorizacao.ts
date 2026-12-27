@@ -13,6 +13,8 @@ export interface PedidoDeAutorizacao {
   desafio: string;
   retorno: string;
   escopos: readonly string[];
+  /** Sugestão ao provedor; a identidade só vale após a troca verificada. */
+  dicaDeConta?: string;
 }
 
 export interface Concessao {

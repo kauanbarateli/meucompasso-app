@@ -41,4 +41,6 @@ Componentes não definem margem externa; a tela é responsável pelo espaçament
 
 No WebKit do macOS 13.3, sem `field-sizing`, a escolha em linha conserva a largura da opção mais longa.
 
+`useCliqueAntesDaCarga` guarda o clique dado no botão que o serviço desenhou antes de o código chegar: ele sai em espera (`aria-busy`, com aparência só se demorar), o trecho que vai no HTML da página com conta anota o clique, e a peça o repete uma vez quando o botão liga. Escolher outro botão ou link desiste dele. Fora dessa página o clique anterior à carga não é guardado. Guarda só a chave do botão, em memória.
+
 `useAdotarCampo` lê uma vez, antes da pintura, o valor ou a marcação já presentes em um controle referenciado e os entrega ao estado da tela. Ameaça: perder uma edição ou restauração feita antes de a interface ficar viva. Motivo: o estado inicial do React pode não refletir o DOM. Limite: o aceite de textos exige gesto da pessoa e não pode adotar uma marca restaurada; a tela deve tratá-lo separadamente. A peça não armazena nem registra valores.

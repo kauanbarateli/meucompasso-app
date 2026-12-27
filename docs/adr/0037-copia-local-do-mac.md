@@ -85,3 +85,5 @@ Lista. Consultar as excluídas exige internet, porque elas saem da cópia.
 Se a página trouxer uma situação de uma versão futura, o Mac guarda o registro cifrado
 junto aos demais e conclui o recebimento. A leitura da cópia indica que o app precisa ser
 atualizado antes de oferecer o selo.
+
+O cursor de sincronização pode revelar o instante da última mudança da conta, inclusive do Cofre, a um cliente autorizado apenas a tarefas; a revisão desse metadado permanece pendente.

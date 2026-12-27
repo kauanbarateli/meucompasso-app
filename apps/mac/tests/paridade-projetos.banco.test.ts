@@ -134,6 +134,7 @@ it("a cópia abastecida pela rota mostra os mesmos projetos que o serviço, só 
   const nota = await criar(a, "criarNota", {
     title: "Ata",
     content: JSON.stringify({ version: 1, blocks: [] }),
+    notebook_id: null,
   });
   const ligacao = await criar(a, "vincularRegistro", {
     project: aurora,

@@ -3,11 +3,14 @@ import { LIMITE_TRANSCRICAO_BYTES, LIMITES_DE_LISTAS } from "../contrato.ts";
 export class FalhaDePublicacao extends Error {
   readonly status: number;
   readonly code: string;
+  /** Só em `revisao_antiga`: a revisão recebida que a conta tem desta sessão. */
+  readonly revisaoAtual: number | undefined;
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, revisaoAtual?: number) {
     super(code);
     this.status = status;
     this.code = code;
+    this.revisaoAtual = revisaoAtual;
   }
 }
 

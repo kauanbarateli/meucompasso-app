@@ -1,5 +1,6 @@
 "use client";
 
+import { AssistenteFlutuante } from "@app/assistente/interface";
 import { lerProduto } from "@app/base/produto";
 import { Busca } from "@app/busca/interface";
 import { ProvedorDeCaptura } from "@app/captura/interface";
@@ -16,6 +17,7 @@ import { ProvedorDeTarefas } from "@app/tarefas/interface";
 import { TelaEstado } from "@app/ui";
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { paginaTemNonce } from "../nonce-da-pagina.ts";
+import { AvisoDoCofreDeTeste } from "./ambiente-de-uso.tsx";
 import { Assinatura } from "./assinatura.tsx";
 import { DESTINOS_NA_TELA } from "./destinos-na-tela.ts";
 import { ENDERECOS } from "./enderecos.ts";
@@ -26,6 +28,7 @@ import {
   COLUNA_DAS_TAREFAS,
   SECOES,
   TELAS,
+  useComandosDaCasca,
 } from "./painel.ts";
 
 class FronteiraDoProvedor extends Component<
@@ -65,6 +68,7 @@ function CofreSobDemanda() {
   );
   return aberta ? (
     <Suspense fallback={espera}>
+      <AvisoDoCofreDeTeste />
       <TelaDoCofre />
     </Suspense>
   ) : (
@@ -103,7 +107,14 @@ export function EstruturaDaCasca({
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
   useDiaDeHoje(dados?.fuso ?? null);
-  const semCaptura = useAreas().desativadas.has("captura");
+  const { desativadas } = useAreas();
+  const comandos = useComandosDaCasca(telas);
+  const semCaptura = desativadas.has("captura");
+  const aceitaAssistente =
+    !desativadas.has("assistente") &&
+    [...telas, CAPTURAS].some(
+      (tela) => tela.endereco === navegacao.endereco && tela.aceitaAssistente === true,
+    );
   const nasCapturas = navegacao.endereco === ENDERECOS.capturas;
   const comCofre = abrirCofre ? [...telas, COFRE] : telas;
   const estrutura = (
@@ -115,7 +126,7 @@ export function EstruturaDaCasca({
       nome={produto.nome}
       marca={<Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />}
       navegacao={navegacao}
-      busca={<Busca icones={ICONES_NA_BUSCA} />}
+      busca={<Busca icones={ICONES_NA_BUSCA} comandos={comandos} />}
     />
   );
   return (
@@ -138,6 +149,7 @@ export function EstruturaDaCasca({
             }
           >
             {estrutura}
+            {aceitaAssistente && <AssistenteFlutuante />}
           </ProvedorDeCaptura>
         )}
       </ProvedorDeTarefas>

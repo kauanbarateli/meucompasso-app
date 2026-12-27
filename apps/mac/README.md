@@ -184,7 +184,10 @@ chave e sem abrir as pendências.
 A exportação local entrega as tarefas conferidas, o horário da cópia e a contagem de
 pendências em JSON legível. A resposta `conta_suspensa` pausa a cópia. `conta_excluida` encerra
 a leitura local e remove as gerações, as pendências, as chaves e o fuso, retomando a remoção se o
-Chaveiro falhar no meio.
+Chaveiro falhar no meio. A renovação do acesso também responde `conta_excluida`: o acesso não é
+pausado, para a cópia daquela conta ser achada e apagada. Os testes em Swift desse caminho não
+foram rodados; a sequência no app instalado, com o aparelho desligado durante a exclusão, entra
+com o MC02-06.
 
 Para testar a leitura cifrada, o Chaveiro e a retomada, use `swift test --package-path apps/mac --scratch-path dist/mac/swift
 --filter 'BancoLocalTests|ChaveDosDadosTests|ArmazemDaCopiaTests|CopiaPorTitularTests|CicloDaCopiaTests|DisponibilidadeDaCopiaTests'`, pela fila.

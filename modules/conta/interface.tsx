@@ -7,6 +7,7 @@ import {
   Bloco,
   Botao,
   Campo,
+  CampoSenha,
   Dialogo,
   DialogoCabecalho,
   DialogoCorpo,
@@ -183,6 +184,11 @@ export function RodapeDaConta({
   );
 }
 
+/**
+ * Onde as mensagens ficam quando o e-mail não sai desta máquina. Nulo: ele sai de verdade.
+ */
+export const CaixaDeEmailDaMaquina = createContext<string | null>(null);
+
 export function AvisoDeEmailPendente({
   somenteNavegador = false,
 }: {
@@ -190,6 +196,7 @@ export function AvisoDeEmailPendente({
 } = {}) {
   const { dados, tentarDeNovo } = useMinhaConta();
   const { dados: porta } = useCliente();
+  const caixa = useContext(CaixaDeEmailDaMaquina);
   const id = useId();
   const [dispensado, dispensar] = useState(false);
   const [ocupado, ocupar] = useState(false);
@@ -244,6 +251,15 @@ export function AvisoDeEmailPendente({
           </>
         )}
       </p>
+      {caixa && (
+        <p>
+          Neste ambiente o e-mail não sai do computador: o código está na{" "}
+          <a href={caixa} target="_blank" rel="noreferrer">
+            caixa de e-mail desta máquina
+          </a>
+          .
+        </p>
+      )}
       {somenteNavegador ? (
         <p>Confirme pelo navegador.</p>
       ) : (
@@ -853,6 +869,53 @@ export function MeuPerfil({
       <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
       {dados && <SugestaoDeFuso Previa={Previa} />}
       {children}
+    </Bloco>
+  );
+}
+
+export function ExcluirConta({ pedir }: { pedir: (senha: string) => Promise<string | null> }) {
+  const [enviando, setEnviando] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
+  async function confirmar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enviando) return;
+    const formulario = evento.currentTarget;
+    const senha = String(new FormData(formulario).get("senha") ?? "");
+    setEnviando(true);
+    setFalha(null);
+    try {
+      const mensagem = await pedir(senha);
+      formulario.reset();
+      if (mensagem) setFalha(mensagem);
+    } catch {
+      setFalha("Não foi possível concluir. Tente novamente.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+  return (
+    <Bloco titulo="Excluir minha conta" icone="lista">
+      <p>
+        Seus dados e arquivos serão apagados após sete dias. Durante esse prazo, sua conta fica
+        suspensa e você pode desistir.
+      </p>
+      <p>
+        Informações enviadas a outros serviços continuam nesses serviços. Cópias de recuperação
+        podem conservar os dados por até 30 dias.
+      </p>
+      <form className="entrada-formulario" onSubmit={confirmar}>
+        <CampoSenha
+          id="senha-exclusao"
+          name="senha"
+          rotulo="Senha da conta"
+          autoComplete="current-password"
+          required
+        />
+        {falha && <p role="alert">{falha}</p>}
+        <Botao type="submit" disabled={enviando}>
+          {enviando ? "Enviando…" : "Pedir exclusão"}
+        </Botao>
+      </form>
     </Bloco>
   );
 }

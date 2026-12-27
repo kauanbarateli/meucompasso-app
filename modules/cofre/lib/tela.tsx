@@ -1,6 +1,7 @@
 import { lerProduto } from "@app/base/produto";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
+import { criarOperacoesPrivadas } from "@app/cliente/privadas";
 import {
   Botao,
   Campo,
@@ -14,6 +15,7 @@ import {
 } from "@app/ui";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { z } from "zod";
 import { situacaoDoCofre } from "../contrato.ts";
 import {
   normalizarSenhaDoCofre,
@@ -22,11 +24,12 @@ import {
   SENHA_MINIMA,
   senhaDoCofreAceita,
 } from "../dominio.ts";
-import { prepararConfiguracao } from "./formato.ts";
+import { type CofreAberto, CofreAbertoNaTela } from "./aberto.tsx";
+import { prepararAbertura, prepararConfiguracao } from "./formato.ts";
 import "./cofre.css";
 
 type Preparado = Awaited<ReturnType<typeof prepararConfiguracao>>;
-type Passo = "bloqueado" | "senha" | "guardar" | "confirmar" | "acesso";
+type Passo = "bloqueado" | "senha" | "guardar" | "confirmar" | "acesso" | "aberto";
 type Configuracao = {
   operacao: Operacao;
   preparado: Preparado;
@@ -40,13 +43,32 @@ function useSituacaoDoCofre() {
   return useConsulta("situacaoDoCofre", {
     mudaComDia: false,
     validade: 60_000,
+    segurarEntrada: true,
     validar: (valor) => situacaoDoCofre.parse(valor),
   });
 }
 
+function recusaDefinitiva(erro: unknown) {
+  return (
+    erro instanceof FalhaDeDados &&
+    [
+      "sem_sessao",
+      "sem_permissao",
+      "nao_encontrado",
+      "modulo_desativado",
+      "modulo_desligado",
+      "conta_suspensa",
+      "conta_excluida",
+      "aceite_pendente",
+    ].includes(erro.codigo)
+  );
+}
+
 export function useCofreLiberado() {
   const situacao = useSituacaoDoCofre();
-  return Boolean(situacao.dados && !situacao.erro);
+  // A tela aberta permanece montada para anunciar a perda antes de ocultar o acesso.
+  const naTela = typeof location !== "undefined" && location.pathname === "/cofre";
+  return Boolean(situacao.dados && (naTela || !recusaDefinitiva(situacao.erro)));
 }
 
 function sortearAte(limite: number) {
@@ -128,34 +150,127 @@ export function TelaDoCofre() {
   const [retomada, setRetomada] = useState(false);
   const [configurado, setConfigurado] = useState(false);
   const [acionador, setAcionador] = useState<HTMLElement | null>(null);
+  const [aberto, setAberto] = useState<CofreAberto | null>(null);
+  const abertoAtual = useRef<CofreAberto | null>(null);
+  const edicao = useRef(false);
+  const ultimaAtividade = useRef(Date.now());
+  const contaAnterior = useRef(cliente.dados.conta);
   const operacao = useRef<Configuracao | null>(null);
   const trabalho = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const canalDeBloqueio = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
-    const descartar = () => {
+    if (contaAnterior.current !== cliente.dados.conta) {
+      contaAnterior.current = cliente.dados.conta;
+      setAberto(null);
+      setSenha("");
+      setConfigurado(false);
+      setPasso("bloqueado");
+    }
+    const descartar = (keepalive = false) => {
       trabalho.current?.abort();
       trabalho.current = null;
       operacao.current = null;
+      const anterior = abertoAtual.current;
+      abertoAtual.current = null;
+      anterior?.controle.abort();
+      if (anterior)
+        void criarOperacoesPrivadas(anterior.conta)
+          .executar(
+            "bloquearCofre",
+            {
+              vault_id: anterior.cofre,
+              generation: anterior.geracao,
+              authorization: anterior.passe,
+            },
+            { keepalive },
+          )
+          .catch(() => {});
     };
-    const saiu = () => {
-      descartar();
+    const saiu = (evento: Event) => {
+      const perdeu = edicao.current;
+      const estavaAberto = abertoAtual.current !== null;
+      descartar(evento.type === "pagehide");
+      if (estavaAberto) canalDeBloqueio.current?.postMessage("bloquear");
       // O navegador pode congelar o documento logo depois de pagehide.
       flushSync(() => {
         setSenha("");
+        setAberto(null);
         setRevelada("");
         setPrimeiro("");
         setSegundo("");
         setOcupado(false);
+        if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
         setPasso("bloqueado");
       });
     };
     window.addEventListener("pagehide", saiu);
+    window.addEventListener("casca:proteger", saiu);
     return () => {
       window.removeEventListener("pagehide", saiu);
+      window.removeEventListener("casca:proteger", saiu);
       descartar();
     };
-  }, []);
+  }, [cliente.dados.conta]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a identidade do canal só muda com a conta.
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const canal = new BroadcastChannel(`cofre-bloqueio:${cliente.dados.conta}`);
+    canalDeBloqueio.current = canal;
+    canal.onmessage = (evento) => {
+      if (evento.data !== "bloquear" || !abertoAtual.current) return;
+      const perdeu = edicao.current;
+      interromper(false);
+      if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
+    };
+    return () => {
+      canalDeBloqueio.current = null;
+      canal.close();
+    };
+  }, [cliente.dados.conta]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: não reinicia o relógio por uma repintura.
+  useEffect(() => {
+    if (!aberto) return;
+    ultimaAtividade.current = Date.now();
+    const verificar = () => {
+      const agora = Date.now();
+      if (agora < ultimaAtividade.current || agora - ultimaAtividade.current >= 300_000) {
+        const perdeu = edicao.current;
+        interromper();
+        if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
+        return false;
+      }
+      return true;
+    };
+    const atividade = () => {
+      if (verificar()) ultimaAtividade.current = Date.now();
+    };
+    const visibilidade = () => {
+      if (!document.hidden) verificar();
+    };
+    const prazo = window.setInterval(verificar, 5_000);
+    window.addEventListener("pointerdown", atividade);
+    window.addEventListener("keydown", atividade);
+    document.addEventListener("visibilitychange", visibilidade);
+    return () => {
+      clearInterval(prazo);
+      window.removeEventListener("pointerdown", atividade);
+      window.removeEventListener("keydown", atividade);
+      document.removeEventListener("visibilitychange", visibilidade);
+    };
+  }, [aberto]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a falha encerra imediatamente a sessão aberta.
+  useEffect(() => {
+    if (recusaDefinitiva(situacao.erro) && abertoAtual.current) {
+      const perdeu = edicao.current;
+      interromper();
+      if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
+    }
+  }, [situacao.erro]);
 
   useEffect(() => {
     if (passo !== "bloqueado") titulo.current?.focus();
@@ -179,10 +294,23 @@ export function TelaDoCofre() {
     setPasso(confirmado ? "acesso" : "senha");
   }
 
-  function interromper() {
+  function interromper(notificar = true) {
+    if (notificar && abertoAtual.current) canalDeBloqueio.current?.postMessage("bloquear");
     trabalho.current?.abort();
     trabalho.current = null;
     operacao.current = null;
+    const anterior = abertoAtual.current;
+    abertoAtual.current = null;
+    anterior?.controle.abort();
+    if (anterior)
+      void criarOperacoesPrivadas(anterior.conta)
+        .executar("bloquearCofre", {
+          vault_id: anterior.cofre,
+          generation: anterior.geracao,
+          authorization: anterior.passe,
+        })
+        .catch(() => {});
+    setAberto(null);
     setSenha("");
     setRevelada("");
     setPrimeiro("");
@@ -207,9 +335,11 @@ export function TelaDoCofre() {
     } catch (falha) {
       if (!controle.signal.aborted) {
         setErro(
-          falha instanceof FalhaDeDados
-            ? "A conexão foi interrompida. Tente de novo."
-            : "Não foi possível concluir esta etapa. Tente de novo.",
+          falha instanceof FalhaDeDados && falha.codigo === "sem_permissao"
+            ? "Não foi possível desbloquear. Confira a senha ou aguarde para tentar de novo."
+            : falha instanceof FalhaDeDados
+              ? "A conexão foi interrompida. Tente de novo."
+              : "Não foi possível concluir esta etapa. Tente de novo.",
         );
       }
     } finally {
@@ -218,6 +348,78 @@ export function TelaDoCofre() {
         setOcupado(false);
       }
     }
+  }
+
+  function abrirCofre() {
+    const dados = situacao.dados;
+    if (dados?.state !== "confirmed" || !senha) return;
+    void executar(async (sinal) => {
+      const digitada = senha;
+      setSenha("");
+      const via = await prepararAbertura(cliente.dados.conta, dados, "senha", digitada, sinal);
+      sinal.throwIfAborted();
+      const porta = criarOperacoesPrivadas(cliente.dados.conta);
+      const resposta = await porta.executar("abrirCofrePorSenha", {
+        vault_id: dados.vault_id,
+        verifier: via.verificador,
+      });
+      sinal.throwIfAborted();
+      const envelope = z.object({ envelope: z.string() }).parse(resposta.data).envelope;
+      const material = await via.abrir(envelope);
+      sinal.throwIfAborted();
+      const passe = await porta.executar("pedirPasseDoCofre", {
+        vault_id: dados.vault_id,
+        generation: dados.generation,
+        proof: material.provaDoPasse,
+      });
+      sinal.throwIfAborted();
+      if (!passe.authorization || !/^[A-Za-z0-9_-]{43}$/.test(passe.authorization))
+        throw new Error("passe_invalido");
+      const sessao = {
+        conta: cliente.dados.conta,
+        cofre: dados.vault_id,
+        geracao: dados.generation,
+        chave: material.itens,
+        passe: passe.authorization,
+        provaDoPasse: material.provaDoPasse,
+        controle: new AbortController(),
+      };
+      abertoAtual.current = sessao;
+      setAberto(sessao);
+      setPasso("aberto");
+    });
+  }
+
+  async function reautenticar(senhaDigitada: string) {
+    const sessao = abertoAtual.current;
+    const dados = situacao.dados;
+    if (
+      !sessao ||
+      dados?.state !== "confirmed" ||
+      dados.vault_id !== sessao.cofre ||
+      dados.generation !== sessao.geracao
+    )
+      throw new Error("cofre_alterado");
+    const sinal = sessao.controle.signal;
+    const via = await prepararAbertura(cliente.dados.conta, dados, "senha", senhaDigitada, sinal);
+    const porta = criarOperacoesPrivadas(cliente.dados.conta);
+    const resposta = await porta.executar("abrirCofrePorSenha", {
+      vault_id: dados.vault_id,
+      verifier: via.verificador,
+    });
+    sinal.throwIfAborted();
+    const envelope = z.object({ envelope: z.string() }).parse(resposta.data).envelope;
+    const material = await via.abrir(envelope);
+    sinal.throwIfAborted();
+    if (material.provaDoPasse !== sessao.provaDoPasse) throw new Error("cofre_alterado");
+    const passe = await porta.executar("pedirPasseDoCofre", {
+      vault_id: sessao.cofre,
+      generation: sessao.geracao,
+      proof: material.provaDoPasse,
+    });
+    sinal.throwIfAborted();
+    if (!passe.authorization) throw new Error("passe_invalido");
+    sessao.passe = passe.authorization;
   }
 
   function continuarDaSenha() {
@@ -332,7 +534,7 @@ export function TelaDoCofre() {
     }
   }
 
-  const emAndamento = passo !== "bloqueado" && passo !== "acesso";
+  const emAndamento = passo !== "bloqueado" && passo !== "acesso" && passo !== "aberto";
   const abrirProtecao = (evento: MouseEvent<HTMLButtonElement>) =>
     setAcionador(evento.currentTarget);
   const codigo = situacao.erro instanceof FalhaDeDados ? situacao.erro.codigo : undefined;
@@ -341,13 +543,15 @@ export function TelaDoCofre() {
   const semInternet =
     codigo === "sem_internet" ||
     (codigo === "sem_resposta" && typeof navigator !== "undefined" && navigator.onLine === false);
-  if (indisponivel) {
+  if (indisponivel && !aberto) {
     return (
       <TelaEstado
         titulo="Página indisponível"
         descricao="Este acesso não está disponível para a sua conta."
         icone="permissao"
-      />
+      >
+        {aviso && <p role="status">{aviso}</p>}
+      </TelaEstado>
     );
   }
 
@@ -358,6 +562,20 @@ export function TelaDoCofre() {
           <h1 tabIndex={-1}>Cofre</h1>
           <p>Espaço privado</p>
         </div>
+        {passo === "aberto" && (
+          <Botao
+            onClick={() => {
+              if (
+                edicao.current &&
+                !window.confirm("Descartar a edição que ainda não foi salva e bloquear?")
+              )
+                return;
+              interromper();
+            }}
+          >
+            Bloquear
+          </Botao>
+        )}
         {situacao.dados && !situacao.erro && passo === "bloqueado" && (
           <Botao onClick={iniciar}>
             <Icone nome="permissao" tamanho={16} />
@@ -365,7 +583,8 @@ export function TelaDoCofre() {
           </Botao>
         )}
       </header>
-      {!situacao.dados || situacao.erro ? (
+      {aviso && <p role="status">{aviso}</p>}
+      {(!situacao.dados || situacao.erro) && !(passo === "aberto" && aberto) ? (
         <TelaEstado
           titulo={
             semInternet ? "Sem internet" : situacao.erro ? "Cofre indisponível" : "Abrindo o Cofre"
@@ -386,6 +605,15 @@ export function TelaDoCofre() {
             </Botao>
           )}
         </TelaEstado>
+      ) : passo === "aberto" && aberto && aberto.conta === cliente.dados.conta ? (
+        <div hidden={recusaDefinitiva(situacao.erro)}>
+          <CofreAbertoNaTela
+            aberto={aberto}
+            edicao={edicao}
+            aoAvisarCopia={setAviso}
+            reautenticar={reautenticar}
+          />
+        </div>
       ) : (
         <section
           className={`cofre-cartao${passo === "bloqueado" ? " cofre-cartao--bloqueado" : ""}`}
@@ -418,13 +646,31 @@ export function TelaDoCofre() {
               <h2 ref={titulo} tabIndex={-1}>
                 Senha do Cofre
               </h2>
+              <p>Digite a senha que você criou para o Cofre.</p>
               <p>
-                Você vai precisar da senha que criou para o Cofre. A abertura para guardar itens
-                estará disponível em uma próxima etapa.
+                Este aparelho pode não ter configurado este Cofre. Confirme que você o reconhece
+                antes de guardar itens.
               </p>
-              <Botao variante="contorno" onClick={interromper}>
-                Voltar
-              </Botao>
+              <Campo
+                id="cofre-senha-abertura"
+                rotulo="Senha do Cofre"
+                type="password"
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                value={senha}
+                disabled={ocupado}
+                onChange={(evento) => setSenha(evento.target.value)}
+              />
+              <div className="cofre-acoes">
+                <Botao variante="contorno" onClick={() => interromper(false)}>
+                  Voltar
+                </Botao>
+                <Botao carregando={ocupado} disabled={!senha} onClick={abrirCofre}>
+                  Desbloquear
+                </Botao>
+              </div>
             </>
           )}
           {passo === "senha" && (
@@ -566,7 +812,7 @@ export function TelaDoCofre() {
             </>
           )}
           {emAndamento && (
-            <Botao variante="texto" onClick={interromper}>
+            <Botao variante="texto" onClick={() => interromper(false)}>
               Interromper configuração
             </Botao>
           )}
@@ -575,7 +821,6 @@ export function TelaDoCofre() {
               {erro}
             </p>
           )}
-          {aviso && <p role="status">{aviso}</p>}
         </section>
       )}
       {acionador && <SobreAProtecao acionador={acionador} aoFechar={() => setAcionador(null)} />}

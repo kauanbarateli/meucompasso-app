@@ -5,6 +5,12 @@ import { fileURLToPath } from "node:url";
 import { pendenciasDePublicacao } from "./legal/textos.ts";
 import { verificarArmazenamentoReal } from "./servidor/configuracao-do-armazenamento.ts";
 
+for (const nome of ["USO_LOCAL", "ARQUIVOS_SIMULADOS"]) {
+  if (process.env[nome]) {
+    throw new Error(`${nome} liga simuladores e é só desta máquina: tire-a da produção.`);
+  }
+}
+
 const armazenamento = verificarArmazenamentoReal(process.env);
 if (armazenamento.situacao === "incompleta") {
   throw new Error(
@@ -22,7 +28,8 @@ for (const rota of Object.keys(rotas)) {
   if (
     rota === "/vitrine/page" ||
     rota === "/isolada/page" ||
-    rota.startsWith("/simulacao-conexoes/")
+    rota.startsWith("/simulacao-conexoes/") ||
+    rota.startsWith("/uso/")
   )
     throw new Error(`A rota de demonstração ${rota} entrou na produção.`);
 }
@@ -48,6 +55,7 @@ conferir(
 );
 for (const pasta of [estaticos, servidor]) {
   conferir(pasta, "segredo-simulado-", "O provedor simulado entrou na produção");
+  conferir(pasta, "pagina-so-do-ambiente-de-uso", "A caixa do ambiente de uso entrou na produção");
 }
 
 const pendencias = pendenciasDePublicacao();

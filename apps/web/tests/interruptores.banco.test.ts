@@ -123,13 +123,14 @@ afterEach(async () => {
 });
 
 describe("o interruptor alcança todo módulo registrado", () => {
-  it("todo módulo com lado servidor está no registro, e só conta não desliga", () => {
+  it("todo módulo com lado servidor está no registro, e só conta e Painel não desligam", () => {
     const pasta = new URL("../../../modules/", import.meta.url);
     const comServidor = readdirSync(pasta).filter((nome) =>
       existsSync(new URL(`${nome}/servidor.ts`, pasta)),
     );
+    // `operacoes` mora em `packages/servidor`, e não em `modules/`. O Painel é a tela inicial.
     expect(DESLIGAVEIS.map((modulo) => modulo.id).sort()).toEqual(
-      comServidor.filter((nome) => nome !== "conta").sort(),
+      [...comServidor.filter((nome) => !["conta", "painel"].includes(nome)), "operacoes"].sort(),
     );
   });
 
@@ -255,7 +256,8 @@ describe("o módulo que muda por tabela", () => {
 describe("quem mexe no interruptor", () => {
   it("conta e cópia dos dados nunca são desligadas, nem pelo banco", async () => {
     const nunca = REGISTRO.filter((modulo) => modulo.nuncaDesliga).map((modulo) => modulo.id);
-    expect(nunca.sort()).toEqual(["conta", "exportacao", "modulos"]);
+    // O Painel entra por ser a tela inicial (migração 202612271640).
+    expect(nunca.sort()).toEqual(["conta", "exportacao", "modulos", "painel"]);
     for (const alvo of nunca) {
       await expect(
         operacao.query(

@@ -50,8 +50,11 @@ export interface Bancada {
     servico: string,
     reconectar?: Id,
     origem?: string,
+    finalidade?: "drive" | "drive_amplo",
   ): Promise<Response>;
   voltarNaApi(pessoa: Pessoa, servico: string, volta: string): Promise<Response>;
+  abrirSeletorNaApi(pessoa: Pessoa, conexao: Id): Promise<Response>;
+  voltarSeletorNaApi(pessoa: Pessoa, volta: string): Promise<Response>;
   pessoa(): Promise<Pessoa>;
   contas(pessoa: Pessoa): Promise<Contas>;
   /** Do pedido ao retorno: a pessoa decide na tela do provedor. */
@@ -75,6 +78,10 @@ export const conta = (id = "conta-1") => ({ id, rotulo: `${id}@exemplo.invalid` 
 export async function montarBancada(
   segredos: Segredos = criarSegredos(lerChaves(`1:${randomBytes(32).toString("base64")}`)),
   adicionais: readonly Provedor[] = [],
+  precisaDeEventos?: (
+    contexto: import("@app/servidor/modulo").Contexto,
+    calendario: string,
+  ) => Promise<boolean>,
 ): Promise<Bancada> {
   const ambiente = await abrirAmbiente({ modulos: [], conta: contaNoServidor });
   const agenda = criarProvedorSimulado({ endereco: "http://agenda.invalid/autorizar" });
@@ -125,6 +132,7 @@ export async function montarBancada(
     retorno: (servico) => `${ORIGEM}/api/conexoes/${servico}/retorno`,
     prazoDaChamadaMs: 2000,
     registrar: (registro) => registros.push(registro),
+    ...(precisaDeEventos ? { precisaDeEventos } : {}),
   });
   const fontes = {
     ...ambiente.fontes,
@@ -173,7 +181,7 @@ export async function montarBancada(
       );
       return ((await resposta.json()) as { data: Contas }).data;
     },
-    iniciarNaApi({ titular, cookie }, servico, reconectar, origem = ORIGEM) {
+    iniciarNaApi({ titular, cookie }, servico, reconectar, origem = ORIGEM, finalidade) {
       return rotas.autorizar(
         new Request(`${ORIGEM}/api/conexoes/${servico}/autorizar`, {
           method: "POST",
@@ -183,10 +191,27 @@ export async function montarBancada(
             "x-app-account": titular,
             "content-type": "application/json",
           },
-          body: JSON.stringify({ reconectar }),
+          body: JSON.stringify({ reconectar, finalidade }),
         }),
         servico,
       );
+    },
+    abrirSeletorNaApi({ titular, cookie }, conexao) {
+      return rotas.abrirSeletorDrive(
+        new Request(`${ORIGEM}/api/conexoes/google/seletor/autorizar`, {
+          method: "POST",
+          headers: {
+            cookie,
+            origin: ORIGEM,
+            "x-app-account": titular,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ conexao }),
+        }),
+      );
+    },
+    voltarSeletorNaApi({ cookie }, volta) {
+      return rotas.retornoSeletorDrive(new Request(volta, { headers: { cookie } }));
     },
     voltarNaApi({ cookie }, servico, volta) {
       return rotas.retorno(new Request(volta, { headers: { cookie } }), servico);

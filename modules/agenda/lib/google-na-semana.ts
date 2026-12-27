@@ -9,7 +9,6 @@ import {
   paredeDe,
   somarDias,
 } from "@app/base/tempo";
-import type { eventosGoogleParaAgenda } from "@app/conexoes/servidor";
 import {
   categoriaInicialDoConvite,
   chaveDaOcorrenciaOriginal,
@@ -20,8 +19,49 @@ import {
   type PontoDaSerie,
 } from "../dominio.ts";
 
-type Linha = Awaited<ReturnType<typeof eventosGoogleParaAgenda>>[number];
-type Fonte = Extract<Linha, { busy: false }>;
+interface Intervalo {
+  start_day: string | null;
+  start_at: string | null;
+  start_zone: string | null;
+  end_day: string | null;
+  end_at: string | null;
+  end_zone: string | null;
+}
+
+interface Participante {
+  name: string | null;
+  email: string | null;
+  response: "accepted" | "tentative" | "declined" | "needsAction" | null;
+}
+
+/**
+ * O evento de uma conta Google como a Agenda o recebe, do serviço ou da cópia do Mac. Dito aqui
+ * pelo formato, para este arquivo servir aos dois sem depender do servidor de Conexões.
+ */
+export type LinhaDoGoogle =
+  | (Intervalo & { busy: true })
+  | (Intervalo & {
+      busy: false;
+      id: string;
+      calendar_id: string;
+      external_id: string;
+      title: string | null;
+      ical_uid: string | null;
+      attendees: Participante[];
+      attendees_incomplete: boolean;
+      self_response: Participante["response"];
+      location: string | null;
+      meeting_url: string | null;
+      cancelled: boolean;
+      series_id: string | null;
+      original_start?: unknown;
+      recurrence: string[];
+      event_changed_at: string;
+      connection_id: string;
+      connection_label: string;
+    });
+
+type Fonte = Extract<LinhaDoGoogle, { busy: false }>;
 type Resposta = OrigemDeConvite["resposta"];
 
 function resposta(valor: string | null): Resposta {
@@ -42,7 +82,7 @@ function pontoOriginal(fonte: Fonte): PontoDaSerie | null {
   };
 }
 
-function limites(linha: Linha, fuso: Fuso) {
+function limites(linha: LinhaDoGoogle, fuso: Fuso) {
   try {
     const inicio = linha.start_day
       ? intervaloDoDia(diaCivil(linha.start_day), fuso).inicio
@@ -62,7 +102,7 @@ function limites(linha: Linha, fuso: Fuso) {
 
 /** Séries entram aqui e suas instâncias substituem os originais na mesma conta e calendário. */
 export function expandirEventosGoogle(
-  linhas: readonly Linha[],
+  linhas: readonly LinhaDoGoogle[],
   startsOn: DiaCivil,
   fuso: Fuso,
   categorias: Readonly<Record<string, "meetings" | "work" | "study" | "personal">> = {},

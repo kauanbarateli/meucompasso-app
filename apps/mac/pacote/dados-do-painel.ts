@@ -325,7 +325,10 @@ export function useSituacaoDaCopia(dados: PortaDeDadosDoMac | undefined, semRede
     const conferir = async () => {
       try {
         const lida = lerSituacao(await dados.situacaoDaCopia());
-        if (montado) guardar(lida);
+        // A pergunta repete a cada segundo: resposta igual não redesenha a casca.
+        if (montado) {
+          guardar((antes) => (JSON.stringify(antes) === JSON.stringify(lida) ? antes : lida));
+        }
       } catch {
         // A casca ainda pode mostrar o aviso da rede, mesmo sem resposta sobre a cópia.
       }

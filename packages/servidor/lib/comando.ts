@@ -22,6 +22,13 @@ import type {
 } from "../modulo.ts";
 import { travarContadorDeMudancas } from "../modulo.ts";
 import { canonico, iguais } from "./canonico.ts";
+import {
+  conferirPasse,
+  escopoDeModulo,
+  geracaoDeclarada,
+  invalidarPasses,
+  recursoDeclarado,
+} from "./controle-de-acesso.ts";
 import type { Envelope } from "./envelope.ts";
 import { recusarPorImpedimento } from "./impedimento.ts";
 import { Recusa } from "./recusa.ts";
@@ -202,6 +209,8 @@ async function decidir(
     };
   }
 
+  if (comando.versaoExata && !partiuDoVisto) return emConflito(atual, []);
+
   if (!nomes.length || nomes.some((nome) => !Object.hasOwn(changes[nome] ?? {}, "seen"))) {
     return recusado("invalido");
   }
@@ -308,6 +317,8 @@ async function executarJunto(outro: ComandoJunto, pedido: Pedido, fontes: Fontes
   if (!modulo || !comando || (comando.soNoAplicativo && !comando.podeSerJunto)) {
     throw new Error("Junta sem comando.");
   }
+  // A junta não carrega passe: nunca pode ser outro caminho para comando protegido.
+  if (comando.passe) throw new Recusa("sem_permissao");
   if (modulo.liberado?.(contexto.titular) === false) throw new Recusa("sem_permissao");
   const alcanca = comando.soNoAplicativo
     ? contexto.alcanca?.(comando)
@@ -336,14 +347,65 @@ async function executarJunto(outro: ComandoJunto, pedido: Pedido, fontes: Fontes
   );
 }
 
+/** Confere o passe no mesmo bloqueio que precede a validação completa e a gravação. */
+export async function conferirPasseDoComando(
+  entrada: unknown,
+  comando: Comando,
+  contexto: Contexto,
+  modulo: ModuloNoServidor,
+): Promise<boolean> {
+  const regra = comando.passe;
+  if (!regra) return true;
+  if (!entrada || typeof entrada !== "object" || Array.isArray(entrada) || !contexto.sessao)
+    return false;
+  const pedido = entrada as Record<string, unknown>;
+  const mudancas = pedido.changes;
+  if (!mudancas || typeof mudancas !== "object" || Array.isArray(mudancas)) return false;
+  const campos = Object.fromEntries(
+    Object.entries(mudancas).map(([nome, mudanca]) => [
+      nome,
+      mudanca && typeof mudanca === "object" && !Array.isArray(mudanca)
+        ? (mudanca as Record<string, unknown>).next
+        : undefined,
+    ]),
+  );
+  const recurso = recursoDeclarado(campos, regra.campoRecurso);
+  const geracao = geracaoDeclarada(campos, regra.campoGeracao);
+  if (!recurso || !geracao) return false;
+  return conferirPasse(
+    contexto.banco,
+    contexto.titular,
+    typeof pedido.authorization === "string" ? pedido.authorization : undefined,
+    {
+      grupo: escopoDeModulo(modulo.id, regra.grupo),
+      recurso,
+      geracao,
+      sessao: contexto.sessao,
+      validadeSegundos: regra.validadeSegundos,
+    },
+  );
+}
+
 export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<Recibo> {
   const { envelope, comando, contexto, canal, cliente } = pedido;
   const { banco, titular, agora } = contexto;
   // Com chave, o resumo guardado não serve para adivinhar o que foi enviado.
-  const resumo = createHmac("sha256", fontes.chave).update(canonico(envelope)).digest();
+  const { authorization: _autorizacao, ...conteudo } = envelope;
+  const resumo = createHmac("sha256", fontes.chave).update(canonico(conteudo)).digest();
 
   // Trava a linha até o fim: é o que ordena as gravações do titular.
   const numeroAnterior = await travarContadorDeMudancas(contexto);
+  const camposEnviados = Object.fromEntries(
+    Object.entries(envelope.changes).map(([campo, mudanca]) => [campo, mudanca.next]),
+  );
+  const modulo = fontes.modulos.find((candidato) =>
+    Object.hasOwn(candidato.comandos, envelope.command),
+  );
+  if (
+    comando.passe &&
+    (!modulo || !(await conferirPasseDoComando(envelope, comando, contexto, modulo)))
+  )
+    throw new Recusa("sem_permissao");
 
   const guardado = await banco
     .selectFrom("operation_receipts")
@@ -385,6 +447,16 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     numero = anteriorAoGravar + 1;
     const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
+    if (comando.invalidarPasses) {
+      const recurso = recursoDeclarado(camposEnviados, comando.invalidarPasses.campoRecurso);
+      if (!modulo || !recurso) throw new Recusa("invalido");
+      await invalidarPasses(
+        banco,
+        titular,
+        escopoDeModulo(modulo.id, comando.invalidarPasses.grupo),
+        recurso,
+      );
+    }
     if (criou) {
       await banco
         .insertInto("used_identifiers")

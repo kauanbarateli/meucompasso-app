@@ -29,6 +29,11 @@ final class StatusDaBarra: NSObject {
                 let compromisso = NSMenuItem(title: texto, action: nil, keyEquivalent: "")
                 compromisso.isEnabled = false
                 menu.addItem(compromisso)
+                if let copiado = proximo.copiado {
+                    let aviso = NSMenuItem(title: "Sem internet · cópia: \(copiado)", action: nil, keyEquivalent: "")
+                    aviso.isEnabled = false
+                    menu.addItem(aviso)
+                }
             }
             menu.addItem(.separator())
             let abrir = NSMenuItem(title: "Abrir", action: #selector(abrirApp), keyEquivalent: "")

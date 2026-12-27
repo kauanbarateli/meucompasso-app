@@ -1,8 +1,12 @@
 {
+  "agendaDoPainel": "agenda",
+  "agendaDoSeuDia": "agenda",
   "cadernos": "notas",
   "capturas": "captura",
   "contagemDeCapturas": "captura",
+  "detalheDaReserva": "agenda",
   "detalheDaTarefa": "tarefas",
+  "detalheDoEvento": "agenda",
   "detalheDoHabito": "habitos",
   "detalheDoProjeto": "projetos",
   "itensDoProjeto": "projetos",
@@ -16,6 +20,7 @@
   "projetosDoRegistro": "projetos",
   "registrosVinculaveis": "projetos",
   "rotinaDeHabitos": "habitos",
+  "semanaDaAgenda": "agenda",
   "tarefasDeHoje": "tarefas",
   "tarefasDoSeuDia": "tarefas"
 }

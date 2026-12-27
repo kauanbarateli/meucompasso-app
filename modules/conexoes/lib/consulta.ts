@@ -78,7 +78,12 @@ export function montarContas(
         autorizando:
           conexao.situacao !== "precisa_reconectar" &&
           abertos.some((a) => a.connection_id === conexao.id),
-        faltando: lista.filter((permissao) => !permissao.concedida && !permissao.desligada).length,
+        faltando: lista.filter(
+          (permissao) =>
+            !permissao.concedida &&
+            !permissao.desligada &&
+            !doProvedor.find((p) => p.id === permissao.id)?.opcional,
+        ).length,
       });
       // Conta parada já diz por quê; os calendários dela não se repetem embaixo.
       const emAtraso =

@@ -690,3 +690,10 @@ button.agenda-evento {
   color: var(--mc-texto-apoio);
   background: var(--mc-superficie-botao);
 }
+
+.agenda-aviso ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

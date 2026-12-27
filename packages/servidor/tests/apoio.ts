@@ -85,7 +85,7 @@ export const anotacoes = definirServidor({
   comandos: { criarAnotacao, editarAnotacao, excluirAnotacao },
   consultas: { listaDeAnotacoes },
   inventario: [],
-  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
 });
 
 /** Um segundo tipo de registro, com o mesmo formato. */
@@ -99,7 +99,7 @@ export const rascunhos = definirServidor({
   },
   consultas: {},
   inventario: [],
-  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
 });
 
 /** Um módulo interessado, para provar que o trabalho nasce junto com a mudança. */
@@ -109,7 +109,7 @@ export const interessado = definirServidor({
   consultas: {},
   acompanha: ["anotacao"],
   inventario: [],
-  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
 });
 
 export const contaDeTeste: ContaNoAmbiente = {

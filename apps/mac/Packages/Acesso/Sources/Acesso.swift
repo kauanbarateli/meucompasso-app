@@ -189,7 +189,8 @@ public actor Acesso: PortaDeEntrada, Portador {
             return fim == .encerrado
         } catch {
             // Recusada a renovação, o serviço já tinha encerrado.
-            return (error as? FalhaDeAcesso) == .semSessao
+            let falha = error as? FalhaDeAcesso
+            return falha == .semSessao || falha == .contaExcluida
         }
     }
 
@@ -270,7 +271,7 @@ public actor Acesso: PortaDeEntrada, Portador {
                         vence: agora().addingTimeInterval(tokens.segundos), renovacao: tokens.renovacao)
                 }
             case .semInternet: falha = .semInternet
-            case .recusada, .semResposta: break
+            case .recusada, .semResposta, .contaExcluida, .contaSuspensa: break
             }
         }
         // Cancelaram enquanto a troca estava fora: o que voltou não é para ninguém.
@@ -435,9 +436,12 @@ public actor Acesso: PortaDeEntrada, Portador {
                 if !leitores.isEmpty { avisarLeituras = true }
                 entregarAosLeitores(.failure(FalhaDeAcesso.semInternet))
             case .semResposta: perdidas += 1
-            case .tokens: break
+            case .tokens, .contaExcluida, .contaSuspensa: break
             }
             if case .tokens = resposta { break }
+            // Definitiva: não há o que tentar de novo.
+            if case .contaExcluida = resposta { break }
+            if case .contaSuspensa = resposta { break }
             if recusas == 2 || perdidas == 2 { break }
             if case .semInternet = resposta, !completarRenovacao { break }
             try await Task.sleep(for: espera)
@@ -459,6 +463,9 @@ public actor Acesso: PortaDeEntrada, Portador {
             pausar()
             throw FalhaDeAcesso.semSessao
         case .semInternet: throw FalhaDeAcesso.semInternet
+        // O acesso não é pausado: é pela conta guardada que o app acha a cópia a apagar.
+        case .contaExcluida: throw FalhaDeAcesso.contaExcluida
+        case .contaSuspensa: throw FalhaDeAcesso.contaSuspensa
         case .recusada, .semResposta: throw FalhaDeAcesso.semResposta
         }
     }

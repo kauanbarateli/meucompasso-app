@@ -8,6 +8,12 @@ import { COMANDOS } from "./envios.ts";
 
 test.use({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 
+// A tela relê a semana depois de cada escolha: a última leitura pode estar no ar quando o caso
+// acaba, e a resposta dela seria descartada no meio da rota.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 const PESSOAL = "00000000-0000-4000-8000-00000000a001";
 const TRABALHO = "00000000-0000-4000-8000-00000000a002";
 
@@ -133,6 +139,7 @@ test("o filtro por conta funciona pelo teclado, esconde a conta e diz quando nad
   await page.keyboard.press("Space");
   await expect(trabalho).toHaveCount(0);
   await expect(pessoal).toBeVisible();
+  await expect(lista.getByRole("checkbox", { name: "Conta de trabalho" })).not.toBeChecked();
   expect(guardado.enviados).toEqual([
     {
       filter: {

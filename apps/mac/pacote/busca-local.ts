@@ -28,6 +28,11 @@ export type ProcuraNaCopia = (
   desativadas: ReadonlySet<string>,
 ) => Promise<RespostaDaBusca>;
 
+const FORA_DA_COPIA = [
+  ["projetos", "Projetos"],
+  ["biblioteca", "Biblioteca"],
+] as const;
+
 const textoDaNota = (conteudo: string | null) => {
   const lido = conteudo === null ? null : lerDocumento(conteudo);
   return lido && "documento" in lido ? textoDoDocumento(lido.documento) : "";
@@ -80,7 +85,9 @@ export function criarProcuraNaCopia(
             id: nota.id,
             titulo: nota.title.trim() || nota.first_line || "Nota sem título",
             texto: textoDaNota(nota.content),
-            origem: cadernos.find(({ id }) => id === nota.notebook_id)?.name ?? "Notas rápidas",
+            origem: `${cadernos.find(({ id }) => id === nota.notebook_id)?.name ?? "Notas rápidas"}${
+              nota.archived ? " · Arquivada" : ""
+            }`,
             mudadoEm: nota.changed_at,
           })),
       },
@@ -88,9 +95,18 @@ export function criarProcuraNaCopia(
 
     const termos = palavrasDoTermo(termo);
     const limite = grupo ? POR_GRUPO_AMPLIADO : POR_GRUPO;
-    const resposta: RespostaDaBusca = { grupos: [], desativados: [], preparando: false };
     // Sem poder ler a lista, não se arrisca mostrar o que pode estar desativado.
     const guardadas = await areasGuardadas();
+    const resposta: RespostaDaBusca = {
+      grupos: [],
+      desativados: [],
+      preparando: false,
+      incompleta: false,
+      // O que a cópia não leva. Área desativada não é falta dela: não se cita.
+      fora: FORA_DA_COPIA.filter(
+        ([modulo]) => !desativadas.has(modulo) && !guardadas.includes(modulo),
+      ).map(([, nome]) => nome),
+    };
     for (const { modulo, tipo, nome, destino, ler } of fontes) {
       if (desativadas.has(modulo) || guardadas.includes(modulo)) {
         resposta.desativados.push({ nome, por: "voce" });

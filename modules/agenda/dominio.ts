@@ -980,3 +980,72 @@ export function compromissosDosConvites(
     return [{ chave, inicio, titulo }];
   });
 }
+
+/** Uma ocorrência de uma origem específica; não junta convites de calendários diferentes. */
+export interface OcorrenciaParaTranscricao {
+  calendario: string;
+  chave: string;
+  versao: string;
+  titulo: string | null;
+  inicio: Instante;
+  fim: Instante;
+}
+
+/** Expande somente ocorrências identificáveis; regra desconhecida nunca autoriza envio. */
+export function ocorrenciasParaTranscricao(
+  eventos: readonly EventoDeConta[],
+  janela: { desde: Instante; ate: Instante; fusoDaConta: Fuso },
+): OcorrenciaParaTranscricao[] {
+  const excecoes = new Map<string, PontoDaSerie[]>();
+  for (const evento of eventos) {
+    if (!evento.serie || !evento.original) continue;
+    const chave = JSON.stringify([evento.calendario, evento.serie]);
+    excecoes.set(chave, [...(excecoes.get(chave) ?? []), evento.original]);
+  }
+  const resultado: OcorrenciaParaTranscricao[] = [];
+  for (const evento of eventos) {
+    if (
+      evento.cancelado ||
+      evento.resposta === "declined" ||
+      !evento.inicio.instante ||
+      !evento.fim.instante ||
+      !evento.mudadoEm
+    )
+      continue;
+    const serie = evento.serie ?? evento.externo;
+    const guardar = (original: string, inicio: Instante, fim: Instante) => {
+      if (inicio > janela.ate || fim <= janela.desde || fim <= inicio) return;
+      resultado.push({
+        calendario: evento.calendario,
+        chave: JSON.stringify([serie, original]),
+        versao: evento.mudadoEm,
+        titulo: evento.titulo,
+        inicio,
+        fim,
+      });
+    };
+    if (evento.regras.length) {
+      const projetada = expandirSerie(
+        { inicio: evento.inicio, fim: evento.fim, regras: evento.regras },
+        janela,
+        { excecoes: excecoes.get(JSON.stringify([evento.calendario, evento.externo])) ?? [] },
+      );
+      if (projetada.regraDesconhecida || projetada.limitada)
+        throw new Error("Não foi possível conferir a série do calendário.");
+      for (const ocorrencia of projetada.ocorrencias) {
+        if (!ocorrencia.diaInteiro) guardar(ocorrencia.original, ocorrencia.inicio, ocorrencia.fim);
+      }
+      continue;
+    }
+    const original = evento.original
+      ? chaveDaOcorrenciaOriginal(evento.original, janela.fusoDaConta)
+      : "unico";
+    if (!original) continue;
+    try {
+      guardar(original, instante(evento.inicio.instante), instante(evento.fim.instante));
+    } catch {
+      // A origem inconsistente não pode autorizar um envio.
+    }
+  }
+  return resultado.sort((a, b) => a.inicio.localeCompare(b.inicio));
+}

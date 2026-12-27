@@ -9,7 +9,10 @@ export interface FonteDisponivel {
   titulo: string;
   dados: string;
   geracao: number | null;
-  ler?: (contexto: Contexto, registros: readonly Id[]) => Promise<string | null>;
+  ler?: (
+    contexto: Contexto,
+    registros: readonly Id[],
+  ) => Promise<string | readonly string[] | null>;
 }
 
 export async function fontesDisponiveis(

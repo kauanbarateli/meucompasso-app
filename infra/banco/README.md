@@ -45,7 +45,7 @@ Papéis do Postgres valem para o servidor inteiro, não para uma base: um atribu
 
 No serviço publicado, quem opera define a senha de `app_service` fora do repositório e roda as migrações com o dono.
 
-A conta só é apagada por `delete_current_account()`. Ela roda como `app_migrator`, que ignora as políticas por linha: o que a prende à conta de quem pediu é o filtro dentro dela, e não o banco. Um papel próprio, sem `BYPASSRLS`, fica para a exclusão de conta (LG-02).
+A linha da conta só é apagada por `delete_current_account()`, que só o papel `app_eraser` chama. Ela roda como `app_migrator`, que ignora as políticas por linha: o que a prende à conta da transação é o filtro dentro dela. Todo o resto da exclusão roda como `app_eraser`, sem `BYPASSRLS`, preso à conta pelas políticas por linha (ADR 0070). Tabela nova com titular, onde `app_person` não apaga, dá `SELECT`, `DELETE` e a política `eliminacao` ao papel na própria migração.
 
 ## Fila
 

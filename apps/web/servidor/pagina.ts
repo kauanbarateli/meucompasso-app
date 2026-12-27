@@ -8,6 +8,7 @@ export type Pagina =
   | { situacao: "indisponivel" }
   /** Há texto novo para aceitar: a página leva à tela do aceite, sem dado nenhum. */
   | { situacao: "aceite_pendente" }
+  | { situacao: "conta_suspensa" }
   /** Sem dado, a tela carrega de novo e mostra o erro com nova tentativa. */
   | {
       situacao: "pronta";
@@ -16,6 +17,7 @@ export type Pagina =
       dados: unknown;
       minhaConta?: unknown;
       fusoDaConta?: unknown;
+      exclusaoDisponivel: boolean;
     };
 
 export async function consultarNaPagina(
@@ -27,8 +29,11 @@ export async function consultarNaPagina(
   if (!temCookieDeSessao(cookie)) return { situacao: "sem_sessao" };
   let conta: string;
   let resposta: Response;
+  let exclusaoDisponivel = false;
   try {
-    const { apiDaPintura, identidade, origem } = montagem();
+    const servico = montagem();
+    const { apiDaPintura, identidade, origem } = servico;
+    exclusaoDisponivel = servico.exclusaoDisponivel;
     const url = `${origem}/api/v1/consultas/${nome}`;
     const sessao = await identidade.sessaoDe(
       new Request(url, { headers: { cookie } }),
@@ -54,6 +59,7 @@ export async function consultarNaPagina(
   if (resposta.status === 403) {
     const { error } = (await resposta.json()) as { error: { code: string } };
     if (error.code === "aceite_pendente") return { situacao: "aceite_pendente" };
+    if (error.code === "conta_suspensa") return { situacao: "conta_suspensa" };
   }
   const corpo = resposta.ok
     ? ((await resposta.json()) as {
@@ -66,6 +72,7 @@ export async function consultarNaPagina(
     conta,
     agora: new Date().toISOString(),
     dados: corpo?.data,
+    exclusaoDisponivel,
     ...(corpo?.adicionais?.minhaConta != null && { minhaConta: corpo.adicionais.minhaConta }),
     ...(corpo?.adicionais?.fusoDaConta != null && { fusoDaConta: corpo.adicionais.fusoDaConta }),
   };

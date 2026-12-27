@@ -35,6 +35,10 @@ public actor ClienteDaAPI: Servico {
         codigo: "sem_internet", mensagem: "Sem internet. Confira a conexão e tente de novo.")
     private static let semResposta = ResultadoDoServico.falha(
         codigo: "sem_resposta", mensagem: "Sem resposta. Confira a conexão e tente de novo.")
+    private static let contaExcluida = ResultadoDoServico.falha(
+        codigo: "conta_excluida", mensagem: "A conta foi excluída.")
+    private static let contaSuspensa = ResultadoDoServico.falha(
+        codigo: "conta_suspensa", mensagem: "A conta está suspensa.")
     /// A sessão não é a desta tela: ela precisa passar pela entrada antes de pedir de novo.
     private static let outraTela = ResultadoDoServico.falha(
         codigo: "sem_sessao", mensagem: "Entre de novo para continuar.")
@@ -103,7 +107,7 @@ public actor ClienteDaAPI: Servico {
     }
 
     /// As que o serviço responde lendo um provedor na hora, com o prazo longo.
-    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp"]
+    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp", "navegarDriveGoogle"]
     /// Consultas cujo parâmetro é texto digitado. A mesma lista está no cliente da web.
     static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar"])
 
@@ -172,6 +176,13 @@ public actor ClienteDaAPI: Servico {
             pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo, daFila: daFila).resposta
         if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
         return resposta
+    }
+
+    /// O corpo privado não passa pela cópia nem pela fila local.
+    public func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
+        guard let formato = RespostaDoContrato.privadas[nome] else { return RespostaDoServico(Self.semResposta) }
+        return await autenticado(
+            pedido("POST", "/api/v1/privadas/\(nome)", entrada), tela: tela, leitura: .privada(formato)).resposta
     }
 
     /// Confere quem pode ler a cópia sem enviar um pedido novo nem mudar a conta da tela.
@@ -362,6 +373,8 @@ public actor ClienteDaAPI: Servico {
                         recusado = credencial.token
                         if lendo {
                             do { credencial = try await portador.recusadaParaLeitura(credencial.token) }
+                            catch FalhaDeAcesso.contaExcluida { throw FalhaDeAcesso.contaExcluida }
+                            catch FalhaDeAcesso.contaSuspensa { throw FalhaDeAcesso.contaSuspensa }
                             catch {
                                 // A leitura já foi recusada pelo serviço. Uma falha na renovação
                                 // não autoriza a cópia a responder no lugar dele.
@@ -383,6 +396,8 @@ public actor ClienteDaAPI: Servico {
                 case .semSessao: Self.outraTela
                 case .semInternet: Self.semInternet
                 case .semResposta, nil: Self.semResposta
+                case .contaExcluida: Self.contaExcluida
+                case .contaSuspensa: Self.contaSuspensa
                 }
             let conta = titular == nil ? nil : await portador.conta()
             return (conta, RespostaDoServico(falha))
@@ -466,6 +481,7 @@ public actor ClienteDaAPI: Servico {
     /// De onde sai o que se lê, e o formato que ele tem de ter.
     private enum Leitura {
         case consulta(RespostaDoContrato.Formato)
+        case privada(RespostaDoContrato.Formato)
         case consultaDeFora(RespostaDoContrato.Formato)
         case recibo
         case recebimento
@@ -489,7 +505,7 @@ public actor ClienteDaAPI: Servico {
             if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
                 UUID(uuidString: pedido) != nil {
                 switch leitura {
-                case .consulta, .consultaDeFora, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
+                case .consulta, .consultaDeFora, .privada, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
                 case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
                 }
             }
@@ -498,6 +514,7 @@ public actor ClienteDaAPI: Servico {
         let valor: Any? =
             switch leitura {
             case .consulta(let formato), .consultaDeFora(let formato): corpo["data"].flatMap(formato.ler)
+            case .privada(let formato): formato.ler(corpo)
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo
             case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]

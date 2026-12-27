@@ -17,8 +17,13 @@ import { sql } from "kysely";
 import { palavrasDe } from "../dominio.ts";
 import { tabelas } from "./tabelas.ts";
 
-/** O trabalho que monta o índice do que já existia. A migração grava um por conta. */
+/**
+ * O trabalho que refaz o índice de uma conta: a migração grava um, e a restauração de uma cópia
+ * grava outro. `indice:<tipo>` anda pela lista, só com identificadores; `lote:<tipo>` escreve uma
+ * página. Separados, uma página que falhe de vez não para as seguintes.
+ */
 const INDICE = "indice";
+const LOTE = "lote";
 const POR_PAGINA = 200;
 const DO_COMECO = identificador("00000000-0000-4000-8000-000000000000");
 
@@ -66,32 +71,73 @@ async function esquecer(contexto: Contexto, tipo: string, id: Id) {
   }
 }
 
+/** Os trabalhos que montam o índice, pelo nome na fila. Entre parênteses: entra ao lado de `AND`. */
+export const daMontagem = sql<boolean>`(entity_type = ${INDICE}
+  OR entity_type LIKE ${`${INDICE}:%`} OR entity_type LIKE ${`${LOTE}:%`})`;
+
+/**
+ * Antes de refazer: saem as palavras guardadas, para não ficar a do registro que já não existe,
+ * a lembrança dos que sumiram e as falhas da montagem anterior.
+ */
+async function recomecar(contexto: Contexto, fontes: ReadonlyMap<string, FonteDeBusca>) {
+  const { titular } = contexto;
+  await tabelas(contexto).deleteFrom("search_entries").where("owner_id", "=", titular).execute();
+  const abertos = await tabelas(contexto)
+    .selectFrom("search_recents")
+    .select(["entity_type", "entity_id"])
+    .where("owner_id", "=", titular)
+    .execute();
+  for (const fonte of fontes.values()) {
+    const ids = abertos
+      .filter((linha) => linha.entity_type === fonte.tipo)
+      .map((linha) => linha.entity_id as Id);
+    const existem = new Set<string>((await fonte.ler(contexto, ids)).map(({ id }) => id));
+    for (const id of ids) if (!existem.has(id)) await esquecer(contexto, fonte.tipo, id);
+  }
+  await tabelas(contexto)
+    .updateTable("jobs")
+    .set({ status: "canceled" })
+    .where("owner_id", "=", titular)
+    .where("kind", "=", "busca")
+    .where("status", "=", "failed")
+    .where(daMontagem)
+    .execute();
+}
+
 export function trabalhoDoIndice(
   fontes: ReadonlyMap<string, FonteDeBusca>,
   ids: GeradorDeIds,
 ): Trabalho {
-  const proximo = (contexto: Contexto, tipo: string, depois: Id) =>
+  const marcar = (contexto: Contexto, passo: string, tipo: string, depois: Id) =>
     agendar(contexto, {
       id: ids.novo(),
       modulo: "busca",
-      tipo: `${INDICE}:${tipo}`,
+      tipo: `${passo}:${tipo}`,
       entidade: depois,
     });
+  const pagina = (contexto: Contexto, fonte: FonteDeBusca, depois: Id) =>
+    fonte.listar(contexto, depois === DO_COMECO ? null : depois, fonte.porPagina ?? POR_PAGINA);
   return {
     async gravar(contexto, { tipo, id }) {
       // Entre ler a fonte e gravar o índice, nenhum comando da pessoa se atravessa.
       await travarContadorDeMudancas(contexto);
       if (tipo === INDICE) {
-        for (const fonte of fontes.keys()) await proximo(contexto, fonte, DO_COMECO);
+        await recomecar(contexto, fontes);
+        for (const fonte of fontes.keys()) await marcar(contexto, INDICE, fonte, DO_COMECO);
         return;
       }
-      if (tipo.startsWith(`${INDICE}:`)) {
-        const fonte = fontes.get(tipo.slice(INDICE.length + 1));
+      const [passo, deQual] = tipo.split(":");
+      if (deQual) {
+        const fonte = fontes.get(deQual);
         if (!fonte) return;
-        const pagina = await fonte.listar(contexto, id === DO_COMECO ? null : id, POR_PAGINA);
-        await gravar(contexto, fonte.tipo, await fonte.ler(contexto, pagina));
-        if (pagina.length === POR_PAGINA) {
-          await proximo(contexto, fonte.tipo, pagina[pagina.length - 1] as Id);
+        const desta = await pagina(contexto, fonte, id);
+        if (passo === LOTE) {
+          await gravar(contexto, fonte.tipo, await fonte.ler(contexto, desta));
+          return;
+        }
+        if (desta.length) await marcar(contexto, LOTE, fonte.tipo, id);
+        if (desta.length === (fonte.porPagina ?? POR_PAGINA)) {
+          await marcar(contexto, INDICE, fonte.tipo, desta[desta.length - 1] as Id);
         }
         return;
       }

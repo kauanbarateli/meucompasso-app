@@ -152,7 +152,14 @@ export const ocorrenciaAlterada = z
     return chaves.length === 1 && diaDaChaveDaExcecao(chaves[0] ?? "") !== null;
   });
 
-export const exclusaoDeEvento = z.strictObject({ delete_version: z.null() });
+/**
+ * A tela manda a versão vista em `delete_version`. O Mac sem rede não a sabe quando há mudança sua
+ * na frente: manda `excluido`, e quem confere a versão é o caminho comum.
+ */
+export const exclusaoDeEvento = z.union([
+  z.strictObject({ delete_version: z.null() }),
+  z.strictObject({ excluido: z.literal(true) }),
+]);
 export const eventoRestaurado = z.strictObject({ deleted_version: z.null() });
 export const eventoPedido = z.strictObject({ id: z.uuid().toLowerCase() });
 export const semanaPedida = z.strictObject({

@@ -15,7 +15,7 @@ const modulo = (id: string, ...tipos: TipoVinculavel[]): ModuloNoServidor => ({
   comandos: {},
   consultas: {},
   inventario: [],
-  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
 });
 
 describe("registro de tipos vinculáveis", () => {

@@ -408,6 +408,7 @@ export function TelaDoDrive({
   offline = false,
   abrirTranscricao,
   acaoNoArquivo,
+  googleDrive,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
@@ -415,6 +416,7 @@ export function TelaDoDrive({
   offline?: boolean;
   abrirTranscricao?: (id: string) => void;
   acaoNoArquivo?: AcaoNoArquivo | undefined;
+  googleDrive?: ReactNode;
 }) {
   if (offline)
     return (
@@ -431,6 +433,7 @@ export function TelaDoDrive({
       fuso={fuso}
       abrirTranscricao={abrirTranscricao}
       acaoNoArquivo={acaoNoArquivo}
+      googleDrive={googleDrive}
     />
   );
 }
@@ -441,12 +444,14 @@ function DriveOnline({
   fuso,
   abrirTranscricao,
   acaoNoArquivo,
+  googleDrive,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
   abrirTranscricao?: ((id: string) => void) | undefined;
   acaoNoArquivo?: AcaoNoArquivo | undefined;
+  googleDrive?: ReactNode;
 }) {
   const cliente = useCliente();
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
@@ -971,6 +976,7 @@ function DriveOnline({
           )}
         </>
       )}
+      {!lixeira && !pasta && googleDrive}
       {janela && (
         <FormularioDoDrive
           key={janela.abertura}

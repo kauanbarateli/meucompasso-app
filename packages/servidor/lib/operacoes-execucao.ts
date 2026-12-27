@@ -40,6 +40,10 @@ export interface FontesDaExecucao {
   ids: GeradorDeIds;
   relogio: (banco: Transacao) => Promise<Instante>;
   prazoDaChamadaMs: number;
+  aoConcluir?(
+    contexto: Contexto,
+    operacao: { id: Id; tipo: string; conta: Id; alvo: string },
+  ): Promise<void>;
 }
 
 /** Quem pede o trabalho, com o relógio da fila, o mesmo que decide a hora de cada um. */
@@ -78,6 +82,7 @@ const pedidoDe = (linha: Linha): PedidoExterno => {
   return {
     chave: chaveDe(linha, conteudo),
     tipo: linha.kind,
+    titular: linha.owner_id,
     conta: linha.connection_id,
     alvo: conteudo.target,
     mudancas: conteudo.changes.map(({ field, before, after }) => ({
@@ -138,6 +143,17 @@ export function criarExecucao(
       conta: linha.connection_id,
       para: para.toISOString() as Instante,
     });
+
+  /** Lido antes do salto: o que termina apaga o conteúdo. */
+  async function concluida(contexto: Contexto, linha: Linha) {
+    if (!linha.content) return;
+    await fontes.aoConcluir?.(contexto, {
+      id: linha.id,
+      tipo: linha.kind,
+      conta: linha.connection_id,
+      alvo: linha.content.target,
+    });
+  }
 
   async function ficarIncerta(contexto: Contexto, linha: Linha, agora: Instante) {
     const primeira = new Date(contexto.agora);
@@ -259,7 +275,9 @@ export function criarExecucao(
 
       switch (resposta?.situacao) {
         case "feito":
-          await mudar({ status: "done", finished_at: agora, reason: null });
+          if (await mudar({ status: "done", finished_at: agora, reason: null })) {
+            await concluida(contexto, linha);
+          }
           break;
         case "versao_mudou": {
           const conteudo = linha.content as NonNullable<Linha["content"]>;
@@ -300,7 +318,9 @@ export function criarExecucao(
       const ate = efeitoAte(linha);
 
       if (conferencia?.situacao === "encontrado") {
-        await mudar({ status: "done", finished_at: agora, reason: null });
+        if (await mudar({ status: "done", finished_at: agora, reason: null })) {
+          await concluida(contexto, linha);
+        }
         return;
       }
       const naoAchou = conferencia?.situacao === "nada_mudou";

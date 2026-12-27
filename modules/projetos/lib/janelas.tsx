@@ -137,6 +137,9 @@ export function JanelaDoNome({
   const [nome, setNome] = useState(atual?.nome ?? "");
   const [conferido, setConferido] = useState(false);
   const { enviar, enviando, falha, noAr } = useEnvio();
+  // Só depois de a janela sair: ela ocupa uma entrada do histórico, e fechar volta uma entrada,
+  // o que desfaria o endereço que `aoSalvar` abrisse antes.
+  const salvo = useRef<string | null>(null);
   const falta = nome.trim() ? undefined : "Diga o nome do projeto.";
 
   async function salvar(fechar: () => void) {
@@ -160,7 +163,7 @@ export function JanelaDoNome({
           },
     );
     if (!recibo) return;
-    aoSalvar(atual?.id ?? novoId);
+    salvo.current = atual?.id ?? novoId;
     fechar();
   }
 
@@ -169,7 +172,10 @@ export function JanelaDoNome({
       titulo={atual ? "Renomear projeto" : "Novo projeto"}
       acionador={acionador}
       noAr={noAr}
-      aoFechar={aoFechar}
+      aoFechar={() => {
+        aoFechar();
+        if (salvo.current) aoSalvar(salvo.current);
+      }}
       aoEnviar={(fechar) => void salvar(fechar)}
       rodape={(fechar) => <Rodape fechar={fechar} acao="Salvar" enviando={enviando} />}
     >

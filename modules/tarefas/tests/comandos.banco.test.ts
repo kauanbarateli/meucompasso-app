@@ -531,7 +531,7 @@ describe("dados da conta", () => {
     const b = await ambiente.pessoa();
     await criar(ambiente, a, { title: "De A" });
     await criar(ambiente, b, { title: "De B" });
-    const como = <T>(pessoa: Pessoa, acao: "exportar" | "excluir") =>
+    const como = <T>(pessoa: Pessoa, acao: "exportar" | "excluirDoTitular") =>
       ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
         const contexto = {
           banco,
@@ -539,8 +539,8 @@ describe("dados da conta", () => {
           fuso: "UTC",
           agora: ambiente.relogio.agora(),
         };
-        if (acao === "excluir") {
-          return (await tarefasNoServidor.dadosDaConta.excluir(contexto as Contexto)) as T;
+        if (acao === "excluirDoTitular") {
+          return (await tarefasNoServidor.dadosDaConta.excluirDoTitular(contexto as Contexto)) as T;
         }
         const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
           ({ tipo }) => tipo === "tarefas",
@@ -553,7 +553,7 @@ describe("dados da conta", () => {
     expect(await como(b, "exportar")).toEqual({
       tarefas: [expect.objectContaining({ title: "De B" })],
     });
-    await como(b, "excluir");
+    await como(b, "excluirDoTitular");
 
     expect(await lista(b)).toEqual([]);
     expect(await lista(a)).toHaveLength(1);

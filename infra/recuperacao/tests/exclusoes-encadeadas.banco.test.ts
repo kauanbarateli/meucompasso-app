@@ -133,6 +133,8 @@ it("aplica a exclusão do livro anotada antes da leitura dependente", async () =
   const m = await montagem();
   const livro = randomUUID();
   const leitura = randomUUID();
+  const vinculo = randomUUID();
+  const nota = randomUUID();
   for (const dono of [m.a, m.b]) {
     await m.sql(
       `INSERT INTO works (owner_id, id, version, kind, title, page_count, created_at, changed_at, changed_channel)
@@ -145,11 +147,18 @@ it("aplica a exclusão do livro anotada antes da leitura dependente", async () =
        VALUES ($1, $2, 5, $3, 30, 10, CURRENT_DATE, now(), now(), 'web')`,
       [dono, leitura, livro],
     );
+    await m.sql(
+      `INSERT INTO work_notes
+         (owner_id, id, version, work_id, note_id, created_at, changed_at, changed_channel)
+       VALUES ($1, $2, 2, $3, $4, now(), now(), 'web')`,
+      [dono, vinculo, livro, nota],
+    );
   }
   await m.copiar();
   await m.anotar(
     registro("works", m.a, livro, "3"),
     registro("progress_entries", m.a, leitura, "5"),
+    registro("work_notes", m.a, vinculo, "2"),
   );
 
   const { sql } = await m.voltar();
@@ -157,6 +166,9 @@ it("aplica a exclusão do livro anotada antes da leitura dependente", async () =
     { owner_id: m.b },
   ]);
   expect(await sql("SELECT owner_id FROM progress_entries WHERE id = $1", [leitura])).toEqual([
+    { owner_id: m.b },
+  ]);
+  expect(await sql("SELECT owner_id FROM work_notes WHERE id = $1", [vinculo])).toEqual([
     { owner_id: m.b },
   ]);
 });

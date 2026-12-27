@@ -10,6 +10,7 @@ export const identificador = (nome: string) => `"${nome.replaceAll('"', '""')}"`
 
 /** Sessões, tokens e códigos que a restauração esvazia antes de liberar o serviço. */
 export const ACESSOS_DESCARTADOS_NA_RESTAURACAO: readonly string[] = [
+  "public.private_access_passes",
   "identity.oauthAccessToken",
   "identity.oauthRefreshToken",
   "identity.authorization_code_grant",

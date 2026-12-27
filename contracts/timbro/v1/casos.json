@@ -841,7 +841,7 @@
       "ruleVersion": 1,
       "occurrenceRef": "ocorrencia-sintetica"
     },
-    "code": "calendario_indisponivel"
+    "code": null
   },
   {
     "name": "Regra ausente",

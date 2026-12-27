@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./comandos": "./comandos.ts",
     "./dados": "./dados.ts",
     "./diagnostico": "./diagnostico.ts",
     "./envio": "./envio.ts",
     "./http": "./http.ts",
+    "./privadas": "./privadas.ts",
     "./interface": "./interface.tsx",
     "./mac": "./mac.ts",
     "./rascunho": "./rascunho.ts",

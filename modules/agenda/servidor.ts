@@ -34,15 +34,17 @@ import {
   horarioDaOcorrencia,
   inicioDaSemana,
   intervaloDoHorario,
-  LIMITE_DA_SEMANA,
   mesmoHorario,
   type Ocorrencia,
-  projetarIntervalo,
   type Quando,
-  selecionarAgendaDoSeuDia,
   temOcorrencia,
 } from "./dominio.ts";
-import { expandirEventosGoogle } from "./lib/google-na-semana.ts";
+import {
+  montarAgendaDoPainel,
+  montarAgendaDoSeuDia,
+  montarSemana,
+  temFusoIncompativel,
+} from "./lib/montagem.ts";
 import {
   compromissosNaJanela,
   DIAS_PARA_DESFAZER,
@@ -68,6 +70,10 @@ import { detalheDaReserva, podeLerTitulos, preencherTitulos } from "./lib/titulo
 import { compromissoVinculavel } from "./lib/vinculavel.ts";
 
 export { type CompromissoProprio, compromissosDaAgenda } from "./lib/para-avisos.ts";
+export {
+  type FonteDeOcorrenciaParaTranscricao,
+  ocorrenciaAutorizadaParaTranscricao,
+} from "./lib/para-transcricao.ts";
 export { eventoProprioExiste, temCompromissoAdiante } from "./lib/persistencia.ts";
 
 const ESCREVER = "agenda.escrever";
@@ -129,11 +135,12 @@ const editarOcorrencia: ComandoComImpedimento = {
   },
 };
 
-const excluirEvento: Comando = {
+const excluirEvento: ComandoComImpedimento = {
   operacao: "editar",
   entidade: evento,
   capacidade: ESCREVER,
   campos: exclusaoDeEvento,
+  exigeVersaoVista: (campos) => campos.excluido === true,
 };
 
 const restaurarEvento: Comando = {
@@ -230,14 +237,6 @@ function estenderJanela(data: DiaCivil, dias: -4 | 4) {
   }
 }
 
-function resumirOcorrencias(ocorrencias: Ocorrencia[], mostrarTitulos: boolean) {
-  return ocorrencias.map(({ description, ...ocorrencia }) =>
-    ocorrencia.task_id && !mostrarTitulos
-      ? { busy: true as const, starts_at: ocorrencia.starts_at, ends_at: ocorrencia.ends_at }
-      : { ...ocorrencia, has_description: Boolean(description) },
-  );
-}
-
 /** Para quem precisa saber se uma tarefa já ganhou lugar na semana. */
 export const tarefaTemTempoReservado = async (contexto: Contexto, tarefa: Id) =>
   (await reservasAtivasDaTarefa(contexto, tarefa)).length > 0;
@@ -279,17 +278,12 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       );
       const abertas =
         nome === "agendaDoSeuDia" ? await lerTarefasAbertas(contexto, idsDasReservas) : null;
-      const fusoIncompativel = (zona: string) => /^[+-]/.test(zona);
       const eventos = compromissos.filter(
         (evento) =>
           (!abertas ||
             !evento.task_id ||
             (podeLerTitulos(contexto) && abertas.has(evento.task_id))) &&
-          !fusoIncompativel(evento.schedule.time_zone) &&
-          !evento.exceptions.some(
-            (excecao) =>
-              excecao.replacement && fusoIncompativel(excecao.replacement.schedule.time_zone),
-          ),
+          !temFusoIncompativel(evento),
       );
       const preferencias = await preferenciasGoogle(contexto);
       const contasGoogle = await contasGoogleParaAgenda(contexto);
@@ -341,72 +335,13 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         capacidade: LER,
         entrada: semanaPedida,
         carregar: carregarSemana,
-        montar(linhas: Awaited<ReturnType<typeof carregarSemana>>) {
-          const {
-            data,
-            hoje,
-            fusoDaConta,
-            eventos,
-            externos,
-            preferencias,
-            contasGoogle,
-            mostrarDetalhesGoogle,
-            inicioRetencaoGoogle,
-            inicio,
-            mostrarTitulos,
-            fusoIncompativel,
-          } = linhas;
+        montar(lida: Awaited<ReturnType<typeof carregarSemana>>) {
           try {
-            const startsOn = inicioDaSemana(data);
-            const semana = projetarIntervalo(
-              eventos,
-              startsOn,
-              fusoDaConta,
-              undefined,
-              Number.POSITIVE_INFINITY,
-            );
-            const google = expandirEventosGoogle(
-              externos,
-              startsOn,
-              fusoDaConta,
-              preferencias.categories,
-            );
-            const ocorrencias = [
-              ...(preferencias.filter.own_visible
-                ? resumirOcorrencias(semana.occurrences, mostrarTitulos)
-                : []),
-              ...google.externos,
-              ...google.ocupados,
-            ].sort(
-              (a, b) =>
-                a.starts_at.localeCompare(b.starts_at) || b.ends_at.localeCompare(a.ends_at),
-            );
-            registrarProjecao(
-              "semanaDaAgenda",
-              inicio,
-              "ok",
-              Math.min(ocorrencias.length, LIMITE_DA_SEMANA),
-            );
-            return {
-              ...semana,
-              limited: google.limitada || ocorrencias.length > LIMITE_DA_SEMANA,
-              today: hoje,
-              time_zone: fusoDaConta,
-              unsupported_time_zone: fusoIncompativel,
-              ...(google.pendente && { google_series_pending: true }),
-              ...(mostrarDetalhesGoogle &&
-                contasGoogle.length > 0 && {
-                  google: {
-                    version: preferencias.version,
-                    filter: preferencias.filter,
-                    accounts: contasGoogle,
-                    retention_start: inicioRetencaoGoogle,
-                  },
-                }),
-              occurrences: ocorrencias.slice(0, LIMITE_DA_SEMANA),
-            };
+            const semana = montarSemana(lida, lida.data, lida.fusoIncompativel);
+            registrarProjecao("semanaDaAgenda", lida.inicio, "ok", semana.occurrences.length);
+            return semana;
           } catch (erro) {
-            registrarProjecao("semanaDaAgenda", inicio, "indisponivel", 0);
+            registrarProjecao("semanaDaAgenda", lida.inicio, "indisponivel", 0);
             throw erro;
           }
         },
@@ -415,66 +350,13 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         capacidade: LER,
         entrada: painelPedido,
         carregar: (contexto: Contexto) => carregarSemana(contexto, {}, "agendaDoPainel"),
-        montar({
-          hoje,
-          fusoDaConta,
-          eventos,
-          externos,
-          preferencias,
-          contasGoogle,
-          mostrarDetalhesGoogle,
-          inicioRetencaoGoogle,
-          agora,
-          inicio,
-          mostrarTitulos,
-        }: Awaited<ReturnType<typeof carregarSemana>>) {
+        montar(lida: Awaited<ReturnType<typeof carregarSemana>>) {
           try {
-            const { occurrences } = projetarIntervalo(
-              eventos,
-              hoje,
-              fusoDaConta,
-              agora,
-              Number.POSITIVE_INFINITY,
-            );
-            const google = expandirEventosGoogle(
-              externos,
-              hoje,
-              fusoDaConta,
-              preferencias.categories,
-            );
-            const proximos = [
-              ...(preferencias.filter.own_visible
-                ? resumirOcorrencias(occurrences, mostrarTitulos)
-                : []),
-              ...google.externos,
-              ...google.ocupados,
-            ]
-              .filter((item) => item.ends_at > agora)
-              .sort(
-                (a, b) =>
-                  a.starts_at.localeCompare(b.starts_at) || b.ends_at.localeCompare(a.ends_at),
-              )
-              .slice(0, 3);
-            const starts_on = inicioDaSemana(hoje);
-            registrarProjecao("agendaDoPainel", inicio, "ok", proximos.length);
-            return {
-              starts_on,
-              ends_before: somarDias(starts_on, 7),
-              today: hoje,
-              time_zone: fusoDaConta,
-              ...(mostrarDetalhesGoogle &&
-                contasGoogle.length > 0 && {
-                  google: {
-                    version: preferencias.version,
-                    filter: preferencias.filter,
-                    accounts: contasGoogle,
-                    retention_start: inicioRetencaoGoogle,
-                  },
-                }),
-              occurrences: proximos,
-            };
+            const painel = montarAgendaDoPainel(lida);
+            registrarProjecao("agendaDoPainel", lida.inicio, "ok", painel.occurrences.length);
+            return painel;
           } catch (erro) {
-            registrarProjecao("agendaDoPainel", inicio, "indisponivel", 0);
+            registrarProjecao("agendaDoPainel", lida.inicio, "indisponivel", 0);
             throw erro;
           }
         },
@@ -483,34 +365,13 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         capacidade: LER,
         entrada: painelPedido,
         carregar: (contexto: Contexto) => carregarSemana(contexto, {}, "agendaDoSeuDia"),
-        montar({
-          hoje,
-          fusoDaConta,
-          eventos,
-          agora,
-          inicio,
-          mostrarTitulos,
-        }: Awaited<ReturnType<typeof carregarSemana>>) {
+        montar(lida: Awaited<ReturnType<typeof carregarSemana>>) {
           try {
-            const { occurrences } = projetarIntervalo(
-              eventos,
-              hoje,
-              fusoDaConta,
-              agora,
-              Number.POSITIVE_INFINITY,
-            );
-            const escolhidas = selecionarAgendaDoSeuDia(occurrences, agora, fusoDaConta);
-            registrarProjecao("agendaDoSeuDia", inicio, "ok", escolhidas.length);
-            const starts_on = inicioDaSemana(hoje);
-            return {
-              starts_on,
-              ends_before: somarDias(starts_on, 7),
-              today: hoje,
-              time_zone: fusoDaConta,
-              occurrences: resumirOcorrencias(escolhidas, mostrarTitulos),
-            };
+            const seuDia = montarAgendaDoSeuDia(lida);
+            registrarProjecao("agendaDoSeuDia", lida.inicio, "ok", seuDia.occurrences.length);
+            return seuDia;
           } catch (erro) {
-            registrarProjecao("agendaDoSeuDia", inicio, "indisponivel", 0);
+            registrarProjecao("agendaDoSeuDia", lida.inicio, "indisponivel", 0);
             throw erro;
           }
         },
@@ -552,6 +413,16 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         montar: (linha) => linha ?? null,
       },
     },
+    // O que vai para a cópia do Mac, com o mesmo acesso da consulta que mostra cada um.
+    copia: [
+      { tipo: "evento", consulta: "detalheDoEvento", vista: "sync_agenda_event_records" },
+      { tipo: "reserva", consulta: "detalheDaReserva", vista: "sync_agenda_reservation_records" },
+      {
+        tipo: "preferencia_agenda_google",
+        consulta: "semanaDaAgenda",
+        vista: "sync_agenda_preference_records",
+      },
+    ],
     vinculaveis: [compromissoVinculavel],
     inventario: [
       {
@@ -632,7 +503,7 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
           preferencias_google: await preferenciasGoogle(contexto),
         };
       },
-      async excluir(contexto) {
+      async excluirDoTitular(contexto) {
         await excluirPreferenciasGoogle(contexto);
         await removerEventos(contexto);
       },

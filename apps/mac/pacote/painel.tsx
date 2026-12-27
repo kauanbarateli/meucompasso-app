@@ -1,4 +1,5 @@
 /** O registro das telas do app de Mac: módulo novo entra com uma linha. */
+
 import {
   acaoDeReservarTempo,
   blocoDaAgenda,
@@ -8,14 +9,18 @@ import {
 import { AjustesDeIa } from "@app/assistente/interface";
 import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
+import { comandosDaCasca } from "@app/busca/dominio";
+import { AjustesDeAtalhos } from "@app/busca/interface";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
+  COMANDOS_DA_CAPTURA,
   origemDaNota,
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
-import { buscaDoClickUp } from "@app/clickup/interface";
+import { AlterarNoClickUp, buscaDoClickUp } from "@app/clickup/interface";
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { useCliente } from "@app/cliente/interface";
 import {
   AjustesDeAparencia,
@@ -29,8 +34,8 @@ import {
   usePessoaDoPerfil,
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
-import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
-import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
+import { blocoDeHabitos, COMANDOS_DOS_HABITOS, TelaHabitos } from "@app/habitos/interface";
+import { COMANDOS_DAS_NOTAS, TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
@@ -42,25 +47,35 @@ import {
   type SecaoDeAjustes,
   SeuDia,
   type TelaRegistrada,
+  useAreas,
 } from "@app/painel/interface";
 import {
   blocoDeProjetos,
+  COMANDOS_DOS_PROJETOS,
   campoDoProjeto,
   colunaDoProjeto,
   ProjetosDoRegistro,
   TelaProjetos,
 } from "@app/projetos/interface";
-import { DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
 import {
   type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
+  COMANDOS_DAS_TAREFAS,
   ContadorDeTarefas,
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
-import { type ComponentProps, createContext, createElement, Fragment, useContext } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  createElement,
+  Fragment,
+  useContext,
+  useMemo,
+} from "react";
 import { AjustesDaCapturaNoMac } from "./ajustes-captura.tsx";
 import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
@@ -178,7 +193,16 @@ const TelaPainel = () => {
   );
 };
 
-const TelaTarefas = () => createElement(ListaDeTarefas);
+const TelaTarefas = () =>
+  createElement(ListaDeTarefas, {
+    // Confirmar no ClickUp precisa do serviço: sem internet, a janela diz e nada fica na fila.
+    acoesDaOrigem: (tarefa, aoMudar, destino) =>
+      createElement(
+        SeAtiva,
+        { modulo: "clickup" },
+        createElement(AlterarNoClickUp, { tarefa, aoMudar, destino }),
+      ),
+  });
 const TelaDasCapturas = () => {
   const { dados } = useMinhaConta();
   return createElement(TelaCapturas, { fuso: dados?.fuso ?? undefined });
@@ -204,6 +228,28 @@ const ConexoesNoMac = () => (
   </Bloco>
 );
 
+/** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
+const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
+  ...COMANDOS_DA_CAPTURA,
+  ...COMANDOS_DAS_TAREFAS,
+  ...COMANDOS_DAS_NOTAS,
+  ...COMANDOS_DOS_PROJETOS,
+  ...COMANDOS_DOS_HABITOS,
+];
+
+/** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
+export function useComandosDaCasca(
+  telas: readonly TelaRegistrada[] = TELAS,
+): readonly ComandoDeTeclado[] {
+  const { desativadas } = useAreas();
+  return useMemo(
+    () => comandosDaCasca(COMANDOS_DECLARADOS, telas, desativadas),
+    [telas, desativadas],
+  );
+}
+
+const SecaoDeAtalhos = () => createElement(AjustesDeAtalhos, { comandos: useComandosDaCasca() });
+
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",
@@ -224,6 +270,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: ConexoesNoMac,
+  },
+  {
+    id: "timbro",
+    modulo: "reunioes",
+    titulo: "Timbro",
+    icone: "permissao",
+    endereco: "/ajustes/timbro",
+    lugar: { coluna: "larga", ordem: 7 },
+    precisaDeInternet: true,
+    Secao: AjustesDeTranscricao,
   },
   {
     id: "dispositivos",
@@ -295,6 +351,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: AjustesDeIa,
+  },
+  {
+    id: "atalhos",
+    modulo: "busca",
+    titulo: "Atalhos do teclado",
+    icone: "lista",
+    endereco: "/ajustes/atalhos",
+    lugar: { coluna: "larga", ordem: 7 },
+    precisaDeInternet: true,
+    Secao: SecaoDeAtalhos,
   },
   {
     id: "areas",

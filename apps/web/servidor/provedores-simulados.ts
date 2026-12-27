@@ -93,6 +93,12 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
         escopos: ["tarefas.ler"],
         acesso: "consultar",
       },
+      {
+        id: "alterar_tarefas",
+        nome: "Alterar tarefas, com a sua confirmação",
+        escopos: ["tarefas.escrever"],
+        acesso: "confirmar",
+      },
     ],
     autorizador: {
       ...autorizador,

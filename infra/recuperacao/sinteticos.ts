@@ -382,7 +382,7 @@ export async function enviarArquivo(
         {
           ...MODULO_DE_TESTE,
           id: "ensaio",
-          dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+          dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
           finalidadesDeArquivo: {
             documento: { tamanhoMaximo: 1_000_000, tipos: ["application/pdf"], imagem: false },
           },

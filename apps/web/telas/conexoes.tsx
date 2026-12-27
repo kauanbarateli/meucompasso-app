@@ -9,6 +9,7 @@ import { ContasEConexoes } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { SeAtiva } from "@app/painel/interface";
 import { type ComponentProps, useCallback, useEffect, useState } from "react";
+import { AvisoDeEnsaioDasConexoes } from "./ambiente-de-uso.tsx";
 
 const FALHA_AO_ABRIR = "Não foi possível abrir o serviço. Tente de novo.";
 
@@ -70,6 +71,7 @@ export function ConexoesWeb() {
 
   return (
     <ContasEConexoes
+      aviso={<AvisoDeEnsaioDasConexoes />}
       conteudoDoServico={{ clickup: detalheClickUp }}
       autorizar={autorizar}
       {...(volta && { voltar: volta })}

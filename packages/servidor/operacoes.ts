@@ -45,7 +45,7 @@ import {
   type Contexto,
   definirServidor,
   type Entidade,
-  type ModuloNoServidor,
+  type ModuloDeclarado,
   type Transacao,
 } from "./modulo.ts";
 
@@ -116,12 +116,32 @@ export interface FontesDasOperacoes {
    */
   relogio?: (banco: Transacao) => Promise<Instante>;
   prazoDaChamadaMs?: number;
+  /**
+   * A origem confirmou a mudança: quem guarda uma cópia do que mudou pede a releitura. Roda na
+   * transação que grava o desfecho.
+   */
+  aoConcluir?(contexto: Contexto, operacao: OperacaoConcluida): Promise<void>;
 }
 
 export interface Operacoes {
-  modulo: ModuloNoServidor;
+  modulo: ModuloDeclarado;
   /** Na transação de quem propõe. Nada sai antes de a pessoa confirmar. */
   propor(contexto: Contexto, proposta: Proposta): Promise<void>;
+  /** As que ainda não terminaram, de um tipo: quem propôs mostra o que está pendente. */
+  emAberto(contexto: Contexto, tipo: string): Promise<OperacaoEmAberto[]>;
+}
+
+export interface OperacaoConcluida {
+  id: Id;
+  tipo: string;
+  conta: Id;
+  alvo: string;
+}
+
+export interface OperacaoEmAberto {
+  id: Id;
+  alvo: string;
+  situacao: Exclude<Estado, "done" | "canceled" | "refused">;
 }
 
 async function relogioDoBanco(banco: Transacao): Promise<Instante> {
@@ -260,7 +280,10 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   const editar = (campos: z.ZodType<Record<string, unknown>>): Comando => ({
     operacao: "editar",
     entidade,
-    capacidade: "operacoes.confirmar",
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "operacoes.confirmar",
+    // Assistente, agente e Timbro propõem; quando tentam decidir, a resposta é que não podem.
+    recusaDita: true,
     campos,
   });
 
@@ -351,7 +374,8 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   };
 
   const detalheDaOperacao: Consulta<{ id: string }, object | null> = {
-    capacidade: "operacoes.ler",
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "operacoes.ler",
     entrada: z.object({ id: z.uuid() }),
     async carregar(contexto, { id }) {
       const linha = await lerOperacao(contexto, identificador(id));
@@ -390,7 +414,8 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       .execute()) as Linha[];
 
   const historicoDeOperacoes: Consulta<object, Linha[]> = {
-    capacidade: "operacoes.ler",
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "operacoes.ler",
     entrada: z.object({}),
     carregar: todas,
     montar: (linhas) => ({ operacoes: linhas.slice(0, 200).map(resumida) }),
@@ -398,6 +423,11 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
 
   const modulo = definirServidor({
     id: MODULO,
+    desativacao: {
+      desativavel: false,
+      motivo: "O que você confirmou continua sendo conferido.",
+      foraDaLista: true,
+    },
     inventario: inventarioDasOperacoes,
     rotulosDeCapacidade: {
       "operacoes.ler": "Ler ações em outros serviços",
@@ -409,6 +439,7 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       ids: fontes.ids,
       relogio,
       prazoDaChamadaMs,
+      ...(fontes.aoConcluir && { aoConcluir: fontes.aoConcluir }),
     }),
     comandos,
     consultas: { detalheDaOperacao, historicoDeOperacoes },
@@ -482,7 +513,7 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
         const linhas = await todas(contexto);
         return { operacoes: linhas.map((l) => ({ ...resumida(l), content: l.content })) };
       },
-      async excluir({ banco, titular }) {
+      async excluirDoTitular({ banco, titular }) {
         await banco.deleteFrom(TABELA).where("owner_id", "=", titular).execute();
       },
     },
@@ -506,6 +537,24 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
           changed_channel: "trabalho",
         })
         .execute();
+    },
+    async emAberto(contexto, tipo) {
+      const linhas = (await operacoesDe(contexto)
+        .where("kind", "=", tipo)
+        .where("status", "not in", ["done", "canceled", "refused"])
+        .orderBy("proposed_at", "desc")
+        .execute()) as Linha[];
+      return linhas.flatMap((linha) =>
+        linha.content
+          ? [
+              {
+                id: linha.id,
+                alvo: linha.content.target,
+                situacao: situacaoDe(linha) as OperacaoEmAberto["situacao"],
+              },
+            ]
+          : [],
+      );
     },
   };
 }

@@ -16,12 +16,7 @@ const pedido = z.strictObject({
   connection_id: z.uuid(),
   workspace_id: z.string().min(1).max(255),
 });
-export interface AutorizacaoDaCarga extends AutorizarPersistencia {
-  geracaoDoConteudo(
-    contexto: Contexto,
-    alvo: { conexao: Id; permissao: string },
-  ): Promise<number | null>;
-}
+export type AutorizacaoDaCarga = AutorizarPersistencia;
 
 async function selecao(contexto: Contexto, conexao: Id, workspace: string) {
   const linhas = await contexto.banco

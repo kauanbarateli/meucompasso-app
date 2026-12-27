@@ -17,7 +17,15 @@ import {
   type NomeIcone,
   PilhaAvisos,
 } from "@app/ui";
-import { type ComponentType, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { type Contas, type Resultado, respostaContas } from "./contrato.ts";
 import { CalendariosVisiveis } from "./lib/calendarios-visiveis.tsx";
 import "./lib/conexoes.css";
@@ -90,6 +98,8 @@ interface Propriedades {
   autorizar?: (servico: string, reconectar?: string) => Promise<void>;
   voltar?: { conexao: string | null; resultado: Resultado };
   fuso: Fuso;
+  /** O que a casca tem a dizer sobre as conexões deste serviço, acima da lista. */
+  aviso?: ReactNode;
 }
 
 type Andamento = Servico | "desconexao" | "desligar_agenda";
@@ -417,7 +427,8 @@ function JanelaDeConexao({
   );
 }
 
-export function ContasEConexoes({ autorizar, voltar, fuso, conteudoDoServico }: Propriedades) {
+export function ContasEConexoes(props: Propriedades) {
+  const { autorizar, voltar, fuso, conteudoDoServico, aviso } = props;
   const consulta = useConsulta("contasConectadas", {
     validar: respostaContas.parse,
     mudaComDia: false,
@@ -499,6 +510,7 @@ export function ContasEConexoes({ autorizar, voltar, fuso, conteudoDoServico }: 
   return (
     <Bloco titulo="Contas e conexões" icone="plug" className="conexoes-painel">
       <div ref={inicio} tabIndex={-1} className="conexoes-corpo">
+        {aviso}
         {consulta.erro ? (
           <div className="conexoes-estado">
             <p role="status">
@@ -610,3 +622,5 @@ export function ContasEConexoes({ autorizar, voltar, fuso, conteudoDoServico }: 
     </Bloco>
   );
 }
+
+export { DriveGoogle } from "./lib/drive-google.tsx";

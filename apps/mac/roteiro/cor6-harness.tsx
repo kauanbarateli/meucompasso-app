@@ -72,6 +72,7 @@ const controle = {
   redeBoa: false,
   falharGravacao: false,
   gravacoes: 0,
+  mudancasDoMotor: [] as AlteracaoDoArmazem[],
   falharNaGravacao: 0,
   perderRespostaDaGravacao: false,
   perderNaGravacao: 0,
@@ -154,6 +155,7 @@ const canal: CanalDaPonte = {
         ok: false,
         error: { code: "copia_mudou", message: "Revisão mudou." },
       };
+    controle.mudancasDoMotor.push(...structuredClone(pedido.mudancas ?? []));
     for (const mudanca of pedido.mudancas ?? []) {
       if (mudanca.tipo === "gravar")
         linhas.set(
@@ -265,9 +267,11 @@ export function Mc06Harness() {
   avisarRede = setRedeBoa;
   return (
     <ProvedorDoCliente dados={ligacao.dados} ids={ids} relogio={relogio} navegacao={navegacao}>
-      <ProvedorDeTarefas retomar={false} somenteLeitura={!redeBoa} escrita={ligacao.escrita}>
-        <ListaDeTarefas />
-      </ProvedorDeTarefas>
+      <div data-rede-do-ensaio={redeBoa ? "online" : "offline"}>
+        <ProvedorDeTarefas retomar={false} somenteLeitura={!redeBoa} escrita={ligacao.escrita}>
+          <ListaDeTarefas />
+        </ProvedorDeTarefas>
+      </div>
     </ProvedorDoCliente>
   );
 }

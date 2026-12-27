@@ -40,6 +40,17 @@ export function provedoresConfigurados(
   const segredo = ambiente.GOOGLE_CLIENT_SECRET;
   if (!cliente || !segredo) return [];
   return [
-    provedorDoGoogle(criarAutorizadorGoogle({ cliente, segredo, agora, transportar }), transportar),
+    provedorDoGoogle(
+      criarAutorizadorGoogle({ cliente, segredo, agora, transportar }),
+      transportar,
+      ambiente.APP_ORIGEM
+        ? {
+            cliente,
+            segredo,
+            retorno: new URL("/api/conexoes/google/seletor/retorno", ambiente.APP_ORIGEM).href,
+          }
+        : undefined,
+      ambiente.GOOGLE_DRIVE_AMPLO === "sim",
+    ),
   ];
 }

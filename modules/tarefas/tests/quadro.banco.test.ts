@@ -129,7 +129,7 @@ it("mantém a preferência até a exclusão definitiva e exporta a ordem como n�
 
   expect((await mover(pessoa, antiga, "open")).corpo.receipt.result).toBe("applied");
   expect(await posicoes()).toEqual([{ task_id: antiga }]);
-  await executar(tarefasNoServidor.dadosDaConta.excluir);
+  await executar(tarefasNoServidor.dadosDaConta.excluirDoTitular);
   expect(await posicoes()).toEqual([]);
 });
 

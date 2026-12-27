@@ -1,4 +1,9 @@
-import { type ConfiguracaoDoCofre, conferirFormatoDoCofre } from "../contrato.ts";
+import {
+  type ConfiguracaoDoCofre,
+  type ConteudoDoItem,
+  conferirFormatoDoCofre,
+  conteudoDoItem,
+} from "../contrato.ts";
 import {
   CUSTO_DA_SENHA,
   FORMATO_DO_COFRE,
@@ -280,4 +285,102 @@ export async function prepararAbertura(
       }
     },
   };
+}
+
+/** O endereço autenticado de um item contém dono, Cofre, identificador e versão. */
+function enderecoDoItem(titular: string, cofre: string, item: string, versao: number) {
+  const dono = donoDoCofre(titular, cofre);
+  const identificador = identificadorDoCofre(item);
+  if (!Number.isSafeInteger(versao) || versao < 1) throw new Error("versao_invalida");
+  return contexto(dono, "cofre/1/item", UTF8.encode(identificador), UTF8.encode(String(versao)));
+}
+
+export async function cifrarItem(
+  titular: string,
+  cofre: string,
+  chave: CryptoKey,
+  item: string,
+  versao: number,
+  conteudo: ConteudoDoItem,
+): Promise<string> {
+  const aad = enderecoDoItem(titular, cofre, item, versao);
+  const dados = UTF8.encode(JSON.stringify(conteudoDoItem.parse(conteudo)));
+  if (dados.length > 32767) {
+    dados.fill(0);
+    throw new Error("item_grande_demais");
+  }
+  const preenchido = new Uint8Array(Math.ceil((dados.length + 1) / 256) * 256);
+  preenchido.set(dados);
+  preenchido[dados.length] = 0x80;
+  dados.fill(0);
+  try {
+    const nonce = sorteio(12);
+    const cifra = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: nonce, additionalData: aad, tagLength: 128 },
+      chave,
+      preenchido,
+    );
+    const envelope = new Uint8Array(13 + cifra.byteLength);
+    envelope[0] = FORMATO_DO_COFRE;
+    envelope.set(nonce, 1);
+    envelope.set(new Uint8Array(cifra), 13);
+    return base64(envelope);
+  } finally {
+    preenchido.fill(0);
+  }
+}
+
+export async function decifrarItem(
+  titular: string,
+  cofre: string,
+  chave: CryptoKey,
+  item: string,
+  versao: number,
+  texto: string,
+): Promise<ConteudoDoItem> {
+  const aad = enderecoDoItem(titular, cofre, item, versao);
+  let envelope: Bytes;
+  try {
+    if (!/^[A-Za-z0-9_-]*$/.test(texto) || texto.length % 4 === 1) throw new Error();
+    envelope = deBase64(texto);
+    if (base64(envelope) !== texto) throw new Error();
+  } catch {
+    throw new Error("envelope_invalido");
+  }
+  if (envelope.length < 29) throw new Error("envelope_invalido");
+  if (envelope[0] !== FORMATO_DO_COFRE) throw new Error("versao_desconhecida");
+  if (envelope.length > 32797) throw new Error("item_grande_demais");
+  if (envelope.length <= 29 || (envelope.length - 29) % 256 !== 0)
+    throw new Error("tamanho_de_item_invalido");
+  let claro: Bytes;
+  try {
+    claro = new Uint8Array(
+      await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: envelope.subarray(1, 13),
+          additionalData: aad,
+          tagLength: 128,
+        },
+        chave,
+        envelope.subarray(13),
+      ),
+    );
+  } catch {
+    throw new Error("nao_autentico");
+  }
+  try {
+    let fim = claro.length - 1;
+    while (fim >= 0 && claro[fim] === 0) fim--;
+    if (fim < 0 || claro[fim] !== 0x80) throw new Error("preenchimento_invalido");
+    try {
+      return conteudoDoItem.parse(
+        JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(claro.subarray(0, fim))),
+      );
+    } catch {
+      throw new Error("item_invalido");
+    }
+  } finally {
+    claro.fill(0);
+  }
 }

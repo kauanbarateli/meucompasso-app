@@ -182,3 +182,5 @@ export function AjustesDeIa() {
     </Bloco>
   );
 }
+
+export { AssistenteFlutuante } from "./lib/janela-perguntar.tsx";

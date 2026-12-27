@@ -50,7 +50,7 @@ it("informa o tamanho máximo da finalidade antes de aceitar o envio", async () 
   const pessoa = await ambiente.pessoa();
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       exemplo: { tamanhoMaximo: 123, tipos: ["application/pdf"], imagem: false },
     },
@@ -76,7 +76,7 @@ it("usa os limites da finalidade declarada pelo módulo", async () => {
   const pessoa = await ambiente.pessoa();
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       exemplo: { tamanhoMaximo: 123, tipos: ["application/pdf"], imagem: false },
     },
@@ -113,7 +113,7 @@ it("a conta B recebe a mesma resposta para um arquivo de A e um inexistente", as
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
     },
@@ -208,7 +208,7 @@ it.each([
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: { exemplo: { tamanhoMaximo: 1024, tipos: [tipo], imagem } },
   };
   const api = criarApiDeArquivos({
@@ -290,7 +290,7 @@ it("finalizações simultâneas da mesma versão não iniciam duas gravações",
   };
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
     },
@@ -367,7 +367,7 @@ it("preserva a versão anterior quando a substituição falha e não reabre envi
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
     },
@@ -487,7 +487,7 @@ it("uma versão finalizada depois de outra mais nova é recusada sem trocar a at
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
     },
@@ -601,7 +601,7 @@ it.each(["leitura", "gravacao"] as const)(
     };
     const exemplo = {
       ...MODULO_DE_TESTE,
-      dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+      dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
       finalidadesDeArquivo: {
         documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
       },
@@ -736,7 +736,7 @@ it("a leitura mostra só a versão atual enquanto a substituta está em conferê
   };
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       documento: { tamanhoMaximo: 1024, tipos: ["application/pdf"], imagem: false },
     },
@@ -839,7 +839,7 @@ it("regrava imagem orientada e retira a localização", async () => {
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       foto: { tamanhoMaximo: 10000000, tipos: ["image/jpeg", "image/png"], imagem: true },
     },

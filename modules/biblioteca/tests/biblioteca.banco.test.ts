@@ -176,7 +176,7 @@ it("exporta e exclui obras e registros só da conta pedida", async () => {
   const obraB = ambiente.novoId();
   const criacao = await b.comando("criarLivro", { entity_id: obraB, changes: livro(80, 10) });
   expect(criacao.corpo.receipt.result).toBe("applied");
-  const { exportar, excluir } = bibliotecaNoServidor.dadosDaConta;
+  const { exportar, excluirDoTitular: excluir } = bibliotecaNoServidor.dadosDaConta;
   const exportado = await ambiente.banco.comoPessoa(a.titular, (banco) =>
     exportar({ banco, titular: a.titular, fuso: fuso("UTC"), agora: ambiente.relogio.agora() }),
   );

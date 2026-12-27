@@ -11,7 +11,7 @@ import "./entrada.css";
 
 const naoObservar = () => () => {};
 const zero = () => 0;
-const ContaDoPerfil = createContext<string | null>(null);
+export const ContaDoPerfil = createContext<string | null>(null);
 export const ContextoDoPerfilWeb = ContaDoPerfil.Provider;
 
 export function MeuPerfilWeb() {

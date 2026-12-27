@@ -149,3 +149,25 @@ it("fuso que o sistema deixou de reconhecer não derruba a conta, e dá para tro
   expect((await trocar(a, "Factory", "Europe/Lisbon")).result).toBe("applied");
   expect(await ler(a, "fusoDaConta")).toMatchObject({ fuso: "Europe/Lisbon", reconhecido: true });
 });
+
+it("trocas de fuso juntas com outro comando esperam a vez, sem impasse", {
+  timeout: 60_000,
+}, async () => {
+  const situacoes: number[] = [];
+  for (let rodada = 0; rodada < 10; rodada++) {
+    const pessoa = await ambiente.pessoa();
+    const recusa = (regiao: string) =>
+      pessoa.comando("recusarFuso", {
+        entity_id: pessoa.titular,
+        observed_version: 1,
+        changes: { declined_timezone: { seen: null, next: regiao } },
+      });
+    const tarefa = pessoa.comando("criarTarefa", {
+      entity_id: ambiente.novoId(),
+      changes: { title: { next: "Sintética" }, description: { next: "" }, due_on: { next: null } },
+    });
+    const juntos = await Promise.all([recusa("Europe/Lisbon"), recusa("Asia/Tokyo"), tarefa]);
+    situacoes.push(...juntos.map(({ status }) => status));
+  }
+  expect(situacoes.filter((status) => status !== 200)).toEqual([]);
+});

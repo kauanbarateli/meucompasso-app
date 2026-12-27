@@ -128,6 +128,14 @@ Um módulo ou uma conta conectada que pode ter autorização própria para forne
 **Transcrição autorizada**:
 O texto de uma reunião que a pessoa escolheu disponibilizar no Drive do produto. Não contém áudio.
 
+**Regra de envio por calendário**:
+A escolha explícita de autorizar o envio de reuniões de um calendário específico. Exibir um calendário na Agenda não ativa essa regra.
+**Revisão da transcrição**:
+A versão do texto de uma reunião no Drive. A correção é a revisão seguinte do mesmo documento.
+
+**Emissor**:
+O Mac que publicou a revisão atual de uma reunião. Outro só a substitui depois de a pessoa confirmar a troca.
+
 **Sugestão de tarefa**:
 Um possível compromisso identificado em uma reunião. Vira tarefa por confirmação ou por regra pessoal autorizada.
 

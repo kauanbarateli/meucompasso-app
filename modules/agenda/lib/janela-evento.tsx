@@ -455,6 +455,18 @@ function FormularioDoCompromisso({
   const [ocupada, setOcupada] = useState(false);
   const emEnvio = useRef(false);
   const reservaConcluida = useRef(false);
+  // Sorteado uma vez por janela e guardado com o rascunho: enviar de novo, até depois de
+  // recarregar, fala do mesmo evento.
+  const idDoEvento = useRef<string | null>(null);
+  const identificadorDoEvento = () => {
+    idDoEvento.current ??= cliente.ids.novo();
+    return idDoEvento.current;
+  };
+  /** O que se sabe do evento que o rascunho retomado pode já ter criado. */
+  const [naAgenda, setNaAgenda] = useState<
+    "conferindo" | "existe" | "ausente" | "sem_resposta" | null
+  >(null);
+  const estaGuardado = useRef(false);
   const pendente = useRef<Operacao | null>(null);
   const [reservaExibida, setReservaExibida] = useState<ReturnType<typeof reservaPendente>>();
   const [falha, setFalha] = useState<string | null>(eventoExibido ? avisoDoEventoIncerto : null);
@@ -483,16 +495,27 @@ function FormularioDoCompromisso({
   );
   const rascunhoAlterado = () =>
     janela.modo !== "nova" && !comparar(original.current, rascunho.current);
-  bloqueio.atual = () => emEnvio.current || rascunhoAlterado();
+  // Sem proteção, com a oferta aberta ou quando gravar falhou, fechar perderia o evento novo. O
+  // pedido sem recibo fica na memória, e reabrir o traz de volta.
+  const escritoSemGuarda = () =>
+    janela.modo === "nova" &&
+    dados.tipo === "evento" &&
+    !estaGuardado.current &&
+    !semRecibo &&
+    !comparar(original.current, rascunho.current);
+  bloqueio.atual = () => emEnvio.current || rascunhoAlterado() || escritoSemGuarda();
   useProtegerRascunho(!comparar(original.current, dados));
 
   const [versaoMudou, setVersaoMudou] = useState(false);
   const [quedaDeRede, setQuedaDeRede] = useState(false);
   // Só a repetição tem um rascunho por dia: o evento simples muda de dia e continua o mesmo.
+  // O primeiro dia da série fica com a chave do evento, e o que foi escrito antes de ele passar a
+  // repetir continua a ser oferecido.
   const registroDoRascunho =
     janela.modo === "nova"
       ? null
-      : evento?.definition.recurrence
+      : evento?.definition.recurrence &&
+          janela.ocorrencia.original_date !== evento.definition.schedule.date
         ? `${janela.ocorrencia.event_id}:${janela.ocorrencia.original_date}`
         : janela.ocorrencia.event_id;
   const versaoDoRascunho =
@@ -517,6 +540,7 @@ function FormularioDoCompromisso({
             descricao: JSON.stringify(dadosPermitidos.data),
             prazo: null,
             hora: null,
+            ...(janela.modo === "nova" && { envio: { evento: identificadorDoEvento() } }),
           }
         : null,
     aoContinuar: (guardado) => {
@@ -530,6 +554,10 @@ function FormularioDoCompromisso({
         rascunho.current = retomado;
         setDados(retomado);
         if (janela.modo !== "nova" && guardado.versao !== versaoDoRascunho) setVersaoMudou(true);
+        if (guardado.envio && "evento" in guardado.envio) {
+          idDoEvento.current = guardado.envio.evento;
+          void conferirNaAgenda();
+        }
         return true;
       } catch {
         setFalha("Não foi possível ler este rascunho.");
@@ -538,9 +566,27 @@ function FormularioDoCompromisso({
     },
   });
 
+  estaGuardado.current = protegido.guardado;
+
   bloqueio.pedirDescarte = () => {
-    if (rascunhoAlterado() && !emEnvio.current) mostrarDescarte(true);
+    if ((rascunhoAlterado() || escritoSemGuarda()) && !emEnvio.current) mostrarDescarte(true);
   };
+
+  async function conferirNaAgenda() {
+    setNaAgenda("conferindo");
+    let achado: "existe" | "ausente" | "sem_resposta" = "existe";
+    try {
+      await cliente.dados.consultar("detalheDoEvento", { id: identificadorDoEvento() });
+    } catch (erro) {
+      // Excluído responde como inexistente.
+      achado =
+        erro instanceof FalhaDeDados && erro.codigo === "nao_encontrado"
+          ? "ausente"
+          : "sem_resposta";
+    }
+    setNaAgenda(achado);
+    return achado;
+  }
 
   function mudar(campos: Partial<Rascunho>) {
     const existente = campos.tarefa ? reservaPendente(cliente.dados, campos.tarefa) : undefined;
@@ -614,7 +660,7 @@ function FormularioDoCompromisso({
         } else {
           pedidoDoEvento = prepararEvento(
             cliente,
-            criarComandoDeEvento(cliente.ids.novo(), leu.data),
+            criarComandoDeEvento(identificadorDoEvento(), leu.data),
             dados,
           );
         }
@@ -646,7 +692,29 @@ function FormularioDoCompromisso({
         pedidoDaReserva?.enviar() ??
         (pendente.current && cliente.dados.enviar(pendente.current));
       if (!enviar) return;
-      const recibo = await enviar;
+      let recibo = await enviar;
+      // Recusado, e não estava na Agenda: ou foi excluído, e o identificador não volta, ou outra
+      // aba o criou depois da conferência. Só o primeiro caso pede outro.
+      if (recibo.result !== "applied" && pedidoDoEvento && naAgenda === "ausente") {
+        const leu = lerEvento(dados, zona);
+        if (leu.success) {
+          if ((await conferirNaAgenda()) !== "ausente") {
+            // O aviso da conferência diz o que houve, e o rascunho fica.
+            setEventoExibido(undefined);
+            setSemRecibo(false);
+            return;
+          }
+          setNaAgenda(null);
+          idDoEvento.current = cliente.ids.novo();
+          pedidoDoEvento = prepararEvento(
+            cliente,
+            criarComandoDeEvento(idDoEvento.current, leu.data),
+            dados,
+          );
+          setEventoExibido(pedidoDoEvento);
+          recibo = await pedidoDoEvento.enviar();
+        }
+      }
       setEventoExibido(undefined);
       setReservaExibida(undefined);
       pendente.current = null;
@@ -719,6 +787,10 @@ function FormularioDoCompromisso({
   function salvar(envio: FormEvent<HTMLFormElement>) {
     envio.preventDefault();
     if (descartar || conferirAntes || mostrarHorarioAtual) return;
+    if (dados.tipo === "evento" && naAgenda) {
+      if (naAgenda === "sem_resposta") void conferirNaAgenda();
+      if (naAgenda !== "ausente") return;
+    }
     const acao = acaoPendente ?? "salvar";
     if (!acaoPendente && janela.modo === "editar" && !rascunhoAlterado()) {
       fechar();
@@ -755,6 +827,26 @@ function FormularioDoCompromisso({
       <DialogoCorpo>
         {janela.modo !== "mover" && dados.tipo === "evento" && protegido.porta && (
           <AvisoDeRascunho estado={protegido} Botao={Botao} />
+        )}
+        {naAgenda === "existe" && (
+          <div role="status">
+            <p>Este evento já está na Agenda.</p>
+            <p>Para mudar algo, copie daqui e abra o evento.</p>
+            <Botao
+              type="button"
+              onClick={() => {
+                void protegido.finalizar();
+                rascunho.current = original.current;
+                setDados(original.current);
+                fechar();
+              }}
+            >
+              Descartar rascunho
+            </Botao>
+          </div>
+        )}
+        {naAgenda === "sem_resposta" && (
+          <p role="alert">Não foi possível conferir se o evento já está na Agenda.</p>
         )}
         {versaoMudou && (
           <section aria-label="Comparar compromisso">
@@ -907,7 +999,13 @@ function FormularioDoCompromisso({
             Cancelar
           </Botao>
           {!conferirAntes && (
-            <Botao ref={confirmarExclusao} type="submit" variante="principal" carregando={ocupada}>
+            <Botao
+              ref={confirmarExclusao}
+              type="submit"
+              variante="principal"
+              carregando={ocupada || naAgenda === "conferindo"}
+              disabled={dados.tipo === "evento" && naAgenda === "existe"}
+            >
               {pedidoPendenteDaReserva
                 ? "Confirmar novamente"
                 : semRecibo

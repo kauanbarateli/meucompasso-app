@@ -2,11 +2,15 @@ import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 
 const prazo =
   "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.";
+const prazoDoCanal = "Até a desconexão da origem, a desativação do ClickUp ou a exclusão da conta.";
+const prazoDoAviso =
+  "Até 33 dias depois de recebido; antes disso na desconexão da origem, na desativação do ClickUp ou na exclusão da conta.";
 export const inventario: readonly DeclaracaoDeTabela[] = [
   {
     tabela: "public.clickup_notice_losses",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       task_id: "tecnico",
       connection_id: "tecnico",
       lost_at: "tecnico",
@@ -21,6 +25,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     tabela: "public.clickup_notice_channels",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       id: "tecnico",
       connection_id: "tecnico",
       workspace_id: "identificacao",
@@ -30,13 +35,14 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "Canal de avisos e sua saúde, sem a chave.",
     para: "Atualizar tarefas e recuperar um canal suspenso.",
-    prazo,
+    prazo: prazoDoCanal,
     recebe: ["hospedagem", "banco"],
   },
   {
     tabela: "public.clickup_notice_events",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       channel_id: "tecnico",
       event_id: "identificacao",
       task_id: "identificacao",
@@ -45,33 +51,35 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "Identificadores e ordem dos avisos, sem conteúdo.",
     para: "Não repetir um aviso recebido.",
-    prazo,
+    prazo: prazoDoAviso,
     recebe: ["hospedagem", "banco"],
   },
   {
     tabela: "public.clickup_notice_watermarks",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       channel_id: "tecnico",
       task_id: "identificacao",
       sequence: "tecnico",
     },
     guarda: "Última sequência recebida por tarefa.",
     para: "Ignorar avisos atrasados.",
-    prazo,
+    prazo: prazoDoAviso,
     recebe: ["hospedagem", "banco"],
   },
   {
     tabela: "public.clickup_notice_pending",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       channel_id: "tecnico",
       task_id: "identificacao",
       sequence: "tecnico",
     },
     guarda: "Pistas de atualização aguardando leitura.",
     para: "Agrupar avisos da mesma tarefa.",
-    prazo,
+    prazo: prazoDoCanal,
     recebe: ["hospedagem", "banco"],
   },
 

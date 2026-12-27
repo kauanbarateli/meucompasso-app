@@ -1,13 +1,24 @@
 import { instante } from "@app/base/tempo";
+import { desativadoPelaPessoa } from "@app/servidor/interruptores";
 import {
   type Consulta,
+  type Contexto,
   definirServidor,
   type Excluidos,
+  type ModuloNoServidor,
+  reabrirCancelados,
   SEM_PENDENCIAS,
+  type Trabalho,
 } from "@app/servidor/modulo";
 import { type AjustesDaIa, formatoDaFonte, semEntrada } from "./contrato.ts";
 import { reservarNoTeto, validarFontesDoAssistente } from "./dominio.ts";
-import { type AmbienteDaIa, executarIa, type PedidoDaIa } from "./lib/executar.ts";
+import {
+  type AmbienteDaIa,
+  executarIa,
+  type PedidoDaIa,
+  type PedidoDePrevisao,
+  preverIa,
+} from "./lib/executar.ts";
 import {
   corresponde,
   fonteEstaAutorizada,
@@ -15,6 +26,7 @@ import {
   permissoesDaIa,
 } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
+import { perguntarAoRegistro, registrarPerguntas } from "./lib/perguntas.ts";
 import { comandosDaIa } from "./lib/permissoes.ts";
 import type { PoliticaDaIa } from "./lib/politica.ts";
 import { comprometido, dadosDoAssistente, limparReservasAntigas, mesDaIa } from "./lib/uso.ts";
@@ -78,8 +90,17 @@ const reservasExcluidas: Excluidos = {
   apagarAnteriores: limparReservasAntigas,
 };
 
-export function moduloDoAssistente(politica: PoliticaDaIa) {
+export function moduloDoAssistente(
+  politica: PoliticaDaIa,
+  opcoes: {
+    modulos?: readonly ModuloNoServidor[];
+    desligado?: (modulo: string) => Promise<unknown>;
+    trabalho?: Trabalho;
+  } = {},
+) {
+  const { trabalho } = opcoes;
   validarFontesDoAssistente(politica.fontes);
+  const perguntas = registrarPerguntas(opcoes.modulos ?? []);
   return definirServidor({
     id: "assistente",
     desativacao: {
@@ -87,14 +108,51 @@ export function moduloDoAssistente(politica: PoliticaDaIa) {
       para: {
         conexoes: ["Uso dos seus dados pela inteligência artificial"],
         avisos: [],
-        trabalhos: [],
+        trabalhos: trabalho ? ["Geração de resumos de reuniões"] : [],
       },
       pausar: SEM_PENDENCIAS,
-      retomar: SEM_PENDENCIAS,
+      retomar: trabalho
+        ? (contexto: Contexto) => reabrirCancelados(contexto, "assistente")
+        : SEM_PENDENCIAS,
     },
     inventario,
+    ...(trabalho && { trabalho }),
     comandos: comandosDaIa(politica),
-    consultas: { ajustesDeIa: ajustesDaIa(politica) },
+    consultas: {
+      ajustesDeIa: ajustesDaIa(politica),
+      respostaProntaDeHoje: {
+        soNoAplicativo: true,
+        capacidadeDoAplicativo: "assistente.ler",
+        entrada: semEntrada,
+        async carregar(contexto: Contexto) {
+          return perguntarAoRegistro(
+            contexto,
+            perguntas,
+            "hoje",
+            async (modulo) =>
+              !(await desativadoPelaPessoa(contexto, modulo)) &&
+              !(await opcoes.desligado?.(modulo)),
+          );
+        },
+        montar: (resposta: unknown) => resposta,
+      },
+      respostaProntaDeAvisos: {
+        soNoAplicativo: true,
+        capacidadeDoAplicativo: "assistente.ler",
+        entrada: semEntrada,
+        async carregar(contexto: Contexto) {
+          return perguntarAoRegistro(
+            contexto,
+            perguntas,
+            "avisos",
+            async (modulo) =>
+              !(await desativadoPelaPessoa(contexto, modulo)) &&
+              !(await opcoes.desligado?.(modulo)),
+          );
+        },
+        montar: (resposta: unknown) => resposta,
+      },
+    },
     dadosDaConta: dadosDoAssistente,
     excluidos: reservasExcluidas,
   });
@@ -118,6 +176,7 @@ export function criarAssistente(ambiente: AmbienteDaIa) {
 
   return {
     modulo: moduloDoAssistente(ambiente),
+    prever: (pedido: PedidoDePrevisao) => preverIa(ambiente, pedido),
     executar: <T>(pedido: PedidoDaIa<T>) => executarIa(ambiente, pedido),
   };
 }

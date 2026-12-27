@@ -1,5 +1,5 @@
 import { type Id, identificador } from "@app/base/identificadores";
-import { pedidoDeAutorizacao } from "@app/conexoes/contrato";
+import { pedidoDeAutorizacao, pedidoDeCalendariosDoGoogle } from "@app/conexoes/contrato";
 import type { Conexoes, Fim } from "@app/conexoes/servidor";
 import { contaComAceite, type FontesDaApi, Recusa } from "@app/servidor/api";
 import { exigirModuloLigado } from "@app/servidor/interruptores";
@@ -31,6 +31,10 @@ const ERROS = {
   limite_de_contas: [
     409,
     "Você já tem três contas Google conectadas ou em autorização. Desconecte uma para adicionar outra.",
+  ],
+  muitas_tentativas: [
+    429,
+    "Muitas tentativas de conexão em pouco tempo. Aguarde alguns minutos e tente de novo.",
   ],
   indisponivel: [503, "Não foi possível concluir agora. Tente de novo."],
 } as const;
@@ -132,6 +136,69 @@ export function criarRotasDeConexao({
   }
 
   return {
+    async abrirSeletorDrive(pedido: Request) {
+      const headers = cabecalhos();
+      if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
+      try {
+        const sessao = await sessaoDe(pedido, headers);
+        if (!sessao || pedido.headers.get("x-app-account") !== sessao.titular)
+          return recusar("sem_sessao", headers);
+        await conferirAceite(sessao.titular);
+        await exigirConexoes(sessao.titular);
+        await interruptores?.exigirConector("google");
+        const entrada = pedidoDeCalendariosDoGoogle.safeParse(await corpo(pedido));
+        if (!entrada.success) return recusar("invalido", headers);
+        const endereco = await conexoes.abrirSeletorDrive({
+          ...sessao,
+          conexao: identificador(entrada.data.conexao),
+        });
+        if (!endereco) return recusar("nao_encontrado", headers);
+        return Response.json({ data: { endereco } }, { headers });
+      } catch {
+        return recusar("indisponivel", headers);
+      }
+    },
+    async retornoSeletorDrive(pedido: Request) {
+      const headers = cabecalhos();
+      let aviso = "";
+      const sair = () => {
+        const destino = new URL("/drive", origem);
+        destino.hash = aviso;
+        headers.set("location", destino.href);
+        return new Response(null, { status: 303, headers });
+      };
+      try {
+        const sessao = await sessaoDe(pedido, headers);
+        if (!sessao) return irParaEntradaOuAceite("/entrar", headers);
+        await conferirAceite(sessao.titular);
+        await exigirConexoes(sessao.titular);
+        await interruptores?.exigirConector("google");
+        const parametros = new URL(pedido.url).searchParams;
+        const estado = parametros.get("state") ?? "";
+        const codigo = parametros.get("code") ?? "";
+        const recebidos = parametros.get("picked_file_ids") ?? "";
+        if (!recebidos || recebidos.length > 20_100) return sair();
+        const resultado = await conexoes.concluirSeletorDrive({
+          ...sessao,
+          estado,
+          codigo,
+          ids: recebidos.split(","),
+          async sessaoAindaVale() {
+            const atual = await sessoes.sessaoDe(pedido, relogio.agora(), { renovar: false });
+            return (
+              atual?.canal === "web" &&
+              atual.titular === sessao.titular &&
+              marcaDaSessao(pedido) === sessao.sessao
+            );
+          },
+        });
+        aviso = !resultado ? "selecao-indisponivel" : resultado.recusados ? "selecao-parcial" : "";
+      } catch {
+        aviso = "selecao-indisponivel";
+        /* O endereço do retorno não deve permanecer na tela em nenhuma falha. */
+      }
+      return sair();
+    },
     async autorizar(pedido: Request, servico: string) {
       const inicio = performance.now();
       const headers = cabecalhos();
@@ -149,6 +216,7 @@ export function criarRotasDeConexao({
           ...sessao,
           servico,
           reconectar: dados.data.reconectar ? identificador(dados.data.reconectar) : undefined,
+          finalidade: dados.data.finalidade,
         });
         if (aberto.situacao !== "abrir") return recusar(aberto.situacao, headers);
         return Response.json({ data: { endereco: aberto.endereco } }, { headers });

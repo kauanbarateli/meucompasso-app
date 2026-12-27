@@ -16,6 +16,10 @@ Capacidades: `captura.ler` e `captura.escrever`. Converter pede também a do des
 
 A captura não conhece nenhum. Quem monta entrega cada um duas vezes, com o mesmo nome: `DestinoDaCaptura` no serviço (`apps/web/servidor/destinos-da-captura.ts`) e `DestinoNaTela` na casca (`apps/web/telas/destinos-na-tela.ts`). Ver o [ADR 0058](../../docs/adr/0058-captura-e-destinos-registrados.md).
 
+## Rascunho retomado
+
+Retomar um rascunho nunca grava por cima de algo que mudou depois dele. A captura que já entrou no serviço e foi editada em outro lugar fica como está, e o texto do rascunho vira outra captura; a excluída, também. O "Desfazer" nunca exclui uma captura que existia antes da janela.
+
 ## Sem rede, no app do Mac
 
 `apps/mac/pacote/captura-do-motor.ts` grava o comando no armazém antes de ir à rede e só depois o envia, com a mesma operação. Criar, editar, converter, desfazer e excluir esperam na fila, em ordem. A cópia que desce do serviço não traz capturas: sem rede aparecem só as feitas ou mexidas naquele Mac, e a tela diz isso. O que o serviço recusou não se perde: o texto em conflito é escolhido em "Envio deste Mac", e o resto fica ali até a pessoa copiar ou descartar. A lista vem em páginas que cabem na ponte do Mac.

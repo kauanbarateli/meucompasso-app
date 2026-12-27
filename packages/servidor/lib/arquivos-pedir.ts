@@ -99,9 +99,8 @@ export async function pedirArquivo(
         throw new Recusa("envio_vencido");
       return anterior.rows[0];
     }
-    await sql`SELECT owner_id FROM accounts WHERE owner_id = ${sessao.titular} FOR UPDATE`.execute(
-      banco,
-    );
+    // O contador, travado acima, já põe os pedidos da conta em fila. Travar a linha dela aqui
+    // cruzaria com quem a segura desde a abertura e espera o contador.
     const pendentes = await sql<{ total: string }>`SELECT count(*) AS total FROM stored_versions
       WHERE owner_id = ${sessao.titular} AND ((status = 'pending' AND expires_at > statement_timestamp()) OR (status = 'checking' AND checking_until > statement_timestamp()))`.execute(
       banco,

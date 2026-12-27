@@ -6,7 +6,8 @@ import {
   TelaDoDrive,
 } from "@app/arquivos/interface";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { canalDoApp, driveDoMac } from "@app/cliente/mac";
+import { acessoDoMac, canalDoApp, driveDoMac } from "@app/cliente/mac";
+import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { type BlocoDoPainel, useAreas } from "@app/painel/interface";
 import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
@@ -90,6 +91,20 @@ export function DriveMac() {
         abrirTranscricao={abrirTranscricao}
         arquivos={arquivos}
         fuso={dados?.fuso ?? "UTC"}
+        googleDrive={
+          !offline && (
+            <DriveGoogle
+              noMac
+              abrirNoNavegador={() => acessoDoMac(canalDoApp()).abrirDriveGoogle()}
+              vincular={
+                projetos
+                  ? (id, nome, acionador) =>
+                      abrirJanela({ tipo: "arquivo_google", id, nome, acionador })
+                  : undefined
+              }
+            />
+          )
+        }
         navegacao={{ lugar: atual, endereco, irPara }}
         offline={offline}
         acaoNoArquivo={

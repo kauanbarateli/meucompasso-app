@@ -125,6 +125,8 @@ final class Emissor: URLProtocol, @unchecked Sendable {
         /// O cabeçalho de cada pedido de encerrar o aparelho.
         var encerramentos: [String] = []
         var falhaDoServico = false
+        var contaExcluida = false
+        var contaSuspensa = false
         var atraso: TimeInterval = 0
     }
 
@@ -181,6 +183,8 @@ final class Emissor: URLProtocol, @unchecked Sendable {
             estado.pedidos.append(campos)
             if estado.semRede { return (0, Data(), URLError(.notConnectedToInternet), 0) }
             if estado.falhaDoServico { return (503, Data("{}".utf8), nil, 0) }
+            if estado.contaExcluida { return (410, Data(#"{"error":"conta_excluida"}"#.utf8), nil, 0) }
+            if estado.contaSuspensa { return (403, Data(#"{"error":"conta_suspensa"}"#.utf8), nil, 0) }
             guard caminho == "/oauth/oauth2/token", request.httpMethod == "POST" else {
                 return (404, Data("{}".utf8), nil, 0)
             }

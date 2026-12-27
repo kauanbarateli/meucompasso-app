@@ -1,6 +1,7 @@
 /**
- * `delete_current_account` é o único caminho da pessoa para apagar a conta. Quem a roda ignora
- * a segurança por linha: o que protege as outras contas é o filtro de titular dentro dela.
+ * `delete_current_account` é o único caminho para apagar a conta, e só o papel da exclusão a
+ * chama. Quem a roda ignora a segurança por linha: o que protege as outras contas é o filtro de
+ * titular dentro dela.
  */
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
@@ -20,7 +21,7 @@ beforeAll(async () => {
 afterAll(() => ambiente?.fechar());
 
 /**
- * Chama a função no papel da pessoa e diz que contas e marcadores sobraram. Tudo numa transação desfeita no
+ * Chama a função no papel da exclusão e diz que contas e marcadores sobraram. Tudo numa transação desfeita no
  * fim: a contraprova pode trocar a função sem deixar rastro.
  */
 async function sobram({
@@ -46,7 +47,7 @@ async function sobram({
         titulares,
       );
     }
-    await admin.query("SET LOCAL ROLE app_person");
+    await admin.query("SET LOCAL ROLE app_eraser");
     await admin.query("SELECT set_config('app.owner_id', $1, true)", [titular ?? ""]);
     await admin.query("SELECT delete_current_account()");
     await admin.query("RESET ROLE");
@@ -86,6 +87,7 @@ describe("a exclusão da conta", () => {
 
   it("a pessoa não pode apagar a conta nem retirar o bloqueio das conexões diretamente", async () => {
     for (const apagar of [
+      sql`SELECT delete_current_account()`,
       sql`DELETE FROM accounts`,
       sql`DELETE FROM connection_account_deletions`,
     ]) {

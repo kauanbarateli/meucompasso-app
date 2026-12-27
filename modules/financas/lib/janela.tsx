@@ -302,6 +302,8 @@ export function JanelaDaConta({
 
   async function pagar() {
     if (!conta || !pagaEm) return;
+    let jaEstavaPaga = false;
+    let versaoDaBaixa = conta.version + 1;
     const feito = await enviar(
       {
         command: "pagarConta",
@@ -318,14 +320,24 @@ export function JanelaDaConta({
         },
       },
       () => reler(conta.id),
+      (recibo) => {
+        jaEstavaPaga = recibo.change_number === null;
+        versaoDaBaixa = recibo.version ?? versaoDaBaixa;
+      },
     );
     if (!feito) return;
+    // A baixa que outro aparelho já havia feito não é um ato desta janela para desfazer.
+    if (jaEstavaPaga) {
+      aoMudar();
+      fechar();
+      return;
+    }
     aoMudar({
       texto: receber ? "Recebimento registrado." : "Pagamento registrado.",
       comando: {
         command: "desfazerPagamento",
         entity_id: conta.id,
-        observed_version: conta.version + 1,
+        observed_version: versaoDaBaixa,
         changes: { paid_on: { seen: pagaEm, next: null } },
       },
     });

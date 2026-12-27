@@ -11,6 +11,8 @@ export interface PedidoExterno {
    */
   chave: string;
   tipo: string;
+  /** A conta do aplicativo, para o conector buscar a credencial. Nunca vai à origem. */
+  titular: string;
   /** A conta conectada. */
   conta: string;
   /** O identificador na origem. */

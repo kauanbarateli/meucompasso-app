@@ -9,6 +9,7 @@ import {
   type Contexto,
   definirServidor,
   type FonteDeBusca,
+  type FonteDePergunta,
   parteDaContaPorId,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
@@ -475,26 +476,31 @@ const naBusca: FonteDeBusca = {
   },
 };
 
-/** O que vem de outro serviço não tem data de mudança: empata atrás das tarefas daqui. */
-const SEM_DATA = instante(new Date(0).toISOString());
-
-function naBuscaComOrigens(registro: ReturnType<typeof criarRegistroDeOrigens>): FonteDeBusca {
+/** A resposta usa exatamente o cálculo e as linhas do bloco de hoje. */
+function fonteDasTarefas(consulta: typeof tarefasDeHoje): FonteDePergunta {
   return {
-    ...naBusca,
-    async deFora(contexto) {
-      const { tarefas } = await registro.listar(contexto);
-      return tarefas.map(({ tarefa, origem }) => ({
-        id: tarefa.id,
-        titulo: tarefa.title,
-        texto: tarefa.description,
-        origem: origem.nome,
-        mudadoEm: SEM_DATA,
-      }));
+    tipo: "hoje",
+    titulo: "Tarefas",
+    capacidade: LER,
+    async ler(contexto) {
+      const hoje = montarTarefasDeHoje(await consulta.carregar(contexto, {}));
+      return {
+        total: hoje.abertas,
+        registros: hoje.tarefas
+          .filter((tarefa) => tarefa.status !== "done")
+          .map((tarefa) => ({
+            id: tarefa.id,
+            titulo: tarefa.title,
+            destino: `/tarefas?tarefa=${encodeURIComponent(tarefa.id)}`,
+            hora: tarefa.due_time ?? null,
+          })),
+      };
     },
   };
 }
 
 const tarefasBase = definirServidor({
+  perguntas: [fonteDasTarefas(tarefasDeHoje)],
   busca: { fontes: [naBusca] },
   id: "tarefas",
   desativacao: {
@@ -553,7 +559,7 @@ const tarefasBase = definirServidor({
       const { posicoes = [] } = await exportarTarefas(contexto);
       return { posicoes };
     },
-    async excluir(contexto) {
+    async excluirDoTitular(contexto) {
       const banco = tabelas(contexto);
       await banco.deleteFrom("task_positions").where("owner_id", "=", contexto.titular).execute();
       await banco.deleteFrom("tasks").where("owner_id", "=", contexto.titular).execute();
@@ -665,13 +671,17 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
   };
   return {
     ...tarefasBase,
-    ...(origens.length > 0 && { busca: { fontes: [naBuscaComOrigens(registro)] } }),
+    perguntas: [fonteDasTarefas(hojeComOrigens)],
     comandos: {
       ...tarefasBase.comandos,
       moverTarefa: origens.length
         ? criarComandoMoverTarefa({
             async ler(contexto) {
-              return (await registro.listar(contexto)).tarefas.map(({ tarefa }) => tarefa);
+              const resultado = await registro.listar(contexto);
+              return {
+                tarefas: resultado.tarefas.map(({ tarefa }) => tarefa),
+                indisponiveis: resultado.indisponiveis.length > 0,
+              };
             },
             async gravar(contexto, posicoes) {
               const atuais = (await registro.listar(contexto)).tarefas;
@@ -708,10 +718,11 @@ export const tarefasNoServidor = tarefasBase;
 
 /** A composição usa a mesma ordenação das tarefas próprias ao posicionar outra origem. */
 export { planejarOrdemNoQuadro } from "./dominio.ts";
+export { LIMITE_DA_REDISTRIBUICAO, planejarMovimentoDoQuadro } from "./lib/quadro-servidor.ts";
 export async function lerQuadroPessoal(contexto: Contexto) {
   const linhas = await tarefasComPosicao(contexto)
     .clearSelect()
-    .select(["tasks.id", "tasks.status", "task_positions.position"])
+    .select(["tasks.id", "tasks.status", "tasks.version", "task_positions.position"])
     .execute();
   return linhas.map((linha) => ({ ...linha, id: linha.id as Id }));
 }

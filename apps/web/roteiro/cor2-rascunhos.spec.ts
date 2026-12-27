@@ -218,19 +218,25 @@ test("V4 nota mudada: o editor fica parado enquanto o Continuar espera", async (
   page,
   context,
 }) => {
+  // Um passo que travar diz o nome, em vez de só esgotar o caso.
+  context.setDefaultTimeout(10_000);
   await pessoaComEscolha(page);
   const texto = (aba: Page) => aba.getByRole("textbox", { name: "Texto da nota" });
-  const salva = (aba: Page) =>
-    expect(aba.locator(".nota-situacao").getByText("Salvo", { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+  // O relógio passa da pausa de quem escreve sem o caso ficar parado nela.
+  const salva = async (aba: Page) => {
+    await aba.clock.fastForward(6_000);
+    await expect(aba.locator(".nota-situacao").getByText("Salvo", { exact: true })).toBeVisible();
+  };
   const abrir = async (aba: Page) => {
     await aba.goto(ENDERECOS.notas);
     await aba.getByRole("button", { name: /Ata sintética/ }).click();
     await texto(aba).click();
   };
+  await page.clock.install();
   await page.goto(ENDERECOS.notas);
   await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  // Digitado antes de o título ter o foco, o começo se perde.
+  await expect(page.getByRole("textbox", { name: "Título" })).toBeFocused();
   await page.keyboard.type("Ata sintética");
   await texto(page).click();
   await page.keyboard.type("Primeira linha");
@@ -285,7 +291,8 @@ test("evento novo sem recibo, reaberto e reenviado, não volta a oferecer o rasc
     .getByRole("button", { name: /Criar evento às 08:00/ })
     .first()
     .click();
-  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  // Reaberta com o pedido sem recibo, a janela oferece o reenvio.
+  await nova.getByRole("button", { name: "Enviar novamente" }).click();
   await expect(nova).toBeHidden();
   await page.getByRole("button", { name: "Novo evento" }).first().click();
   await expect(nova.getByLabel("Título", { exact: true })).toBeVisible();
@@ -314,7 +321,7 @@ test("o aviso de limpeza some quando a limpeza se completa", async ({ page }) =>
       throw new DOMException("Armazenamento sintético indisponível", "QuotaExceededError");
     };
   });
-  await folha.getByRole("button", { name: "Cancelar" }).click();
+  await folha.getByRole("button", { name: "Cancelar", exact: true }).click();
   await folha.getByRole("button", { name: "Descartar", exact: true }).click();
   const limpeza = page.getByText("Não foi possível apagar um rascunho deste navegador.");
   await expect(limpeza).toBeVisible();

@@ -83,10 +83,15 @@ test("a visão e o filtro se mantêm no endereço e Escape devolve o cartão", a
   const titulo = "Tarefa com visualização no endereço";
   await abrirQuadro(page, app, titulo);
   await page.getByLabel("Situação", { exact: true }).selectOption("open");
+  // Cada passo conferido: sem o cartão na mão, o Escape não teria o que devolver.
   await alca(page, titulo).focus();
+  await expect(alca(page, titulo)).toBeFocused();
   await page.keyboard.press("Space");
+  await expect(alca(page, titulo)).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowRight");
+  await expect(coluna(page, "Em andamento").getByText("Soltar aqui")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(alca(page, titulo)).toHaveAttribute("aria-pressed", "false");
   await expect(
     coluna(page, "A fazer").getByRole("button", { name: titulo, exact: true }),
   ).toBeVisible();
@@ -412,6 +417,8 @@ test.describe("capturas das situações de Tarefas", () => {
         await expect(detalhe.getByRole("button", { name: acao, exact: true })).toBeVisible();
         await capturar(estado);
         await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
+        // A janela sai pelo histórico: mexer no filtro antes disso é desfeito pela volta.
+        await expect(detalhe).toBeHidden();
       }
 
       await filtro.selectOption("cancelled");
@@ -425,6 +432,7 @@ test.describe("capturas das situações de Tarefas", () => {
       await detalhe.getByRole("button", { name: "Cancelar tarefa", exact: true }).click();
       await expect(detalhe.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
       await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(detalhe).toBeHidden();
       await filtro.selectOption("");
     });
   });

@@ -22,6 +22,13 @@ final class NavegacaoTests: XCTestCase {
         }
     }
 
+    func testArquivoGoogleAbreNoNavegadorDoSistema() {
+        let url = "https://drive.google.com/open?id=arquivo-sintetico"
+        XCTAssertEqual(decidir(url, .clique), .abrirNoNavegador)
+        XCTAssertEqual(decidir(url, .janelaNova), .abrirNoNavegador)
+        XCTAssertEqual(decidir(url, .outra), .recusar)
+    }
+
     /// Carregar por cima da janela levaria o que está escrito nela.
     func testPedidoDeJanelaNovaNaoTrocaODocumento() {
         XCTAssertEqual(decidir("pacote://app/aceite", .janelaNova), .recusar)

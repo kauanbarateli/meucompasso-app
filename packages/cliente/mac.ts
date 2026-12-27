@@ -45,11 +45,16 @@ function representavel(valor: unknown, niveis: number): boolean {
   );
 }
 
+const ID_DO_COMANDO = /^[a-z]{1,30}\.[a-z0-9_-]{1,40}$/;
+const COMBINACAO = /^(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Meta\+)?[A-Za-z0-9]{1,12}$/;
+
 const texto = (valor: unknown, formato: RegExp) => typeof valor === "string" && formato.test(valor);
 const campos = (valor: Objeto, esperados: string[]) =>
   Object.keys(valor).length === esperados.length &&
   esperados.every((campo) => Object.hasOwn(valor, campo));
 
+const COPIADO =
+  /^(?:(?:0[1-9]|[12][0-9]|3[01])\/(?:0[1-9]|1[0-2]) )?(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 /**
  * Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o tamanho.
@@ -58,11 +63,22 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const MES = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
 const TIPO_DE_REGISTRO = /^[a-z][a-z_]{0,39}$/;
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  arquivosGoogle: { conexao: ID },
+  navegarDriveGoogle: {
+    conexao: ID,
+    pasta: /^[A-Za-z0-9_-]{1,200}$/,
+    unidade: /^[A-Za-z0-9_-]{1,200}$/,
+    nome: /^[\s\S]{1,200}$/,
+    pagina: /^[\s\S]{1,2000}$/,
+    listarUnidades: /^(?:true|false)$/,
+  },
+  resumoDaReuniao: { id: ID },
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
   procurarNoClickUp: { termo: /^[\s\S]{2,200}$/u, continuar: /^[A-Za-z0-9_-]{1,2000}$/ },
   tarefaNoClickUp: { identificador: /^[A-Za-z0-9_-]{1,64}$/, conexao: ID },
   eventosDoGoogle: { conexao: ID, atualizar: /^(?:true|false)$/ },
+  candidatosDeVinculoDeTranscricao: { id: ID },
   detalheDaTranscricao: { id: ID },
   trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
   avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
@@ -97,6 +113,8 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
 };
 /** Sem estes, o pedido com parâmetros não diz o que ler. */
 const OBRIGATORIOS: Record<string, readonly string[]> = {
+  arquivosGoogle: ["conexao"],
+  navegarDriveGoogle: ["conexao"],
   buscar: ["termo"],
   procurarNoClickUp: ["termo"],
   tarefaNoClickUp: ["identificador"],
@@ -106,6 +124,8 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   projetosDoRegistro: ["tipo", "alvo"],
   registrosVinculaveis: ["id"],
   historicoDeLeitura: ["id"],
+  candidatosDeVinculoDeTranscricao: ["id"],
+  resumoDaReuniao: ["id"],
   detalheDaTranscricao: ["id"],
   trechosDaTranscricao: ["id"],
   faturasDoCartao: ["id"],
@@ -187,7 +207,13 @@ const TELAS_DE_DIAGNOSTICO = [
 ];
 const CODIGOS_DE_DIAGNOSTICO = ["falha_interface"];
 
-const SOBRE_O_ACESSO = new Set(["acesso", "entrar", "cancelarEntrada", "abrirAceite"]);
+const SOBRE_O_ACESSO = new Set([
+  "acesso",
+  "entrar",
+  "cancelarEntrada",
+  "abrirAceite",
+  "abrirDriveGoogle",
+]);
 
 /** Confere na mesma ordem do app e devolve a mensagem como ela viaja. */
 function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Objeto } {
@@ -224,7 +250,9 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     const valida =
       campos(mensagem, ["contract", "type", "name", ...(comParametros ? ["params"] : [])]) &&
       texto(mensagem.name, /^[A-Za-z]{1,64}$/) &&
-      (!comParametros || parametrosValidos(mensagem.params, mensagem.name as string));
+      (comParametros
+        ? parametrosValidos(mensagem.params, mensagem.name as string)
+        : mensagem.name !== "resumoDaReuniao");
     return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
@@ -232,6 +260,24 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   }
   if (mensagem.type === "ajustesDaCaptura") {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "comandos") {
+    const lista = mensagem.commands;
+    const valida =
+      campos(mensagem, ["contract", "type", "commands"]) &&
+      Array.isArray(lista) &&
+      lista.length <= 60 &&
+      lista.every(
+        (um) =>
+          objeto(um) &&
+          campos(um, ["id", "name", "shortcut"]) &&
+          texto(um.id, ID_DO_COMANDO) &&
+          typeof um.name === "string" &&
+          um.name.length > 0 &&
+          [...um.name].length <= 80 &&
+          (um.shortcut === null || texto(um.shortcut, COMBINACAO)),
+      );
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "resumoDaBarra") {
     const proximo = mensagem.next;
@@ -245,7 +291,8 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
       (proximo === null ||
         proximo === "sem_internet" ||
         (objeto(proximo) &&
-          campos(proximo, ["start", "title"]) &&
+          campos(proximo, ["start", "title", ...("copied" in proximo ? ["copied"] : [])]) &&
+          (!("copied" in proximo) || texto(proximo.copied, COPIADO)) &&
           texto(proximo.start, /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/) &&
           (proximo.title === null ||
             (typeof proximo.title === "string" && [...proximo.title].length <= 200))));
@@ -635,6 +682,7 @@ export function acessoDoMac(canal: CanalDaPonte) {
     entrar: () => pedir("entrar"),
     cancelar: () => pedir("cancelarEntrada"),
     abrirAceite: () => pedir("abrirAceite"),
+    abrirDriveGoogle: () => pedir("abrirDriveGoogle"),
   };
 }
 

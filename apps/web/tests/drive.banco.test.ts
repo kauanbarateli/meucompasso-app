@@ -9,6 +9,7 @@ import { criarExecutor } from "@app/servidor/trabalhos";
 import {
   type Ambiente,
   abrirAmbiente,
+  apagarLinhaDaConta,
   conexaoDaSuite,
   conexaoDeManutencao,
   ORIGEM,
@@ -489,7 +490,7 @@ test("a exclusão da conta deixa as chaves elegíveis ao executor sem reter o ti
     await ambiente.comoAdmin(`DELETE FROM ${tabela} WHERE owner_id = $1`, [pessoa.titular]);
   }
   await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    arquivosNoServidor.dadosDaConta.excluir({
+    arquivosNoServidor.dadosDaConta.excluirDoTitular({
       banco,
       titular: pessoa.titular,
       agora: ambiente.relogio.agora(),
@@ -497,22 +498,7 @@ test("a exclusão da conta deixa as chaves elegíveis ao executor sem reter o ti
     }),
   );
   await ambiente.comoAdmin("DELETE FROM change_counters WHERE owner_id = $1", [pessoa.titular]);
-  // Antes da junção do LG-03, a base sintética recebe o mesmo ponto de exclusão.
-  await ambiente.comoAdmin(`
-    DO $fixture$
-    BEGIN
-      IF to_regprocedure('public.delete_current_account()') IS NULL THEN
-        CREATE FUNCTION public.delete_current_account() RETURNS void
-          LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-          AS $excluir$ DELETE FROM public.accounts WHERE owner_id = public.current_owner_id() $excluir$;
-        REVOKE ALL ON FUNCTION public.delete_current_account() FROM PUBLIC;
-        GRANT EXECUTE ON FUNCTION public.delete_current_account() TO app_person;
-      END IF;
-    END $fixture$;
-  `);
-  await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    sql`SELECT public.delete_current_account()`.execute(banco),
-  );
+  await apagarLinhaDaConta(ambiente.banco, pessoa.titular);
   expect(
     await ambiente.comoAdmin("SELECT owner_id FROM accounts WHERE owner_id = $1", [pessoa.titular]),
   ).toEqual([]);

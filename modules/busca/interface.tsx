@@ -1,22 +1,28 @@
 /** A busca na casca: o botão do menu, o atalho do teclado e a janela. */
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { Icone } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { type BuscaDaCasca, JanelaDeBusca } from "./lib/janela.tsx";
+import {
+  useAparelhoApple,
+  useAtalhosValendo,
+  useDisparoDosAtalhos,
+  useMenuDeComandos,
+  useTrocasDeAtalho,
+} from "./lib/usar-atalhos.ts";
 import "./lib/busca.css";
 
+export { AjustesDeAtalhos } from "./lib/ajustes.tsx";
 export type { BuscaDaCasca, ProcurarNoAparelho } from "./lib/janela.tsx";
+export type { ItemDoMenu } from "./lib/usar-atalhos.ts";
 
-/**
- * ⌘K no Mac, Ctrl K nos outros. Só depois de montar: o servidor não sabe qual é o aparelho, e o
- * primeiro desenho tem de ser igual ao dele.
- */
-function useAparelhoApple() {
-  const [apple, setApple] = useState<boolean | null>(null);
-  useEffect(() => setApple(/Mac|iPhone|iPad/.test(navigator.userAgent)), []);
-  return apple;
-}
+const SEM_COMANDOS: readonly ComandoDeTeclado[] = [];
 
-export function Busca(props: BuscaDaCasca) {
+export function Busca({ comandos = SEM_COMANDOS, ...props }: BuscaDaCasca) {
+  const { escolhas } = useTrocasDeAtalho();
+  const atalhos = useAtalhosValendo(comandos, escolhas);
+  useDisparoDosAtalhos(comandos, atalhos);
+  useMenuDeComandos(comandos, atalhos, props.publicarNoMenu);
   const apple = useAparelhoApple();
   const botao = useRef<HTMLButtonElement>(null);
   /** Para onde o foco volta. Com valor, a janela está aberta. */
@@ -55,7 +61,14 @@ export function Busca(props: BuscaDaCasca) {
         )}
       </button>
       {acionador && (
-        <JanelaDeBusca {...props} acionador={acionador} aoFechar={() => setAcionador(null)} />
+        <JanelaDeBusca
+          {...props}
+          comandos={comandos}
+          atalhos={atalhos}
+          apple={apple === true}
+          acionador={acionador}
+          aoFechar={() => setAcionador(null)}
+        />
       )}
     </>
   );

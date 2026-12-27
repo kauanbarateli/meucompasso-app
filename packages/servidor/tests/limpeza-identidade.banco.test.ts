@@ -347,6 +347,7 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
       falha: { tipo: expect.any(String), sqlstate: "23514" },
     },
     { nome: "identity.oauthRefreshToken", codigo: "ok", contagem: 1 },
+    { nome: "identity.deleted_account_tokens", codigo: "ok", contagem: 0 },
     { nome: "identity.answered_consent", codigo: "ok", contagem: 0 },
     { nome: "identity.email_confirmation", codigo: "ok", contagem: 0 },
     { nome: "identity.email_delivery_rate", codigo: "ok", contagem: 0 },

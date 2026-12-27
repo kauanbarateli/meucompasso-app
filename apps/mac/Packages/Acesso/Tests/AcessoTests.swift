@@ -528,6 +528,38 @@ final class AcessoTests: XCTestCase {
         XCTAssertEqual(Set(Emissor.pedidos.compactMap { $0["installation_id"] }).count, 1)
     }
 
+    /// A cópia só sai do Mac se a conta guardada ainda disser qual é a dela.
+    func testContaExcluidaNaoInsisteEContinuaDizendoQualEraAConta() async throws {
+        let acesso = try await conectadoComAcessoVencido()
+        Emissor.mudar { $0.contaExcluida = true }
+
+        do {
+            _ = try await acesso.credencial()
+            XCTFail("não há conta")
+        } catch { XCTAssertEqual(error as? FalhaDeAcesso, .contaExcluida) }
+
+        XCTAssertEqual(Emissor.renovacoesPedidas, 1, "a resposta é definitiva")
+        let conta = await acesso.conta()
+        XCTAssertEqual(conta, "conta-a")
+        let encerrado = await acesso.encerrarNoServico()
+        XCTAssertTrue(encerrado, "não há o que encerrar no serviço")
+    }
+
+    func testContaSuspensaEhDitaENaoPausa() async throws {
+        let acesso = try await conectadoComAcessoVencido()
+        Emissor.mudar { $0.contaSuspensa = true }
+
+        do {
+            _ = try await acesso.credencial()
+            XCTFail("a conta está suspensa")
+        } catch { XCTAssertEqual(error as? FalhaDeAcesso, .contaSuspensa) }
+
+        XCTAssertEqual(Emissor.renovacoesPedidas, 1, "a resposta não muda repetindo")
+        // Desistindo pela web, o mesmo acesso volta a servir.
+        Emissor.mudar { $0.contaSuspensa = false }
+        _ = try await acesso.credencial()
+    }
+
     func testSemRedeNaoPausaNemApaga() async throws {
         let acesso = try await conectadoComAcessoVencido()
         Emissor.mudar { $0.semRede = true }

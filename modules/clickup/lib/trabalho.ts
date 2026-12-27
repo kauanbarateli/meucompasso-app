@@ -10,11 +10,12 @@ import {
 import { agendar, type Contexto, type Ler, type Trabalho } from "@app/servidor/modulo";
 import {
   type AutorizarPersistencia,
+  abandonarCarga,
   CONSULTAR_TAREFAS,
   gravarPaginaPersistida,
 } from "./persistencia.ts";
 
-const TIPO = "carregarTarefasClickUp";
+export const CARREGAR = "carregarTarefasClickUp";
 export interface PortasDaCarga extends AutorizarPersistencia {
   comAcessoDoConector(
     ler: Ler,
@@ -42,10 +43,15 @@ export function trabalhoDaCarga(
   portas: PortasDaCarga,
   ids: GeradorDeIds,
   transportar: TransporteClickUp,
-): Trabalho<Preparo> {
+): Trabalho<Preparo> & {
+  desistir(contexto: Contexto, alvo: { tipo: string; id: Id }): Promise<void>;
+} {
   return {
+    async desistir(contexto, alvo) {
+      if (alvo.tipo === CARREGAR) await abandonarCarga(contexto, alvo.id);
+    },
     async preparar(alvo, ler) {
-      if (alvo.tipo !== TIPO) return { situacao: "ignorar" };
+      if (alvo.tipo !== CARREGAR) return { situacao: "ignorar" };
       const carga = await ler(({ banco, titular }) =>
         banco
           .selectFrom("clickup_loads")
@@ -106,12 +112,13 @@ export function trabalhoDaCarga(
       return resposta.valor;
     },
     async gravar(contexto, alvo, _acoes, preparado) {
-      if (preparado.situacao === "ignorar") return;
+      // Toda saída sem um próximo trabalho leva a carga junto: a geração mudou, o acesso acabou.
+      if (preparado.situacao === "ignorar") return abandonarCarga(contexto, alvo.id);
       if (preparado.situacao === "aguardar") {
         await agendar(contexto, {
           id: ids.novo(),
           modulo: "clickup",
-          tipo: TIPO,
+          tipo: CARREGAR,
           entidade: alvo.id,
           conta: preparado.conexao,
           para: instante(
@@ -123,6 +130,7 @@ export function trabalhoDaCarga(
         return;
       }
       if (preparado.situacao === "revogada") {
+        await abandonarCarga(contexto, alvo.id);
         await portas.informarRevogacao(contexto, preparado.conexao, preparado.geracao);
         return;
       }
@@ -136,11 +144,12 @@ export function trabalhoDaCarga(
         alvo.id,
         preparado.responsavel,
       );
-      if (gravada && preparado.dados.proxima !== null) {
+      if (!gravada) return abandonarCarga(contexto, alvo.id);
+      if (preparado.dados.proxima !== null) {
         await agendar(contexto, {
           id: ids.novo(),
           modulo: "clickup",
-          tipo: TIPO,
+          tipo: CARREGAR,
           entidade: alvo.id,
           conta: preparado.conexao,
         });
@@ -153,7 +162,7 @@ export function agendarCarga(contexto: Contexto, ids: GeradorDeIds, carga: Id, c
   return agendar(contexto, {
     id: ids.novo(),
     modulo: "clickup",
-    tipo: TIPO,
+    tipo: CARREGAR,
     entidade: carga,
     conta: conexao,
   });

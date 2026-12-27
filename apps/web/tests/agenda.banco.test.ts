@@ -234,7 +234,7 @@ it("exporta só os eventos do titular e remove suas séries ativas e excluídas 
     ]),
   );
   await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    modulo.dadosDaConta.excluir({
+    modulo.dadosDaConta.excluirDoTitular({
       titular: a.titular,
       agora: ambiente.relogio.agora(),
       fuso: fuso("America/New_York"),
@@ -875,7 +875,7 @@ it("junta origens da série na semana e retira só a conta que precisa reconecta
     "INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel) VALUES ($1,2,true,'{}','{}',now(),'web')",
     [b.titular],
   );
-  await naConta(a.titular, dadosDaAgenda.excluir);
+  await naConta(a.titular, dadosDaAgenda.excluirDoTitular);
   const preferencias = await ambiente.comoAdmin(
     "SELECT owner_id FROM agenda_google_preferences WHERE owner_id IN ($1,$2)",
     [a.titular, b.titular],

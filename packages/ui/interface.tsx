@@ -100,6 +100,30 @@ export function useHidratado() {
   );
 }
 
+declare global {
+  interface Window {
+    /** Escrito pelo trecho que vai no HTML da página com conta. */
+    __appCliqueGuardado?: string | null;
+  }
+}
+
+/**
+ * Para o botão que o serviço desenha antes de o código dele chegar: sai marcado como em espera, e o
+ * clique dado nesse intervalo é repetido em `botao` quando ele liga. Devolve os atributos do botão,
+ * e de outro que faça o mesmo.
+ */
+export function useCliqueAntesDaCarga(botao: RefObject<HTMLButtonElement | null>, chave: string) {
+  const hidratado = useHidratado();
+  // A cada desenho: o botão pode aparecer depois de a tela ligar.
+  useEffect(() => {
+    const alvo = botao.current;
+    if (!hidratado || !alvo || window.__appCliqueGuardado !== chave) return;
+    window.__appCliqueGuardado = null;
+    alvo.click();
+  });
+  return hidratado ? {} : { "data-antes-da-carga": chave, "aria-busy": true };
+}
+
 /** Adota uma vez o valor que o navegador conservou antes da hidratação. */
 export function useAdotarCampo<T extends HTMLInputElement | HTMLSelectElement>(
   campo: RefObject<T | null>,
@@ -675,7 +699,10 @@ export function ItemLista({
   externa = false,
   vinculo,
   onSelecionar,
+  comandoDaCaixa,
 }: {
+  /** O comando pelo teclado que a caixa de concluir atende. */
+  comandoDaCaixa?: string | undefined;
   titulo: string;
   origem: string;
   detalhe: string;
@@ -703,6 +730,7 @@ export function ItemLista({
       <Selecao
         rotulo={titulo}
         somenteCaixa
+        data-comando={comandoDaCaixa}
         checked={concluida}
         disabled={!onConcluir}
         aria-describedby={!onConcluir ? motivoIndisponivel : undefined}

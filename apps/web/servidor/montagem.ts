@@ -1,4 +1,5 @@
 /** Junta os módulos, o banco e a identidade na API e na fila. Regra não mora aqui. */
+
 import { createHmac, randomBytes, randomFillSync } from "node:crypto";
 import { isIP } from "node:net";
 import { criarAgendaNoServidor } from "@app/agenda/servidor";
@@ -22,10 +23,17 @@ import {
   clickupNoServidor,
   criarClickupNoServidor,
   origemDeTarefasClickUp,
+  retomarAvisosDaConexao,
 } from "@app/clickup/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
-import { conexoesParaIa, criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
+import { criarIaSimulada } from "@app/conectores/simulador-ia";
+import {
+  conexoesParaIa,
+  criarConexoes,
+  moduloDeConexoes,
+  type Provedor,
+} from "@app/conexoes/servidor";
 import {
   contaNoServidor,
   contaPodeReceberAviso,
@@ -37,7 +45,11 @@ import { habitosNoServidor } from "@app/habitos/servidor";
 import { notasNoServidor } from "@app/notas/servidor";
 import { painelNoServidor } from "@app/painel/servidor";
 import { criarProjetosNoServidor, reunirVinculaveis } from "@app/projetos/servidor";
-import { reunioesNoServidor } from "@app/reunioes/servidor";
+import {
+  calendarioComTranscricaoAutorizada,
+  criarReunioesNoServidor,
+  reunioesNoServidor,
+} from "@app/reunioes/servidor";
 import {
   type Api,
   criarApi,
@@ -65,6 +77,7 @@ import {
   type TipoVinculavel,
 } from "@app/servidor/modulo";
 import { criarEscolhasDeModulos } from "@app/servidor/modulos-da-pessoa";
+import { criarOperacoes } from "@app/servidor/operacoes";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
 import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
 // novo-modulo: imports
@@ -74,15 +87,20 @@ import { after } from "next/server.js";
 import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { exigidos } from "../legal/textos.ts";
 import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
+import { ligarAlteracaoDoClickUp } from "./alteracao-clickup.ts";
 import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { criarRotaDeAvisosClickUp } from "./avisos-clickup.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
+import { fonteDeOcorrenciasDeTranscricao } from "./fonte-de-transcricao.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
+import { registroDeExclusoesDoAmbiente } from "./registro-de-exclusoes.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
+import { criarResumoComIa } from "./resumo-ia.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
+import { comCaixaEmDisco, usoLocal } from "./uso-local.ts";
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
@@ -119,10 +137,13 @@ export const NOMES_DOS_ALVOS = {
   assistente: "Assistente",
   conta: "Conta",
   google: "A conexão com o Google",
+  operacoes: "Ações em outros serviços",
 } as const;
 
 export const CONTA = contaNoServidor;
+/** No ambiente de uso, para toda conta, com o aviso de teste na tela. Fora dele, só a lista. */
 export function cofreLiberado(titular: string): boolean {
+  if (usoLocal()) return true;
   return (process.env.COFRE_CONTAS_DE_TESTE ?? "")
     .split(",")
     .some((id) => id.trim().toLowerCase() === titular);
@@ -145,6 +166,34 @@ function notasAoAlcance(titular: Id): TipoVinculavel | undefined {
   return tipo?.modulo.liberado?.(titular) === false ? undefined : tipo;
 }
 
+const POLITICA_DO_ASSISTENTE = {
+  fontes: [
+    {
+      modulo: "tarefas",
+      titulo: "Tarefas",
+      dados: "Títulos, descrições e prazos das tarefas escolhidas.",
+    },
+    {
+      modulo: "biblioteca",
+      titulo: "Biblioteca",
+      dados: "Dados dos livros e dos registros de leitura escolhidos.",
+    },
+    { modulo: "arquivos", titulo: "Drive", dados: "Texto dos arquivos escolhidos." },
+  ],
+  conexoes: [],
+} as const;
+
+/** A casca escolhe os endereços de cada tipo que a Central pode abrir. */
+const destinoDoAviso = (tipo: string, item: string, dia?: string) => {
+  const destinos: Record<string, readonly [string, string]> = {
+    tarefa: ["/tarefas", "tarefa"],
+    contaapagar: ["/financas", "conta"],
+    compromisso: ["/agenda", "semana"],
+  };
+  const alvo = destinos[tipo];
+  return alvo ? `${alvo[0]}?${alvo[1]}=${encodeURIComponent(dia ?? item)}` : null;
+};
+
 const AREAS = [
   // novo-modulo: areas
   contaNoServidor,
@@ -155,7 +204,7 @@ const AREAS = [
   habitosNoServidor,
   criarFinancasNoServidor({ ids }),
   agendaNoServidor,
-  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar }),
+  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar, destinoDoAviso }),
   // A nota chega à Biblioteca pelo registro de vinculáveis: nenhum dos dois importa o outro.
   criarBibliotecaNoServidor({ notas: notasAoAlcance }),
   capturaNoServidor,
@@ -163,24 +212,16 @@ const AREAS = [
   arquivosNoServidor,
   reunioesNoServidor,
   moduloDosPacotes,
+  // Aqui só o que o módulo declara: quem monta o troca pelo que fala com os serviços.
+  criarOperacoes({
+    banco: { comoPessoa: () => Promise.reject(new Error("Operações sem banco.")) },
+    conectores: [],
+    chave: "",
+    ids,
+  }).modulo,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
   criarCofreNoServidor(cofreLiberado),
-  moduloDoAssistente({
-    fontes: [
-      {
-        modulo: "tarefas",
-        titulo: "Tarefas",
-        dados: "Títulos, descrições e prazos das tarefas escolhidas.",
-      },
-      {
-        modulo: "biblioteca",
-        titulo: "Biblioteca",
-        dados: "Dados dos livros e dos registros de leitura escolhidos.",
-      },
-      { modulo: "arquivos", titulo: "Drive", dados: "Texto dos arquivos escolhidos." },
-    ],
-    conexoes: [],
-  }),
+  moduloDoAssistente(POLITICA_DO_ASSISTENTE),
   painelNoServidor,
 ] as const;
 
@@ -256,6 +297,8 @@ interface Montagem {
   banco: Banco;
   relogio: Relogio;
   origem: string;
+  /** Há onde anotar a exclusão fora do banco: sem isso a conta não é excluída pela tela. */
+  exclusaoDisponivel: boolean;
 }
 
 export function montar(
@@ -280,7 +323,9 @@ export function montar(
   const chave = exigirAmbiente("RECIBO_CHAVE");
   const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;
   const simulados =
-    process.env.NODE_ENV !== "production" && chaves ? provedoresDeDesenvolvimento(origem) : [];
+    (process.env.NODE_ENV !== "production" || usoLocal()) && chaves
+      ? provedoresDeDesenvolvimento(origem)
+      : [];
   const aceitesExigidos = exigidos();
   const reais = chaves
     ? provedoresConfigurados(
@@ -301,7 +346,15 @@ export function montar(
     conta: CONTA,
     aceitesExigidos,
     provedores: [
-      ...simulados.filter((p) => !reais.some((real) => real.servico === p.servico)),
+      ...simulados
+        .filter((p) => !reais.some((real) => real.servico === p.servico))
+        // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima.
+        .map(
+          (p): Provedor =>
+            p.avisosClickUp
+              ? { ...p, aoAutorizar: (c, alvo) => retomarAvisosDaConexao(c, ids, alvo) }
+              : p,
+        ),
       ...reais,
     ],
     segredos,
@@ -309,6 +362,7 @@ export function montar(
     ids,
     retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
     registrar,
+    precisaDeEventos: calendarioComTranscricaoAutorizada,
     // O calendário mudou: os avisos de compromisso voltam a olhar.
     aoMudarEventos: (contexto) =>
       agendar(contexto, {
@@ -318,7 +372,8 @@ export function montar(
         entidade: contexto.titular,
       }),
   });
-  const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
+  const caixaDeEmail =
+    process.env.NODE_ENV === "production" && !usoLocal() ? null : simularEnvioDeEmail();
   const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
   // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
   const envio =
@@ -361,13 +416,24 @@ export function montar(
         motivo: "revogada",
       }),
   };
-  const clickup = criarClickupNoServidor(
+  const { operacoes, contaQueAltera } = ligarAlteracaoDoClickUp({
+    banco: bancoDoExecutor,
+    conexoes,
+    transportar: transporteClickUp,
+    chave,
+    ids,
+    agora: () => relogio.agora(),
+    interruptores,
+    area: () => clickup,
+  });
+  const clickup: ModuloDeclarado = criarClickupNoServidor(
     autorizadas,
     transporteClickUp
       ? {
           portas,
           ids,
           transportar: transporteClickUp,
+          alteracao: { operacoes, contaQueAltera },
           contas: contasDoClickUp,
           ...(servicoDeAvisos && { avisos: { segredos, servico: servicoDeAvisos } }),
         }
@@ -376,8 +442,31 @@ export function montar(
   const origemClickUp = origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
     banco.lerComoPessoa(conta.titular, (transacao) => consulta({ ...conta, banco: transacao })),
   );
+  const resumoComIa = criarResumoComIa({
+    banco: bancoDoExecutor,
+    conta: CONTA,
+    aceitesExigidos,
+    relogio,
+    ids,
+    registrar,
+    ...(process.env.NODE_ENV !== "production" && {
+      configuracao: {
+        fornecedor: "Simulador",
+        retencao: "Nenhuma",
+        politica: "simulador-1",
+        tetoEmCentavos: 10000,
+        provedor: criarIaSimulada(),
+      },
+    }),
+  });
   const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
+    criarReunioesNoServidor(
+      resumoComIa.prever,
+      (contexto, calendario) => conexoes.ajustarCalendario(contexto, identificador(calendario)),
+      fonteDeOcorrenciasDeTranscricao,
+    ),
+    operacoes.modulo,
     clickup,
     criarTarefasNoServidor(transporteClickUp ? [origemClickUp] : []),
     // A pausa e a retomada são as dos módulos já configurados.
@@ -385,6 +474,7 @@ export function montar(
     criarAvisosNoServidor({
       fontes: FONTES_DE_AVISOS,
       compromissos,
+      destinoDoAviso,
       ids,
       registrar,
       emailDisponivel: Boolean(envio && "segredo" in envio),
@@ -400,6 +490,10 @@ export function montar(
   ]);
   // Por último: a busca lê o que os módulos já configurados declaram.
   const modulos = comConfigurados(configurados, [
+    resumoComIa.moduloComPerguntas({
+      modulos: configurados,
+      desligado: (modulo) => interruptores.desligado("module", modulo),
+    }),
     criarBuscaNoServidor({
       modulos: configurados.filter(({ id }) => id !== "busca"),
       ids,
@@ -421,7 +515,7 @@ export function montar(
       // Conexões próprias, e poucas: a entrega não disputa as que atendem as pessoas.
       conexoes: bancoDoCorreio.conexoes,
       segredo: envio.segredo,
-      provedor: caixaDeEmail,
+      provedor: usoLocal() ? comCaixaEmDisco(caixaDeEmail) : caixaDeEmail,
       remetente,
       agora: relogio.agora,
       registrar,
@@ -595,6 +689,7 @@ export function montar(
     exclusoes: FORA_DA_EXPORTACAO,
     ...(armazenamento && { armazenamento: armazenamento.porta }),
   });
+  const registroDeExclusoes = registroDeExclusoesDoAmbiente(process.env, origem);
   const executor = criarExecutor({
     // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
     // Cabem os cinco de cada módulo e a tomada.
@@ -607,6 +702,7 @@ export function montar(
     registrar: registrarDaOperacao,
     diagnostico: diagnostico.metadados,
     manterDiagnostico: diagnostico.manter,
+    ...(registroDeExclusoes && { registroDeExclusoes }),
     ...(diagnostico.diagnosticoDaFila && { diagnosticoDaFila: diagnostico.diagnosticoDaFila }),
     ...(diagnostico.enviarAlerta && { enviarAlerta: diagnostico.enviarAlerta }),
     interruptores,
@@ -668,6 +764,7 @@ export function montar(
     rotasDeConexao,
     receberAvisoClickUp,
     simulados,
+    exclusaoDisponivel: Boolean(registroDeExclusoes),
   };
 }
 

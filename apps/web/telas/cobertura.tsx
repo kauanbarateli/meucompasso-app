@@ -28,6 +28,17 @@ const PREPARAR = `(function () {
       }
     }, true);
   }
+  // Clique num botão que ainda não ligou fica guardado, e a peça o repete quando o código chega
+  // (\`useCliqueAntesDaCarga\`, em @app/ui). Escolher outro botão ou link desiste dele.
+  window.addEventListener("click", function (evento) {
+    var alvo = evento.target.closest && evento.target.closest("a[href],button");
+    if (!alvo) return;
+    var chave = alvo.getAttribute("data-antes-da-carga");
+    window.__appCliqueGuardado = chave;
+    if (chave === null) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+  }, true);
   var tela = document.currentScript.parentElement;
   var cobrir = function () {
     var telas = document.querySelectorAll("[data-com-conta]");

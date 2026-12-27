@@ -88,6 +88,7 @@ public final class ArmazemDoMotor {
                 if let campos = lido.nota { try semear(lido, campos) }
                 if let campos = lido.perfisDoPainel { try semear(lido, campos) }
                 if let campos = lido.versaoDeNota { try semear(lido, campos) }
+                if let campos = lido.agenda { try semear(lido, campos) }
                 if let campos = lido.projeto { try semear(lido, campos) }
                 if let campos = lido.vinculoDaTarefa { try semear(lido, campos) }
                 if let campos = lido.vinculoDeProjeto { try semear(lido, campos) }

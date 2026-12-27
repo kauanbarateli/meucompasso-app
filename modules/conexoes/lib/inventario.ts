@@ -3,6 +3,25 @@ import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 
 export const inventario: readonly DeclaracaoDeTabela[] = [
   {
+    tabela: "public.google_drive_items",
+    colunas: {
+      owner_id: "identificacao",
+      id: "tecnico",
+      connection_id: "tecnico",
+      external_id: "identificacao",
+      status: "tecnico",
+      version: "tecnico",
+      created_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda:
+      "A referência a arquivo escolhido no Google Drive e sua conexão de origem, sem nome nem conteúdo.",
+    para: "Permitir ligar o original a projetos e reconhecer uma referência indisponível.",
+    prazo: "Até a exclusão da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "public.connections",
     colunas: {
       owner_id: "identificacao",
@@ -49,6 +68,20 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     recebe: ["hospedagem", "banco"],
   },
   {
+    tabela: "public.connection_request_starts",
+    colunas: {
+      owner_id: "identificacao",
+      id: "tecnico",
+      version: "tecnico",
+      session_hash: "identificacao",
+      created_at: "tecnico",
+    },
+    guarda: "Quando cada sessão começou a autorizar uma conta de outro serviço.",
+    para: "Limitar quantas autorizações uma sessão começa em pouco tempo.",
+    prazo: "Conta por 10 minutos. Sai no pedido seguinte ou na limpeza diária.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "public.connection_requests",
     colunas: {
       owner_id: "identificacao",
@@ -62,6 +95,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       expires_at: "tecnico",
       consumed_at: "tecnico",
       blocked_identity_hashes: "identificacao",
+      revoking_until: "tecnico",
     },
     guarda: "Pedidos de conexão e os códigos que os vinculam à sessão que abriu o pedido.",
     para: "Conferir o retorno do serviço uma única vez e respeitar uma desconexão feita enquanto o pedido estava aberto.",

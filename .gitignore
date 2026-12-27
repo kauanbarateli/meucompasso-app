@@ -13,6 +13,7 @@ node_modules/
 
 # Saídas de compilação e de teste
 .next/
+.next-uso*/
 next-env.d.ts
 *.tsbuildinfo
 coverage/

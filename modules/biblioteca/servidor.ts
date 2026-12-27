@@ -542,7 +542,7 @@ export function criarBibliotecaNoServidor({ notas }: DependenciasDaBiblioteca) {
             .execute(),
         };
       },
-      async excluir(contexto) {
+      async excluirDoTitular(contexto) {
         const banco = tabelas(contexto);
         // Sem cascata: os vínculos e os registros saem antes das obras, na mesma transação.
         await banco.deleteFrom("work_notes").where("owner_id", "=", contexto.titular).execute();

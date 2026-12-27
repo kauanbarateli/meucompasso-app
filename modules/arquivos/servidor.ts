@@ -349,17 +349,67 @@ function nomeDisponivel(itens: readonly EntradaDaArvore[], nome: string) {
   return candidato;
 }
 
+/**
+ * Substitui o texto no mesmo documento, sob a trava do titular já tomada pelo recebimento. Na
+ * lixeira também: o endereço é o mesmo, e restaurar traz a revisão atual.
+ */
+export async function revisarTranscricaoNoDrive(
+  { banco, titular, agora }: Contexto,
+  documento: { id: string; revisao: number; json: string; bytes: number },
+) {
+  const { rows } = await sql<{ id: string }>`
+    UPDATE drive_transcripts
+       SET content = ${documento.json}::jsonb, version = ${documento.revisao}, stored_size = ${documento.bytes}
+     WHERE owner_id = ${titular} AND id = ${documento.id} AND version = ${documento.revisao - 1}
+     RETURNING id
+  `.execute(banco);
+  if (!rows[0]) return false;
+  await sql`UPDATE drive_entries SET modified_at = ${agora}, channel = 'timbro'
+    WHERE owner_id = ${titular} AND id = ${documento.id}`.execute(banco);
+  return true;
+}
+
+/** Os identificadores das falas guardadas, para saber quais somem numa revisão. */
+export async function falasDaTranscricaoNoDrive(banco: Transacao, titular: Id, id: string) {
+  const { rows } = await sql<{ id: string }>`
+    SELECT fala->>'id' AS id FROM drive_transcripts t
+    CROSS JOIN LATERAL jsonb_array_elements(t.content->'utterances') AS fala
+    WHERE t.owner_id = ${titular} AND t.id = ${id}
+  `.execute(banco);
+  return rows.map((fala) => fala.id);
+}
+
 /** Lê apenas um documento ativo do titular; não devolve texto na listagem. */
 export async function cabecalhoDaTranscricao(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql<{ dados: unknown }>`
     SELECT jsonb_build_object(
-      'title', t.content->'title', 'startedAt', t.content->'startedAt',
+      'title', t.content->'title', 'revision', t.version, 'startedAt', t.content->'startedAt',
       'durationMs', t.content->'durationMs', 'speakers', t.content->'speakers'
     ) AS dados
     FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
     WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
   `.execute(banco);
   return rows[0]?.dados ?? null;
+}
+
+/** Revisão sem o conteúdo, usada para recusar um pedido preparado sobre outra versão. */
+export async function revisaoDaTranscricao(banco: Transacao, titular: Id, id: string) {
+  const { rows } = await sql<{ revision: number }>`
+    SELECT (t.content->>'revision')::integer AS revision FROM drive_transcripts t
+    JOIN drive_entries e ON e.owner_id=t.owner_id AND e.id=t.id
+    WHERE t.owner_id=${titular} AND t.id=${id} AND e.trash_id IS NULL
+  `.execute(banco);
+  return rows[0] ?? null;
+}
+
+/** Porta do Drive para uma fonte autorizada: documento ativo somente do titular. */
+export async function transcricaoParaIa(banco: Transacao, titular: Id, id: string) {
+  const { rows } = await sql<{ revision: number; utterances: { id: string; text: string }[] }>`
+    SELECT (t.content->>'revision')::integer AS revision, t.content->'utterances' AS utterances
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+    WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
+  `.execute(banco);
+  return rows[0] ?? null;
 }
 
 /** Cada página cabe na ponte, inclusive quando uma fala ocupa o corpo inteiro da publicação. */
@@ -371,9 +421,10 @@ export async function trechosDaTranscricaoNoDrive(
 ) {
   const existe = await cabecalhoDaTranscricao(banco, titular, id);
   if (!existe) return null;
-  const { rows } = await sql<{ bloco: unknown }>`
+  // Uma consulta só: os blocos e a revisão deles saem do mesmo retrato.
+  const { rows } = await sql<{ bloco: unknown; revisao: number }>`
     WITH documento AS (
-      SELECT t.content FROM drive_transcripts t
+      SELECT t.content, t.version FROM drive_transcripts t
       JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
       WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
     ), trechos AS (
@@ -394,7 +445,8 @@ export async function trechosDaTranscricaoNoDrive(
       FROM documento d CROSS JOIN LATERAL jsonb_array_elements(d.content->'gaps')
         WITH ORDINALITY AS lacuna(valor, ordem)
     )
-    SELECT bloco FROM trechos ORDER BY tempo, classe, ordem, parte OFFSET ${offset} LIMIT 201
+    SELECT bloco, (SELECT version FROM documento) AS revisao FROM trechos
+    ORDER BY tempo, classe, ordem, parte OFFSET ${offset} LIMIT 201
   `.execute(banco);
   const items: unknown[] = [];
   let bytes = 0;
@@ -407,7 +459,12 @@ export async function trechosDaTranscricaoNoDrive(
     bytes += tamanho;
   }
   if (rows.length && !items.length) throw new Error("Trecho acima do limite da ponte.");
-  return { items, nextOffset: items.length < rows.length ? offset + items.length : null };
+  return {
+    // Depois do último bloco não há linha que a traga: vale a do cabeçalho.
+    revision: rows[0]?.revisao ?? (existe as { revision: number }).revision,
+    items,
+    nextOffset: items.length < rows.length ? offset + items.length : null,
+  };
 }
 
 export interface TranscricaoNoDrive {
@@ -797,7 +854,7 @@ export function criarArquivosNoServidor(opcoes?: {
         ).rows;
         return { ...drive, versions, transcripts };
       },
-      excluir: (contexto: Contexto) => apagarItens(contexto, "tudo", null),
+      excluirDoTitular: (contexto: Contexto) => apagarItens(contexto, "tudo", null),
     },
   });
 }

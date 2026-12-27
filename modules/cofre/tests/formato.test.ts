@@ -70,6 +70,63 @@ describe("formato 1 do Cofre", () => {
     }
   });
 
+  it("abre os itens do vetor e prende a cifra à conta, ao Cofre, ao item e à versão", async () => {
+    const { a, b } = vetores.cofres;
+    const cofre = criptografiaDoCofre(a.account_id);
+    const via = await cofre.porChave(
+      {
+        vault_id: a.vault_id,
+        format: vetores.format,
+        kdf: vetores.kdf,
+        password_salt: a.senha.salt,
+      },
+      a.recuperacao.written,
+    );
+    const { itens: chave } = await via.abrir(a.recuperacao.envelope);
+    const vetor = a.itens[0];
+    if (!vetor) throw new Error("Vetor sintético ausente.");
+    expect(
+      await cofre.decifrarItem(a.vault_id, chave, vetor.item_id, vetor.version, vetor.envelope),
+    ).toEqual(JSON.parse(vetor.plaintext_utf8));
+    await expect(
+      cofre.decifrarItem(
+        a.vault_id,
+        chave,
+        a.itens[1]?.item_id ?? b.vault_id,
+        vetor.version,
+        vetor.envelope,
+      ),
+    ).rejects.toThrow("nao_autentico");
+    await expect(
+      cofre.decifrarItem(a.vault_id, chave, vetor.item_id, vetor.version + 1, vetor.envelope),
+    ).rejects.toThrow("nao_autentico");
+    await expect(
+      cofre.decifrarItem(b.vault_id, chave, vetor.item_id, vetor.version, vetor.envelope),
+    ).rejects.toThrow("nao_autentico");
+    await expect(
+      criptografiaDoCofre(b.account_id).decifrarItem(
+        a.vault_id,
+        chave,
+        vetor.item_id,
+        vetor.version,
+        vetor.envelope,
+      ),
+    ).rejects.toThrow("nao_autentico");
+    const conteudo = JSON.parse(vetor.plaintext_utf8);
+    const uma = await cofre.cifrarItem(a.vault_id, chave, vetor.item_id, vetor.version, conteudo);
+    const outra = await cofre.cifrarItem(a.vault_id, chave, vetor.item_id, vetor.version, conteudo);
+    expect(uma).not.toBe(outra);
+    expect(await cofre.decifrarItem(a.vault_id, chave, vetor.item_id, vetor.version, uma)).toEqual(
+      conteudo,
+    );
+    await expect(cofre.decifrarItem(a.vault_id, chave, vetor.item_id, 0, uma)).rejects.toThrow(
+      "versao_invalida",
+    );
+    await expect(cofre.decifrarItem(a.vault_id, chave, vetor.item_id, 1, "AA")).rejects.toThrow(
+      "envelope_invalido",
+    );
+  });
+
   it("abre o envelope de recuperação do vetor com uma chave não exportável", async () => {
     const { a, b } = vetores.cofres;
     const cofre = criptografiaDoCofre(a.account_id);

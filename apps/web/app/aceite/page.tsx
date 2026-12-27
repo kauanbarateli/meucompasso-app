@@ -1,4 +1,5 @@
 import { lerProduto } from "@app/base/produto";
+import { Recusa } from "@app/servidor/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { aceitePendente, destinoDeVolta } from "../../servidor/aceite.ts";
@@ -11,7 +12,13 @@ export default async function Pagina({
 }: {
   searchParams?: Promise<{ erro?: string; voltar?: string }>;
 } = {}) {
-  const pendente = await aceitePendente((await headers()).get("cookie"));
+  let pendente: Awaited<ReturnType<typeof aceitePendente>>;
+  try {
+    pendente = await aceitePendente((await headers()).get("cookie"));
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "conta_suspensa") redirect("/conta-suspensa");
+    throw erro;
+  }
   if (!pendente) redirect("/entrar");
   const { erro, voltar: pedido } = (await searchParams) ?? {};
   const voltar = destinoDeVolta(pedido);

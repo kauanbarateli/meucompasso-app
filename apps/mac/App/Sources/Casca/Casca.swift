@@ -1,3 +1,4 @@
+import AppKit
 import DadosLocais
 import os
 import ShellKit
@@ -26,12 +27,15 @@ public final class Casca: NSObject {
     var aoBloquearCaptura: (@MainActor () -> Void)?
     var abrirEntradaDaCaptura: (@MainActor () -> Void)?
     var abrirAjustesDaCaptura: (@MainActor () -> Void)?
+    var aoMudarComandos: (@MainActor ([ComandoDoMenu]) -> Void)?
     func bloquearResumoDaBarra() {
         aoBloquearCaptura?()
         geracaoDoResumo += 1
         resumoBloqueado = true
         resumoDaBarra = nil
         aoMudarResumoDaBarra?(nil)
+        // Trocada a conta, o menu não guarda o que a anterior oferecia.
+        aoMudarComandos?([])
     }
     @discardableResult
     func receberResumoDaBarra(_ resumo: ResumoDaBarra) -> Bool {
@@ -94,6 +98,10 @@ public final class Casca: NSObject {
     /// Quantos documentos já foram carregados na janela.
     private(set) var tela = 0
     private let registro = Logger(subsystem: Identidade.identificador, category: "ponte")
+    /// Mantém a janela coberta até o conteúdo descartar o acesso privado ao voltar.
+    private var protecoes = Set<String>()
+    /// A troca no teste usa uma área sintética, sem tocar na área geral.
+    var copiarNaArea: @MainActor (String) -> Bool = { Casca.copiarPrivado($0) }
 
     public init(
         pacote: Pacote, servico: any Servico, entrada: any PortaDeEntrada, aceite: URL? = nil,
@@ -109,6 +117,7 @@ public final class Casca: NSObject {
         self.abrirExterno = abrirExterno
         super.init()
         ligar()
+        observarProtecaoDoSistema()
     }
 
     private static let chaveDaJanelaPassiva = "sincronizacao.janelaPassivaMs"
@@ -143,6 +152,62 @@ public final class Casca: NSObject {
         webView.uiDelegate = self
     }
 
+    /// Não conserva o texto na tarefa: só apaga se ninguém voltou a copiar.
+    @discardableResult
+    static func copiarPrivado(_ texto: String, area: NSPasteboard = .general, prazo: Duration = .seconds(30)) -> Bool {
+        area.clearContents()
+        guard area.setString(texto, forType: .string) else { return false }
+        let versao = area.changeCount
+        Task { @MainActor in
+            try? await Task.sleep(for: prazo)
+            if area.changeCount == versao { area.clearContents() }
+        }
+        return true
+    }
+
+    private func observarProtecaoDoSistema() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self, selector: #selector(dormir), name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(acordar), name: NSWorkspace.didWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(suspenderSessao), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(retomarSessao), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        let tela = DistributedNotificationCenter.default()
+        tela.addObserver(self, selector: #selector(bloquearTela), name: Notification.Name("com.apple.screenIsLocked"), object: nil, suspensionBehavior: .deliverImmediately)
+        tela.addObserver(self, selector: #selector(desbloquearTela), name: Notification.Name("com.apple.screenIsUnlocked"), object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    @objc private func dormir(_ aviso: Notification) { cobrir("repouso") }
+    @objc private func acordar(_ aviso: Notification) { revelarDepoisDeProteger("repouso") }
+    @objc private func suspenderSessao(_ aviso: Notification) { cobrir("sessao") }
+    @objc private func retomarSessao(_ aviso: Notification) { revelarDepoisDeProteger("sessao") }
+    @objc private func bloquearTela(_ aviso: Notification) { cobrir("tela") }
+    @objc private func desbloquearTela(_ aviso: Notification) { revelarDepoisDeProteger("tela") }
+
+    private func cobrir(_ motivo: String) {
+        protecoes.insert(motivo)
+        webView.isHidden = true
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('casca:proteger'))", completionHandler: nil)
+    }
+
+    private func revelarDepoisDeProteger(_ motivo: String) {
+        protecoes.remove(motivo)
+        guard protecoes.isEmpty else { return }
+        let pagina = webView
+        pagina.callAsyncJavaScript(
+            "window.dispatchEvent(new Event('casca:proteger')); return true;",
+            arguments: [:], in: nil, in: .page
+        ) { [weak self] resposta in
+            guard let self, self.webView === pagina, self.protecoes.isEmpty else { return }
+            if case .failure = resposta {
+                // Página que não responde não pode voltar exibindo o conteúdo anterior.
+                self.descartarAPagina()
+                self.webView.isHidden = false
+            } else {
+                pagina.isHidden = false
+            }
+        }
+    }
+
     /// A conta mudou: a página e o histórico dela saem junto com a janela web que os guardava.
     /// Esconder não bastaria, porque o que sobrasse poderia ser gravado na conta nova.
     func descartarAPagina(indoPara destino: URL? = nil) {
@@ -154,6 +219,7 @@ public final class Casca: NSObject {
         (antiga.navigationDelegate, antiga.uiDelegate) = (nil, nil)
         webView = Self.janelaWeb(pacote, dados)
         ligar()
+        webView.isHidden = !protecoes.isEmpty
         webView.pageZoom = antiga.pageZoom
         webView.frame = antiga.frame
         if let janela = antiga.window as? JanelaPrincipal {
@@ -327,6 +393,18 @@ extension Casca: WKScriptMessageHandlerWithReply {
                 return (Ponte.resposta(.falha(codigo: "indisponivel", mensagem: "Os arquivos ainda não estão disponíveis.")), nil)
             }
             return (responder(await drive.responder(pedido, tela: tela, janela: webView.window)), nil)
+        case .success(.privada(let nome, let entrada)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            if nome == "copiarNoCofre" {
+                guard let objeto = (try? JSONSerialization.jsonObject(with: entrada)) as? [String: Any],
+                      Set(objeto.keys) == ["text"], let texto = objeto["text"] as? String,
+                      texto.utf8.count <= 65_536 else { return recusar(.campoInvalido) }
+                guard copiarNaArea(texto) else {
+                    return (responder(RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "Não foi possível copiar."))), nil)
+                }
+                return (responder(RespostaDoServico(.dados(Data(#"{"data":{"copiado":true}}"#.utf8)))), nil)
+            }
+            return (responder(await servico.privada(nome, entrada: entrada, tela: tela)), nil)
         case .success(.saida(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             return (responder(await atenderASaida(pedido)), nil)
@@ -342,6 +420,10 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.resumoDaBarra(let resumo)):
             guard quemPediu === webView, receberResumoDaBarra(resumo)
             else { return recusar(.campoInvalido) }
+            return (Ponte.resposta(.dados(Data("null".utf8))), nil)
+        case .success(.comandos(let comandos)):
+            guard quemPediu === webView, !terminandoSaida else { return recusar(.origemRecusada) }
+            aoMudarComandos?(comandos)
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.atualizacao(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
@@ -359,6 +441,11 @@ extension Casca: WKScriptMessageHandlerWithReply {
             return await responder(await entrada.entrar(), a: quemPediu)
         case .success(.cancelarEntrada):
             return await responder(await entrada.cancelar(), a: quemPediu)
+        case .success(.abrirDriveGoogle):
+            // A página só pede a tela fixa; não escolhe origem nem acrescenta identificadores.
+            guard quemPediu === webView, let aceite else { return recusar(.tipoDesconhecido) }
+            abrirExterno(aceite.deletingLastPathComponent().appendingPathComponent("drive"))
+            return await responder(await entrada.situacao(), a: quemPediu)
         case .success(.abrirAceite):
             // O endereço é o do app: a página não diz para onde o navegador vai.
             if let aceite { abrirExterno(aceite) }

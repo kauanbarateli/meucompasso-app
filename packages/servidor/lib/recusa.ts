@@ -8,6 +8,8 @@ const RECUSAS = {
     "Reduza as dimensões, a profundidade de cor ou os metadados da imagem. Cada lado aceita até 16.384 pixels; imagens complexas têm limite menor.",
   ],
   sem_sessao: [401, "Entre de novo para continuar."],
+  conta_suspensa: [403, "A conta está suspensa enquanto aguarda a exclusão."],
+  conta_excluida: [410, "A conta foi excluída."],
   sem_permissao: [403, "Este acesso não permite essa ação."],
   aceite_pendente: [
     403,

@@ -33,4 +33,18 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     prazo: "Enquanto o registro e a conta existirem, no máximo os dez últimos.",
     recebe: ["hospedagem", "banco"],
   },
+  {
+    tabela: "public.shortcut_choices",
+    colunas: {
+      owner_id: "identificacao",
+      combos: "texto",
+      version: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda: "Os atalhos de teclado que você trocou: o comando e a combinação de teclas.",
+    para: "Valer os mesmos atalhos no navegador e no Mac.",
+    prazo: "Enquanto a conta existir.",
+    recebe: ["hospedagem", "banco"],
+  },
 ];

@@ -146,7 +146,7 @@ export const dadosDoAssistente: DadosDaConta = {
       .execute();
     return { permissoes, uso };
   },
-  async excluir(contexto) {
+  async excluirDoTitular(contexto) {
     const { banco, titular } = contexto;
     await travarOrcamento(contexto);
     await banco.deleteFrom("ai_usage").where("owner_id", "=", titular).execute();

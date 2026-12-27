@@ -66,6 +66,11 @@ type Props = {
   preparar: (tarefa: Tarefa, movimento: MovimentoDoQuadro) => () => Promise<void>;
   agora: () => Instante;
   prazo: (tarefa: Tarefa) => string;
+  /**
+   * Para onde vai o pedido de mudar a situação de uma tarefa de fora. O cartão não sai do lugar:
+   * só muda quando a origem confirmar. Sem isto, a situação é só da origem.
+   */
+  moverNaOrigem?: (tarefa: Tarefa, coluna: ColunaDoQuadro) => void;
 };
 
 function mostrarMovimentos(
@@ -107,7 +112,16 @@ function limitar(coluna: ColunaDoQuadro, itens: Tarefa[], limite: number) {
   return itens.filter(({ id }) => recentes.has(id));
 }
 
-export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }: Props) {
+export function Quadro({
+  tarefas,
+  filtro,
+  criar,
+  abrir,
+  preparar,
+  agora,
+  prazo,
+  moverNaOrigem,
+}: Props) {
   const nome = useId();
   const raiz = useRef<HTMLDivElement>(null);
   const [limites, setLimites] = useState(INICIAIS);
@@ -206,7 +220,9 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
 
   function mover(tarefa: Tarefa, destino: MovimentoDoQuadro) {
     if (tarefa.source && colunaDoQuadro(tarefa.status) !== destino.coluna) {
-      setAnuncio("A situação desta tarefa é definida na origem.");
+      if (!moverNaOrigem) return setAnuncio("A situação desta tarefa é definida na origem.");
+      setAnuncio("Confira a mudança antes de ela ir para a origem.");
+      moverNaOrigem(tarefa, destino.coluna);
       return;
     }
     setFixados(new Set([tarefa.id]));
@@ -301,7 +317,7 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
     const vertical = evento.key === "ArrowUp" ? -1 : evento.key === "ArrowDown" ? 1 : 0;
     if (!horizontal && !vertical) return;
     evento.preventDefault();
-    if (tarefa.source && horizontal) {
+    if (tarefa.source && horizontal && !moverNaOrigem) {
       setAnuncio("A situação desta tarefa é definida na origem.");
       return;
     }
@@ -315,7 +331,7 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
     if (!secao || !raiz.current?.contains(secao)) return false;
     const coluna = COLUNAS_DO_QUADRO.find((item) => item === secao.dataset.colunaQuadro);
     if (!coluna) return false;
-    if (p.arraste.tarefa.source && coluna !== p.arraste.origem) return false;
+    if (p.arraste.tarefa.source && !moverNaOrigem && coluna !== p.arraste.origem) return false;
     const lista = candidatos(p.arraste.tarefa, coluna);
     const cartao = alvo?.closest<HTMLElement>("[data-cartao-quadro]");
     if (cartao?.dataset.cartaoQuadro === p.arraste.tarefa.id || alvo?.closest(".quadro-destino"))

@@ -4,21 +4,28 @@
  * dados, sintéticos, são gravados como o serviço grava.
  */
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomFillSync } from "node:crypto";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, onTestFinished } from "vitest";
 import transcricaoSintetica from "../../../contracts/timbro/v1/transcricao.exemplo.json" with {
   type: "json",
 };
+import { contaNoServidor } from "../../../modules/conta/servidor.ts";
+import { tarefasNoServidor } from "../../../modules/tarefas/servidor.ts";
+import { criarGeradorDeIds } from "../../../packages/base/gerador-de-ids.ts";
+import type { Id } from "../../../packages/base/identificadores.ts";
+import { instante } from "../../../packages/base/tempo.ts";
+import { criarBanco } from "../../../packages/servidor/banco.ts";
+import { criarEliminacao } from "../../../packages/servidor/eliminacao.ts";
 import { conteiner } from "../../banco/conteiner.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
 import { criarArmazem } from "../armazem.ts";
 import { consolidar, copiar as copiarNoDestino } from "../copia.ts";
-import { registrarExclusao } from "../exclusoes.ts";
+import { lerExclusoes, registrarExclusao, registroNoArmazem } from "../exclusoes.ts";
 import { montar } from "../montagem.ts";
 import { lerPonto, numeroDoUltimoPonto } from "../ponto.ts";
 import { restaurar } from "../restauracao.ts";
@@ -481,13 +488,21 @@ it("a limpeza diária dos códigos vencidos mantém as 30 rodadas em trecho", {
 }, async () => {
   const origem = await cenario.origem();
   const { armazem } = destino();
-  const rodar = (instante: Date) =>
-    copiar({
+  // Milissegundos da rodada e, deles, os da conferência. Saem também quando o prazo estoura, e
+  // dizem se o tempo vai crescendo com os trechos ou se uma rodada parou.
+  const tempos: [number, number][] = [];
+  onTestFinished(() => console.log(JSON.stringify({ limpezaEm: tempos })));
+  const rodar = async (instante: Date) => {
+    const inicio = performance.now();
+    const copia = await copiar({
       origem: origem.servidor,
       armazem,
       armazenamento: cenario.arquivos,
       agora: () => instante,
     });
+    tempos.push([Math.round(performance.now() - inicio), copia.conferencia.duracaoMs]);
+    return copia;
+  };
   await cenario.sql(origem.base, "DELETE FROM identity.verification");
   await rodar(AGORA);
 
@@ -574,6 +589,12 @@ async function semearTranscricao(base: string, titular: string) {
       INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
       SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
       RETURNING owner_id, id
+    ), derivados AS (
+      INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+      SELECT owner_id, gen_random_uuid(), id, 1, 'resumo', '{"pontos":[]}'::jsonb, now() FROM documento
+    ), estado_do_resumo AS (
+      INSERT INTO meeting_summary_state (owner_id, id, source_revision, status, changed_at)
+      SELECT owner_id, id, 1, 'pronto', now() FROM documento
     ), publicacao AS (
       INSERT INTO meeting_publications
         (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
@@ -680,6 +701,10 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        VALUES ('module', 'agenda', true, 'ensaio sintetico', 'responsavel')`,
     `INSERT INTO operation_switches.overdue_alerts (change_id, alerted_at)
        SELECT id, now() FROM operation_switches.changes LIMIT 1`,
+    `INSERT INTO account_erasures (owner_id, reason, started_at, retry_at)
+       SELECT owner_id, 'pedido', now(), now() FROM accounts ORDER BY owner_id DESC LIMIT 1`,
+    `INSERT INTO identity.deleted_account_tokens (token_hash, expires_at)
+       VALUES (repeat('t', 43), now() + interval '1 day')`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
@@ -904,6 +929,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, gen_random_uuid(), id, 'calendario-da-copia', 'Calendário sintético',
               true, now(), 'web'
          FROM connections WHERE owner_id = $1 AND service = 'google'`,
+    `INSERT INTO google_drive_items (owner_id, id, connection_id, external_id, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'arquivo-da-copia', now(), now(), 'web'
+         FROM connections WHERE owner_id = $1 AND service = 'google'`,
     `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
        SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now()
          FROM google_calendars WHERE owner_id = $1`,
@@ -916,6 +944,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
               decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes'
+         FROM connections WHERE owner_id = $1`,
+    `INSERT INTO connection_request_starts (owner_id, id, session_hash, created_at)
+       SELECT owner_id, gen_random_uuid(), decode(repeat('34', 32), 'hex'), now()
          FROM connections WHERE owner_id = $1`,
     `INSERT INTO connection_revocations (owner_id, id, service, external_id)
        VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'outra-conta-sintetica')`,
@@ -943,6 +974,16 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO clickup_notice_losses (owner_id, task_id, connection_id, lost_at)
        SELECT l.owner_id, l.id, c.id, now() FROM clickup_task_links l
        JOIN connections c ON c.owner_id = l.owner_id AND c.service = 'google' WHERE l.owner_id = $1`,
+    `INSERT INTO vault_items (owner_id, item_id, version, envelope, changed_at, changed_channel)
+       VALUES ($1, gen_random_uuid(), 1, decode('01' || repeat('00', 284), 'hex'), now(), 'web')`,
+    `INSERT INTO private_access_attempts (owner_id, scope, resource_id, channel, failures)
+       VALUES ($1, 'sintetico', gen_random_uuid(), 'senha', 1)`,
+    `INSERT INTO private_access_epochs (owner_id, scope, resource_id)
+       VALUES ($1, 'sintetico', gen_random_uuid())`,
+    `INSERT INTO private_access_passes
+       (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+       VALUES ($1, 'sintetico', gen_random_uuid(), 1, gen_random_uuid(), repeat('a', 43),
+               decode(repeat('ab', 32), 'hex'), now() + interval '5 minutes')`,
     `INSERT INTO connection_account_deletions (owner_id, started_at)
        SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
     `INSERT INTO panel_profiles (owner_id, state, version, changed_at, changed_channel)
@@ -950,11 +991,35 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO appearance
        (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
      VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,
+    `INSERT INTO shortcut_choices (owner_id, combos, version, changed_at, changed_channel)
+     VALUES ($1, '{"tarefas.nova":null}', 2, now(), 'web')`,
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
 
   await semearTranscricao(origem.base, a as string);
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO meeting_calendar_rules (owner_id,id,calendar_id,enabled,changed_at,changed_channel)
+    SELECT owner_id,gen_random_uuid(),id,true,now(),'web' FROM google_calendars WHERE owner_id=$1 LIMIT 1`,
+    [a],
+  );
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO meeting_occurrence_refs
+    (owner_id,id,rule_id,rule_version,device_id,occurrence_key,occurrence_version,starts_at,ends_at,expires_at)
+    SELECT owner_id,gen_random_uuid(),id,version,repeat('a',43),'evento-sintetico','v1',now(),now(),now()+interval '30 days'
+    FROM meeting_calendar_rules WHERE owner_id=$1 LIMIT 1`,
+    [a],
+  );
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO meeting_event_links
+    (owner_id,document_id,calendar_id,occurrence_key,occurrence_version,starts_at,ends_at,changed_at,changed_channel)
+    SELECT t.owner_id,t.id,c.id,'evento-sintetico','v1',now(),now(),now(),'web'
+    FROM drive_transcripts t JOIN google_calendars c ON c.owner_id=t.owner_id WHERE t.owner_id=$1 LIMIT 1`,
+    [a],
+  );
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,
@@ -1415,6 +1480,34 @@ describe("a lista externa de exclusões", () => {
     expect(resultado).toMatchObject({ exclusoesReaplicadas: 1, exclusoesSemEfeito: 1 });
   });
 
+  it("pede a reconstrução do índice da busca, que ficaria com o que se apagou", async () => {
+    const { origem, armazem } = await doisPontos();
+    const tarefa = await umaTarefa(origem.base);
+    await cenario.sql(
+      origem.base,
+      `INSERT INTO search_entries (owner_id, entity_type, entity_id, title_words, words, changed_at)
+       SELECT owner_id, 'tarefa', id, ' sintetica', ' sintetica', now() FROM tasks WHERE id = $1`,
+      [tarefa.id],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => DEPOIS(33),
+    });
+    await registrarExclusao(armazem, tarefa, DEPOIS(35));
+
+    const base = cenario.baseNova();
+    await restauro(armazem, 40, { destino: cenario.servidor(base) });
+
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT count(*)::int AS pedidos FROM jobs WHERE kind = 'busca' AND entity_type = 'indice'",
+      ),
+    ).toEqual([{ pedidos: 1 }]);
+  });
+
   it("a exclusão vale para a versão registrada e preserva a versão posterior", async () => {
     const { origem, armazem } = await doisPontos();
     const tarefa = await umaTarefa(origem.base);
@@ -1515,6 +1608,48 @@ describe("exclusões e revogações posteriores à cópia", () => {
         "SELECT deleted_active FROM activity_private.active_people_daily WHERE series = repeat('a', 64) AND deleted_active > 0",
       ),
     ).toEqual([{ deleted_active: 1 }]);
+  });
+
+  it("a exclusão feita pelo serviço é anotada antes, e a conta não volta da cópia", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+
+    const relogio = { agora: () => instante(DEPOIS(5).toISOString()) };
+    const { host, porta, usuario, senha, banco: database } = cenario.servico(origem.base);
+    const banco = criarBanco({ host, port: porta, user: usuario, password: senha, database });
+    try {
+      // A conta separada há trinta dias, como a disputa de endereço a deixa.
+      await banco.conexoes.query(
+        `INSERT INTO identity.separated_access (user_id, separated_at, expires_at)
+         VALUES ($1, $2::timestamptz - interval '31 days', $2::timestamptz - interval '1 day')`,
+        [a, relogio.agora()],
+      );
+      await criarEliminacao({
+        banco,
+        conta: contaNoServidor,
+        modulos: [contaNoServidor, tarefasNoServidor],
+        relogio,
+        ids: criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync }),
+        registrar: () => {},
+        registroDeExclusoes: registroNoArmazem(armazem),
+      }).excluirAgora(a as Id, "separacao");
+    } finally {
+      await banco.fechar();
+    }
+    const contas = "SELECT owner_id FROM accounts ORDER BY owner_id";
+    expect(await cenario.sql(origem.base, contas)).toEqual([{ owner_id: b }]);
+    expect(lerExclusoes(armazem).exclusoes).toEqual([{ kind: "account", owner_id: a }]);
+
+    const base = await restaurarEmBaseNova(armazem, 20);
+
+    expect(await cenario.sql(base, contas)).toEqual([{ owner_id: b }]);
   });
 
   it("apagam a conta com nota em caderno, sem passar pelas visões da cópia", async () => {

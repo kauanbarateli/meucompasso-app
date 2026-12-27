@@ -7,6 +7,8 @@ import { useRef, useState } from "react";
 import type { z } from "zod";
 import type { estadoGoogleDaAgenda } from "../contrato.ts";
 
+import { GOOGLE_SEM_INTERNET, useAgendaNoMac } from "./no-mac.tsx";
+
 type Estado = z.infer<typeof estadoGoogleDaAgenda>;
 
 export function FiltroGoogle({
@@ -28,6 +30,7 @@ export function FiltroGoogle({
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const pendente = useRef<Operacao | null>(null);
+  const { semInternet } = useAgendaNoMac();
   if (!estado.accounts.length) return null;
   const formato = new Intl.DateTimeFormat("pt-BR", {
     hour: "2-digit",
@@ -126,8 +129,12 @@ export function FiltroGoogle({
         ) : null,
       )}
       {aberto && (
-        <fieldset className="agenda-filtro-lista" disabled={ocupado || Boolean(pendente.current)}>
+        <fieldset
+          className="agenda-filtro-lista"
+          disabled={semInternet || ocupado || Boolean(pendente.current)}
+        >
           <legend>Contas exibidas</legend>
+          {semInternet && <p>{GOOGLE_SEM_INTERNET}</p>}
           <Selecao
             rotulo={lerProduto().nome}
             checked={estado.filter.own_visible}

@@ -25,6 +25,8 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   { nome: "financas.escrever", texto: "Lançar, pagar e alterar as suas finanças" },
   { nome: "avisos.ler", texto: "Ver os seus avisos" },
   { nome: "avisos.escrever", texto: "Marcar, adiar e desligar os seus avisos" },
+  { nome: "operacoes.ler", texto: "Ver o andamento das mudanças enviadas a outros serviços" },
+  { nome: "operacoes.confirmar", texto: "Confirmar mudanças em outros serviços" },
   { nome: "biblioteca.ler", texto: "Ver os seus livros, filmes, séries e o progresso deles" },
   {
     nome: "biblioteca.escrever",
@@ -42,6 +44,7 @@ export const CLIENTES_NATIVOS_DELEGADOS = {
     capacidades: [
       { nome: "transcricoes.publicar", texto: "Publicar transcrições confirmadas" },
       { nome: "transcricoes.consultar", texto: "Consultar recibos das publicações" },
+      { nome: "transcricoes.ocorrencias", texto: "Ver reuniões dos calendários autorizados" },
       { nome: "transcricoes.retirar", texto: "Retirar publicações autorizadas" },
     ],
     naoEnvia: "Não envia áudio, gravações ou reuniões não confirmadas.",

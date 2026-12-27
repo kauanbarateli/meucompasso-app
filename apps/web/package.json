@@ -17,6 +17,8 @@
     "vitrine:next:build": "FN03_VITRINE=1 next build",
     "verificar:producao": "node verificar-producao.mjs",
     "roteiro:compilar": "next build && vite build --config vite.roteiro.config.ts",
+    "roteiro:uso:compilar": "USO_LOCAL=1 USO_DIST=.next-uso next build && vite build --config vite.roteiro.config.ts",
+    "roteiro:uso": "ROTEIRO_USO=1 node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.roteiro.config.ts --project=next primeiro-dia.spec.ts",
     "roteiro": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.roteiro.config.ts"
   },
   "dependencies": {

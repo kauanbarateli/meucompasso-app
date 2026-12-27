@@ -87,12 +87,18 @@ test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ 
   const foto = await cabecalho.locator("img").boundingBox();
   const bloco = await page.locator(".tarefas-de-hoje").boundingBox();
   const data = await cabecalho.locator("p").boundingBox();
-  perto(faixa?.height, 150);
-  perto(foto?.height, 157);
+  const saudacao = await cabecalho.locator("h1").boundingBox();
+  const perfil = await cabecalho.getByRole("button", { name: /^Escolher perfil:/ }).boundingBox();
+  // O quadro 3-162 inclui os controles de perfil acima da saudação.
+  perto(faixa?.height, 198);
+  perto(foto?.height, 205);
+  perto(perfil?.x, 250);
+  perto(perfil?.y, 19);
+  perto(saudacao?.y, 72);
   perto(bloco?.x, 250);
-  perto(bloco?.y, 120);
+  perto(bloco?.y, 168);
   perto(data?.x, 252);
-  perto(data?.y, 74);
+  perto(data?.y, 122);
   const camadas = await cabecalho.evaluate(
     (elemento) => getComputedStyle(elemento, "::before").backgroundImage,
   );

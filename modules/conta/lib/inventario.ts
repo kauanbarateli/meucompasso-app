@@ -18,14 +18,16 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       timezone: "texto",
       declined_timezones: "texto",
       created_at: "tecnico",
+      deletion_requested_at: "tecnico",
+      deletion_due_at: "tecnico",
       changed_at: "tecnico",
       changed_channel: "tecnico",
       // Só o serviço usa esta correspondência para o diagnóstico. Exportá-la ligaria o UUID à conta.
       diagnostic_ref: "tecnico",
     },
     guarda:
-      "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
-    para: "Saber que dia é hoje para você.",
+      "O fuso horário que você escolheu, os fusos que você recusou usar, a criação da conta e as datas do pedido de exclusão.",
+    para: "Saber que dia é hoje e controlar a espera da exclusão.",
     prazo: "Enquanto a conta existir.",
     recebe: ["hospedagem", "banco"],
   },
@@ -61,7 +63,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda:
       "O nome de exibição, as referências à foto e à imagem do Painel, o foco da imagem e os atalhos pessoais.",
-    para: "Mostrar seu perfil e os atalhos que você escolheu.",
+    para: "Mostrar seu perfil, a imagem do Painel e os atalhos que você escolheu.",
     prazo: "Enquanto a conta existir.",
     recebe: ["hospedagem", "banco"],
   },

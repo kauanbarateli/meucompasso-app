@@ -29,7 +29,13 @@ export async function capturaGuardada(porta: PortaDeDados, id: string) {
   const item = [...lido.pendentes, ...lido.arquivadas, ...lido.convertidas].find(
     (outra) => outra.id === id,
   );
-  return item && { version: item.version, text: item.text };
+  return (
+    item && {
+      version: item.version,
+      text: item.text,
+      convertida: lido.convertidas.some((outra) => outra.id === id),
+    }
+  );
 }
 
 /**

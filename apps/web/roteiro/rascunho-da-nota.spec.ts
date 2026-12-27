@@ -23,13 +23,21 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   page,
   context,
 }) => {
+  // Um passo que travar diz o nome, em vez de só esgotar o caso.
+  context.setDefaultTimeout(15_000);
+  // O relógio, um só para o contexto, passa das pausas de quem escreve sem o caso parar nelas.
+  await page.clock.install();
+  const passarDaPausa = () => page.clock.fastForward(6_000);
   const a = await criarConta();
   const b = await criarConta();
   await entrarEAutorizar(page, a);
   await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  // Digitado antes de o título ter o foco, o começo se perde.
+  await expect(page.getByRole("textbox", { name: "Título" })).toBeFocused();
   await page.keyboard.type("Ata sintética");
   await texto(page).click();
   await page.keyboard.type("Fica marcada na terça");
+  await passarDaPausa();
   await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
 
   const outra = await context.newPage();
@@ -38,6 +46,7 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   await texto(outra).click();
   await outra.keyboard.press("ControlOrMeta+a");
   await outra.keyboard.type("Fica marcada na quinta");
+  await passarDaPausa();
   await expect(situacao(outra)).toContainText("Salvo", { timeout: 15_000 });
   await outra.close();
 
@@ -50,6 +59,7 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   await texto(page).click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Fica marcada na sexta");
+  await passarDaPausa();
   await expect(page.locator(".nota-problema").first()).toContainText("não foi guardado", {
     timeout: 15_000,
   });

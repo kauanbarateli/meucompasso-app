@@ -286,6 +286,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     tabela: "public.statement_import_maps",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       account_id: "tecnico",
       mapping: "texto",
       changed_at: "tecnico",
@@ -316,6 +317,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     tabela: "public.statement_import_rows",
     colunas: {
       owner_id: "identificacao",
+      version: "tecnico",
       batch_id: "tecnico",
       account_id: "tecnico",
       row_number: "tecnico",

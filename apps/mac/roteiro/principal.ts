@@ -122,7 +122,7 @@ let revisaoDoSync = idsDoSync.novo();
 let acessoSimuladoVence = Date.now() + 60 * 60_000;
 
 type Mensagem =
-  | { type: "acesso" | "entrar" | "cancelarEntrada" | "abrirAceite" }
+  | { type: "acesso" | "entrar" | "cancelarEntrada" | "abrirAceite" | "abrirDriveGoogle" }
   | {
       type: "copia";
       action: "situacao" | "ler" | "recuperar" | "motorLer" | "motorGravar" | "motorReceber";
@@ -172,7 +172,11 @@ async function atender(mensagem: Mensagem) {
   // Cancelar depois de a entrada terminar não desfaz nada, como no app.
   if (mensagem.type === "cancelarEntrada" && lerAcesso().status !== "conectado")
     ponteSimulada.acessar({ status: "entrada" });
-  if (["acesso", "entrar", "cancelarEntrada", "abrirAceite"].includes(mensagem.type)) {
+  if (
+    ["acesso", "entrar", "cancelarEntrada", "abrirAceite", "abrirDriveGoogle"].includes(
+      mensagem.type,
+    )
+  ) {
     return { ...sobreOAcesso, access: lerAcesso() };
   }
   if (mensagem.type === "alertas") {

@@ -68,6 +68,11 @@ export function criarRotaDaPreviaDeExtrato(fontes: FontesDaApi) {
       const modulo = fontes.modulos.find((item) => item.id === "financas");
       if (!modulo || modulo.liberado?.(sessao.titular) === false)
         throw new Recusa("nao_encontrado");
+      // O aceite dos textos vem antes de o arquivo ser lido: quem não aceitou não tem o que
+      // mandar conferir (ADR 0026).
+      await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
+        contaComAceite(fontes, banco, sessao.titular),
+      );
       const dados = await lerPedido(pedido);
       const resultado = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
         const conta = await contaComAceite(fontes, banco, sessao.titular);

@@ -9,9 +9,13 @@ export interface QuemPede {
   capacidades: "todas" | ReadonlySet<string>;
 }
 
-/** A operação reservada ao aplicativo não existe para quem é de fora. */
-export const reservadaAOutros = ({ doAplicativo }: QuemPede, acesso: AcessoDaOperacao) =>
+/** A operação reservada ao aplicativo não se alcança de fora. */
+const reservadaAOutros = ({ doAplicativo }: QuemPede, acesso: AcessoDaOperacao) =>
   acesso.soNoAplicativo === true && !doAplicativo;
+
+/** E, salvo a que diz a recusa, nem existe para quem é de fora. */
+export const escondidaDeQuemPede = (quem: QuemPede, acesso: AcessoDaOperacao) =>
+  reservadaAOutros(quem, acesso) && !acesso.recusaDita;
 
 export function podeAlcancar(quem: QuemPede, acesso: AcessoDaOperacao): boolean {
   if (reservadaAOutros(quem, acesso)) return false;

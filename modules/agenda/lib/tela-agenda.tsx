@@ -1,4 +1,4 @@
-import { type DiaCivil, diaCivilDe, instante, somarDias } from "@app/base/tempo";
+import { type DiaCivil, diaCivilDe, fuso, instante, somarDias } from "@app/base/tempo";
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
@@ -12,7 +12,8 @@ import { envioIncerto } from "./falhas-de-envio.ts";
 import { FiltroGoogle } from "./filtro-google.tsx";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
 import { JanelaDaAgenda, type NoEvento } from "./janela-evento.tsx";
-import { mascararFiltro, useMascaraDoFiltro } from "./mascara-filtro.ts";
+import { filtrosIguais, mascararFiltro, useMascaraDoFiltro } from "./mascara-filtro.ts";
+import { AvisoDaAgendaNoMac } from "./no-mac.tsx";
 import {
   diaCurto,
   diaPorExtenso,
@@ -29,12 +30,19 @@ export function solicitarAberturaDoPainel(conta: string, ocorrencia: HorarioDaSe
   aberturaDoPainel = { conta, ocorrencia };
 }
 
+const fusoDoAparelho = () => fuso(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
   const cliente = useCliente();
   const { dados, erro, reler, irPara } = useSemanaDaAgenda();
   const [agora, setAgora] = useState(() => cliente.relogio.agora());
   const [escolha, escolherDia] = useState<DiaCivil | null>(null);
   const mascara = useMascaraDoFiltro(cliente.dados.conta);
+  // Quando o serviço já responde com o filtro escolhido, quem manda na grade volta a ser ele.
+  useEffect(() => {
+    if (mascara && dados?.google && filtrosIguais(mascara, dados.google.filter))
+      mascararFiltro(cliente.dados.conta, null);
+  }, [cliente.dados.conta, dados, mascara]);
   const [externa, setExterna] = useState<{
     ocorrencia: HorarioDaSemana;
     acionador: HTMLElement;
@@ -196,7 +204,8 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
               </Botao>
               {dados.google && (
                 <FiltroGoogle
-                  estado={dados.google}
+                  // A caixa mostra a escolha na hora, e a próxima parte dela, não da leitura velha.
+                  estado={mascara ? { ...dados.google, filter: mascara } : dados.google}
                   fuso={dados.time_zone}
                   reler={reler}
                   aoFiltrar={(filtro) => mascararFiltro(cliente.dados.conta, filtro)}
@@ -209,6 +218,7 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
             </div>
             <LegendaDaAgenda />
           </div>
+          <AvisoDaAgendaNoMac fuso={dados.time_zone} />
           {avisoDaSemana && !janela && (
             <div className="agenda-aviso">
               <p role="status">{avisoDaSemana}</p>
@@ -312,6 +322,12 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
           {codigo !== "sem_permissao" && (
             <Botao variante="horizonte" onClick={reler}>
               Tentar novamente
+            </Botao>
+          )}
+          {/* De uma semana que a cópia não tem, o caminho de volta não depende da rede. */}
+          {semConexao && (
+            <Botao variante="texto" onClick={() => irPara(diaCivilDe(agora, fusoDoAparelho()))}>
+              Voltar para esta semana
             </Botao>
           )}
         </TelaEstado>

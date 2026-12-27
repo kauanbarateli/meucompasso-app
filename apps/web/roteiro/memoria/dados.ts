@@ -31,6 +31,7 @@ import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { diaCivil, diaCivilDe, type Fuso, instante, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
+import type { ResumoDaReuniao } from "@app/reunioes/contrato";
 import { movimentoDaTarefa } from "@app/tarefas/contrato";
 import {
   montarListaDeTarefas,
@@ -71,6 +72,10 @@ export interface Controle {
   soltar(fim?: DesfechoDoEnvio): void;
   derrubarConsultas: boolean;
   drive?: ConsultaDoDrive;
+  googleContas?: unknown;
+  googleArquivos?: unknown;
+  googleNavegacao?: unknown;
+  resumoDaReuniao?: ResumoDaReuniao;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
@@ -118,6 +123,17 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const biblioteca = estado.biblioteca;
   const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
   const ajustesDeIa = ajustesDeIaDeProva(Boolean(cenarioDaIa));
+  let regraDeTranscricao: {
+    id: string;
+    calendar_id: string;
+    enabled: boolean;
+    version: number;
+  } | null = null;
+  const calendarioDeTranscricao = "00000000-0000-4000-8000-000000000601";
+  const vinculosDeTranscricao = new Map<
+    string,
+    { calendar_id: string; occurrence_key: string; version: number }
+  >();
   let dispositivosDeTranscricao = [
     {
       id: "a".repeat(43),
@@ -427,9 +443,38 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           throw new FalhaDeDados("sem_permissao", "Sem permissão.");
         return structuredClone(ajustesDeIa);
       }
+      if (nome === "regrasDeTranscricao")
+        return {
+          calendars: [
+            {
+              calendar_id: calendarioDeTranscricao,
+              name: "Trabalho sintético",
+              rule: structuredClone(regraDeTranscricao),
+              next: null,
+            },
+          ],
+        };
+      if (nome === "candidatosDeVinculoDeTranscricao") {
+        const documento = parametros?.id ?? "";
+        const candidatos = ["evento-a", "evento-b"].map((chave) => ({
+          calendar_id: calendarioDeTranscricao,
+          calendar_name: "Trabalho sintético",
+          occurrence_key: chave,
+          occurrence_version: "versao-sintetica",
+          title: `Reunião ${chave}`,
+          starts_at: "2026-03-16T14:00:00.000Z",
+          ends_at: "2026-03-16T15:00:00.000Z",
+        }));
+        return { link: vinculosDeTranscricao.get(documento) ?? null, candidates: candidatos };
+      }
       if (nome === "conexoesDeTranscricao")
         return { devices: structuredClone(dispositivosDeTranscricao) };
-      if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
+      if (nome === "contasConectadas")
+        return structuredClone(
+          controle.googleContas ?? { servicos: [], conexoes: [], conectando: [] },
+        );
+      if (nome === "arquivosGoogle") return structuredClone(controle.googleArquivos ?? null);
+      if (nome === "navegarDriveGoogle") return structuredClone(controle.googleNavegacao ?? null);
       // A Central vazia: o sino está no Painel e a seção em Ajustes.
       if (nome === "centralDeAvisos") {
         return {
@@ -725,6 +770,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
+      if (nome === "resumoDaReuniao")
+        return (
+          controle.resumoDaReuniao ?? {
+            revision: 1,
+            version: null,
+            status: "vazio",
+            points: [],
+            availability: "sem_fontes",
+            estimated_cents: null,
+            parts: null,
+          }
+        );
       if (nome === "detalheDaTranscricao" || nome === "trechosDaTranscricao") {
         const curta = "00000000-0000-4000-8000-000000000101";
         const longa = "00000000-0000-4000-8000-000000000102";
@@ -737,6 +794,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
               parametros.id === longa
                 ? "Reunião sintética de quatro horas"
                 : "Reunião sintética curta",
+            revision: 1,
             startedAt: "2026-03-16T14:00:00Z",
             durationMs: parametros.id === longa ? 14_400_000 : 15_000,
             speakers: [
@@ -761,7 +819,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
             parts: 1,
           };
         });
-        return { items, nextOffset: limite < quantidade ? limite : null };
+        return { revision: 1, items, nextOffset: limite < quantidade ? limite : null };
       }
       if (nome === "drive") {
         return (
@@ -812,7 +870,74 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
         const conflito = conflitoDeHorario(operacao);
+        let versaoDoVinculo: number | null = null;
+        if (
+          ["vincularTranscricaoAoEvento", "alterarVinculoDaTranscricao"].includes(operacao.command)
+        ) {
+          const anterior = vinculosDeTranscricao.get(operacao.entity_id);
+          const calendario = operacao.changes.calendar_id?.next;
+          const chave = operacao.changes.occurrence_key?.next;
+          if (
+            typeof calendario === "string" &&
+            typeof chave === "string" &&
+            (operacao.command === "vincularTranscricaoAoEvento"
+              ? !anterior
+              : anterior?.version === operacao.observed_version)
+          ) {
+            versaoDoVinculo = (anterior?.version ?? 0) + 1;
+            vinculosDeTranscricao.set(operacao.entity_id, {
+              calendar_id: calendario,
+              occurrence_key: chave,
+              version: versaoDoVinculo,
+            });
+          }
+        }
+        let versaoDaRegra: number | null = null;
+        if (
+          operacao.command === "criarRegraDeTranscricao" &&
+          operacao.changes.calendar_id?.next === calendarioDeTranscricao &&
+          !regraDeTranscricao
+        ) {
+          regraDeTranscricao = {
+            id: operacao.entity_id,
+            calendar_id: calendarioDeTranscricao,
+            enabled: operacao.changes.enabled?.next === true,
+            version: 1,
+          };
+          versaoDaRegra = 1;
+        }
+        if (
+          operacao.command === "alterarRegraDeTranscricao" &&
+          regraDeTranscricao?.id === operacao.entity_id &&
+          regraDeTranscricao.version === operacao.observed_version &&
+          typeof operacao.changes.enabled?.next === "boolean"
+        ) {
+          regraDeTranscricao = {
+            ...regraDeTranscricao,
+            enabled: operacao.changes.enabled.next,
+            version: regraDeTranscricao.version + 1,
+          };
+          versaoDaRegra = regraDeTranscricao.version;
+        }
         let versaoDoAparelho: number | null = null;
+        if (controle.resumoDaReuniao && operacao.command === "gerarResumoDaReuniao") {
+          controle.resumoDaReuniao = {
+            ...controle.resumoDaReuniao,
+            status: "pronto",
+            version: (controle.resumoDaReuniao.version ?? 0) + 1,
+            points: [{ texto: "Ponto sintético", falas: ["00000000-0000-4000-8000-000000000002"] }],
+          };
+          versaoDoAparelho = controle.resumoDaReuniao.version;
+        }
+        if (controle.resumoDaReuniao && operacao.command === "apagarResumoDaReuniao") {
+          controle.resumoDaReuniao = {
+            ...controle.resumoDaReuniao,
+            status: "vazio",
+            version: (controle.resumoDaReuniao.version ?? 0) + 1,
+            points: [],
+          };
+          versaoDoAparelho = controle.resumoDaReuniao.version;
+        }
         if (operacao.command === "encerrarConexaoDeTranscricao") {
           const id = operacao.changes.device_id?.next;
           if (dispositivosDeTranscricao.some((item) => item.id === id)) {
@@ -823,7 +948,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         const version =
           leitura || conflito !== null
             ? null
-            : (versaoDoAparelho ?? comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
+            : (versaoDoVinculo ??
+              versaoDaRegra ??
+              versaoDoAparelho ??
+              comandoDaIaDeProva(ajustesDeIa, operacao) ??
+              aplicar(operacao));
         feito = {
           conteudo,
           recibo: leitura ?? {

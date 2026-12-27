@@ -6,14 +6,12 @@ import { recusarPorVersao } from "@app/servidor/api";
 import { comPrazoDaCopia } from "@app/servidor/banco";
 import { cookieDeRascunhoNaEntrada } from "@app/servidor/rascunho";
 import { pendenciasDePublicacao, TEXTOS, textosAtuais } from "../legal/textos.ts";
+import { emCasa } from "./casa.ts";
 import { lerCorpo } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 import { responsavelPelosDados } from "./responsavel.ts";
 import { enviarConfirmacao } from "./rotas-de-confirmacao.ts";
-
-/** Nomes que só existem na própria máquina. */
-const EM_CASA = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
  * Se o cadastro está aberto: a tela de entrada, a de cadastro, a rota e a página pública
@@ -35,17 +33,6 @@ export function cadastroAberto(
     !rascunho &&
     pendenciasDePublicacao(textos).length === 0 &&
     responsavelPelosDados(ambiente) !== null
-  );
-}
-
-export function emCasa(origem: string | undefined): boolean {
-  const endereco = origem && URL.canParse(origem) ? new URL(origem) : null;
-  // A origem inteira, e não um pedaço dela: `localhost.exemplo.com` não é a casa.
-  return (
-    endereco !== null &&
-    endereco.origin === origem &&
-    /^https?:$/.test(endereco.protocol) &&
-    EM_CASA.has(endereco.hostname)
   );
 }
 

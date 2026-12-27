@@ -23,6 +23,8 @@ test("a edição recusada aparece ao lado da que ficou, e as duas viram notas", 
   await expect(page.locator("html[data-vigia]")).toBeAttached();
   await page.locator(`a[href="${ENDERECOS.notas}"]`).first().click();
   await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  // Digitado antes de o título ter o foco, o começo se perde.
+  await expect(page.getByRole("textbox", { name: "Título" })).toBeFocused();
   await page.keyboard.type("Reunião sintética");
   await texto(page).click();
   await page.keyboard.type("Fica marcada na terça");

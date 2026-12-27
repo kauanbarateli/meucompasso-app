@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it, vi } from "vitest";
 import { FalhaDeDados, type Operacao } from "../dados.ts";
 import { abrirDadosDoMac, acessoDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
+import { recusaDoPedidoPrivado } from "../privadas.ts";
 
 const PASTA = new URL("../../../contracts/ponte-mac/v1/", import.meta.url);
 const ler = (arquivo: string) => JSON.parse(readFileSync(new URL(arquivo, PASTA), "utf8"));
@@ -51,12 +52,23 @@ describe("contrato da ponte em TypeScript", () => {
 
   it("aceita os exemplos de pedido", () => {
     for (const arquivo of exemplos("pedido")) {
-      expect(recusaDoPedido(ler(arquivo)), arquivo).toBeNull();
+      const pedido = ler(arquivo) as { type?: string };
+      const recusa =
+        pedido.type === "privada" || pedido.type === "enviarPrivado"
+          ? recusaDoPedidoPrivado(pedido)
+          : recusaDoPedido(pedido);
+      expect(recusa, arquivo).toBeNull();
     }
   });
 
   it.each(ler("casos.json") as Caso[])("decide como o Swift: $caso", (caso) => {
-    expect(recusaDoPedido(montar(caso))).toBe(caso.recusa);
+    const pedido = montar(caso);
+    const tipo = (pedido as { type?: string } | null)?.type;
+    const recusa =
+      tipo === "privada" || tipo === "enviarPrivado"
+        ? recusaDoPedidoPrivado(pedido)
+        : recusaDoPedido(pedido);
+    expect(recusa).toBe(caso.recusa);
   });
 });
 
@@ -122,6 +134,15 @@ describe("adaptador de dados do Mac", () => {
     await dados.consultar("detalheDaTarefa", { id });
 
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
+  });
+
+  it("a busca no Google Drive leva o texto no corpo da ponte", async () => {
+    const achou = await porta(ler("resposta.dados.exemplo.json"));
+    await achou.dados.consultar("navegarDriveGoogle", {
+      conexao: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+      nome: "arquivo sintetico",
+    });
+    expect(achou.enviadas).toEqual([ler("pedido.navegar-google.exemplo.json")]);
   });
 
   it("a consulta de fora leva o que se digita na mensagem, e sem internet diz que falta", async () => {

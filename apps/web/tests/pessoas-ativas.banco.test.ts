@@ -10,7 +10,7 @@ import {
 import type { Canal } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
-import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
+import { type Ambiente, abrirAmbiente, apagarLinhaDaConta, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { armazemEmMemoria } from "../../../packages/sync/memoria.ts";
@@ -355,16 +355,17 @@ it("abre uma nova série só ao mudar as ações e recusa qualquer declaração 
 });
 
 async function excluirConta(titular: ReturnType<Ambiente["novoId"]>) {
-  // O fluxo completo de exclusão da conta ainda chega no LG-02; a fila não tem cascata.
+  // A fila não tem cascata. O fluxo inteiro é provado na eliminação da conta.
   await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1", [titular]);
   await ambiente.comoAdmin("DELETE FROM change_log WHERE owner_id = $1", [titular]);
   await ambiente.comoAdmin("DELETE FROM used_identifiers WHERE owner_id = $1", [titular]);
   await ambiente.comoAdmin("DELETE FROM change_counters WHERE owner_id = $1", [titular]);
   await ambiente.banco.comoPessoa(titular, async (banco) => {
     const contexto = { banco, titular, fuso: fuso("UTC"), agora: ambiente.relogio.agora() };
-    await tarefasNoServidor.dadosDaConta.excluir(contexto);
-    await CONTA.dadosDaConta.excluir(contexto);
+    await tarefasNoServidor.dadosDaConta.excluirDoTitular(contexto);
+    await CONTA.dadosDaConta.excluirDoTitular(contexto);
   });
+  await apagarLinhaDaConta(ambiente.banco, titular);
 }
 
 it("a exclusão considera recibo pendente, apaga a coorte pequena e só arquiva o ativo", async () => {

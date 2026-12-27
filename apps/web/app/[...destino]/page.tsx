@@ -45,6 +45,7 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
   }
   if (pagina.situacao === "sem_sessao") redirect("/entrar");
   if (pagina.situacao === "aceite_pendente") redirect("/aceite");
+  if (pagina.situacao === "conta_suspensa") redirect("/conta-suspensa");
   if (pagina.situacao === "indisponivel") return <PainelIndisponivel />;
   return (
     <PaginaComConta {...(numero ? { numero } : {})}>
@@ -53,6 +54,7 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
         agora={pagina.agora}
         tarefasDeHoje={cofre ? undefined : pagina.dados}
         {...(cofre && { cofre: pagina.dados })}
+        exclusaoDisponivel={pagina.exclusaoDisponivel}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
         minhaConta={pagina.minhaConta}
         fusoDaConta={pagina.fusoDaConta}

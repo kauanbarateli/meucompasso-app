@@ -14,7 +14,7 @@ const exemplo: ModuloNoServidor = {
   comandos: {},
   consultas: {},
   inventario: [],
-  dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+  dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
   vinculaveis: [
     {
       tipo: "exemplo",

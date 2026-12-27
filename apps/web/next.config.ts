@@ -3,6 +3,8 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
 
 const configuracao = (fase: string): NextConfig => ({
   poweredByHeader: false,
+  // Duas pastas, para a atualização compilar uma enquanto a outra serve.
+  ...(process.env.USO_LOCAL === "1" && { distDir: process.env.USO_DIST || ".next-uso" }),
   ...(process.env.FN07_ROTEIRO === "1" && { devIndicators: false as const }),
   // O serviço que se instala em um computador roda sozinho, fora do repositório.
   ...(process.env.SERVICO_AUTONOMO === "1" && { output: "standalone" as const }),
@@ -11,7 +13,10 @@ const configuracao = (fase: string): NextConfig => ({
   experimental: { agentUpgrade: false },
   pageExtensions: [
     ...(process.env.FN03_VITRINE === "1" ? ["vitrine.tsx"] : []),
-    ...(fase === PHASE_DEVELOPMENT_SERVER ? ["desenvolvimento.ts"] : []),
+    // O ambiente de uso leva os simuladores, em pasta própria; a produção recusa a variável.
+    ...(fase === PHASE_DEVELOPMENT_SERVER || process.env.USO_LOCAL === "1"
+      ? ["desenvolvimento.ts"]
+      : []),
     "tsx",
     "ts",
     "jsx",

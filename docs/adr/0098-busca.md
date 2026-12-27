@@ -10,16 +10,15 @@
 
 - O índice guarda, por registro, as palavras sem acento nem maiúscula, com o titular na chave e a política por linha.
 - A consulta acha candidatos no índice e relê cada um na fonte, pelo titular e com o acesso do pedido; depois compara de novo com o texto de agora. Índice atrasado ou adulterado deixa de achar, e não mostra o que saiu.
-- É derivado: fica fora do arquivo dos dados e se refaz. A publicação grava um trabalho por conta, que se divide em páginas de 200.
+- É derivado: fica fora do arquivo dos dados e se refaz. A publicação grava um trabalho por conta, que apaga o que estava guardado e se divide em páginas de 200 (20 para notas). Um trabalho anda pela lista, só com identificadores, e outro escreve cada página: a que falhar de vez não para as seguintes, e a resposta diz que a busca está incompleta até a próxima reconstrução.
+- A restauração de uma cópia apaga registro sem comando, e as palavras dele ficariam: ao fim da reaplicação das exclusões ela grava o mesmo trabalho. `pnpm busca:refazer` faz o pedido à mão.
 - Quem o atualiza é o mesmo acompanhamento que alimenta os Avisos (`acompanha` e `trabalho` do módulo): o comando grava o trabalho na própria transação, sem conhecer a busca. Isso passou a valer também para o que o comando muda por efeito, como as notas de um caderno excluído.
 
 **Sem extensão no Postgres.** Sob política por linha, o operador de texto completo não usa índice, porque não é `leakproof`. As palavras ficam numa coluna e a comparação é `LIKE` pelo começo de cada uma, depois de filtrar por titular e tipo. O tempo com 10 mil tarefas e mil notas **não foi medido**: o medidor é `pnpm medir:busca`.
 
-## O que vem de outro serviço
+## O que fica de fora
 
-A tarefa trazida do ClickUp aparece junto das outras, como na lista. Ela não entra no índice: chega por um trabalho em segundo plano, muda e some com a conexão, e guardar as palavras dela pediria um segundo acompanhamento. A fonte de tarefas declara `deFora`, lido inteiro a cada busca pela mesma porta de origem da lista (nenhuma relação nova: Tarefas continua sem conhecer o ClickUp). Custo: cada busca relê todas; **o tempo não foi medido** com muitas tarefas trazidas.
-
-A nota com duas versões aparece uma vez, pelo texto que está nela: o texto à espera de escolha não entra no índice.
+Tarefas trazidas do ClickUp não entram: ele tem a própria busca (MC12-02). A nota com duas versões aparece uma vez, pelo texto que está nela: o texto à espera de escolha não entra no índice. A nota arquivada aparece como arquivada, como o projeto.
 
 ## O texto digitado
 
@@ -30,11 +29,12 @@ Vai no corpo de um `POST`, porque o endereço fica em registro de acesso. A API 
 - **O Cofre é recusado no registro**, na montagem: nem ele se declara, nem outro declara um registro dele. Valores de Finanças também não têm fonte.
 - **Só o aplicativo alcança** as operações da busca: cliente de fora não as vê.
 - **Módulo desativado** ([ADR 0095](0095-ocultar-atalho-e-desativar-modulo.md)) aparece pelo nome, sem conteúdo nem contagem, e não é consultado.
+- **Resposta de um texto anterior não se abre.** Trocado o texto, os resultados saem até chegar a resposta dele; Enter apertado antes espera por ela.
 - **Acessados recentemente**: os dez últimos abertos, só tipo, identificador e hora, no serviço. Somem com o registro e a conta, entram no inventário e na cópia dos dados.
-- **No Mac sem internet**, a busca olha só a cópia local (tarefas e notas), diz isso e não registra o que foi aberto. A cada leitura das áreas que o serviço responde, o app guarda na cópia cifrada as desativadas; reaberto sem internet, a busca as respeita, e se não conseguir ler a lista não mostra nada.
+- **No Mac sem internet**, a busca olha só a cópia local (tarefas e notas), diz isso, nomeia o que ficou de fora (projetos e Biblioteca) e não registra o que foi aberto. A cada leitura das áreas que o serviço responde, o app guarda na cópia cifrada as desativadas; reaberto sem internet, a busca as respeita, e se não conseguir ler a lista não mostra nada.
 
 ## Limites
 
-- Projetos, Biblioteca e tarefas do ClickUp não estão na cópia do Mac.
+- Projetos e Biblioteca não estão na cópia do Mac.
 - Arquivos, reuniões e busca por sentido ficam fora (MC23-02).
 - A busca compara o começo das palavras: não acha o meio nem tolera erro de digitação.

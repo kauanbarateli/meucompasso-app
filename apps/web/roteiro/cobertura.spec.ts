@@ -142,6 +142,39 @@ test("na abertura normal nada fica coberto em quadro nenhum", async ({ page }) =
   expect(visto.cobertos).toBe(0);
 });
 
+for (const [qual, onde] of [
+  ["o + do bloco", ".bloco-acao"],
+  ["o do bloco vazio", ".tarefas-vazio"],
+] as const) {
+  test(`em rede lenta, ${qual} abre Nova tarefa quando o código chega`, async ({ page }) => {
+    await noPainel(page);
+    let liberar = () => {};
+    const espera = new Promise<void>((pronto) => {
+      liberar = pronto;
+    });
+    await page.route("**/_next/static/**/*.js", async (rota) => {
+      await espera;
+      await rota.continue().catch(() => {});
+    });
+    const adicionar = page.locator(`.tarefas-de-hoje ${onde} button`);
+    const janela = page.getByRole("dialog", { name: "Nova tarefa" });
+    try {
+      await page.reload({ waitUntil: "commit" });
+      await expect(adicionar).toHaveAttribute("aria-busy", "true");
+      await adicionar.click();
+      await expect(janela).toBeHidden();
+    } finally {
+      liberar();
+    }
+    await expect(janela).toBeVisible();
+    await page.keyboard.press("Escape");
+    // O clique guardado vale uma vez, e o botão já não está em espera.
+    await expect(janela).toBeHidden();
+    await expect(adicionar).not.toHaveAttribute("aria-busy");
+    await page.unrouteAll({ behavior: "wait" });
+  });
+}
+
 for (const tema of ["light", "dark"] as const) {
   for (const largura of [320, 1440] as const) {
     test(`aviso de início com scripts bloqueados ou lentos · ${tema} · ${largura}`, async ({

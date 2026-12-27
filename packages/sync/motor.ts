@@ -23,6 +23,7 @@ import {
   type Recusa,
   type RespostaDeEnvio,
   type RespostaDeRecebimento,
+  type Valor,
 } from "./protocolo.ts";
 
 export type EstadoDaPendencia =
@@ -83,6 +84,8 @@ export interface Marcos {
    * não basta, porque o nulo se repete a cada carga completa.
    */
   paginas: number;
+  /** Metadados locais, guardados junto aos marcos no armazém do titular. */
+  metadados?: Record<string, Valor>;
 }
 
 export interface Transacao {
@@ -433,10 +436,13 @@ export function criarMotor({
     const entrada = acaoDe(comando.command);
     const associados =
       entrada.acao === "editar"
-        ? Object.keys(comando.changes).flatMap((campo) => [
-            ...(entrada.acompanha?.[campo] ?? []),
-            ...(entrada.limpaAoNulo?.[campo] ?? []),
-          ])
+        ? [
+            ...Object.keys(comando.changes).flatMap((campo) => [
+              ...(entrada.acompanha?.[campo] ?? []),
+              ...(entrada.limpaAoNulo?.[campo] ?? []),
+            ]),
+            ...(entrada.camposAfetados ?? []),
+          ]
         : [];
     const camposVistos =
       visto &&
@@ -715,6 +721,7 @@ export function criarMotor({
     const { horaDoServidor, epoca } = tx.marcos();
     const epoch = epoca ?? "";
     const seguros = new Set<string>();
+    const parciaisParados = new Set<string>();
     const lote: Comando[] = [];
     let bytes = bytesDe({ contract: CONTRATO, request_id: ids.novo(), epoch, commands: [] });
     let cheio = false;
@@ -739,11 +746,14 @@ export function criarMotor({
       const chave = JSON.stringify([pendencia.type, entity_id]);
       // O que segura o registro segura tudo dele; o de um campo, só quem mexe no mesmo.
       const presa = parte === null ? chave : `${chave} ${parte}`;
-      if (SEGURAM.has(pendencia.estado) || adiados.has(operation_id)) seguros.add(presa);
-      else if (
+      if (SEGURAM.has(pendencia.estado) || adiados.has(operation_id)) {
+        seguros.add(presa);
+        if (parte !== null) parciaisParados.add(chave);
+      } else if (
         pendencia.estado === "pendente" &&
         !seguros.has(chave) &&
         !seguros.has(presa) &&
+        !(acaoDe(pendencia.comando.command).acao === "excluir" && parciaisParados.has(chave)) &&
         !cheio
       ) {
         const comEste = bytes + bytesDe(pendencia.comando) + 1;
@@ -824,7 +834,8 @@ export function criarMotor({
       } else if (citadaSumiu) {
         tx.atualizar({ ...pendencia, estado: "conferir", recusa: error });
       } else if (error.code === "operacao_anterior_desconhecida") {
-        // A citada está na fila e sai antes, na ordem.
+        // O serviço afirmou que este comando não foi aplicado; a cadeia continua na ordem.
+        tx.atualizar({ ...pendencia, recusa: error });
         codigo = error.code;
         continue;
       } else {
@@ -1035,7 +1046,13 @@ export function criarMotor({
       visto,
       correcoes,
       comoNova,
-    }: { visto: OutroLado | null; correcoes?: Campos | undefined; comoNova: boolean },
+      camposExibidos = [],
+    }: {
+      visto: OutroLado | null;
+      correcoes?: Campos | undefined;
+      comoNova: boolean;
+      camposExibidos?: readonly string[];
+    },
   ) {
     const type = presas[0]?.type ?? anteriores[0]?.type;
     const copia = copiaDe(tx, entityId, type);
@@ -1134,8 +1151,19 @@ export function criarMotor({
       // Uma ação posterior pode desfazer o efeito indireto mesmo quando o valor final coincide
       // com o da cópia: ambas precisam ser refeitas na ordem em que a pessoa as pediu.
       for (const campo of efeitos) {
-        if (!(campo in (correcoes ?? {})) && soltas.some(({ comando }) => campo in comando.changes))
-          necessarios.add(campo);
+        const ultimaEscrita = soltas.findLastIndex(({ comando }) => campo in comando.changes);
+        if (ultimaEscrita < 0) continue;
+        // Uma correção pode coincidir com o serviço e ainda ser necessária depois de um
+        // movimento que será refeito. Se o movimento foi descartado, nada deve reativá-lo.
+        const efeitoAnterior = soltas.slice(0, ultimaEscrita).some(({ comando }) => {
+          const entrada = acaoDe(comando.command);
+          return (
+            entrada.acao !== "criar" &&
+            (entrada.camposAfetados ?? []).includes(campo) &&
+            Object.keys(comando.changes).some((chave) => necessarios.has(chave))
+          );
+        });
+        if (!(campo in (correcoes ?? {})) || efeitoAnterior) necessarios.add(campo);
       }
       const ultimaPorCampo = new Map<string, number>();
       for (const [indice, { comando }] of soltas.entries()) {
@@ -1186,7 +1214,7 @@ export function criarMotor({
       const atuais = { ...iniciais };
       let after = comum.after;
       let primeira = true;
-      const mostrados = new Set(Object.keys(correcoes ?? {}));
+      const mostrados = new Set([...camposExibidos, ...Object.keys(correcoes ?? {})]);
       for (const grupo of grupos) {
         const changes: Alteracoes = {};
         for (const [campo, { next }] of Object.entries(grupo.changes)) {
@@ -1310,7 +1338,21 @@ export function criarMotor({
       exigir(primeira >= 0 || rascunhos.length > 0, "Nada neste registro espera escolha.");
       // O que se apoia no que está preso vai junto. O que só veio depois de um rascunho, não.
       const parte = primeira < 0 ? null : parteDe((naFila[primeira] as Pendencia).comando);
-      const vivas = primeira < 0 ? [] : mesmaCadeia(naFila.slice(primeira), parte);
+      const depoisDaPrimeira = primeira < 0 ? [] : naFila.slice(primeira);
+      const comExclusao =
+        escolha.tipo === "descartar_exclusao" ||
+        (escolha.tipo === "enviar" &&
+          escolha.operacao &&
+          depoisDaPrimeira.some((p) => acaoDe(p.comando.command).acao === "excluir"));
+      const vivas =
+        escolha.tipo === "descartar_exclusao" && parte !== null
+          ? depoisDaPrimeira.filter(
+              (p) =>
+                mesmaCadeia([p], parte).length > 0 || p.comando.operation_id === escolha.exclusao,
+            )
+          : comExclusao
+            ? depoisDaPrimeira
+            : mesmaCadeia(depoisDaPrimeira, parte);
       if (escolha.tipo === "descartar_exclusao") {
         const [presa] = vivas;
         exigir(presa && presa.comando.operation_id === escolha.operacao, MUDOU);
@@ -1323,11 +1365,24 @@ export function criarMotor({
         const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
         const antes = vivas.slice(0, indice);
         const depois = vivas.slice(indice + 1);
-        if (indice > 0)
+        if (indice > 0) {
+          const marcosDaExclusao = tx.marcos();
+          const recusaComGarantia =
+            !semRecibo(exclusao, marcosDaExclusao.horaDoServidor) &&
+            !versaoRepetida(exclusao, marcosDaExclusao.epoca) &&
+            ((exclusao.estado === "atencao" && exclusao.recusa?.code === "invalido") ||
+              exclusao.recusa?.code === "operacao_anterior_desconhecida");
+          const semEfeito =
+            exclusao.recibo?.result === "conflict" ||
+            exclusao.recibo?.result === "rejected" ||
+            recusaComGarantia;
           exigir(
-            (exclusao.estado === "pendente" || exclusao.estado === "conferir") && !exclusao.enviada,
+            semEfeito ||
+              ((exclusao.estado === "pendente" || exclusao.estado === "conferir") &&
+                !exclusao.enviada),
             MUDOU,
           );
+        }
         tx.retirar(exclusao.comando.operation_id);
         if (depois.length)
           refazer(tx, entityId, [...anteriores, ...antes], depois, {
@@ -1380,7 +1435,11 @@ export function criarMotor({
       const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos));
       if (comoNova || correcoes || !mesmas) {
         const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
-        refazer(tx, entityId, anteriores, vivas, { visto, correcoes, comoNova });
+        const camposExibidos =
+          presa.estado === "conflito"
+            ? (presa.recibo?.conflicts.map(({ field }) => field) ?? [])
+            : [];
+        refazer(tx, entityId, anteriores, vivas, { visto, correcoes, comoNova, camposExibidos });
         return;
       }
       const agora = relogio.agora();

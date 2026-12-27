@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import "@app/ui/estilos.css";
 import { lerCookieDeAparencia } from "../servidor/aparencia.ts";
 import { MODULOS } from "../servidor/montagem.ts";
+import { usoLocal } from "../servidor/uso-local.ts";
+import { AmbienteDeUso } from "../telas/ambiente-de-uso.tsx";
 import { DiagnosticoDaWeb } from "../telas/diagnostico-da-web.tsx";
 import { descricaoDoSite } from "../telas/frase.ts";
 
@@ -29,7 +31,7 @@ export default async function Raiz({ children }: { children: ReactNode }) {
       data-mc-reduzir-movimento={escolha?.reduce_motion ? "" : undefined}
     >
       <body>
-        {children}
+        <AmbienteDeUso ligado={usoLocal()}>{children}</AmbienteDeUso>
         <DiagnosticoDaWeb />
       </body>
     </html>

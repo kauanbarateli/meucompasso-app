@@ -16,7 +16,7 @@ import { tabelas } from "./tabelas.ts";
 
 const recusada = { code: "situacao_invalida", message: "Essa tarefa não pode ser movida." };
 /** Uma redistribuição toca no máximo 500 cartões da coluna de destino. */
-const LIMITE_DA_REDISTRIBUICAO = 500;
+export const LIMITE_DA_REDISTRIBUICAO = 500;
 
 async function linhasDoQuadro(contexto: Contexto) {
   const linhas = await tarefasComPosicao(contexto)
@@ -26,7 +26,7 @@ async function linhasDoQuadro(contexto: Contexto) {
   return linhas.map((linha) => ({ ...linha, id: linha.id as Id }));
 }
 
-function planejar(
+export function planejarMovimentoDoQuadro(
   linhas: readonly TarefaNoQuadro[],
   id: Id,
   pedido: z.infer<typeof movimentoDaTarefa>["board_move"],
@@ -43,14 +43,20 @@ function planejar(
 }
 
 export function criarComandoMoverTarefa(origens?: {
-  ler(contexto: Contexto): Promise<readonly TarefaNoQuadro[]>;
+  ler(contexto: Contexto): Promise<{ tarefas: readonly TarefaNoQuadro[]; indisponiveis: boolean }>;
   gravar(contexto: Contexto, posicoes: readonly { id: Id; position: string }[]): Promise<void>;
 }): ComandoComImpedimento {
   async function quadro(contexto: Contexto) {
     const pessoais = await linhasDoQuadro(contexto);
     const ids = new Set(pessoais.map(({ id }) => id));
-    const externas = origens ? (await origens.ler(contexto)).filter(({ id }) => !ids.has(id)) : [];
-    return { pessoais, linhas: [...pessoais, ...externas], ids };
+    const resultado = origens ? await origens.ler(contexto) : { tarefas: [], indisponiveis: false };
+    const externas = resultado.tarefas.filter(({ id }) => !ids.has(id));
+    return {
+      pessoais,
+      linhas: [...pessoais, ...externas],
+      ids,
+      indisponiveis: resultado.indisponiveis,
+    };
   }
   // O diário e a gravação usam exatamente o mesmo plano, mesmo se a origem mudar entre leituras.
   const preparados = new WeakMap<
@@ -68,7 +74,13 @@ export function criarComandoMoverTarefa(origens?: {
     async tambemMudam(contexto, id, campos) {
       const lido = await quadro(contexto);
       const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
-      const posicoes = planejar(lido.linhas, id, pedido);
+      if (
+        pedido.before_id &&
+        lido.indisponiveis &&
+        !lido.linhas.some((linha) => linha.id === pedido.before_id)
+      )
+        throw new Error("A origem da âncora está indisponível. Tente de novo.");
+      const posicoes = planejarMovimentoDoQuadro(lido.linhas, id, pedido);
       preparados.set(contexto, { id, quadro: lido, posicoes });
       return (posicoes ?? []).flatMap((posicao) => {
         const anterior = lido.pessoais.find((linha) => linha.id === posicao.id);
@@ -91,9 +103,18 @@ export function criarComandoMoverTarefa(origens?: {
     async impedimento(contexto, id, campos) {
       const atual = await tarefa.ler(contexto, id);
       if (atual?.campos.status === "cancelled") return recusada;
-      const { linhas } = await quadro(contexto);
+      const { linhas, indisponiveis } = await quadro(contexto);
       const pedido = (campos as z.infer<typeof movimentoDaTarefa>).board_move;
-      const posicoes = planejar(linhas, id, pedido);
+      if (
+        pedido.before_id &&
+        indisponiveis &&
+        !linhas.some((linha) => linha.id === pedido.before_id)
+      )
+        return {
+          code: "indisponivel",
+          message: "A origem da âncora está indisponível. Tente de novo.",
+        };
+      const posicoes = planejarMovimentoDoQuadro(linhas, id, pedido);
       if (posicoes && posicoes.length > LIMITE_DA_REDISTRIBUICAO)
         return {
           code: "limite_redistribuicao",
@@ -120,7 +141,8 @@ export function criarComandoMoverTarefa(origens?: {
             ? atual.status
             : situacaoDoMovimento(atual.status, pedido.column));
         if (!atual || !situacao) throw new Error("Tarefa indisponível durante o movimento.");
-        const posicoes = preparado?.id === id ? preparado.posicoes : planejar(linhas, id, pedido);
+        const posicoes =
+          preparado?.id === id ? preparado.posicoes : planejarMovimentoDoQuadro(linhas, id, pedido);
         if (!posicoes || posicoes.length > LIMITE_DA_REDISTRIBUICAO)
           throw new Error("Não foi possível reorganizar a coluna.");
         const posicoesPessoais = posicoes.filter((item) => ids.has(item.id));

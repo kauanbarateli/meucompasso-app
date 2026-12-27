@@ -33,7 +33,7 @@ const anotacoes = definirServidor({
     async exportar() {
       return { notas: [{ id: "primeira" }] };
     },
-    async excluir() {},
+    async excluirDoTitular() {},
   },
 });
 
@@ -49,7 +49,7 @@ it("impede que um módulo só no aplicativo coloque arquivos na guarda da export
     dadosDaConta: {
       soNoAplicativo: true,
       motivoDaExclusao: "Exige acesso próprio.",
-      excluir: async () => {},
+      excluirDoTitular: async () => {},
     },
     finalidadesDeArquivo: { imagem: { tamanhoMaximo: 1000, tipos: ["image/png"], imagem: true } },
   });

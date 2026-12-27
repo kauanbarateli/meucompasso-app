@@ -3,7 +3,6 @@ import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useRevalidar } from "@app/cliente/interface";
 import {
   Botao,
-  CampoEscolha,
   Dialogo,
   DialogoCabecalho,
   DialogoCorpo,
@@ -15,6 +14,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { respostaSemanaDaAgenda } from "../contrato.ts";
 import { type Categoria, linkSeguroDaReuniao } from "../dominio.ts";
+import { CategoriaDoGoogle } from "./categoria-google.tsx";
+import { useAgendaNoMac } from "./no-mac.tsx";
 import type { HorarioDaSemana } from "./semana.ts";
 
 const participante = z.object({
@@ -52,6 +53,7 @@ export function DetalheExterno({
   const revalidar = useRevalidar();
   const { dados } = cliente;
   const id = useId();
+  const { semInternet } = useAgendaNoMac();
   const dialogo = useRef<HTMLDialogElement>(null);
   const [estado, setEstado] = useState<{
     fontes: Fonte[];
@@ -140,7 +142,7 @@ export function DetalheExterno({
 
   function mudarCategoria(proxima: Categoria) {
     const externo = ocorrencia.external;
-    if (!externo || salvando || pendente.current) return;
+    if (!externo || salvando || pendente.current || semInternet) return;
     const operacao = criarOperacao(
       {
         command: "alterarPreferenciaGoogle",
@@ -244,18 +246,13 @@ export function DetalheExterno({
             {estado.fontes.some((fonte) => fonte.evento.attendees_incomplete) && (
               <p>Lista de convidados incompleta</p>
             )}
-            <CampoEscolha
+            <CategoriaDoGoogle
               id={`${id}-categoria`}
-              rotulo="Categoria"
-              value={categoria}
-              disabled={salvando || Boolean(pendente.current)}
-              onChange={(e) => mudarCategoria(e.currentTarget.value as Categoria)}
-            >
-              <option value="meetings">Reuniões</option>
-              <option value="work">Trabalho</option>
-              <option value="study">Estudos</option>
-              <option value="personal">Pessoal</option>
-            </CampoEscolha>
+              categoria={categoria}
+              ocupada={salvando || Boolean(pendente.current)}
+              fuso={fuso}
+              aoMudar={mudarCategoria}
+            />
             {erroCategoria && (
               <p role="alert">
                 {erroCategoria}{" "}

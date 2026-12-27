@@ -17,6 +17,7 @@ import {
   prepararListaDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./calendarios-google.ts";
+import { travarDiario } from "./diario-google.ts";
 import {
   desistirDosEventos,
   type EventosPreparados,
@@ -53,6 +54,8 @@ import {
 export const RENOVAR = "renovarConexao";
 const REVOGAR = "revogarConexao";
 const APAGAR_COPIA = "apagarCopiaDeConexao";
+/** O que a fila continua fazendo numa conta em exclusão. */
+export const TRABALHOS_DE_REVOGACAO = [REVOGAR, REVOGAR_CONCESSAO] as const;
 const FOLGA_MS = 60_000;
 type Tipo = typeof RENOVAR | typeof REVOGAR | typeof APAGAR_COPIA | typeof LISTAR_CALENDARIOS;
 
@@ -259,7 +262,8 @@ async function apagarCopia(fontes: FontesDoModulo, contexto: Contexto, conexao: 
   const provedor = fontes.provedores.get(conexao.servico);
   if (!provedor && conexao.servico !== GOOGLE)
     return reagendar(fontes, contexto, conexao, APAGAR_COPIA);
-  if (conexao.servico === GOOGLE) await apagarNomesDeCalendariosDoGoogle(contexto, conexao.id);
+  if (conexao.servico === GOOGLE)
+    await apagarNomesDeCalendariosDoGoogle(fontes, contexto, conexao.id);
   await provedor?.apagarConteudo?.(contexto, { conexao: conexao.id, permissoes: null });
   await gravarConexao(contexto, conexao.id, { ...conexao, atualizadaEm: null }, "trabalho", {
     content_deleted_at: contexto.agora,
@@ -416,6 +420,8 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         }
         return;
       }
+      // Daqui para baixo se apaga evento, e o diário é travado antes da conexão, como no comando.
+      await travarDiario(contexto);
       const conexao = await lerConexao(contexto, id, "escrita");
       if (preparado?.tipo === RENOVAR)
         return aplicarRenovacao(fontes, contexto, conexao, preparado);
@@ -438,7 +444,6 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
             .select("id")
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", id)
-            .where("visible", "=", true)
             .execute();
           for (const escolhido of escolhidos)
             await planejarEventos(fontes, contexto, escolhido.id as Id);

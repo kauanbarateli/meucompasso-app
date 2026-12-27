@@ -2,16 +2,21 @@
  * O que a fila do Mac tem à espera da pessoa: campos em conflito e texto de tarefa excluída em
  * outro lugar. Só lê a visão do motor; quem decide é a escolha dela.
  */
+
+import { catalogoLocalDaAgenda } from "@app/agenda/local";
 import { ehDeCaptura } from "@app/captura/local";
-import type { ConflitoNaFila, RascunhoNaFila } from "@app/cliente/envio";
+import type { CampoEmConflito, ConflitoNaFila, RascunhoNaFila } from "@app/cliente/envio";
 import { catalogoLocalDeHabitos } from "@app/habitos/local";
 import { ehDeNota } from "@app/notas/local";
 import { catalogoLocalDeProjetos } from "@app/projetos/local";
 import { deCopiaRefeita, type OutroLado, type Visao } from "@app/sync/motor";
+import { movimentoDaTarefa } from "@app/tarefas/contrato";
 import {
   type AcaoDaTarefa,
+  colunaDoQuadro,
   SITUACOES,
   type Situacao,
+  situacaoDoMovimento,
   transicaoDaTarefa,
 } from "@app/tarefas/dominio";
 import { catalogoLocalDeTarefas } from "@app/tarefas/local";
@@ -28,18 +33,29 @@ export interface ConflitoParaResolver extends ConflitoNaFila {
 
 const PARADAS = new Set(["conflito", "corrigir", "atencao", "conferir", "defeito"]);
 
+/** A única ação do cartão é descartar; uma orientação de reenvio seria enganosa. */
+function avisoSemReenvio(mensagem: string | null): string | undefined {
+  const aviso = mensagem
+    ?.replace(/\s+e\s+tente de novo[.!?]?/gi, ".")
+    .replace(/(?:^|(?<=[.!?])\s+)tente de novo[.!?]?/gi, "")
+    .trim();
+  return aviso || undefined;
+}
+
 export function escolhasDaFila(visao: Visao): {
   conflitos: ConflitoParaResolver[];
   rascunhos: RascunhoNaFila[];
 } {
   // Capturas e notas têm os seus cartões: o texto delas não é tarefa, nem se refaz pelo motor. Marca
-  // de hábito não é conflito a escolher: a tela Hábitos diz o que parou e deixa descartar.
+  // de hábito e mudança da Agenda não são conflito a escolher: a tela de cada uma diz o que parou e
+  // deixa descartar.
   const deTarefas = visao.pendencias.filter(
     ({ command }) =>
       Object.hasOwn(catalogoLocalDeTarefas, command) &&
       !ehDeCaptura(command) &&
       !ehDeNota(command) &&
-      !Object.hasOwn(catalogoLocalDeHabitos, command),
+      !Object.hasOwn(catalogoLocalDeHabitos, command) &&
+      !Object.hasOwn(catalogoLocalDaAgenda, command),
   );
   const porRegistro = Map.groupBy(deTarefas, ({ entityId }) => entityId);
   const conflitos: ConflitoParaResolver[] = [];
@@ -70,7 +86,7 @@ export function escolhasDaFila(visao: Visao): {
         pendencia.estado !== "recebido" &&
         pendencia.estado !== "rascunho",
     );
-    if (exclusao && (primeira.estado === "conflito" || primeira.estado === "conferir")) {
+    if (exclusao && PARADAS.has(primeira.estado)) {
       const outro = primeira.atual?.fields;
       const campos = ["title", "description", "due_on", "due_time", "status"].flatMap((campo) => {
         const valor = outro?.[campo];
@@ -104,6 +120,7 @@ export function escolhasDaFila(visao: Visao): {
     }
     if (primeira.estado === "corrigir" && primeira.recibo && primeira.command !== "criarTarefa") {
       const titulo = primeira.atual?.fields.title;
+      const aviso = avisoSemReenvio(primeira.recibo.message);
       conflitos.push({
         id,
         titulo: typeof titulo === "string" ? titulo : "Tarefa",
@@ -111,7 +128,7 @@ export function escolhasDaFila(visao: Visao): {
         visto: primeira.atual,
         campos: [],
         acaoDaFila: "recusa",
-        ...(primeira.recibo.message && { aviso: primeira.recibo.message }),
+        ...(aviso && { aviso }),
       });
       continue;
     }
@@ -126,17 +143,40 @@ export function escolhasDaFila(visao: Visao): {
         for (const field of Object.keys(pendencia.changes)) {
           if (divergencias.some((item) => item.field === field) || !Object.hasOwn(outroLado, field))
             continue;
-          const primeiraMudanca = minhas.find(({ changes }) => Object.hasOwn(changes, field))
-            ?.changes[field];
+          const indice = minhas.findIndex(({ changes }) => Object.hasOwn(changes, field));
+          const primeiraMudanca = minhas[indice]?.changes[field];
           if (primeiraMudanca?.seen === undefined) continue;
+          // Uma ação anterior do próprio Mac pode ter alterado o campo indiretamente.
+          const anterior = minhas
+            .slice(0, indice)
+            .find(({ camposVistos }) => camposVistos && Object.hasOwn(camposVistos, field));
+          const visto = anterior?.camposVistos?.[field] ?? primeiraMudanca.seen;
           const atual = outroLado[field];
           if (atual === undefined) continue;
-          if (JSON.stringify(primeiraMudanca.seen) !== JSON.stringify(atual))
-            divergencias.push({ field, current: atual });
+          const movimentoAnterior =
+            field === "status"
+              ? minhas.slice(0, indice).flatMap((item) => {
+                  if (item.command !== "moverTarefa") return [];
+                  const lido = movimentoDaTarefa.safeParse({
+                    board_move: item.changes.board_move?.next,
+                  });
+                  return lido.success &&
+                    lido.data.board_move.source_column !== lido.data.board_move.column
+                    ? [lido.data.board_move]
+                    : [];
+                })[0]
+              : undefined;
+          const alterado =
+            movimentoAnterior &&
+            typeof atual === "string" &&
+            (SITUACOES as readonly string[]).includes(atual)
+              ? colunaDoQuadro(atual as Situacao) !== movimentoAnterior.source_column
+              : JSON.stringify(visto) !== JSON.stringify(atual);
+          if (alterado) divergencias.push({ field, current: atual });
         }
       }
     }
-    const campos = divergencias.flatMap(({ field, current }) => {
+    const campos: CampoEmConflito[] = divergencias.flatMap(({ field, current }) => {
       // O que vale para "neste Mac" é a última vontade, mesmo escrita depois do conflito.
       const ultima = minhas.findLast(({ changes }) => Object.hasOwn(changes, field));
       const meu = ultima?.changes[field]?.next;
@@ -168,6 +208,96 @@ export function escolhasDaFila(visao: Visao): {
         },
       ];
     });
+    // Quando há mudança real de coluna e ação de situação, a escolha cobre as duas.
+    const mover = minhas.findLast(({ command, changes }) => {
+      if (command !== "moverTarefa") return false;
+      const lido = movimentoDaTarefa.safeParse({ board_move: changes.board_move?.next });
+      return lido.success && lido.data.board_move.source_column !== lido.data.board_move.column;
+    });
+    const ultimaSituacao = minhas.findLast(({ changes }) => changes.status?.next !== undefined);
+    const movimentoSituacao = Boolean(
+      mover &&
+        ultimaSituacao &&
+        campos.some(({ campo }) => campo === "status" || campo === "board_move"),
+    );
+    if (movimentoSituacao && mover && ultimaSituacao) {
+      const movimento = minhas.findLast(({ command }) => command === "moverTarefa") ?? mover;
+      const proximo = movimento.changes.board_move?.next;
+      const status = ultimaSituacao.changes.status?.next;
+      const atual = primeira.atual?.fields.status;
+      if (proximo !== undefined && status !== undefined && atual !== undefined) {
+        if (!campos.some(({ campo }) => campo === "board_move"))
+          campos.push({
+            campo: "board_move",
+            meu: proximo,
+            outro: null,
+            meuMomento: movimento.criadaEm,
+            outroMomento: primeira.recibo?.last_change?.at ?? null,
+          });
+        if (!campos.some(({ campo }) => campo === "status"))
+          campos.push({
+            campo: "status",
+            meu: status,
+            outro: atual,
+            meuMomento: ultimaSituacao.criadaEm,
+            outroMomento: primeira.recibo?.last_change?.at ?? null,
+          });
+        const item = campos.find(({ campo }) => campo === "status");
+        let simulada =
+          typeof atual === "string" && (SITUACOES as readonly string[]).includes(atual)
+            ? (atual as Situacao)
+            : null;
+        let valida = simulada !== null;
+        for (const pendencia of minhas) {
+          if (!simulada || !valida) break;
+          if (pendencia.command === "moverTarefa") {
+            const lido = movimentoDaTarefa.safeParse({
+              board_move: pendencia.changes.board_move?.next,
+            });
+            if (!lido.success) {
+              valida = false;
+              break;
+            }
+            if (lido.data.board_move.source_column !== lido.data.board_move.column) {
+              simulada = situacaoDoMovimento(simulada, lido.data.board_move.column);
+              if (!simulada) valida = false;
+            }
+          }
+          const proxima = pendencia.changes.status?.next;
+          if (proxima !== undefined && simulada) {
+            const acoes: Record<string, AcaoDaTarefa> = {
+              iniciarTarefa: "iniciar",
+              pausarTarefa: "pausar",
+              cancelarTarefa: "cancelar",
+              concluirTarefa: "concluir",
+              reabrirTarefa: "reabrir",
+            };
+            const acao = acoes[pendencia.command];
+            if (!acao || (simulada !== proxima && transicaoDaTarefa(simulada, acao) !== proxima))
+              valida = false;
+            else simulada = proxima as Situacao;
+          }
+        }
+        if (item) {
+          if (valida && simulada) {
+            const nomes: Record<Situacao, string> = {
+              open: "A fazer",
+              in_progress: "Em andamento",
+              paused: "Pausada",
+              done: "Concluída",
+              cancelled: "Cancelada",
+            };
+            const outroTexto =
+              typeof atual === "string" && (SITUACOES as readonly string[]).includes(atual)
+                ? nomes[atual as Situacao]
+                : String(atual);
+            item.textos = { meu: nomes[simulada], outro: outroTexto };
+          }
+          if (valida) delete item.meuIndisponivel;
+          else item.meuIndisponivel = true;
+        }
+      }
+    }
     if (!campos.length) continue;
     // Dia e hora formam uma única escolha, mesmo se só um deles veio no recibo.
     const conflitoDePrazo = campos.find(({ campo }) => campo === "due_on" || campo === "due_time");
@@ -212,6 +342,7 @@ export function escolhasDaFila(visao: Visao): {
       operacao: primeira.operationId,
       visto: primeira.atual,
       campos,
+      ...(movimentoSituacao && { movimentoSituacao: true }),
     });
   }
   return { conflitos, rascunhos };
@@ -288,7 +419,7 @@ export function escolhasDosProjetos(visao: Visao): ConflitoParaResolver[] {
 
   return filaDosProjetos(visao).flatMap(({ type, id, porSair }): ConflitoParaResolver[] => {
     const primeira = porSair.find(({ estado }) => PARADAS.has(estado));
-    if (!primeira?.recibo) return [];
+    if (!primeira) return [];
     const comum = {
       id,
       tipo: type,
@@ -296,11 +427,6 @@ export function escolhasDosProjetos(visao: Visao): ConflitoParaResolver[] {
       operacao: primeira.operationId,
       visto: primeira.atual,
     };
-    if (primeira.estado === "corrigir") {
-      const aviso = primeira.recibo.message;
-      return [{ ...comum, campos: [], acaoDaFila: "recusa", ...(aviso && { aviso }) }];
-    }
-    if (primeira.estado !== "conflito") return [];
     const depois = porSair.slice(porSair.indexOf(primeira));
     const exclusao = depois.find(({ command }) => DE_EXCLUSAO.has(command));
     if (exclusao) {
@@ -333,6 +459,11 @@ export function escolhasDosProjetos(visao: Visao): ConflitoParaResolver[] {
         },
       ];
     }
+    if (primeira.estado === "corrigir" && primeira.recibo) {
+      const aviso = avisoSemReenvio(primeira.recibo.message);
+      return [{ ...comum, campos: [], acaoDaFila: "recusa", ...(aviso && { aviso }) }];
+    }
+    if (primeira.estado !== "conflito" || !primeira.recibo) return [];
     const campos = primeira.recibo.conflicts.flatMap(({ field, current }) => {
       // O que vale para "neste Mac" é a última vontade, mesmo escrita depois do conflito.
       const meu = escrito(porSair, field);

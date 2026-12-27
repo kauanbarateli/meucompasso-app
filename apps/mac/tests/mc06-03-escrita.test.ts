@@ -45,6 +45,8 @@ function abrir(position?: string) {
   });
   const desfazer = vi.fn(async () => {});
   d.abrir.mockReturnValue({
+    lerMetadado: async () => null,
+    gravarMetadado: async () => {},
     visao: async () => ({
       registros: [
         {

@@ -6,6 +6,7 @@
     "./contrato": "./contrato.ts",
     "./dominio": "./dominio.ts",
     "./interface": "./interface.tsx",
+    "./local": "./local.ts",
     "./servidor": "./servidor.ts"
   },
   "dependencies": {
@@ -13,6 +14,7 @@
     "@app/cliente": "workspace:*",
     "@app/conectores": "workspace:*",
     "@app/servidor": "workspace:*",
+    "@app/sync": "workspace:*",
     "@app/ui": "workspace:*",
     "kysely": "0.29.10",
     "zod": "4.6.7"

@@ -10,6 +10,7 @@ const TIPOS: TipoDeEmail[] = [
   "disputa",
   "senha_trocada",
   "email_trocado",
+  "exclusao",
 ];
 
 afterEach(() => {

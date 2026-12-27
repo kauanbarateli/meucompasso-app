@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
 import { fuso } from "@app/base/tempo";
-import { criarApiDoTimbro } from "@app/reunioes/servidor";
+import { criarIaSimulada } from "@app/conectores/simulador-ia";
+import { criarApiDoTimbro, criarReunioesNoServidor } from "@app/reunioes/servidor";
+import { criarApi } from "@app/servidor/api";
 import type { Contexto } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import casos from "../../../contracts/timbro/v1/casos.json" with { type: "json" };
 import exemplo from "../../../contracts/timbro/v1/transcricao.exemplo.json" with { type: "json" };
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { criarResumoComIa } from "../servidor/resumo-ia.ts";
 
 let ambiente: Ambiente;
 let api: ReturnType<typeof criarApiDoTimbro>;
@@ -119,7 +123,8 @@ it("isola a publicação por conta e cliente, inclusive na tentativa de autoriza
     expect((await enviar("DELETE", caminho(id), outro)).status).toBe(404);
   }
   expect((await enviar("PUT", caminho(id), tokenAOutro, dados)).status).toBe(404);
-  expect((await enviar("PUT", caminho(ambiente.novoId()), tokenAOutro, dados)).status).toBe(404);
+  // Outra publicação da mesma sessão é permitida: autorização sem texto não reserva a revisão.
+  expect((await enviar("PUT", caminho(ambiente.novoId()), tokenAOutro, dados)).status).toBe(200);
   expect((await enviar("GET", caminho(id), tokenA)).status).toBe(200);
 });
 
@@ -193,12 +198,18 @@ it.each([true, false])(
       publicar(dados, chave),
       publicar(Object.fromEntries(Object.entries(dados).reverse()) as typeof dados, outra),
     ]);
+    // Com outra chave, a segunda a chegar já encontra a revisão recebida.
+    expect(respostas.map(({ status }) => status).sort()).toEqual(
+      mesmaChave ? [200, 200] : [200, 409],
+    );
+    const vencedora = respostas[0]?.status === 200 ? chave : outra;
     const recibos = [];
     for (const resposta of respostas) {
-      expect(resposta.status).toBe(200);
-      recibos.push(await resposta.json());
+      const corpo = await resposta.json();
+      if (resposta.status === 200) recibos.push(corpo);
+      else expect(corpo).toMatchObject({ code: "revisao_antiga", currentRevision: 1 });
     }
-    expect(recibos[0]).toEqual(recibos[1]);
+    for (const recibo of recibos) expect(recibo.documentId).toBe(recibos[0].documentId);
     const esperado = {
       sessionId: dados.sessionId,
       publicationId: dados.publicationId,
@@ -207,8 +218,11 @@ it.each([true, false])(
       status: "received",
     };
     expect(recibos[0]).toEqual(esperado);
-    expect(await (await publicar(dados, chave)).json()).toEqual(recibos[0]);
-    expect(await (await publicar(dados)).json()).toEqual(recibos[0]);
+    expect(await (await publicar(dados, vencedora)).json()).toEqual(recibos[0]);
+    expect(await (await publicar(dados)).json()).toMatchObject({
+      code: "revisao_antiga",
+      currentRevision: 1,
+    });
     expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json()).toEqual(
       recibos[0],
     );
@@ -240,13 +254,13 @@ it("distingue divergência de chave, de conteúdo e de sessão sem expor a mensa
   const primeiro = await publicar(dados, chave);
   expect(primeiro.status).toBe(200);
   const outro = { ...dados, title: "Texto sintético alterado" };
-  for (const id of [chave, ambiente.novoId()]) {
+  for (const [id, code] of [
+    [chave, "conteudo_diferente"],
+    [ambiente.novoId(), "revisao_antiga"],
+  ] as const) {
     const resposta = await publicar(outro, id);
     expect(resposta.status).toBe(409);
-    expect(await resposta.json()).toEqual({
-      code: "conteudo_diferente",
-      requestId: expect.any(String),
-    });
+    expect(await resposta.json()).toMatchObject({ code, requestId: expect.any(String) });
   }
   const publicacaoAlheia = await publicar(dados, ambiente.novoId(), tokenB);
   expect(publicacaoAlheia.status).toBe(404);
@@ -356,8 +370,8 @@ it("o Drive e a publicação respeitam exportação, exclusão e a conta de orig
   });
 
   await comoPessoa(pessoa, async (contexto) => {
-    await arquivos.dadosDaConta.excluir(contexto);
-    await reunioes.dadosDaConta.excluir(contexto);
+    await arquivos.dadosDaConta.excluirDoTitular(contexto);
+    await reunioes.dadosDaConta.excluirDoTitular(contexto);
   });
   expect(await dadosDe(pessoa)).toMatchObject({
     arquivos: { transcripts: [] },
@@ -847,5 +861,289 @@ it("orienta a liberar espaço se Reuniões estiver cheia e sem subpasta disponí
   });
   expect(await (await enviar("GET", caminho(dados.publicationId), token)).json()).toMatchObject({
     status: "authorized",
+  });
+});
+
+/** Autoriza outra publicação da mesma sessão, para uma revisão. */
+async function prepararRevisao(
+  anterior: typeof exemplo,
+  revision: number,
+  { token = tokenA, takeOver }: { token?: string; takeOver?: boolean } = {},
+) {
+  const dados = { ...anterior, publicationId: ambiente.novoId(), revision };
+  const resposta = await enviar("PUT", caminho(dados.publicationId), token, {
+    ...manual(dados.sessionId),
+    revision,
+    ...(takeOver !== undefined && { takeOver }),
+  });
+  return { dados, status: resposta.status, corpo: await resposta.json() };
+}
+
+/** A primeira revisão recebida, com o documento que ela criou. */
+async function publicada(token = tokenA) {
+  const dados = await prepararTranscricao(token);
+  const chave = ambiente.novoId();
+  const resposta = await publicar(dados, chave, token);
+  expect(resposta.status).toBe(200);
+  const recibo = await resposta.json();
+  return { dados, chave, recibo, documento: recibo.documentId as string };
+}
+
+const textoGuardado = async (documento: string) =>
+  (
+    await ambiente.comoAdmin(
+      "SELECT content, version FROM drive_transcripts WHERE owner_id = $1 AND id = $2",
+      [a.titular, documento],
+    )
+  )[0];
+
+it("a revisão 2 substitui a 1 no mesmo documento, com o número à vista", async () => {
+  const primeira = await publicada();
+  await ambiente.comoAdmin(
+    "INSERT INTO meeting_summary_state (owner_id,id,source_revision,status,changed_at) VALUES ($1,$2,1,'pronto',now())",
+    [a.titular, primeira.documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO meeting_derivatives (owner_id,id,transcript_id,source_revision,kind,content,created_at) VALUES ($1,$2,$3,1,'resumo',$4::jsonb,now())",
+    [a.titular, ambiente.novoId(), primeira.documento, JSON.stringify({ texto: "Sintético" })],
+  );
+  const revisao = await prepararRevisao(primeira.dados, 2);
+  expect(revisao.status).toBe(200);
+  const corrigida = {
+    ...revisao.dados,
+    speakers: [
+      { id: "s1", label: "Participante 1", labelStatus: "confirmed" },
+      { id: "s2", label: "Pessoa sintética", labelStatus: "suggested" },
+    ],
+  };
+  const resposta = await publicar(corrigida);
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toEqual({
+    sessionId: primeira.dados.sessionId,
+    publicationId: corrigida.publicationId,
+    documentId: primeira.documento,
+    revision: 2,
+    status: "received",
+  });
+  expect(await textoGuardado(primeira.documento)).toEqual({ content: corrigida, version: 2 });
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_derivatives WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, primeira.documento],
+    ),
+  ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT status,source_revision FROM meeting_summary_state WHERE owner_id=$1 AND id=$2",
+      [a.titular, primeira.documento],
+    ),
+  ).toEqual([{ status: "desatualizado", source_revision: 2 }]);
+  const cabecalho = await a.consulta("detalheDaTranscricao", { id: primeira.documento });
+  // Nome confirmado e nome sugerido mantêm a diferença.
+  expect(cabecalho.corpo.data).toMatchObject({ revision: 2, speakers: corrigida.speakers });
+  expect(
+    await ambiente.comoAdmin("SELECT status FROM jobs WHERE owner_id = $1 AND entity_id = $2", [
+      a.titular,
+      primeira.documento,
+    ]),
+  ).toEqual([{ status: "pending" }]);
+});
+
+it("a revisão atrasada não altera nada, e a recusa diz a atual só ao titular", async () => {
+  const primeira = await publicada();
+  // Autorizada para a revisão 2, com o texto preso na fila: a autorização não reserva a revisão.
+  const presa = await prepararRevisao(primeira.dados, 2);
+  const nova = await prepararRevisao(primeira.dados, 2);
+  expect((await publicar({ ...nova.dados, title: "Revisão dois" })).status).toBe(200);
+
+  const mesmaChave = await publicar(primeira.dados, primeira.chave);
+  expect(mesmaChave.status).toBe(200);
+  expect(await mesmaChave.json()).toEqual(primeira.recibo);
+
+  for (const atrasada of [primeira.dados, presa.dados]) {
+    const resposta = await publicar(atrasada);
+    expect(resposta.status).toBe(409);
+    expect(await resposta.json()).toEqual({
+      code: "revisao_antiga",
+      currentRevision: 2,
+      requestId: expect.any(String),
+    });
+  }
+  expect(await prepararRevisao(primeira.dados, 2)).toMatchObject({
+    status: 409,
+    corpo: { code: "revisao_antiga", currentRevision: 2 },
+  });
+  expect(await textoGuardado(primeira.documento)).toMatchObject({
+    content: { title: "Revisão dois" },
+    version: 2,
+  });
+  // A mesma sessão noutra conta começa do zero: nada desta aparece.
+  const alheia = await prepararRevisao(primeira.dados, 1, { token: tokenB });
+  expect(alheia.status).toBe(200);
+  expect(alheia.corpo).not.toHaveProperty("currentRevision");
+});
+
+it("não salta revisão nem reaproveita a autorização com outros campos", async () => {
+  const primeira = await publicada();
+  expect(await prepararRevisao(primeira.dados, 3)).toMatchObject({
+    status: 409,
+    corpo: { code: "revisao_indisponivel" },
+  });
+  const segunda = await prepararRevisao(primeira.dados, 2);
+  for (const outra of [{ revision: 3 }, { revision: 2, takeOver: true }]) {
+    const resposta = await enviar("PUT", caminho(segunda.dados.publicationId), tokenA, {
+      ...manual(segunda.dados.sessionId),
+      ...outra,
+    });
+    expect(await resposta.json()).toMatchObject({ code: "autorizacao_diferente" });
+  }
+  // O texto tem de ser o da revisão autorizada.
+  const trocado = await publicar({ ...segunda.dados, revision: 3 });
+  expect(await trocado.json()).toMatchObject({ code: "revisao_indisponivel" });
+});
+
+it("um emissor por reunião: a troca só vale confirmada e depois do recebimento", async () => {
+  const primeira = await publicada();
+  const outro = tokenAOutro;
+  expect(await prepararRevisao(primeira.dados, 2, { token: outro })).toMatchObject({
+    status: 409,
+    corpo: { code: "outro_emissor" },
+  });
+  // A revisão é conferida antes do emissor, mesmo com a troca confirmada.
+  expect(await prepararRevisao(primeira.dados, 1, { token: outro, takeOver: true })).toMatchObject({
+    status: 409,
+    corpo: { code: "revisao_antiga" },
+  });
+
+  const assumida = await prepararRevisao(primeira.dados, 2, { token: outro, takeOver: true });
+  expect(assumida.status).toBe(200);
+  // Enquanto o texto não chega, o emissor continua o mesmo.
+  expect((await prepararRevisao(primeira.dados, 2)).status).toBe(200);
+  const recibo = await publicar(assumida.dados, ambiente.novoId(), outro);
+  expect(await recibo.json()).toMatchObject({ documentId: primeira.documento, revision: 2 });
+  expect(await prepararRevisao(primeira.dados, 3)).toMatchObject({
+    status: 409,
+    corpo: { code: "outro_emissor" },
+  });
+});
+
+it("republicar apaga o resumo gerado na mesma transação da revisão", async () => {
+  const primeira = await publicada();
+  const simulador = criarIaSimulada();
+  const resumo = criarResumoComIa({
+    banco: ambiente.banco,
+    conta: CONTA,
+    aceitesExigidos: {},
+    relogio: ambiente.relogio,
+    ids: ambiente.fontes.ids,
+    configuracao: {
+      fornecedor: "Simulador",
+      retencao: "Nenhuma",
+      politica: "teste-revisao",
+      tetoEmCentavos: 10,
+      provedor: simulador,
+    },
+  });
+  const modulos = [CONTA, criarReunioesNoServidor(resumo.prever), resumo.modulo];
+  const fontes = { ...ambiente.fontes, modulos };
+  const apiDaConta = criarApi(fontes);
+  const executor = criarExecutor(fontes);
+  const comando = async (nome: string, dados: Record<string, unknown>) => {
+    const resposta = await apiDaConta.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...a.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(a.envelope(nome, dados)),
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return resposta.json();
+  };
+  const consultar = async () => {
+    const resposta = await apiDaConta.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${primeira.documento}`, {
+        headers: a.cabecalhos,
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return (await resposta.json()).data;
+  };
+  const autorizada = await comando("autorizarFonteDaIa", {
+    changes: { source: { next: { module: "arquivos" } }, policy: { next: "teste-revisao" } },
+  });
+  expect(autorizada.receipt.result).toBe("applied");
+  const previsao = await consultar();
+  expect(previsao).toMatchObject({ revision: 1, status: "vazio", availability: "disponivel" });
+  const solicitada = await comando("gerarResumoDaReuniao", {
+    entity_id: primeira.documento,
+    changes: {
+      revision: { next: previsao.revision },
+      summary_version: { next: previsao.version },
+      estimated_cents: { next: previsao.estimated_cents },
+    },
+  });
+  expect(solicitada.receipt.result).toBe("applied");
+  await executor.executar();
+  expect(simulador.chamadas).toHaveLength(1);
+  const anterior = await consultar();
+  expect(anterior).toMatchObject({ status: "pronto", revision: 1 });
+  expect(anterior.points).not.toHaveLength(0);
+  const derivados = () =>
+    ambiente.comoAdmin<{ content: unknown; source_revision: number }>(
+      "SELECT content, source_revision FROM meeting_derivatives WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, primeira.documento],
+    );
+  const antes = await derivados();
+  expect(antes).toHaveLength(1);
+  expect(antes[0]?.source_revision).toBe(1);
+
+  const segunda = await prepararRevisao(primeira.dados, 2);
+  expect(segunda.status).toBe(200);
+  const corrigida = { ...segunda.dados, title: "Correção sintética" };
+  await ambiente.comoAdmin(
+    "CREATE FUNCTION public.falhar_descarte_de_resumo() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha sintética'; END $$",
+  );
+  try {
+    await ambiente.comoAdmin(
+      "CREATE TRIGGER falhar_descarte_de_resumo BEFORE DELETE ON public.meeting_derivatives FOR EACH ROW EXECUTE FUNCTION public.falhar_descarte_de_resumo()",
+    );
+    expect((await publicar(corrigida)).status).toBe(503);
+    expect(await textoGuardado(primeira.documento)).toEqual({
+      content: primeira.dados,
+      version: 1,
+    });
+    expect(await derivados()).toEqual(antes);
+    expect(await consultar()).toMatchObject({
+      revision: 1,
+      status: "pronto",
+      points: anterior.points,
+    });
+  } finally {
+    await ambiente.comoAdmin(
+      "DROP TRIGGER IF EXISTS falhar_descarte_de_resumo ON public.meeting_derivatives",
+    );
+    await ambiente.comoAdmin("DROP FUNCTION IF EXISTS public.falhar_descarte_de_resumo()");
+  }
+  expect((await publicar(corrigida)).status).toBe(200);
+  expect(await textoGuardado(primeira.documento)).toEqual({ content: corrigida, version: 2 });
+  expect(await derivados()).toEqual([]);
+  expect(await consultar()).toMatchObject({ revision: 2, status: "desatualizado", points: [] });
+});
+
+it("reunião retirada do Drive não volta por uma revisão nova", async () => {
+  const primeira = await publicada();
+  for (const [comando, versao] of [
+    ["excluirItemDoDrive", 1],
+    ["esvaziarLixeiraDoDrive", 2],
+  ] as const) {
+    const retirada = await a.comando(comando, {
+      entity_id: primeira.documento,
+      observed_version: versao,
+    });
+    expect(retirada.corpo.receipt.result).toBe("applied");
+  }
+  expect(await prepararRevisao(primeira.dados, 2)).toMatchObject({
+    status: 410,
+    corpo: { code: "publicacao_retirada" },
   });
 });

@@ -41,7 +41,7 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
     due_time: "08:30",
   });
   await pessoa.comando("excluirTarefa", { entity_id: id, observed_version: 1 });
-  const comoPessoa = <T>(acao: "exportar" | "excluir") =>
+  const comoPessoa = <T>(acao: "exportar" | "excluirDoTitular") =>
     ambiente.banco.comoPessoa(
       pessoa.titular,
       async (banco) =>
@@ -84,7 +84,7 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
   expect((await restaurar()).corpo.receipt).toMatchObject({ result: "applied", version: 3 });
   expect((await restaurar()).corpo.receipt).toMatchObject({ result: "applied", version: 4 });
   await pessoa.comando("excluirTarefa", { entity_id: id, observed_version: 4 });
-  await comoPessoa("excluir");
+  await comoPessoa("excluirDoTitular");
   expect(await tarefasDaCopia(ambiente, pessoa)).toEqual([]);
   expect(await comoPessoa("exportar")).toEqual({ posicoes: [] });
 });

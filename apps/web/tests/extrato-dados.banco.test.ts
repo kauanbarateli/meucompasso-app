@@ -75,7 +75,7 @@ it("B não lê os dados de A; a cópia os inclui e a exclusão os retira", async
     lotes_extrato: [{ id: lote, account_id: conta }],
     linhas_extrato: [{ batch_id: lote, description: "Descrição sintética", amount_cents: -300 }],
   });
-  await noContexto(a, financas.dadosDaConta.excluir);
+  await noContexto(a, financas.dadosDaConta.excluirDoTitular);
   for (const tabela of [
     "statement_import_maps",
     "statement_import_batches",

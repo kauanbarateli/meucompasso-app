@@ -66,6 +66,10 @@ export function pausandoSemSessao(dados: PortaDeDados): PortaDeDados {
     try {
       return await pedido;
     } catch (erro) {
+      if (erro instanceof FalhaDeDados && erro.codigo === "conta_suspensa") {
+        cobrir(true);
+        window.location.replace("/conta-suspensa");
+      }
       if (erro instanceof FalhaDeDados && erro.codigo === "sem_sessao") pausar();
       throw erro;
     }

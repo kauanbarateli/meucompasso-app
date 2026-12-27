@@ -61,3 +61,28 @@ describe("comando parado além do prazo de conferência", () => {
     expect((await mac.motor.visao()).pendencias).toMatchObject([{ estado: "conferir" }]);
   });
 });
+
+test("recibo expirado não autoriza sobrescrever valor que não foi apresentado", async () => {
+  const { servidor, relogio, aparelho } = cenario();
+  const mac = aparelho("conta-a");
+  const web = aparelho("conta-a");
+  const tarefa = await criarTarefa(mac, "Original");
+  await mac.motor.sincronizar();
+  await editar(mac, tarefa, { description: "Texto do Mac" });
+  mac.rede.perderEnvios = 1;
+  await mac.motor.sincronizar();
+  mac.rede.fora = true;
+  relogio.avancar(91 * DIA);
+  servidor.limpar();
+  await web.motor.sincronizar();
+  await editar(web, tarefa, { description: "Texto da web" });
+  await web.motor.sincronizar();
+  mac.rede.fora = false;
+  await mac.motor.sincronizar();
+  await enviarAMinha(mac, tarefa);
+  await mac.motor.sincronizar();
+  expect(servidor.registros("conta-a")).toMatchObject([
+    { fields: { description: "Texto da web" } },
+  ]);
+  expect((await mac.motor.visao()).pendencias).toMatchObject([{ estado: "conflito" }]);
+});

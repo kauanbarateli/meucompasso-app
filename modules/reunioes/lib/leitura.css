@@ -91,3 +91,10 @@
 .transcricao-janela {
   min-height: calc(var(--altura-janela-transcricao, 0px) * 1);
 }
+
+.transcricao-eventos label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mc-space-8);
+  padding: var(--mc-space-8) 0;
+}

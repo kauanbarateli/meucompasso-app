@@ -1,8 +1,11 @@
 /** O que o Mac entrega às telas: dados pela ponte, navegação, relógio e o estado da conexão. */
+
+import { type EscritaDaAgendaNoMac, ProvedorDaAgendaNoMac } from "@app/agenda/interface";
+import { AssistenteFlutuante } from "@app/assistente/interface";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
-import { Busca } from "@app/busca/interface";
+import { Busca, type ItemDoMenu } from "@app/busca/interface";
 import { ProvedorDeCaptura } from "@app/captura/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
@@ -52,6 +55,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ligarAgendaAoMotor } from "./agenda-do-motor.ts";
 import { AvisoDeAtualizacao } from "./atualizacao.tsx";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
 import { criarProcuraNaCopia, type ProcuraNaCopia } from "./busca-local.ts";
@@ -74,6 +78,7 @@ import {
   ProvedorDaReferenciaDoPainel,
   SECOES,
   TELAS,
+  useComandosDaCasca,
 } from "./painel.tsx";
 import { ligarPainelAoMotor } from "./painel-do-motor.ts";
 import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
@@ -84,6 +89,11 @@ import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
 const relogio = relogioDoServico();
+/** Os comandos da tela vão para o menu do Mac. Sem app por baixo, não há menu a montar. */
+const publicarNoMenu = (commands: readonly ItemDoMenu[]) =>
+  void canalDoApp()
+    .postMessage({ contract: "ponte-mac/v1", type: "comandos", commands })
+    .catch(() => {});
 const ids = criarGeradorDeIds({
   relogio,
   preencherComAleatorios: (bytes) => {
@@ -324,14 +334,18 @@ function Telas({
   telas = TELAS,
   secoes = SECOES,
   somenteLeitura,
+  esconderAssistente = false,
   escrita,
   escritaDosHabitos,
+  escritaDaAgenda,
   procuraNaCopia,
 }: TelasDaCasca & {
   somenteLeitura: boolean;
+  esconderAssistente?: boolean;
   procuraNaCopia?: ProcuraNaCopia | undefined;
   escrita?: EscritaDeTarefasNoPainel | undefined;
   escritaDosHabitos?: EscritaDeHabitosNoMac | undefined;
+  escritaDaAgenda?: EscritaDaAgendaNoMac | undefined;
 }) {
   const produto = lerProduto();
   const { navegacao } = useCliente();
@@ -340,6 +354,13 @@ function Telas({
   useDiaDeHoje(dados?.fuso ?? null);
   const { desativadas } = useAreas();
   const semCaptura = desativadas.has("captura");
+  const comandos = useComandosDaCasca(telas);
+  const aceitaAssistente =
+    !esconderAssistente &&
+    !desativadas.has("assistente") &&
+    [...telas, CAPTURAS].some(
+      (tela) => tela.endereco === navegacao.endereco && tela.aceitaAssistente === true,
+    );
   const procurarNoAparelho = useMemo(
     () =>
       procuraNaCopia &&
@@ -382,35 +403,45 @@ function Telas({
         )
       }
       navegacao={navegacao}
-      busca={<Busca icones={ICONES_NA_BUSCA} {...(procurarNoAparelho && { procurarNoAparelho })} />}
+      busca={
+        <Busca
+          icones={ICONES_NA_BUSCA}
+          comandos={comandos}
+          publicarNoMenu={publicarNoMenu}
+          {...(procurarNoAparelho && { procurarNoAparelho })}
+        />
+      }
     />
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>
-      <ProvedorDeHabitosNoMac escrita={escritaDosHabitos} semInternet={somenteLeitura}>
-        <ProvedorDeTarefas
-          retomar={navegacao.endereco !== "/primeiro-acesso"}
-          somenteLeitura={somenteLeitura}
-          escrita={escrita}
-          motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
-          acoesExtras={ACOES_DAS_TAREFAS}
-          colunaExtra={COLUNA_DAS_TAREFAS}
-          acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
-        >
-          {navegacao.endereco === "/primeiro-acesso" ? (
-            estrutura
-          ) : (
-            <ProvedorDeCaptura
-              destinos={DESTINOS_DA_CAPTURA}
-              flutuante={
-                !semCaptura && !["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)
-              }
-            >
-              {estrutura}
-            </ProvedorDeCaptura>
-          )}
-        </ProvedorDeTarefas>
-      </ProvedorDeHabitosNoMac>
+      <ProvedorDaAgendaNoMac escrita={escritaDaAgenda} semInternet={somenteLeitura}>
+        <ProvedorDeHabitosNoMac escrita={escritaDosHabitos} semInternet={somenteLeitura}>
+          <ProvedorDeTarefas
+            retomar={navegacao.endereco !== "/primeiro-acesso"}
+            somenteLeitura={somenteLeitura}
+            escrita={escrita}
+            motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
+            acoesExtras={ACOES_DAS_TAREFAS}
+            colunaExtra={COLUNA_DAS_TAREFAS}
+            acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
+          >
+            {navegacao.endereco === "/primeiro-acesso" ? (
+              estrutura
+            ) : (
+              <ProvedorDeCaptura
+                destinos={DESTINOS_DA_CAPTURA}
+                flutuante={
+                  !semCaptura && !["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)
+                }
+              >
+                {estrutura}
+                {aceitaAssistente && <AssistenteFlutuante semInternet={somenteLeitura} />}
+              </ProvedorDeCaptura>
+            )}
+          </ProvedorDeTarefas>
+        </ProvedorDeHabitosNoMac>
+      </ProvedorDaAgendaNoMac>
     </FronteiraDoProvedor>
   );
 }
@@ -678,6 +709,7 @@ function Aplicacao({
   const [cliente, setCliente] = useState<(Cliente & { dados: PortaDeDadosDoMac }) | null>(null);
   const [tarefasLocais, setTarefasLocais] = useState<ReturnType<typeof ligarTarefasAoMotor>>();
   const [habitosLocais, setHabitosLocais] = useState<ReturnType<typeof ligarHabitosAoMotor>>();
+  const [agendaLocal, setAgendaLocal] = useState<ReturnType<typeof ligarAgendaAoMotor>>();
   const [dadosDoPainel, setDadosDoPainel] = useState<ReturnType<typeof ligarPainelAoMotor>>();
   const [procuraNaCopia, setProcuraNaCopia] = useState<ProcuraNaCopia>();
   const semRede = useRef(false);
@@ -799,6 +831,8 @@ function Aplicacao({
               setHoraDasTarefasNoServico(leituraDoServico.hora);
             }
             versaoRecusada.current = false;
+            // A barra mostra a hora da cópia só sem rede: a mudança dela pede um resumo novo.
+            if (semRede.current) window.dispatchEvent(new Event("casca:barra"));
             semRede.current = false;
             setMotivos((antes) =>
               antes.sessao || antes.bloqueio ? { ...antes, sessao: false, bloqueio: null } : antes,
@@ -844,7 +878,9 @@ function Aplicacao({
           versaoRecusada.current = codigo === "app_desatualizado";
           cobrir({ bloqueio: codigo });
         } else if (situacao(nova) && !versaoRecusada.current) {
+          const antes = semRede.current;
           semRede.current = codigo === "sem_internet";
+          if (antes !== semRede.current) window.dispatchEvent(new Event("casca:barra"));
           if (semRede.current && pedido > ultimoPedidoDaHora.current) {
             ultimoPedidoDaHora.current = pedido;
             setHoraDasTarefasNoServico(null);
@@ -918,6 +954,7 @@ function Aplicacao({
       relogio,
       canal: canalDoApp(),
       permitido: () => !coberta.current && !versaoRecusada.current && !saidaEmCurso.current,
+      semRede: () => semRede.current,
       consultarAgenda: () =>
         cliente.dados.consultar("agendaDoPainel", undefined, { somenteServico: true }),
     });
@@ -940,8 +977,16 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
-    const painel = ligarPainelAoMotor(
+    const agenda = ligarAgendaAoMotor(
       habitos.dados,
+      ligacao.motor,
+      relogio,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+      ligacao.observar,
+    );
+    const painel = ligarPainelAoMotor(
+      agenda.dados,
       ligacao.motor,
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
@@ -960,6 +1005,7 @@ function Aplicacao({
       },
     });
     setHabitosLocais(habitos);
+    setAgendaLocal(agenda);
     setProcuraNaCopia(() =>
       criarProcuraNaCopia(
         ligacao.motor,
@@ -978,6 +1024,7 @@ function Aplicacao({
       window.removeEventListener("focus", atualizarBarra);
       barra.encerrar();
       habitos.encerrar();
+      agenda.encerrar();
       ligacao.encerrar();
     };
   }, [canal, cliente, comFilaDeTarefas, titular]);
@@ -1055,7 +1102,13 @@ function Aplicacao({
         {cliente && (
           <ProvedorDoCliente
             {...cliente}
-            dados={dadosDoPainel ?? habitosLocais?.dados ?? tarefasLocais?.dados ?? cliente.dados}
+            dados={
+              dadosDoPainel ??
+              agendaLocal?.dados ??
+              habitosLocais?.dados ??
+              tarefasLocais?.dados ??
+              cliente.dados
+            }
             aceitesConfirmados={anunciados}
           >
             <GerenteDaTransparenciaDoMac />
@@ -1071,8 +1124,12 @@ function Aplicacao({
                     <Telas
                       {...registro}
                       somenteLeitura={somenteLeitura}
+                      esconderAssistente={Boolean(
+                        motivos.sessao || motivos.aceite || motivos.bloqueio,
+                      )}
                       escrita={escrita}
                       escritaDosHabitos={filaDisponivel ? habitosLocais?.escrita : undefined}
+                      escritaDaAgenda={agendaLocal?.escrita}
                       procuraNaCopia={procuraNaCopia}
                     />
                   </ContextoDoEnvio>

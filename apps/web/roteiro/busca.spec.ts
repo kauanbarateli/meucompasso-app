@@ -146,3 +146,45 @@ test("acha o filme da Biblioteca e leva o foco até ele", async ({ page, app }) 
   await expect(page).toHaveURL(new RegExp(`${ENDERECOS.biblioteca}$`));
   await expect(page.locator(`[data-obra="${filme}"]`)).toBeFocused();
 });
+
+test("antes da resposta do texto novo, Enter não abre o achado do anterior", async ({
+  page,
+  app,
+}) => {
+  await comRegistros(page, app);
+  await botao(page).click();
+  await campo(page).fill("revisar");
+  await expect(opcao(page, /Revisar tipografia/)).toBeVisible(DEPOIS_DA_FILA);
+  // A resposta do texto novo não chega durante o teste.
+  await page.route("**/api/v1/consultas/buscar", () => {});
+  await campo(page).fill("contrato");
+  await page.keyboard.press("Enter");
+
+  await expect(opcao(page, /Revisar tipografia/)).toHaveCount(0);
+  await expect(janela(page)).toBeVisible();
+});
+
+test("Enter apertado antes da resposta abre o achado do texto escrito", async ({ page, app }) => {
+  await comRegistros(page, app);
+  // Uma vez, para o índice já estar montado quando a resposta for segurada.
+  await botao(page).click();
+  await campo(page).fill("hierarquia");
+  await expect(opcao(page, /Tipografia da capa/)).toBeVisible(DEPOIS_DA_FILA);
+  await campo(page).fill("");
+  let soltar = () => {};
+  const solta = new Promise<void>((pronto) => {
+    soltar = pronto;
+  });
+  await page.route("**/api/v1/consultas/buscar", async (rota) => {
+    await solta;
+    await rota.continue();
+  });
+
+  await campo(page).fill("revisar");
+  await page.keyboard.press("Enter");
+  await expect(janela(page)).toBeVisible();
+  soltar();
+
+  await expect(janela(page)).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(ENDERECOS.tarefas));
+});

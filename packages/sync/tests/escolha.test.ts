@@ -141,6 +141,32 @@ describe("enviar por um cartão antigo manda só o que a pessoa escreveu", () =>
   });
 });
 
+test("uma escolha parcial não autoriza sobrescrever outro campo mudado no serviço", async () => {
+  const mundo = cenario();
+  const mac = mundo.aparelho("conta-a");
+  const web = mundo.aparelho("conta-a");
+  const tarefa = await criarTarefa(mac, "Original");
+  await mac.motor.sincronizar();
+  await web.motor.sincronizar();
+  await editar(mac, tarefa, { title: "Título do Mac" });
+  await editar(mac, tarefa, { description: "Descrição do Mac" });
+  await editar(web, tarefa, { title: "Título da web", description: "Descrição da web" });
+  await web.motor.sincronizar();
+  await mac.motor.sincronizar();
+  const visto = await outroLado(mac.motor, tarefa);
+  await mac.motor.resolver(tarefa, {
+    tipo: "enviar",
+    visto,
+    correcoes: { title: "Título da web" },
+  });
+  await mac.motor.sincronizar();
+  expect(noServidor(mundo)).toMatchObject({
+    title: "Título da web",
+    description: "Descrição da web",
+  });
+  expect(await filaDe(mac)).toContainEqual(["conflito", { description: "Descrição do Mac" }]);
+});
+
 describe("o que a pessoa não mexeu, nem viu, fica", () => {
   test("o formulário manda todos os campos e só o mexido sai", async () => {
     const mundo = cenario();

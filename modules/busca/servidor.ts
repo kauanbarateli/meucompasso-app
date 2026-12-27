@@ -35,9 +35,12 @@ import {
   RECENTES,
   resultado,
 } from "./dominio.ts";
-import { trabalhoDoIndice } from "./lib/indice.ts";
+import { atalhos, lerAtalhos, salvarAtalhos } from "./lib/atalhos-servidor.ts";
+import { daMontagem, trabalhoDoIndice } from "./lib/indice.ts";
 import { inventario } from "./lib/inventario.ts";
 import { tabelas } from "./lib/tabelas.ts";
+
+export { pedirReconstrucaoDaBusca } from "./lib/reconstrucao.ts";
 
 /** Candidatos a mais por item mostrado: o índice atrasado aponta o que já mudou ou saiu. */
 const FOLGA = 4;
@@ -126,26 +129,22 @@ export function criarBuscaNoServidor({
     return nomes;
   }
 
-  /** Os pedidos que ainda existem, sejam do módulo ou de fora. */
-  async function lerDaFonte(contexto: Contexto, fonte: FonteDeBusca, ids: readonly Id[]) {
-    const proprios = await fonte.ler(contexto, ids);
-    const faltam = new Set<string>(ids);
-    for (const { id } of proprios) faltam.delete(id);
-    if (!fonte.deFora || !faltam.size) return proprios;
-    const externos = await fonte.deFora(contexto);
-    return [...proprios, ...externos.filter(({ id }) => faltam.has(id))];
-  }
-
-  async function preparando(contexto: Contexto) {
-    const pendente = await tabelas(contexto)
+  /** O que o índice ainda deve à pessoa: trabalho na fila, ou página da montagem que falhou. */
+  async function situacaoDoIndice(contexto: Contexto) {
+    const doTitular = tabelas(contexto)
       .selectFrom("jobs")
       .select("kind")
       .where("owner_id", "=", contexto.titular)
       .where("kind", "=", "busca")
+      .limit(1);
+    const pendente = await doTitular
       .where("status", "in", ["pending", "running"])
-      .limit(1)
       .executeTakeFirst();
-    return Boolean(pendente);
+    const falha = await doTitular
+      .where("status", "=", "failed")
+      .where(daMontagem)
+      .executeTakeFirst();
+    return { preparando: Boolean(pendente), incompleta: Boolean(falha) };
   }
 
   const buscar: Consulta<{ termo: string; grupo?: string | undefined }, RespostaDaBusca> = {
@@ -154,7 +153,12 @@ export function criarBuscaNoServidor({
     entrada: filtroDaBusca,
     async carregar(contexto, { termo, grupo }) {
       const termos = palavrasDoTermo(termo);
-      const resposta: RespostaDaBusca = { grupos: [], desativados: [], preparando: false };
+      const resposta: RespostaDaBusca = {
+        grupos: [],
+        desativados: [],
+        preparando: false,
+        incompleta: false,
+      };
       if (!termos.length) return resposta;
       const limite = grupo ? POR_GRUPO_AMPLIADO : POR_GRUPO;
       for (const { modulo, declaracao: fonte } of fontes.values()) {
@@ -167,9 +171,7 @@ export function criarBuscaNoServidor({
         }
         const apontados = await candidatos(contexto, fonte.tipo, termos, limite);
         // O que saiu da fonte, ou não casa mais, fica de fora, diga o índice o que disser.
-        const proprios = await fonte.ler(contexto, apontados);
-        const externos = (await fonte.deFora?.(contexto)) ?? [];
-        const achados = ordenar([...proprios, ...externos], termos);
+        const achados = ordenar(await fonte.ler(contexto, apontados), termos);
         if (!achados.length) continue;
         const mostrados = achados.slice(0, limite);
         const nomes = await nomeDeOndeE(
@@ -188,8 +190,7 @@ export function criarBuscaNoServidor({
           }),
         });
       }
-      resposta.preparando = await preparando(contexto);
-      return resposta;
+      return Object.assign(resposta, await situacaoDoIndice(contexto));
     },
     montar: (resposta) => resposta,
   };
@@ -211,9 +212,8 @@ export function criarBuscaNoServidor({
         const doTipo = linhas.filter((linha) => linha.entity_type === tipo);
         if (!doTipo.length || !contexto.alcanca?.(fonte) || (await parado(contexto, modulo)))
           continue;
-        const itens = await lerDaFonte(
+        const itens = await fonte.ler(
           contexto,
-          fonte,
           doTipo.map((linha) => linha.entity_id as Id),
         );
         for (const item of itens) lidos.set(`${tipo}:${item.id}`, item.titulo);
@@ -305,7 +305,7 @@ export function criarBuscaNoServidor({
         fonte &&
         contexto.alcanca?.(fonte.declaracao) &&
         !(await parado(contexto, fonte.modulo)) &&
-        (await lerDaFonte(contexto, fonte.declaracao, [identificador(record_id)])).length > 0;
+        (await fonte.declaracao.ler(contexto, [identificador(record_id)])).length > 0;
       return existe
         ? null
         : { code: "registro_indisponivel", message: "Este registro não está mais disponível." };
@@ -342,8 +342,8 @@ export function criarBuscaNoServidor({
       foraDaLista: true,
     },
     inventario,
-    comandos: { registrarAbertura },
-    consultas: { buscar, buscasRecentes },
+    comandos: { registrarAbertura, salvarAtalhos },
+    consultas: { buscar, buscasRecentes, atalhos },
     // Quem muda o registro não conhece a busca: o comando grava o trabalho para ela.
     acompanha: [...fontes.keys()],
     trabalho: trabalhoDoIndice(
@@ -352,8 +352,16 @@ export function criarBuscaNoServidor({
     ),
     dadosDaConta: {
       partes: [recentesNaCopia],
+      leitura: {
+        atalhos_do_teclado: {
+          titulo: "Atalhos de teclado trocados",
+          arquivo: "atalhos-do-teclado",
+          campos: { combos: { rotulo: "Combinação por comando" } },
+        },
+      },
       async exportar(contexto) {
         // O índice fica de fora: é derivado e se refaz dos originais.
+        const trocas = await lerAtalhos(contexto);
         return {
           acessados_recentemente: await tabelas(contexto)
             .selectFrom("search_recents")
@@ -361,10 +369,11 @@ export function criarBuscaNoServidor({
             .where("owner_id", "=", contexto.titular)
             .orderBy("opened_at", "desc")
             .execute(),
+          atalhos_do_teclado: trocas ? [{ combos: trocas.combos }] : [],
         };
       },
-      async excluir(contexto) {
-        for (const tabela of ["search_entries", "search_recents"] as const) {
+      async excluirDoTitular(contexto) {
+        for (const tabela of ["search_entries", "search_recents", "shortcut_choices"] as const) {
           await tabelas(contexto)
             .deleteFrom(tabela)
             .where("owner_id", "=", contexto.titular)

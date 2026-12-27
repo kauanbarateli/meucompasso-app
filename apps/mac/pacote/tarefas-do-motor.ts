@@ -72,27 +72,12 @@ export function ligarTarefasAoMotor(
       for (const ouvir of ouvintesDeRecibo) ouvir(comando, recibo);
     },
   );
-  // O catálogo de origens é metadado da conta; não guarda tarefas nem conteúdo externo.
-  const chaveDasOrigens = `tarefas.origens.${base.conta}`;
+  // Os metadados ficam nos marcos cifrados da cópia aberta para esta conta.
+  const chaveDasOrigens = "origens_tarefas";
   type Origem = { id: string; name: string };
   let origens: Origem[] = [];
-  try {
-    const valor: unknown = JSON.parse(localStorage.getItem(chaveDasOrigens) ?? "[]");
-    if (Array.isArray(valor))
-      origens = valor.filter(
-        (item): item is Origem =>
-          typeof item?.id === "string" &&
-          typeof item?.name === "string" &&
-          item.id.length <= 100 &&
-          item.name.length <= 100,
-      );
-  } catch {
-    /* Se o armazenamento estiver indisponível, a lista continua funcionando. */
-  }
-  const registrarOrigens = (resposta: unknown) => {
-    const valor =
-      resposta && typeof resposta === "object" && "sources" in resposta ? resposta.sources : [];
-    origens = Array.isArray(valor)
+  const lerOrigens = (valor: unknown): Origem[] =>
+    Array.isArray(valor)
       ? valor.filter(
           (item): item is Origem =>
             typeof item?.id === "string" &&
@@ -101,10 +86,32 @@ export function ligarTarefasAoMotor(
             item.name.length <= 100,
         )
       : [];
+  try {
+    // Remoção pontual da chave usada antes da correção; nunca se grava novamente no navegador.
+    localStorage.removeItem(`tarefas.origens.${base.conta}`);
+  } catch {
+    // A cópia cifrada continua disponível quando o armazenamento do navegador está bloqueado.
+  }
+  const carregarOrigens = motor
+    .lerMetadado(chaveDasOrigens)
+    .then((valor) => {
+      if (!encerrada && aceitaDadosLocais()) origens = lerOrigens(valor);
+    })
+    .catch(() => {});
+  const registrarOrigens = async (resposta: unknown) => {
+    const valor =
+      resposta && typeof resposta === "object" && "sources" in resposta ? resposta.sources : [];
+    if (encerrada || !aceitaDadosLocais()) return;
+    const novas = lerOrigens(valor);
+    if (JSON.stringify(origens) === JSON.stringify(novas)) return;
+    origens = novas;
     try {
-      localStorage.setItem(chaveDasOrigens, JSON.stringify(origens));
+      await motor.gravarMetadado(
+        chaveDasOrigens,
+        origens.map(({ id, name }) => ({ id, name })),
+      );
     } catch {
-      /* Sem cache, a lista permanece disponível. */
+      // A leitura do serviço continua disponível se a cópia não abrir.
     }
   };
   const incluirOrigens = (nome: string, resposta: unknown) =>
@@ -162,9 +169,10 @@ export function ligarTarefasAoMotor(
       void base
         .consultar(nome, parametros)
         .then(
-          (resposta) => {
+          async (resposta) => {
             if (encerrada || semRede() || !aceitaDadosLocais()) return;
-            if (nome === "listaDeTarefas") registrarOrigens(resposta);
+            if (nome === "listaDeTarefas") await registrarOrigens(resposta);
+            if (encerrada || semRede() || !aceitaDadosLocais()) return;
             externasRecentes.set(chave, { resposta, ate: performance.now() + 5_000 });
             for (const ouvir of ouvintes) ouvir();
           },
@@ -221,7 +229,7 @@ export function ligarTarefasAoMotor(
   }
 
   // A primeira consulta espera conhecer a fila persistida antes de escolher o serviço.
-  const primeiraLeitura = atualizar();
+  const primeiraLeitura = Promise.all([atualizar(), carregarOrigens]);
 
   async function lerLocal(nome: string, parametros?: Record<string, string>) {
     if (!aceitaDadosLocais() || !CONSULTAS_LOCAIS.has(nome) || parametros?.status === "deleted")
@@ -304,7 +312,7 @@ export function ligarTarefasAoMotor(
       }
       try {
         const resposta = await base.consultar(nome, parametros);
-        if (nome === "listaDeTarefas") registrarOrigens(resposta);
+        if (nome === "listaDeTarefas") await registrarOrigens(resposta);
         if (["listaDeTarefas", "tarefasDeHoje", "tarefasDoSeuDia"].includes(nome))
           externasRecentes.set(chaveDaLeitura(nome, parametros), {
             resposta,

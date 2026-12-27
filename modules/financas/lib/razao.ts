@@ -1,7 +1,14 @@
 /** Contas bancárias e lançamentos do titular, e como o caminho de comandos os lê e grava. */
 import type { Id } from "@app/base/identificadores";
 import { type DiaCivil, instante } from "@app/base/tempo";
-import type { Campos, Canal, Contexto, Entidade, Impedimento } from "@app/servidor/modulo";
+import type {
+  Campos,
+  Canal,
+  Contexto,
+  Entidade,
+  Impedimento,
+  RegistroMudado,
+} from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
   type Categoria,
@@ -189,6 +196,32 @@ const camposDe = (lido: LancamentoGuardado) => ({
   destination_id: lido.destino,
 });
 
+/** A baixa ativa liga a edição do lançamento à versão da conta que a pessoa vê. */
+async function contaDaBaixa(contexto: Contexto, id: Id) {
+  return tabelas(contexto)
+    .selectFrom("bill_payments")
+    .innerJoin("bills", (junta) =>
+      junta
+        .onRef("bills.owner_id", "=", "bill_payments.owner_id")
+        .onRef("bills.id", "=", "bill_payments.bill_id"),
+    )
+    .select(["bills.id", "bills.version"])
+    .where("bill_payments.owner_id", "=", contexto.titular)
+    .where("bill_payments.id", "=", id)
+    .where("bill_payments.undone_at", "is", null)
+    .where("bills.deleted_at", "is", null)
+    .executeTakeFirst();
+}
+
+/** O diário leva também a conta cuja versão muda junto com o lançamento. */
+export async function contaMudadaPeloLancamento(
+  contexto: Contexto,
+  id: Id,
+): Promise<readonly RegistroMudado[]> {
+  const conta = await contaDaBaixa(contexto, id);
+  return conta ? [{ tipo: "contaapagar", id: conta.id as Id, versao: conta.version + 1 }] : [];
+}
+
 export const lancamento: Entidade = {
   tipo: "lancamento",
   async ler(contexto, id) {
@@ -218,12 +251,22 @@ export const lancamento: Entidade = {
       .execute();
   },
   async atualizar(contexto, id, { versao, campos, agora, canal }) {
-    await tabelas(contexto)
+    const banco = tabelas(contexto);
+    const conta = await contaDaBaixa(contexto, id);
+    await banco
       .updateTable("ledger_entries")
       .set({ ...campos, version: versao, changed_at: agora, changed_channel: canal })
       .where("owner_id", "=", contexto.titular)
       .where("id", "=", id)
       .execute();
+    if (conta) {
+      await banco
+        .updateTable("bills")
+        .set({ version: conta.version + 1, changed_at: agora, changed_channel: canal })
+        .where("owner_id", "=", contexto.titular)
+        .where("id", "=", conta.id)
+        .execute();
+    }
   },
   async remover(contexto, id) {
     await tabelas(contexto)

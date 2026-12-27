@@ -334,7 +334,7 @@ export function TelaNotas({
           <h1 tabIndex={-1}>Notas</h1>
           <p>Conhecimento e cadernos</p>
         </div>
-        <Botao onClick={criar}>
+        <Botao data-comando="notas.nova" onClick={criar}>
           <Icone nome="mais" /> Nova nota
         </Botao>
       </header>

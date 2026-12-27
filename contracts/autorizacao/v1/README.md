@@ -10,6 +10,8 @@ Como o app de Mac, e depois o Timbro e os agentes, ganham acesso a uma conta: c�
 | `renovacao.exemplo.json` | corpo da renovação, no mesmo endereço |
 | `token.exemplo.json`, `token.mac.exemplo.json` | resposta da troca e da renovação |
 | `erro.concessao.exemplo.json` | recusa definitiva: a concessão não vale mais |
+| `erro.conta_suspensa.exemplo.json` | 403: a conta pediu exclusão e está suspensa |
+| `erro.conta_excluida.exemplo.json` | 410: a conta foi excluída |
 
 ## Encerrar o próprio aparelho
 
@@ -21,7 +23,8 @@ Como o app de Mac, e depois o Timbro e os agentes, ganham acesso a uma conta: c�
 - Endereço fica no histórico do navegador e nos registros de quem hospeda: o pedido e o retorno não levam conta, nome do computador nem identificador de aparelho.
 - `installation_id` são 256 bits que o Mac sorteia uma vez e guarda no Keychain. Vai só no corpo da troca do código, nunca na renovação nem em endereço. O serviço não o grava nem o escreve em erro, registro ou diagnóstico, e recusa o valor ausente ou malformado antes de consumir o código.
 - O serviço calcula `device_id` = base64url(SHA-256(`aparelho/v1` + LF + conta + LF + `installation_id`)), guarda só o resultado e o devolve com `account` na resposta da troca. A mesma instalação na mesma conta dá o mesmo aparelho; em outra conta, outro. O identificador não é segredo nem prova: o serviço só o procura dentro da conta.
-- `invalid_grant` é a única resposta que encerra o acesso no cliente. Sem resposta, com erro do serviço ou sem rede, o cliente guarda o que tem.
+- `invalid_grant` encerra o acesso no cliente sem apagar nada. `conta_excluida` é definitiva: o cliente não insiste e apaga a cópia daquela conta. Com `conta_suspensa`, sem resposta, com erro do serviço ou sem rede, o cliente guarda o que tem.
+- Depois da exclusão, o serviço guarda só o resumo dos códigos que já não valem, sem conta, até vencerem (ao menos 30 dias). Um aparelho que volte depois disso, ou depois de uma recuperação de cópia anterior à exclusão, ouve `invalid_grant` e fica com a cópia local.
 - As capacidades são consultadas no serviço a cada pedido, nunca aceitas do cliente nem do token.
 - Código, tokens, verificadores e `installation_id` não entram em diagnóstico.
 

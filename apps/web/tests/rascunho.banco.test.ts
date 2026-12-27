@@ -2,7 +2,13 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { fuso, instante } from "@app/base/tempo";
 import { aceitar } from "@app/conta/servidor";
 import { criarApiDeRascunhos } from "@app/servidor/rascunho";
-import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import {
+  type Ambiente,
+  abrirAmbiente,
+  apagarLinhaDaConta,
+  ORIGEM,
+  type Pessoa,
+} from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -615,9 +621,7 @@ describe("chave de rascunhos da sessão", () => {
     const pessoa = await ambiente.pessoa();
     await aceitar(ambiente.banco, pessoa.titular, textos);
     expect((await api().tratar(pedir(pessoa))).status).toBe(200);
-    await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-      sql`SELECT delete_current_account()`.execute(banco),
-    );
+    await apagarLinhaDaConta(ambiente.banco, pessoa.titular);
     const linhas = await ambiente.comoAdmin<{ n: string }>(
       "SELECT count(*)::text AS n FROM draft_keys WHERE owner_id = $1",
       [pessoa.titular],

@@ -113,6 +113,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         casca.abrirAjustesDaCaptura = { [weak atalho] in atalho?.ajustes() }
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
         let transparencia = janela.instalarAparencia(para: casca.webView)
+        casca.aoMudarComandos = { comandos in MenuPrincipal.atualizarComandos(comandos) }
         NSApp.mainMenu = MenuPrincipal.montar(
             nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia,
             canalDeTeste: casca.atualizacao?.canalDeTeste)
@@ -208,6 +209,17 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     @objc func abrirPainel(_ sender: Any?) {
         mostrar()
         casca?.irPara()
+    }
+
+    /// Quem veio do teclado a página confere: num campo ou numa janela aberta, ela não executa.
+    @objc func executarComando(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        let peloTeclado = NSApp.currentEvent?.type == .keyDown
+        mostrar()
+        casca?.webView.evaluateJavaScript(
+            "window.dispatchEvent(new CustomEvent('casca:comando',"
+                + " { detail: { id: '\(id)', keyboard: \(peloTeclado) } }))",
+            completionHandler: nil)
     }
 
     @objc func abrirVitrine(_ sender: Any?) {

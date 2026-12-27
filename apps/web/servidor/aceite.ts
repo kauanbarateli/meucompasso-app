@@ -4,6 +4,7 @@
  */
 import { fuso, instante } from "@app/base/tempo";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
+import { Recusa } from "@app/servidor/api";
 import { temCookieDeSessao } from "@app/servidor/identidade";
 import { exigidos, textosAtuais, versaoAtual } from "../legal/textos.ts";
 import type { Documento } from "../legal/versao.ts";
@@ -69,7 +70,15 @@ const daTelaDoAceite = (parametros: Record<string, string | null>) => {
 export async function antesDoAceite(pedido: Request): Promise<Response | null> {
   if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
   const sessao = await sessaoDaWeb(pedido);
-  if (!sessao || !(await pendentes(sessao.titular)).faltam.length) return null;
+  if (!sessao) return null;
+  let faltam: Awaited<ReturnType<typeof pendentes>>["faltam"];
+  try {
+    ({ faltam } = await pendentes(sessao.titular));
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "conta_suspensa") return para("/conta-suspensa");
+    throw erro;
+  }
+  if (!faltam.length) return null;
   const { pathname, search } = new URL(pedido.url);
   return para(
     daTelaDoAceite({ voltar: `${pathname}${search}` }),
@@ -108,7 +117,16 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   if (entrada instanceof Response) return entrada;
   const { sessao, campos } = entrada;
   const renovados = sessao.cabecalhos?.getSetCookie() ?? [];
-  const { semConta, faltam } = await pendentes(sessao.titular);
+  let situacao: Awaited<ReturnType<typeof pendentes>>;
+  try {
+    situacao = await pendentes(sessao.titular);
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "conta_suspensa") {
+      return para("/conta-suspensa", renovados);
+    }
+    throw erro;
+  }
+  const { semConta, faltam } = situacao;
   const voltar = destinoDeVolta(campos.get("voltar"));
   const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }), renovados);
   if (!faltam.length) return para(voltar ?? "/", renovados);

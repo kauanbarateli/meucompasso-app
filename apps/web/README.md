@@ -65,7 +65,10 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `RECIBO_CHAVE` | chave do resumo de conteúdo dos recibos |
 | `EMAIL_REMETENTE` | opcional sem provedor: quem envia os e-mails da conta. Vazio ou inválido desliga só o e-mail |
 | `EMAIL_SEGREDO` | `1:` e 32 caracteres ou mais: a cifra da fila de e-mail. Exigido só com envio de verdade ([E-mail](../../docs/operacao/email.md)) |
+| `ARQUIVOS_SIMULADOS` | só no computador, com endereço e banco desta máquina: `1` liga o armazenamento de mentira, para o roteiro de navegador. A compilação de produção recusa a variável |
+| `USO_LOCAL` | o [ambiente de uso](../../infra/uso/README.md): arquivos, e-mail e serviços simulados e o Cofre aberto, com a mesma trava e a mesma recusa |
 | `CRON_SECRET` | segredo do agendador, com 16 caracteres ou mais. Sem ele, `/api/trabalhos` se recusa |
+| `EXCLUSOES_ARQUIVO` | só no computador, para testar a exclusão de conta inteira: o arquivo onde cada exclusão é anotada. Com endereço que não é local, o serviço se recusa a subir. Sem ele, "Excluir minha conta" não aparece, o pedido é recusado e o caminho é o contato |
 
 A compilação não precisa de nenhuma. Sem elas, o primeiro pedido à API falha.
 

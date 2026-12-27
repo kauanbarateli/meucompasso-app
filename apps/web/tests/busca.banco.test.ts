@@ -1,6 +1,9 @@
 /** A busca pela API e pela fila, com os módulos de verdade (MC23-01). */
+import type { Id } from "@app/base/identificadores";
 import { respostaDaBusca, respostaDosRecentes } from "@app/busca/contrato";
+import { criarBuscaNoServidor, pedirReconstrucaoDaBusca } from "@app/busca/servidor";
 import { documentoDoTexto } from "@app/notas/dominio";
+import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -125,7 +128,8 @@ describe("achar", () => {
        VALUES ($1, $2, 'busca', 'indice', $1, $3)`,
       [a.titular, ambiente.novoId(), ambiente.relogio.agora()],
     );
-    expect((await buscar("relatorio")).preparando).toBe(true);
+    // Trabalho só pendente prepara; incompleta é só com página que falhou de vez.
+    expect(await buscar("relatorio")).toMatchObject({ preparando: true, incompleta: false });
     await fila();
     await fila();
     expect(await achados("relatorio")).toEqual([id]);
@@ -199,10 +203,15 @@ describe("biblioteca, vínculos e versões", () => {
     expect(await achados("recusado")).toEqual([]);
 
     // Escolhida a outra, é ela que a busca passa a achar.
+    // A escolha é uma edição: cada campo diz o que se via e o que passa a valer.
     await aplicar("escolherVersaoDaNota", {
       entity_id: versao,
       observed_version: 1,
-      changes: novos({ escolha: "recusada", nota_vista: 1, nova_nota_id: null }),
+      changes: {
+        escolha: { seen: null, next: "recusada" },
+        nota_vista: { seen: null, next: 1 },
+        nova_nota_id: { seen: null, next: null },
+      },
     });
     await fila();
     expect(await achados("recusado")).toEqual([id]);
@@ -370,5 +379,139 @@ describe("acessados recentemente", () => {
     expect(
       await ambiente.comoAdmin("SELECT 1 FROM search_recents WHERE entity_id = $1", [ids[5]]),
     ).toEqual([]);
+  });
+});
+
+/** O mesmo trabalho que a publicação e a restauração gravam. */
+const reconstruir = () =>
+  ambiente.comoAdmin(
+    `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+     VALUES ($1, $2, 'busca', 'indice', $1, $3)`,
+    [a.titular, ambiente.novoId(), ambiente.relogio.agora()],
+  );
+const guardadas = (id: string) =>
+  ambiente.comoAdmin("SELECT words FROM search_entries WHERE owner_id = $1 AND entity_id = $2", [
+    a.titular,
+    id,
+  ]);
+
+describe("os atalhos da conta", () => {
+  const salvar = (seen: string, next: string, version: number) =>
+    a.comando("salvarAtalhos", {
+      entity_id: a.titular,
+      observed_version: version,
+      changes: { combos: { seen, next } },
+    });
+
+  it("guarda as trocas e recusa a combinação reservada ou repetida", async () => {
+    const lidos = () => a.consulta("atalhos").then((resposta) => resposta.corpo.data);
+    const inicio = await lidos();
+    for (const recusada of [
+      '{"tarefas.nova":"Meta+KeyT"}',
+      '{"tarefas.nova":"Alt+Shift+KeyJ","notas.nova":"Alt+Shift+KeyJ"}',
+      '{"tarefas.nova":"Shift+KeyJ"}',
+      "nada",
+    ]) {
+      const resposta = await salvar(inicio.combos, recusada, inicio.version);
+      expect(resposta.corpo.receipt, recusada).toMatchObject({ code: "invalido" });
+    }
+    const trocas = '{"tarefas.nova":"Alt+Shift+KeyJ"}';
+    const feito = await salvar(inicio.combos, trocas, inicio.version);
+    expect(feito.corpo.receipt.result).toBe("applied");
+    expect(await lidos()).toEqual({ combos: trocas, version: feito.corpo.receipt.version });
+    // Restaurar os padrões é gravar nenhuma troca.
+    const restaurado = await salvar(trocas, "{}", feito.corpo.receipt.version);
+    expect(restaurado.corpo.receipt.result).toBe("applied");
+    expect((await lidos()).combos).toBe("{}");
+  });
+});
+
+describe("o índice se refaz e diz o que falta", () => {
+  it("retirado sem comando, como na restauração, as palavras saem quando ele se refaz", async () => {
+    const id = await tarefa("Assunto apagado");
+    const fica = await tarefa("Assunto que fica");
+    await fila();
+    expect((await abrir("tarefa", id)).corpo.receipt).toMatchObject({ result: "applied" });
+    await ambiente.comoAdmin("DELETE FROM tasks WHERE owner_id = $1 AND id = $2", [a.titular, id]);
+    expect(await guardadas(id)).toHaveLength(1);
+
+    // O comando vale para o banco inteiro: esta conta é uma das que entram na fila.
+    const naFila = await pedirReconstrucaoDaBusca(ambiente.fontes.banco, ambiente.relogio.agora());
+    expect(naFila).toBeGreaterThanOrEqual(1);
+    await fila();
+    await fila();
+
+    expect(await guardadas(id)).toEqual([]);
+    expect(await achados("assunto")).toEqual([fica]);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM search_recents WHERE owner_id = $1", [a.titular]),
+    ).toEqual([]);
+  });
+
+  it("uma página que falha de vez não para as seguintes, e a resposta diz que falta", async () => {
+    // A montagem anda em ordem de identificador: a que falha é a da primeira página.
+    const criadas = [await tarefa("Plano um"), await tarefa("Plano dois")].sort();
+    const [ruim, bom] = criadas as [Id, Id];
+    await fila();
+    const tarefas = MODULOS.find(({ id }) => id === "tarefas") as ModuloNoServidor;
+    const original = tarefas.busca?.fontes?.[0];
+    if (!original) throw new Error("Tarefas deixou de se declarar na busca.");
+    const quebrada = criarExecutor({
+      ...ambiente.fontes,
+      modulos: [
+        criarBuscaNoServidor({
+          ids: ambiente.fontes.ids,
+          modulos: [
+            {
+              ...tarefas,
+              busca: {
+                fontes: [
+                  {
+                    ...original,
+                    porPagina: 1,
+                    async ler(contexto, ids) {
+                      if (ids.includes(ruim)) throw new Error("Falha de prova.");
+                      return original.ler(contexto, ids);
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ],
+    });
+    await reconstruir();
+    const HORA = 3_600_000;
+    for (let volta = 0; volta < 30; volta++) {
+      await quebrada.executar();
+      ambiente.relogio.avancar(HORA);
+    }
+    ambiente.relogio.avancar(-30 * HORA);
+
+    const resposta = await buscar("plano");
+    expect(resposta.grupos.flatMap(({ itens }) => itens.map(({ id }) => id))).toEqual([bom]);
+    expect(resposta).toMatchObject({ preparando: false, incompleta: true });
+
+    // Refeito sem a falha, o aviso sai e o que faltava volta.
+    await reconstruir();
+    await fila();
+    await fila();
+    await fila();
+    expect((await buscar("plano")).incompleta).toBe(false);
+    expect((await achados("plano")).sort()).toEqual([ruim, bom].sort());
+  });
+
+  it("a nota arquivada se diz arquivada", async () => {
+    const id = await nota("Rascunho antigo", "Texto.");
+    await aplicar("organizarNota", {
+      entity_id: id,
+      observed_version: 1,
+      changes: { archived: { seen: false, next: true } },
+    });
+    await fila();
+
+    const [grupo] = (await buscar("rascunho")).grupos;
+    expect(grupo?.itens).toMatchObject([{ id, origem: "Notas rápidas · Arquivada" }]);
   });
 });

@@ -56,6 +56,7 @@ export function criarGoogleSimulado({
         }),
       );
       url.searchParams.set("nonce", pedido.desafio);
+      if (pedido.dicaDeConta) url.searchParams.set("login_hint", pedido.dicaDeConta);
       return url.toString();
     },
     decidir(endereco: string, decisao: Parameters<typeof autorizador.decidir>[1]) {

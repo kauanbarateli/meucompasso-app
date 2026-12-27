@@ -213,3 +213,51 @@ export const eventosGoogleNaCopia = parteDaContaPorId(
     },
   },
 );
+
+/** O original externo não é copiado; a referência permite à pessoa saber o que escolheu. */
+export const arquivosGoogleNaCopia = parteDaContaPorId(
+  "arquivos_google",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("google_drive_items")
+      .select([
+        "id",
+        "connection_id",
+        "external_id",
+        "status",
+        "created_at",
+        "changed_at",
+        "changed_channel",
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Referências do Google Drive",
+      arquivo: "arquivos-google",
+      campos: {
+        connection_id: { rotulo: "Conexão" },
+        external_id: { rotulo: "Identificador no Google Drive" },
+        status: {
+          rotulo: "Situação",
+          codigos: ["active", "unavailable"],
+          valores: { active: "Ativo", unavailable: "Indisponível" },
+        },
+        created_at: { rotulo: "Escolhido em", formato: "instante" },
+        changed_at: { rotulo: "Alterado em", formato: "instante" },
+        changed_channel: {
+          rotulo: "Canal da alteração",
+          codigos: CANAIS,
+          valores: {
+            web: "Navegador",
+            mac: "App do Mac",
+            timbro: "Timbro",
+            assistente: "Assistente",
+            agente: "Agente",
+            trabalho: "Trabalho em segundo plano",
+          },
+        },
+      },
+    },
+  },
+);

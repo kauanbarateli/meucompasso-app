@@ -7,6 +7,19 @@ export function useAbrirDestino() {
   return (destino: string) => (evento: MouseEvent) => {
     // Com tecla junto, o navegador abre à parte, como em qualquer ligação.
     if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.button !== 0) return;
+    // Endereços externos do Google são abertos pelo navegador, fora da navegação interna.
+    try {
+      const externo = new URL(destino);
+      if (
+        externo.protocol === "https:" &&
+        externo.hostname === "drive.google.com" &&
+        !externo.username &&
+        !externo.password
+      )
+        return;
+    } catch {
+      /* Caminho interno. */
+    }
     evento.preventDefault();
     const [caminho = destino] = destino.split("?");
     navegacao.irPara(caminho);

@@ -123,8 +123,22 @@ export function AjustesDeAvisos() {
     return id;
   };
 
+  // A tela mostra a escolha na hora, e não a última leitura; recusada, volta ao que valia.
+  const [escolhas, setEscolhas] = useState<Record<string, boolean | string>>({});
+  async function gravar(
+    chaveDaEscolha: string,
+    escolha: boolean | string,
+    comando: Parameters<typeof enviar>[0],
+  ) {
+    setEscolhas((atuais) => ({ ...atuais, [chaveDaEscolha]: escolha }));
+    if (await enviar(comando)) await revalidar();
+    setEscolhas(({ [chaveDaEscolha]: _, ...demais }) => demais);
+  }
+
   async function mudar(tipo: NonNullable<typeof dados>["tipos"][number], ligado: boolean) {
-    const feito = await enviar(
+    await gravar(
+      tipo.tipo,
+      ligado,
       tipo.id && tipo.version
         ? {
             command: "editarPreferenciaDeAviso",
@@ -139,7 +153,6 @@ export function AjustesDeAvisos() {
             changes: { item_type: { next: tipo.tipo }, enabled: { next: ligado } },
           },
     );
-    if (feito) await revalidar();
   }
 
   /** Desligado ou uma antecedência: uma escolha só, gravada nos dois campos. */
@@ -148,7 +161,9 @@ export function AjustesDeAvisos() {
     const antecedencia = ligado
       ? (valor as AntecedenciaDeCompromisso)
       : (tipo.antecedencia as AntecedenciaDeCompromisso);
-    const feito = await enviar(
+    await gravar(
+      tipo.tipo,
+      valor,
       tipo.id && tipo.version
         ? {
             command: "editarPreferenciaDeAviso",
@@ -170,11 +185,12 @@ export function AjustesDeAvisos() {
             },
           },
     );
-    if (feito) await revalidar();
   }
 
   async function mudarEmail(tipo: NonNullable<typeof dados>["tipos"][number], ligado: boolean) {
-    const feito = await enviar(
+    await gravar(
+      `${tipo.tipo}:email`,
+      ligado,
       tipo.id && tipo.version
         ? {
             command: "editarPreferenciaDeAviso",
@@ -193,7 +209,6 @@ export function AjustesDeAvisos() {
             },
           },
     );
-    if (feito) await revalidar();
   }
 
   if (!dados && erro) {
@@ -226,7 +241,9 @@ export function AjustesDeAvisos() {
                 <CampoEscolha
                   id="avisos-antes-do-compromisso"
                   rotulo="Aviso antes de compromisso"
-                  value={tipo.ligado ? tipo.antecedencia : "desligado"}
+                  value={String(
+                    escolhas[tipo.tipo] ?? (tipo.ligado ? tipo.antecedencia : "desligado"),
+                  )}
                   disabled={enviando}
                   onChange={(evento) => void mudarCompromisso(tipo, evento.currentTarget.value)}
                 >
@@ -252,7 +269,7 @@ export function AjustesDeAvisos() {
               <Selecao
                 key={tipo.tipo}
                 rotulo={`Avisos de ${tipo.rotulo.toLowerCase()}`}
-                checked={tipo.ligado}
+                checked={Boolean(escolhas[tipo.tipo] ?? tipo.ligado)}
                 disabled={enviando}
                 onChange={(evento) => void mudar(tipo, evento.currentTarget.checked)}
               />
@@ -264,7 +281,7 @@ export function AjustesDeAvisos() {
                 <Selecao
                   key="email-contaapagar"
                   rotulo="Receber avisos de contas a pagar por e-mail"
-                  checked={tipo.emailLigado}
+                  checked={Boolean(escolhas[`${tipo.tipo}:email`] ?? tipo.emailLigado)}
                   disabled={enviando}
                   onChange={(evento) => void mudarEmail(tipo, evento.currentTarget.checked)}
                 />

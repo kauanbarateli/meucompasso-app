@@ -17,6 +17,24 @@ export function fonteDoFormato(fonte: FonteNoContrato): Fonte {
 
 const politica = z.string().min(1).max(120);
 export const semEntrada = z.strictObject({});
+export const respostaDoDia = z.discriminatedUnion("situacao", [
+  z.strictObject({ situacao: z.literal("indisponivel") }),
+  z.strictObject({ situacao: z.literal("sem_permissao"), fonte: z.string() }),
+  z.strictObject({
+    situacao: z.literal("encontrada"),
+    fonte: z.string(),
+    total: z.int().nonnegative(),
+    registros: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        titulo: z.string(),
+        destino: z.string(),
+        hora: z.string().nullable(),
+      }),
+    ),
+  }),
+]);
+export type RespostaDoDia = z.infer<typeof respostaDoDia>;
 export const autorizarFonte = z.strictObject({ source: fonte, policy: politica });
 export const alterarFonte = z.discriminatedUnion("enabled", [
   z.strictObject({ enabled: z.literal(false) }),

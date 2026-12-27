@@ -94,9 +94,13 @@ test("uma alteração nova na fila retira a confirmação antiga da lista", asyn
     .selectOption({ label: "Iniciar" });
   await expect(page.getByRole("button", { name: "Confirmar alteração anterior" })).toBeVisible();
   await page.evaluate(() => window.cor6.mudarRede(false));
+  await expect(page.locator('[data-rede-do-ensaio="offline"]')).toBeVisible();
   await page
     .getByRole("combobox", { name: "Ações de Tarefa para editar" })
     .selectOption({ label: "Concluir" });
+  await expect
+    .poll(() => page.evaluate(() => JSON.stringify(window.cor6.mudancasDoMotor)))
+    .toContain("concluirTarefa");
   await expect
     .poll(() => page.evaluate(() => JSON.stringify(window.cor6.fila())))
     .toContain("concluirTarefa");

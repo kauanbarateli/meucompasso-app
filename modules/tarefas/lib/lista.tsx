@@ -20,6 +20,7 @@ import {
 } from "react";
 import {
   agruparTarefas,
+  type ColunaDoQuadro,
   colunaDoQuadro,
   type MovimentoDoQuadro,
   planejarOrdemNoQuadro,
@@ -89,6 +90,13 @@ const alterarEndereco = (nome: string, valor: string | null) => {
 const SEM_VALOR = () => "";
 const useSemColuna = () => SEM_VALOR;
 
+export type AcoesDaOrigem = (
+  tarefa: Tarefa,
+  aoMudar: () => void,
+  /** Presente quando o cartão foi levado para outra coluna do Quadro. */
+  destino?: { coluna: ColunaDoQuadro; aoFechar: () => void },
+) => ReactNode;
+
 export function ListaDeTarefas({
   acoesExtras,
   acoesDaBarra,
@@ -106,7 +114,10 @@ export function ListaDeTarefas({
   motivoIndisponivel,
   avisoDoEnvio,
   observarAlteracoes,
+  acoesDaOrigem,
 }: {
+  /** O que a origem de uma tarefa externa deixa fazer no detalhe dela. */
+  acoesDaOrigem?: AcoesDaOrigem | undefined;
   avisoDoEnvio?: ((tarefa: Tarefa) => ReactNode) | undefined;
   observarAlteracoes?: ((ouvir: () => void) => () => void) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
@@ -626,6 +637,9 @@ export function ListaDeTarefas({
     }
     return false;
   };
+  /** Cartão de origem externa levado para outra coluna: a mudança é conferida antes de sair. */
+  const [naOrigem, setNaOrigem] = useState<{ id: string; coluna: ColunaDoQuadro } | null>(null);
+  const levada = naOrigem && tarefas?.find((tarefa) => tarefa.id === naOrigem.id);
   const abrir = (tarefa: Tarefa, botao: HTMLButtonElement) => {
     acionador.current = { id: tarefa.id, botao };
     alterarEndereco("tarefa", tarefa.id);
@@ -665,6 +679,7 @@ export function ListaDeTarefas({
         </h1>
         <Botao
           variante="principal"
+          data-comando="tarefas.nova"
           onClick={criar}
           disabled={!hoje || bloqueada}
           aria-describedby={bloqueada ? motivoIndisponivel : undefined}
@@ -684,6 +699,7 @@ export function ListaDeTarefas({
               key={modo}
               variante="texto"
               aria-pressed={visao === modo}
+              data-comando={visao === modo ? undefined : "tarefas.alternar"}
               onClick={() => {
                 alterarEndereco("visualizacao", modo === "quadro" ? modo : null);
                 setVisao(modo);
@@ -808,6 +824,10 @@ export function ListaDeTarefas({
           criar={criar}
           abrir={abrir}
           preparar={prepararMovimento}
+          {...(acoesDaOrigem && {
+            moverNaOrigem: (tarefa: Tarefa, coluna: ColunaDoQuadro) =>
+              setNaOrigem({ id: tarefa.id, coluna }),
+          })}
           agora={() => relogio.agora()}
           prazo={(tarefa) =>
             textoDaData(
@@ -844,6 +864,7 @@ export function ListaDeTarefas({
                       {filtro !== "deleted" && tarefa.status !== "cancelled" && !tarefa.source && (
                         <Selecao
                           somenteCaixa
+                          data-comando="tarefas.concluir"
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
                           checked={tarefa.status === "done"}
                           disabled={bloqueada}
@@ -944,8 +965,18 @@ export function ListaDeTarefas({
           </Botao>
         </div>
       )}
+      {naOrigem &&
+        levada &&
+        acoesDaOrigem?.(levada, () => setRevisao((valor) => valor + 1), {
+          coluna: naOrigem.coluna,
+          aoFechar: () => setNaOrigem(null),
+        })}
       {externaAberta && id && (
-        <DetalheDeOrigem tarefa={externaAberta} aoFechar={() => fechar(id)} />
+        <DetalheDeOrigem
+          tarefa={externaAberta}
+          acoes={acoesDaOrigem?.(externaAberta, () => setRevisao((valor) => valor + 1))}
+          aoFechar={() => fechar(id)}
+        />
       )}
       {id && tarefas && !externaAberta && (
         <Detalhe

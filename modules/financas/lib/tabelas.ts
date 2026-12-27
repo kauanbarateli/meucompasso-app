@@ -194,6 +194,7 @@ interface Tabelas {
   };
   statement_import_maps: {
     owner_id: string;
+    version: Generated<number>;
     account_id: string;
     mapping: unknown;
     changed_at: Date | string;
@@ -210,6 +211,7 @@ interface Tabelas {
   };
   statement_import_rows: {
     owner_id: string;
+    version: Generated<number>;
     batch_id: string;
     account_id: string;
     row_number: number;

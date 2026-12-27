@@ -1,7 +1,7 @@
 import { instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Ambiente } from "../../testes/ambiente.ts";
+import { type Ambiente, apagarLinhaDaConta } from "../../testes/ambiente.ts";
 import { criarApi } from "../api.ts";
 import {
   criarEntregaDiagnostica,
@@ -93,9 +93,7 @@ it("mantém o evento, mas perde a correspondência quando a conta é excluída",
   expect(evento?.registro.account_ref).toBe(conta?.referencia);
   expect(JSON.stringify(evento)).not.toContain(pessoa.titular);
 
-  await ambiente.banco.comoPessoa(pessoa.titular, (transacao) =>
-    sql`SELECT delete_current_account()`.execute(transacao),
-  );
+  await apagarLinhaDaConta(ambiente.banco, pessoa.titular);
   expect(
     await ambiente.comoAdmin("SELECT owner_id FROM accounts WHERE diagnostic_ref = $1", [
       conta?.referencia,
@@ -141,12 +139,11 @@ it("responde com o código do pedido antes de um destino demorado e depois permi
       await guarda.gravar(registros, relogio.agora());
     },
   });
+  // A consulta lê por uma porta ou pela outra, conforme o estado da cópia: as duas falham.
+  const falhar = () => Promise.reject(new Error("MARCADOR-DESTINO-DEMORADO"));
   const api = criarApi({
     ...ambiente.fontes,
-    banco: {
-      ...ambiente.banco,
-      lerComoPessoa: () => Promise.reject(new Error("MARCADOR-DESTINO-DEMORADO")),
-    },
+    banco: { ...ambiente.banco, comoPessoa: falhar, lerComoPessoa: falhar },
     registrar: entrega.registrar,
   });
   const resposta = await api.tratar(
@@ -368,9 +365,7 @@ it("agrega consultas por referência opaca, isola as contas e limpa os totais ve
   await expect(
     ambiente.banco.comoExecutor((tx) => sql`SELECT diagnostic_ref FROM accounts`.execute(tx)),
   ).rejects.toMatchObject({ code: "42501" });
-  await ambiente.banco.comoPessoa(a.titular, (tx) =>
-    sql`SELECT delete_current_account()`.execute(tx),
-  );
+  await apagarLinhaDaConta(ambiente.banco, a.titular);
   expect(
     await ambiente.comoAdmin("SELECT owner_id FROM accounts WHERE diagnostic_ref = $1", [refA]),
   ).toEqual([]);

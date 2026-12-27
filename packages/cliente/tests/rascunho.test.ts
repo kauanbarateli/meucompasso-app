@@ -39,6 +39,44 @@ function criarTrava() {
     },
   };
 }
+/** Regrava a única marca guardada `vezes` vezes, cada uma num registro. */
+async function repetirMarca(
+  memoria: ReturnType<typeof armazenamento>,
+  chave: CryptoKey,
+  vezes: number,
+) {
+  const cifra = webcrypto as unknown as Crypto;
+  const de64 = (texto: string) => new Uint8Array(Buffer.from(texto, "base64"));
+  const envelope = JSON.parse(memoria.getItem("rascunhos") as string) as {
+    versao: number;
+    iv: string;
+    dados: string;
+  };
+  const plano = await cifra.subtle.decrypt(
+    { name: "AES-GCM", iv: de64(envelope.iv) },
+    chave,
+    de64(envelope.dados),
+  );
+  const [marca, ...outras] = JSON.parse(new TextDecoder().decode(plano)) as object[];
+  expect(outras).toEqual([]);
+  expect(marca).toMatchObject({ registro: "sintetico-0", rascunho: null });
+  const marcas = Array.from({ length: vezes }, (_, i) => ({
+    ...marca,
+    registro: `sintetico-${i}`,
+  }));
+  const iv = cifra.getRandomValues(new Uint8Array(12));
+  const selado = await cifra.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    chave,
+    new TextEncoder().encode(JSON.stringify(marcas)),
+  );
+  const em64 = (dados: Uint8Array) => Buffer.from(dados).toString("base64");
+  memoria.setItem(
+    "rascunhos",
+    JSON.stringify({ versao: envelope.versao, iv: em64(iv), dados: em64(new Uint8Array(selado)) }),
+  );
+}
+
 const trava = criarTrava();
 const agora = () => 1_000_000;
 const rascunho = {
@@ -104,6 +142,33 @@ describe("depósito de rascunhos", () => {
     expect(await deposito.ler(rascunho.tela, null)).toEqual(rascunho);
   });
 
+  it("grava um texto grande no mesmo base64 de sempre e o lê de volta", async () => {
+    const memoria = armazenamento();
+    const chave = await gerarChave();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    // Passa de vários blocos de 32 KB e usa caracteres de um e de vários bytes.
+    const grande = {
+      ...rascunho,
+      tela: "nova-nota" as const,
+      descricao: "ação sintética 😀 ".repeat(8_000),
+    };
+    expect(await deposito.gravar(grande)).toBe(true);
+    const envelope = JSON.parse(memoria.getItem("rascunhos") as string) as {
+      iv: string;
+      dados: string;
+    };
+    for (const texto of [envelope.iv, envelope.dados])
+      expect(Buffer.from(texto, "base64").toString("base64")).toBe(texto);
+    expect(await deposito.ler("nova-nota", null)).toEqual(grande);
+  });
+
   it("invalida uma aba antiga ao retirar uma marca descartada", async () => {
     const memoria = armazenamento();
     const coordenacao = criarTrava();
@@ -125,11 +190,11 @@ describe("depósito de rascunhos", () => {
       versao: 1,
     };
     expect(await antiga.ler(primeiro.tela, primeiro.registro)).toBeNull();
-    for (let i = 0; i < 256; i++) {
-      const dado = { ...primeiro, registro: `sintetico-${i}` };
-      expect(await principal.gravar(dado)).toBe(true);
-      expect(await principal.remover(dado.tela, dado.registro)).toBe(true);
-    }
+    expect(await principal.gravar(primeiro)).toBe(true);
+    expect(await principal.remover(primeiro.tela, primeiro.registro)).toBe(true);
+    // A marca verdadeira é copiada até encher. Fazer as 256 pela porta cifra a lista inteira
+    // centenas de vezes e não cabe no prazo do teste.
+    await repetirMarca(memoria, chave, 256);
     expect(await principal.gravar(rascunho)).toBe(true);
     expect(await antiga.gravar(primeiro)).toBe(false);
     expect(await principal.ler(rascunho.tela, null)).toEqual(rascunho);
@@ -218,6 +283,34 @@ describe("depósito de rascunhos", () => {
     await expect(deposito.gravar({ ...rascunho, envio: captura.envio })).rejects.toThrow();
     await expect(
       deposito.gravar({ ...captura, envio: { captura: "sem o destino" } } as typeof captura),
+    ).rejects.toThrow();
+  });
+
+  it("guarda o identificador do evento novo, e cada tela só o envio dela", async () => {
+    const memoria = armazenamento();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    const evento = {
+      ...rascunho,
+      tela: "novo-compromisso" as const,
+      envio: { evento: "evento-sintetico" },
+    };
+    expect(await deposito.gravar(evento)).toBe(true);
+    expect(await deposito.ler("novo-compromisso", null)).toEqual(evento);
+    expect([...memoria.valores.values()].join()).not.toContain("evento-sintetico");
+
+    await expect(
+      deposito.gravar({ ...evento, tela: "detalhe-compromisso", registro: "um" }),
+    ).rejects.toThrow();
+    await expect(deposito.gravar({ ...evento, tela: "nova-captura" })).rejects.toThrow();
+    await expect(
+      deposito.gravar({ ...evento, envio: { captura: "um", destino: "dois" } }),
     ).rejects.toThrow();
   });
 

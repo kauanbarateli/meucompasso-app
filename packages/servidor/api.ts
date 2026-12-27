@@ -11,8 +11,8 @@ import { type Banco, CopiaPausada } from "./banco.ts";
 import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
 import { exigirModuloLigado, type Interruptores } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
-import { podeAlcancar, reservadaAOutros } from "./lib/acesso.ts";
-import { executarComando } from "./lib/comando.ts";
+import { escondidaDeQuemPede, podeAlcancar } from "./lib/acesso.ts";
+import { conferirPasseDoComando, executarComando } from "./lib/comando.ts";
 import {
   catalogoDeDiagnostico,
   type Diagnostico,
@@ -22,6 +22,7 @@ import {
   type RegistrarDiagnostico,
 } from "./lib/diagnostico.ts";
 import { lerEnvelope } from "./lib/envelope.ts";
+import { criarTratadorDePrivadas } from "./lib/operacao-privada.ts";
 import {
   consultaDoRecebimento,
   fonteDeTarefas,
@@ -38,6 +39,7 @@ import type {
   ModuloNoServidor,
   Transacao,
 } from "./modulo.ts";
+import { travarContadorDeMudancas } from "./modulo.ts";
 
 export type { Recibo } from "./lib/comando.ts";
 export { type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
@@ -101,6 +103,7 @@ const CORPO_MAXIMO = 256 * 1024;
 const RECEBIMENTO = "/api/v1/sync/recebimento";
 const COMANDOS = /^\/api\/v1\/comandos$/;
 const CONSULTAS = /^\/api\/v1\/consultas\/([A-Za-z]+)$/;
+const PRIVADAS = /^\/api\/v1\/privadas\/([a-z][A-Za-z0-9]{0,63})$/;
 
 /** `1e999` vira infinito na leitura e nulo no resumo do recibo: passaria por repetição. */
 function recusarForaDaFaixa(_chave: string, valor: unknown) {
@@ -174,11 +177,11 @@ export function criarApi(fontes: FontesDaApi): Api {
     const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
     if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
     const operacao = registro(modulo)[nome];
-    if (!operacao || reservadaAOutros(sessao, operacao)) return undefined;
+    if (!operacao || escondidaDeQuemPede(sessao, operacao)) return undefined;
     return { operacao, modulo: modulo.id, dono: modulo };
   }
 
-  /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
+  /** Da reservada ao aplicativo, só a que diz a recusa chega aqui para quem é de fora. */
   function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
     if (!podeAlcancar(sessao, acesso)) throw new Recusa("sem_permissao");
   }
@@ -205,10 +208,10 @@ export function criarApi(fontes: FontesDaApi): Api {
     trabalho: (contexto: Contexto) => Promise<T>,
     evento?: "consulta" | "comando",
     leitura = false,
+    escreveNaConta?: boolean,
   ) {
     const { capacidades } = sessao;
-    const executar = leitura ? banco.lerComoPessoa : banco.comoPessoa;
-    return executar(sessao.titular, async (transacao: Transacao) => {
+    const naTransacao = async (transacao: Transacao) => {
       const dados = await contaComAceite(fontes, transacao, sessao.titular);
       const resultado = await trabalho({
         banco: transacao,
@@ -216,6 +219,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         fuso: dados.fuso,
         cadastro: dados.cadastro,
         agora: relogio.agora(),
+        ...(sessao.sessao && { sessao: sessao.sessao }),
         doAplicativo: sessao.doAplicativo,
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
         alcanca: (acesso) => podeAlcancar(sessao, acesso),
@@ -233,42 +237,75 @@ export function criarApi(fontes: FontesDaApi): Api {
         await sql`RELEASE SAVEPOINT contagem_de_consumo`.execute(transacao);
       }
       return resultado;
+    };
+    if (leitura) return banco.lerComoPessoa(sessao.titular, naTransacao);
+    return banco.comoPessoa(sessao.titular, naTransacao, {
+      ...(escreveNaConta && { escreveNaConta }),
     });
   }
 
-  async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
-    // Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde escreve.
+  /** Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde escreve. */
+  function conferirOrigem(pedido: Request, sessao: Sessao) {
     if (sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
       throw new Recusa("sem_permissao");
+  }
+
+  async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
+    conferirOrigem(pedido, sessao);
     const { valor, tamanho } = await lerCorpo(pedido, corpoDosComandos);
-    const envelope = lerEnvelope(valor);
-    if (!envelope) throw new Recusa("invalido");
-    const achado = procurar((modulo) => modulo.comandos, envelope.command, sessao);
+    const nome =
+      valor && typeof valor === "object" && !Array.isArray(valor)
+        ? (valor as Record<string, unknown>).command
+        : undefined;
+    if (typeof nome !== "string") throw new Recusa("invalido");
+    const achado = procurar((modulo) => modulo.comandos, nome, sessao);
     if (!achado) throw new Recusa("invalido");
     const { operacao: comando, modulo, dono } = achado;
-    if (tamanho > (comando.corpoMaximo ?? CORPO_MAXIMO)) throw new Recusa("invalido");
-    nota.nome = envelope.command;
+    const envelopeComum = comando.passe ? null : lerEnvelope(valor);
+    if (!comando.passe && (!envelopeComum || tamanho > (comando.corpoMaximo ?? CORPO_MAXIMO)))
+      throw new Recusa("invalido");
+    nota.nome = nome;
     nota.modulo = modulo;
     autorizar(sessao, comando);
-
     await recusarDesligado(sessao, dono);
 
     const recibo = await comConta(
       sessao,
       async (contexto) => {
-        // Antes do recibo: desativado não grava nada, e o aparelho tenta quando o módulo voltar.
         await exigirModuloLigado(fontes.interruptores, dono, contexto);
+        if (comando.passe) {
+          // Mesma ordem de travas das demais gravações.
+          await travarContadorDeMudancas(contexto);
+          if (!(await conferirPasseDoComando(valor, comando, contexto, dono)))
+            throw new Recusa("sem_permissao");
+        }
+        const envelope = envelopeComum ?? lerEnvelope(valor);
+        if (!envelope || tamanho > (comando.corpoMaximo ?? CORPO_MAXIMO))
+          throw new Recusa("invalido");
         return executarComando(
           { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
           { ...fontes, serieDaAtividade },
         );
       },
       "comando",
+      false,
+      comando.escreveNaConta,
     );
     nota.codigo = recibo.code ?? recibo.result;
     return { receipt: recibo };
   }
 
+  const privada = criarTratadorDePrivadas({
+    banco,
+    modulos,
+    conferirOrigem,
+    autorizar,
+    lerCorpo: async (pedido) => (await lerCorpo(pedido)).valor,
+    comConta: (sessao, trabalho, somenteLeitura) =>
+      comConta(sessao, trabalho, undefined, somenteLeitura),
+    verificarModulo: recusarDesligado,
+    procurar: (nome, sessao) => procurar((modulo) => modulo.privadas ?? {}, nome, sessao)?.operacao,
+  });
   /** O corpo de uma consulta com texto livre: um objeto de textos, e mais nada no endereço. */
   async function lerEntradaDoCorpo(pedido: Request, url: URL, sessao: Sessao) {
     // Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde pede.
@@ -402,6 +439,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const url = new URL(pedido.url);
       const consulta = CONSULTAS.exec(url.pathname)?.[1];
       const escrita = COMANDOS.test(url.pathname);
+      const nomePrivada = PRIVADAS.exec(url.pathname)?.[1];
       const recebimento = url.pathname === RECEBIMENTO;
       const nota: Diagnostico = {
         evento: escrita ? "comando" : "consulta",
@@ -428,10 +466,11 @@ export function criarApi(fontes: FontesDaApi): Api {
         // Antes da sessão: a recusa não chega ao banco.
         const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
         if (antigo) throw new Recusa(antigo);
-        // Cada caminho tem um só método. A consulta com texto livre vem por POST, as outras por GET.
+        // Consulta com texto livre e operação privada usam POST; a privada verifica sessão e aceite primeiro.
         const porCorpo = Boolean(consulta) && consultasNoCorpo.has(consulta as string);
-        const rota = escrita || recebimento || porCorpo ? "POST" : consulta ? "GET" : null;
-        if (pedido.method !== rota) throw new Recusa("nao_encontrado");
+        const rota =
+          escrita || nomePrivada || recebimento || porCorpo ? "POST" : consulta ? "GET" : null;
+        if (!nomePrivada && pedido.method !== rota) throw new Recusa("nao_encontrado");
         let sessao: Sessao | null;
         try {
           sessao = await sessoes.sessaoDe(pedido, relogio.agora());
@@ -441,8 +480,10 @@ export function criarApi(fontes: FontesDaApi): Api {
         }
         if (!sessao) throw new Recusa("sem_sessao");
         // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
-        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
-          cabecalhos.append("set-cookie", cookie);
+        if (!nomePrivada) {
+          for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
+            cabecalhos.append("set-cookie", cookie);
+          }
         }
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
@@ -512,6 +553,11 @@ export function criarApi(fontes: FontesDaApi): Api {
           nota.codigo = pagina.status;
           nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
           corpo = pagina;
+        } else if (nomePrivada) {
+          // A existência da operação e os métodos só são revelados após sessão e aceite.
+          await comConta(sessao, async () => undefined, undefined, true);
+          if (pedido.method !== "POST") throw new Recusa("nao_encontrado");
+          corpo = await privada(pedido, nomePrivada, sessao, nota);
         } else {
           corpo = consulta
             ? await consultar(
@@ -526,7 +572,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         }
       } catch (erro) {
         const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
-        if (recusa !== erro) nota.falha = descreverFalha(erro);
+        if (recusa !== erro && !nomePrivada) nota.falha = descreverFalha(erro);
         nota.codigo = recusa.codigo;
         status = recusa.status;
         // A recusa anterior à leitura também devolve o id: sem ele, o aparelho lê falta de rede.

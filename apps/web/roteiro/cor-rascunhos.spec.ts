@@ -85,7 +85,7 @@ test("S1 sem rascunho guardado, descartar fecha após falha da escolha", async (
   await folha.getByRole("button", { name: "Este navegador é meu" }).click();
   await expect(folha.getByRole("alert")).toContainText("Não foi possível");
   await context.setOffline(false);
-  await folha.getByRole("button", { name: "Cancelar" }).click();
+  await folha.getByRole("button", { name: "Cancelar", exact: true }).click();
   await folha.getByRole("button", { name: "Descartar", exact: true }).click();
   await expect(folha).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem("rascunhos"))).toBeNull();
@@ -363,8 +363,10 @@ test("nova edição continua protegida quando a folha permanece aberta após sal
   );
   liberar();
   await resposta;
+  // Coberta, a tela fica invisível e a busca por papel não acha a folha.
+  const coberta = page.locator("dialog.tarefa-lateral");
   await expect
-    .poll(() => folha.evaluate((el) => el.querySelector('button[aria-busy="true"]') === null))
+    .poll(() => coberta.evaluate((el) => el.querySelector('button[aria-busy="true"]') === null))
     .toBe(true);
   await page.evaluate(() =>
     document.querySelector("[data-com-conta]")?.removeAttribute("data-sessao-por-conferir"),
@@ -401,7 +403,7 @@ test("falha ao apagar avisa sem prender o fechamento", async ({ page }) => {
       return original.call(this, chave, valor);
     };
   });
-  await folha.getByRole("button", { name: "Cancelar" }).click();
+  await folha.getByRole("button", { name: "Cancelar", exact: true }).click();
   await folha.getByRole("button", { name: "Descartar", exact: true }).click();
   await expect(folha).toBeHidden();
   await expect(

@@ -24,25 +24,28 @@ export function useBusca(
   procurarNoAparelho: ProcurarNoAparelho | undefined,
 ) {
   const { dados: porta } = useCliente();
-  const [achado, setAchado] = useState<Achado>({ situacao: "carregando" });
+  /** A que pergunta a resposta guardada pertence: a de um texto anterior não vale para este. */
+  const pergunta = JSON.stringify([termo, grupo]);
+  const [guardado, setGuardado] = useState<{ pergunta: string; achado: Achado } | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const vazio = termo === "";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a tentativa repete a mesma pergunta.
   useEffect(() => {
     if (vazio) {
-      setAchado({ situacao: "carregando" });
+      setGuardado(null);
       return;
     }
     let vigente = true;
     let repetir: ReturnType<typeof setTimeout> | undefined;
+    const responder = (achado: Achado) => setGuardado({ pergunta, achado });
     const perguntar = async () => {
       try {
         const parametros: Record<string, string> = { termo };
         if (grupo) parametros.grupo = grupo;
         const resposta = respostaDaBusca.parse(await porta.consultar("buscar", parametros));
         if (!vigente) return;
-        setAchado({ situacao: "lida", resposta, noAparelho: false });
+        responder({ situacao: "lida", resposta, noAparelho: false });
         if (resposta.preparando) repetir = setTimeout(perguntar, ESPERA_DO_INDICE);
       } catch (erro) {
         const codigo = erro instanceof FalhaDeDados ? erro.codigo : "outro";
@@ -51,9 +54,9 @@ export function useBusca(
           ? await procurarNoAparelho?.(termo, grupo).catch(() => undefined)
           : undefined;
         if (!vigente) return;
-        if (local) setAchado({ situacao: "lida", resposta: local, noAparelho: true });
+        if (local) responder({ situacao: "lida", resposta: local, noAparelho: true });
         else
-          setAchado({
+          responder({
             situacao: "falhou",
             motivo: semRede
               ? "sem_internet"
@@ -69,7 +72,9 @@ export function useBusca(
       clearTimeout(espera);
       clearTimeout(repetir);
     };
-  }, [porta, termo, grupo, vazio, procurarNoAparelho, tentativa]);
+  }, [porta, termo, grupo, pergunta, vazio, procurarNoAparelho, tentativa]);
 
+  const achado: Achado =
+    !vazio && guardado?.pergunta === pergunta ? guardado.achado : { situacao: "carregando" };
   return { achado, tentarDeNovo: () => setTentativa((n) => n + 1) };
 }

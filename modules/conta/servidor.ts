@@ -53,7 +53,7 @@ export async function enderecoDaContaParaAviso(
   return rows[0]?.email ?? null;
 }
 
-/** Conferida na mesma transação que reserva a entrega. LG-02 acrescentará a suspensão aqui. */
+/** Conferida na mesma transação que reserva a entrega, inclusive a suspensão. */
 export async function contaPodeReceberAviso(
   consultar: (
     consulta: string,
@@ -68,6 +68,7 @@ export async function contaPodeReceberAviso(
     `SELECT EXISTS (
       SELECT 1 FROM identity."user" u
       WHERE u.id = $1 AND u.email = $2 AND u."emailVerified"
+        AND public.conta_ativa_para_limpeza(u.id)
         AND identity.email_owner($2) = u.id
         AND NOT EXISTS (
           SELECT 1 FROM identity.email_suppression s
@@ -150,6 +151,7 @@ const editarConta = (campos: Comando["campos"]): Comando => ({
   operacao: "editar",
   entidade: conta,
   soNoAplicativo: true,
+  escreveNaConta: true,
   ...(campos && { campos }),
 });
 
@@ -328,14 +330,9 @@ export const contaNoServidor = {
           atalhos: (await lerPerfil({ banco, titular }))?.links ?? [],
         };
       },
-      /**
-       * Por último: os registros de todos os módulos apontam para a conta. Os aceites saem
-       * juntos. A pessoa não apaga a tabela: só esta função, e só a conta da transação.
-       */
-      async excluir(contexto) {
-        await excluirDoTitular(contexto);
-        await sql`SELECT delete_current_account()`.execute(contexto.banco);
-      },
+      // A linha da conta não sai aqui: ela é a última, na etapa final da exclusão, e leva
+      // junto os aceites e a aparência.
+      excluirDoTitular,
     },
   }),
   ler,

@@ -1,11 +1,13 @@
 /** Comandos, consultas, trabalho e dados da conta de avisos. */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import { type Instante, instante } from "@app/base/tempo";
+import type { Id } from "@app/base/identificadores";
+import { type Instante, instante, paredeDe } from "@app/base/tempo";
 import {
   type Comando,
   type ComandoComImpedimento,
   type Contexto,
   definirServidor,
+  type FonteDePergunta,
   SEM_PENDENCIAS,
   type Transacao,
 } from "@app/servidor/modulo";
@@ -16,6 +18,7 @@ import {
   escolhaNova,
   preferenciaEditada,
   preferenciaNova,
+  respostaCentral,
   vista,
 } from "./contrato.ts";
 import { ANTECEDENCIAS, ANTECEDENCIAS_DE_COMPROMISSO, DIAS_DE_HISTORICO } from "./dominio.ts";
@@ -123,6 +126,7 @@ export function criarAvisosNoServidor({
   ids,
   emailDisponivel = false,
   emailConfirmado = async () => false,
+  destinoDoAviso,
   registrar,
 }: {
   fontes: readonly FonteDeAvisos[];
@@ -130,11 +134,42 @@ export function criarAvisosNoServidor({
   ids: GeradorDeIds;
   emailDisponivel?: boolean;
   emailConfirmado?: (contexto: Contexto) => Promise<boolean>;
+  destinoDoAviso?: (tipo: string, item: string, dia?: string) => string | null;
   registrar?: (registro: Record<string, string | number>) => void;
 }) {
   const porTipo = new Map(fontes.map((fonte) => [fonte.tipo, fonte]));
   const meios = { fontes: porTipo, compromissos, ids, registrar };
   const e = entidades(meios);
+  const leituras = consultas(porTipo, { emailDisponivel, emailConfirmado }, compromissos);
+  const perguntas: readonly FonteDePergunta[] = destinoDoAviso
+    ? [
+        {
+          tipo: "avisos",
+          titulo: "Avisos",
+          soNoAplicativo: true,
+          capacidadeDoAplicativo: LER,
+          async ler(contexto: Contexto) {
+            const central = respostaCentral.parse(
+              await leituras.centralDeAvisos.carregar(contexto, {}),
+            );
+            const registros = central.proximos.flatMap((aviso) => {
+              const destino = destinoDoAviso(aviso.tipo, aviso.item, aviso.dia);
+              if (!destino || aviso.titulo === null) return [];
+              const hora = paredeDe(instante(aviso.horario), contexto.fuso).slice(11, 16);
+              return [
+                {
+                  id: aviso.id as Id,
+                  titulo: aviso.titulo,
+                  destino,
+                  hora,
+                },
+              ];
+            });
+            return { total: registros.length, registros };
+          },
+        },
+      ]
+    : [];
 
   const escolher = (operacao: "criar" | "editar"): ComandoComImpedimento => ({
     operacao,
@@ -180,7 +215,8 @@ export function criarAvisosNoServidor({
       criarPreferenciaDeAviso: preferir("criar"),
       editarPreferenciaDeAviso: preferir("editar"),
     },
-    consultas: consultas(porTipo, { emailDisponivel, emailConfirmado }, compromissos),
+    consultas: leituras,
+    perguntas,
     // Cada fonte e a conta, por causa do fuso. Quem muda o registro não conhece os avisos.
     acompanha: [
       ...new Set([...porTipo.keys(), ...(compromissos?.acompanha ?? []), "conta", "modulo"]),
@@ -286,7 +322,7 @@ export function criarAvisosNoServidor({
             .execute(),
         };
       },
-      async excluir(contexto) {
+      async excluirDoTitular(contexto) {
         for (const tabela of ["notices", "notice_choices", "notice_types"] as const) {
           await tabelas(contexto)
             .deleteFrom(tabela)

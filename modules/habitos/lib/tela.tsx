@@ -241,6 +241,7 @@ export function TelaHabitos() {
         {rotina && (
           <Botao
             variante="horizonte"
+            data-comando="habitos.novo"
             aria-describedby={semInternet}
             disabled={Boolean(semInternet)}
             onClick={(evento) => criar({ acionador: evento.currentTarget })}

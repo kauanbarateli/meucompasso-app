@@ -57,16 +57,24 @@ const aviso = {
   sessionId: idDaPublicacao,
   noticeVersion: z.string().min(1).refine(unicodeValido).refine(cabeEm(64)),
 };
-const manual = z.strictObject({ ...aviso, mode: z.literal("manual") });
+const manual = z.strictObject({
+  ...aviso,
+  mode: z.literal("manual"),
+  revision: revisao.optional(),
+  takeOver: z.boolean().optional(),
+});
 const calendario = z.strictObject({
   ...aviso,
   mode: z.literal("calendar"),
+  revision: revisao.optional(),
+  takeOver: z.boolean().optional(),
   ruleId: idDaPublicacao,
   ruleVersion: inteiro.min(1),
   occurrenceRef: z.string().regex(/^[A-Za-z0-9_-]{8,256}$/),
 });
 
 export type AutorizacaoManual = z.infer<typeof manual>;
+export type AutorizacaoDeCalendario = z.infer<typeof calendario>;
 export type Transcricao = Omit<z.infer<typeof envelope>, "speakers" | "utterances" | "gaps"> & {
   speakers: z.infer<typeof falante>[];
   utterances: z.infer<typeof fala>[];
@@ -140,8 +148,7 @@ export function validarTranscricao(entrada: unknown) {
 
 export function validarAutorizacao(entrada: unknown) {
   if (entrada && typeof entrada === "object" && "mode" in entrada && entrada.mode === "calendar") {
-    const resultado = lerObjeto(calendario, entrada);
-    return { code: resultado.code ?? "calendario_indisponivel" };
+    return lerObjeto(calendario, entrada);
   }
   return lerObjeto(manual, entrada);
 }
@@ -154,6 +161,7 @@ export const pedidoDeTrechos = z.strictObject({
 
 export const cabecalhoDaLeitura = z.strictObject({
   title: z.string(),
+  revision: revisao,
   startedAt: z.iso.datetime(),
   durationMs: tempoMs,
   speakers: z.array(falante),
@@ -178,6 +186,8 @@ export const blocoDaLeitura = z.discriminatedUnion("kind", [
   }),
 ]);
 export const paginaDaLeitura = z.strictObject({
+  /** A revisão de que os blocos saíram: diferente da do cabeçalho, a leitura recomeça. */
+  revision: revisao,
   items: z.array(blocoDaLeitura),
   nextOffset: inteiro.min(0).nullable(),
 });
@@ -195,6 +205,64 @@ export const respostaConexoesDeTranscricao = z.strictObject({
     }),
   ),
 });
+
+export const respostaRegrasDeTranscricao = z.strictObject({
+  calendars: z.array(
+    z.strictObject({
+      calendar_id: z.uuid(),
+      name: z.string(),
+      next: z.strictObject({ title: z.string(), starts_at: z.iso.datetime() }).nullable(),
+      rule: z
+        .strictObject({
+          id: z.uuid(),
+          calendar_id: z.uuid(),
+          enabled: z.boolean(),
+          version: z.number().int().positive(),
+        })
+        .nullable(),
+    }),
+  ),
+});
+
+export const respostaDeCandidatosDeTranscricao = z.strictObject({
+  link: z
+    .strictObject({
+      calendar_id: z.uuid(),
+      occurrence_key: z.string(),
+      version: z.number().int().positive(),
+    })
+    .nullable(),
+  candidates: z.array(
+    z.strictObject({
+      calendar_id: z.uuid(),
+      calendar_name: z.string(),
+      occurrence_key: z.string(),
+      occurrence_version: z.string(),
+      title: z.string(),
+      starts_at: z.iso.datetime(),
+      ends_at: z.iso.datetime(),
+    }),
+  ),
+});
+
+export const respostaResumoDaReuniao = z.strictObject({
+  revision: z.number().int().positive(),
+  version: z.number().int().positive().nullable(),
+  status: z.enum(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
+  points: z.array(z.strictObject({ texto: z.string(), falas: z.array(idDaPublicacao).min(1) })),
+  availability: z.enum([
+    "disponivel",
+    "sem_fontes",
+    "sem_teto",
+    "teto_atingido",
+    "indisponivel",
+    "aceite_pendente",
+    "fonte_repetida",
+  ]),
+  estimated_cents: z.number().int().nonnegative().nullable(),
+  parts: z.number().int().positive().nullable(),
+});
+export type ResumoDaReuniao = z.infer<typeof respostaResumoDaReuniao>;
 
 /** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
 export const TIPO_VINCULAVEL = { tipo: "reuniao", titulo: "Reuniões", icone: "legenda" } as const;

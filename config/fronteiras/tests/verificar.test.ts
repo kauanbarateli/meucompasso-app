@@ -129,6 +129,18 @@ describe("fronteiras", () => {
 
   it.each([
     [
+      "o Cofre não declara tipos vinculáveis",
+      "modules/cofre/servidor.ts",
+      "export const modulo = { vinculaveis: [] };",
+      "vinculaveis",
+    ],
+    [
+      "o Cofre não declara tipos da cópia",
+      "modules/cofre/servidor.ts",
+      "export const modulo = { copia: [] };",
+      "copia",
+    ],
+    [
       "todas as tabelas em lista de esquemas",
       "infra/banco/migracoes/outro.sql",
       'GRANT SELECT ON ALL TABLES IN SCHEMA identity, "public" TO app_service',

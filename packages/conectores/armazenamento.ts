@@ -294,8 +294,19 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
 }
 
 /** Adaptador apenas para ensaios locais: os bytes vivem enquanto o processo vive. */
-export function criarArmazenamentoEmMemoria({ agora }: { agora: () => Date }) {
-  const objetos = new Map<string, Uint8Array>();
+export function criarArmazenamentoEmMemoria({
+  agora,
+  objetos = new Map<string, Uint8Array>(),
+}: {
+  agora: () => Date;
+  /** Onde os bytes ficam. Sem isto, só na memória do processo. */
+  objetos?: {
+    get(chave: string): Uint8Array | undefined;
+    has(chave: string): boolean;
+    set(chave: string, bytes: Uint8Array): unknown;
+    delete(chave: string): unknown;
+  };
+}) {
   const envios = new Map<string, { chave: string; tamanho: number; expira: number }>();
   const leituras = new Map<
     string,

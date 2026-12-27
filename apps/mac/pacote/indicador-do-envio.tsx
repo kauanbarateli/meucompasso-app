@@ -259,6 +259,7 @@ export function DetalheDoEnvio({
 }) {
   const { conflitos, rascunhos, paradas, ultimaLeitura, proximaTentativa, situacao } = resumo;
   const marcas = resumo.marcasParadas ?? 0;
+  const compromissos = resumo.compromissosParados ?? 0;
   const { capturas } = resumo;
   return (
     <div className="envio-detalhe">
@@ -325,6 +326,12 @@ export function DetalheDoEnvio({
             </li>
           ))}
         </ul>
+      )}
+      {compromissos > 0 && (
+        <p>
+          {compromissos === 1 ? "1 compromisso pede" : `${compromissos} compromissos pedem`} atenção
+          na tela Agenda.
+        </p>
       )}
       {paradas > 0 && (
         <p>

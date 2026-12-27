@@ -6,6 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import type pg from "pg";
+import type { RegistroDeExclusoes } from "../../packages/conectores/exclusoes.ts";
 import { type Armazem, ObjetoIlegivel } from "./armazem.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -202,8 +203,9 @@ export function prepararExclusoes(armazem: Armazem, primeiroPonto: boolean) {
  * Anote cada registro excluído com a própria versão. Para um arquivo do Drive, anote
  * primeiro stored_objects e também drive_entries, ambos da mesma conta. Uma entrada
  * sem a anotação do objeto retira só a entrada e deixa os bytes elegíveis para voltar.
- * Para um livro, anote works e cada progress_entries excluída, com a versão
- * correspondente de cada registro.
+ * Para uma obra, anote works, cada progress_entries e cada work_notes excluída, com a
+ * versão correspondente de cada registro: sem a nota anotada, a referência segura a obra e a
+ * restauração recusa.
  */
 export function registrarExclusao(armazem: Armazem, exclusao: Exclusao, quando: Date) {
   exigirSoIdentificadores(exclusao);
@@ -233,6 +235,13 @@ export function registrarExclusao(armazem: Armazem, exclusao: Exclusao, quando: 
     );
   });
 }
+
+/** A porta por onde o serviço anota uma conta antes de apagar, sobre a lista junto da cópia. */
+export const registroNoArmazem = (armazem: Armazem): RegistroDeExclusoes => ({
+  async registrar(exclusao, quando) {
+    await registrarExclusao(armazem, exclusao, new Date(quando));
+  },
+});
 
 function guardarEvento(
   armazem: Armazem,

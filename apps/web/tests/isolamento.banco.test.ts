@@ -278,6 +278,8 @@ const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
 // Não tem detalhe nem edição comum: A e B se provam em versoes-de-nota.banco.test.ts, e a
 // linha de A entra na conferência das tabelas.
 const ENTIDADES_DE_VERSAO = ["versao_de_nota"] as const;
+// A e B se provam em operacoes.banco.test.ts; a linha de A entra na conferência das tabelas.
+const ENTIDADES_DAS_OPERACOES = ["operacao_externa"] as const;
 const ENTIDADES_DOS_PROJETOS = ["projeto", "projeto_da_tarefa", "vinculo_de_projeto"] as const;
 const ENTIDADES_DOS_AVISOS = ["aviso", "escolha_de_aviso", "preferencia_de_aviso"] as const;
 const ENTIDADES_DO_DINHEIRO = [
@@ -346,6 +348,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "capaDoPainel",
       "cofre",
       "conexao",
+      "itemDoCofre", // A entrada privada e o passe são provados em cofre.banco.test.ts.
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
       "conta",
       "encerramentoDeTranscricao",
@@ -354,12 +357,16 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // A ordem da tarefa externa se prova em clickup-integracao.banco.test.ts, com duas pessoas.
       "ordemClickUp",
       "permissaoDaIa",
-      // Os perfis são isolados entre A e B no caso abaixo.
+      // Os perfis e a preferência do Google são isolados entre A e B nos casos abaixo.
       "perfis_painel",
+      "preferencia_agenda_google",
+      // A consulta é isolada em resumo-reuniao.banco.test.ts; as tabelas são conferidas abaixo.
+      "resumoDaReuniao",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
       ...ENTIDADES_DE_VERSAO,
+      ...ENTIDADES_DAS_OPERACOES,
       ...ENTIDADES_DOS_AVISOS,
       ...ENTIDADES_DO_DINHEIRO,
       ...ENTIDADES_DOS_PROJETOS,
@@ -394,6 +401,41 @@ it("os perfis do Painel ficam separados mesmo com identificador fixo", async () 
   expect((await b.consulta("perfisDoPainel")).corpo.data.state).toBe(estado("Somente B"));
 });
 
+it("B não altera a preferência do Google de A, e a escolha de cada uma é só dela", async () => {
+  const dona = await ambiente.pessoa();
+  const curiosa = await ambiente.pessoa();
+  for (const pessoa of [dona, curiosa])
+    await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+  const padrao = { own_visible: true, hidden_connections: [] };
+  const semAsProprias = { own_visible: false, hidden_connections: [] };
+  const mudar = (titular: string, version: number, seen: object, next: object) => ({
+    entity_id: titular,
+    observed_version: version,
+    changes: { filter: { seen, next } },
+  });
+  const escolha = await dona.comando(
+    "alterarPreferenciaGoogle",
+    mudar(dona.titular, 1, padrao, semAsProprias),
+  );
+  expect(escolha.corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("agenda_google_preferences", dona.titular);
+  expect(antes).toHaveLength(1);
+
+  const indevida = await curiosa.comando(
+    "alterarPreferenciaGoogle",
+    mudar(dona.titular, 2, semAsProprias, padrao),
+  );
+  expect(indevida.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await linhasDe("agenda_google_preferences", dona.titular)).toEqual(antes);
+  // Na própria preferência, ela parte do padrão: nada da escolha da outra chega.
+  const propria = await curiosa.comando(
+    "alterarPreferenciaGoogle",
+    mudar(curiosa.titular, 1, padrao, semAsProprias),
+  );
+  expect(propria.corpo.receipt.result).toBe("applied");
+  expect(await linhasDe("agenda_google_preferences", dona.titular)).toEqual(antes);
+});
+
 it("B não altera a aparência de A nem obtém seu recibo", async () => {
   const mudanca = a.envelope("mudarAparencia", {
     entity_id: a.titular,
@@ -412,6 +454,26 @@ it("B não altera a aparência de A nem obtém seu recibo", async () => {
   }
   expect(await linhasDe("appearance", a.titular)).toEqual(antes);
   expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("sistema");
+});
+
+it("B não lê nem troca os atalhos de A", async () => {
+  const trocas = '{"captura.capturar":"Alt+Shift+KeyV"}';
+  const gravado = await a.comando("salvarAtalhos", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { combos: { seen: "{}", next: trocas } },
+  });
+  expect(gravado.corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("shortcut_choices", a.titular);
+  const tentativa = await b.comando("salvarAtalhos", {
+    entity_id: a.titular,
+    observed_version: 2,
+    changes: { combos: { seen: trocas, next: "{}" } },
+  });
+  expect(tentativa.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await linhasDe("shortcut_choices", a.titular)).toEqual(antes);
+  expect((await b.consulta("atalhos")).corpo.data).toEqual({ combos: "{}", version: 1 });
+  expect((await a.consulta("atalhos")).corpo.data).toEqual({ combos: trocas, version: 2 });
 });
 
 it("B não lê nem altera o perfil de A", async () => {
@@ -1174,9 +1236,25 @@ describe("toda tabela com dado de pessoa", () => {
   });
 
   it("só o executor da fila atravessa contas, e só nestas tabelas e colunas", async () => {
+    // O papel da exclusão tem política própria, presa ao titular da transação como a da pessoa,
+    // e o executor não é membro dele. Restritiva só estreita.
+    const daExclusao = await ambiente.comoAdmin<{ presa: boolean }>(`
+      SELECT coalesce(qual, '') LIKE '%current_owner_id%'
+             AND coalesce(with_check, '') LIKE '%current_owner_id%' AS presa
+        FROM pg_policies WHERE schemaname = 'public' AND roles = '{app_eraser}'
+    `);
+    expect(daExclusao.length).toBeGreaterThan(30);
+    expect(daExclusao.filter(({ presa }) => !presa)).toEqual([]);
+    expect(
+      await ambiente.comoAdmin(
+        `SELECT pg_has_role('app_worker', 'app_eraser', 'MEMBER') AS apaga,
+                pg_has_role('app_worker', 'app_person', 'MEMBER') AS pessoa`,
+      ),
+    ).toEqual([{ apaga: false, pessoa: false }]);
     const politicas = await ambiente.comoAdmin<{ regra: string }>(`
       SELECT concat_ws(' ', tablename, cmd, roles::text) AS regra FROM pg_policies
-      WHERE schemaname = 'public' AND roles <> '{app_person}' ORDER BY 1
+      WHERE schemaname = 'public' AND permissive = 'PERMISSIVE'
+        AND roles <> '{app_person}' AND roles <> '{app_eraser}' ORDER BY 1
     `);
     expect(politicas.map((linha) => linha.regra)).toEqual([
       "accounts SELECT {app_worker}",
@@ -1191,6 +1269,12 @@ describe("toda tabela com dado de pessoa", () => {
       "notices SELECT {app_worker}",
       "operation_receipts DELETE {app_worker}",
       "operation_receipts SELECT {app_worker}",
+      "private_access_attempts DELETE {app_worker}",
+      "private_access_attempts SELECT {app_worker}",
+      "private_access_epochs DELETE {app_worker}",
+      "private_access_epochs SELECT {app_worker}",
+      "private_access_passes DELETE {app_worker}",
+      "private_access_passes SELECT {app_worker}",
     ]);
 
     const alcance = await ambiente.comoAdmin<{ linha: string }>(`
@@ -1219,6 +1303,51 @@ describe("toda tabela com dado de pessoa", () => {
       "notices SELECT due_at,email_pending,owner_id,snoozed_until",
       "operation_receipts DELETE",
       "operation_receipts SELECT recorded_at",
+      "private_access_attempts DELETE",
+      "private_access_attempts SELECT blocked_until,updated_at",
+      "private_access_epochs DELETE",
+      "private_access_epochs SELECT updated_at",
+      "private_access_passes DELETE",
+      "private_access_passes SELECT expires_at",
+    ]);
+    // A leitura de ctid é só para limitar cada lote; não concede os outros campos privados.
+    const posicoes = await ambiente.comoAdmin<{ tabela: string }>(`
+      SELECT relname AS tabela FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace
+        AND relname IN ('private_access_attempts', 'private_access_epochs', 'private_access_passes')
+        AND has_column_privilege('app_worker', oid, 'ctid', 'SELECT')
+      ORDER BY relname
+    `);
+    expect(posicoes.map(({ tabela }) => tabela)).toEqual([
+      "private_access_attempts",
+      "private_access_epochs",
+      "private_access_passes",
+    ]);
+  });
+
+  it("o serviço usa o esquema só para chamar funções, sem tocar em tabela", async () => {
+    const tocadas = await ambiente.comoAdmin(`
+      SELECT c.relname FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        AND (has_any_column_privilege('app_service', c.oid, 'SELECT, INSERT, UPDATE')
+             OR has_table_privilege('app_service', c.oid, 'DELETE, TRUNCATE'))
+    `);
+    expect(tocadas).toEqual([]);
+    const funcoes = await ambiente.comoAdmin<{ nome: string }>(`
+      SELECT p.proname AS nome FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype <> 'trigger'::regtype
+        AND has_function_privilege('app_service', p.oid, 'EXECUTE')
+      ORDER BY 1
+    `);
+    expect(funcoes.map(({ nome }) => nome)).toEqual([
+      // O aviso do ClickUp chega sem sessão, num endereço com o identificador opaco do canal. Só
+      // o titular sai, e só para o serviço: o papel da pessoa não chama (ADR 0107).
+      "clickup_notice_owner",
+      "conta_ativa_para_limpeza",
+      "conta_ativa_para_renovacao",
+      "conta_recuperavel",
+      "current_owner_id",
+      "referencia_atividade",
     ]);
   });
 
@@ -1238,6 +1367,7 @@ describe("toda tabela com dado de pessoa", () => {
     const tarefaExterna = ambiente.novoId();
     const dono = pessoa.titular;
     await contexto(pessoa, async ({ banco }) => {
+      const canal = ambiente.novoId();
       for (const linha of [
         sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
           VALUES (${dono}, ${conexao}, 'clickup', 'externa', 'Conta de A', now(), now(), 'web')`,
@@ -1257,10 +1387,126 @@ describe("toda tabela com dado de pessoa", () => {
           VALUES (${dono}, ${ambiente.novoId()}, ${conexao}, 1, now())`,
         sql`INSERT INTO clickup_status_groups (owner_id, id, connection_id, workspace_id, original_status, local_group, changed_at, changed_channel)
           VALUES (${dono}, ${ambiente.novoId()}, ${conexao}, 'espaco', 'aberta', 'open', now(), 'web')`,
+        sql`INSERT INTO clickup_notice_channels (owner_id, id, connection_id, workspace_id, generation, health, checked_at)
+          VALUES (${dono}, ${canal}, ${conexao}, 'espaco', 1, 'active', now())`,
+        sql`INSERT INTO clickup_notice_events (owner_id, channel_id, event_id, task_id, sequence, received_at)
+          VALUES (${dono}, ${canal}, 'aviso', 'externa', 1, now())`,
+        sql`INSERT INTO clickup_notice_watermarks (owner_id, channel_id, task_id, sequence)
+          VALUES (${dono}, ${canal}, 'externa', 1)`,
+        sql`INSERT INTO clickup_notice_pending (owner_id, channel_id, task_id, sequence)
+          VALUES (${dono}, ${canal}, 'externa', 1)`,
+        sql`INSERT INTO clickup_notice_losses (owner_id, task_id, connection_id, lost_at)
+          VALUES (${dono}, ${tarefaExterna}, ${conexao}, now())`,
       ])
         await linha.execute(banco);
     });
   }
+
+  /** A confirmação está desligada; são linhas sintéticas para provar a política do banco. */
+  async function semearExtrato(pessoa: Pessoa) {
+    const conta = ambiente.novoId();
+    const lote = ambiente.novoId();
+    const feita = await pessoa.comando("criarContaBancaria", {
+      entity_id: conta,
+      changes: {
+        name: { next: "Conta sintética" },
+        kind: { next: "corrente" },
+        initial_cents: { next: 0 },
+      },
+    });
+    expect(feita.corpo.receipt.result).toBe("applied");
+    await contexto(pessoa, async ({ banco }) => {
+      await sql`INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at)
+        VALUES (${pessoa.titular}, ${conta}, '{"data":"dia_mes_ano"}'::jsonb, now())`.execute(
+        banco,
+      );
+      await sql`INSERT INTO statement_import_batches (owner_id, id, account_id, created_at, changed_at, changed_channel)
+        VALUES (${pessoa.titular}, ${lote}, ${conta}, now(), now(), 'web')`.execute(banco);
+      await sql`INSERT INTO statement_import_rows (owner_id, batch_id, account_id, row_number,
+        occurred_on, description, amount_cents, occurrence, action)
+        VALUES (${pessoa.titular}, ${lote}, ${conta}, 1, '2026-03-16', 'Compra sintética', -500, 1, 'create')`.execute(
+        banco,
+      );
+    });
+    return { conta, lote };
+  }
+
+  it("as três tabelas de extrato isolam as linhas de A e B, inclusive na inserção", async () => {
+    const deA = await semearExtrato(a);
+    await semearExtrato(b);
+    const outraConta = ambiente.novoId();
+    expect(
+      (
+        await a.comando("criarContaBancaria", {
+          entity_id: outraConta,
+          changes: {
+            name: { next: "Outra conta sintética" },
+            kind: { next: "corrente" },
+            initial_cents: { next: 0 },
+          },
+        })
+      ).corpo.receipt.result,
+    ).toBe("applied");
+    for (const tabela of [
+      "statement_import_maps",
+      "statement_import_batches",
+      "statement_import_rows",
+    ]) {
+      const antes = await linhasDe(tabela, a.titular);
+      const vistas = await contexto(b, ({ banco }) =>
+        sql<{ owner_id: string; version: number }>`
+        SELECT owner_id, version FROM ${sql.id(tabela)} WHERE owner_id IN (${a.titular}, ${b.titular})
+      `.execute(banco),
+      );
+      expect(vistas.rows.length, tabela).toBeGreaterThan(0);
+      expect(
+        vistas.rows.every(({ owner_id }) => owner_id === b.titular),
+        tabela,
+      ).toBe(true);
+      expect(
+        vistas.rows.every(({ version }) => version === 1),
+        tabela,
+      ).toBe(true);
+      const proprias = await contexto(b, ({ banco }) =>
+        sql<{ version: number }>`
+        UPDATE ${sql.id(tabela)} SET version = version + 1 WHERE owner_id = ${b.titular} RETURNING version
+      `.execute(banco),
+      );
+      expect(proprias.rows.length, tabela).toBeGreaterThan(0);
+      expect(
+        proprias.rows.every(({ version }) => version === 2),
+        tabela,
+      ).toBe(true);
+      await expect(
+        contexto(b, ({ banco }) =>
+          sql`
+        UPDATE ${sql.id(tabela)} SET version = 0 WHERE owner_id = ${b.titular}
+      `.execute(banco),
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      for (const escrita of [
+        sql`UPDATE ${sql.id(tabela)} SET version = version + 1 WHERE owner_id = ${a.titular} RETURNING owner_id`,
+        sql`DELETE FROM ${sql.id(tabela)} WHERE owner_id = ${a.titular} RETURNING owner_id`,
+      ]) {
+        const resposta = await contexto(b, ({ banco }) => escrita.execute(banco));
+        expect(resposta.rows, tabela).toEqual([]);
+      }
+      expect(await linhasDe(tabela, a.titular), tabela).toEqual(antes);
+    }
+    for (const insercao of [
+      sql`INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at)
+        VALUES (${a.titular}, ${outraConta}, '{}'::jsonb, now())`,
+      sql`INSERT INTO statement_import_batches (owner_id, id, account_id, created_at, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${deA.conta}, now(), now(), 'web')`,
+      sql`INSERT INTO statement_import_rows (owner_id, batch_id, account_id, row_number, occurred_on,
+        description, amount_cents, occurrence, action)
+        VALUES (${a.titular}, ${deA.lote}, ${deA.conta}, 2, '2026-03-16', 'Outra linha sintética', -100, 1, 'create')`,
+    ]) {
+      await expect(contexto(b, ({ banco }) => insercao.execute(banco))).rejects.toMatchObject({
+        code: "42501",
+      });
+    }
+  });
 
   it("não mostra a B nem deixa B mexer em linha de A", async () => {
     const tarefa = ambiente.novoId();
@@ -1530,8 +1776,25 @@ describe("toda tabela com dado de pessoa", () => {
         ${Buffer.alloc(16)}, ${envelope}, ${resumo}, ${envelope}, ${resumo}, ${resumo},
         ${resumo}, now(), 'web'
       )`.execute(banco);
+      const item = Buffer.alloc(285);
+      item[0] = 1;
+      await sql`INSERT INTO vault_items (owner_id, item_id, version, envelope, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 1, ${item}, now(), 'web')`.execute(banco);
       await sql`INSERT INTO vault_retired_ids (owner_id, vault_id)
         VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
+    });
+    const recursoDoControle = ambiente.novoId();
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO private_access_attempts (owner_id, scope, resource_id, channel)
+        VALUES (${a.titular}, 'sintetico', ${recursoDoControle}, 'senha')`.execute(banco);
+      const epoca = await sql<{
+        epoch: string;
+      }>`INSERT INTO private_access_epochs (owner_id, scope, resource_id)
+        VALUES (${a.titular}, 'sintetico', ${recursoDoControle}) RETURNING epoch`.execute(banco);
+      await sql`INSERT INTO private_access_passes
+        (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+        VALUES (${a.titular}, 'sintetico', ${recursoDoControle}, 1, ${epoca.rows[0]?.epoch},
+          ${"A".repeat(43)}, ${Buffer.alloc(32)}, now() + interval '5 minutes')`.execute(banco);
     });
     const conexao = ambiente.novoId();
     const calendarioGoogle = ambiente.novoId();
@@ -1543,6 +1806,10 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${conexao}, 'consultar_calendarios')`.execute(banco);
       await sql`INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, changed_at, changed_channel)
         VALUES (${a.titular}, ${calendarioGoogle}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        banco,
+      );
+      await sql`INSERT INTO google_drive_items (owner_id, id, connection_id, external_id, created_at, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, 'arquivo-sintetico', now(), now(), 'web')`.execute(
         banco,
       );
       await sql`INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
@@ -1561,6 +1828,13 @@ describe("toda tabela com dado de pessoa", () => {
           created_at, expires_at)
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},
           ${Buffer.alloc(32, 2)}, now(), now() + interval '10 minutes')`.execute(banco);
+      await ambiente.comoAdmin(
+        `INSERT INTO account_erasures (owner_id, reason, started_at, retry_at)
+         VALUES ($1, 'pedido', now(), now() + interval '1 day')`,
+        [a.titular],
+      );
+      await sql`INSERT INTO connection_request_starts (owner_id, id, session_hash, created_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${Buffer.alloc(32, 2)}, now())`.execute(banco);
       await sql`INSERT INTO connection_revocations (owner_id, id, service, external_id)
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
       await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
@@ -1582,6 +1856,15 @@ describe("toda tabela com dado de pessoa", () => {
       await sql`
         INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
         VALUES (${a.titular}, ${documento}, '{}'::jsonb, 2)
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_summary_state (owner_id, id, source_revision, status, estimated_cents, changed_at)
+        VALUES (${a.titular}, ${documento}, 1, 'pronto', 1, now())
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${documento}, 1, 'resumo',
+          ${JSON.stringify({ pontos: [{ texto: "Resumo sintético de A", falas: [ambiente.novoId()] }] })}::jsonb, now())
       `.execute(banco);
       await sql`
         INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
@@ -1661,17 +1944,27 @@ describe("toda tabela com dado de pessoa", () => {
     });
     expect(aberta.corpo.receipt.result).toBe("applied");
     await semearClickUp(a);
+    const trocados = await a.comando("salvarAtalhos", {
+      entity_id: a.titular,
+      observed_version: 1,
+      changes: { combos: { seen: "{}", next: '{"tarefas.nova":null}' } },
+    });
+    expect(trocados.corpo.receipt.result).toBe("applied");
+    await semearExtrato(a);
+    await semearExtrato(b);
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);
 
-      const vistas = await contexto(
-        b,
-        async ({ banco }) =>
-          (await sql`SELECT 1 FROM ${sql.id(tabela)} WHERE owner_id = ${a.titular}`.execute(banco))
-            .rows,
-      );
-      expect(vistas, tabela).toEqual([]);
+      const ler = () =>
+        contexto(b, async ({ banco }) => {
+          const lidas = sql`SELECT 1 FROM ${sql.id(tabela)} WHERE owner_id = ${a.titular}`;
+          return (await lidas.execute(banco)).rows;
+        });
+      // A fila das exclusões nem abre para o papel da pessoa.
+      if (tabela === "account_erasures")
+        await expect(ler()).rejects.toMatchObject({ code: "42501" });
+      else expect(await ler(), tabela).toEqual([]);
 
       // Onde o papel não tem o privilégio, o banco recusa; onde tem, a política não alcança.
       for (const escrita of [

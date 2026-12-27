@@ -1,4 +1,5 @@
 import Acesso
+import AppKit
 @testable import Casca
 import DadosLocais
 import Foundation
@@ -75,6 +76,92 @@ final class CascaTests: XCTestCase {
         XCTAssertEqual(seguro as? Bool, true)
         let margem = try await js("return getComputedStyle(document.body).marginTop")
         XCTAssertEqual(margem as? String, "7px")
+    }
+
+    func testRepousoCobreAJanelaEAoAcordarDescartaOConteudoAntesDeRevelar() async throws {
+        _ = try await js("window.segredoSintetico = 'prova'; window.addEventListener('casca:proteger', () => { window.segredoSintetico = null; });")
+        let avisos = NSWorkspace.shared.notificationCenter
+        avisos.post(name: NSWorkspace.willSleepNotification, object: nil)
+        XCTAssertTrue(casca.webView.isHidden)
+        try await esperar("window.segredoSintetico === null")
+        avisos.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await esperarNativo { !self.casca.webView.isHidden }
+        let descartado = try await js("return window.segredoSintetico === null")
+        XCTAssertEqual(descartado as? Bool, true)
+    }
+
+    func testBloqueioDeTelaCobreEApagaAntesDeExibirDeNovo() async throws {
+        _ = try await js("window.segredoSintetico = 'prova'; window.addEventListener('casca:proteger', () => { window.segredoSintetico = null; });")
+        let aviso = Notification(name: Notification.Name("sintetico")) as NSNotification
+        _ = casca.perform(NSSelectorFromString("bloquearTela:"), with: aviso)
+        XCTAssertTrue(casca.webView.isHidden)
+        try await esperar("window.segredoSintetico === null")
+        _ = casca.perform(NSSelectorFromString("desbloquearTela:"), with: aviso)
+        try await esperarNativo { !self.casca.webView.isHidden }
+        let descartado = try await js("return window.segredoSintetico === null")
+        XCTAssertEqual(descartado as? Bool, true)
+    }
+
+    func testCopiaPrivadaLimpaSomenteSeNadaFoiCopiadoDepois() async throws {
+        let area = NSPasteboard(name: .init("ensaio." + UUID().uuidString))
+        defer { area.releaseGlobally() }
+        XCTAssertTrue(Casca.copiarPrivado("segredo-sintetico", area: area, prazo: .milliseconds(30)))
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNotEqual(area.string(forType: .string), "segredo-sintetico")
+        XCTAssertTrue(Casca.copiarPrivado("outra-senha-sintetica", area: area, prazo: .milliseconds(30)))
+        area.clearContents()
+        XCTAssertTrue(area.setString("texto-novo-sintetico", forType: .string))
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(area.string(forType: .string), "texto-novo-sintetico")
+    }
+
+    func testAvisoDistribuidoBloqueiaMesmoSemAtivarAJanela() async throws {
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else {
+            throw XCTSkip("Notificação real só no ambiente isolado do GitHub.")
+        }
+        _ = try await js("window.segredoSintetico = 'prova'; window.addEventListener('casca:proteger', () => { window.segredoSintetico = null; });")
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("com.apple.screenIsLocked"), object: nil, userInfo: nil, deliverImmediately: true)
+        try await esperarNativo { self.casca.webView.isHidden }
+        try await esperar("window.segredoSintetico === null")
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("com.apple.screenIsUnlocked"), object: nil, userInfo: nil, deliverImmediately: true)
+        try await esperarNativo { !self.casca.webView.isHidden }
+    }
+
+    func testCopiaPelaPortaPrivadaNaoChegaAoServico() async throws {
+        var copiado: String?
+        casca.copiarNaArea = { texto in copiado = texto; return true }
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "privada", "name": "copiarNoCofre",
+            "input": ["text": "segredo-sintetico"],
+        ]) as? [String: Any]
+        XCTAssertEqual(resposta?["ok"] as? Bool, true)
+        XCTAssertEqual(copiado, "segredo-sintetico")
+        let nomes = await servico.privadas
+        XCTAssertTrue(nomes.isEmpty)
+    }
+
+    func testPrivadaNaoSaiDuranteSaidaDaConta() async throws {
+        casca.terminandoSaida = true
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "privada", "name": "abrirSintetico", "input": [:],
+        ]) as? [String: Any]
+        XCTAssertEqual(resposta?["ok"] as? Bool, false)
+        let nomes = await servico.privadas
+        XCTAssertTrue(nomes.isEmpty)
+    }
+
+    func testPonteLevaOperacaoPrivadaSemPassarPelaCopia() async throws {
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "privada", "name": "abrirSintetico",
+            "input": ["proof": "prova-sintetica"],
+        ]) as? [String: Any]
+        XCTAssertEqual(resposta?["ok"] as? Bool, true)
+        let dados = resposta?["data"] as? [String: Any]
+        XCTAssertEqual(dados?["data"] as? String, "resultado-sintetico")
+        let nomes = await servico.privadas
+        XCTAssertEqual(nomes, ["abrirSintetico"])
     }
 
     func testAPaginaDoPacoteFalaPelaPonte() async throws {
@@ -486,6 +573,7 @@ final class CascaTests: XCTestCase {
 
 actor ServicoFalso: Servico {
     private(set) var consultas: [String] = []
+    private(set) var privadas: [String] = []
     private(set) var telas: [Int] = []
     private(set) var parametros: [[String: String]] = []
     private(set) var enviados: [Data] = []
@@ -519,6 +607,12 @@ actor ServicoFalso: Servico {
         telas.append(tela)
         await talvezEsperar()
         return RespostaDoServico(.dados(Data(#"{"abertas":2}"#.utf8)), hora: "2026-12-26T03:04:05Z")
+    }
+
+    func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
+        privadas.append(nome)
+        await talvezEsperar()
+        return RespostaDoServico(.dados(Data(#"{"data":"resultado-sintetico"}"#.utf8)))
     }
 
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {

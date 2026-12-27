@@ -21,6 +21,8 @@ export interface FontesDasConexoes {
   exigirConector?: (servico: string) => Promise<void>;
   /** Chamada na transação que publica uma leitura de eventos com mudança. */
   aoMudarEventos?: (contexto: Contexto) => Promise<void>;
+  /** Outra finalidade autorizada pela pessoa pode exigir a sincronização de calendário oculto. */
+  precisaDeEventos?: (contexto: Contexto, calendario: string) => Promise<boolean>;
 }
 
 export type CadastroDoModulo = Pick<
@@ -32,6 +34,7 @@ export type CadastroDoModulo = Pick<
   | "prazoDaChamadaMs"
   | "exigirConector"
   | "aoMudarEventos"
+  | "precisaDeEventos"
 >;
 
 export interface FontesDoModulo extends Omit<CadastroDoModulo, "provedores" | "prazoDaChamadaMs"> {

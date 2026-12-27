@@ -16,6 +16,7 @@ import {
   type ResultadoDosArquivos,
   reporArquivos,
 } from "./arquivos.ts";
+import { refazerIndiceDaBusca } from "./busca.ts";
 import { ACESSOS_DESCARTADOS_NA_RESTAURACAO, identificador } from "./catalogo.ts";
 import { diagnosticarBanco } from "./diagnostico.ts";
 import {
@@ -101,6 +102,10 @@ async function liberar<T>(
         throw new CopiaRecusada("Recusado: a lista de exclusões mudou durante a restauração.");
       }
       const exclusoes = await reaplicar(conexao, atual.exclusoes);
+      // O que a reaplicação apagou por fora dos comandos ainda está nas palavras do índice.
+      if (await tabelaExiste(conexao, "public.search_entries")) {
+        await refazerIndiceDaBusca(conexao, agora);
+      }
       const repostos = await arquivos(conexao, atual.exclusoes);
       const tabelasDeAcesso = ACESSOS_DESCARTADOS_NA_RESTAURACAO.map((tabela) =>
         tabela.split(".").map(identificador).join("."),

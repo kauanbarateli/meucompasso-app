@@ -144,6 +144,7 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let nota: NotaEmCopia?
     public let perfisDoPainel: PerfisDoPainelEmCopia?
     public let versaoDeNota: VersaoEmCopia?
+    public let agenda: AgendaEmCopia?
     public let projeto: ProjetoEmCopia?
     public let vinculoDaTarefa: VinculoDaTarefaEmCopia?
     public let vinculoDeProjeto: VinculoEmCopia?
@@ -163,6 +164,8 @@ public struct MudancaDaCopia: Codable, Sendable {
         perfisDoPainel = type == "perfis_painel" ? try campos.decodeIfPresent(PerfisDoPainelEmCopia.self, forKey: .fields) : nil
         versaoDeNota = type == "versao_de_nota"
             ? try campos.decodeIfPresent(VersaoEmCopia.self, forKey: .fields) : nil
+        agenda = AgendaEmCopia.tipos.contains(type)
+            ? try campos.decodeIfPresent(AgendaEmCopia.self, forKey: .fields) : nil
         projeto = type == "projeto" ? try campos.decodeIfPresent(ProjetoEmCopia.self, forKey: .fields) : nil
         vinculoDaTarefa = type == "projeto_da_tarefa"
             ? try campos.decodeIfPresent(VinculoDaTarefaEmCopia.self, forKey: .fields) : nil
@@ -182,6 +185,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encodeIfPresent(nota, forKey: .fields)
         try campos.encodeIfPresent(perfisDoPainel, forKey: .fields)
         try campos.encodeIfPresent(versaoDeNota, forKey: .fields)
+        try campos.encodeIfPresent(agenda, forKey: .fields)
         try campos.encodeIfPresent(projeto, forKey: .fields)
         try campos.encodeIfPresent(vinculoDaTarefa, forKey: .fields)
         try campos.encodeIfPresent(vinculoDeProjeto, forKey: .fields)
@@ -190,11 +194,15 @@ public struct MudancaDaCopia: Codable, Sendable {
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
     private static let formatos: [String: @Sendable (MudancaDaCopia) -> Bool] = [
         "caderno": { $0.caderno?.valido == true },
+        "evento": { $0.agenda?.valido("evento") == true },
+        "evento_google": { $0.agenda?.valido("evento_google") == true },
         "habito": { $0.habito?.valido == true },
         "nota": { $0.nota?.valido == true },
         "projeto": { $0.projeto?.valido == true },
         "projeto_da_tarefa": { $0.vinculoDaTarefa?.valido == true },
         "perfis_painel": { $0.perfisDoPainel?.valido == true },
+        "preferencia_agenda_google": { $0.agenda?.valido("preferencia_agenda_google") == true },
+        "reserva": { $0.agenda?.valido("reserva") == true },
         "tarefa": { $0.fields.map(validarTarefa) ?? false },
         "versao_de_nota": { $0.versaoDeNota?.valido == true },
         "vinculo_de_projeto": { $0.vinculoDeProjeto?.valido == true },
@@ -228,7 +236,8 @@ public struct MudancaDaCopia: Codable, Sendable {
         switch operation {
         case "delete":
             return fields == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil
-                && versaoDeNota == nil && projeto == nil && vinculoDaTarefa == nil && vinculoDeProjeto == nil
+                && versaoDeNota == nil && agenda == nil && projeto == nil && vinculoDaTarefa == nil
+                && vinculoDeProjeto == nil
         case "upsert": return validar(self)
         default: return false
         }

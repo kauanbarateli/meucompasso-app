@@ -143,3 +143,48 @@ describe("compromissos a partir dos convites", () => {
     expect(comecos([recusada, evento({ calendario: "outro", externo: "copia" })])).toHaveLength(1);
   });
 });
+
+describe("ocorrências para transcrição", () => {
+  it("preserva a identidade original da ocorrência movida e separa calendários", async () => {
+    const { ocorrenciasParaTranscricao } = await import("../dominio.ts");
+    const ponto = (momento: string) => ({ dia: null, instante: momento, fuso: "UTC" });
+    const evento: EventoDeConta = {
+      conexao: "conexao-a",
+      calendario: "calendario-a",
+      externo: "evento-movido",
+      identificadorDaReuniao: "convite-igual",
+      titulo: "Sintético",
+      cancelado: false,
+      resposta: "accepted",
+      inicio: ponto("2026-10-01T13:00:00.000Z"),
+      fim: ponto("2026-10-01T14:00:00.000Z"),
+      serie: "serie-a",
+      original: ponto("2026-10-01T12:00:00.000Z"),
+      regras: [],
+      mudadoEm: "versao-1",
+    };
+    const janela = {
+      desde: instante("2026-10-01T11:00:00.000Z"),
+      ate: instante("2026-10-01T15:00:00.000Z"),
+      fusoDaConta: "UTC" as Fuso,
+    };
+    const resultado = ocorrenciasParaTranscricao(
+      [evento, { ...evento, calendario: "calendario-b" }],
+      janela,
+    );
+    expect(resultado).toHaveLength(2);
+    expect(resultado[0]).toMatchObject({
+      calendario: "calendario-a",
+      chave: JSON.stringify(["serie-a", "2026-10-01T12:00:00.000Z"]),
+      versao: "versao-1",
+    });
+    expect(resultado[1]).toMatchObject({ calendario: "calendario-b" });
+    expect(ocorrenciasParaTranscricao([{ ...evento, cancelado: true }], janela)).toEqual([]);
+    expect(() =>
+      ocorrenciasParaTranscricao(
+        [{ ...evento, serie: null, original: null, regras: ["RRULE:FREQ=DESCONHECIDA"] }],
+        janela,
+      ),
+    ).toThrow("Não foi possível conferir a série do calendário.");
+  });
+});

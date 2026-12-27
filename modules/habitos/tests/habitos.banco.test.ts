@@ -455,7 +455,7 @@ describe("dados da conta", () => {
     });
     expect(JSON.stringify(exportado)).not.toContain(deB);
 
-    await como(a, (contexto) => habitosNoServidor.dadosDaConta.excluir(contexto));
+    await como(a, (contexto) => habitosNoServidor.dadosDaConta.excluirDoTitular(contexto));
 
     for (const tabela of ["habits", "habit_goals", "habit_marks", "habit_pauses"]) {
       expect(

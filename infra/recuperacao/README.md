@@ -83,7 +83,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 - Versão atual sem conteúdo íntegro mantém o serviço fechado até escolher um ponto íntegro ou aceitar as faltas explicitamente. Versões antigas sem conteúdo são contadas. Cópia do banco velha (mais de 60 minutos), ausente ou alterada exige escolher um ponto ou aceitar o atraso.
 - **A chave e a identidade esperada são guardadas fora do acervo.** Ao reabrir o destino, passe as duas para `criarArmazem`.
 
-- A exclusão só é anotada depois de a origem confirmar a exclusão ou revogação. Anotá-la antes pode deixar dados reaparecerem sem aviso após o expurgo.
+- **A ordem é anotar, apagar, confirmar e só então expurgar.** 1. Anota fora do banco; se a anotação falhar, nada é apagado. 2. Apaga na origem: se o banco se perder entre as duas, a restauração aplica o que foi anotado, e anotar depois deixaria o dado voltar. 3. A anotação só pode sair do acervo quando a origem tiver confirmado a exclusão e todo ponto guardado for posterior a essa confirmação. O serviço faz assim com a conta (ADR 0070). Limite (OP-11): o expurgo simulado compara a posição da anotação, e não a confirmação, e deixa sair a de um ponto cuja base foi tirada entre os passos 1 e 3.
 - A lista de exclusões é encadeada por número e resumo, com referência própria em `cabecas/exclusoes`. A restauração aplica as exclusões tardias sob trava antes de liberar. A exclusão atinge a versão anotada e as anteriores. O resultado separa exclusões que surtiram efeito das que ficaram sem efeito. O formato 2 guarda também a identidade da última exclusão conhecida no ponto e no marco já expurgado; antes de restaurar ou esquecer, a identidade e a posição precisam coincidir. Formatos anteriores são recusados: ainda não há acervo publicado.
 
 ## Limites conhecidos
@@ -102,7 +102,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
   ```
 
   Ao fazer a primeira cópia, confira a publicação de um novo ponto. Uma recusa por falta de permissão conserva o ponto anterior e a trilha, e a cópia volta a avançar quando o acesso é concedido.
-- O serviço ainda não chama `registrarExclusao`. Sem isso, o que for apagado depois da última cópia volta na perda do projeto.
+- O serviço anota a exclusão de conta antes de apagar, pela porta `@app/conectores/exclusoes`, e não apaga nada se a anotação falhar. `registroNoArmazem` liga a porta a esta lista; o armazenamento real entra com o OP-06, e até lá o serviço de produção não exclui conta nenhuma. Registro excluído, sessão, aparelho, aceite e autorização de IA ainda não são anotados pelo serviço: o que sair depois da última cópia volta na perda do projeto.
 - Dump, arquivos e cifra são feitos em memória, um arquivo por vez. Para o volume real, precisa ser em fluxo (OP-11).
 - A [guarda proposta no ADR 0053](../../docs/adr/0053-armazenamento-dos-arquivos-e-copia.md) mantém uma cópia por dia durante sete dias e uma por semana até completar 30. OP-11 configura e verifica a limpeza das partes, dos pontos e das exclusões expiradas com acesso separado. Até lá, o ensaio reaplica as exclusões sem expurgar fisicamente o acervo.
 - A pasta local confirma o arquivo e os diretórios no disco. A rotina simulada do OP-06 lê de volta as partes novas antes de publicar as cabeceiras e confere as existentes em rodízio de 30 dias.

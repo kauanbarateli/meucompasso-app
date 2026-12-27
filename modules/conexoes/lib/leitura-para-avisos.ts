@@ -10,7 +10,7 @@ import { CONSULTAR_EVENTOS } from "./google-constantes.ts";
 const DIA = 86_400_000;
 const texto = (momento: unknown) => (momento instanceof Date ? momento.toISOString() : null);
 
-function visiveis({ banco, titular }: Contexto) {
+function acessiveis({ banco, titular }: Contexto) {
   return banco
     .selectFrom("google_calendars as g")
     .innerJoin("connections as c", (juntar) =>
@@ -20,7 +20,6 @@ function visiveis({ banco, titular }: Contexto) {
       juntar.onRef("p.owner_id", "=", "c.owner_id").onRef("p.connection_id", "=", "c.id"),
     )
     .where("g.owner_id", "=", titular)
-    .where("g.visible", "=", true)
     .where("c.status", "=", "active")
     .where("p.permission", "=", CONSULTAR_EVENTOS)
     .where("p.granted", "=", true)
@@ -32,9 +31,32 @@ function visiveis({ banco, titular }: Contexto) {
  * ou pelo começo original. A folga de um dia cobre instante gravado sem diferença de fuso.
  */
 export async function eventosGoogleDoIntervalo(contexto: Contexto, desde: string, ate: string) {
+  return eventosDoIntervalo(contexto, desde, ate);
+}
+
+/** A montagem só usa esta leitura depois de conferir a regra específica de envio da conta. */
+export async function eventosGoogleDoCalendarioParaTranscricao(
+  contexto: Contexto,
+  calendario: string,
+  desde: string,
+  ate: string,
+) {
+  return eventosDoIntervalo(contexto, desde, ate, calendario);
+}
+
+async function eventosDoIntervalo(
+  contexto: Contexto,
+  desde: string,
+  ate: string,
+  calendario?: string,
+) {
   const de = new Date(Date.parse(desde) - DIA);
   const a = new Date(Date.parse(ate) + DIA);
-  const linhas = await visiveis(contexto)
+  const calendarios = acessiveis(contexto);
+  const selecionados = calendario
+    ? calendarios.where("g.id", "=", calendario)
+    : calendarios.where("g.visible", "=", true);
+  const linhas = await selecionados
     .innerJoin("google_events as e", (juntar) =>
       juntar.onRef("e.owner_id", "=", "g.owner_id").onRef("e.calendar_id", "=", "g.id"),
     )
@@ -59,6 +81,7 @@ export async function eventosGoogleDoIntervalo(contexto: Contexto, desde: string
     ])
     .where(
       sql<boolean>`(cardinality(e.recurrence) > 0
+        OR (e.start_at <= ${a} AND e.end_at >= ${de})
         OR (e.start_at >= ${de} AND e.start_at <= ${a})
         OR (e.series_id IS NOT NULL
           AND (e.original_start->>'date_time')::timestamptz BETWEEN ${de} AND ${a}))`,
@@ -103,7 +126,41 @@ export async function eventosGoogleDoIntervalo(contexto: Contexto, desde: string
 
 /** A atualização mais antiga entre os calendários lidos. Nula sem calendário conectado. */
 export async function calendariosGoogleLidos(contexto: Contexto) {
-  const linhas = await visiveis(contexto).select("g.synced_at").execute();
+  const linhas = await acessiveis(contexto)
+    .where("g.visible", "=", true)
+    .select("g.synced_at")
+    .execute();
   const lidos = linhas.flatMap(({ synced_at }) => texto(synced_at) ?? []);
   return { conectados: linhas.length, atualizadoEm: lidos.sort()[0] ?? null };
+}
+
+/** Calendários da conta com permissão de eventos, sem depender da escolha de exibição. */
+export async function calendariosParaTranscricao(contexto: Contexto) {
+  return acessiveis(contexto)
+    .select(["g.id", "g.name"])
+    .where("g.name", "is not", null)
+    .orderBy("g.name")
+    .orderBy("g.id")
+    .execute();
+}
+
+/** Não devolve nome nem conteúdo de calendário de outra conta. */
+export async function calendarioPodeFornecerTranscricao(contexto: Contexto, id: string) {
+  const linha = await acessiveis(contexto)
+    .select("g.id")
+    .where("g.id", "=", id)
+    .where("g.name", "is not", null)
+    .executeTakeFirst();
+  return linha !== undefined;
+}
+
+/** Mantém calendário, conexão e permissão estáveis até concluir a publicação. */
+export async function travarCalendarioParaTranscricao(contexto: Contexto, id: string) {
+  const linha = await acessiveis(contexto)
+    .select("g.id")
+    .where("g.id", "=", id)
+    .where("g.name", "is not", null)
+    .forShare(["g", "c", "p"])
+    .executeTakeFirst();
+  return linha !== undefined;
 }

@@ -20,7 +20,14 @@ const conectores = existsSync(pasta)
 /** Os arquivos do que roda que falam em política de conteúdo. */
 const comPolitica = globSync("{apps,modules,packages}/**/*.{ts,tsx,js,mjs,json}", {
   cwd: RAIZ,
-  exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/tests/**", "**/e2e*/**"],
+  exclude: [
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/.next-uso*/**",
+    "**/dist/**",
+    "**/tests/**",
+    "**/e2e*/**",
+  ],
 })
   .map((arquivo) => readFileSync(`${RAIZ}${arquivo}`, "utf8"))
   .filter((texto) => /content-security-policy/i.test(texto));

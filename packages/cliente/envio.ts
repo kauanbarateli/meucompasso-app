@@ -29,6 +29,8 @@ export interface ConflitoNaFila {
   acaoDaFila?: "exclusao" | "recusa";
   /** O que mudou, quando quem entrega o conflito sabe dizer melhor que o cartão. */
   frase?: string;
+  /** Situação e pedido de movimento têm uma única escolha. */
+  movimentoSituacao?: boolean;
   /** O que mais a pessoa precisa saber antes de escolher. */
   aviso?: string;
 }

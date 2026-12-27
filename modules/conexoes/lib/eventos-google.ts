@@ -7,6 +7,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { aceitaResultado } from "../dominio.ts";
 import { geracaoDoConteudo } from "./conteudo.ts";
+import { anotarEventos, apagarEventos, travarDiario } from "./diario-google.ts";
 import { em } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
@@ -19,6 +20,15 @@ export const SINCRONIZAR_EVENTOS = "sincronizarEventosDoGoogle";
 const MINUTO_MS = 60_000;
 const ESPERAS = [1, 5, 15, 30, 60, 180, 360] as const;
 
+export async function manterEventos(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  id: Id,
+  visivel: unknown,
+) {
+  return visivel === true || (await fontes.precisaDeEventos?.(contexto, id)) === true;
+}
+
 export async function planejarEventos(
   fontes: FontesDoModulo,
   contexto: Contexto,
@@ -29,13 +39,13 @@ export async function planejarEventos(
   if (!fontes.provedores.get(GOOGLE)?.listarEventos) return;
   const linha = await banco
     .selectFrom("google_calendars")
-    .select("connection_id")
+    .select(["connection_id", "visible"])
     .where("owner_id", "=", titular)
     .where("id", "=", calendario)
-    .where("visible", "=", true)
     .executeTakeFirst();
   if (
     !linha ||
+    !(await manterEventos(fontes, contexto, calendario, linha.visible)) ||
     (await geracaoDoConteudo(contexto, {
       conexao: linha.connection_id as Id,
       permissao: CONSULTAR_EVENTOS,
@@ -90,12 +100,18 @@ const esquecerCarga = ({ banco, titular }: Contexto, calendario: Id) =>
  */
 export async function desistirDosEventos(fontes: FontesDoModulo, contexto: Contexto, id: Id) {
   const { banco, titular, agora } = contexto;
+  const calendario = await banco
+    .selectFrom("google_calendars")
+    .select("visible")
+    .where("owner_id", "=", titular)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!calendario || !(await manterEventos(fontes, contexto, id, calendario.visible))) return;
   const linha = await banco
     .updateTable("google_calendars")
     .set({ sync_failures: sql<number>`least(sync_failures + 1, ${ESPERAS.length})` })
     .where("owner_id", "=", titular)
     .where("id", "=", id)
-    .where("visible", "=", true)
     .returning("sync_failures")
     .executeTakeFirst();
   if (!linha) return;
@@ -110,13 +126,13 @@ export async function recomecarEventos(fontes: FontesDoModulo, contexto: Context
   const { banco, titular } = contexto;
   const escolhidos = await banco
     .selectFrom("google_calendars")
-    .select("id")
+    .select(["id", "visible"])
     .where("owner_id", "=", titular)
     .where("connection_id", "=", conexao)
-    .where("visible", "=", true)
     .execute();
   for (const escolhido of escolhidos) {
     const id = escolhido.id as Id;
+    if (!(await manterEventos(fontes, contexto, id, escolhido.visible))) continue;
     await cancelarEventos(contexto, id);
     await esquecerCarga(contexto, id);
     await banco
@@ -227,12 +243,12 @@ export async function prepararEventos(
   const alvo = await ler(async (contexto) => {
     const calendario = await contexto.banco
       .selectFrom("google_calendars")
-      .select(["connection_id", "external_id", "sync_cursor"])
+      .select(["connection_id", "external_id", "sync_cursor", "visible"])
       .where("owner_id", "=", contexto.titular)
       .where("id", "=", id)
-      .where("visible", "=", true)
       .executeTakeFirst();
-    if (!calendario) return null;
+    if (!calendario || !(await manterEventos(fontes, contexto, id, calendario.visible)))
+      return null;
     const conexao = calendario.connection_id as Id;
     const geracao = await geracaoDoConteudo(contexto, {
       conexao,
@@ -377,6 +393,7 @@ export async function gravarEventos(
   preparada: EventosPreparados,
 ) {
   const { banco, titular, agora } = contexto;
+  await travarDiario(contexto);
   const conexao = await lerConexao(contexto, preparada.conexao, "escrita");
   if (!conexao || !aceitaResultado(conexao, preparada.geracao)) return;
   if (
@@ -393,7 +410,7 @@ export async function gravarEventos(
     .where("id", "=", id)
     .forUpdate()
     .executeTakeFirst();
-  if (!calendario?.visible) return;
+  if (!calendario || !(await manterEventos(fontes, contexto, id, calendario.visible))) return;
   const retomar = () =>
     agendar(contexto, {
       id: fontes.ids.novo(),
@@ -540,17 +557,20 @@ export async function gravarEventos(
   }
   if (!resultado.cursor) throw new Error("Cursor ausente.");
   // Uma única operação por lote preserva os IDs já publicados e troca a geração na transação.
-  const apagados = await sql`WITH linhas AS (
-      SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
-      WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
-      ORDER BY v->>'external_id', ordem DESC
-    )
-    DELETE FROM google_events e WHERE e.owner_id=${titular}::uuid AND e.calendar_id=${id}::uuid
-      AND (EXISTS (SELECT 1 FROM linhas WHERE v->>'external_id'=e.external_id AND (v->>'remover')::boolean)
-        OR (${completa} AND NOT EXISTS (SELECT 1 FROM linhas WHERE v->>'external_id'=e.external_id)))`.execute(
-    banco,
+  const linhasDaCarga = sql`SELECT DISTINCT ON (v->>'external_id') v
+    FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
+    WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
+    ORDER BY v->>'external_id', ordem DESC`;
+  const apagados = await apagarEventos(
+    contexto,
+    sql`e.calendar_id=${id}::uuid AND (
+    EXISTS (SELECT 1 FROM (${linhasDaCarga}) AS linhas
+      WHERE v->>'external_id'=e.external_id AND (v->>'remover')::boolean)
+    OR (${completa} AND NOT EXISTS (SELECT 1 FROM (${linhasDaCarga}) AS linhas
+      WHERE v->>'external_id'=e.external_id))
+  )`,
   );
-  const gravados = await sql`WITH linhas AS (
+  const gravados = await sql<{ id: string; version: number }>`WITH linhas AS (
       SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
@@ -567,8 +587,10 @@ export async function gravarEventos(
       original_start=excluded.original_start, recurrence=excluded.recurrence, next_retention_check=NULL,
       ical_uid=excluded.ical_uid, attendees=excluded.attendees, attendees_incomplete=excluded.attendees_incomplete,
       self_response=excluded.self_response, location=excluded.location, meeting_url=excluded.meeting_url,
-      changed_at=excluded.changed_at, version=google_events.version+1`.execute(banco);
-  if (apagados.numAffectedRows || gravados.numAffectedRows) {
+      changed_at=excluded.changed_at, version=google_events.version+1
+    RETURNING id, version`.execute(banco);
+  await anotarEventos(contexto, gravados.rows);
+  if (apagados || gravados.rows.length) {
     await fontes.aoMudarEventos?.(contexto);
   }
   await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid`.execute(
@@ -601,11 +623,9 @@ export async function gravarEventos(
 
 export async function limparEventosVencidos(contexto: Contexto) {
   const corte = inicioDaJanela(contexto.agora);
-  await contexto.banco
-    .deleteFrom("google_events")
-    .where("owner_id", "=", contexto.titular)
-    .where(sql<boolean>`cardinality(recurrence) = 0`)
-    .where(sql<boolean>`CASE
+  await apagarEventos(
+    contexto,
+    sql`cardinality(recurrence) = 0 AND CASE
       WHEN end_day IS NOT NULL THEN end_day < ${corte.slice(0, 10)}::date
       WHEN end_at IS NOT NULL THEN end_at < ${corte}::timestamptz
       WHEN start_day IS NOT NULL THEN start_day < ${corte.slice(0, 10)}::date
@@ -613,6 +633,6 @@ export async function limparEventosVencidos(contexto: Contexto) {
       WHEN original_start->>'date' IS NOT NULL THEN (original_start->>'date')::date < ${corte.slice(0, 10)}::date
       WHEN original_start->>'date_time' IS NOT NULL THEN (original_start->>'date_time')::timestamptz < ${corte}::timestamptz
       ELSE false
-    END`)
-    .execute();
+    END`,
+  );
 }

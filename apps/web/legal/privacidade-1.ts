@@ -120,8 +120,8 @@ export default {
             "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
         },
         {
-          nome: "Seu fuso horário, os fusos que você recusou usar e o dia em que a conta foi criada",
-          paraQue: "Saber que dia é hoje para você.",
+          nome: "Seu fuso horário, os fusos que você recusou usar, a criação da conta e as datas do pedido de exclusão",
+          paraQue: "Saber que dia é hoje e controlar a espera da exclusão.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -183,6 +183,11 @@ export default {
       ],
       dados: [
         {
+          nome: "Proteção dos acessos privados",
+          paraQue: "Limitar tentativas e invalidar autorizações sem guardar provas ou conteúdo.",
+          prazo: "Até a limpeza periódica depois de deixarem de ser usadas ou a exclusão da conta.",
+        },
+        {
           nome: "Comprovantes e marcas de mudança",
           paraQue:
             "Não gravar a mesma coisa duas vezes e manter as telas em dia. Quando duas mudanças se chocam, o comprovante pode levar um texto seu.",
@@ -206,7 +211,7 @@ export default {
     {
       titulo: "No aplicativo para Mac",
       paragrafos: [
-        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas e perfis do Painel, para você ler sem internet. A chave fica no Chaveiro do Mac.",
+        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas, perfis do Painel e compromissos e reservas da Agenda, com os eventos das contas Google que você mostra nela, para você ler sem internet. A chave fica no Chaveiro do Mac.",
         "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
         "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
         "Com os alertas ligados, o app guarda ali, cifrada, a relação dos seus próximos avisos, e o macOS guarda a hora de cada um e o texto: “Você tem um aviso”, ou o título, se você escolher mostrar. Os alertas agendados saem quando você sai da conta, quando outra conta entra ou quando você os desliga.",
@@ -236,8 +241,9 @@ export default {
       titulo: "Ver, corrigir, baixar ou apagar",
       paragrafos: [
         "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
-        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. O pedido de exclusão da conta é feito pelo contato.",
+        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. Peça a exclusão da conta em Ajustes, confirmando a senha. A conta fica suspensa por sete dias e, nesse prazo, você pode desistir; enviamos um e-mail com a data. Se a opção não aparecer em Ajustes, peça pelo contato.",
         "A cópia não leva o material de trabalho de uma atualização em andamento com o Google ou o ClickUp, como pedidos, cargas e páginas ainda não publicadas: ele é temporário, e a cópia leva os eventos e as tarefas já publicados.",
+        "Passados os sete dias, apagamos a conta e o que há nela e pedimos aos serviços conectados que encerrem o acesso. Se um deles não responder em sete dias, a exclusão termina assim mesmo. Fora do banco fica um identificador, sem conteúdo, para a conta não voltar se recuperarmos uma cópia. Resumos de endereço de e-mail e contagens sem a sua conta saem nos prazos da lista completa.",
       ],
     },
     {
@@ -252,10 +258,44 @@ export default {
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
         {
+          nome: "Itens do Cofre cifrados e metadados de versão e exclusão.",
+          paraQue: "Guardar itens protegidos e reconhecer alterações concorrentes.",
+          prazo: "Enquanto a conta existir; após excluir um item, até 33 dias.",
+        },
+        {
+          nome: "Contadores técnicos de tentativas de acesso privado.",
+          paraQue: "Limitar tentativas repetidas sem guardar provas ou conteúdo.",
+          prazo:
+            "Após pelo menos dois dias sem uso, na limpeza periódica, ou na exclusão da conta.",
+        },
+        {
+          nome: "Épocas técnicas de acesso privado.",
+          paraQue: "Impedir que uma autorização antiga volte a valer.",
+          prazo:
+            "Após pelo menos dois dias sem uso, na limpeza periódica, ou na exclusão da conta.",
+        },
+        {
+          nome: "Resumos técnicos de passes de acesso privado, sem o passe em claro.",
+          paraQue: "Limitar o acesso à sessão e ao recurso autorizados.",
+          prazo: "Até a limpeza depois do vencimento ou a exclusão da conta.",
+        },
+        {
           nome: "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
           paraQue: "Permitir que você retome o rascunho no navegador autorizado.",
           prazo:
             "A escolha e a chave vencem após trinta dias sem uso; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
+        },
+        {
+          nome: "A escolha de envio por calendário e referências opacas às ocorrências e instalações autorizadas.",
+          paraQue:
+            "Respeitar a escolha de quais reuniões podem ser enviadas e verificar cada envio.",
+          prazo:
+            "A escolha fica até a remoção do calendário ou da conta. Referências vencem até trinta dias após a reunião e são removidas com a regra ou a conta.",
+        },
+        {
+          nome: "O vínculo que você escolheu entre uma transcrição e uma ocorrência de calendário.",
+          paraQue: "Mostrar a reunião ligada ao evento escolhido.",
+          prazo: "Até remover a transcrição, o calendário ou a conta.",
         },
         {
           nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
@@ -264,7 +304,7 @@ export default {
             "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
         },
         {
-          nome: "Sessão, publicação, aplicativo autorizado, versão do aviso e referência à cópia recebida.",
+          nome: "Sessão, publicação, revisão, aplicativo e instalação autorizados, troca de instalação confirmada, versão do aviso e referência à cópia recebida.",
           paraQue: "Conferir quem pode publicar e devolver o estado da publicação.",
           prazo: "Até a exclusão da conta.",
         },
@@ -272,6 +312,21 @@ export default {
           nome: "O identificador de cada envio, a publicação e a data de recebimento.",
           paraQue: "Reconhecer um reenvio e devolver o mesmo recibo.",
           prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "Os derivados das transcrições, seu tipo e a revisão de origem.",
+          paraQue: "Apresentar e retirar os conteúdos derivados da transcrição.",
+          prazo: "Até a exclusão da transcrição ou da conta.",
+        },
+        {
+          nome: "O andamento do resumo, a revisão e o custo previsto.",
+          paraQue: "Informar o estado do resumo e controlar sua geração.",
+          prazo: "Até a exclusão da transcrição ou da conta.",
+        },
+        {
+          nome: "O andamento da exclusão da sua conta: a etapa, quando começou e quando o serviço volta a ela.",
+          paraQue: "Terminar a exclusão mesmo depois de uma falha.",
+          prazo: "Até a exclusão terminar; o registro sai junto com a conta.",
         },
         {
           nome: "Que você pediu uma cópia dos seus dados, o andamento e quando vence.",
@@ -295,8 +350,8 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
-          paraQue: "Saber que dia é hoje para você.",
+          nome: "O fuso horário que você escolheu, os fusos que você recusou usar, a criação da conta e as datas do pedido de exclusão.",
+          paraQue: "Saber que dia é hoje e controlar a espera da exclusão.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -713,6 +768,11 @@ export default {
           prazo: "Até a exclusão da conta.",
         },
         {
+          nome: "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
+          paraQue: "Levar à cópia de segurança só o que mudou.",
+          prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+        },
+        {
           nome: "A contagem de mudanças feitas na sua conta.",
           paraQue: "Manter as telas em dia.",
           prazo: "Enquanto a conta existir.",
@@ -793,6 +853,11 @@ export default {
             "O pedido vale por 10 minutos. Sai ao terminar ou na limpeza diária depois de vencer.",
         },
         {
+          nome: "Quando cada sessão começou a autorizar uma conta de outro serviço.",
+          paraQue: "Limitar quantas autorizações uma sessão começa em pouco tempo.",
+          prazo: "Conta por 10 minutos. Sai no pedido seguinte ou na limpeza diária.",
+        },
+        {
           nome: "O serviço e a conta de origem de cada acesso que o aplicativo ainda precisa revogar.",
           paraQue:
             "Encerrar o acesso que não está sendo usado, preservando uma conexão que ainda vale.",
@@ -802,6 +867,11 @@ export default {
           nome: "Quando começou a etapa de desconectar serviços na exclusão da conta.",
           paraQue: "Impedir novas conexões e controlar o prazo de encerramento dos acessos.",
           prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "A referência a arquivo escolhido no Google Drive e sua conexão de origem, sem nome nem conteúdo.",
+          paraQue: "Permitir ligar o original a projetos e reconhecer uma referência indisponível.",
+          prazo: "Até a exclusão da conta.",
         },
         {
           nome: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
@@ -855,6 +925,39 @@ export default {
           nome: "Os dez últimos registros que você abriu pela busca: tipo, identificador e hora.",
           paraQue: "Mostrar os acessados recentemente.",
           prazo: "Enquanto o registro e a conta existirem, no máximo os dez últimos.",
+        },
+        {
+          nome: "Os atalhos de teclado que você trocou: o comando e a combinação de teclas.",
+          paraQue: "Valer os mesmos atalhos no navegador e no Mac.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "A indicação de tarefas que deixaram de estar disponíveis.",
+          paraQue: "Explicar a retirada e preservar os registros próprios.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "Canal de avisos e sua saúde, sem a chave.",
+          paraQue: "Atualizar tarefas e recuperar um canal suspenso.",
+          prazo: "Até a desconexão da origem, a desativação do ClickUp ou a exclusão da conta.",
+        },
+        {
+          nome: "Identificadores e ordem dos avisos, sem conteúdo.",
+          paraQue: "Não repetir um aviso recebido.",
+          prazo:
+            "Até 33 dias depois de recebido; antes disso na desconexão da origem, na desativação do ClickUp ou na exclusão da conta.",
+        },
+        {
+          nome: "Última sequência recebida por tarefa.",
+          paraQue: "Ignorar avisos atrasados.",
+          prazo:
+            "Até 33 dias depois de recebido; antes disso na desconexão da origem, na desativação do ClickUp ou na exclusão da conta.",
+        },
+        {
+          nome: "Pistas de atualização aguardando leitura.",
+          paraQue: "Agrupar avisos da mesma tarefa.",
+          prazo: "Até a desconexão da origem, a desativação do ClickUp ou a exclusão da conta.",
         },
       ],
     },

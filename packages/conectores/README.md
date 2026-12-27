@@ -16,6 +16,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `clickup/simulador.ts` | contas, páginas, revogação e limite de pedidos em memória, sem rede |
 | `autorizacao.ts` | o que um conector entrega para uma conta ser conectada: endereço, troca com PKCE, renovação e revogação |
 | `simulador-autorizacao.ts` | provedor sintético de autorização: concessão parcial, recusa, revogação, demora, resposta perdida e troca de identidade |
+| `exclusoes.ts` | o registro, fora do banco, do que não pode voltar numa restauração: só identificadores |
+| `simulador-exclusoes.ts` | registro em memória, que pode falhar quando o teste manda |
 | `armazenamento.ts` | porta e adaptadores de armazenamento privado, com limites e assinaturas S3 |
 | `simulador-armazenamento.ts` | origem S3 sintética, com relógio e condição de sobrescrita configuráveis |
 | `google/autorizacao.ts` | consentimento, troca, renovação e confirmação de revogação por transporte recebido como parâmetro |
@@ -52,4 +54,9 @@ O simulador S3 aceita um prazo de retenção sintético: enquanto vigente, recus
 
 O armazenamento usa `aws4fetch` 1.0.20 (MIT) para assinar pedidos. O simulador confere assinatura, prazo, método e tamanho; por padrão também aplica a condição de não sobrescrever, mas pode ignorá-la para provar a cópia de bytes conferidos. Ele não comprova interoperabilidade com um provedor real.
 
+`google/drive.ts` consulta somente metadados ao vivo por GET, com paginação, pasta, nome e unidades compartilhadas. `google/simulador-drive.ts` mantém os arquivos sintéticos separados por credencial e registra apenas método e rota. `drive.file` só permite consultar arquivos já escolhidos; a listagem ampla e as unidades compartilhadas exigem modo explícito e `drive.readonly`. O adaptador não recebe nem conserva dados fora da chamada, não copia conteúdo e nunca envia uma alteração. Retornos 403 e 404 de um arquivo tornam-no indisponível sem nome guardado. A integração com autorização, telas e vínculos ainda não está conectada.
+
+Documentação oficial consultada em 27/12/2026: [escopos](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [busca](https://developers.google.com/workspace/drive/api/guides/search-files), [unidades compartilhadas](https://developers.google.com/workspace/drive/api/guides/enable-shareddrives) e [seletor por redirecionamento](https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker). O seletor via redirecionamento pede somente `drive.file`; o seletor JavaScript pede token na página e não atende à restrição deste ticket. A listagem de unidades compartilhadas exige escopo amplo.
+
+`enderecoDoSeletorDoGoogle` prepara somente o endereço do seletor e exige que o chamador faça a guarda de estado de uso único; `concluirCodigoDoSeletor` troca o código apenas no serviço e descarta a credencial sem revogação. `conferirSelecaoDoGoogle` trata os identificadores como sugestões e consulta cada um com a credencial verificada da conexão. A conferência de sessão, titular, estado e geração ainda depende da integração que chama essas funções.
 O adaptador ClickUp não reenvia pedidos: retorna limite ou revogação e deixa a retomada ao chamador. A leitura de cada página confirma a atribuição e o prazo de tarefas fechadas; erro não repete conteúdo do provedor. A interoperabilidade com o serviço real ainda não foi medida. Testar: `pnpm vitest run packages/conectores/tests/clickup.test.ts`.

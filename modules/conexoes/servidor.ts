@@ -17,6 +17,7 @@ import {
   type Retorno,
 } from "./lib/autorizacao.ts";
 import {
+  ajustarSincronizacaoDoCalendario,
   comandoDeEscolhaDeCalendarioDoGoogle,
   consultaDeCalendariosDoGoogle,
   publicarCalendariosDoGoogle,
@@ -26,14 +27,24 @@ import {
   type OcorrenciaDoConector,
   retomarConexoes,
   segueDesativado,
+  TRABALHOS_DE_REVOGACAO,
   trabalhoDasConexoes,
 } from "./lib/ciclo.ts";
 import { consultaDeContas } from "./lib/consulta.ts";
+import { consultaDeArquivosGoogle } from "./lib/consulta-drive.ts";
 import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
 
 export { contasGoogleParaAgenda, eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
-export { calendariosGoogleLidos, eventosGoogleDoIntervalo } from "./lib/leitura-para-avisos.ts";
+export {
+  calendarioPodeFornecerTranscricao,
+  calendariosGoogleLidos,
+  calendariosParaTranscricao,
+  eventosGoogleDoCalendarioParaTranscricao,
+  eventosGoogleDoIntervalo,
+  travarCalendarioParaTranscricao,
+} from "./lib/leitura-para-avisos.ts";
 
+import { arquivoGoogleVinculavel } from "./lib/arquivo-google-vinculavel.ts";
 import {
   type AlvoDoConteudo,
   comAcessoDoConector,
@@ -42,11 +53,15 @@ import {
 } from "./lib/conteudo.ts";
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
+import { comandoDesligarDrive } from "./lib/desligar-drive.ts";
 import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
+import { navegacaoDoDrive } from "./lib/navegacao-drive.ts";
+import { registrarArquivoGoogle } from "./lib/registrar-arquivo-google.ts";
 import { planejarRetencao } from "./lib/retencao-google.ts";
+import { abrirSeletorDrive, concluirSeletorDrive } from "./lib/seletor-drive.ts";
 
 export type { Fim, Pedido, Retorno } from "./lib/autorizacao.ts";
 export { provedorDoGoogle } from "./lib/calendarios-google.ts";
@@ -62,8 +77,15 @@ export interface Conexoes {
   iniciar(pedido: Pedido): ReturnType<typeof iniciar>;
   /** O navegador voltou do provedor. */
   concluir(retorno: Retorno): Promise<Fim>;
+  abrirSeletorDrive(
+    pedido: Parameters<typeof abrirSeletorDrive>[1],
+  ): ReturnType<typeof abrirSeletorDrive>;
+  concluirSeletorDrive(
+    pedido: Parameters<typeof concluirSeletorDrive>[1],
+  ): ReturnType<typeof concluirSeletorDrive>;
   /** Na etapa final de excluir a conta, agenda a revogação. Verdadeiro quando já não há conexão. */
   prepararExclusao(contexto: Contexto): Promise<boolean>;
+  ajustarCalendario(contexto: Contexto, calendario: Id): Promise<void>;
   geracaoDoConteudo: typeof geracaoDoConteudo;
   comAcessoDoConector(
     ler: Ler,
@@ -145,17 +167,25 @@ function definirModulo(fontes: FontesDoModulo) {
       "agenda.detalhes": "Ver detalhes e participantes dos eventos conectados",
     },
     inventario,
+    vinculaveis: [arquivoGoogleVinculavel(fontes)],
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda,
+      desligarDriveDoGoogle: comandoDesligarDrive(fontes),
+      registrarArquivoGoogle: registrarArquivoGoogle(fontes),
       escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle(fontes),
     },
     consultas: {
       contasConectadas: consultaDeContas(fontes.provedores),
+      arquivosGoogle: consultaDeArquivosGoogle(fontes),
+      navegarDriveGoogle: navegacaoDoDrive(fontes),
       calendariosDoGoogle: consultaDeCalendariosDoGoogle,
       eventosDoGoogle: consultaDeEventosDoGoogle(fontes),
     },
     trabalho: trabalhoDasConexoes(fontes),
+    copia: [
+      { tipo: "evento_google", consulta: "eventosDoGoogle", vista: "sync_google_event_records" },
+    ],
     excluidos: {
       prazoEmDias: 0,
       async apagarAnteriores(contexto) {
@@ -166,6 +196,10 @@ function definirModulo(fontes: FontesDoModulo) {
       },
     },
     dadosDaConta: dadosDasConexoes(fontes),
+    revogacoes: {
+      trabalhos: TRABALHOS_DE_REVOGACAO,
+      preparar: (contexto) => prepararExclusao(fontes, contexto),
+    },
   });
 }
 
@@ -179,7 +213,11 @@ export function criarConexoes(dados: FontesDasConexoes): Conexoes {
     modulo: definirModulo(fontes),
     iniciar: (pedido) => iniciar(fontes, pedido),
     concluir: (retorno) => concluir(fontes, retorno),
+    abrirSeletorDrive: (pedido) => abrirSeletorDrive(fontes, pedido),
+    concluirSeletorDrive: (pedido) => concluirSeletorDrive(fontes, pedido),
     prepararExclusao: (contexto) => prepararExclusao(fontes, contexto),
+    ajustarCalendario: (contexto, calendario) =>
+      ajustarSincronizacaoDoCalendario(fontes, contexto, calendario),
     geracaoDoConteudo,
     comAcessoDoConector: (ler, alvo, usar) =>
       comAcessoDoConector(fontes.segredos, ler, alvo, usar, fontes.exigirConector),
