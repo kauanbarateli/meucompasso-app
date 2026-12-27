@@ -366,12 +366,13 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
           .where("owner_id", "=", titularDoEnsaio)
           .where("title", "=", titulo)
           .execute();
-        if (tarefas.length !== 1) return { tarefas, diario: [] };
+        const [tarefa] = tarefas;
+        if (!tarefa || tarefas.length !== 1) return { tarefas, diario: [] };
         const diario = await base
           .selectFrom("change_log")
           .select("operation_id")
           .where("owner_id", "=", titularDoEnsaio)
-          .where("entity_id", "=", tarefas[0].id)
+          .where("entity_id", "=", tarefa.id)
           .orderBy("change_number")
           .execute();
         return { tarefas, diario };
