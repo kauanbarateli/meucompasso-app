@@ -1,0 +1,377 @@
+/** Junta os módulos, o banco e a identidade na API e na fila. Regra não mora aqui. */
+import { createHmac, randomBytes, randomFillSync } from "node:crypto";
+import { isIP } from "node:net";
+import { criarAgendaNoServidor } from "@app/agenda/servidor";
+import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
+import { moduloDoAssistente } from "@app/assistente/servidor";
+import { criarAvisosNoServidor } from "@app/avisos/servidor";
+import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Relogio } from "@app/base/relogio";
+import { instante } from "@app/base/tempo";
+import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
+import { criarCofreNoServidor } from "@app/cofre/servidor";
+import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
+import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
+import { contaNoServidor } from "@app/conta/servidor";
+import { criarFinancasNoServidor } from "@app/financas/servidor";
+import { habitosNoServidor } from "@app/habitos/servidor";
+import { reunioesNoServidor } from "@app/reunioes/servidor";
+import {
+  type Api,
+  criarApi,
+  type Diagnostico,
+  type FontesDaApi,
+  recusarPorVersao,
+} from "@app/servidor/api";
+import { type Banco, criarBanco } from "@app/servidor/banco";
+import { criarRecebimentoDeDiagnostico } from "@app/servidor/diagnostico";
+import { type Correio, conferirEnvio, criarCorreio } from "@app/servidor/email";
+import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
+import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
+import type { ModuloNoServidor } from "@app/servidor/modulo";
+import { criarSegredos, lerChaves } from "@app/servidor/segredos";
+import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
+import { tarefasNoServidor } from "@app/tarefas/servidor";
+// Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
+import { after } from "next/server.js";
+import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
+import { exigidos } from "../legal/textos.ts";
+import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
+import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
+import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
+import { montarDiagnostico } from "./diagnostico.ts";
+import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
+import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
+import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
+
+const relogio = { agora: () => instante(new Date().toISOString()) };
+const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
+const registrar = (registro: object) => console.log(JSON.stringify(registro));
+const chaveDaRede = randomBytes(32);
+const origemDaRede = (pedido: Request) => {
+  if (process.env.VERCEL !== "1") return null;
+  const endereco = pedido.headers.get("x-vercel-forwarded-for");
+  return endereco && isIP(endereco)
+    ? createHmac("sha256", chaveDaRede).update(endereco).digest("hex")
+    : null;
+};
+const agendaNoServidor = criarAgendaNoServidor(registrar);
+
+export const CONTA = contaNoServidor;
+export function cofreLiberado(titular: string): boolean {
+  return (process.env.COFRE_CONTAS_DE_TESTE ?? "")
+    .split(",")
+    .some((id) => id.trim().toLowerCase() === titular);
+}
+
+export const MODULOS = [
+  contaNoServidor,
+  tarefasNoServidor,
+  habitosNoServidor,
+  criarFinancasNoServidor({ ids }),
+  agendaNoServidor,
+  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, ids }),
+  bibliotecaNoServidor,
+  arquivosNoServidor,
+  reunioesNoServidor,
+  moduloDosPacotes,
+  moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
+  criarCofreNoServidor(cofreLiberado),
+  moduloDoAssistente({
+    fontes: [
+      {
+        modulo: "tarefas",
+        titulo: "Tarefas",
+        dados: "Títulos, descrições e prazos das tarefas escolhidas.",
+      },
+      {
+        modulo: "biblioteca",
+        titulo: "Biblioteca",
+        dados: "Dados dos livros e dos registros de leitura escolhidos.",
+      },
+      { modulo: "arquivos", titulo: "Drive", dados: "Texto dos arquivos escolhidos." },
+    ],
+    conexoes: [],
+  }),
+] as const;
+/** O app instalado mais antigo que o serviço ainda atende. Só muda aqui. */
+export const VERSOES_MINIMAS = { app: "0.1.0", contrato: 1 } as const;
+
+/** Configura os módulos que precisam do ambiente e preserva a ordem do registro. */
+export function comConfigurados(
+  modulos: readonly ModuloNoServidor[],
+  substitutos: readonly ModuloNoServidor[],
+): ModuloNoServidor[] {
+  for (const { id } of substitutos) {
+    if (!modulos.some((modulo) => modulo.id === id)) {
+      throw new Error(`Módulo configurado fora de MODULOS: ${id}.`);
+    }
+  }
+  const porId = new Map(substitutos.map((modulo) => [modulo.id, modulo]));
+  return modulos.map((modulo) => porId.get(modulo.id) ?? modulo);
+}
+
+function exigirAmbiente(nome: string): string {
+  const valor = process.env[nome];
+  if (!valor) throw new Error(`Falta a variável de ambiente ${nome}.`);
+  return valor;
+}
+
+type PrepararEmail = () => MensagemDeEmail | undefined | Promise<MensagemDeEmail | undefined>;
+
+interface Montagem {
+  api: Api;
+  receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null;
+  apiDeExportacao: ReturnType<typeof criarApiDeExportacao>;
+  fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb["porta"] };
+  armazenamento: ArmazenamentoDaWeb | undefined;
+  /**
+   * A mesma API para a primeira pintura, com a sessão que ela já leu: a conta continua
+   * conferida, e a sessão não é lida de novo. Só para o pedido de que a sessão saiu.
+   */
+  apiDaPintura: (sessao: Sessao) => Api;
+  executor: Executor;
+  rotasDeConexao: ReturnType<typeof criarRotasDeConexao>;
+  simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
+  identidade: Identidade;
+  caixaDeEmail: ReturnType<typeof simularEnvioDeEmail> | null;
+  /** Pede a mensagem sem esperar por ela: sai depois da resposta. */
+  enviarEmail?: EnviarEmail;
+  /**
+   * O pedido anônimo de recuperação, já depois da resposta: um de cada vez, prepara, guarda na
+   * fila e tenta enviar. Sem o que enviar, o passe de envio roda do mesmo jeito. O que o serviço
+   * manda depois de um ato de quem entrou usa `enviarEmail`, que não espera esta vez.
+   */
+  entregarRecuperacao?: (preparar: PrepararEmail) => Promise<void>;
+  /** O trabalho roda com a resposta já pronta, e o que falhar nele fica no registro. */
+  depoisDaResposta: (trabalho: () => Promise<void>) => void;
+  /** Sem provedor, não há fila: hoje, na produção. */
+  correio: Correio | null;
+  /** Envia o que ficou na fila. Nunca rejeita. */
+  despacharEmails: () => Promise<void>;
+  /** Para os testes: espera o que foi pedido depois das respostas. */
+  assentarEntregas: () => Promise<void>;
+  banco: Banco;
+  relogio: Relogio;
+  origem: string;
+}
+
+export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Montagem {
+  // O endereço é o do papel do serviço. Com o papel que migra, a API recusa atender.
+  const connectionString = exigirAmbiente("BANCO_SERVICO_URL");
+  const banco = criarBanco({ connectionString });
+  const origem = exigirAmbiente("APP_ORIGEM");
+  const armazenamento = criarArmazenamentoDaWeb(
+    process.env,
+    origem,
+    () => new Date(relogio.agora()),
+  );
+  const identidade = criarIdentidade({
+    conexoes: banco.conexoes,
+    segredo: exigirAmbiente("SESSAO_SEGREDO"),
+    origem,
+    capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+  });
+  const chave = exigirAmbiente("RECIBO_CHAVE");
+  const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;
+  const simulados =
+    process.env.NODE_ENV !== "production" && chaves ? provedoresDeDesenvolvimento(origem) : [];
+  const aceitesExigidos = exigidos();
+  const reais = chaves
+    ? provedoresConfigurados(
+        process.env,
+        (pedido) => fetch(pedido),
+        () => Date.parse(relogio.agora()),
+      )
+    : [];
+  const conexoes = criarConexoes({
+    banco,
+    conta: CONTA,
+    aceitesExigidos,
+    provedores: [
+      ...simulados.filter((p) => !reais.some((real) => real.servico === p.servico)),
+      ...reais,
+    ],
+    segredos: criarSegredos(chaves),
+    relogio,
+    ids,
+    retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
+    registrar,
+  });
+  const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
+  const modulos = comConfigurados(MODULOS, [
+    conexoes.modulo,
+    criarArquivosNoServidor({
+      disponivel: Boolean(armazenamento),
+      ...(armazenamento && {
+        banco: bancoDoExecutor,
+        armazenamento: armazenamento.porta,
+      }),
+    }),
+  ]);
+  const diagnostico = montarDiagnostico({ connectionString, modulos, relogio });
+  const registrarDaOperacao = receberDiagnostico ?? diagnostico.registrar;
+  const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
+  const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
+  // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
+  const envio =
+    caixaDeEmail && conferirEnvio(remetente, process.env.EMAIL_SEGREDO, { deVerdade: false });
+  if (envio && "desligado" in envio) {
+    registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
+  }
+  let correio: Correio | null = null;
+  if (caixaDeEmail && envio && "segredo" in envio) {
+    correio = criarCorreio({
+      // Conexões próprias, e poucas: a entrega não disputa as que atendem as pessoas.
+      conexoes: criarBanco({ connectionString, max: 2 }).conexoes,
+      segredo: envio.segredo,
+      provedor: caixaDeEmail,
+      remetente,
+      agora: relogio.agora,
+      registrar,
+    });
+  }
+  const emAndamento = new Set<Promise<void>>();
+  /** A entrega nunca condiciona a resposta nem a derruba. O erro do banco não sai no registro. */
+  const acompanhar = (trabalho: () => Promise<void>) => {
+    const feito = trabalho().catch(() =>
+      registrar({ evento: "email", codigo: "fila_indisponivel", contagem: 1 }),
+    );
+    emAndamento.add(feito);
+    void feito.finally(() => emAndamento.delete(feito));
+    return feito;
+  };
+  const despacharEmails = () => {
+    const fila = correio;
+    return fila ? acompanhar(() => fila.despachar()) : Promise.resolve();
+  };
+  const depoisDaResposta: Montagem["depoisDaResposta"] = (trabalho) => {
+    const executar = () => acompanhar(trabalho);
+    // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
+    if (process.env.NODE_ENV === "test") void executar();
+    else after(executar);
+  };
+  // Uma procura e uma gravação de cada vez: numa rajada, o que corre depois das respostas pesa o
+  // mesmo com conta ou sem ela, e quem mede o pedido seguinte não descobre qual foi.
+  let naFrente: Promise<unknown> = Promise.resolve();
+  const umaPorVez = (trabalho: () => Promise<void>) => {
+    const vez = naFrente.then(trabalho);
+    naFrente = vez.catch(() => {});
+    return vez;
+  };
+  const fila = correio;
+  const entregarRecuperacao: Montagem["entregarRecuperacao"] = fila
+    ? async (preparar) => {
+        await umaPorVez(async () => {
+          const mensagem = await preparar();
+          if (mensagem) await fila.enfileirar(mensagem);
+        });
+        await despacharEmails();
+      }
+    : undefined;
+  const enviarEmail: EnviarEmail | undefined = fila
+    ? (mensagem) =>
+        depoisDaResposta(async () => {
+          await fila.enfileirar(mensagem);
+          await despacharEmails();
+        })
+    : undefined;
+  const fontes: Montagem["fontes"] = {
+    aceitesExigidos,
+    banco,
+    sessoes: identidade,
+    conta: CONTA,
+    modulos,
+    relogio,
+    ids,
+    origem,
+    chave,
+    registrar: registrarDaOperacao,
+    ...(receberDiagnostico && { registrarFalhaDePapel: receberDiagnostico }),
+    diagnostico: diagnostico.metadados,
+    gatilho: () => after(() => Promise.all([executor.disparar(), despacharEmails()])),
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+    versoesMinimas: VERSOES_MINIMAS,
+  };
+  const exportacao = criarExportacao(fontes, {
+    exclusoes: FORA_DA_EXPORTACAO,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+  });
+  const executor = criarExecutor({
+    // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
+    // Cabem os cinco de cada módulo e a tomada.
+    banco: bancoDoExecutor,
+    conta: CONTA,
+    modulos: comConfigurados(modulos, [exportacao.modulo]),
+    relogio,
+    ids,
+    chave,
+    registrar: registrarDaOperacao,
+    diagnostico: diagnostico.metadados,
+    manterDiagnostico: diagnostico.manter,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+  });
+  const apiDeExportacao = criarApiDeExportacao(fontes, identidade, exportacao);
+  const api = criarApi(fontes);
+  const apiDaPintura = (sessao: Sessao) =>
+    criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
+  const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
+  return {
+    api,
+    receberDiagnostico: diagnostico.ativo
+      ? criarRecebimentoDeDiagnostico({
+          origem,
+          origemDaRede,
+          telas: TELAS_DO_DIAGNOSTICO,
+          relogio,
+          gerarId: ids.novo,
+          registrar: (registro) => {
+            registro.versao = diagnostico.metadados.versao;
+            diagnostico.registrar(registro);
+          },
+        })
+      : null,
+    apiDeExportacao,
+    fontes,
+    apiDaPintura,
+    executor,
+    identidade,
+    caixaDeEmail,
+    ...(enviarEmail && { enviarEmail }),
+    ...(entregarRecuperacao && { entregarRecuperacao }),
+    depoisDaResposta,
+    correio,
+    despacharEmails,
+    async assentarEntregas() {
+      do {
+        // Quem agenda com `setImmediate` ainda não registrou o pedido.
+        await new Promise<void>((pronto) => setImmediate(pronto));
+        await Promise.all([...emAndamento]);
+      } while (emAndamento.size);
+    },
+    banco,
+    relogio,
+    origem,
+    armazenamento,
+    rotasDeConexao,
+    simulados,
+  };
+}
+
+let montada: Montagem | null = null;
+
+/** Montada no primeiro pedido: compilar a aplicação não exige ambiente nenhum. */
+export function montagem(): Montagem {
+  montada ??= montar();
+  return montada;
+}
+
+export const api = (): Api => montagem().api;
+
+export async function atenderAgendador(pedido: Request) {
+  const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
+  if (antigo) return antigo;
+  const { executor, correio, despacharEmails } = montagem();
+  // A reserva só abre o correio quando a própria tomada encontrou uma mensagem vencida.
+  return executor.atender(pedido, process.env.CRON_SECRET, correio ? despacharEmails : undefined);
+}
