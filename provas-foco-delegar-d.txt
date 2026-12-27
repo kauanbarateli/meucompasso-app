@@ -1,0 +1,28 @@
+provas/foco-delegar-d (a16a317555a3e2b8732777edd1b690d1516750a0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 55 s, 306 passaram, 2 falharam, 0 pulados
+  1x montagem do serviço entrega a IA indisponível e as fontes desligadas na montagem padrão ⇒ Error: expected { …(2) } to match object { data: { provider: null, …(3) } } (4 matching properties omitted from actual) at Assertion.__VITEST_RESOLVES__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  1x montagem do serviço registra as operações de todos os módulos na API do site e no executor ⇒ AssertionError: expected [ { id: 'conta', …(2) }, …(21) ] to deeply equal [ { id: 'conta', …(2) }, …(21) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/montagem.banco.test.ts:197:37 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file://
+  diferença: +         "available": true,
+  diferença: +         "data": "Títulos, descrições e prazos das tarefas que a busca da pergunta encontrar.",
+  diferença: +         "label": "Tarefas",
+  diferença: +         "permission": null,
+  diferença: +         },
+  diferença: +       },
+  diferença: +       {
+  diferença: +         "authorized": false,
+  diferença: +         "data": "Títulos e conteúdo das notas que a busca da pergunta encontrar.",
+  diferença: +         "label": "Notas",
+  diferença: +         "source": {
+  diferença: +           "module": "notas",
+  diferença: +         "data": "Trechos das transcrições que a busca da pergunta encontrar.",
+  diferença: +         "label": "Reuniões",
+  diferença: +           "module": "reunioes",
+  diferença: +         "data": "Dados dos livros e dos registros de leitura que a busca da pergunta encontrar.",
+  diferença: +         "label": "Biblioteca",
+  diferença: +         "data": "Texto dos arquivos consultados, incluindo transcrições de reuniões.",
+  diferença: +         "label": "Drive",
+  diferença: +       "apagarConversaDoAssistente",
+  diferença: +       "conversasDoAssistente",
+  diferença: +       "perguntaLivre",
