@@ -1,0 +1,1 @@
+{"testes": ["packages/cliente/tests/rascunho.test.ts", "apps/web/tests/cotas-conta-nova.banco.test.ts", "apps/web/tests/cofre.banco.test.ts"]}
