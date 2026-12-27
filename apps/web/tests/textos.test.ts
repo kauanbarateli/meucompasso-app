@@ -77,7 +77,8 @@ describe("a política de agora", () => {
       propostas: 33,
       historico: 93,
     });
-    const texto = JSON.stringify(versaoAtual("privacidade"));
+    // As cópias de segurança têm retenção própria, conferida na página de privacidade.
+    const texto = JSON.stringify(secoes.filter((secao) => secao.titulo !== "Cópias de segurança"));
     for (const dias of Object.values(PRAZOS_CUMPRIDOS)) expect(texto).toContain(`${dias} dias`);
     // O único número redondo que fica é o da sessão, que não é da limpeza.
     expect(texto.replaceAll("30 dias sem uso", "")).not.toMatch(/(?<!\d)(30|90|91|31|92|32) dias/);

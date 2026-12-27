@@ -2,11 +2,13 @@
 import type { Id } from "@app/base/identificadores";
 import { diaCivilDe, instante, intervaloDoDia } from "@app/base/tempo";
 import {
+  CANAIS,
   type Comando,
   type ComandoComImpedimento,
   type Consulta,
   type Contexto,
   definirServidor,
+  parteDaContaPorId,
 } from "@app/servidor/modulo";
 import {
   cancelamentoDeTarefa,
@@ -27,6 +29,7 @@ import {
   montarListaDeTarefas,
   montarTarefasDeHoje,
   recusaDaTarefa,
+  SITUACOES,
   type Situacao,
   type Tarefa,
   type TarefaDoDia,
@@ -156,6 +159,70 @@ const detalheDaTarefa: Consulta<{ id: string }, Tarefa | undefined> = {
   montar: (linha) => linha ?? null,
 };
 
+const PRAZO_DAS_EXCLUIDAS = 30;
+
+const projetarTarefasNaCopia = (contexto: Contexto) =>
+  tarefasDoTitular(contexto, "todas").select([
+    "completed_at",
+    "created_at",
+    "changed_at",
+    "changed_channel",
+    "deleted_at",
+  ]);
+
+const tarefasNaCopia = parteDaContaPorId(
+  "tarefas",
+  (contexto) => {
+    const corte = new Date(
+      Date.parse(contexto.agora) - PRAZO_DAS_EXCLUIDAS * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    return projetarTarefasNaCopia(contexto).where((e) =>
+      e.or([e("deleted_at", "is", null), e("deleted_at", ">", corte)]),
+    );
+  },
+  "id",
+  {
+    data: "created_at",
+    leitura: {
+      titulo: "Tarefas",
+      arquivo: "tarefas",
+      campos: {
+        title: { rotulo: "Título" },
+        description: { rotulo: "Descrição" },
+        status: {
+          rotulo: "Situação",
+          codigos: SITUACOES,
+          valores: {
+            open: "Em aberto",
+            in_progress: "Em andamento",
+            paused: "Pausada",
+            cancelled: "Cancelada",
+            done: "Concluída",
+          },
+        },
+        due_on: { rotulo: "Dia do prazo", formato: "dia" },
+        due_time: { rotulo: "Hora do prazo" },
+        created_at: { rotulo: "Criada em", formato: "instante" },
+        changed_at: { rotulo: "Alterada em", formato: "instante" },
+        changed_channel: {
+          rotulo: "Canal da alteração",
+          codigos: CANAIS,
+          valores: {
+            web: "Navegador",
+            mac: "App do Mac",
+            timbro: "Timbro",
+            assistente: "Assistente",
+            agente: "Agente",
+            trabalho: "Trabalho em segundo plano",
+          },
+        },
+        completed_at: { rotulo: "Concluída em", formato: "instante" },
+        deleted_at: { rotulo: "Exclusão", formato: "instante" },
+      },
+    },
+  },
+);
+
 /** Títulos de tarefas visíveis do titular. A ordem de entrada define quais entram no teto. */
 export async function lerTitulosDeTarefas(
   contexto: Contexto,
@@ -178,6 +245,7 @@ export async function lerTitulosDeTarefas(
 export const tarefasNoServidor = definirServidor({
   id: "tarefas",
   inventario,
+  rotulosDeCapacidade: { [LER]: "Ler tarefas", [ESCREVER]: "Criar e alterar tarefas" },
   comandos: {
     criarTarefa,
     editarTarefa,
@@ -192,7 +260,7 @@ export const tarefasNoServidor = definirServidor({
   },
   consultas: { listaDeTarefas, detalheDaTarefa, tarefasDeHoje },
   excluidos: {
-    prazoEmDias: 30,
+    prazoEmDias: PRAZO_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {
       const banco = tabelas(contexto);
       const antigas = banco
@@ -213,7 +281,21 @@ export const tarefasNoServidor = definirServidor({
     },
   },
   dadosDaConta: {
-    exportar: exportarTarefas,
+    partesAdicionais: [tarefasNaCopia],
+    leitura: {
+      posicoes: {
+        titulo: "Ordem do Quadro",
+        arquivo: "ordem-do-quadro",
+        campos: {
+          task_id: { rotulo: "Tarefa" },
+          order: { rotulo: "Posição na coluna" },
+        },
+      },
+    },
+    async exportar(contexto) {
+      const { posicoes = [] } = await exportarTarefas(contexto);
+      return { posicoes };
+    },
     async excluir(contexto) {
       const banco = tabelas(contexto);
       await banco.deleteFrom("task_positions").where("owner_id", "=", contexto.titular).execute();

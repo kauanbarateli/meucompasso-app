@@ -45,6 +45,9 @@ describe("criarModulo", () => {
     expect(readFileSync(join(raiz, "apps/web/servidor/montagem.ts"), "utf8")).toContain(
       "notasPessoaisNoServidor",
     );
+    expect(readFileSync(join(raiz, "apps/web/servidor/montagem.ts"), "utf8")).toContain(
+      "  notasPessoaisNoServidor,",
+    );
     expect(
       JSON.parse(readFileSync(join(raiz, "config/fronteiras/mapa-de-modulos.json"), "utf8"))[
         "notas-pessoais"

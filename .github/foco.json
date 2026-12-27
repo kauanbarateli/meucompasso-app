@@ -1,1 +1,1 @@
-{"testes": ["config/fronteiras/exemplos/limpo/modules/tarefas/tests/ambiente.test.ts", "config/fronteiras/tests/arquivos.test.ts", "config/fronteiras/tests/tokens-cor7.test.ts", "config/fronteiras/tests/verificar.test.ts", "config/modulos/tests/novo.test.ts", "config/modulos/tests/tocados.test.ts"]}
+{"testes": ["config/modulos/tests/novo.test.ts", "config/modulos/tests/tocados.test.ts", "config/fronteiras/tests"]}

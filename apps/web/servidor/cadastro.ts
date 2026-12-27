@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
 import { cadastrar } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
-import { TEXTOS, textosAtuais } from "../legal/textos.ts";
+import { pendenciasDePublicacao, TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { lerCorpo } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -16,7 +16,7 @@ const EM_CASA = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * Se o cadastro está aberto: a tela de entrada, a de cadastro, a rota e a página pública
  * perguntam aqui. Em casa, abre; `CADASTRO_ABERTO` com outro valor que não `sim` fecha.
  * Fora de casa só abre com `sim`, com quem responde pelos dados configurado e com os textos
- * revisados, sem rascunho (LG-03). A
+ * revisados e com os campos de publicação preenchidos (LG-03). A
  * proteção contra abuso ainda não existe (MC03-04): até lá, não publique com `sim`.
  */
 export function cadastroAberto(
@@ -27,7 +27,12 @@ export function cadastroAberto(
   if (CADASTRO_ABERTO !== undefined && CADASTRO_ABERTO !== "sim") return false;
   if (emCasa(APP_ORIGEM)) return true;
   const rascunho = Object.values(textos).some((versoes) => versoes.at(-1)?.rascunho);
-  return CADASTRO_ABERTO === "sim" && !rascunho && responsavelPelosDados(ambiente) !== null;
+  return (
+    CADASTRO_ABERTO === "sim" &&
+    !rascunho &&
+    pendenciasDePublicacao(textos).length === 0 &&
+    responsavelPelosDados(ambiente) !== null
+  );
 }
 
 export function emCasa(origem: string | undefined): boolean {
