@@ -1,0 +1,9 @@
+provas/foco-busca-230 (7da957d56342f73731c2382c07d856d20a07238d): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 114 s, 73 passaram, 1 falharam, 9 pulados
+  1x exporta e exclui permissões e metadados de uso do titular sem expor o conteúdo ⇒ AssertionError: expected { permissoes: [], propostas: [], …(4) } to deeply equal { permissoes: [], uso: [] } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/assistente.banco.test.ts:350:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async fil
+  diferença: +   "execucoes": [],
+  diferença: +   "itens": [],
+  diferença: +   "propostas": [],
+  diferença: +   "regras": [],
