@@ -1,0 +1,6 @@
+provas/foco-chave-conexoes-507 (b9aaa78f3877584be7b2509909a5299d58f332f5): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 96 s, 404 passaram, 1 falharam, 1 pulados
+  1x só o destino grava credencial no cofre, além das aberturas que guardam o verificador ⇒ AssertionError: expected [ 'autorizacao.ts:iniciar', …(4) ] to deeply equal [ 'autorizacao.ts:iniciar', …(3) ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/conexoes/tests/destino.test.ts:66:59 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2
+  diferença: +   "chave.ts:conectarPorChave",
