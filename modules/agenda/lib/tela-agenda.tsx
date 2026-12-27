@@ -167,6 +167,9 @@ function TelaAgenda() {
             </div>
           )}
           {dados.limited && <p role="status">A semana mostra os primeiros 500 compromissos.</p>}
+          {dados.unsupported_time_zone && (
+            <p role="status">Um ou mais compromissos não aparecem por terem fuso incompatível.</p>
+          )}
           {!dados.occurrences.length && (
             <p className="agenda-semana-vazia">Nenhum compromisso nesta semana.</p>
           )}

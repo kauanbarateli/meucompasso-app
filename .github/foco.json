@@ -1,1 +1,1 @@
-{"roteiros": ["cor4-foco.spec.ts", "agenda.spec.ts"], "projetos": ["next", "next-safari"], "casos": "", "vezes": 3, "testes": ["modules/agenda/tests/edicao.test.ts", "modules/agenda/tests/fuso-contrato.test.ts"]}
+{"roteiros": ["agenda.spec.ts", "rev3-foco.spec.ts"], "projetos": ["next", "next-safari"], "casos": "", "vezes": 2, "testes": ["modules/agenda", "apps/web/tests/agenda.banco.test.ts"]}
