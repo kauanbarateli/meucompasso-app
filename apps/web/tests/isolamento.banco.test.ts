@@ -2,11 +2,15 @@
  * A conta B não lê nem altera o que é da conta A, mesmo sabendo o identificador. Entidade
  * nova entra com uma linha em `ENTIDADES`; tabela nova é conferida sozinha.
  */
+import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { aceitar } from "@app/conta/servidor";
+import { criarExportacao } from "@app/servidor/exportacao";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
@@ -528,6 +532,22 @@ describe("toda tabela com dado de pessoa", () => {
       const feito = await a.comando(comando, { entity_id: habitoDeA, ...dados });
       expect(feito.corpo.receipt.result).toBe("applied");
     }
+    const armazenamento = criarArmazenamentoEmMemoria({
+      agora: () => new Date(ambiente.relogio.agora()),
+    });
+    const pacote = criarExportacao(ambiente.fontes, {
+      armazenamento,
+      exclusoes: FORA_DA_EXPORTACAO,
+    });
+    await contexto(a, pacote.pedir);
+    await criarExecutor({ ...ambiente.fontes, modulos: [pacote.modulo] }).executar();
+    // O retrato sai assim que os lotes terminam. Simule uma linha ainda em uso antes de testar B.
+    await contexto(a, ({ banco }) =>
+      sql`
+      INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+      SELECT owner_id, id, 1, '{}'::jsonb FROM account_exports WHERE owner_id = ${a.titular}
+    `.execute(banco),
+    );
     const conexao = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,

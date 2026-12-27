@@ -1,4 +1,10 @@
-import { type ComandoComImpedimento, definirServidor } from "@app/servidor/modulo";
+import {
+  CANAIS,
+  type ComandoComImpedimento,
+  definirServidor,
+  parteDaContaPorId,
+} from "@app/servidor/modulo";
+import { sql } from "kysely";
 import { z } from "zod";
 import {
   correcaoDeLeitura,
@@ -61,9 +67,97 @@ const desfazerExclusaoDeLeitura: ComandoComImpedimento = {
   campos: restauracaoDeLeitura,
 };
 
+const canais = {
+  web: "Navegador",
+  mac: "App do Mac",
+  timbro: "Timbro",
+  assistente: "Assistente",
+  agente: "Agente",
+  trabalho: "Trabalho em segundo plano",
+};
+
+const livrosNaCopia = parteDaContaPorId(
+  "obras",
+  (contexto) =>
+    obras(contexto).select([
+      ...camposDoLivro,
+      "kind",
+      "page_limit",
+      "created_at",
+      "changed_at",
+      "changed_channel",
+    ]),
+  "id",
+  {
+    data: "created_at",
+    leitura: {
+      titulo: "Livros",
+      arquivo: "livros",
+      omitir: ["page_limit"],
+      campos: {
+        title: { rotulo: "Título" },
+        author: { rotulo: "Autor" },
+        edition: { rotulo: "Edição" },
+        page_count: { rotulo: "Total de páginas" },
+        kind: { rotulo: "Tipo", codigos: ["book"], valores: { book: "Livro" } },
+        created_at: { rotulo: "Criado em", formato: "instante" },
+        changed_at: { rotulo: "Alterado em", formato: "instante" },
+        changed_channel: { rotulo: "Canal da alteração", codigos: CANAIS, valores: canais },
+      },
+    },
+  },
+);
+
+const leiturasNaCopia = parteDaContaPorId(
+  "registros",
+  (contexto) =>
+    registros(contexto).select([
+      "id",
+      "version",
+      "work_id",
+      "work_kind",
+      "page_limit",
+      "page",
+      "minutes",
+      diaDoRegistro,
+      "entry_order",
+      "created_at",
+      "changed_at",
+      "changed_channel",
+      "deleted_at",
+      sql<string>`(SELECT w.title FROM works w
+      WHERE w.owner_id = progress_entries.owner_id AND w.id = progress_entries.work_id)`.as(
+        "work_title",
+      ),
+    ]),
+  "id",
+  {
+    data: "read_on",
+    leitura: {
+      titulo: "Histórico de leitura",
+      arquivo: "historico-de-leitura",
+      omitir: ["work_id", "work_kind", "page_limit", "entry_order"],
+      campos: {
+        work_title: { rotulo: "Livro" },
+        read_on: { rotulo: "Dia da leitura", formato: "dia" },
+        page: { rotulo: "Página" },
+        minutes: { rotulo: "Minutos de leitura" },
+        created_at: { rotulo: "Criado em", formato: "instante" },
+        changed_at: { rotulo: "Alterado em", formato: "instante" },
+        changed_channel: { rotulo: "Canal da alteração", codigos: CANAIS, valores: canais },
+        deleted_at: { rotulo: "Exclusão", formato: "instante" },
+      },
+    },
+  },
+);
+
 export const bibliotecaNoServidor = definirServidor({
   id: "biblioteca",
   inventario,
+  rotulosDeCapacidade: {
+    [LER]: "Ler a biblioteca",
+    [ESCREVER]: "Cadastrar livros e registrar leituras",
+  },
   comandos: {
     criarLivro,
     registrarLeitura,
@@ -98,6 +192,7 @@ export const bibliotecaNoServidor = definirServidor({
     },
   },
   dadosDaConta: {
+    partes: [livrosNaCopia, leiturasNaCopia],
     async exportar(contexto) {
       return {
         obras: await obras(contexto)
