@@ -188,7 +188,13 @@ function valoresDoEvento(evento: EventoDoGoogle) {
     end_at: fim.instante,
     end_zone: fim.fuso,
     series_id: evento.serie,
-    original_start: original ? JSON.stringify(original) : null,
+    original_start: original
+      ? JSON.stringify({
+          date: original.dia,
+          date_time: original.instante,
+          time_zone: original.fuso,
+        })
+      : null,
     recurrence: [...evento.recorrencia],
     next_retention_check: null,
   };
@@ -337,13 +343,13 @@ export async function limparEventosVencidos(contexto: Contexto) {
     .where("owner_id", "=", contexto.titular)
     .where(sql<boolean>`cardinality(recurrence) = 0`)
     .where(sql<boolean>`(
-      coalesce(end_at, start_at, (original_start->>'instante')::timestamptz) < ${corte}::timestamptz
-      OR coalesce(end_day, start_day, (original_start->>'dia')::date) < ${corte.slice(0, 10)}::date
+      coalesce(end_at, start_at, (original_start->>'date_time')::timestamptz) < ${corte}::timestamptz
+      OR coalesce(end_day, start_day, (original_start->>'date')::date) < ${corte.slice(0, 10)}::date
     )`)
     .where(sql<boolean>`(
       series_id IS NULL OR original_start IS NULL OR
-      (original_start->>'instante' IS NOT NULL AND (original_start->>'instante')::timestamptz < ${corte}::timestamptz) OR
-      (original_start->>'dia' IS NOT NULL AND (original_start->>'dia')::date < ${corte.slice(0, 10)}::date)
+      (original_start->>'date_time' IS NOT NULL AND (original_start->>'date_time')::timestamptz < ${corte}::timestamptz) OR
+      (original_start->>'date' IS NOT NULL AND (original_start->>'date')::date < ${corte.slice(0, 10)}::date)
     )`)
     .execute();
 }

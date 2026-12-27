@@ -1,4 +1,5 @@
 import type { Id } from "@app/base/identificadores";
+import { fuso } from "@app/base/tempo";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { provedorDoGoogle } from "@app/conexoes/servidor";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -115,6 +116,30 @@ it("desliga apenas a Agenda, apaga sua cópia e não revoga a conta Google", asy
     ),
   ).toHaveLength(1);
   expect(google.chamadas.revogar).toBe(0);
+  const parte = bancada.conexoes.modulo.dadosDaConta.partes?.find(
+    (item) => item.tipo === "conexoes",
+  );
+  if (!parte) throw new Error("Faltou a parte das conexões.");
+  const pagina = await bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    parte.ler(
+      {
+        banco,
+        titular: pessoa.titular,
+        fuso: fuso("America/Sao_Paulo"),
+        agora: bancada.ambiente.relogio.agora(),
+      },
+      null,
+      20,
+    ),
+  );
+  expect(pagina.linhas).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: conexao,
+        disabled_permissions: expect.arrayContaining(["consultar_calendarios"]),
+      }),
+    ]),
+  );
   const parcial = await bancada.abrir(pessoa, "google", conexao);
   await bancada.concluir(
     pessoa,
