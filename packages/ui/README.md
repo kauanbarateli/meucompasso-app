@@ -31,7 +31,7 @@ Exemplo de janela nomeada, com retorno alternativo se a origem desaparecer:
 
 Se o gesto monta a janela, passe o `currentTarget` do evento como `acionador`. Passe `null` para devolver o foco diretamente ao alternativo. Para fechar, chame `close()` e desmonte em `onClose`, depois de o diálogo devolver o foco.
 
-`focoInicialRef` permite escolher outro foco inicial. Para seleção diretamente sobre Janela, use `superficie="janela"`; sobre Painel, o padrão.
+`focoInicialRef` permite escolher outro foco inicial. Ele vale só no momento da abertura: se a página estava coberta e o foco não pôde entrar, o primeiro foco seguinte é o que a pessoa escolher. Para seleção diretamente sobre Janela, use `superficie="janela"`; sobre Painel, o padrão.
 
 Para uma escolha dentro do texto, use `<CampoEscolha id="prazo" rotulo="Prazo" variante="linha">…</CampoEscolha>`: a tipografia é herdada e o rótulo fica disponível ao leitor de tela.
 
