@@ -245,6 +245,8 @@ it("exporta e exclui permissões e metadados de uso do titular sem expor o conte
   const { ambiente, a, b, montar } = await cenario();
   const ia = montar();
   const daConta = ia.assistente.modulo.dadosDaConta;
+  const exportar = daConta.exportar;
+  if (!exportar) throw new Error("Exportação do Assistente ausente da montagem.");
   const naConta = <T>(titular: Id, executar: (contexto: Contexto) => Promise<T>) =>
     ambiente.banco.comoPessoa(titular, (banco) =>
       executar({
@@ -257,15 +259,15 @@ it("exporta e exclui permissões e metadados de uso do titular sem expor o conte
   await ia.autorizar(a, tarefas);
   await ia.autorizar(b, tarefas);
   expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "gravado" });
-  const exportado = await naConta(a.titular, daConta.exportar);
+  const exportado = await naConta(a.titular, exportar);
   expect(exportado).toMatchObject({
     permissoes: [{ source_module: "tarefas" }],
     uso: [{ sources: ["modulo:tarefas"], tokens: "15", cost_cents: "1" }],
   });
   expect(JSON.stringify(exportado)).not.toContain("sintético");
   await naConta(a.titular, daConta.excluir);
-  expect(await naConta(a.titular, daConta.exportar)).toEqual({ permissoes: [], uso: [] });
-  expect(await naConta(b.titular, daConta.exportar)).toMatchObject({
+  expect(await naConta(a.titular, exportar)).toEqual({ permissoes: [], uso: [] });
+  expect(await naConta(b.titular, exportar)).toMatchObject({
     permissoes: [{ source_module: "tarefas" }],
     uso: [],
   });

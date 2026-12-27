@@ -17,6 +17,19 @@ const configuracao = (fase: string): NextConfig => ({
     "jsx",
     "js",
   ],
+  async headers() {
+    return [
+      {
+        source: "/_next/static/:arquivo*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'",
+          },
+        ],
+      },
+    ];
+  },
   // Os pacotes do repositório chegam em TypeScript.
   transpilePackages: [
     "@app/agenda",
@@ -25,6 +38,7 @@ const configuracao = (fase: string): NextConfig => ({
     "@app/base",
     "@app/biblioteca",
     "@app/cliente",
+    "@app/cofre",
     "@app/conectores",
     "@app/conexoes",
     "@app/conta",

@@ -228,7 +228,52 @@ describe("adaptador de dados do Mac", () => {
 
     expect(await dados.consultar("tarefasDeHoje")).toEqual(resposta.data);
     expect(enviadas).toEqual([ler("pedido.consultar.exemplo.json")]);
-    expect(aoResponder).toHaveBeenCalledWith(null);
+    expect(aoResponder).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ pedido: expect.any(Number) }),
+    );
+  });
+
+  it("a recusa do recebimento fica na mesma ordem das consultas da casca", async () => {
+    const leitura = Promise.withResolvers<unknown>();
+    const mensagem = "Há um texto novo para aceitar.";
+    const aoResponder = vi.fn();
+    const canal: CanalDaPonte = {
+      async postMessage(pedido) {
+        const { type } = pedido as { type: string };
+        if (type === "conta") return CONTA;
+        if (type === "consultar") return leitura.promise;
+        return {
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code: "aceite_pendente", message: mensagem },
+        };
+      },
+    };
+    const dados = await abrirDadosDoMac({ canal, aoResponder });
+    const consulta = dados.consultar("tarefasDeHoje");
+    const recebimento = { contract: "sync/v1", request_id: CRIAR.operation_id, cursor: null };
+    expect(await falha(dados.receberParaSincronizacao(recebimento))).toEqual([
+      "aceite_pendente",
+      mensagem,
+    ]);
+
+    leitura.resolve(ler("resposta.dados.exemplo.json"));
+    await consulta;
+    expect(aoResponder.mock.calls).toEqual([
+      [
+        { codigo: "aceite_pendente", mensagem },
+        { pedido: 3, ultimoPedidoIniciado: 3 },
+      ],
+      [
+        null,
+        {
+          pedido: 2,
+          ultimoPedidoIniciado: 3,
+          leituraDoServico: { consulta: "tarefasDeHoje", hora: null },
+        },
+      ],
+    ]);
   });
 
   it("envia o envelope como o navegador escreveria e devolve o recibo", async () => {
@@ -248,7 +293,10 @@ describe("adaptador de dados do Mac", () => {
     const mensagem = "Sem internet. Confira a conexão e tente de novo.";
 
     expect(await falha(dados.consultar("tarefasDeHoje"))).toEqual(["sem_resposta", mensagem]);
-    expect(aoResponder).toHaveBeenCalledWith({ codigo: "sem_internet", mensagem });
+    expect(aoResponder).toHaveBeenCalledWith(
+      { codigo: "sem_internet", mensagem },
+      expect.any(Object),
+    );
   });
 
   it("entrega a hora do serviço de cada resposta, também nas de erro", async () => {

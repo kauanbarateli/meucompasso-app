@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./armazem": "./armazem.ts",
+    "./ciclo": "./ciclo.ts",
     "./memoria": "./memoria.ts",
     "./motor": "./motor.ts",
     "./protocolo": "./protocolo.ts",

@@ -14,6 +14,7 @@ final class PacoteTests: XCTestCase {
         for (nome, texto) in [
             ("index.html", "<!doctype html>"), ("assets/app-1.js", "1"), ("assets/app-1.css", "a{}"),
             ("assets/fonte.woff2", "f"), ("assets/foto.webp", "w"),
+            ("assets/argon2.worker-1.js", "1"),
         ] {
             try Data(texto.utf8).write(to: raiz.appendingPathComponent(nome))
         }
@@ -68,5 +69,19 @@ final class PacoteTests: XCTestCase {
         }
         XCTAssertFalse(politica.contains("unsafe"))
         XCTAssertFalse(politica.contains("http"))
+    }
+
+    func testApenasOCofreESeuTrabalhadorRecebemPermissaoDeWebAssembly() {
+        for url in ["pacote://app/cofre", "pacote://app/assets/argon2.worker-1.js"] {
+            let politica = pedir(url)?.cabecalhos["Content-Security-Policy"] ?? ""
+            XCTAssertTrue(politica.contains("'wasm-unsafe-eval'"))
+            XCTAssertTrue(politica.contains("worker-src 'self'"))
+            XCTAssertTrue(politica.contains("connect-src 'none'"))
+        }
+        for url in ["pacote://app/", "pacote://app/assets/app-1.js"] {
+            let politica = pedir(url)?.cabecalhos["Content-Security-Policy"] ?? ""
+            XCTAssertFalse(politica.contains("wasm"))
+            XCTAssertFalse(politica.contains("worker-src"))
+        }
     }
 }

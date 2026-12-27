@@ -17,6 +17,8 @@ enum RespostaDoContrato {
         "sem_sessao": "Entre de novo para continuar.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
         "nao_encontrado": "Registro não encontrado.",
         "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
         "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",
@@ -27,6 +29,9 @@ enum RespostaDoContrato {
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
         "sem_permissao": "Este acesso não permite essa ação.",
+        "cofre_ja_existe": "O Cofre já foi configurado.",
+        "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
+        "cofre_desatualizado": "A configuração mudou. Abra o Cofre novamente.",
         "dia_sem_marca": "Este dia não recebe marca.",
         "nome_repetido": "Já existe um item com este nome na pasta.",
         "pasta_cheia": "A pasta está cheia.",
@@ -133,7 +138,7 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "in_progress", "paused", "done", "cancelled"]),
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
     ]
     /// A conclusão falta no detalhe de quem não concluiu.
     private static let tarefa = Formato.objeto(
@@ -222,6 +227,17 @@ enum RespostaDoContrato {
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "situacaoDoCofre": .alternativas([
+            .objeto(["state": .um(["empty"])]),
+            .objeto([
+                "state": .um(["unconfirmed", "confirmed"]), "vault_id": identificador,
+                "format": .inteiro, "password_salt": .texto, "revision": .positivo,
+                "generation": .positivo, "kdf": .objeto([
+                    "algorithm": .texto, "version": .inteiro, "memory_kib": .inteiro,
+                    "iterations": .inteiro, "parallelism": .inteiro, "salt_bytes": .inteiro,
+                ]),
+            ]),
+        ]),
         "drive": .objeto([
             "items": .lista(.objeto([
                 "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
