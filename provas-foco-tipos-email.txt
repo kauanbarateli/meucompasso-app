@@ -1,4 +1,30 @@
-provas/foco-tipos-email (262cf6ad06d976c71975420b7a9506e6d24fabb0): VERDE
+provas/foco-tipos-email (a21a8cc3a06e756d0a7f5a1875e91e5488928e17): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 28 s
+tipos: failure, 24 s
+  $ tsc -b
+  apps/mac/tests/cor8-conflitos.test.ts(134,16): error TS2322: Type 'Valor | undefined' is not assignable to type 'Valor'.
+    Type 'undefined' is not assignable to type 'Valor'.
+  apps/mac/tests/cor8-conflitos.test.ts(134,33): error TS2322: Type 'Valor | undefined' is not assignable to type 'Valor'.
+    Type 'undefined' is not assignable to type 'Valor'.
+  apps/mac/tests/cor8-conflitos.test.ts(134,62): error TS2322: Type 'Valor | undefined' is not assignable to type 'Valor'.
+    Type 'undefined' is not assignable to type 'Valor'.
+  apps/mac/tests/cor8-conflitos.test.ts(233,42): error TS2532: Object is possibly 'undefined'.
+  apps/mac/tests/cor8-conflitos.test.ts(233,55): error TS2532: Object is possibly 'undefined'.
+  apps/mac/tests/cor8-conflitos.test.ts(234,17): error TS2532: Object is possibly 'undefined'.
+  apps/mac/tests/cor8-conflitos.test.ts(234,30): error TS2532: Object is possibly 'undefined'.
+  apps/mac/tests/cor8-conflitos.test.ts(241,66): error TS2532: Object is possibly 'undefined'.
+  apps/mac/tests/cor8-conflitos.test.ts(242,42): error TS2532: Object is possibly 'undefined'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1231 files in 942ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
