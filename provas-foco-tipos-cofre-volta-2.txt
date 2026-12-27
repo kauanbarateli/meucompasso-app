@@ -1,0 +1,4 @@
+provas/foco-tipos-cofre-volta-2 (6ba6564d4da4ebf27e3a400c6506f5ac2f9aa9a7): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 34 s
