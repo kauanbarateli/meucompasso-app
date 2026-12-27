@@ -1,0 +1,31 @@
+provas/foco-tipos-cofre-103 (f3e261a9e728df2200008d372877b532184feaff): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  modules/cofre/lib/tela.tsx(666,44): error TS2322: Type '(notificar?: boolean) => void' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+    Types of parameters 'notificar' and 'event' are incompatible.
+      Type 'MouseEvent<HTMLButtonElement, MouseEvent>' is not assignable to type 'boolean | undefined'.
+  modules/cofre/lib/tela.tsx(814,37): error TS2322: Type '(notificar?: boolean) => void' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+    Types of parameters 'notificar' and 'event' are incompatible.
+      Type 'MouseEvent<HTMLButtonElement, MouseEvent>' is not assignable to type 'boolean | undefined'.
+  apps/web/tests/clickup-avisos.banco.test.ts(167,17): error TS2532: Object is possibly 'undefined'.
+  modules/cofre/lib/tela.tsx(666,44): error TS2322: Type '(notificar?: boolean) => void' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+    Types of parameters 'notificar' and 'event' are incompatible.
+      Type 'MouseEvent<HTMLButtonElement, MouseEvent>' is not assignable to type 'boolean | undefined'.
+  modules/cofre/lib/tela.tsx(814,37): error TS2322: Type '(notificar?: boolean) => void' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+    Types of parameters 'notificar' and 'event' are incompatible.
+      Type 'MouseEvent<HTMLButtonElement, MouseEvent>' is not assignable to type 'boolean | undefined'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1772 files in 1433ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
