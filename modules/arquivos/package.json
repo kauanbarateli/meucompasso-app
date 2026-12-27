@@ -1,0 +1,26 @@
+{
+  "name": "@app/arquivos",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dominio": "./dominio.ts",
+    "./contrato": "./contrato.ts",
+    "./servidor": "./servidor.ts",
+    "./interface": "./interface.tsx"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/conectores": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "kysely": "0.29.10",
+    "zod": "4.6.7",
+    "@app/cliente": "workspace:*",
+    "@app/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}
