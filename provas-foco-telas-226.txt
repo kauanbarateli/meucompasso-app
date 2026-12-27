@@ -1,0 +1,5 @@
+provas/foco-telas-226 (ae5176b5ad7502789fbc5b4ccd0041e83bad2dc6): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 129 s, 17 passaram, 1 falharam, 0 pulados
+  1x [next] captura.spec.ts › com destino, vira tarefa que diz de onde veio ⇒ linha 189: Error: locator.click: Error: strict mode violation: getByRole('button', { name: /Enviar o relatório sintético/ }) resolved to 2 elements: 1) <button type="button" class="tarefas-abrir" data-tarefa="01a2b6b1-954c-730c-a0e7-2acd2c8f84f3">Enviar o relatório sintético</button> aka getByRole('
