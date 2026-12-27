@@ -1,0 +1,1 @@
+{"testes": ["infra/recuperacao/tests/banco.banco.test.ts", "apps/web/tests/sonda-mc03-04.banco.test.ts", "apps/web/tests/abuso-senha.banco.test.ts", "apps/web/tests/timbro.banco.test.ts", "apps/web/tests/abuso-recuperacao.banco.test.ts", "apps/web/tests/abuso-origem.banco.test.ts", "apps/web/tests/cotas-conta-nova.banco.test.ts"]}
