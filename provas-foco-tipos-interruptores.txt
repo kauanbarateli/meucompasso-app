@@ -1,4 +1,4 @@
-provas/foco-tipos-interruptores (4ccae6af85c8755c8f8023bffbdf58ee9b2d874c): VERDE
+provas/foco-tipos-interruptores (a9c15a0011807fb0eddafc9e34c27e12de4e691b): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: success, 25 s
