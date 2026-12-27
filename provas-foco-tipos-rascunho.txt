@@ -1,4 +1,24 @@
-provas/foco-tipos-rascunho (d9286a1247b44803b858ac24a63c835b9cadaccb): VERDE
+provas/foco-tipos-rascunho (8da5d5efab6255aa91fa0dcca1a3363294b89900): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: failure, 27 s
+  $ tsc -b
+  packages/cliente/tests/rascunho.test.ts(430,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  packages/cliente/tests/rascunho.test.ts(440,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  packages/cliente/tests/rascunho.test.ts(470,25): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  packages/cliente/tests/rascunho.test.ts(430,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  packages/cliente/tests/rascunho.test.ts(440,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  packages/cliente/tests/rascunho.test.ts(470,25): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1125 files in 1257ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
