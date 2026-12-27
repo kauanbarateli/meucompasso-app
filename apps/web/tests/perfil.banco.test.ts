@@ -108,3 +108,35 @@ it("exporta o perfil e remove somente perfil, atalhos e fotos do titular", async
     "https://exemplo.invalid/1",
   );
 });
+
+it("uma mudança de fuso atualiza o perfil sem perder o nome e os atalhos", async () => {
+  const pessoa = await ambiente.pessoa({ fuso: "America/Sao_Paulo" });
+  const perfil = (await pessoa.consulta("perfilDaConta")).corpo.data;
+  expect(
+    (
+      await editar(pessoa, perfil.id, perfil.version, {
+        name: { seen: perfil.name, next: "Nome preservado" },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  const fuso = (await pessoa.consulta("fusoDaConta")).corpo.data;
+  expect(
+    (
+      await pessoa.comando("trocarFuso", {
+        entity_id: fuso.id,
+        observed_version: fuso.version,
+        changes: { timezone: { seen: fuso.fuso, next: "America/Manaus" } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  const atual = (await pessoa.consulta("perfilDaConta")).corpo.data;
+  expect(atual).toMatchObject({
+    name: "Nome preservado",
+    fuso: "America/Manaus",
+    links: perfil.links,
+  });
+  expect((await pessoa.consulta("minhaConta")).corpo.data).toMatchObject({
+    nome: "Nome preservado",
+    fuso: "America/Manaus",
+  });
+});

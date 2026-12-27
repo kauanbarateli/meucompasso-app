@@ -32,6 +32,12 @@ export default {
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
         },
         {
+          nome: "Seu perfil, foto e atalhos pessoais",
+          paraQue: "Mostrar seu nome e sua foto e abrir os atalhos que você escolheu.",
+          prazo:
+            "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
+        },
+        {
           nome: "Sua senha",
           paraQue:
             "Conferir a senha quando você entra. Guardamos só um código, do qual não se volta à senha.",
@@ -71,7 +77,7 @@ export default {
             "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
         },
         {
-          nome: "Seu fuso horário e o dia em que a conta foi criada",
+          nome: "Seu fuso horário, os fusos que você recusou usar e o dia em que a conta foi criada",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },
@@ -214,7 +220,12 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
-          nome: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+          nome: "O nome de exibição, a referência à foto e os atalhos pessoais.",
+          paraQue: "Mostrar seu perfil e os atalhos que você escolheu.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },

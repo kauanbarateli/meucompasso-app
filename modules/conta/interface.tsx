@@ -1,6 +1,6 @@
 "use client";
 
-import { fuso, nomeDoFuso } from "@app/base/tempo";
+import { fuso } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import {
@@ -26,7 +26,8 @@ import {
   useState,
 } from "react";
 import { type PerfilDaConta, respostaDoPerfil, respostaMinhaConta } from "./contrato.ts";
-import { iniciaisDoNome } from "./dominio.ts";
+import { enderecoDoAtalho, FUSO_DE_RESERVA, iniciaisDoNome, regiaoConhecida } from "./dominio.ts";
+import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
 import { RecorteDaFoto } from "./lib/recorte-da-foto.tsx";
 import "./lib/conta.css";
 
@@ -348,35 +349,239 @@ function DialogoDoPerfil({
   );
 }
 
-export function MeuPerfil({ children }: { children?: ReactNode }) {
-  const { dados: conta, erro, tentarDeNovo } = useMinhaConta();
+const ROTULOS_DOS_ATALHOS = {
+  portfolio: "Portfólio",
+  linkedin: "LinkedIn",
+  instagram: "Instagram",
+} as const;
+const ICONES_DOS_ATALHOS = {
+  portfolio: "globo",
+  linkedin: "vinculo",
+  instagram: "camera",
+} as const;
+type AtalhoDoPerfil = PerfilDaConta["links"][number];
+
+export function usePessoaDoPerfil() {
+  const { dados, erro } = usePerfilDaConta();
+  const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
+  return {
+    pessoa: dados && regiao ? { nome: dados.name, fuso: regiao } : null,
+    erro: Boolean(erro),
+  };
+}
+
+/** Sem atalhos a navegação não monta espaço algum. */
+export function AtalhosDoPerfil() {
+  const { dados } = usePerfilDaConta();
+  const links = dados?.links.filter((link) => link.url !== null) ?? [];
+  if (!links.length) return null;
+  return (
+    <nav aria-label="Atalhos pessoais" className="conta-atalhos-rodape">
+      {links.map(
+        (link) =>
+          link.url && (
+            <a
+              key={link.type}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+            >
+              <Icone nome={ICONES_DOS_ATALHOS[link.type]} tamanho={15} />
+              {ROTULOS_DOS_ATALHOS[link.type]}
+            </a>
+          ),
+      )}
+    </nav>
+  );
+}
+
+function DialogoDoAtalho({
+  perfil,
+  atalho,
+  acionador,
+  salvar,
+  fechar,
+  aoExcluir,
+}: {
+  perfil: PerfilDaConta;
+  atalho: AtalhoDoPerfil;
+  acionador: HTMLElement;
+  salvar(perfil: PerfilDaConta, changes: MudancaDoPerfil): Promise<void>;
+  fechar(): void;
+  aoExcluir(atalho: AtalhoDoPerfil): void;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [endereco, definirEndereco] = useState(atalho.url ?? "");
+  const [erro, definirErro] = useState<string | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const normalizado = enderecoDoAtalho(endereco, atalho.type);
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, []);
+  async function gravar(url: string | null) {
+    definirOcupado(true);
+    definirErro(null);
+    try {
+      const links = perfil.links.map((item) =>
+        item.type === atalho.type ? { ...item, url } : item,
+      );
+      await salvar(perfil, { links: { seen: perfil.links, next: links } });
+      if (url === null && atalho.url !== null) aoExcluir(atalho);
+      dialogo.current?.close();
+    } catch (falha) {
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível guardar o link.");
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  function confirmar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (!normalizado) {
+      definirErro("Informe um endereço HTTPS válido para este atalho, sem usuário ou senha.");
+      return;
+    }
+    void gravar(normalizado);
+  }
+  return (
+    <Dialogo
+      ref={dialogo}
+      aria-label={ROTULOS_DOS_ATALHOS[atalho.type]}
+      acionador={acionador}
+      onClose={fechar}
+      onCancel={(evento) => {
+        if (ocupado) evento.preventDefault();
+      }}
+    >
+      <DialogoCabecalho>
+        <h2>{ROTULOS_DOS_ATALHOS[atalho.type]}</h2>
+        <Botao
+          type="button"
+          variante="texto"
+          className="botao-icone"
+          aria-label="Fechar"
+          onClick={() => dialogo.current?.close()}
+          disabled={ocupado}
+        >
+          <Icone nome="fechar" tamanho={18} />
+        </Botao>
+      </DialogoCabecalho>
+      <form onSubmit={confirmar}>
+        <DialogoCorpo>
+          <Campo
+            id="conta-link"
+            rotulo="Endereço do link"
+            placeholder="https://"
+            value={endereco}
+            onChange={(evento) => {
+              definirEndereco(evento.currentTarget.value);
+              definirErro(null);
+            }}
+            maxLength={2048}
+            erro={erro ?? undefined}
+            disabled={ocupado}
+            required
+          />
+          {normalizado && normalizado !== endereco && (
+            <p role="status">Será salvo: {normalizado}</p>
+          )}
+        </DialogoCorpo>
+        <DialogoRodape>
+          {atalho.url && (
+            <Botao
+              type="button"
+              variante="texto"
+              disabled={ocupado}
+              onClick={() => void gravar(null)}
+            >
+              Excluir link
+            </Botao>
+          )}
+          <Botao
+            type="button"
+            variante="texto"
+            disabled={ocupado}
+            onClick={() => dialogo.current?.close()}
+          >
+            Cancelar
+          </Botao>
+          <Botao type="submit" carregando={ocupado}>
+            Guardar link
+          </Botao>
+        </DialogoRodape>
+      </form>
+    </Dialogo>
+  );
+}
+
+export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: ReactNode }) {
   const perfil = usePerfilDaConta();
   const salvar = useEdicaoDoPerfil();
   const [acionador, definirAcionador] = useState<HTMLElement | null>(null);
-  const { relogio } = useCliente();
-  const dados = conta;
-  if ((!dados && erro) || (dados && !dados.fuso))
+  const [linkAberto, definirLinkAberto] = useState<{
+    atalho: AtalhoDoPerfil;
+    acionador: HTMLElement;
+    perfil: PerfilDaConta;
+  } | null>(null);
+  const [excluido, definirExcluido] = useState<AtalhoDoPerfil | null>(null);
+  const [erroAtalho, definirErroAtalho] = useState<string | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const dados = perfil.dados;
+  const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
+  if (!dados && perfil.erro)
     return (
       <TelaEstado
         titulo="Meu perfil"
         descricao="Não foi possível carregar seu perfil."
         icone="erro"
       >
-        <Botao variante="contorno" onClick={tentarDeNovo}>
+        <Botao variante="contorno" onClick={perfil.tentarDeNovo}>
           Tentar novamente
         </Botao>
         {children}
       </TelaEstado>
     );
-  const nomeDaRegiao = dados?.fuso && nomeDoFuso(dados.fuso, relogio.agora());
+  async function guardarOrdem(links: PerfilDaConta["links"]) {
+    if (!dados || ocupado) return false;
+    definirOcupado(true);
+    definirErroAtalho(null);
+    try {
+      await salvar(dados, { links: { seen: dados.links, next: links } });
+      return true;
+    } catch (falha) {
+      definirErroAtalho(
+        falha instanceof Error ? falha.message : "Não foi possível guardar os atalhos.",
+      );
+      return false;
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  function mover(indice: number, direcao: -1 | 1) {
+    if (!dados) return;
+    const destino = indice + direcao;
+    if (destino < 0 || destino >= dados.links.length) return;
+    const links = [...dados.links];
+    const [movido] = links.splice(indice, 1);
+    if (!movido) return;
+    links.splice(destino, 0, movido);
+    void guardarOrdem(links);
+  }
+  function desfazer() {
+    if (!dados || !excluido) return;
+    const links = dados.links.map((item) => (item.type === excluido.type ? excluido : item));
+    void guardarOrdem(links).then((salvo) => {
+      if (salvo) definirExcluido(null);
+    });
+  }
   return (
     <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
-      {perfil.dados && (
+      {dados ? (
         <>
           <div className="conta-perfil-identidade">
-            <AvatarDoPerfil perfil={perfil.dados} classe="conta-avatar--perfil" />
+            <AvatarDoPerfil perfil={dados} classe="conta-avatar--perfil" />
             <div>
-              <strong>{perfil.dados.name}</strong>
+              <strong>{dados.name}</strong>
               <Botao
                 type="button"
                 variante="texto"
@@ -388,29 +593,92 @@ export function MeuPerfil({ children }: { children?: ReactNode }) {
           </div>
           {acionador && (
             <DialogoDoPerfil
-              perfil={perfil.dados}
+              perfil={dados}
               acionador={acionador}
               fechar={() => definirAcionador(null)}
               salvar={salvar}
             />
           )}
+          <dl className="conta-perfil-dados">
+            <div>
+              <dt>E-mail</dt>
+              <dd>{dados.email}</dd>
+            </div>
+            <div>
+              <dt>Idioma</dt>
+              <dd>Português do Brasil</dd>
+            </div>
+            <div>
+              <dt>Fuso horário</dt>
+              <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
+            </div>
+          </dl>
+          <div className="conta-atalhos">
+            <h4>Atalhos pessoais</h4>
+            <p>Links disponíveis no rodapé do painel.</p>
+            <ul>
+              {dados.links.map((atalho, indice) => (
+                <li key={atalho.type}>
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    className="conta-atalho-editar"
+                    onClick={(evento) =>
+                      definirLinkAberto({ atalho, acionador: evento.currentTarget, perfil: dados })
+                    }
+                  >
+                    <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
+                    <span>{ROTULOS_DOS_ATALHOS[atalho.type]}</span>
+                    <Icone nome="editar" tamanho={16} />
+                  </Botao>
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    disabled={ocupado || indice === 0}
+                    aria-label={`Subir ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                    onClick={() => mover(indice, -1)}
+                  >
+                    Subir
+                  </Botao>
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    disabled={ocupado || indice === dados.links.length - 1}
+                    aria-label={`Descer ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                    onClick={() => mover(indice, 1)}
+                  >
+                    Descer
+                  </Botao>
+                </li>
+              ))}
+            </ul>
+            {erroAtalho && <p role="alert">{erroAtalho}</p>}
+            {excluido && (
+              <p role="status">
+                Link excluído.{" "}
+                <Botao type="button" variante="texto" disabled={ocupado} onClick={desfazer}>
+                  Desfazer
+                </Botao>
+              </p>
+            )}
+          </div>
+          {linkAberto && (
+            <DialogoDoAtalho
+              {...linkAberto}
+              fechar={() => definirLinkAberto(null)}
+              salvar={salvar}
+              aoExcluir={definirExcluido}
+            />
+          )}
         </>
-      )}
-      {dados ? (
-        <dl>
-          <dt>Nome</dt>
-          <dd>{dados.nome}</dd>
-          <dt>E-mail</dt>
-          <dd>{dados.email}</dd>
-          <dt>Fuso horário</dt>
-          <dd>{nomeDaRegiao}</dd>
-        </dl>
       ) : (
         <Esqueleto rotulo="Carregando perfil…" />
       )}
+      {dados && <SugestaoDeFuso Previa={Previa} />}
       {children}
     </Bloco>
   );
 }
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
