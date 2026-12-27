@@ -1,8 +1,13 @@
-provas/foco-tipos-recebimento (c26dfdabfa2b5530785e36ded8b11e1eae218ef3): VERMELHO
+provas/foco-tipos-recebimento (b1903f25f761db37dcd4d24aa21568fcc2174fe3): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 24 s
+tipos: failure, 19 s
   $ tsc -b
+  apps/web/tests/timbro.banco.test.ts(336,41): error TS2345: Argument of type '((contexto: Contexto) => Promise<unknown>) | (({ banco, titular }: Contexto) => Promise<{ conta: { created_at: string | Date; timezone: string; } | undefined; aceites: { accepted_at: string | Date; document: string; text_ve
+    Type 'undefined' is not assignable to type '(contexto: Contexto) => Promise<unknown>'.
+  apps/web/tests/timbro.banco.test.ts(337,41): error TS2345: Argument of type '((contexto: Contexto) => Promise<unknown>) | (({ banco, titular }: Contexto) => Promise<{ conta: { created_at: string | Date; timezone: string; } | undefined; aceites: { accepted_at: string | Date; document: string; text_ve
+    Type 'undefined' is not assignable to type '(contexto: Contexto) => Promise<unknown>'.
+  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
   contracts/timbro/v1/openapi.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
@@ -43,8 +48,3 @@ tipos: failure, 24 s
       135 122 │           "type": "object",
       136 123 │           "additionalProperties": false,
       137     │ - ········"required":·[
-      138     │ - ··········"publicationId",
-      139     │ - ··········"status"
-      140     │ - ········],
-          124 │ + ········"required":·["publicationId",·"status"],
-      141 125 │           "properties": {
