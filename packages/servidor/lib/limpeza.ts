@@ -1,0 +1,202 @@
+/**
+ * O que sai por prazo. Onde há política, o banco confere de novo e recusa o que ainda está
+ * no prazo pelo relógio dele.
+ */
+import type { Id } from "@app/base/identificadores";
+import type { Instante } from "@app/base/tempo";
+import { type RawBuilder, sql } from "kysely";
+import type { Transacao } from "../modulo.ts";
+import { LIMITES } from "./limites.ts";
+
+const DIA = 24 * 60 * 60_000;
+
+/**
+ * A regra de todo corte: o que é mais antigo que o instante devolvido pode sair. Vale o
+ * relógio mais atrasado entre o do processo e o do banco, e um dia de folga além do prazo,
+ * para um processo adiantado não encurtar prazo nenhum.
+ */
+export async function cortes(banco: Transacao, agora: Instante) {
+  const { rows } = await sql<{ base: Date }>`
+    SELECT least(${agora}::timestamptz, now()) AS base
+  `.execute(banco);
+  const { base } = rows[0] as { base: Date };
+  return (prazoEmDias: number) =>
+    new Date(base.getTime() - (prazoEmDias + LIMITES.folgaDias) * DIA).toISOString() as Instante;
+}
+
+/**
+ * Recibos, diário e trabalhos encerrados, de todas as contas, no papel do executor. Só as
+ * datas são citadas: o conteúdo e as outras colunas não entram.
+ */
+export async function apagarVencidos(banco: Transacao, agora: Instante): Promise<number> {
+  const corte = await cortes(banco, agora);
+  const comandos = [
+    sql`DELETE FROM draft_keys WHERE expires_at < ${corte(0)}`,
+    sql`DELETE FROM operation_receipts
+        WHERE recorded_at < ${corte(LIMITES.recibosDias)}`,
+    sql`DELETE FROM change_log WHERE changed_at < ${corte(LIMITES.diarioDias)}`,
+    sql`DELETE FROM jobs
+        WHERE (status IN ('done', 'canceled')
+               AND finished_at < ${corte(LIMITES.concluidosDias)})
+           OR (status = 'failed' AND finished_at < ${corte(LIMITES.comFalhaDias)})`,
+  ];
+  let apagadas = 0;
+  for (const comando of comandos) {
+    apagadas += Number((await comando.execute(banco)).numAffectedRows ?? 0);
+  }
+  return apagadas;
+}
+
+const DE_AUTORIZACAO: ReadonlyArray<{
+  tabela: string;
+  lote: (corte: Instante, linhas: number) => RawBuilder<unknown>;
+}> = [
+  {
+    tabela: "identity.oauthAccessToken",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity."oauthAccessToken" WHERE id IN (
+        SELECT id FROM identity."oauthAccessToken" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    // Pelo prazo, e nunca por `revoked`: o já trocado é o que denuncia o reuso.
+    tabela: "identity.oauthRefreshToken",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity."oauthRefreshToken" WHERE id IN (
+        SELECT id FROM identity."oauthRefreshToken" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.answered_consent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.answered_consent WHERE request_hash IN (
+        SELECT request_hash FROM identity.answered_consent
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.password_recovery",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.password_recovery WHERE token_hash IN (
+        SELECT token_hash FROM identity.password_recovery WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.session",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity."session" WHERE id IN (
+        SELECT id FROM identity."session" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.verification",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.verification WHERE id IN (
+        SELECT id FROM identity.verification WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.authorization_code_grant",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.authorization_code_grant WHERE code_hash IN (
+        SELECT g.code_hash FROM identity.authorization_code_grant g
+        WHERE g.created_at < ${corte}
+          AND NOT EXISTS (SELECT 1 FROM identity."oauthAccessToken" t
+                          WHERE t."authorizationCodeId" = g.code_hash)
+          AND NOT EXISTS (SELECT 1 FROM identity."oauthRefreshToken" t
+                          WHERE t."authorizationCodeId" = g.code_hash)
+        LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_outbox",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_outbox WHERE id IN (
+        SELECT id FROM identity.email_outbox WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_sent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_sent WHERE id IN (
+        SELECT id FROM identity.email_sent WHERE sent_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_suppression",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_suppression WHERE address_hash IN (
+        SELECT address_hash FROM identity.email_suppression
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+];
+
+/**
+ * O acesso que não virou conta. Dois comandos na mesma transação: o primeiro trava, pulando o
+ * que alguém está usando para criar a conta, e o segundo confere de novo, com o banco já como
+ * está depois da trava.
+ */
+async function apagarAcessosSemConta(banco: Transacao, corte: Instante, linhas: number) {
+  const semConta = sql`NOT EXISTS (SELECT 1 FROM accounts a WHERE a.owner_id = u.id)`;
+  const { rows } = await sql<{ id: string }>`
+    SELECT u.id FROM identity."user" u WHERE u."createdAt" < ${corte} AND ${semConta}
+    LIMIT ${linhas} FOR UPDATE SKIP LOCKED`.execute(banco);
+  if (!rows.length) return 0;
+  const { numAffectedRows } = await sql`
+    DELETE FROM identity."user" u
+    WHERE u.id = ANY(${rows.map((linha) => linha.id)}::uuid[]) AND ${semConta}`.execute(banco);
+  return Number(numAffectedRows ?? 0);
+}
+
+async function apagarCopiasVencidas(banco: Transacao) {
+  const { rows } = await sql<{ total: string }>`
+    SELECT identity.discard_rotation_copies() AS total`.execute(banco);
+  return Number(rows[0]?.total ?? 0);
+}
+
+/**
+ * Um lote de cada tabela da identidade, na ordem em que saem: o vínculo depois dos tokens, e o
+ * acesso sem conta por último. Vale um dia depois do prazo, como no resto.
+ */
+export const DA_IDENTIDADE: ReadonlyArray<{
+  tabela: string;
+  apagar: (banco: Transacao, corte: Instante, linhas: number) => Promise<number>;
+}> = [
+  ...DE_AUTORIZACAO.map(({ tabela, lote }) => ({
+    tabela,
+    apagar: async (banco: Transacao, corte: Instante, linhas: number) =>
+      Number((await lote(corte, linhas).execute(banco)).numAffectedRows ?? 0),
+  })),
+  { tabela: "identity.user", apagar: apagarAcessosSemConta },
+  // Não apaga linha: esvazia a resposta guardada para repetir uma renovação, vencida a janela.
+  { tabela: "identity.oauthRefreshToken.copia", apagar: apagarCopiasVencidas },
+];
+
+export async function titulares(banco: Transacao): Promise<Id[]> {
+  const { rows } = await sql<{ titular: Id }>`
+    SELECT owner_id AS titular FROM accounts ORDER BY owner_id
+  `.execute(banco);
+  return rows.map((linha) => linha.titular);
+}
+
+export interface Falha {
+  /** Aponta esta falha e nenhuma outra, sem dizer de quem é. */
+  numero: string;
+  modulo: string;
+  tipo: string;
+  tentativas: number;
+  erro_tipo: string | null;
+  erro_codigo: string | null;
+  falhou_em: Date;
+}
+
+export async function listarFalhas(banco: Transacao): Promise<Falha[]> {
+  const { rows } = await sql<Falha>`
+    SELECT seq AS numero, kind AS modulo, entity_type AS tipo, attempts AS tentativas,
+           error_type AS erro_tipo, error_code AS erro_codigo, finished_at AS falhou_em
+    FROM jobs WHERE status = 'failed' ORDER BY finished_at, seq
+  `.execute(banco);
+  return rows;
+}
+
+/** Volta à fila com as tentativas zeradas. Falso: não há falha definitiva com esse número. */
+export async function reabrirFalha(banco: Transacao, numero: string): Promise<boolean> {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = 'pending', attempts = 0, version = version + 1,
+      run_at = NULL, finished_at = NULL, error_type = NULL, error_code = NULL,
+      duration_ms = NULL
+    WHERE seq = ${numero} AND status = 'failed'
+  `.execute(banco);
+  return numAffectedRows === 1n;
+}
