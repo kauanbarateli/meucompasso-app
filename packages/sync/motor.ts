@@ -309,6 +309,12 @@ export function criarMotor({
   const copiaDe = (tx: Transacao, entityId: string, type?: string) => {
     const existente = tx.registro(entityId, type);
     if (existente) return existente;
+    const padrao = Object.values(catalogo).find(
+      (entrada) => entrada.type === type && entrada.acao === "editar" && entrada.semRegistro,
+    );
+    if (type !== undefined && padrao?.acao === "editar" && padrao.semRegistro) {
+      return { type, entity_id: entityId, version: 1, fields: { ...padrao.semRegistro } };
+    }
     const iniciais = registrosIniciais.filter(
       (registro) =>
         registro.entity_id === entityId && (type === undefined || registro.type === type),
@@ -766,6 +772,14 @@ export function criarMotor({
         if (temTexto(outra)) tx.atualizar({ ...outra, estado: "rascunho" });
         else tx.retirar(outra.comando.operation_id);
       }
+      return;
+    }
+    const entrada = acaoDe(pendencia.comando.command);
+    const semGravar = entrada.acao === "criar" ? undefined : entrada.semGravar;
+    if (semGravar && recibo.result === "applied" && recibo.change_number === null) {
+      pendencia.estado = "corrigir";
+      pendencia.recusa = { code: "sem_gravar", message: semGravar };
+      tx.atualizar(pendencia);
       return;
     }
     const estados = { applied: "recebido", conflict: "conflito", rejected: "corrigir" } as const;

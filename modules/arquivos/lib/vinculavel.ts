@@ -2,6 +2,7 @@
 import type { Id } from "@app/base/identificadores";
 import type { RegistroVinculado, TipoVinculavel } from "@app/servidor/modulo";
 import { sql } from "kysely";
+import { TIPO_VINCULAVEL } from "../contrato.ts";
 
 interface Linha {
   id: Id;
@@ -13,9 +14,7 @@ interface Linha {
 const destino = (pasta: string | null) => (pasta ? `/drive?pasta=${pasta}` : "/drive");
 
 export const arquivoVinculavel: TipoVinculavel = {
-  tipo: "arquivo",
-  titulo: "Arquivos do Drive",
-  icone: "arquivo",
+  ...TIPO_VINCULAVEL,
   async listar({ banco, titular }, limite) {
     const { rows } = await sql<Linha>`
       SELECT id, name FROM drive_entries

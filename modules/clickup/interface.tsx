@@ -167,6 +167,12 @@ export function ConteudoClickUp({
       {!catalogo && !falha && <Esqueleto rotulo="Buscando espaços…" />}
       {catalogo && (
         <>
+          {catalogo.perdas > 0 && (
+            <p role="status">
+              Algumas tarefas não estão mais na seleção ou deixaram de estar atribuídas a você. Seus
+              registros próprios continuam guardados.
+            </p>
+          )}
           {catalogo.esperando && (
             <p role="status">O ClickUp pediu para esperar. Continua sozinho.</p>
           )}

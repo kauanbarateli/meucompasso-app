@@ -1,12 +1,11 @@
 /** Livro, série e filme como registros que se ligam a outro (ADR 0099). */
 import type { Id } from "@app/base/identificadores";
 import type { TipoVinculavel } from "@app/servidor/modulo";
+import { TIPO_VINCULAVEL } from "../contrato.ts";
 import { obras, obrasPresentes } from "./tabelas.ts";
 
 export const livroVinculavel: TipoVinculavel = {
-  tipo: "livro",
-  titulo: "Livros",
-  icone: "biblioteca",
+  ...TIPO_VINCULAVEL,
   async listar(contexto, limite) {
     const linhas = await obras(contexto)
       .select(["id", "title", "author"])

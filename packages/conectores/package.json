@@ -18,7 +18,9 @@
     "./google/eventos": "./google/eventos.ts",
     "./google/simulador": "./google/simulador.ts",
     "./clickup/tarefas": "./clickup/tarefas.ts",
-    "./clickup/simulador": "./clickup/simulador.ts"
+    "./clickup/simulador": "./clickup/simulador.ts",
+    "./clickup/avisos": "./clickup/avisos.ts",
+    "./clickup/simulador-de-avisos": "./clickup/simulador-de-avisos.ts"
   },
   "dependencies": {
     "aws4fetch": "1.0.20"

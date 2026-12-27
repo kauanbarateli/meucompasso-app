@@ -1,3 +1,4 @@
+import { formatarReais } from "@app/base/dinheiro";
 import type { NomeIcone } from "@app/ui";
 import type { ResumoDasCapturas } from "../contrato.ts";
 
@@ -45,6 +46,35 @@ export type ValoresDoDestino = Readonly<Record<string, string>>;
 export function destinoQueJaHavia(lidas: ResumoDasCapturas, captura: string, pedido: string) {
   const destino = lidas.convertidas.find(({ id }) => id === captura)?.destination;
   return destino && destino.id !== pedido ? destino : null;
+}
+
+/**
+ * O aviso de quem pediu o destino e encontrou a captura já convertida. `real` é o que ela virou,
+ * se deu para ler. Sem `naoGravado`, o pedido foi só repetido e não há o que conferir.
+ */
+export function avisoDeJaConvertida(
+  destinos: readonly DestinoNaTela[],
+  pedido: DestinoNaTela,
+  real: string | undefined,
+  naoGravado: Record<string, string | number | null> | undefined,
+): { texto: string; erro?: boolean; conferir?: string } {
+  const tipo = destinos.find((opcao) => opcao.tipo === real);
+  const virou = real
+    ? `tinha virado ${tipo?.rotulo.toLowerCase() ?? "outro registro"}`
+    : "tinha sido convertida";
+  const texto = `Esta captura já ${virou}. Nada novo foi criado.`;
+  if (!naoGravado || !pedido.campos.length) return { texto };
+  const dinheiro = pedido.campos.find((campo) => campo.tipo === "dinheiro");
+  const centavos = dinheiro && naoGravado[dinheiro.nome];
+  const valor = typeof centavos === "number" ? formatarReais(centavos) : null;
+  // Virou outra coisa: o pedido ficou de fora. Virou o mesmo: o gravado pode ser outro.
+  const falta =
+    real && real !== pedido.tipo
+      ? `O que você pediu agora (${pedido.rotulo.toLowerCase()}${valor ? `, ${valor}` : ""}) não foi gravado.`
+      : valor
+        ? `Nada foi gravado agora: confira se o valor é ${valor}.`
+        : "O que foi digitado agora não foi gravado: confira.";
+  return { texto: `${texto} ${falta}`, erro: true, conferir: (tipo ?? pedido).endereco };
 }
 
 export const valoresIniciais = (destino: DestinoNaTela, texto: string): ValoresDoDestino =>

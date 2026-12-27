@@ -3,6 +3,7 @@ import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
 import type { Campos, ComandoComImpedimento, Contexto } from "@app/servidor/modulo";
 import { z } from "zod";
+import { garantirCanalDeAvisos } from "./avisos-persistidos.ts";
 import { agendarDescoberta } from "./descoberta.ts";
 import {
   type AutorizarPersistencia,
@@ -38,6 +39,7 @@ async function selecao(contexto: Contexto, conexao: Id, workspace: string) {
 export function comandoDeCarga(
   portas: AutorizacaoDaCarga,
   ids: GeradorDeIds,
+  comAvisos = false,
 ): ComandoComImpedimento {
   return {
     operacao: "criar",
@@ -95,6 +97,8 @@ export function comandoDeCarga(
         );
         if (!iniciada) throw new Error("Conexão indisponível.");
         await agendarCarga(contexto, ids, id, conexao);
+        if (comAvisos)
+          await garantirCanalDeAvisos(contexto, ids, { conexao, workspace: workspace_id, geracao });
       },
       async atualizar() {
         throw new Error("A carga não aceita edição.");

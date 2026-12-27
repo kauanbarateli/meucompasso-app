@@ -38,6 +38,11 @@ export interface RascunhoProtegido {
   hora: string | null;
   /** Valores vistos antes de editar, para comparar com uma versão mais nova. */
   base?: { titulo: string; descricao: string; prazo: string | null; hora: string | null };
+  /**
+   * Só da captura nova: os identificadores dela e do destino. Salvar depois de recarregar fala do
+   * mesmo registro, e não cria outro.
+   */
+  envio?: { captura: string; destino: string };
 }
 
 type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -64,9 +69,18 @@ function valido(valor: unknown): valor is RascunhoProtegido {
   const chaves = Object.keys(dado);
   if (
     CAMPOS.some((chave) => !chaves.includes(chave)) ||
-    chaves.some((chave) => !CAMPOS.includes(chave) && chave !== "base")
+    chaves.some((chave) => !CAMPOS.includes(chave) && chave !== "base" && chave !== "envio")
   )
     return false;
+  if (dado.envio !== undefined) {
+    if (dado.tela !== "nova-captura" || !dado.envio || typeof dado.envio !== "object") return false;
+    const envio = dado.envio as Record<string, unknown>;
+    if (
+      Object.keys(envio).sort().join(",") !== "captura,destino" ||
+      Object.values(envio).some((id) => typeof id !== "string" || !id || id.length > 128)
+    )
+      return false;
+  }
   if (dado.base !== undefined) {
     if (
       dado.tela !== "detalhe-tarefa" ||
@@ -471,6 +485,7 @@ export function criarDepositoDeRascunhos({
           prazo: rascunho.prazo,
           hora: rascunho.hora,
           ...(rascunho.base ? { base: { ...rascunho.base } } : {}),
+          ...(rascunho.envio ? { envio: { ...rascunho.envio } } : {}),
         };
         const entradas = await lerTudo();
         if (!entradas) return false;

@@ -16,4 +16,7 @@ A ordem pessoal do Quadro fica em tabela própria por titular e vínculo, e é i
 
 Testes: `pnpm vitest run packages/conectores/tests/clickup.test.ts modules/clickup/tests apps/web/tests/clickup-persistencia.banco.test.ts apps/web/tests/clickup-integracao.banco.test.ts`; roteiro: `pnpm --filter @app/web conexoes:testar -- clickup.spec.ts`.
 
+Avisos do simulador são conferidos nos bytes recebidos e servem apenas para agendar uma releitura autorizada. A gravação e o trabalho são confirmados juntos; duplicatas e sequências antigas são ignoradas. A chave do canal fica cifrada e é removida com ele. A conferência periódica do simulador ocorre a cada 15 minutos e recria canais suspensos; interoperabilidade e latência reais não foram medidas. A perda de acesso à última conexão retira a tarefa da lista e preserva seus registros locais, com aviso genérico à pessoa. Corpo, assinatura e chave não entram no diagnóstico.
+
+Testes adicionais: `pnpm vitest run packages/conectores/tests/clickup-avisos.test.ts modules/clickup/tests/recebimento.test.ts apps/web/tests/clickup-avisos.banco.test.ts apps/web/tests/clickup-integracao.banco.test.ts infra/recuperacao/tests/banco.banco.test.ts`.
 A pessoa pode desativar o ClickUp em Ajustes: param os comandos, a busca, a carga na fila e a escolha na conexão; o que já veio segue legível.

@@ -6,12 +6,19 @@ import { type CapturaPresa, ehDeCaptura, presasDoMotor } from "@app/captura/loca
 import type { RascunhoNaFila } from "@app/cliente/envio";
 import { catalogoLocalDeHabitos, marcasNaFila } from "@app/habitos/local";
 import { catalogoLocalDeNotas, ehDeNota, presasDeNotas } from "@app/notas/local";
+import { catalogoLocalDeProjetos } from "@app/projetos/local";
 import type { CicloDeSincronizacao } from "@app/sync/ciclo";
 import { deCopiaRefeita, type Motor, type Resultado, type Visao } from "@app/sync/motor";
 import { colunaDoQuadro, SITUACOES, type Situacao } from "@app/tarefas/dominio";
 import { catalogoLocalDeTarefas } from "@app/tarefas/local";
 import type { CapturasNoServico, TextoNoServico } from "./capturas-no-envio.ts";
-import { type ConflitoParaResolver, escolhasDaFila } from "./escolhas-da-fila.ts";
+import {
+  type ConflitoParaResolver,
+  ehComandoDeProjeto,
+  escolhasDaFila,
+  escolhasDosProjetos,
+  presasDeProjetos,
+} from "./escolhas-da-fila.ts";
 
 export type SituacaoDoEnvio =
   "em_dia" | "sem_internet" | "enviando" | "esperando" | "precisa_de_voce";
@@ -32,9 +39,13 @@ export interface ResumoDoEnvio {
   capturas: PresaNaFila[];
 }
 
-/** Uma nota presa usa o cartão da captura, com o nome dela. */
-export type TipoDaFila = "tarefa" | "captura" | "nota" | "caderno";
-export type PresaNaFila = CapturaPresa & { sobre?: "nota"; tipoDaFila?: "nota" | "caderno" };
+/** Uma nota ou um projeto preso usa o cartão da captura, com o nome dele. */
+type TipoDoProjeto = "projeto" | "projeto_da_tarefa" | "vinculo_de_projeto";
+export type TipoDaFila = "tarefa" | "captura" | "nota" | "caderno" | TipoDoProjeto;
+export type PresaNaFila = CapturaPresa & {
+  sobre?: "nota" | "projeto";
+  tipoDaFila?: "nota" | "caderno" | TipoDoProjeto;
+};
 
 export type CamposDaNovaTarefa = {
   title: string;
@@ -139,10 +150,11 @@ export function criarEnvioNaTela(
         titulos.set(entity_id, fields.title);
     }
     const { conflitos: deTarefas, rascunhos } = escolhasDaFila(visao);
-    const conflitos = [...deTarefas, ...deCapturas.conflitos];
+    const conflitos = [...deTarefas, ...deCapturas.conflitos, ...escolhasDosProjetos(visao)];
     const emConflito = new Set(
-      conflitos.map(({ id, captura }) => `${captura ? "captura" : "tarefa"}~${id}`),
+      conflitos.map(({ id, captura, tipo }) => `${captura ? "captura" : (tipo ?? "tarefa")}~${id}`),
     );
+    const deProjetos = presasDeProjetos(visao);
     const chave = ({ command, entityId }: Visao["pendencias"][number]) => {
       const tipo = ehDeCaptura(command)
         ? "captura"
@@ -152,16 +164,19 @@ export function criarEnvioNaTela(
             ? "habito"
             : Object.hasOwn(catalogoLocalDeTarefas, command)
               ? "tarefa"
-              : command;
+              : (catalogoLocalDeProjetos[command]?.type ?? command);
       return `${tipo}~${entityId}`;
     };
     const marcas = marcasNaFila(visao);
     const marcasParadas = marcas.filter(({ presa }) => presa).length;
     const deMarca = new Set(marcas.map(({ operacao }) => operacao));
-    // Uma captura guardada e ainda não solta só espera o envio: a fila a solta sozinha.
+    // Uma captura guardada e ainda não solta só espera o envio: a fila a solta sozinha. O vínculo
+    // que espera a tarefa dele, também.
     const soEsperaEnvio = (pendencia: Visao["pendencias"][number]) =>
       pendencia.estado === "conferir" &&
-      (ehDeCaptura(pendencia.command) || ehDeNota(pendencia.command)) &&
+      (ehDeCaptura(pendencia.command) ||
+        ehDeNota(pendencia.command) ||
+        ehComandoDeProjeto(pendencia.command)) &&
       !deCopiaRefeita(pendencia);
     const presas = new Set(
       visao.pendencias
@@ -190,13 +205,20 @@ export function criarEnvioNaTela(
     );
     const capturas = new Set(
       visao.pendencias
-        .filter(({ command }) => ehDeCaptura(command) || ehDeNota(command))
+        .filter(
+          ({ command }) => ehDeCaptura(command) || ehDeNota(command) || ehComandoDeProjeto(command),
+        )
         .map(chave),
     );
     const paradas = [...presas].filter((id) => !emConflito.has(id) && !capturas.has(id)).length;
     const semInternet = semRede() || ultimo === "sem_rede";
     const situacao: SituacaoDoEnvio =
-      presas.size || soltos.length || deCapturas.presas.length || notas.length || marcasParadas
+      presas.size ||
+      soltos.length ||
+      deCapturas.presas.length ||
+      notas.length ||
+      deProjetos.length ||
+      marcasParadas
         ? "precisa_de_voce"
         : semInternet
           ? "sem_internet"
@@ -217,7 +239,7 @@ export function criarEnvioNaTela(
       })),
       paradas,
       ...(marcasParadas && { marcasParadas }),
-      capturas: [...deCapturas.presas, ...notas],
+      capturas: [...deCapturas.presas, ...notas, ...deProjetos],
     };
     const texto = JSON.stringify(novo);
     if (texto === escrito) return;
@@ -244,7 +266,7 @@ export function criarEnvioNaTela(
       void fonte.retomar();
     },
     async resolverConflito(conflito, escolhas) {
-      const { captura } = conflito;
+      const { captura, tipo = "tarefa" } = conflito;
       if (captura) {
         const lado = escolhas.text;
         if (!lado) throw new Error("Escolha um dos textos antes de salvar.");
@@ -273,7 +295,7 @@ export function criarEnvioNaTela(
               operacao: conflito.operacao,
               visto: conflito.visto,
             },
-            "tarefa",
+            tipo,
           );
         } else if (escolha === "outro") {
           const resolucao =
@@ -289,7 +311,7 @@ export function criarEnvioNaTela(
                   operacao: conflito.operacao,
                   visto: conflito.visto,
                 };
-          await fonte.resolver(conflito.id, resolucao, "tarefa");
+          await fonte.resolver(conflito.id, resolucao, tipo);
         } else {
           throw new Error("Essa alteração não pode ser enviada como está.");
         }
@@ -332,7 +354,7 @@ export function criarEnvioNaTela(
           visto: conflito.visto,
           correcoes,
         },
-        "tarefa",
+        tipo,
       );
       await depoisDeEscolher();
     },

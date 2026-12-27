@@ -144,6 +144,9 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let nota: NotaEmCopia?
     public let perfisDoPainel: PerfisDoPainelEmCopia?
     public let versaoDeNota: VersaoEmCopia?
+    public let projeto: ProjetoEmCopia?
+    public let vinculoDaTarefa: VinculoDaTarefaEmCopia?
+    public let vinculoDeProjeto: VinculoEmCopia?
 
     private enum Campo: String, CodingKey { case type, entity_id, version, operation, fields }
 
@@ -160,6 +163,11 @@ public struct MudancaDaCopia: Codable, Sendable {
         perfisDoPainel = type == "perfis_painel" ? try campos.decodeIfPresent(PerfisDoPainelEmCopia.self, forKey: .fields) : nil
         versaoDeNota = type == "versao_de_nota"
             ? try campos.decodeIfPresent(VersaoEmCopia.self, forKey: .fields) : nil
+        projeto = type == "projeto" ? try campos.decodeIfPresent(ProjetoEmCopia.self, forKey: .fields) : nil
+        vinculoDaTarefa = type == "projeto_da_tarefa"
+            ? try campos.decodeIfPresent(VinculoDaTarefaEmCopia.self, forKey: .fields) : nil
+        vinculoDeProjeto = type == "vinculo_de_projeto"
+            ? try campos.decodeIfPresent(VinculoEmCopia.self, forKey: .fields) : nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -174,6 +182,9 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encodeIfPresent(nota, forKey: .fields)
         try campos.encodeIfPresent(perfisDoPainel, forKey: .fields)
         try campos.encodeIfPresent(versaoDeNota, forKey: .fields)
+        try campos.encodeIfPresent(projeto, forKey: .fields)
+        try campos.encodeIfPresent(vinculoDaTarefa, forKey: .fields)
+        try campos.encodeIfPresent(vinculoDeProjeto, forKey: .fields)
     }
 
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
@@ -181,9 +192,12 @@ public struct MudancaDaCopia: Codable, Sendable {
         "caderno": { $0.caderno?.valido == true },
         "habito": { $0.habito?.valido == true },
         "nota": { $0.nota?.valido == true },
+        "projeto": { $0.projeto?.valido == true },
+        "projeto_da_tarefa": { $0.vinculoDaTarefa?.valido == true },
         "perfis_painel": { $0.perfisDoPainel?.valido == true },
         "tarefa": { $0.fields.map(validarTarefa) ?? false },
         "versao_de_nota": { $0.versaoDeNota?.valido == true },
+        "vinculo_de_projeto": { $0.vinculoDeProjeto?.valido == true },
     ]
     static var tiposConhecidos: [String] { formatos.keys.sorted() }
 
@@ -213,7 +227,8 @@ public struct MudancaDaCopia: Codable, Sendable {
         else { return false }
         switch operation {
         case "delete":
-            return fields == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil && versaoDeNota == nil
+            return fields == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil
+                && versaoDeNota == nil && projeto == nil && vinculoDaTarefa == nil && vinculoDeProjeto == nil
         case "upsert": return validar(self)
         default: return false
         }

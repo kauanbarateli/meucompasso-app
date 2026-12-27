@@ -109,7 +109,8 @@ export const registrosPedidos = z.object({
 });
 export const registroPedido = z.object({ tipo: tipoDeRegistro, alvo: z.uuid().toLowerCase() });
 
-const motivo = z.enum(["excluido", "sem_acesso"]);
+/** `sem_internet` só o Mac responde, para o tipo que a cópia dele não traz. */
+const motivo = z.enum(["excluido", "sem_acesso", "sem_internet"]);
 const itemLigado = z.object({
   id,
   version: versao,

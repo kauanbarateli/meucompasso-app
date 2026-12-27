@@ -5,6 +5,7 @@
 import type { Id } from "@app/base/identificadores";
 import type { RegistroVinculado, TipoVinculavel } from "@app/servidor/modulo";
 import { type Kysely, sql } from "kysely";
+import { TIPO_VINCULAVEL } from "../contrato.ts";
 
 interface Tabelas {
   agenda_events: {
@@ -28,9 +29,7 @@ const quando = ({ schedule, recurrence }: Definicao) =>
   recurrence ? "Repete" : schedule.date.split("-").reverse().join("/");
 
 export const compromissoVinculavel: TipoVinculavel = {
-  tipo: "compromisso",
-  titulo: "Compromissos",
-  icone: "calendario",
+  ...TIPO_VINCULAVEL,
   async listar({ banco, titular }, limite) {
     const linhas = await compromissos(banco, titular)
       .select(["id", "definition"])

@@ -195,3 +195,6 @@ export const respostaConexoesDeTranscricao = z.strictObject({
     }),
   ),
 });
+
+/** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
+export const TIPO_VINCULAVEL = { tipo: "reuniao", titulo: "Reuniões", icone: "legenda" } as const;

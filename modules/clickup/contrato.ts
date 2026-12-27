@@ -32,6 +32,7 @@ export const respostaCatalogo = z.object({
       quantidade: z.number().int(),
     }),
   ),
+  perdas: z.number().int().nonnegative(),
   descobrindo: z.boolean(),
   esperando: z.boolean(),
 });

@@ -131,6 +131,12 @@ export async function excluirConta(servidor: Servidor, titular: string) {
       ...(!atividade?.conserva ? ["DELETE FROM operation_receipts WHERE owner_id = $1"] : []),
       "DELETE FROM change_counters WHERE owner_id = $1",
       // Também sem cascata: o que veio do ClickUp sai antes da conexão, que sai com a conta.
+      "DELETE FROM clickup_notice_losses WHERE owner_id = $1",
+      "DELETE FROM clickup_notice_events WHERE owner_id = $1",
+      "DELETE FROM clickup_notice_watermarks WHERE owner_id = $1",
+      "DELETE FROM clickup_notice_pending WHERE owner_id = $1",
+      "DELETE FROM connection_private.connection_secrets WHERE owner_id = $1 AND id IN (SELECT id FROM clickup_notice_channels WHERE owner_id = $1)",
+      "DELETE FROM clickup_notice_channels WHERE owner_id = $1",
       "DELETE FROM clickup_status_groups WHERE owner_id = $1",
       "DELETE FROM clickup_discoveries WHERE owner_id = $1",
       "DELETE FROM clickup_load_items WHERE owner_id = $1",

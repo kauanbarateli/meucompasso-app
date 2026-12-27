@@ -56,6 +56,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  * Consulta fora daqui não leva nenhum. A mesma lista está no app, que é quem recusa.
  */
 const MES = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
+const TIPO_DE_REGISTRO = /^[a-z][a-z_]{0,39}$/;
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
@@ -74,6 +75,11 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   detalheDaTarefa: { id: ID },
   detalheDoEvento: { id: ID },
   detalheDoHabito: { id: ID },
+  detalheDoProjeto: { id: ID },
+  itensDoProjeto: { id: ID, tipo: TIPO_DE_REGISTRO },
+  projetoDaTarefa: { id: ID },
+  projetosDoRegistro: { tipo: TIPO_DE_REGISTRO, alvo: ID },
+  registrosVinculaveis: { id: ID, tipo: TIPO_DE_REGISTRO },
   extratoDoMes: { mes: MES },
   gastosDoDia: { dia: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
   gastosDoPeriodo: { periodo: /^(?:semana|mes)$/ },
@@ -96,6 +102,9 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   tarefaNoClickUp: ["identificador"],
   eventosDoGoogle: ["conexao"],
   avisoDoItem: ["tipo", "id"],
+  itensDoProjeto: ["id"],
+  projetosDoRegistro: ["tipo", "alvo"],
+  registrosVinculaveis: ["id"],
   historicoDeLeitura: ["id"],
   detalheDaTranscricao: ["id"],
   trechosDaTranscricao: ["id"],

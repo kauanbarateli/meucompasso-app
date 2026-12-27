@@ -22,7 +22,7 @@ A captura não conhece nenhum. Quem monta entrega cada um duas vezes, com o mesm
 
 ## Invariantes
 
-- Uma captura tem um destino só. Converter de novo, do mesmo aparelho ou de outro, responde aplicado e não cria nada.
+- Uma captura tem um destino só. Converter de novo, do mesmo aparelho ou de outro, responde aplicado e não cria nada. O recibo vem sem número de mudança, e quem pediu é avisado do que não foi gravado: na tela, ou em "Envio deste Mac" quando o envio saiu da fila.
 - A captura e o destino mudam na mesma transação.
 - Desfazer só apaga o destino que continua como nasceu.
 - Excluir o destino não apaga a captura. Excluir a captura não apaga o destino.

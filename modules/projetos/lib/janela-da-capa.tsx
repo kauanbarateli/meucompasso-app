@@ -191,7 +191,7 @@ export function JanelaDaCapa({
             largura={imagem.width}
             altura={imagem.height}
             proporcao={5 / 4}
-            aplicar={(area) => void aplicar(area)}
+            aplicar={(area: CoordenadasDoRecorte) => void aplicar(area)}
             cancelar={() => void cancelar()}
           />
         ) : (

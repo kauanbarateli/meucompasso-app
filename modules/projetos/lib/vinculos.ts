@@ -21,6 +21,7 @@ import {
   VINCULOS,
 } from "../contrato.ts";
 import { projetoGuardado, projetosVivos } from "./leitura.ts";
+import { montarEscolha, montarGrupos, montarProjetosDoRegistro } from "./montagem.ts";
 import { tabelas } from "./tabelas.ts";
 import { reunirVinculaveis, type Vinculavel } from "./vinculaveis.ts";
 
@@ -209,55 +210,16 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
       .orderBy("created_at")
       .orderBy("id")
       .execute();
-    const porTipo = new Map<string, typeof ligados>();
-    for (const linha of ligados) {
-      const doTipo = porTipo.get(linha.kind);
-      if (doTipo) doTipo.push(linha);
-      else porTipo.set(linha.kind, [linha]);
-    }
-    // Na ordem em que os tipos foram registrados; o que perdeu o registro vem por último.
-    const ordem = [...tipos().keys()].filter((tipo) => porTipo.has(tipo));
-    ordem.push(...[...porTipo.keys()].filter((tipo) => !tipos().has(tipo)));
-    return Promise.all(
-      ordem.map(async (nome) => {
-        const todos = porTipo.get(nome) ?? [];
-        const pagina = todos.slice(0, nome === inteiro ? VINCULOS.inteiro : VINCULOS.pagina);
-        const ler = await lerDoTipo(
-          contexto,
-          nome,
-          pagina.map((linha) => linha.target_id as Id),
-        );
-        const tipo = tipos().get(nome);
-        return {
-          tipo: nome,
-          titulo: tipo?.titulo ?? "Outros itens",
-          icone: tipo?.icone ?? "vinculo",
-          total: todos.length,
-          itens: pagina.map((linha) => ({
-            id: linha.id,
-            version: linha.version,
-            alvo: linha.target_id,
-            ...aparencia(ler(linha.target_id as Id)),
-          })),
-        };
-      }),
-    );
+    return montarGrupos(ligados, tipos(), inteiro, async (nome, alvos) => {
+      const ler = await lerDoTipo(contexto, nome, alvos as Id[]);
+      return (alvo) => ler(alvo as Id);
+    });
   }
-
-  /** Sem acesso ou excluído, nada do original sai daqui: nem o título que ele tinha. */
-  const aparencia = (lido: RegistroVinculado) =>
-    "indisponivel" in lido
-      ? { titulo: null, situacao: null, destino: null, indisponivel: lido.indisponivel }
-      : { ...lido, indisponivel: null };
 
   /** Para escolher, no projeto, o tipo e depois o registro. */
   const registrosVinculaveis: Consulta<
     { id: string; tipo?: string | undefined },
-    {
-      tipos: { tipo: string; titulo: string }[];
-      tipo: string | null;
-      registros: { id: Id; titulo: string; situacao: string | null; ligado: boolean }[];
-    } | null
+    ReturnType<typeof montarEscolha> | null
   > = {
     ...RESERVADO,
     entrada: registrosPedidos,
@@ -278,11 +240,7 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
             ).map((linha) => linha.target_id)
           : [],
       );
-      return {
-        tipos: alcancados.map((um) => ({ tipo: um.tipo, titulo: um.titulo })),
-        tipo: escolhido?.tipo ?? null,
-        registros: lidos.map((lido) => ({ ...lido, ligado: ligados.has(lido.id) })),
-      };
+      return montarEscolha(alcancados, escolhido?.tipo ?? null, lidos, ligados);
     },
     montar: (lidos) => lidos,
   };
@@ -290,14 +248,7 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
   /** Do lado do registro: os projetos em que ele está e os que ainda pode entrar. */
   const projetosDoRegistro: Consulta<
     { tipo: string; alvo: string },
-    {
-      projetos: {
-        id: string;
-        nome: string;
-        arquivado: boolean;
-        ligacao: { id: string; version: number } | null;
-      }[];
-    } | null
+    ReturnType<typeof montarProjetosDoRegistro> | null
   > = {
     ...RESERVADO,
     entrada: registroPedido,
@@ -313,16 +264,7 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
             .execute()
         ).map((linha) => [linha.project_id, { id: linha.id, version: linha.version }]),
       );
-      return {
-        projetos: (await projetosVivos(contexto))
-          .map(({ id, name, archived }) => ({
-            id,
-            nome: name,
-            arquivado: archived,
-            ligacao: ligacoes.get(id) ?? null,
-          }))
-          .filter((projeto) => !projeto.arquivado || projeto.ligacao),
-      };
+      return montarProjetosDoRegistro(await projetosVivos(contexto), ligacoes);
     },
     montar: (lidos) => lidos,
   };

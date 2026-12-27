@@ -196,15 +196,23 @@ describe("montagem do serviço", () => {
   });
 
   it("troca os módulos pelos ids e recusa um substituto fora do registro", () => {
-    const [conta, tarefas, biblioteca, arquivos] = MODULOS;
+    const conta = MODULOS.find((modulo) => modulo.id === "conta");
+    const arquivos = MODULOS.find((modulo) => modulo.id === "arquivos");
+    if (!conta || !arquivos) throw new Error("Conta ou Arquivos não registrados.");
     const contaConfigurada = { ...conta };
     const arquivosConfigurados = { ...arquivos };
     const resultado = comConfigurados(MODULOS, [arquivosConfigurados, contaConfigurada]);
 
-    expect(resultado[0]).toBe(contaConfigurada);
-    expect(resultado[1]).toBe(tarefas);
-    expect(resultado[2]).toBe(biblioteca);
-    expect(resultado[3]).toBe(arquivosConfigurados);
+    expect(resultado.map(({ id }) => id)).toEqual(MODULOS.map(({ id }) => id));
+    for (const modulo of resultado) {
+      const esperado =
+        modulo.id === "conta"
+          ? contaConfigurada
+          : modulo.id === "arquivos"
+            ? arquivosConfigurados
+            : MODULOS.find((original) => original.id === modulo.id);
+      expect(modulo).toBe(esperado);
+    }
     expect(() => comConfigurados(MODULOS, [{ ...conta, id: "desconhecido" }])).toThrow(
       "Módulo configurado fora de MODULOS: desconhecido.",
     );

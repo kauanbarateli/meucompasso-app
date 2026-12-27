@@ -11,6 +11,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `simulador-ia.ts` | resposta sintética, demora, recusa e registro do que o teste enviou |
 | `simulador.ts` | o provedor de faz de conta, com roteiro de falhas |
 | `clickup/tarefas.ts` | leitura de espaços, pastas, listas e páginas de tarefas pelo transporte recebido |
+| `clickup/avisos.ts` | verificação de assinatura sobre bytes e validação da pista sintética |
+| `clickup/simulador-de-avisos.ts` | canais sintéticos, suspensão e recriação sem rede |
 | `clickup/simulador.ts` | contas, páginas, revogação e limite de pedidos em memória, sem rede |
 | `autorizacao.ts` | o que um conector entrega para uma conta ser conectada: endereço, troca com PKCE, renovação e revogação |
 | `simulador-autorizacao.ts` | provedor sintético de autorização: concessão parcial, recusa, revogação, demora, resposta perdida e troca de identidade |

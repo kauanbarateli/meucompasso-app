@@ -1,3 +1,4 @@
+import type { criarServicoDeAvisosSimulado } from "@app/conectores/clickup/simulador-de-avisos";
 import type { TransporteClickUp } from "@app/conectores/clickup/tarefas";
 import { criarAutorizadorGoogle } from "@app/conectores/google/autorizacao";
 import type { ProvedorSimulado } from "@app/conectores/simulador-autorizacao";
@@ -6,6 +7,7 @@ import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
 export type ProvedorDeDesenvolvimento = Provedor & {
   autorizador: ProvedorSimulado;
   transportarClickUp?: TransporteClickUp;
+  avisosClickUp?: ReturnType<typeof criarServicoDeAvisosSimulado>;
 };
 
 type CadastroDeDesenvolvimento = (origem: string) => readonly ProvedorDeDesenvolvimento[];

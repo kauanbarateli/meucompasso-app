@@ -221,7 +221,10 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   },
   {
     tabela: "identity.email_suppression",
-    colunas: colunas({ identificacao: "address_hash", tecnico: "reason expires_at notice_only" }),
+    colunas: colunas({
+      identificacao: "address_hash",
+      tecnico: "reason expires_at notice_only general_until",
+    }),
     guarda:
       "Um resumo do endereço que devolveu uma mensagem ou reclamou dela, e se a reclamação é só dos avisos.",
     para: "Parar de enviar para esse endereço ou só desligar os avisos.",

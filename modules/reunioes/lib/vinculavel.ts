@@ -3,6 +3,7 @@ import { lerTranscricoesDoDrive, listarTranscricoesDoDrive } from "@app/arquivos
 import type { Id } from "@app/base/identificadores";
 import { diaCivilDe, instante } from "@app/base/tempo";
 import type { Contexto, RegistroVinculado, TipoVinculavel } from "@app/servidor/modulo";
+import { TIPO_VINCULAVEL } from "../contrato.ts";
 
 function quando(iniciadaEm: string | null, { fuso }: Contexto) {
   if (!iniciadaEm) return null;
@@ -11,9 +12,7 @@ function quando(iniciadaEm: string | null, { fuso }: Contexto) {
 }
 
 export const reuniaoVinculavel: TipoVinculavel = {
-  tipo: "reuniao",
-  titulo: "Reuniões",
-  icone: "legenda",
+  ...TIPO_VINCULAVEL,
   async listar(contexto, limite) {
     return (await listarTranscricoesDoDrive(contexto, limite)).map((lida) => ({
       id: lida.id,

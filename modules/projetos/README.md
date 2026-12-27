@@ -21,7 +21,12 @@ Projeto com as tarefas ligadas a ele, o quanto falta, com a conta à mostra, e o
 - **Só no aplicativo.** As leituras trazem títulos.
 - O nome do projeto não vai para recibo, diário nem diagnóstico.
 
-A decisão está no ADR 0060. O uso sem internet no Mac ainda não existe.
+A decisão está no ADR 0060. No Mac, a leitura sem internet sai de `local.ts`, sobre a cópia e pela mesma montagem do serviço (`lib/montagem.ts`). 
+No Mac, a escrita sem internet entra na fila do motor com as regras do Quadro (ADR 0077): só sobre o que a tela mostrou, sem passar na frente do que já está guardado, e o conflito resolvido em "Envio deste Mac", por campo ou pela ação. O vínculo de uma tarefa que nunca foi ligada existe sem linha na cópia (`semRegistro`, no catálogo). Desfazer uma exclusão ou um desvínculo tira da fila o que ainda não saiu; o que já saiu, só o serviço restaura. Concluir e reabrir pela página saem sozinhos quando a rede volta.
+
+Limite: "Nova tarefa" pela página, sem rede, fica para confirmar em Tarefas, pela regra de envio de Tarefas; o vínculo dela espera e sai depois.
+
+Teste do Mac: `pnpm vitest run apps/mac/tests/projetos-no-mac.test.ts apps/mac/tests/projetos-escrita-no-mac.test.ts apps/mac/tests/paridade-projetos.banco.test.ts packages/sync`.
 
 Teste: `pnpm vitest run modules/projetos apps/web/tests/projetos.banco.test.ts apps/web/tests/vinculos.banco.test.ts`.
 

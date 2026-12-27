@@ -43,6 +43,13 @@ import {
   SeuDia,
   type TelaRegistrada,
 } from "@app/painel/interface";
+import {
+  blocoDeProjetos,
+  campoDoProjeto,
+  colunaDoProjeto,
+  ProjetosDoRegistro,
+  TelaProjetos,
+} from "@app/projetos/interface";
 import { DispositivosDeTranscricao } from "@app/reunioes/interface";
 import {
   type AcaoRegistradaDaBarra,
@@ -53,7 +60,7 @@ import {
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
-import { createContext, createElement, Fragment, useContext } from "react";
+import { type ComponentProps, createContext, createElement, Fragment, useContext } from "react";
 import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
@@ -80,17 +87,43 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDoDriveNoMac,
   { ...blocoDeLeituraAtual, modelos: ["faculdade"] },
   blocoDaAgenda,
+  blocoDeProjetos,
 ];
+/** O campo do projeto sai do detalhe com Projetos desativado; a tarefa segue igual. */
+const campoDoProjetoSeAtivo = {
+  ...campoDoProjeto,
+  Acao: (props: ComponentProps<typeof campoDoProjeto.Acao>) =>
+    createElement(SeAtiva, { modulo: "projetos" }, createElement(campoDoProjeto.Acao, props)),
+};
+/** "Projetos" junto de um registro que não é tarefa; sai com a área desativada. */
+const projetosDo = (tipo: string, id: string) =>
+  createElement(SeAtiva, { modulo: "projetos" }, createElement(ProjetosDoRegistro, { tipo, id }));
+const projetosDaNota = {
+  id: "projetos",
+  Acao: ({ nota }: { nota: { id: string } }) => projetosDo("nota", nota.id),
+};
+const NoEventoDaAgenda = ({ evento }: { evento: { id: string } }) =>
+  createElement(
+    Fragment,
+    null,
+    createElement(AvisoNoEvento, { evento }),
+    projetosDo("compromisso", evento.id),
+  );
+const ProjetosNoLivro = ({ livro }: { livro: { id: string } }) => projetosDo("livro", livro.id);
+const ProjetosNoVideo = ({ obra }: { obra: { id: string; tipo: "series" | "film" } }) =>
+  projetosDo(obra.tipo === "series" ? "serie" : "filme", obra.id);
 const buscaDoClickUpSeAtiva = {
   ...buscaDoClickUp,
   Acao: () => createElement(SeAtiva, { modulo: "clickup" }, createElement(buscaDoClickUp.Acao)),
 };
 export const ACOES_DA_BARRA_DE_TAREFAS: readonly AcaoRegistradaDaBarra[] = [buscaDoClickUpSeAtiva];
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
+  campoDoProjetoSeAtivo,
   acaoDeReservarTempo,
   origemDaTarefa,
   avisoDaTarefa,
 ];
+export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
 
 const AvisoDeEmailNoMac = () => <AvisoDeEmailPendente somenteNavegador />;
 /** Onde cada tipo de aviso abre o seu item. */
@@ -110,7 +143,7 @@ const SeuDiaDaCasca = () => {
     fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
   });
 };
-const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: AvisoNoEvento });
+const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
 
 const TelaPainel = () => {
   const { pessoa, erro } = usePessoaDoPerfil();
@@ -280,10 +313,15 @@ const TelaDasNotas = () => {
   const { dados } = useMinhaConta();
   return createElement(TelaNotas, {
     fuso: dados?.fuso ?? undefined,
-    extras: [origemDaNota, obrasDaNota],
+    extras: [origemDaNota, obrasDaNota, projetosDaNota],
   });
 };
-const TelaDaBiblioteca = () => createElement(Biblioteca, { trechoDaNota: TrechoDaNota });
+const TelaDaBiblioteca = () =>
+  createElement(Biblioteca, {
+    noLivro: ProjetosNoLivro,
+    noVideo: ProjetosNoVideo,
+    trechoDaNota: TrechoDaNota,
+  });
 
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: "/", icone: "painel", Tela: TelaPainel },
@@ -296,6 +334,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     Contador: ContadorDeTarefas,
   },
   { ...telaDaAgenda, Tela: TelaDaAgendaComAviso },
+  {
+    id: "projetos",
+    titulo: "Projetos",
+    endereco: "/projetos",
+    icone: "pastas",
+    Tela: TelaProjetos,
+  },
   {
     id: "habitos",
     titulo: "Hábitos",

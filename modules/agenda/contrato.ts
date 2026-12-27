@@ -324,3 +324,10 @@ export const respostaReservasDaTarefa = z.object({
     .max(LIMITE_DE_RESERVAS_DA_TAREFA),
   limited: z.boolean(),
 });
+
+/** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
+export const TIPO_VINCULAVEL = {
+  tipo: "compromisso",
+  titulo: "Compromissos",
+  icone: "calendario",
+} as const;

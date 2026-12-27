@@ -169,6 +169,19 @@ export function criarProjetosNoServidor({
       ...vinculos.comandos,
     },
     consultas: { ...consultas, ...vinculos.consultas },
+    copia: [
+      { tipo: "projeto", consulta: "projetos", vista: "sync_project_records" },
+      {
+        tipo: "projeto_da_tarefa",
+        consulta: "projetosDasTarefas",
+        vista: "sync_project_task_records",
+      },
+      {
+        tipo: "vinculo_de_projeto",
+        consulta: "itensDoProjeto",
+        vista: "sync_project_link_records",
+      },
+    ],
     excluidos: {
       prazoEmDias: DIAS_PARA_DESFAZER_EXCLUSAO,
       async apagarAnteriores(contexto, limite) {

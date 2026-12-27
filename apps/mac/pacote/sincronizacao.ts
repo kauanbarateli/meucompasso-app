@@ -11,6 +11,7 @@ import { catalogoLocalDeHabitos } from "@app/habitos/local";
 import { catalogoLocalDeNotas } from "@app/notas/local";
 import { ID_DO_ESTADO_DO_PAINEL } from "@app/painel/dominio";
 import { catalogoLocalDoPainel } from "@app/painel/local";
+import { catalogoLocalDeProjetos } from "@app/projetos/local";
 import { armazemPersistente, type LinhaDoArmazem } from "@app/sync/armazem";
 import { criarCicloDeSincronizacao } from "@app/sync/ciclo";
 import { criarMotor, type Resultado } from "@app/sync/motor";
@@ -191,6 +192,7 @@ export function criarSincronizacaoDoMac(
       ...catalogoLocalDeHabitos,
       ...catalogoLocalDeNotas,
       ...catalogoLocalDoPainel,
+      ...catalogoLocalDeProjetos,
     },
     registrosIniciais: [
       {

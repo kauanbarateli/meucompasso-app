@@ -10,7 +10,9 @@ import {
   type NotaLida,
   type NotaNaLista,
   type ResumoDosCadernos,
+  TIPO_VINCULAVEL,
   type VersoesDaNota,
+  vinculoDaNota,
 } from "./contrato.ts";
 import { type Documento, lerDocumento, primeiraLinha, textoDoDocumento } from "./dominio.ts";
 
@@ -601,3 +603,26 @@ export function presasDeNotas({ pendencias }: Visao): NotaPresa[] {
     ];
   });
 }
+
+/** A nota como registro que se liga a outro, sem o serviço. O documento não sai daqui. */
+export const notaVinculavelNoAparelho = {
+  ...TIPO_VINCULAVEL,
+  ler(visao: Visao, alvos: readonly string[]) {
+    const notas = new Map(notasDoMotor(visao).notas.map((nota) => [nota.id, nota]));
+    return new Map(
+      alvos.flatMap((id) => {
+        const nota = notas.get(id);
+        return nota ? [[id, vinculoDaNota(nota)] as const] : [];
+      }),
+    );
+  },
+  listar(visao: Visao, limite: number) {
+    return notasDoMotor(visao)
+      .notas.sort((a, b) => b.changed_at.localeCompare(a.changed_at) || a.id.localeCompare(b.id))
+      .slice(0, limite)
+      .map((nota) => {
+        const { titulo, situacao } = vinculoDaNota(nota);
+        return { id: nota.id, titulo, situacao };
+      });
+  },
+};

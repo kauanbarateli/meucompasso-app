@@ -50,3 +50,10 @@ export interface ConsultaDoDrive {
   total_bytes: number;
   trash_bytes: number;
 }
+
+/** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
+export const TIPO_VINCULAVEL = {
+  tipo: "arquivo",
+  titulo: "Arquivos do Drive",
+  icone: "arquivo",
+} as const;

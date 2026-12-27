@@ -14,7 +14,7 @@ import {
 } from "react";
 import { respostaCapturas } from "../contrato.ts";
 import { CONSULTAS, desfazerConversao, editar, excluir } from "./comandos.ts";
-import { type DestinoNaTela, destinoQueJaHavia } from "./destinos.ts";
+import { avisoDeJaConvertida, type DestinoNaTela, destinoQueJaHavia } from "./destinos.ts";
 import { useEnvio } from "./envio.ts";
 import { type Feito, JanelaDeCaptura, type Modo } from "./janela.tsx";
 
@@ -22,6 +22,8 @@ export interface Aviso {
   texto: string;
   erro?: boolean;
   desfazer?: { comando: Comando; feito: string; consultas: readonly string[] };
+  /** Onde conferir o que já estava gravado. */
+  conferir?: string | undefined;
   /** Para onde o foco volta quando o aviso sai. */
   origem?: HTMLElement | null | undefined;
 }
@@ -110,7 +112,7 @@ export function ProvedorDeCaptura({
   const [aviso, setAviso] = useState<(Aviso & { numero: number }) | null>(null);
   const numeros = useRef(0);
   const revalidar = useRevalidar();
-  const { dados: porta } = useCliente();
+  const { dados: porta, navegacao } = useCliente();
   const { emOrdem, enviando } = useEnvio();
 
   const abrir = useCallback((modo: Modo = { tipo: "nova" }, acionador?: HTMLElement | null) => {
@@ -136,17 +138,21 @@ export function ProvedorDeCaptura({
 
   /** O aviso diz o destino que a captura tem, e não o que acabou de ser escolhido. */
   async function avisarDoFeito(feito: Feito, antes: string | null, origem: HTMLElement | null) {
-    const { captura, destino, nesteAparelho, recusa } = feito;
+    const { captura, destino, nesteAparelho, recusa, naoGravado } = feito;
     if (destino && !nesteAparelho && !recusa) {
       const real = await porta
         .consultar("capturas", { id: captura.id })
-        .then((lido) => destinoQueJaHavia(respostaCapturas.parse(lido), captura.id, destino.id))
+        // Sem nada gravado agora, o que houver lá é de antes, mesmo com o identificador pedido.
+        .then((lido) =>
+          destinoQueJaHavia(respostaCapturas.parse(lido), captura.id, naoGravado ? "" : destino.id),
+        )
         // Sem a leitura, vale o que o recibo confirmou.
         .catch(() => null);
-      if (real) {
-        const tipo = destinos.find((opcao) => opcao.tipo === real.type);
-        const virou = tipo?.rotulo.toLowerCase() ?? "outro registro";
-        avisar({ texto: `Esta captura já tinha virado ${virou}. Nada novo foi criado.`, origem });
+      if (real || naoGravado) {
+        avisar({
+          ...avisoDeJaConvertida(destinos, destino.tipo, real?.type, naoGravado),
+          origem,
+        });
         return;
       }
     }
@@ -210,6 +216,20 @@ export function ProvedorDeCaptura({
         <div className={`aviso captura-aviso aviso--${aviso.erro ? "erro" : "sucesso"}`}>
           <Icone nome={aviso.erro ? "erro" : "concluido"} className="aviso-icone" />
           <span aria-hidden="true">{aviso.texto}</span>
+          {aviso.conferir && (
+            <a
+              className="botao botao--texto"
+              href={aviso.conferir}
+              onClick={(evento) => {
+                if (evento.button !== 0 || evento.metaKey || !aviso.conferir) return;
+                evento.preventDefault();
+                setAviso(null);
+                navegacao.irPara(aviso.conferir);
+              }}
+            >
+              Conferir
+            </a>
+          )}
           {aviso.desfazer && (
             <Botao variante="texto" carregando={enviando} onClick={() => void desfazer(aviso)}>
               Desfazer

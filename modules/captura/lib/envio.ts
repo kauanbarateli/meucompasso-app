@@ -4,14 +4,17 @@ import {
   FalhaDeDados,
   FalhaGuardadaNaFila,
   type Operacao,
+  type PortaDeDados,
 } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { useRef, useState } from "react";
+import { respostaCapturas } from "../contrato.ts";
 
 export type Resultado =
-  | { tipo: "aplicado" }
+  /** `semGravar`: o serviço deu a conversão por feita e não gravou o que foi pedido agora. */
+  | { tipo: "aplicado"; semGravar?: boolean }
   /** Sem rede no Mac: está na fila, cifrado, e segue quando a rede voltar. */
-  | { tipo: "neste_aparelho" }
+  | { tipo: "neste_aparelho"; semGravar?: boolean }
   /**
    * `passo` diz qual dos comandos não entrou: os anteriores entraram. `semResposta`: não se sabe
    * se entrou, e só o reenvio da mesma operação responde.
@@ -19,6 +22,15 @@ export type Resultado =
   | { tipo: "nao_entrou"; passo: number; mensagem: string; semResposta: boolean };
 
 const RECUSA = "Mudou em outro lugar. Confira e tente de novo.";
+
+/** A captura que o serviço já tem com este identificador, em qualquer das listas. */
+export async function capturaGuardada(porta: PortaDeDados, id: string) {
+  const lido = respostaCapturas.parse(await porta.consultar("capturas", { id }));
+  const item = [...lido.pendentes, ...lido.arquivadas, ...lido.convertidas].find(
+    (outra) => outra.id === id,
+  );
+  return item && { version: item.version, text: item.text };
+}
 
 /**
  * Envia em ordem, cada um depois do anterior (`after`). Sem resposta, o mesmo conteúdo sai de novo
@@ -37,6 +49,7 @@ export function useEnvio() {
     setEnviando(true);
     let anterior: Operacao | null = null;
     let neste = false;
+    let semGravar = false;
     try {
       for (const [passo, comando] of comandos.entries()) {
         const chave = JSON.stringify(comando);
@@ -52,6 +65,8 @@ export function useEnvio() {
             const mensagem = recibo.message ?? RECUSA;
             return { tipo: "nao_entrou", passo, mensagem, semResposta: false };
           }
+          // Só a conversão: já feita, o serviço responde "aplicado" sem número de mudança.
+          semGravar ||= comando.command === "converterCaptura" && recibo.change_number === null;
         } catch (erro) {
           if (erro instanceof FalhaGuardadaNaFila) neste = true;
           else {
@@ -63,7 +78,7 @@ export function useEnvio() {
         anterior = operacao;
       }
       operacoes.current.clear();
-      return { tipo: neste ? "neste_aparelho" : "aplicado" };
+      return { tipo: neste ? "neste_aparelho" : "aplicado", semGravar };
     } finally {
       noAr.current = false;
       setEnviando(false);

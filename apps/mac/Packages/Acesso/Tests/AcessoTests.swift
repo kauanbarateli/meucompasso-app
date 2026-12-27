@@ -414,6 +414,35 @@ final class AcessoTests: XCTestCase {
         XCTAssertEqual(Emissor.renovacoesPedidas, 1)
     }
 
+    func testOitoHorasParadoSemRedePreservaAcessoERenovaNoPrimeiroUsoComRede() async throws {
+        let aviso = Anotado()
+        let acesso = acesso(espera: .milliseconds(40), aoRetomarLeitura: { aviso.anotar("retomou") })
+        try await entrar(acesso)
+        relogio.avancar(8 * 60 * 60)
+        XCTAssertEqual(Emissor.renovacoesPedidas, 0, "não renova só porque o tempo passou")
+        let contaAntes = await acesso.conta()
+        XCTAssertEqual(contaAntes, "conta-a")
+
+        Emissor.mudar { $0.semRede = true }
+        do {
+            _ = try await acesso.credencialParaLeitura()
+            XCTFail("sem rede não há credencial renovada")
+        } catch {
+            XCTAssertEqual(error as? FalhaDeAcesso, .semInternet)
+        }
+        let contaSemRede = await acesso.conta()
+        XCTAssertEqual(contaSemRede, "conta-a")
+        let situacao = await acesso.situacao()
+        XCTAssertEqual(situacao, SituacaoDoAcesso(.conectado))
+
+        Emissor.mudar { $0.semRede = false }
+        try await esperarAviso(aviso)
+        let credencial = try await acesso.credencialParaLeitura()
+        XCTAssertEqual(credencial.token, "acesso-2")
+        XCTAssertEqual(credencial.conta, "conta-a")
+        XCTAssertGreaterThanOrEqual(Emissor.renovacoesPedidas, 2)
+    }
+
     func testLeiturasHorariasEmOitoHorasContamAsRenovacoesNativas() async throws {
         let acesso = acesso()
         try await entrar(acesso)

@@ -1,18 +1,21 @@
+import { randomBytes } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
 import {
   apagarCopiaDaConexao,
   criarClickupNoServidor,
   origemDeTarefasClickUp,
+  registrarAvisoClickUp,
 } from "@app/clickup/servidor";
 import {
   criarClickUpSimulado,
   type DadosSimuladosClickUp,
 } from "@app/conectores/clickup/simulador";
+import { criarServicoDeAvisosSimulado } from "@app/conectores/clickup/simulador-de-avisos";
 import { conexoesParaIa, criarConexoes } from "@app/conexoes/servidor";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarApi } from "@app/servidor/api";
-import type { Contexto, Ler } from "@app/servidor/modulo";
+import { agendar, type Contexto, type Ler } from "@app/servidor/modulo";
 import { criarSegredos } from "@app/servidor/segredos";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { ordenarColunaDoQuadro } from "@app/tarefas/dominio";
@@ -220,7 +223,9 @@ it("carrega 201 tarefas em páginas sem repetir e retira as que deixaram de ser 
   const conexao = await conectar(p, dados(201, 201));
   await preparar(p, conexao);
   await carregar(p, conexao);
-  expect(await lista(p)).toHaveLength(201);
+  const antes = await lista(p);
+  expect(antes).toHaveLength(201);
+  const retirada = antes.find((item: { title: string }) => item.title === "Tarefa 200");
   await carregar(p, conexao);
   expect(await lista(p)).toHaveLength(201);
   const token = tokens.get(conexao);
@@ -228,6 +233,17 @@ it("carrega 201 tarefas em páginas sem repetir e retira as que deixaram de ser 
   simulado.registrar(token, dados(201, 200));
   await carregar(p, conexao);
   expect(await lista(p)).toHaveLength(200);
+  const catalogo = await p.consulta("catalogoClickUp", { conexao });
+  expect(catalogo.corpo.data.perdas).toBe(1);
+  const vinculo = await ambiente.banco.comoPessoa(p.titular, (banco) =>
+    banco
+      .selectFrom("clickup_task_links")
+      .select("id")
+      .where("owner_id", "=", p.titular)
+      .where("id", "=", retirada.id)
+      .executeTakeFirst(),
+  );
+  expect(vinculo).toBeDefined();
 });
 
 it("espera o limite do provedor e continua sozinho sem marcar falha", async () => {
@@ -386,4 +402,119 @@ it("desativar o ClickUp bloqueia comandos e conserva a leitura da cópia", async
   });
   expect(comando.corpo.error?.code).toBe("modulo_desativado");
   expect(await lista(p)).toMatchObject([{ source: { id: "clickup" } }]);
+});
+
+it("aviso repetido relê uma vez; aviso antigo não substitui o estado atual", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(1, 1));
+  await preparar(p, conexao);
+  await carregar(p, conexao);
+  const canal = ambiente.novoId();
+  await ambiente.banco.comoPessoa(p.titular, (banco) =>
+    banco
+      .insertInto("clickup_notice_channels")
+      .values({
+        owner_id: p.titular,
+        id: canal,
+        connection_id: conexao,
+        workspace_id: "sintetico",
+        generation: 1,
+        health: "active",
+        checked_at: ambiente.relogio.agora(),
+      })
+      .execute(),
+  );
+  const token = tokens.get(conexao);
+  if (!token) throw new Error("Token sintético ausente.");
+  const atualizados = dados(1, 1);
+  simulado.registrar(token, {
+    ...atualizados,
+    tasks: atualizados.tasks.map((item) => ({
+      ...item,
+      status: { status: "Concluída", type: "closed" },
+      date_closed: String(Date.parse(ambiente.relogio.agora())),
+    })),
+  });
+  const registrar = (evento: string, sequencia: number) =>
+    ambiente.banco.comoPessoa(p.titular, (banco) =>
+      registrarAvisoClickUp(
+        { banco, titular: p.titular, fuso: fuso("UTC"), agora: ambiente.relogio.agora() },
+        ids,
+        portas,
+        canal,
+        { evento, tarefa: "tarefa-0", sequencia },
+      ),
+    );
+  expect(await registrar("um", 2)).toBe("gravado");
+  expect(await registrar("um", 2)).toBe("ignorado");
+  expect(await registrar("um", 2)).toBe("ignorado");
+  await executarFila();
+  expect(await lista(p)).toMatchObject([
+    { status: "done", source: { original_status: "Concluída" } },
+  ]);
+  simulado.registrar(token, dados(1, 1));
+  expect(await registrar("antigo", 1)).toBe("ignorado");
+  await executarFila();
+  expect(await lista(p)).toMatchObject([{ status: "done" }]);
+});
+
+it("a conferência periódica recupera canal suspenso e mudanças não avisadas", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(1, 1));
+  await preparar(p, conexao);
+  await carregar(p, conexao);
+  const canal = ambiente.novoId();
+  const servico = criarServicoDeAvisosSimulado();
+  const segredos = criarSegredos({ atual: 1, porNumero: new Map([[1, randomBytes(32)]]) });
+  const modulo = criarClickupNoServidor(autorizadas, {
+    portas,
+    ids,
+    transportar: simulado.transportar,
+    avisos: { segredos, servico },
+  });
+  await ambiente.banco.comoPessoa(p.titular, async (banco) => {
+    const contexto = {
+      banco,
+      titular: p.titular,
+      fuso: fuso("UTC"),
+      agora: ambiente.relogio.agora(),
+    };
+    await banco
+      .insertInto("clickup_notice_channels")
+      .values({
+        owner_id: p.titular,
+        id: canal,
+        connection_id: conexao,
+        workspace_id: "sintetico",
+        generation: 1,
+        health: "suspended",
+        checked_at: null,
+      })
+      .execute();
+    await agendar(contexto, {
+      id: ids.novo(),
+      modulo: "clickup",
+      tipo: "conferirPeriodicaClickUp",
+      entidade: canal,
+      conta: conexao,
+    });
+  });
+  const executor = criarExecutor({ ...ambiente.fontes, modulos: [modulo] });
+  await executor.executar();
+  const simuladoDoCanal = servico.canal(canal);
+  if (!simuladoDoCanal) throw new Error("Canal sintético não foi criado.");
+  simuladoDoCanal.suspender();
+  const token = tokens.get(conexao);
+  if (!token) throw new Error("Token sintético ausente.");
+  simulado.registrar(token, dados(1, 0));
+  ambiente.relogio.avancar(15 * 60_000);
+  await executor.executar();
+  expect(simuladoDoCanal.saudavel()).toBe(true);
+  expect(await lista(p)).toEqual([]);
+  expect((await p.consulta("catalogoClickUp", { conexao })).corpo.data.perdas).toBe(1);
+  simulado.registrar(token, dados(1, 1));
+  ambiente.relogio.avancar(15 * 60_000);
+  await executor.executar();
+  expect(await lista(p)).toHaveLength(1);
+  expect((await p.consulta("catalogoClickUp", { conexao })).corpo.data.perdas).toBe(0);
 });

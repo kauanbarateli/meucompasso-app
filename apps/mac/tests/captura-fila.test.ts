@@ -3,12 +3,15 @@
  * armazém e o adaptador são os de verdade; o serviço é um simulador com as recusas do de verdade.
  */
 
-import { catalogoLocalDeCaptura } from "@app/captura/local";
+import { type CapturaPresa, catalogoLocalDeCaptura, presasDoMotor } from "@app/captura/local";
 import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
 import { armazemEmMemoria } from "@app/sync/memoria";
 import { criarMotor } from "@app/sync/motor";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { ligarCapturaAoMotor } from "../pacote/captura-do-motor.ts";
+import { CapturaPresaNaFila } from "../pacote/captura-presa.tsx";
 import { capturasNoServico } from "../pacote/capturas-no-envio.ts";
 import { criarEnvioNaTela } from "../pacote/envio.ts";
 
@@ -25,12 +28,18 @@ function servico() {
   const capturas = new Map<string, Qualquer>();
   const recibos = new Map<string, Qualquer>();
   const recebidos: Qualquer[] = [];
+  let numero = 0;
   const tratar = (op: Qualquer) => {
     const antes = recibos.get(op.operation_id);
     if (antes) return antes;
     recebidos.push(op);
     const atual = capturas.get(op.entity_id);
-    const recibo = (result: string, version: number | null, code: string | null = null) => {
+    const recibo = (
+      result: string,
+      version: number | null,
+      code: string | null = null,
+      gravou = result === "applied",
+    ) => {
       const feito = {
         contract: "sync/v1",
         operation_id: op.operation_id,
@@ -39,7 +48,8 @@ function servico() {
         code,
         message: code && "Recusado pelo serviço.",
         version,
-        change_number: null,
+        // Como no serviço: só quem grava ganha número de mudança.
+        change_number: gravou ? ++numero : null,
         recorded_at: AGORA,
         conflicts: result === "conflict" ? [{ field: "text" }] : [],
         last_change: null,
@@ -57,6 +67,8 @@ function servico() {
       return recibo("applied", atual.version + 1);
     }
     if (op.command === "converterCaptura") {
+      // Já convertida: vale o primeiro destino, e nada é gravado.
+      if (atual.destino) return recibo("applied", atual.version, null, false);
       const { initial_page = null, page_count = null } = JSON.parse(
         op.changes.destination_fields.next,
       );
@@ -78,7 +90,14 @@ function servico() {
 
 function mac({ armazemFalha = () => false }: { armazemFalha?: () => boolean } = {}) {
   const api = servico();
-  const rede = { estado: "no_ar" as "no_ar" | "fora" | "so_leitura" };
+  /** `perde`: o próximo envio é aplicado e a resposta não volta. */
+  const rede = { estado: "no_ar" as "no_ar" | "fora" | "so_leitura" | "perde" };
+  const perder = (aplicar: () => void) => {
+    if (rede.estado !== "perde") return;
+    rede.estado = "no_ar";
+    aplicar();
+    throw new FalhaDeDados("sem_resposta", "O serviço não respondeu.");
+  };
   const guardado = armazemEmMemoria(TITULAR);
   const armazem = {
     titular: TITULAR,
@@ -117,6 +136,7 @@ function mac({ armazemFalha = () => false }: { armazemFalha?: () => boolean } = 
         },
         async enviar(pedido: Qualquer) {
           cair();
+          perder(() => pedido.commands.forEach(api.tratar));
           const indisponivel = { code: "indisponivel", message: "Tente de novo." };
           return {
             contract: pedido.contract,
@@ -145,6 +165,7 @@ function mac({ armazemFalha = () => false }: { armazemFalha?: () => boolean } = 
       },
       async enviar(operacao: Qualquer) {
         cair();
+        perder(() => api.tratar(operacao));
         if (rede.estado === "so_leitura") {
           throw new FalhaDeDados("indisponivel", "Tente de novo.");
         }
@@ -218,6 +239,54 @@ async function comConversaoRecusadaDepois() {
   expect((await motor.visao()).pendencias.map((p) => p.estado)).toEqual(["corrigir"]);
   return { ...aparelho, motor, porta, id };
 }
+
+const contaAPagar = { name: "Conta de luz", amount_cents: 14_850, due_on: "2026-04-10" };
+
+/** Sem rede, pede a conta; o envio chega e a resposta se perde, e o motor manda de novo. */
+async function contaPedidaSemRede({ viraTarefaEmOutroAparelho = false } = {}) {
+  const aparelho = mac();
+  const { motor, porta } = aparelho.abrir();
+  const id = novoId();
+  await porta.enviar(criar(id, "Conta de luz"));
+  aparelho.rede.estado = "fora";
+  await naFila(porta.enviar(converter(id, "contaapagar", contaAPagar)));
+  if (viraTarefaEmOutroAparelho) {
+    Object.assign(aparelho.api.capturas.get(id), { destino: "tarefa", version: 2 });
+  }
+  aparelho.rede.estado = "perde";
+  await motor.sincronizar();
+  await motor.sincronizar();
+  return { ...aparelho, motor, id };
+}
+
+it("a resposta perdida do envio da fila não acusa a conta que foi gravada", async () => {
+  const { api, motor, id } = await contaPedidaSemRede();
+  expect(api.capturas.get(id)?.destino).toBe("contaapagar");
+  expect(presasDoMotor(await motor.visao())).toEqual([]);
+});
+
+it("a conta de uma captura que já virou outra coisa fica à vista, com o que foi digitado", async () => {
+  const { api, motor, id } = await contaPedidaSemRede({ viraTarefaEmOutroAparelho: true });
+  expect(api.capturas.get(id)?.destino).toBe("tarefa");
+  const [presa] = presasDoMotor(await motor.visao());
+  expect(presa).toMatchObject({
+    id,
+    naoGravada: true,
+    motivo: expect.stringContaining("já tinha sido convertida"),
+    destino: { tipo: "contaapagar", campos: contaAPagar },
+  });
+  const tela = renderToStaticMarkup(
+    createElement(CapturaPresaNaFila, {
+      presa: presa as CapturaPresa,
+      ocupado: false,
+      aoDescartar: () => {},
+      aoVoltar: () => {},
+    }),
+  );
+  expect(tela).toContain("Conta a pagar: nada foi criado");
+  expect(tela).toMatch(/R\$\s148,50/);
+  expect(tela).toContain("10/04/2026");
+});
 
 it("depois de uma conversão recusada na fila, converter de novo com rede chega ao serviço", async () => {
   const { api, motor, porta, id } = await comConversaoRecusadaDepois();

@@ -76,6 +76,7 @@ import { exigidos } from "../legal/textos.ts";
 import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
 import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
+import { criarRotaDeAvisosClickUp } from "./avisos-clickup.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
@@ -232,6 +233,7 @@ interface Montagem {
   apiDaPintura: (sessao: Sessao) => Api;
   executor: Executor;
   rotasDeConexao: ReturnType<typeof criarRotasDeConexao>;
+  receberAvisoClickUp: ReturnType<typeof criarRotaDeAvisosClickUp>;
   simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
   identidade: Identidade;
   caixaDeEmail: ReturnType<typeof simularEnvioDeEmail> | null;
@@ -292,6 +294,7 @@ export function montar(
     relogio,
     nomes: NOMES_DOS_ALVOS,
   });
+  const segredos = criarSegredos(chaves);
   const conexoes = criarConexoes({
     banco,
     exigirConector: (servico) => interruptores.exigirConector(servico),
@@ -301,7 +304,7 @@ export function montar(
       ...simulados.filter((p) => !reais.some((real) => real.servico === p.servico)),
       ...reais,
     ],
-    segredos: criarSegredos(chaves),
+    segredos,
     relogio,
     ids,
     retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
@@ -340,6 +343,7 @@ export function montar(
   const transporteClickUp = simulados.find(
     (item) => item.servico === "clickup",
   )?.transportarClickUp;
+  const servicoDeAvisos = simulados.find((item) => item.servico === "clickup")?.avisosClickUp;
   const portas = {
     ...conexoes,
     servicoValido: async (
@@ -360,7 +364,13 @@ export function montar(
   const clickup = criarClickupNoServidor(
     autorizadas,
     transporteClickUp
-      ? { portas, ids, transportar: transporteClickUp, contas: contasDoClickUp }
+      ? {
+          portas,
+          ids,
+          transportar: transporteClickUp,
+          contas: contasDoClickUp,
+          ...(servicoDeAvisos && { avisos: { segredos, servico: servicoDeAvisos } }),
+        }
       : undefined,
   );
   const origemClickUp = origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
@@ -607,6 +617,17 @@ export function montar(
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
+  const receberAvisoClickUp = criarRotaDeAvisosClickUp({
+    banco,
+    conta: CONTA,
+    relogio,
+    ids,
+    conexoes: portas,
+    segredos,
+    habilitada: Boolean(servicoDeAvisos),
+    registrar,
+    disparar: () => after(() => executor.disparar()),
+  });
   return {
     api,
     receberDiagnostico: diagnostico.ativo
@@ -645,6 +666,7 @@ export function montar(
     origem,
     armazenamento,
     rotasDeConexao,
+    receberAvisoClickUp,
     simulados,
   };
 }

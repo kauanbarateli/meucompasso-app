@@ -152,3 +152,40 @@ it("duas escolhas sem rede saem em ordem e a última chega ao serviço", async (
   expect(state).toBe("Faculdade");
   expect((await reaberto.visao()).pendencias).toEqual([]);
 });
+
+it("edita o registro que existe sem linha na cópia, e a conta vale antes de sair", async () => {
+  const mundo = cenario();
+  const id = "01990000-0000-7000-8000-000000000003";
+  const enviados: unknown[] = [];
+  const motor = criarMotor({
+    armazem: armazemEmMemoria("conta-a"),
+    relogio: mundo.relogio,
+    ids: geradorRepetivel(mundo.relogio, 1003),
+    catalogo: {
+      ligar: { type: "vinculo_sintetico", acao: "editar", semRegistro: { alvo: null } },
+    },
+    transporte: {
+      titular: "conta-a",
+      async receber() {
+        throw new Error("sem rede");
+      },
+      async enviar(pedido) {
+        enviados.push(...pedido.commands);
+        throw new Error("sem rede");
+      },
+    },
+  });
+  expect((await motor.visao()).registros).toEqual([]);
+  await motor.registrar({
+    command: "ligar",
+    entityId: id,
+    visto: { version: 1, fields: { alvo: null }, epoca: null, apos: null },
+    changes: { alvo: "projeto-sintetico" },
+  });
+
+  const visao = await motor.visao();
+  expect(visao.pendencias).toMatchObject([{ estado: "pendente" }]);
+  expect(visao.registros).toMatchObject([
+    { type: "vinculo_sintetico", entity_id: id, fields: { alvo: "projeto-sintetico" } },
+  ]);
+});

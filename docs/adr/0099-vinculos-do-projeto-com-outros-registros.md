@@ -16,5 +16,5 @@
 
 ## O que se perde
 
-- Sem internet, o app do Mac ainda não lê nem grava vínculos: Projetos não está no Mac. A leitura pela cópia (ADR 0081) e a escrita entram com o passo do Mac do MC08-01.
+- Sem internet, o app do Mac lê projetos e vínculos pela cópia (ADR 0081), com a mesma montagem do serviço. Só o título de um tipo que a cópia traz aparece, hoje o das notas; os outros ficam como `sem_internet` até a conexão voltar. A composição do app entrega a Projetos o leitor de cada tipo, e Projetos continua sem conhecer nenhum. A escrita sem internet usa a fila e as regras de conflito do Quadro (ADR 0077).
 - A página pede os itens de todos os tipos numa leitura; cada tipo mostra 20 e abre até 500.

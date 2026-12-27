@@ -99,9 +99,10 @@ export function ResolverConflito({
       {conflito.acaoDaFila ? (
         <>
           <p>
-            {conflito.acaoDaFila === "exclusao"
-              ? "Esta tarefa mudou desde que você pediu a exclusão."
-              : "O serviço não aceitou esta alteração."}
+            {conflito.frase ??
+              (conflito.acaoDaFila === "exclusao"
+                ? "Esta tarefa mudou desde que você pediu a exclusão."
+                : "O serviço não aceitou esta alteração.")}
           </p>
           <EscolhaPorCampo
             legenda="O que fazer?"
@@ -126,10 +127,10 @@ export function ResolverConflito({
         <section aria-label="O que está no outro aparelho">
           <p>O que está no outro aparelho:</p>
           <dl>
-            {conflito.campos.map(({ campo, rotulo, outro }) => (
+            {conflito.campos.map(({ campo, rotulo, outro, textos }) => (
               <div key={campo}>
                 <dt>{rotulo ?? rotulos[campo] ?? campo}</dt>
-                <dd>{escrever(campo, outro)}</dd>
+                <dd>{textos?.outro ?? escrever(campo, outro)}</dd>
               </div>
             ))}
           </dl>
@@ -137,7 +138,7 @@ export function ResolverConflito({
       )}
       {!conflito.acaoDaFila &&
         conflito.campos.map(
-          ({ campo, rotulo, meu, meuMomento, outro, outroMomento, meuIndisponivel }) => {
+          ({ campo, rotulo, meu, meuMomento, outro, outroMomento, meuIndisponivel, textos }) => {
             const dia = conflito.campos.find((item) => item.campo === "due_on");
             const hora = conflito.campos.find((item) => item.campo === "due_time");
             const junto = Boolean(dia && hora);
@@ -146,7 +147,7 @@ export function ResolverConflito({
             const apresentar = (lado: "meu" | "outro") =>
               prazo && dia && hora
                 ? `${escrever("due_on", dia[lado])} · ${escrever("due_time", hora[lado])}`
-                : escrever(campo, lado === "meu" ? meu : outro);
+                : (textos?.[lado] ?? escrever(campo, lado === "meu" ? meu : outro));
             return (
               <EscolhaPorCampo
                 key={campo}

@@ -3,11 +3,12 @@ import { instante } from "@app/base/tempo";
 import { simularProvedorDeEmail } from "@app/conectores/simulador-email";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ambiente } from "../../testes/ambiente.ts";
-import { criarCorreio, LIMITES_DE_EMAIL } from "../email.ts";
+import { type Correio, criarCorreio, LIMITES_DE_EMAIL } from "../email.ts";
 import { abrirAnotacoes } from "./apoio.ts";
 
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
+const DIA = 24 * HORA;
 const SEGREDO = `1:${"s".repeat(43)}`;
 const NOVO = `2:${"n".repeat(43)}`;
 const REMETENTE = "nao-responda@exemplo.invalid";
@@ -419,7 +420,7 @@ describe("a fila de envio", () => {
 
   it("na troca do segredo, a versão anterior ainda lê a fila e a supressão", async () => {
     const [a, b] = [await conta(), await conta()];
-    await correio().registrarRetorno(a.email, "reclamacao");
+    await correio().registrarRetorno(a.email, "reclamacao", "recuperacao");
     await pedir(b.email);
 
     const emTroca = correio(`${NOVO},${SEGREDO}`);
@@ -566,7 +567,7 @@ describe("a fila de envio", () => {
         await pedir(a.email);
         await correio().despachar();
       } else {
-        await correio().registrarRetorno(a.email.toUpperCase(), motivo);
+        await correio().registrarRetorno(a.email.toUpperCase(), motivo, "recuperacao");
       }
       const antes = provedor.pedidos.length;
 
@@ -588,7 +589,7 @@ describe("a fila de envio", () => {
     const [a, b] = [await conta(), await conta()];
     await pedir(a.email);
     await correio().despachar();
-    await correio().registrarRetorno(b.email, "reclamacao");
+    await correio().registrarRetorno(b.email, "reclamacao", "recuperacao");
 
     expect(await correio().contagemDoDia(agora().slice(0, 10))).toEqual({
       enviado: 1,
@@ -743,6 +744,45 @@ it("reclamação de aviso suprime só avisos e preserva a recuperação", async 
   await filaDeAvisos.despachar();
   expect(chegaram()).toEqual(["recuperacao"]);
 });
+
+it("a reclamação de um aviso tem prazo próprio e não renova a supressão geral", async () => {
+  const a = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async () => true,
+  });
+  adiantado = -181 * DIA;
+  await filaDeAvisos.registrarRetorno(a.email, "devolvido", "recuperacao");
+  adiantado = -81 * DIA;
+  await filaDeAvisos.registrarRetorno(a.email, "reclamacao", "aviso");
+
+  // Vencida a supressão geral, a recuperação sai; a dos avisos ainda vale.
+  adiantado = 0;
+  await filaDeAvisos.enfileirar(await recuperacao(a.email));
+  await filaDeAvisos.enfileirar({
+    tipo: "aviso",
+    para: a.email,
+    conta: a.titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  });
+  await filaDeAvisos.despachar();
+
+  expect(chegaram()).toEqual(["recuperacao"]);
+});
+
+// O tipo é obrigatório: sem ele, a reclamação de um aviso valeria para todo e-mail.
+const _semTipo = (correioSintetico: Correio) =>
+  // @ts-expect-error
+  correioSintetico.registrarRetorno("pessoa@exemplo.invalid", "reclamacao");
 
 it("falha na conferência de um aviso não segura outro aviso", async () => {
   const a = await conta();

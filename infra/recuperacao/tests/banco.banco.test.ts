@@ -928,6 +928,21 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        UNION ALL
        SELECT owner_id, id, 1, decode(repeat('ef', 32), 'hex')
          FROM connection_requests WHERE owner_id = $1`,
+    `INSERT INTO clickup_notice_channels (owner_id, id, connection_id, workspace_id, generation, health, checked_at)
+       SELECT owner_id, gen_random_uuid(), id, 'espaco-sintetico', 1, 'active', now()
+       FROM connections WHERE owner_id = $1 AND service = 'google'`,
+    `INSERT INTO connection_private.connection_secrets (owner_id, id, key_number, sealed)
+       SELECT owner_id, id, 1, decode(repeat('ef', 32), 'hex') FROM clickup_notice_channels WHERE owner_id = $1`,
+    `INSERT INTO clickup_notice_events (owner_id, channel_id, event_id, task_id, sequence, received_at)
+       SELECT owner_id, id, 'aviso-sintetico', 'tarefa-sintetica', 2, now()
+       FROM clickup_notice_channels WHERE owner_id = $1`,
+    `INSERT INTO clickup_notice_watermarks (owner_id, channel_id, task_id, sequence)
+       SELECT owner_id, id, 'tarefa-sintetica', 2 FROM clickup_notice_channels WHERE owner_id = $1`,
+    `INSERT INTO clickup_notice_pending (owner_id, channel_id, task_id, sequence)
+       SELECT owner_id, id, 'tarefa-sintetica', 2 FROM clickup_notice_channels WHERE owner_id = $1`,
+    `INSERT INTO clickup_notice_losses (owner_id, task_id, connection_id, lost_at)
+       SELECT l.owner_id, l.id, c.id, now() FROM clickup_task_links l
+       JOIN connections c ON c.owner_id = l.owner_id AND c.service = 'google' WHERE l.owner_id = $1`,
     `INSERT INTO connection_account_deletions (owner_id, started_at)
        SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
     `INSERT INTO panel_profiles (owner_id, state, version, changed_at, changed_channel)

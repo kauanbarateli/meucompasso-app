@@ -1,5 +1,11 @@
 /** Um envio de cada vez. Sem resposta, o mesmo pedido sai de novo como a mesma operação. */
-import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
+import {
+  criarOperacao,
+  FalhaDeDados,
+  FalhaGuardadaNaFila,
+  type Operacao,
+  type Recibo,
+} from "@app/cliente/dados";
 import { useCliente, useRevalidar } from "@app/cliente/interface";
 import { useRef, useState } from "react";
 
@@ -16,8 +22,11 @@ export function useEnvio() {
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
 
-  /** O recibo, quando o serviço aplicou. Senão, nulo, e `falha` diz o motivo. */
-  async function enviar(comando: Comando): Promise<Recibo | null> {
+  /**
+   * O recibo, quando o serviço aplicou, ou a versão que ele vai gravar, quando a mudança ficou na
+   * fila deste aparelho. Senão, nulo, e `falha` diz o motivo.
+   */
+  async function enviar(comando: Comando): Promise<Pick<Recibo, "version"> | null> {
     if (noAr.current) return null;
     noAr.current = true;
     setEnviando(true);
@@ -35,6 +44,11 @@ export function useEnvio() {
       if (recibo.result === "applied") return recibo;
       setFalha(recibo.message ?? "Isto mudou em outro lugar. Confira e tente de novo.");
     } catch (erro) {
+      if (erro instanceof FalhaGuardadaNaFila) {
+        anterior.current = null;
+        revalidar(AFETADAS);
+        return { version: (comando.observed_version ?? 0) + 1 };
+      }
       setFalha(
         erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar. Tente de novo.",
       );

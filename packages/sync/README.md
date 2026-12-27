@@ -11,6 +11,7 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 - Um pedido da pessoa não vira duas coisas, e o que ela digitou fica à vista: no servidor, na fila, em conflito ou em rascunho.
 - Página atrasada não entra, e motor encerrado não grava nem envia mais.
 - Depois de restaurar o servidor, o que tinha recibo e a cópia ainda não mostrava é enviado de novo, com a mesma operação. O que o aparelho já tinha visto na cópia antes de saber da restauração se perde com ela.
+- Registro que existe sem linha (`semRegistro`, no catálogo) é editado como os outros: a edição vai para a fila, e não vira rascunho.
 - A fila de um registro é uma cadeia só: a edição feita numa tela antiga entra no fim dela, e o que vem depois não pula o que ficou no meio.
 - A exceção é o comando `porCampo` do catálogo, em que os campos são independentes (os dias de um hábito): há uma cadeia por campo, o que para em um não segura os outros, e `resolver` recebe em `operacao` qual delas a pessoa escolheu.
 - Exclusão apoiada numa mudança de antes de uma restauração pede conferência, mesmo feita depois: o número de versão pode ter repetido com outro conteúdo.

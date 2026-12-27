@@ -2,7 +2,7 @@ import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
 import type { PaginaClickUp } from "@app/conectores/clickup/tarefas";
-import type { Contexto } from "@app/servidor/modulo";
+import { type Contexto, travarContadorDeMudancas } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { tarefaRecebida } from "../contrato.ts";
 import { agruparSituacao } from "../dominio.ts";
@@ -78,6 +78,7 @@ export async function gravarPaginaPersistida(
     (dados.proxima !== null && dados.proxima !== pagina + 1)
   )
     throw new Error("Página inválida.");
+  await travarContadorDeMudancas(contexto);
   if (!(await conexoes.servicoValido(contexto, alvo.conexao))) return false;
   let aplicada = false;
   const autorizada = await conexoes.publicarConteudo(
@@ -192,6 +193,16 @@ export async function gravarPaginaPersistida(
           )
           .execute();
       }
+      const antes = await banco
+        .selectFrom("clickup_task_access as a")
+        .innerJoin("clickup_task_links as l", (j) =>
+          j.onRef("l.owner_id", "=", "a.owner_id").onRef("l.id", "=", "a.task_id"),
+        )
+        .select(["a.task_id", "l.external_id"])
+        .where("a.owner_id", "=", titular)
+        .where("a.connection_id", "=", alvo.conexao)
+        .where("l.workspace_id", "=", alvo.workspace)
+        .execute();
       const linksDaOrigem = banco
         .selectFrom("clickup_task_links")
         .select("id")
@@ -232,6 +243,67 @@ export async function gravarPaginaPersistida(
           )
           .execute();
       }
+      const recebidos = new Set(pendentes.map((item) => item.external_id));
+      const candidatos = antes
+        .filter((item) => !recebidos.has(item.external_id))
+        .map((item) => item.task_id);
+      if (candidatos.length) {
+        const ainda = await banco
+          .selectFrom("clickup_task_access")
+          .select(["task_id", "connection_id"])
+          .where("owner_id", "=", titular)
+          .where("task_id", "in", candidatos)
+          .execute();
+        const ativas = new Map<string, boolean>();
+        for (const item of ainda)
+          if (!ativas.has(item.connection_id))
+            ativas.set(
+              item.connection_id,
+              await conexoes.servicoValido(contexto, item.connection_id as Id),
+            );
+        const comAcesso = new Set(
+          ainda.filter((item) => ativas.get(item.connection_id)).map((item) => item.task_id),
+        );
+        const perdidos = candidatos.filter((id) => !comAcesso.has(id));
+        if (perdidos.length)
+          await banco
+            .insertInto("clickup_notice_losses")
+            .values(
+              perdidos.map((id) => ({
+                owner_id: titular,
+                task_id: id,
+                connection_id: alvo.conexao,
+                lost_at: agora,
+              })),
+            )
+            .onConflict((c) =>
+              c.columns(["owner_id", "task_id", "connection_id"]).doUpdateSet({ lost_at: agora }),
+            )
+            .execute();
+      }
+      if (pendentes.length) {
+        const idsRecebidos = await banco
+          .selectFrom("clickup_task_links")
+          .select("id")
+          .where("owner_id", "=", titular)
+          .where("workspace_id", "=", alvo.workspace)
+          .where(
+            "external_id",
+            "in",
+            pendentes.map((item) => item.external_id),
+          )
+          .execute();
+        if (idsRecebidos.length)
+          await banco
+            .deleteFrom("clickup_notice_losses")
+            .where("owner_id", "=", titular)
+            .where(
+              "task_id",
+              "in",
+              idsRecebidos.map((item) => item.id),
+            )
+            .execute();
+      }
       await banco
         .updateTable("clickup_catalog")
         .set({ loaded_at: agora })
@@ -268,6 +340,35 @@ export async function apagarCopiaDaConexao(
   contexto: Pick<Contexto, "banco" | "titular">,
   conexao: Id,
 ) {
+  for (const tabela of [
+    "clickup_notice_events",
+    "clickup_notice_watermarks",
+    "clickup_notice_pending",
+  ] as const) {
+    await contexto.banco
+      .deleteFrom(tabela)
+      .where("owner_id", "=", contexto.titular)
+      .where(
+        "channel_id",
+        "in",
+        contexto.banco
+          .selectFrom("clickup_notice_channels")
+          .select("id")
+          .where("owner_id", "=", contexto.titular)
+          .where("connection_id", "=", conexao),
+      )
+      .execute();
+  }
+  await contexto.banco
+    .deleteFrom("clickup_notice_channels")
+    .where("owner_id", "=", contexto.titular)
+    .where("connection_id", "=", conexao)
+    .execute();
+  await contexto.banco
+    .deleteFrom("clickup_notice_losses")
+    .where("owner_id", "=", contexto.titular)
+    .where("connection_id", "=", conexao)
+    .execute();
   await contexto.banco
     .deleteFrom("clickup_status_groups")
     .where("owner_id", "=", contexto.titular)

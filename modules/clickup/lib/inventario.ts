@@ -4,6 +4,78 @@ const prazo =
   "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.";
 export const inventario: readonly DeclaracaoDeTabela[] = [
   {
+    tabela: "public.clickup_notice_losses",
+    colunas: {
+      owner_id: "identificacao",
+      task_id: "tecnico",
+      connection_id: "tecnico",
+      lost_at: "tecnico",
+    },
+    guarda: "A indicação de tarefas que deixaram de estar disponíveis.",
+    para: "Explicar a retirada e preservar os registros próprios.",
+    prazo,
+    recebe: ["hospedagem", "banco"],
+  },
+
+  {
+    tabela: "public.clickup_notice_channels",
+    colunas: {
+      owner_id: "identificacao",
+      id: "tecnico",
+      connection_id: "tecnico",
+      workspace_id: "identificacao",
+      generation: "tecnico",
+      health: "tecnico",
+      checked_at: "tecnico",
+    },
+    guarda: "Canal de avisos e sua saúde, sem a chave.",
+    para: "Atualizar tarefas e recuperar um canal suspenso.",
+    prazo,
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.clickup_notice_events",
+    colunas: {
+      owner_id: "identificacao",
+      channel_id: "tecnico",
+      event_id: "identificacao",
+      task_id: "identificacao",
+      sequence: "tecnico",
+      received_at: "tecnico",
+    },
+    guarda: "Identificadores e ordem dos avisos, sem conteúdo.",
+    para: "Não repetir um aviso recebido.",
+    prazo,
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.clickup_notice_watermarks",
+    colunas: {
+      owner_id: "identificacao",
+      channel_id: "tecnico",
+      task_id: "identificacao",
+      sequence: "tecnico",
+    },
+    guarda: "Última sequência recebida por tarefa.",
+    para: "Ignorar avisos atrasados.",
+    prazo,
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.clickup_notice_pending",
+    colunas: {
+      owner_id: "identificacao",
+      channel_id: "tecnico",
+      task_id: "identificacao",
+      sequence: "tecnico",
+    },
+    guarda: "Pistas de atualização aguardando leitura.",
+    para: "Agrupar avisos da mesma tarefa.",
+    prazo,
+    recebe: ["hospedagem", "banco"],
+  },
+
+  {
     tabela: "public.clickup_task_positions",
     colunas: {
       owner_id: "identificacao",

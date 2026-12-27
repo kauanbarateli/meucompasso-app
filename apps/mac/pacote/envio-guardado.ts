@@ -4,7 +4,7 @@
  * que o serviço não aplica duas vezes.
  */
 import { FalhaDeDados, FalhaGuardadaNaFila, type PortaDeDados } from "@app/cliente/dados";
-import type { Motor } from "@app/sync/motor";
+import type { Motor, Visao } from "@app/sync/motor";
 import { type Catalogo, type Comando, LIMITES } from "@app/sync/protocolo";
 
 const SEM_SERVICO = new Set(["indisponivel", "sem_internet", "sem_resposta"]);
@@ -30,6 +30,7 @@ export function criarEnvioGuardado({
   textoParado,
   emOrdem = false,
   aoRecusar,
+  espera,
 }: {
   base: PortaDeDados;
   motor: MotorDoEnvio;
@@ -49,8 +50,12 @@ export function criarEnvioGuardado({
     operacao: Parameters<PortaDeDados["enviar"]>[0],
     recibo: Awaited<ReturnType<PortaDeDados["enviar"]>>,
   ) => Promise<Awaited<ReturnType<PortaDeDados["enviar"]>> | null>;
+  /** O guardado que ainda não pode sair, porque depende de outro registro que não saiu. */
+  espera?: (pendencia: Visao["pendencias"][number], visao: Visao) => boolean;
 }) {
   const ehDaqui = (comando: string) => Object.hasOwn(comandos, comando);
+  // O identificador pode valer em dois tipos: o projeto de uma tarefa usa o dela.
+  const tipoDe = (comando: string) => comandos[comando]?.type;
   /** Os registros que este instante está enviando direto: a retomada não os toca. */
   const noAr = new Set<string>();
   /**
@@ -69,12 +74,13 @@ export function criarEnvioGuardado({
       fields: atual.fields,
       epoca: partida?.version ? partida.epoca : atual.epoca,
     };
-    await motor.resolver(entityId, { tipo: "enviar", visto });
+    await motor.resolver(entityId, { tipo: "enviar", visto }, tipoDe(primeira.command));
   }
 
   /** O que ficou entre guardar e enviar quando o app fechou. */
   async function soltarAsGuardadas() {
-    const { pendencias } = await motor.visao();
+    const visao = await motor.visao();
+    const { pendencias } = visao;
     const recusadas = new Set(
       pendencias.filter((p) => RECUSADAS.has(p.estado)).map((p) => p.entityId),
     );
@@ -83,6 +89,7 @@ export function criarEnvioGuardado({
         .filter((p) => ehDaqui(p.command) && p.estado === "conferir")
         // Solta junto de uma recusada, a escolha cairia sobre a recusa, sem a pessoa.
         .filter((p) => !recusadas.has(p.entityId) && !noAr.has(p.entityId))
+        .filter((p) => !espera?.(p, visao))
         .map((p) => p.entityId),
     );
     // Uma que não solta não segura as outras; o erro segue para quem chamou.
@@ -113,17 +120,20 @@ export function criarEnvioGuardado({
     dela: readonly { changes: Comando["changes"] }[],
   ) {
     const { entity_id } = operacao;
+    const tipo = tipoDe(operacao.command);
     if (dela.some(({ changes }) => temTexto(changes))) {
       throw new FalhaDeDados("envio_parado", textoParado);
     }
     try {
       const recibo = await base.enviar(operacao);
-      if (recibo.result === "applied") await motor.resolver(entity_id, { tipo: "descartar" });
+      if (recibo.result === "applied") {
+        await motor.resolver(entity_id, { tipo: "descartar" }, tipo);
+      }
       return recibo;
     } catch (erro) {
       if (!semServico(erro)) throw erro;
     }
-    await motor.resolver(entity_id, { tipo: "descartar" });
+    await motor.resolver(entity_id, { tipo: "descartar" }, tipo);
     await motor.adotar(base.conta, operacao as Comando);
     await soltarOuAvisar(entity_id);
     void motor.retomar();
@@ -176,7 +186,8 @@ export function criarEnvioGuardado({
     }
     // Daqui em diante a operação está guardada: falhar ao tirá-la só a faz sair de novo, e o
     // serviço devolve o mesmo recibo.
-    const retirar = () => motor.resolver(entity_id, { tipo: "descartar" }).catch(() => {});
+    const retirar = () =>
+      motor.resolver(entity_id, { tipo: "descartar" }, tipoDe(operacao.command)).catch(() => {});
     if (!naFila) {
       try {
         const recibo = await base.enviar(operacao);

@@ -2,6 +2,7 @@
  * Uma captura que o serviço não levou: o que foi escrito e informado continua à vista, para
  * copiar. Descartar é a única saída que apaga, e pede confirmação.
  */
+import { formatarReais } from "@app/base/dinheiro";
 import type { CapturaPresa } from "@app/captura/local";
 import { Botao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
@@ -12,11 +13,13 @@ import type { PresaNaFila } from "./envio.ts";
 function informados({ destino }: CapturaPresa): [string, string][] {
   if (!destino) return [];
   const campos = DESTINOS_DA_CAPTURA.find(({ tipo }) => tipo === destino.tipo)?.campos ?? [];
-  return campos.flatMap(({ nome, rotulo }) => {
+  return campos.flatMap(({ nome, rotulo, tipo }) => {
     const valor = destino.campos[nome];
-    return valor === null || valor === undefined || valor === ""
-      ? []
-      : [[rotulo.replace(" (opcional)", ""), String(valor)] as [string, string]];
+    if (valor === null || valor === undefined || valor === "") return [];
+    // O envio leva centavos e data ISO: à vista, como a pessoa digitou.
+    if (tipo === "dinheiro") return [["Valor", formatarReais(Number(valor))] as [string, string]];
+    const lido = tipo === "data" ? String(valor).split("-").reverse().join("/") : String(valor);
+    return [[rotulo.replace(" (opcional)", ""), lido] as [string, string]];
   });
 }
 
@@ -49,7 +52,15 @@ export function CapturaPresaNaFila({
   const campos = informados(presa);
   const escrito = paraCopiar(presa);
 
-  const nome = presa.sobre === "nota" ? "Nota que não saiu" : "Captura que não saiu";
+  const virar = DESTINOS_DA_CAPTURA.find(({ tipo }) => tipo === presa.destino?.tipo)?.rotulo;
+  const nome =
+    presa.sobre === "projeto"
+      ? "Mudança de projeto que não saiu"
+      : presa.sobre === "nota"
+        ? "Nota que não saiu"
+        : presa.naoGravada && virar
+          ? `${virar}: nada foi criado`
+          : "Captura que não saiu";
 
   async function copiar() {
     try {

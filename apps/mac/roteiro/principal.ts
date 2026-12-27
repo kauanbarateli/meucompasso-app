@@ -79,6 +79,9 @@ const ponteSimulada = {
   entrouOutraConta: false,
   pedidos: [] as string[],
   pedidosDeRede: [] as string[],
+  precisaRenovar() {
+    return Date.now() >= acessoSimuladoVence - 60_000;
+  },
   acessar(situacao: SituacaoSimulada) {
     sessionStorage.setItem("acesso-simulado", JSON.stringify(situacao));
   },
@@ -144,7 +147,11 @@ async function atender(mensagem: Mensagem) {
     mensagem.type === "enviar" ||
     (mensagem.type === "copia" && mensagem.action === "motorReceber")
   ) {
-    if (busca.has("consumo") && Date.now() >= acessoSimuladoVence - 60_000) {
+    if (
+      (busca.has("consumo") || busca.has("validade")) &&
+      !ponteSimulada.semInternet &&
+      ponteSimulada.precisaRenovar()
+    ) {
       ponteSimulada.pedidosDeRede.push("renovacao");
       acessoSimuladoVence = Date.now() + 60 * 60_000;
     }

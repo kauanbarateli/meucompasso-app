@@ -69,11 +69,13 @@ import {
   ACOES_DA_BARRA_DE_TAREFAS,
   ACOES_DAS_TAREFAS,
   CAPTURAS,
+  COLUNA_DAS_TAREFAS,
   ProvedorDaReferenciaDoPainel,
   SECOES,
   TELAS,
 } from "./painel.tsx";
 import { ligarPainelAoMotor } from "./painel-do-motor.ts";
+import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
 import { resumoDaBarra } from "./resumo-da-barra.ts";
 import { TelaDeSaida } from "./saida.tsx";
@@ -391,6 +393,7 @@ function Telas({
           escrita={escrita}
           motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
           acoesExtras={ACOES_DAS_TAREFAS}
+          colunaExtra={COLUNA_DAS_TAREFAS}
           acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
         >
           {navegacao.endereco === "/primeiro-acesso" ? (
@@ -884,9 +887,16 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
-    const dadosBase = ligarNotasAoMotor(
+    const comNotas = ligarNotasAoMotor(
       comCaptura,
       ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+    );
+    const dadosBase = ligarProjetosAoMotor(
+      comNotas,
+      ligacao.motor,
+      relogio,
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );

@@ -109,6 +109,9 @@ enum RespostaDoContrato {
         "modulo_desconhecido": "Esta área não existe.",
         "nao_desativavel": "Esta área não pode ser desativada.",
         "escolha_existente": "Esta área já foi ajustada. Atualize a tela.",
+        "projeto_indisponivel": "Este projeto não está disponível.",
+        "registro_indisponivel": "Este registro não está disponível.",
+        "ja_vinculado": "Este registro já está no projeto.",
     ]
 
     indirect enum Formato: Sendable {
@@ -324,6 +327,30 @@ enum RespostaDoContrato {
     private static let registroDeLeitura = Formato.objeto([
         "id": identificador, "version": .positivo, "read_on": dia,
         "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
+    ])
+
+    private static let progressoDoProjeto = Formato.objeto([
+        "concluidas": .inteiro, "contam": .inteiro, "canceladas": .inteiro,
+        "porcentagem": .nulavel(.inteiroAte(100)),
+    ])
+    private static let camposDoProjeto: [String: Formato] = [
+        "id": identificador, "version": .positivo, "nome": .texto, "arquivado": .logico,
+        "progresso": progressoDoProjeto, "proxima": .nulavel(dia),
+        "capa_id": .nulavel(identificador), "capa_pendente_id": .nulavel(identificador),
+        "folhas": .lista(.objeto(["id": identificador, "title": .texto])),
+    ]
+    private static let camposDaTarefaDoProjeto: [String: Formato] = [
+        "id": identificador, "version": .positivo, "title": .texto,
+        "status": .um(TarefaEmCopia.situacoesConhecidas), "due_on": .nulavel(dia),
+        "due_time": .nulavel(hora), "vinculo": .positivo,
+    ]
+    private static let tarefaDoProjeto = Formato.objeto(camposDaTarefaDoProjeto)
+    private static let tipoDeRegistro = Formato.como("[a-z][a-z_]{0,39}")
+    private static let motivoDeIndisponivel = Formato.um(["excluido", "sem_acesso"])
+    private static let itemLigado = Formato.objeto([
+        "id": identificador, "version": .positivo, "alvo": identificador, "titulo": .nulavel(.texto),
+        "situacao": .nulavel(.texto), "destino": .nulavel(.texto),
+        "indisponivel": .nulavel(motivoDeIndisponivel),
     ])
 
     private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
@@ -740,6 +767,42 @@ enum RespostaDoContrato {
             ])),
             "total_bytes": .inteiro, "trash_bytes": .inteiro,
         ], opcionais: ["uploads_available": .logico]),
+        "projetos": .objeto([
+            "hoje": dia, "projetos": .lista(.objeto(camposDoProjeto)),
+            "entregas": .lista(.objeto(
+                camposDaTarefaDoProjeto.merging(["projeto": identificador, "nomeDoProjeto": .texto]) { $1 })),
+        ]),
+        "detalheDoProjeto": .nulavel(.objeto([
+            "hoje": dia,
+            "projeto": .objeto(camposDoProjeto.merging(["inicio": dia]) { $1 }),
+            "tarefas": .lista(tarefaDoProjeto), "semProjeto": .lista(tarefaDoProjeto),
+        ])),
+        "projetoDaTarefa": .nulavel(.objeto([
+            "version": .positivo, "projeto": .nulavel(identificador),
+            "projetos": .lista(.objeto(["id": identificador, "nome": .texto])),
+        ])),
+        "projetosDasTarefas": .objeto([
+            "vinculos": .lista(.objeto(["tarefa": identificador, "projeto": identificador, "nome": .texto])),
+        ]),
+        "itensDoProjeto": .nulavel(.objeto([
+            "grupos": .lista(.objeto([
+                "tipo": tipoDeRegistro, "titulo": .texto, "icone": .texto, "total": .inteiro,
+                "itens": .lista(itemLigado),
+            ])),
+        ])),
+        "registrosVinculaveis": .nulavel(.objeto([
+            "tipos": .lista(.objeto(["tipo": tipoDeRegistro, "titulo": .texto])),
+            "tipo": .nulavel(tipoDeRegistro),
+            "registros": .lista(.objeto([
+                "id": identificador, "titulo": .texto, "situacao": .nulavel(.texto), "ligado": .logico,
+            ])),
+        ])),
+        "projetosDoRegistro": .nulavel(.objeto([
+            "projetos": .lista(.objeto([
+                "id": identificador, "nome": .texto, "arquivado": .logico,
+                "ligacao": .nulavel(.objeto(["id": identificador, "version": .positivo])),
+            ])),
+        ])),
         "rotinaDeHabitos": .objeto(["hoje": dia, "fuso": fuso, "habitos": .lista(habito)]),
         "listaDeHabitos": .objeto([
             "habitos": .lista(.objeto([

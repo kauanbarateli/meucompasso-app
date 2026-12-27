@@ -290,3 +290,6 @@ export type EntradaLeitura = z.infer<typeof novoRegistroDeLeitura>;
 export type LivroLido = z.infer<typeof livroLido>;
 export type RegistroLido = z.infer<typeof registroLido>;
 export type ResumoBiblioteca = z.infer<typeof respostaBiblioteca>;
+
+/** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
+export const TIPO_VINCULAVEL = { tipo: "livro", titulo: "Livros", icone: "biblioteca" } as const;

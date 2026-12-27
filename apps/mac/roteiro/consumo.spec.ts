@@ -12,7 +12,56 @@ test("a casca e o motor em repouso contam as chamadas à ponte de rede por oito 
     .poll(() => page.evaluate(() => window.ponteSimulada.pedidosDeRede.includes("motorReceber")))
     .toBe(true);
   await page.clock.runFor(8 * 60 * 60_000);
-  const pedidos = await page.evaluate(() => window.ponteSimulada.pedidosDeRede);
-  expect(pedidos).toContain("renovacao");
-  expect(pedidos.length, `Chamadas pela ponte: ${pedidos.join(", ")}`).toBeLessThanOrEqual(12);
+  const repouso = await page.evaluate(() => ({
+    pedidos: [...window.ponteSimulada.pedidosDeRede],
+    precisaRenovar: window.ponteSimulada.precisaRenovar(),
+  }));
+  expect(
+    repouso.pedidos.length,
+    `Chamadas pela ponte: ${repouso.pedidos.join(", ")}`,
+  ).toBeLessThanOrEqual(12);
+
+  // Uma renovação só é necessária se o acesso estiver próximo de vencer ao voltar a usar.
+  const renovacoesAntes = repouso.pedidos.filter((pedido) => pedido === "renovacao").length;
+  if (renovacoesAntes === 0) expect(repouso.precisaRenovar).toBe(true);
+  const leiturasAntes = repouso.pedidos.filter((pedido) => pedido === "motorReceber").length;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.ponteSimulada.pedidosDeRede.filter((pedido) => pedido === "motorReceber").length,
+      ),
+    )
+    .toBeGreaterThan(leiturasAntes);
+  const depois = await page.evaluate(() => window.ponteSimulada.pedidosDeRede);
+  if (repouso.precisaRenovar) {
+    expect(depois.filter((pedido) => pedido === "renovacao")).toHaveLength(renovacoesAntes + 1);
+  }
+});
+
+test("depois de oito horas sem rede a cópia segue visível e o primeiro uso conectado renova", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-03-16T14:00:00.000Z") });
+  await page.goto("/?semInternet=sim&validade=sim&hora=2026-03-16T14:00:00.000Z");
+  const tarefa = page.locator(".tarefas-de-hoje").getByText("Tarefa guardada neste Mac");
+  await expect(tarefa).toBeVisible();
+  await page.clock.fastForward(8 * 60 * 60_000);
+  expect(await page.evaluate(() => window.ponteSimulada.precisaRenovar())).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(tarefa).toBeVisible();
+  expect(await page.evaluate(() => window.ponteSimulada.pedidosDeRede)).not.toContain("renovacao");
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.ponteSimulada.pedidosDeRede.filter((pedido) => pedido === "renovacao").length,
+      ),
+    )
+    .toBe(1);
+  await expect(page.getByText("Disponível sem internet", { exact: true })).toHaveCount(0);
 });

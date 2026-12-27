@@ -1,5 +1,6 @@
 import { apagarCopiaDaConexao } from "@app/clickup/servidor";
 import { criarClickUpSimulado } from "@app/conectores/clickup/simulador";
+import { criarServicoDeAvisosSimulado } from "@app/conectores/clickup/simulador-de-avisos";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
@@ -117,6 +118,7 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
         simulado.revogar(credencial.acesso);
       },
     },
+    avisosClickUp: criarServicoDeAvisosSimulado(),
     transportarClickUp: async (pedido) =>
       autorizador.aceita(pedido.headers.get("authorization") ?? "")
         ? simulado.transportar(pedido)

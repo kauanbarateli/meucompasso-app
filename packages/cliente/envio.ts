@@ -11,6 +11,8 @@ export interface CampoEmConflito {
   rotulo?: string;
   meuIndisponivel?: boolean;
   meu: ValorNaFila;
+  /** Como cada lado se escreve, quando o valor sozinho não diz nada à pessoa. */
+  textos?: { meu: string; outro: string };
   meuMomento: string;
   outro: ValorNaFila;
   /** Quando o outro lado mudou, se o serviço disse. */
@@ -25,6 +27,8 @@ export interface ConflitoNaFila {
   campos: CampoEmConflito[];
   /** Exclusão divergente ou comando recusado, sem escolha de valores de campo. */
   acaoDaFila?: "exclusao" | "recusa";
+  /** O que mudou, quando quem entrega o conflito sabe dizer melhor que o cartão. */
+  frase?: string;
   /** O que mais a pessoa precisa saber antes de escolher. */
   aviso?: string;
 }

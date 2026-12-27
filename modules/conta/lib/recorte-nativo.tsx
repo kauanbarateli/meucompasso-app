@@ -159,7 +159,7 @@ export function RecorteNativo({
           largura={imagem.width}
           altura={imagem.height}
           proporcao={proporcao}
-          aplicar={(recorte) => void enviar(recorte)}
+          aplicar={(recorte: CoordenadasDoRecorte) => void enviar(recorte)}
           cancelar={cancelar}
         />
       )}

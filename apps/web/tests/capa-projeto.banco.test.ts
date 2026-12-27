@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fuso, instante } from "@app/base/tempo";
 import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { criarApiDeArquivos } from "@app/servidor/arquivos";
+import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -187,10 +188,11 @@ describe("capa privada de projeto", () => {
       "UPDATE stored_objects SET created_at = $1 WHERE owner_id = $2 AND id = $3",
       ["2026-03-14T14:00:00Z", a.titular, reserva.id],
     );
-    const modulo = MODULOS.find((item) => item.id === "projetos");
-    if (!modulo?.excluidos) throw new Error("Limpeza de projetos indisponível.");
+    const modulos: readonly ModuloNoServidor[] = MODULOS;
+    const excluidos = modulos.find((item) => item.id === "projetos")?.excluidos;
+    if (!excluidos) throw new Error("Limpeza de projetos indisponível.");
     await ambiente.banco.comoPessoa(a.titular, async (banco) =>
-      modulo.excluidos?.apagarAnteriores(
+      excluidos.apagarAnteriores(
         {
           banco,
           titular: a.titular,

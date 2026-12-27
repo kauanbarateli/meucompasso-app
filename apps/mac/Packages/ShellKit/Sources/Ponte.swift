@@ -116,11 +116,13 @@ public enum Ponte {
     private static let formatoDeIdentificador =
         "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
     private static let formatoDeMes = "[0-9]{4}-(?:0[1-9]|1[0-2])"
+    private static let formatoDeTipo = "[a-z][a-z_]{0,39}"
     /// Sem estes, o pedido com parâmetros não diz o que ler.
     private static let parametrosObrigatorios = [
         "eventosDoGoogle": ["conexao"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "buscar": ["termo"],
+        "itensDoProjeto": ["id"], "registrosVinculaveis": ["id"], "projetosDoRegistro": ["tipo", "alvo"],
         "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
@@ -143,6 +145,11 @@ public enum Ponte {
         "detalheDaTarefa": ["id": formatoDeIdentificador],
         "detalheDoEvento": ["id": formatoDeIdentificador],
         "detalheDoHabito": ["id": formatoDeIdentificador],
+        "detalheDoProjeto": ["id": formatoDeIdentificador],
+        "itensDoProjeto": ["id": formatoDeIdentificador, "tipo": formatoDeTipo],
+        "projetoDaTarefa": ["id": formatoDeIdentificador],
+        "projetosDoRegistro": ["tipo": formatoDeTipo, "alvo": formatoDeIdentificador],
+        "registrosVinculaveis": ["id": formatoDeIdentificador, "tipo": formatoDeTipo],
         "extratoDoMes": ["mes": formatoDeMes],
         "gastosDoDia": ["dia": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
         "gastosDoPeriodo": ["periodo": "semana|mes"],

@@ -1,5 +1,59 @@
 [
   {
+    "caso": "perfis do Painel ainda não personalizados",
+    "consulta": "perfisDoPainel",
+    "status": 200,
+    "servico": {
+      "data": {
+        "version": 1,
+        "state": null
+      }
+    },
+    "pagina": {
+      "dados": {
+        "version": 1,
+        "state": null
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega o recibo dos perfis do Painel",
+    "comandos": ["mudarPainel"],
+    "pedido": "pedido.mudar-painel.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null,
+        "segredo": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
     "caso": "o Painel mantém a tarefa em andamento e o horário",
     "consulta": "tarefasDeHoje",
     "status": 200,
@@ -9535,38 +9589,401 @@
     "comandos": ["moverTarefaClickUp"]
   },
   {
-    "caso": "perfis do Painel ainda não personalizados",
-    "consulta": "perfisDoPainel",
+    "caso": "os projetos saem só com os campos deles",
+    "consulta": "projetos",
     "status": 200,
     "servico": {
+      "request_id": "r",
+      "data": {
+        "hoje": "2026-12-27",
+        "projetos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "version": 2,
+            "nome": "Projeto sintético",
+            "arquivado": false,
+            "capa_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca9",
+            "capa_pendente_id": null,
+            "folhas": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca8",
+                "title": "Etapa sintética"
+              }
+            ],
+            "progresso": {
+              "concluidas": 1,
+              "contam": 2,
+              "canceladas": 0,
+              "porcentagem": 50
+            },
+            "proxima": "2026-12-30",
+            "owner_id": "texto-do-servico"
+          }
+        ],
+        "entregas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+            "version": 1,
+            "title": "Tarefa sintética",
+            "status": "open",
+            "due_on": "2026-12-30",
+            "due_time": null,
+            "vinculo": 1,
+            "projeto": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nomeDoProjeto": "Projeto sintético"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "hoje": "2026-12-27",
+        "projetos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "version": 2,
+            "nome": "Projeto sintético",
+            "arquivado": false,
+            "capa_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca9",
+            "capa_pendente_id": null,
+            "folhas": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca8",
+                "title": "Etapa sintética"
+              }
+            ],
+            "progresso": {
+              "concluidas": 1,
+              "contam": 2,
+              "canceladas": 0,
+              "porcentagem": 50
+            },
+            "proxima": "2026-12-30"
+          }
+        ],
+        "entregas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+            "version": 1,
+            "title": "Tarefa sintética",
+            "status": "open",
+            "due_on": "2026-12-30",
+            "due_time": null,
+            "vinculo": 1,
+            "projeto": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nomeDoProjeto": "Projeto sintético"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o detalhe do projeto sai só com os campos dele",
+    "consulta": "detalheDoProjeto",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "hoje": "2026-12-27",
+        "projeto": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+          "version": 2,
+          "nome": "Projeto sintético",
+          "arquivado": false,
+          "capa_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca9",
+          "capa_pendente_id": null,
+          "folhas": [
+            {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca8",
+              "title": "Etapa sintética"
+            }
+          ],
+          "progresso": {
+            "concluidas": 1,
+            "contam": 2,
+            "canceladas": 0,
+            "porcentagem": 50
+          },
+          "proxima": "2026-12-30",
+          "inicio": "2026-12-01",
+          "owner_id": "texto-do-servico"
+        },
+        "tarefas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+            "version": 1,
+            "title": "Tarefa sintética",
+            "status": "open",
+            "due_on": "2026-12-30",
+            "due_time": null,
+            "vinculo": 1
+          }
+        ],
+        "semProjeto": []
+      }
+    },
+    "pagina": {
+      "dados": {
+        "hoje": "2026-12-27",
+        "projeto": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+          "version": 2,
+          "nome": "Projeto sintético",
+          "arquivado": false,
+          "capa_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca9",
+          "capa_pendente_id": null,
+          "folhas": [
+            {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0ca8",
+              "title": "Etapa sintética"
+            }
+          ],
+          "progresso": {
+            "concluidas": 1,
+            "contam": 2,
+            "canceladas": 0,
+            "porcentagem": 50
+          },
+          "proxima": "2026-12-30",
+          "inicio": "2026-12-01"
+        },
+        "tarefas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+            "version": 1,
+            "title": "Tarefa sintética",
+            "status": "open",
+            "due_on": "2026-12-30",
+            "due_time": null,
+            "vinculo": 1
+          }
+        ],
+        "semProjeto": []
+      }
+    }
+  },
+  {
+    "caso": "o projeto da tarefa sai só com os campos dele",
+    "consulta": "projetoDaTarefa",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
       "data": {
         "version": 1,
-        "state": null
+        "projeto": null,
+        "projetos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nome": "Projeto sintético",
+            "owner_id": "texto-do-servico"
+          }
+        ]
       }
     },
     "pagina": {
       "dados": {
         "version": 1,
-        "state": null
+        "projeto": null,
+        "projetos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nome": "Projeto sintético"
+          }
+        ]
       }
     }
   },
   {
-    "caso": "a ponte entrega o recibo dos perfis do Painel",
-    "comandos": ["mudarPainel"],
-    "pedido": "pedido.mudar-painel.exemplo.json",
+    "caso": "os vínculos das tarefas saem só com os campos deles",
+    "consulta": "projetosDasTarefas",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "vinculos": [
+          {
+            "tarefa": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+            "projeto": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nome": "Projeto sintético",
+            "owner_id": "texto-do-servico"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "vinculos": [
+          {
+            "tarefa": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+            "projeto": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nome": "Projeto sintético"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o item sem acesso não leva nada do original",
+    "consulta": "itensDoProjeto",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "grupos": [
+          {
+            "tipo": "nota",
+            "titulo": "Notas",
+            "icone": "nota",
+            "total": 1,
+            "itens": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c03",
+                "version": 1,
+                "alvo": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c04",
+                "titulo": null,
+                "situacao": null,
+                "destino": null,
+                "indisponivel": "sem_acesso",
+                "owner_id": "texto-do-servico"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "grupos": [
+          {
+            "tipo": "nota",
+            "titulo": "Notas",
+            "icone": "nota",
+            "total": 1,
+            "itens": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c03",
+                "version": 1,
+                "alvo": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c04",
+                "titulo": null,
+                "situacao": null,
+                "destino": null,
+                "indisponivel": "sem_acesso"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "os registros que se ligam saem só com os campos deles",
+    "consulta": "registrosVinculaveis",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "tipos": [
+          {
+            "tipo": "nota",
+            "titulo": "Notas"
+          }
+        ],
+        "tipo": "nota",
+        "registros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c04",
+            "titulo": "Nota sintética",
+            "situacao": null,
+            "ligado": false,
+            "owner_id": "texto-do-servico"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "tipos": [
+          {
+            "tipo": "nota",
+            "titulo": "Notas"
+          }
+        ],
+        "tipo": "nota",
+        "registros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c04",
+            "titulo": "Nota sintética",
+            "situacao": null,
+            "ligado": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "os projetos do registro saem só com os campos deles",
+    "consulta": "projetosDoRegistro",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "projetos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nome": "Projeto sintético",
+            "arquivado": false,
+            "ligacao": {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c03",
+              "version": 1
+            },
+            "owner_id": "texto-do-servico"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "projetos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+            "nome": "Projeto sintético",
+            "arquivado": false,
+            "ligacao": {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c03",
+              "version": 1
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "recibo aplicado vale para todos os comandos de projetos",
+    "comandos": [
+      "criarProjeto",
+      "editarProjeto",
+      "alterarCapaDoProjeto",
+      "arquivarProjeto",
+      "desarquivarProjeto",
+      "excluirProjeto",
+      "restaurarProjeto",
+      "vincularTarefa",
+      "vincularRegistro",
+      "desvincularRegistro",
+      "refazerVinculo"
+    ],
     "status": 200,
     "servico": {
       "receipt": {
         "contract": "sync/v1",
-        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
-        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
         "result": "applied",
         "code": null,
         "message": null,
         "version": 2,
-        "change_number": 7,
-        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "change_number": 9,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
         "conflicts": [],
         "last_change": null,
         "segredo": "texto-do-servico"
@@ -9575,14 +9992,82 @@
     "pagina": {
       "recibo": {
         "contract": "sync/v1",
-        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
-        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
         "result": "applied",
         "code": null,
         "message": null,
         "version": 2,
-        "change_number": 7,
-        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "change_number": 9,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo projeto_indisponivel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "result": "rejected",
+        "code": "projeto_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "result": "rejected",
+        "code": "projeto_indisponivel",
+        "message": "Este projeto não está disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo ja_vinculado leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "result": "rejected",
+        "code": "ja_vinculado",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "result": "rejected",
+        "code": "ja_vinculado",
+        "message": "Este registro já está no projeto.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
         "conflicts": [],
         "last_change": null
       }

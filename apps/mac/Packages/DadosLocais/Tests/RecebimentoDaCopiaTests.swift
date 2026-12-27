@@ -6,7 +6,10 @@ final class RecebimentoDaCopiaTests: XCTestCase {
     func testPedidoAnunciaTiposEntendidos() throws {
         let pedido = PedidoDeCopia(cursor: nil, titular: "a")
         let corpo = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(pedido)) as? [String: Any])
-        XCTAssertEqual(corpo["types"] as? [String], ["caderno", "habito", "nota", "perfis_painel", "tarefa", "versao_de_nota"])
+        XCTAssertEqual(corpo["types"] as? [String], [
+            "caderno", "habito", "nota", "perfis_painel", "projeto", "projeto_da_tarefa", "tarefa",
+            "versao_de_nota", "vinculo_de_projeto",
+        ])
     }
 
     func testPaginaDosPerfisConservaEstadoNaCopia() throws {
@@ -124,6 +127,53 @@ final class RecebimentoDaCopiaTests: XCTestCase {
 
         let semNome = json.replacingOccurrences(of: #""name":"Hábito sintético""#, with: #""name":"""#)
         XCTAssertNil(LeitorDaCopia.codificarParaMotor(Data(semNome.utf8), pedido: pedido))
+    }
+
+    /// O projeto de uma tarefa tem o identificador dela: um não pode tomar o lugar do outro. O
+    /// vínculo de um tipo que este app não conhece é guardado, e a tela o mostra sem nome.
+    func testProjetosEntramNaCopiaSemTomarOLugarDaTarefa() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let tarefa = "01990000-0000-7000-8000-000000000041"
+        let projeto = "01990000-0000-7000-8000-000000000042"
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[
+             {"type":"projeto","entity_id":"\(projeto)","version":1,"operation":"upsert",
+              "fields":{"name":"Sintético","archived":false,"created_at":"2026-03-16T14:00:00.000000Z"}},
+             {"type":"projeto_da_tarefa","entity_id":"\(tarefa)","version":2,"operation":"upsert",
+              "fields":{"project":null}},
+             {"type":"tarefa","entity_id":"\(tarefa)","version":1,"operation":"upsert",
+              "fields":{"title":"Tarefa","description":"","due_on":null,"due_time":null,
+              "status":"open","completed_at":null}},
+             {"type":"vinculo_de_projeto","entity_id":"01990000-0000-7000-8000-000000000043",
+              "version":1,"operation":"upsert","fields":{"project":"\(projeto)","kind":"curso_futuro",
+              "target":"01990000-0000-7000-8000-000000000044",
+              "created_at":"2026-03-16T14:00:00.000000Z"}}]}
+            """
+        let paraMotor = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(Data(json.utf8), pedido: pedido))
+        let lido = try XCTUnwrap(JSONSerialization.jsonObject(with: paraMotor) as? [String: Any])
+        let mudancas = try XCTUnwrap(lido["changes"] as? [[String: Any]])
+        let ligacao = try XCTUnwrap(mudancas[1]["fields"] as? [String: Any])
+        XCTAssertTrue(ligacao["project"] is NSNull)
+
+        guard case .pagina(let pagina) = LeitorDaCopia.interpretar(Data(json.utf8), pedido: pedido) else {
+            return XCTFail("A página sintética foi recusada")
+        }
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var itens: [String: Data] = [:]
+        let copia = try CopiaPorTitular(pasta: pasta, titular: "a", chaves: ChavesDaCopia(
+            ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+            apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
+        let geracao = try copia.preparar()
+        try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "a", depoisDe: 0)
+        try copia.publicar(geracao)
+        let reaberta = try XCTUnwrap(try copia.abrir())
+        let lida = try ArmazemDaCopia(banco: reaberta.abrirCopia()).ler()
+        XCTAssertEqual(lida.tarefas.map(\.entity_id), [tarefa])
+        XCTAssertEqual(lida.outros.map(\.type).sorted(),
+                       ["projeto", "projeto_da_tarefa", "vinculo_de_projeto"])
     }
 
     private func resposta(_ situacao: String) -> RespostaDaCopia {

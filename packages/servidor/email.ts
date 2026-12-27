@@ -93,7 +93,7 @@ export interface Correio {
   /** Envia o que venceu. Só lança se o banco não responder. */
   despachar(): Promise<void>;
   /** A devolução e a reclamação que o provedor avisa: o endereço para de receber. */
-  registrarRetorno(endereco: string, retorno: Retorno, tipo?: TipoDeEmail): Promise<void>;
+  registrarRetorno(endereco: string, retorno: Retorno, tipo: TipoDeEmail): Promise<void>;
   /** Para o alerta de cota: o que aconteceu no dia (`AAAA-MM-DD`, em UTC). */
   contagemDoDia(dia: string): Promise<Record<string, number>>;
 }
@@ -241,7 +241,8 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
       (
         await conexao.query(
           "SELECT 1 FROM identity.email_suppression" +
-            " WHERE address_hash = ANY($1) AND expires_at > $2 AND (NOT notice_only OR $3 = 'aviso')",
+            " WHERE address_hash = ANY($1) AND expires_at > $2 AND ($3 = 'aviso'" +
+            " OR (NOT notice_only AND coalesce(general_until, expires_at) > $2))",
           [resumos(endereco), agora(), tipo],
         )
       ).rowCount,
@@ -497,9 +498,15 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
   async function suprimir(para: string, motivo: Retorno, soAviso = false) {
     const retiradas = await emTransacao(conexoes, async (conexao) => {
       await conexao.query(
-        "INSERT INTO identity.email_suppression (address_hash, reason, expires_at, notice_only)" +
-          " VALUES ($1, $2, $3, $4) ON CONFLICT (address_hash)" +
-          " DO UPDATE SET reason = excluded.reason, expires_at = excluded.expires_at, notice_only = identity.email_suppression.notice_only AND excluded.notice_only",
+        // `expires_at` é o que acaba por último; a reclamação de um aviso não renova a geral,
+        // cujo fim fica em `general_until`.
+        "INSERT INTO identity.email_suppression AS antes (address_hash, reason, expires_at, notice_only)" +
+          " VALUES ($1, $2, $3, $4) ON CONFLICT (address_hash) DO UPDATE SET" +
+          " reason = CASE WHEN excluded.notice_only AND NOT antes.notice_only THEN antes.reason ELSE excluded.reason END," +
+          " expires_at = greatest(antes.expires_at, excluded.expires_at)," +
+          " general_until = CASE WHEN NOT excluded.notice_only THEN excluded.expires_at" +
+          " WHEN NOT antes.notice_only THEN coalesce(antes.general_until, antes.expires_at) END," +
+          " notice_only = antes.notice_only AND excluded.notice_only",
         [resumo(para), motivo, depois(LIMITES_DE_EMAIL.supressaoMs), soAviso],
       );
       const { rows } = await conexao.query<{ kind: TipoDeEmail }>(

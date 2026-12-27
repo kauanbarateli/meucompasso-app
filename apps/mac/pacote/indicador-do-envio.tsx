@@ -35,6 +35,12 @@ const icones: Record<SituacaoDoEnvio, NomeIcone> = {
   precisa_de_voce: "aviso",
 };
 
+const NOMES_DA_PRESA = {
+  captura: { uma: "Uma captura", ver: "a captura" },
+  nota: { uma: "Uma nota", ver: "a nota" },
+  projeto: { uma: "Um projeto", ver: "o projeto" },
+};
+
 const contadas = (n: number) => (n === 1 ? "1 mudança" : `${n} mudanças`);
 
 export function fraseDoEnvio({ situacao, esperando }: ResumoDoEnvio): string {
@@ -96,7 +102,7 @@ export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
 
 type Vista =
   | { tipo: "resumo" }
-  | { tipo: "conflito" | "rascunho"; id: string }
+  | { tipo: "conflito" | "rascunho"; id: string; operacao?: string }
   | { tipo: "captura"; id: string; tipoDaFila: "captura" | "nota" | "caderno" };
 
 function JanelaDoEnvio({
@@ -127,7 +133,12 @@ function JanelaDoEnvio({
   }, []);
 
   const conflito =
-    vista.tipo === "conflito" ? resumo.conflitos.find(({ id }) => id === vista.id) : undefined;
+    vista.tipo === "conflito"
+      ? // A tarefa e o projeto dela têm o mesmo identificador: a operação diz qual dos dois.
+        resumo.conflitos.find(
+          ({ id, operacao }) => id === vista.id && operacao === (vista.operacao ?? operacao),
+        )
+      : undefined;
   const rascunho =
     vista.tipo === "rascunho" ? resumo.rascunhos.find(({ id }) => id === vista.id) : undefined;
   const captura =
@@ -266,15 +277,15 @@ export function DetalheDoEnvio({
       </dl>
       {(conflitos.length > 0 || rascunhos.length > 0 || capturas.length > 0) && (
         <ul className="envio-escolhas" aria-label="O que espera você">
-          {conflitos.map(({ id, titulo }) => (
-            <li key={id}>
+          {conflitos.map(({ id, titulo, operacao }) => (
+            <li key={operacao}>
               <span>
                 <strong>{titulo}</strong> mudou nos dois aparelhos.
               </span>
               <Botao
                 variante="suave"
                 aria-label={`Escolher o que fica em ${titulo}`}
-                onClick={() => aoAbrir({ tipo: "conflito", id })}
+                onClick={() => aoAbrir({ tipo: "conflito", id, operacao })}
               >
                 Escolher
               </Botao>
@@ -297,12 +308,12 @@ export function DetalheDoEnvio({
           {capturas.map(({ id, texto, emConflito, sobre, tipoDaFila }) => (
             <li key={`${tipoDaFila ?? "captura"}~${id}`}>
               <span>
-                <strong>{sobre === "nota" ? "Uma nota" : "Uma captura"}</strong>{" "}
+                <strong>{NOMES_DA_PRESA[sobre ?? "captura"].uma}</strong>{" "}
                 {emConflito ? "mudou nos dois aparelhos." : "não saiu deste Mac."}
               </span>
               <Botao
                 variante="suave"
-                aria-label={`Ver a ${sobre ?? "captura"} que não saiu${
+                aria-label={`Ver ${NOMES_DA_PRESA[sobre ?? "captura"].ver} que não saiu${
                   texto ? `: ${texto.slice(0, 60)}` : ""
                 }`}
                 onClick={() =>

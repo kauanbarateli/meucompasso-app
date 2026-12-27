@@ -35,6 +35,99 @@ test("abre, recebe o foco e salva só pelo teclado", async ({ page, app }) => {
   await expect(page.getByRole("button", { name: "Pendentes 1 captura" })).toBeVisible();
 });
 
+async function contasDoMes(page: Page, app: Casca) {
+  const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {
+    headers: app.cabecalhos(),
+  });
+  return (await resposta.json()).data;
+}
+
+/** Escreve a captura e pede que ela vire conta a pagar, sem salvar. */
+async function pedirConta(page: Page, valor: string, vencimento: string) {
+  await janela(page).getByRole("button", { name: "Escolher destino" }).click();
+  await janela(page).getByRole("button", { name: "Conta a pagar" }).click();
+  await janela(page).getByLabel("Valor em R$").fill(valor);
+  await janela(page).getByLabel("Vencimento").fill(vencimento);
+}
+
+const salvar = (page: Page) =>
+  janela(page).getByRole("button", { name: "Salvar", exact: true }).click();
+
+/** Perde só a resposta da conversão: a da criação da captura volta. */
+async function perderRespostaDaConversao(page: Page) {
+  let perdida = false;
+  await page.route("**/api/v1/comandos", async (rota) => {
+    if (perdida || rota.request().postDataJSON().command !== "converterCaptura") {
+      return rota.continue();
+    }
+    perdida = true;
+    await rota.fetch();
+    await rota.abort("connectionfailed");
+  });
+}
+
+/** A conta é gravada, a resposta se perde e a pessoa corrige o valor antes de salvar de novo. */
+test("valor corrigido depois de uma resposta perdida não diz que virou conta", async ({
+  page,
+  app,
+}) => {
+  await abrir(page, app);
+  const { hoje } = await contasDoMes(page, app);
+  await page.getByRole("button", { name: "Capturar" }).click();
+  await campo(page).fill("Conta de luz");
+  await pedirConta(page, "148,00", hoje);
+  await perderRespostaDaConversao(page);
+  await salvar(page);
+  await expect(janela(page).getByRole("alert")).toBeVisible();
+  await janela(page).getByLabel("Valor em R$").fill("148,50");
+  await salvar(page);
+
+  await expect(janela(page)).toHaveCount(0);
+  await expect(aviso(page)).toContainText("Esta captura já tinha virado conta a pagar.");
+  await expect(aviso(page)).toContainText("confira se o valor é R$ 148,50");
+  await expect(aviso(page)).not.toContainText("Virou conta a pagar.");
+  const lido = await contasDoMes(page, app);
+  expect(lido.contas).toHaveLength(1);
+  expect(lido.aPagar).toBe(14_800);
+  await aviso(page).getByRole("link", { name: "Conferir" }).click();
+  await expect(page).toHaveURL(ENDERECOS.financas);
+});
+
+test("rascunho retomado depois de uma resposta perdida não cria conta em dobro", async ({
+  page,
+  app,
+}) => {
+  await abrir(page, app);
+  await page.goto("/ajustes/perfil");
+  const escolha = page.getByLabel("Este navegador é meu");
+  await escolha.check();
+  await expect(escolha).toBeEnabled();
+  await expect(escolha).toBeChecked();
+  await page.goto("/");
+  const { hoje } = await contasDoMes(page, app);
+  await page.getByRole("button", { name: "Capturar" }).click();
+  await campo(page).fill("Conta de luz");
+  await expect(janela(page).getByText("Rascunho protegido neste navegador.")).toBeVisible();
+  await pedirConta(page, "148,00", hoje);
+  await perderRespostaDaConversao(page);
+  await salvar(page);
+  await expect(janela(page).getByRole("alert")).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Capturar" }).click();
+  await janela(page).getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(campo(page)).toHaveValue("Conta de luz");
+  await pedirConta(page, "148,00", hoje);
+  await salvar(page);
+
+  await expect(janela(page)).toHaveCount(0);
+  await expect(aviso(page)).toContainText("Esta captura já tinha virado conta a pagar.");
+  const lido = await contasDoMes(page, app);
+  expect(lido.contas).toHaveLength(1);
+  expect(lido.aPagar).toBe(14_800);
+  await expect(page.getByRole("button", { name: "Pendentes", exact: true })).toBeVisible();
+});
+
 test("fechar com texto pergunta, e o foco volta a quem abriu", async ({ page, app }) => {
   await abrir(page, app);
   const botao = page.getByRole("button", { name: "Capturar" });

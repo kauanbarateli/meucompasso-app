@@ -170,6 +170,19 @@ export type NotaNaLista = z.infer<typeof notaNaLista>;
 export type NotaLida = z.infer<typeof respostaNota>;
 export type NotasExcluidas = z.infer<typeof respostaExcluidas>;
 
+/** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
+export const TIPO_VINCULAVEL = { tipo: "nota", titulo: "Notas", icone: "nota" } as const;
+/** O nome, a situação e o destino da nota ligada, iguais no serviço e no Mac. */
+export const vinculoDaNota = (nota: {
+  id: string;
+  title: string;
+  first_line: string;
+  archived: boolean;
+}) => ({
+  titulo: nota.title.trim() || nota.first_line || "Nota sem título",
+  situacao: nota.archived ? "Arquivada" : null,
+  destino: `/notas?nota=${nota.id}`,
+});
 /** A porta do aparelho que guarda sozinha o texto recusado avisa a nota aberta por aqui. */
 export interface AvisoDeVersaoGuardada {
   aoGuardarVersao?(

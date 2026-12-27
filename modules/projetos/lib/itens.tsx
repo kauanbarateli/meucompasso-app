@@ -7,7 +7,11 @@ import { useEnvio } from "./envio.ts";
 import { JanelaDeVincular } from "./janela-de-vincular.tsx";
 import { AvisoDeFalha } from "./pecas.tsx";
 
-const MOTIVOS = { excluido: "Excluído", sem_acesso: "Sem acesso" } as const;
+const MOTIVOS = {
+  excluido: "Excluído",
+  sem_acesso: "Sem acesso",
+  sem_internet: "Precisa de internet",
+} as const;
 
 export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivado: boolean }) {
   const [inteiro, setInteiro] = useState<string | null>(null);

@@ -10,7 +10,12 @@ import { tituloDoTexto } from "./dominio.ts";
 export const catalogoLocalDeCaptura: Catalogo = {
   criarCaptura: { type: "captura", acao: "criar", campos: ["text"] },
   editarCaptura: { type: "captura", acao: "editar" },
-  converterCaptura: { type: "captura", acao: "editar" },
+  converterCaptura: {
+    type: "captura",
+    acao: "editar",
+    semGravar:
+      "Esta captura já tinha sido convertida, em outro aparelho ou numa tentativa anterior. O que está abaixo não foi gravado: confira antes de refazer.",
+  },
   desfazerConversao: { type: "captura", acao: "editar" },
   excluirCaptura: { type: "captura", acao: "excluir" },
   restaurarCaptura: { type: "captura", acao: "editar" },
@@ -55,6 +60,8 @@ export interface CapturaPresa {
   /** O que a pessoa escreveu e o serviço não levou. */
   texto: string | null;
   momento: string;
+  /** A conversão foi dada por feita, e o que ela informou não foi gravado. */
+  naoGravada?: boolean;
   /** O que ela informou ao escolher o destino. */
   destino: { tipo: string; campos: Record<string, string | number | null> } | null;
   outroMomento: string | null;
@@ -94,6 +101,7 @@ export function presasDoMotor({ pendencias }: Visao): CapturaPresa[] {
           (presa && deCopiaRefeita(presa) ? COPIA_REFEITA : null),
         texto: (texto?.changes.text?.next as string | undefined) ?? null,
         momento: (texto ?? primeira).criadaEm,
+        ...(presa?.recusa?.code === "sem_gravar" && { naoGravada: true }),
         destino:
           typeof tipo === "string"
             ? { tipo, campos: camposInformados(conversao?.changes.destination_fields?.next) }

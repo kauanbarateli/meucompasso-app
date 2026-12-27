@@ -77,6 +77,12 @@ import {
 } from "@app/servidor/modulo";
 import { pedidoDeCatalogo, semEntrada, tarefaRecebida } from "./contrato.ts";
 import { agruparSituacao } from "./dominio.ts";
+import {
+  CONFERIR_AVISO,
+  CONFERIR_PERIODICA,
+  type FontesDosCanais,
+  trabalhoDosAvisos,
+} from "./lib/avisos-persistidos.ts";
 import { consultasDaBuscaDoClickUp, type FontesDaBusca } from "./lib/busca.ts";
 import {
   type AutorizacaoDaCarga,
@@ -137,6 +143,56 @@ async function listarTarefas(contexto: Contexto, autorizadas: ConexoesAtivas) {
 }
 
 const leitura = {
+  tarefasIndisponiveis: {
+    titulo: "Tarefas que deixaram de estar disponíveis",
+    arquivo: "tarefas-indisponiveis-clickup",
+    campos: {
+      task_id: { rotulo: "Tarefa" },
+      connection_id: { rotulo: "Conexão" },
+      lost_at: { rotulo: "Quando deixou de aparecer" },
+    },
+  },
+  canaisDeAviso: {
+    titulo: "Canais de aviso",
+    arquivo: "canais-clickup",
+    campos: {
+      id: { rotulo: "Canal" },
+      connection_id: { rotulo: "Conexão" },
+      workspace_id: { rotulo: "Espaço de trabalho" },
+      generation: { rotulo: "Geração" },
+      health: { rotulo: "Situação" },
+      checked_at: { rotulo: "Verificado em" },
+    },
+  },
+  avisosRecebidos: {
+    titulo: "Avisos recebidos",
+    arquivo: "avisos-clickup",
+    campos: {
+      channel_id: { rotulo: "Canal" },
+      event_id: { rotulo: "Aviso" },
+      task_id: { rotulo: "Tarefa" },
+      sequence: { rotulo: "Sequência" },
+      received_at: { rotulo: "Recebido em" },
+    },
+  },
+  sequenciasDeAviso: {
+    titulo: "Sequências recebidas",
+    arquivo: "sequencias-clickup",
+    campos: {
+      channel_id: { rotulo: "Canal" },
+      task_id: { rotulo: "Tarefa" },
+      sequence: { rotulo: "Sequência" },
+    },
+  },
+  avisosPendentes: {
+    titulo: "Avisos aguardando releitura",
+    arquivo: "avisos-pendentes-clickup",
+    campos: {
+      channel_id: { rotulo: "Canal" },
+      task_id: { rotulo: "Tarefa" },
+      sequence: { rotulo: "Sequência" },
+    },
+  },
   posicoes: {
     titulo: "Ordem das tarefas externas",
     arquivo: "ordem-clickup",
@@ -201,41 +257,51 @@ export function criarClickupNoServidor(
     portas: PortasDaCarga & AutorizacaoDaCarga;
     ids: GeradorDeIds;
     transportar: TransporteClickUp;
+    avisos?: FontesDosCanais;
     /** Os nomes das contas, para a busca dizer de onde cada resultado veio. */
     contas?: FontesDaBusca["contas"];
   },
 ): ModuloDeclarado {
   const paginas = carga && trabalhoDaCarga(carga.portas, carga.ids, carga.transportar);
   const descobertas = carga && trabalhoDaDescoberta(carga.portas, carga.ids, carga.transportar);
+  const avisos = carga && trabalhoDosAvisos(carga.ids, carga.portas, carga.avisos);
   const trabalho =
-    paginas && descobertas
+    paginas && descobertas && avisos
       ? {
           preparar: async (
             alvo: Parameters<NonNullable<typeof paginas.preparar>>[0],
             ler: Parameters<NonNullable<typeof paginas.preparar>>[1],
           ) =>
-            alvo.tipo === DESCOBRIR
-              ? descobertas.preparar?.(alvo, ler)
-              : paginas.preparar?.(alvo, ler),
+            alvo.tipo === CONFERIR_AVISO || alvo.tipo === CONFERIR_PERIODICA
+              ? avisos.preparar(alvo, ler)
+              : alvo.tipo === DESCOBRIR
+                ? descobertas.preparar?.(alvo, ler)
+                : paginas.preparar?.(alvo, ler),
           gravar: (
             contexto: Parameters<typeof paginas.gravar>[0],
             alvo: Parameters<typeof paginas.gravar>[1],
             acoes: Parameters<typeof paginas.gravar>[2],
             preparado: unknown,
           ) =>
-            alvo.tipo === DESCOBRIR
-              ? descobertas.gravar(
+            alvo.tipo === CONFERIR_AVISO || alvo.tipo === CONFERIR_PERIODICA
+              ? avisos.gravar(
                   contexto,
                   alvo,
-                  acoes,
-                  preparado as Parameters<typeof descobertas.gravar>[3],
+                  preparado as Awaited<ReturnType<typeof avisos.preparar>>,
                 )
-              : paginas.gravar(
-                  contexto,
-                  alvo,
-                  acoes,
-                  preparado as Parameters<typeof paginas.gravar>[3],
-                ),
+              : alvo.tipo === DESCOBRIR
+                ? descobertas.gravar(
+                    contexto,
+                    alvo,
+                    acoes,
+                    preparado as Parameters<typeof descobertas.gravar>[3],
+                  )
+                : paginas.gravar(
+                    contexto,
+                    alvo,
+                    acoes,
+                    preparado as Parameters<typeof paginas.gravar>[3],
+                  ),
         }
       : undefined;
   return definirServidor({
@@ -257,7 +323,7 @@ export function criarClickupNoServidor(
       moverTarefaClickUp: comandoDeOrdem(autorizadas),
       ...(carga
         ? {
-            iniciarCargaClickUp: comandoDeCarga(carga.portas, carga.ids),
+            iniciarCargaClickUp: comandoDeCarga(carga.portas, carga.ids, Boolean(carga.avisos)),
             descobrirClickUp: comandoDeDescoberta(carga.portas, carga.ids),
             escolherListaClickUp: comandoDeEscolha(carga.portas),
             agruparSituacaoClickUp: comandoDeAgrupamento(carga.portas),
@@ -280,7 +346,14 @@ export function criarClickupNoServidor(
         entrada: pedidoDeCatalogo,
         async carregar(contexto, { conexao }) {
           if (!(await autorizadas(contexto)).includes(conexao))
-            return { itens: [], cargas: [], situacoes: [], descobrindo: false, esperando: false };
+            return {
+              itens: [],
+              cargas: [],
+              situacoes: [],
+              perdas: 0,
+              descobrindo: false,
+              esperando: false,
+            };
           const itens = await contexto.banco
             .selectFrom("clickup_catalog")
             .select([
@@ -320,6 +393,12 @@ export function criarClickupNoServidor(
             .where("connection_id", "=", conexao)
             .orderBy("original_status")
             .execute();
+          const perdas = await contexto.banco
+            .selectFrom("clickup_notice_losses")
+            .select((e) => e.fn.countAll().as("total"))
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", conexao)
+            .executeTakeFirst();
           const descoberta = await contexto.banco
             .selectFrom("clickup_discoveries")
             .select("id")
@@ -338,6 +417,7 @@ export function criarClickupNoServidor(
           return {
             itens,
             situacoes,
+            perdas: Number(perdas?.total ?? 0),
             esperando: Boolean(espera),
             cargas: cargas.map((c) => ({ ...c, quantidade: Number(c.quantidade) })),
             descobrindo: Boolean(descoberta),
@@ -359,8 +439,33 @@ export function criarClickupNoServidor(
     dadosDaConta: {
       leitura,
       async exportar({ banco, titular, fuso, agora }: Contexto) {
-        // Descobertas, cargas e páginas em andamento são material de trabalho da sincronização,
-        // como as do Google: ficam fora da cópia da pessoa.
+        const tarefasIndisponiveis = await banco
+          .selectFrom("clickup_notice_losses")
+          .select(["task_id", "connection_id", "lost_at"])
+          .where("owner_id", "=", titular)
+          .execute();
+        const canaisDeAviso = await banco
+          .selectFrom("clickup_notice_channels")
+          .select(["id", "connection_id", "workspace_id", "generation", "health", "checked_at"])
+          .where("owner_id", "=", titular)
+          .execute();
+        const avisosRecebidos = await banco
+          .selectFrom("clickup_notice_events")
+          .select(["channel_id", "event_id", "task_id", "sequence", "received_at"])
+          .where("owner_id", "=", titular)
+          .execute();
+        const sequenciasDeAviso = await banco
+          .selectFrom("clickup_notice_watermarks")
+          .select(["channel_id", "task_id", "sequence"])
+          .where("owner_id", "=", titular)
+          .execute();
+        const avisosPendentes = await banco
+          .selectFrom("clickup_notice_pending")
+          .select(["channel_id", "task_id", "sequence"])
+          .where("owner_id", "=", titular)
+          .execute();
+        // Descobertas, cargas e páginas em andamento são material de trabalho da sincronização.
+
         const chaves = await banco
           .selectFrom("clickup_task_positions")
           .select(["task_id", "position"])
@@ -426,9 +531,28 @@ export function criarClickupNoServidor(
           if (order === undefined) throw new Error("Posição sem vínculo na cópia.");
           return { task_id: item.task_id, order };
         });
-        return { posicoes, situacoes, vinculos, acessos, escolhas };
+        return {
+          tarefasIndisponiveis,
+          canaisDeAviso,
+          avisosRecebidos,
+          sequenciasDeAviso,
+          avisosPendentes,
+          posicoes,
+          situacoes,
+          vinculos,
+          acessos,
+          escolhas,
+        };
       },
       async excluir({ banco, titular }: Contexto) {
+        await banco.deleteFrom("clickup_notice_losses").where("owner_id", "=", titular).execute();
+        await banco.deleteFrom("clickup_notice_events").where("owner_id", "=", titular).execute();
+        await banco
+          .deleteFrom("clickup_notice_watermarks")
+          .where("owner_id", "=", titular)
+          .execute();
+        await banco.deleteFrom("clickup_notice_pending").where("owner_id", "=", titular).execute();
+        await banco.deleteFrom("clickup_notice_channels").where("owner_id", "=", titular).execute();
         await banco.deleteFrom("clickup_status_groups").where("owner_id", "=", titular).execute();
         await banco.deleteFrom("clickup_discoveries").where("owner_id", "=", titular).execute();
         await banco.deleteFrom("clickup_load_items").where("owner_id", "=", titular).execute();
@@ -650,3 +774,7 @@ async function gravarPosicoesExternas(
     )
     .execute();
 }
+
+export { registrarAvisoClickUp } from "./lib/avisos-persistidos.ts";
+export type { CanalParaRecebimento, FontesDoRecebimento } from "./lib/recebimento.ts";
+export { criarRecebedorDeAvisos } from "./lib/recebimento.ts";

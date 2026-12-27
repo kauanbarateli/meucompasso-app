@@ -151,7 +151,8 @@ it.each([
       [pessoa.titular, outro],
     );
   }
-  if (situacao === "suprimido") await montagem().correio?.registrarRetorno(email, "devolvido");
+  if (situacao === "suprimido")
+    await montagem().correio?.registrarRetorno(email, "devolvido", "aviso");
   if (situacao === "cancelado_por_clique") {
     const codigo = criarCancelamentoDeEmail(SEGREDO).emitir(pessoa.titular, "contaapagar");
     const resposta = await POST(

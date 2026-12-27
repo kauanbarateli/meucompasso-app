@@ -182,8 +182,18 @@ export type EntradaDoCatalogo = { type: string } & (
       acao: "editar" | "excluir";
       /** Campos independentes só se apoiam em mudanças do mesmo campo. */
       porCampo?: true;
+      /**
+       * O registro existe sem linha na cópia, na versão 1 e com estes campos: o projeto de uma
+       * tarefa que nunca foi ligada. Editá-lo não vira rascunho de registro excluído.
+       */
+      semRegistro?: Campos;
       acompanha?: Readonly<Record<string, readonly string[]>>;
       limpaAoNulo?: Readonly<Record<string, readonly string[]>>;
+      /**
+       * Recibo aplicado sem número de mudança diz que nada foi gravado. Com isto, a operação fica
+       * parada, com este motivo, em vez de sair da fila como feita.
+       */
+      semGravar?: string;
       /** Ações com efeitos indiretos precisam ser refeitas separadas e na ordem original. */
       camposAfetados?: readonly string[];
       camposEfemeros?: readonly string[];

@@ -8,7 +8,8 @@ import {
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { canalDoApp, driveDoMac } from "@app/cliente/mac";
 import { useMinhaConta } from "@app/conta/interface";
-import type { BlocoDoPainel } from "@app/painel/interface";
+import { type BlocoDoPainel, useAreas } from "@app/painel/interface";
+import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
 import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
@@ -60,6 +61,13 @@ export function DriveMac() {
   const { dados } = useMinhaConta();
   const { dados: porta } = useCliente();
   const [transcricao, abrirTranscricao] = useState<string | null>(null);
+  const [janela, abrirJanela] = useState<{
+    tipo: string;
+    id: string;
+    nome: string;
+    acionador: HTMLElement;
+  } | null>(null);
+  const projetos = !useAreas().desativadas.has("projetos");
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const offline = useSyncExternalStore(
     observarConexao,
@@ -73,16 +81,34 @@ export function DriveMac() {
         id={transcricao}
         fuso={dados?.fuso ?? "UTC"}
         voltar={() => abrirTranscricao(null)}
+        noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
       />
     );
   return (
-    <TelaDoDrive
-      abrirTranscricao={abrirTranscricao}
-      arquivos={arquivos}
-      fuso={dados?.fuso ?? "UTC"}
-      navegacao={{ lugar: atual, endereco, irPara }}
-      offline={offline}
-    />
+    <>
+      <TelaDoDrive
+        abrirTranscricao={abrirTranscricao}
+        arquivos={arquivos}
+        fuso={dados?.fuso ?? "UTC"}
+        navegacao={{ lugar: atual, endereco, irPara }}
+        offline={offline}
+        acaoNoArquivo={
+          projetos
+            ? {
+                rotulo: "Projetos",
+                abrir: (item, acionador) =>
+                  abrirJanela({
+                    tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
+                    id: item.id,
+                    nome: item.name,
+                    acionador,
+                  }),
+              }
+            : undefined
+        }
+      />
+      {janela && <JanelaDoRegistro {...janela} aoFechar={() => abrirJanela(null)} />}
+    </>
   );
 }
 

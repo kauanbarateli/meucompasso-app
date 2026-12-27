@@ -423,8 +423,10 @@
               "detalheDaTarefa",
               "detalheDoEvento",
               "detalheDoHabito",
+              "detalheDoProjeto",
               "detalheDaTranscricao",
               "faturasDoCartao",
+              "projetoDaTarefa",
               "reservasDaTarefa"
             ]
           }
@@ -710,7 +712,49 @@
                                   }
                                 }
                               },
-                              "else": { "properties": { "params": false } }
+                              "else": {
+                                "if": {
+                                  "properties": {
+                                    "name": { "enum": ["itensDoProjeto", "registrosVinculaveis"] }
+                                  }
+                                },
+                                "then": {
+                                  "properties": {
+                                    "params": {
+                                      "additionalProperties": false,
+                                      "required": ["id"],
+                                      "properties": {
+                                        "id": { "$ref": "#/$defs/id" },
+                                        "tipo": {
+                                          "type": "string",
+                                          "pattern": "^[a-z][a-z_]{0,39}$"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "if": {
+                                    "properties": { "name": { "enum": ["projetosDoRegistro"] } }
+                                  },
+                                  "then": {
+                                    "properties": {
+                                      "params": {
+                                        "additionalProperties": false,
+                                        "required": ["tipo", "alvo"],
+                                        "properties": {
+                                          "tipo": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z_]{0,39}$"
+                                          },
+                                          "alvo": { "$ref": "#/$defs/id" }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "else": { "properties": { "params": false } }
+                                }
+                              }
                             }
                           }
                         }

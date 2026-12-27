@@ -283,6 +283,9 @@ importers:
       '@app/notas':
         specifier: workspace:*
         version: link:../../modules/notas
+      '@app/projetos':
+        specifier: workspace:*
+        version: link:../../modules/projetos
       '@app/reunioes':
         specifier: workspace:*
         version: link:../../modules/reunioes
@@ -959,6 +962,9 @@ importers:
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@app/tarefas':
         specifier: workspace:*
         version: link:../tarefas

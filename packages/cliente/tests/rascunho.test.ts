@@ -189,6 +189,38 @@ describe("depósito de rascunhos", () => {
     ).rejects.toThrow();
   });
 
+  it("guarda os identificadores só da captura nova, e abre o rascunho sem eles", async () => {
+    const memoria = armazenamento();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    const antigo = {
+      ...rascunho,
+      tela: "nova-captura" as const,
+      titulo: "",
+      descricao: "Captura sintética",
+    };
+    const captura = {
+      ...antigo,
+      envio: { captura: "captura-sintetica", destino: "destino-sintetico" },
+    };
+    expect(await deposito.gravar(antigo)).toBe(true);
+    expect(await deposito.ler("nova-captura", null)).toEqual(antigo);
+    expect(await deposito.gravar(captura)).toBe(true);
+    expect(await deposito.ler("nova-captura", null)).toEqual(captura);
+    expect([...memoria.valores.values()].join()).not.toContain("destino-sintetico");
+
+    await expect(deposito.gravar({ ...rascunho, envio: captura.envio })).rejects.toThrow();
+    await expect(
+      deposito.gravar({ ...captura, envio: { captura: "sem o destino" } } as typeof captura),
+    ).rejects.toThrow();
+  });
+
   it("entrada atrasada não avança a geração assumida por outra sessão", async () => {
     const memoria = armazenamento();
     const coordenacao = criarTrava();
