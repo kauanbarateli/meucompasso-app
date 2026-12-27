@@ -1,0 +1,4 @@
+provas/foco-estados-254 (125c2e8c635bccd32ce6fe1512a323e5798820d7): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 42 s, 73 passaram, 0 falharam, 0 pulados
