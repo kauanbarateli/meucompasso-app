@@ -1,0 +1,36 @@
+provas/foco-percurso-398 (d90e6883e10a3ac083eff22f55350a439ae1dd5b): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 317 s, 0 passaram, 1 falharam, 0 pulados
+  1x [next] percurso-dos-77.spec.ts › percorre os 77 quadros preparados ⇒ linha 1256: Error: Falhas do percurso: preparação · reunião e busca · expect(locator).toBeVisible() failed Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ }) Expected: visible Error: element(s) not found preparação · reunião e busca · resposta · HTTP 200 /api/v1/consultas/d
+  medida 1x caiu etapas de "percorre os 77 quadros preparados": Preparar conta 1017 ms | Preparar primeira tarefa 770 ms | Preparar tarefas 2170 ms | Preparar projetos 3163 ms | Preparar hábitos 866 ms | Preparar agenda 1153 ms | Preparar biblioteca 2528 ms | Preparar notas 6888 ms | Preparar finanças 3752 ms | Preparar estudos 2775 ms | Preparar vínculo com nota 1809 ms | Preparar vínculo com curso 1518 ms | Preparar conexões 16907 ms | Preparar pareamento e transcrição 452 ms | Preparar comparação dos titulares 1039 ms | Preparar aparelho em Ajustes 1004 ms | Preparar reunião e busca 10568 ms (parou aqui) | Diagnóstico HTTP reunião e busca 2 ms | Diagnóstico HTTP reunião e busca 1 ms | Diagnóstico HTTP reunião e busca 1 ms | Diagnóstico HTTP reunião e busca 0 ms | Diagnóstico HTTP reunião e busca 0 ms | Limpar página após falha 206 ms | Preparar Cofre 4695 ms | Abrir página 3-34 · Painel 45 ms | 3-34 · Painel 542 ms | Conferir ação 3-34 · Painel 0 ms | Limpar 3-34 · Painel 24 ms | Abrir página 21-6860 · Perfis 35 ms | 21-6860 · Perfis 1531 ms | Conferir ação 21-6860 · Perfis 1 ms | Limpar 21-6860 · Perfis 5 ms | Abrir página 6-274 · Capturar 47 ms | 6-274 · Capturar 1140 ms | Conferir ação 6
+  medida 1x caiu fim da mensagem: le('checkbox', { name: /Vou revisar a proposta sintética/ }) + Expected: visible + Error: element(s) not found", + "26-2564 · Resposta · preparação reunião e busca: expect(locator).toBeVisible() failed + Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ }) + Expected: visible + Error: element(s) not found", + "26-2564 · Resposta · expect(received).toBe(expected) // Object.is equality + Expected: \"resposta visível\" + Received: \"Não consultei: Estudos: ainda não pode ser lido pela IA, Tarefas, Notas, Reuniões, Biblioteca, Conta 1, Conta 2, Conta 1. Confira em Ajustes. | Não há fonte autorizada para responder.\"", + ] 1254 | contentType: "text/plain", 1255 | }); > 1256 | expect(falhas, `Falhas do percurso:\n${falhas.join("\n")}`).toEqual([]); | ^ 1257 | }); 1258 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/percurso-dos-77.spec.ts:1256:63
+  percurso: preparação · reunião e busca · expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: preparação · reunião e busca · resposta · HTTP 200 /api/v1/consultas/drive · corpo: {"request_id":"01a2b7fb-e42b-78d9-8aa2-9cf55d0e1590","data":{"items":[{"id":"01a2b7fb-c8d3-73a6-b56f-161a4a9a62d3","parent_id":"01a2b7fb-c8d3-7335-a3b0-fad493
+  percurso: preparação · reunião e busca · resposta · HTTP 200 /api/v1/consultas/drive · corpo: {"request_id":"01a2b7fb-e4b1-7d87-88b2-0f65ed94fb4c","data":{"items":[{"id":"01a2b7fb-c8d3-73a6-b56f-161a4a9a62d3","parent_id":"01a2b7fb-c8d3-7335-a3b0-fad493
+  percurso: preparação · reunião e busca · resposta · HTTP 200 /api/v1/consultas/sugestoesDaReuniao · corpo: {"request_id":"01a2b7fb-e6e3-7485-acfd-a7fb84553d6d","data":{"revision":1,"version":1,"status":"executando","availability":"indisponivel","estima
+  percurso: preparação · reunião e busca · resposta · HTTP 200 /api/v1/consultas/sugestoesDaReuniao · corpo: {"request_id":"01a2b7fb-eeeb-7549-8809-b4f0873a3e2d","data":{"revision":1,"version":2,"status":"pronto","availability":"indisponivel","estimated_
+  percurso: preparação · reunião e busca · resposta · HTTP 200 /api/v1/consultas/sugestoesDaReuniao · corpo: {"request_id":"01a2b7fb-ef05-7b73-be7b-62a57fe37071","data":{"revision":1,"version":2,"status":"pronto","availability":"disponivel","estimated_ce
+  percurso: 11-87 · Resumo · A janela de resumo ainda não entrou nesta base; fotografia pendente.
+  percurso: 21-6527 · Busca · preparação reunião e busca: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6893 · Revisão · preparação reunião e busca: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6918 · Cadastradas · preparação reunião e busca: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 26-2564 · Resposta · preparação reunião e busca: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('checkbox', { name: /Vou revisar a proposta sintética/ })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 26-2564 · Resposta · expect(received).toBe(expected) // Object.is equality
+  percurso: Expected: "resposta visível"
+  percurso: Received: "Não consultei: Estudos: ainda não pode ser lido pela IA, Tarefas, Notas, Reuniões, Biblioteca, Conta 1, Conta 2, Conta 1. Confira em Ajustes. | Não há fonte autorizada para responder."
