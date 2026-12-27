@@ -1,32 +1,26 @@
-provas/uso-ambiente (17129b57439fd0ce8d9f28a34d27c9932887a159): VERMELHO
+provas/uso-ambiente (d78f12fe8157f3211a77768d6236d0e910a078cc): VERMELHO
 minutos: 3
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 32 s
+tipos: failure, 31 s
   $ tsc -b
-  modules/estudos/lib/plano-tela.tsx(415,11): error TS2322: Type 'Previa' is not assignable to type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: number; 
-    Type '{ status: "prova_distante" | "prova_passada"; }' is missing the following properties from type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: num
-  modules/estudos/lib/plano-tela.tsx(417,21): error TS2339: Property 'sessions' does not exist on type 'Previa'.
-    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
-  modules/estudos/lib/plano-tela.tsx(462,12): error TS2339: Property 'sessions' does not exist on type 'Previa'.
-    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
-  modules/reunioes/servidor.ts(92,45): error TS2304: Cannot find name 'TRABALHO_DAS_SUGESTOES'.
-  packages/cliente/lote.ts(183,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
-  apps/web/tests/conexoes/ordem-das-travas.banco.test.ts(187,91): error TS2554: Expected 1 arguments, but got 2.
-  apps/web/tests/plano-estudos.banco.test.ts(81,8): error TS2339: Property 'map' does not exist on type 'Map<Id, { data: DiaCivil; inicio: number; minutos: number; }>'.
-  apps/web/tests/plano-estudos.banco.test.ts(81,15): error TS7031: Binding element 'id' implicitly has an 'any' type.
-  modules/estudos/lib/plano-tela.tsx(415,11): error TS2322: Type 'Previa' is not assignable to type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: number; 
-    Type '{ status: "prova_distante" | "prova_passada"; }' is missing the following properties from type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: num
-  modules/estudos/lib/plano-tela.tsx(417,21): error TS2339: Property 'sessions' does not exist on type 'Previa'.
-    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
-  modules/estudos/lib/plano-tela.tsx(462,12): error TS2339: Property 'sessions' does not exist on type 'Previa'.
-    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
-  modules/reunioes/servidor.ts(92,45): error TS2304: Cannot find name 'TRABALHO_DAS_SUGESTOES'.
-  packages/cliente/lote.ts(183,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
-  packages/cliente/lote.ts(183,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
-  packages/ui/tests/selecao-multipla.test.ts(2,28): error TS6142: Module '../selecao-multipla.tsx' was resolved to '/home/runner/work/meucompasso-app/meucompasso-app/packages/ui/selecao-multipla.tsx', but '--jsx' is not set.
+  apps/web/servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'servico' does not exist on type '"desligar_drive"'.
+  modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'nome' does not exist on type '"desligar_drive"'.
+  modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
+  apps/web/servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/tests/sonda-mc03-04.banco.test.ts(69,38): error TS2741: Property 'aceite' is missing in type '{ api: Api; receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null; apiDeExportacao: ReturnType<typeof criarApiDeExportacao>; fontes: FontesDaApi & { armazenamento?: Armazename
+  modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'servico' does not exist on type '"desligar_drive"'.
+  modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'nome' does not exist on type '"desligar_drive"'.
+  modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
   [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  Checked 2011 files in 1918ms. No fixes applied.
+  Checked 2038 files in 1796ms. No fixes applied.
   $ node config/fronteiras/verificar.ts
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
@@ -48,22 +42,23 @@ tipos: failure, 32 s
   unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
   unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
   unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-uso: failure, 91 s, 51 passaram, 1 falharam, 0 pulados
+  Fronteiras: nenhuma violação.
+uso: failure, 92 s, 52 passaram, 1 falharam, 0 pulados
   subir de novo guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida ⇒ AssertionError: expected 'A compilação falhou e nada mudou. O m…' to be '' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/infra/uso/tests/subir.test.ts:44:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vi
   (o roteiro ou os testes não chegaram a rodar)
-  tests/conexoes/ordem-das-travas.banco.test.ts(187,91): error TS2554: Expected 1 arguments, but got 2.
-  tests/plano-estudos.banco.test.ts(81,8): error TS2339: Property 'map' does not exist on type 'Map<Id, { data: DiaCivil; inicio: number; minutos: number; }>'.
-  tests/plano-estudos.banco.test.ts(81,15): error TS7031: Binding element 'id' implicitly has an 'any' type.
-  ../../modules/estudos/lib/plano-tela.tsx(415,11): error TS2322: Type 'Previa' is not assignable to type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: nu
-  Type '{ status: "prova_distante" | "prova_passada"; }' is missing the following properties from type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: numbe
-  ../../modules/estudos/lib/plano-tela.tsx(417,21): error TS2339: Property 'sessions' does not exist on type 'Previa'.
-  Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
-  ../../modules/estudos/lib/plano-tela.tsx(462,12): error TS2339: Property 'sessions' does not exist on type 'Previa'.
-  ❯ unidade infra/uso/tests/subir.test.ts (1 test | 1 failed) 5040ms
+  servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  tests/sonda-mc03-04.banco.test.ts(69,38): error TS2741: Property 'aceite' is missing in type '{ api: Api; receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null; apiDeExportacao: ReturnType<typeof criarApiDeExportacao>; fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb[
+  ../../modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+  Property 'servico' does not exist on type '"desligar_drive"'.
+  ../../modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+  Property 'nome' does not exist on type '"desligar_drive"'.
+  ../../modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
+  ❯ unidade infra/uso/tests/subir.test.ts (1 test | 1 failed) 5241ms
   ❯ subir de novo (1)
-  × guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida 4797ms
-  ✓ banco apps/web/tests/pedido-de-exclusao.banco.test.ts (11 tests) 2236ms
-  ✓ quem esqueceu a senha recupera durante a espera, entra e só então desiste 362ms
-  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-  FAIL unidade infra/uso/tests/subir.test.ts > subir de novo > guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida
-  AssertionError: expected 'A compilação falhou e nada mudou. O m…' to be '' // Object.is equality
+  × guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida 4896ms
+  ✓ banco apps/web/tests/pedido-de-exclusao.banco.test.ts (11 tests) 3052ms
+  ✓ o pedido avisa por e-mail com a data e o caminho, e o correio que falha não o impede 328ms
+  ✓ dois pedidos juntos: um vale, o outro ouve que a conta já está suspensa 309ms
+  ✓ quem esqueceu a senha recupera durante a espera, entra e só então desiste 519ms
+  ✓ com a cópia atrasada a escrita pausa, e o pedido de exclusão continua 305ms
