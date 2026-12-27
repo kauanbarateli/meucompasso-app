@@ -1,0 +1,7 @@
+provas/foco-releitura-247 (ae4b69f98b0b846dc9725afe3cccd037995f2f8a): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 39 s, 28 passaram, 1 falharam, 0 pulados
+  1x a que ainda não tinha janela aparece cancelada, sem nome de terceiros ⇒ AssertionError: expected [ 'pendente' ] to deeply equal [ 'cancelada' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/propostas-desconexao.banco.test.ts:268:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
+  diferença: -   "cancelada",
+  diferença: +   "pendente",
