@@ -1,4 +1,10 @@
-provas/foco-email (a9c7cfa496715976865db6a500489699afe2aef9): VERDE
+provas/foco-email (dd40d876a9071be9a21659d69dddd0a70fcd7f54): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 33 s, 16 passaram, 0 falharam, 0 pulados
+foco: failure, 41 s, 115 passaram, 3 falharam, 1 pulados
+  1x a disputa cria uma só conta vazia e conserva a conta e a sessão anteriores ⇒ AssertionError: expected [ 503, 503 ] to deeply equal [ 200, 400 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/confirmacao-email.banco.test.ts:228:49 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-a
+  1x a disputa recusa link após endereço trocado ⇒ error: deadlock detected at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/
+  1x interrupção entre identidade e conta se retoma pelo cadastro comum ⇒ error: inconsistent types deduced for parameter $1 at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompa
+  diferença: -   200,
+  diferença: -   400,
+  diferença: +   503,
