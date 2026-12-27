@@ -1,0 +1,32 @@
+provas/foco-tipos-leva-67 (ea158083321babf083440b31b99581620520dff6): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  apps/mac/pacote/notas-do-motor.ts(100,5): error TS2304: Cannot find name 'abertas'.
+  apps/mac/pacote/notas-do-motor.ts(135,60): error TS2304: Cannot find name 'versoesRecusadas'.
+  apps/mac/pacote/notas-do-motor.ts(147,30): error TS2304: Cannot find name 'versoesRecusadas'.
+  apps/mac/pacote/notas-do-motor.ts(188,21): error TS7006: Parameter 'nota' implicitly has an 'any' type.
+  apps/mac/pacote/notas-do-motor.ts(188,27): error TS7006: Parameter 'avisar' implicitly has an 'any' type.
+  apps/mac/pacote/notas-do-motor.ts(189,7): error TS2304: Cannot find name 'abertas'.
+  apps/web/telas/painel.ts(100,31): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'noLivro' does not exist in type 'Attributes'.
+  apps/web/telas/painel.ts(100,31): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'noLivro' does not exist in type 'Attributes'.
+  apps/web/tests/versoes-de-nota.banco.test.ts(314,49): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+  packages/servidor/tests/guarda-diagnostica.banco.test.ts(413,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1588 files in 1337ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
