@@ -1,0 +1,6 @@
+provas/so-mac-swift-m15-envelope-4 (a394e811077b1635e1963927f90bdf67d43a74d3): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 113 s, 314 passaram, 0 falharam, 3 pulados
+  parou em ShellKitTests.PonteTests › testDecideCadaCasoComoOContrato
+  error: Exited with unexpected signal code 5
