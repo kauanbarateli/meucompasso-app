@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-cofre (0febc4e148834c2eb208cf645199bb419a11e994): VERDE
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 183 s, 10 passaram, 0 falharam, 1 pulados
