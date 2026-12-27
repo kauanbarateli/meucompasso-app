@@ -1,0 +1,24 @@
+provas/foco-tipos-fila-offline (1c9e770d80c8353c52795926fa01d6b1154a4f0f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 18 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  packages/sync/tests/simulacao.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       974  974 │           escolhidos.set(comando.operation_id, valores);
+       975  975 │         } else if (!visto && criacao) {
+       976      │ - ········const·fonte·=·soltas.find((p)·=>·p.comando.command·===·comando.command·&&
+       977      │ - ··········!fontesUsadas.has(p.comando.operation_id));
+            976 │ + ········const·fonte·=·soltas.find(
+            977 │ + ··········(p)·=>·p.comando.command·===·comando.command·&&·!fontesUsadas.has(p.comando.operation_id),
+            978 │ + ········);
+       978  979 │           if (fonte) fontesUsadas.add(fonte.comando.operation_id);
+       979  980 │           const valores = new Map(fonte ? escolhidos.get(fonte.comando.operation_id) : []);
+  Checked 779 files in 462ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
