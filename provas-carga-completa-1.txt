@@ -1,0 +1,35 @@
+provas/carga-completa-1 (f686ffd6fc7990650445150cbf76f18a26258637): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+carga: failure, 43 s
+  (a carga não chegou ao relatório)
+  ├ ƒ /contato
+  ├ ƒ /criar-conta
+  ├ ƒ /entrar
+  ├ ƒ /nova-senha
+  ├ ƒ /oauth/[...caminho]
+  ├ ƒ /primeiro-acesso
+  ├ ƒ /privacidade
+  ├ ƒ /privacidade/[versao]
+  ├ ƒ /recuperar-conta
+  ├ ƒ /recuperar-senha
+  ├ ƒ /simulacao-conexoes/[servico]
+  ├ ƒ /situacao
+  ├ ƒ /termos
+  ├ ƒ /termos/[versao]
+  └ ƒ /uso/caixa
+  ƒ Proxy (Middleware)
+  ƒ  (Dynamic)  server-rendered on demand
+  file:///home/runner/work/meucompasso-app/meucompasso-app/apps/web/verificar-producao.mjs:10
+      throw new Error(`${nome} liga simuladores e é só desta máquina: tire-a da produção.`);
+            ^
+  Error: USO_LOCAL liga simuladores e é só desta máquina: tire-a da produção.
+      at file:///home/runner/work/meucompasso-app/meucompasso-app/apps/web/verificar-producao.mjs:10:11
+      at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+      at async node:internal/modules/esm/loader:650:26
+      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+  Node.js v26.13.0
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+    × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
+  [ELIFECYCLE] Command failed with exit code 1.
