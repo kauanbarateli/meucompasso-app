@@ -1,36 +1,66 @@
-provas/foco-ensaio-publicacao (72e7045ec420b63fcc0e9f893f0ec0a02d4e8656): VERMELHO
-minutos: 1
+provas/foco-ensaio-publicacao (2e992768fc9c56780fa41856636a615afe390cd3): VERMELHO
+minutos: 6
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-ensaio-publicacao: failure, 34 s
+ensaio-publicacao: failure, 317 s
   (o ensaio não terminou; o fim da saída)
-  ## Preparo
-  PROVADO: o comando não mostrou o ENSAIO_SESSAO_SEGREDO
-  PROVADO: o comando não mostrou o ENSAIO_RECIBO_CHAVE
-  PROVADO: o comando não mostrou o ENSAIO_CRON_SECRET
-  PROVADO: o comando não mostrou o ENSAIO_SAUDE_SEGREDO
-  PROVADO: o comando não mostrou o PRODUCAO_SESSAO_SEGREDO
-  PROVADO: o comando não mostrou o PRODUCAO_RECIBO_CHAVE
-  PROVADO: o comando não mostrou o PRODUCAO_CRON_SECRET
-  PROVADO: o comando não mostrou o PRODUCAO_SAUDE_SEGREDO
-  Dois contêineres (ensaio e producao), com senhas sorteadas e diferentes.
-  Versões: A 72e7045ec420 (a atual), B eddae584bd23 (coluna nova), C 38ae9eef79a4 (migração com defeito).
-  ## Publicação da versão A
-    ▶ alvo
-    ✔ alvo (0.0 s)
-    ▶ versão 72e7045ec420
-    Progress: resolved 1, reused 0, downloaded 0, added 0
-    Error:
-      ╰─▶ Failed to fetch tarball for @jridgewell/resolve-uri@3.1.3 from https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz in offline mode: snapshot not present in local store
-      help: Drop `--offline` (or `offline=true` in pnpm-workspace.yaml) or run an online install first to populate the store.
-    ✖ versão 72e7045ec420 (0.6 s)
-    ensaio: 72e7045ec420 falhou em 0.6 s
-    Falhou no passo versão 72e7045ec420: publicação: instalar saiu com 1.
+         ✓ se promover falha antes de a nova atender: falha sem dano 1489ms
+         ✓ se promover falha com a nova já atendendo: confere e segue 303ms
+         ✓ não se sabe o que atende na hora de aprovar: falha, sem aprovação e com pendência 995ms
+         ✓ sem saber o que a promoção deixou: indeterminada, sem aprovação, e a próxima recusa 4554ms
+         ✓ volta que falha: indeterminada, e a próxima recusa 2900ms
+         ✓ retorno recusado: o conserto não aprova a que mandaram tirar, nem o anterior a aceita 3329ms
+         ✓ retorno e revogação recusados: o anterior não entrega a que mandaram tirar 3014ms
+         ✓ menor: a reproposta continua esperando o prazo do envio 363ms
+         ✓ maior: não estica o que foi gravado 344ms
+       ✓ N3 · a posse da revogação vence e a exclusão retoma: um trabalho vivo só 800ms
+       ✓ N4 · reconectar uma conta ativa com o provedor fora: uma chamada por rodada 776ms
+       ✓ N9 · autorização da mesma conta que volta depois da desconexão: nada fica vivo na origem 543ms
+       ✓ N10 · reconectar troca a credencial: a anterior também morre ao desconectar 535ms
+         ✓ faz outra completa quando a origem voltou no tempo 3455ms
+         ✓ volta com a confirmação vencida: a pessoa confere de novo antes de qualquer envio 3212ms
+         ✓ no fim da soma ainda não; passada a soma, sem prova nenhuma, pode 458ms
+         ✓ sem prazo declarado pelo conector, não há hora: a soma nunca passa 331ms
+         ✓ --limpar não grava nada: não depende da pasta 2115ms
+         ✓ --so-listar não grava nada: não depende da pasta 2851ms
+         ✓ não recusa nenhuma: qualquer tecla 1868ms
+         ✓ não recusa nenhuma: só minúsculas 1444ms
+         ✓ não recusa nenhuma: letras e números 1489ms
+         ✓ não recusa nenhuma: três palavras 1627ms
+         ✓ não recusa nenhuma: quase toda de sinais 1152ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 638ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 611ms
+         ✓ alias com corpo vazio: não sei 1016ms
+         ✓ alias com página no lugar de JSON: não sei 1473ms
+         ✓ alias com campo ausente: não sei 1403ms
+         ✓ alias com campo nulo: não sei 1289ms
+         ✓ alias com tipo errado: não sei 962ms
+         ✓ alias com erro do lado de lá: não sei 794ms
+         ✓ alias com indisponível, sem corpo: não sei 702ms
+         ✓ alias com 404 que não é o documentado: não sei 883ms
+         ✓ alias com 404 com outro código: não sei 634ms
+         ✓ alias com tempo esgotado: não sei 1685ms
+         ✓ a publicação apontada com corpo vazio: não sei 697ms
+         ✓ a publicação apontada com sem identificador: não sei 712ms
+         ✓ a publicação apontada com sem metadados: não sei 656ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 693ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 798ms
+         ✓ a publicação apontada com o 404 documentado: não sei 706ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1967ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 718ms
+    error: source database "modelo_8828fa609c50" is being accessed by other users
+        110|   const admin = new pg.Pool({ ...configuracao(modelo.usuario), max: 3 …
+    error: source database "modelo_8828fa609c50" is being accessed by other users
+         42|       if (opcoes.semear !== false) await semear({ ...modelo, banco: ba…
+    ✖ verificar (285.0 s)
+    ensaio: 2e992768fc9c falhou em 285.5 s
+    Falhou no passo verificar: publicação: verificar saiu com 1.
   ### A no ensaio
   ```
   ✔ alvo (0.0 s)
-  ✖ versão 72e7045ec420 (0.6 s)
-  ensaio: 72e7045ec420 falhou em 0.6 s
-  Falhou no passo versão 72e7045ec420: publicação: instalar saiu com 1.
+  ✔ versão 2e992768fc9c (0.4 s)
+  ✖ verificar (285.0 s)
+  ensaio: 2e992768fc9c falhou em 285.5 s
+  Falhou no passo verificar: publicação: verificar saiu com 1.
   ```
   FALHOU: a versão A foi publicada no ensaio
   file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:131
