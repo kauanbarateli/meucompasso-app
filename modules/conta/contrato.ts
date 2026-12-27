@@ -11,6 +11,10 @@ const senhaDigitada = z
   .max(LIMITES.senhaLida)
   .refine((senha) => !senha.includes("\u0000"));
 const tokenDeRecuperacao = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const confirmarEmail = z.union([
+  z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
+]);
 export const pedirRecuperacao = z.object({ email: emailDaConta });
 export const conferirRecuperacao = z.object({ token: tokenDeRecuperacao });
 export const novaSenha = conferirRecuperacao.extend({ senha: senhaDigitada });

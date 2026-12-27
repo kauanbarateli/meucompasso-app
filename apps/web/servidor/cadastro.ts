@@ -3,11 +3,13 @@ import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
 import { cadastrar } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
+import { after } from "next/server.js";
 import { TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { lerCorpo } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 import { responsavelPelosDados } from "./responsavel.ts";
+import { enviarConfirmacao } from "./rotas-de-confirmacao.ts";
 
 /** Nomes que só existem na própria máquina. */
 const EM_CASA = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -107,6 +109,12 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
       return recusar(409, "email_em_uso", "Este e-mail já tem cadastro. Entre com a sua senha.");
     }
     registrar("ok");
+    const entregar = () => enviarConfirmacao(montagem(), resultado.conta).catch(() => false);
+    if (process.env.NODE_ENV === "test") setImmediate(() => void entregar());
+    else
+      after(async () => {
+        await entregar();
+      });
     // Só a contagem por versão: quem aceitou está no banco, não no diagnóstico.
     for (const { documento, versao } of resultado.aceitos) {
       console.log(JSON.stringify({ evento: "aceite", documento, versao, contagem: 1 }));

@@ -1,5 +1,13 @@
 /** Caixa local em memória. Sem rede e sem gravar mensagens no disco ou no diagnóstico. */
 export type MensagemDeEmail =
+  | {
+      tipo: "confirmacao";
+      para: string;
+      assunto: string;
+      texto: string;
+      link: string;
+      codigo: string;
+    }
   | { tipo: "recuperacao"; para: string; assunto: string; texto: string; link: string }
   | { tipo: "senha_trocada"; para: string; assunto: string; texto: string };
 
