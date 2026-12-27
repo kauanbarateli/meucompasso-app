@@ -1,0 +1,11 @@
+provas/foco-leva-3 (ae9c9849f52663e2877ce6c8136633dc80cff938): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 326 s, 1490 passaram, 3 falharam, 214 pulados
+  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: Sem diagnóstico: /ajustes/aparencia: expected [ '/ajustes/aparencia' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:36:65 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@
+  1x papéis do banco recusa atender com a conexão de app_migrator, que ignora as políticas ⇒ AssertionError: expected undefined to be 'PapelRecusado' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/papeis.banco.test.ts:93:59 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuc
+  1x papéis do banco recusa atender com a conexão de postgres, que ignora as políticas ⇒ AssertionError: expected undefined to be 'PapelRecusado' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/papeis.banco.test.ts:93:59 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuc
+  diferença: - []
+  diferença: + [
+  diferença: +   "/ajustes/aparencia",
+  diferença: + ]
