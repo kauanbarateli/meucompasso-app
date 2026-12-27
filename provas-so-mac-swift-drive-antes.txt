@@ -1,0 +1,11 @@
+provas/so-mac-swift-drive-antes (36955b7b878343a7a75c0323c2ca5958e3074b88): VERMELHO
+minutos: 3
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 175 s, 160 passaram, 7 falharam, 0 pulados
+  DadosLocaisTests.DriveNoMacTests › testInvalidarLiberaReservasDeEnviosFalhos
+  DadosLocaisTests.SondaDoDriveTests › testAbrirImagemQueCresceuNoServico
+  DadosLocaisTests.SondaDoDriveTests › testBaixarDevagarMasSemParar
+  DadosLocaisTests.SondaDoDriveTests › testCancelarDeNovoDepoisDeOItemMudar
+  DadosLocaisTests.SondaDoDriveTests › testFrasesDeVagaEPermissaoDoArquivoSalvo
+  DadosLocaisTests.SondaDoDriveTests › testReservaVencidaDepoisDeRegistroSemResposta
+  DadosLocaisTests.SondaDoDriveTests › testTrocaDeContaComEnviosQueFalharam
