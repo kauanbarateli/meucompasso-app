@@ -508,7 +508,7 @@ describe("dados da conta", () => {
             agora: local.relogio.agora(),
             fuso: "UTC",
           } as Contexto;
-          const parte = tarefasNoServidor.dadosDaConta.partes?.[0];
+          const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.[0];
           if (!parte) throw new Error("A exportação paginada de Tarefas não foi declarada.");
           expect(await parte.contar(contexto)).toBe(2);
           const primeira = await parte.ler(contexto, null, 1);
@@ -539,7 +539,15 @@ describe("dados da conta", () => {
           fuso: "UTC",
           agora: ambiente.relogio.agora(),
         };
-        return (await tarefasNoServidor.dadosDaConta[acao](contexto as Contexto)) as T;
+        if (acao === "excluir") {
+          return (await tarefasNoServidor.dadosDaConta.excluir(contexto as Contexto)) as T;
+        }
+        const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
+          ({ tipo }) => tipo === "tarefas",
+        );
+        if (!parte) throw new Error("A exportação paginada de Tarefas não foi declarada.");
+        const pagina = await parte.ler(contexto as Contexto, null, 100);
+        return { tarefas: pagina.linhas } as T;
       });
 
     expect(await como(b, "exportar")).toEqual({

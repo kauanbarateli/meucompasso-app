@@ -29,6 +29,8 @@ const colunas = {
   done: { nome: "Concluídas", icone: "concluido", acao: "Reabrir", destino: "open" },
 } as const;
 
+export class MovimentoRecusado extends Error {}
+
 const INICIAIS: Record<ColunaDoQuadro, number> = { open: 30, in_progress: 30, done: 20 };
 const LOTE = 20;
 const seletor = (id: Id) => `[data-alca-quadro="${CSS.escape(id)}"]`;
@@ -60,7 +62,6 @@ type Props = {
   criar: (evento: MouseEvent<HTMLButtonElement>) => void;
   abrir: (tarefa: Tarefa, botao: HTMLButtonElement) => void;
   preparar: (tarefa: Tarefa, movimento: MovimentoDoQuadro) => () => Promise<void>;
-  aoMostrarFalhas: (ids: readonly Id[]) => void;
   agora: () => Instante;
   prazo: (tarefa: Tarefa) => string;
 };
@@ -104,16 +105,7 @@ function limitar(coluna: ColunaDoQuadro, itens: Tarefa[], limite: number) {
   return itens.filter(({ id }) => recentes.has(id));
 }
 
-export function Quadro({
-  tarefas,
-  filtro,
-  criar,
-  abrir,
-  preparar,
-  aoMostrarFalhas,
-  agora,
-  prazo,
-}: Props) {
+export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }: Props) {
   const nome = useId();
   const raiz = useRef<HTMLDivElement>(null);
   const [limites, setLimites] = useState(INICIAIS);
@@ -123,6 +115,8 @@ export function Quadro({
   const [falhas, setFalhas] = useState<ReadonlyMap<Id, Falha>>(new Map());
   const filas = useRef(new Map<Id, Fila>());
   const ponteiro = useRef<Ponteiro | null>(null);
+  const suprimirClique = useRef(false);
+  const [fixados, setFixados] = useState<ReadonlySet<Id>>(new Set());
   const focar = useRef<{ id: Id; coluna: ColunaDoQuadro } | null>(null);
 
   const atuais = mostrarMovimentos(tarefas, movimentos, agora).filter(
@@ -130,12 +124,10 @@ export function Quadro({
   );
   const porColuna = COLUNAS_DO_QUADRO.map((coluna) => {
     const itens = ordenarColunaDoQuadro(atuais, coluna);
-    return { coluna, itens, visiveis: limitar(coluna, itens, limites[coluna]) };
+    const visiveis = limitar(coluna, itens, limites[coluna]);
+    const ids = new Set(visiveis.map(({ id }) => id));
+    return { coluna, itens, visiveis: itens.filter(({ id }) => ids.has(id) || fixados.has(id)) };
   });
-  useLayoutEffect(() => {
-    aoMostrarFalhas([...falhas.keys()]);
-    return () => aoMostrarFalhas([]);
-  }, [aoMostrarFalhas, falhas]);
 
   const vistos = (coluna: ColunaDoQuadro) =>
     porColuna.find((grupo) => grupo.coluna === coluna)?.visiveis ?? [];
@@ -188,6 +180,7 @@ export function Quadro({
       }
       setAnuncio(`Cartão movido para ${colunas[fila.atual.destino.coluna].nome}.`);
     } catch (falha) {
+      if (falha instanceof MovimentoRecusado) return;
       const mensagem =
         falha instanceof Error ? falha.message : "Confira a conexão e tente de novo.";
       setFalhas((anteriores) => new Map(anteriores).set(id, { fila, mensagem }));
@@ -204,6 +197,7 @@ export function Quadro({
   }
 
   function mover(tarefa: Tarefa, destino: MovimentoDoQuadro) {
+    setFixados(new Set([tarefa.id]));
     const pedido = { tarefa, destino, enviar: preparar(tarefa, destino) };
     const fila = filas.current.get(tarefa.id);
     focar.current = { id: tarefa.id, coluna: destino.coluna };
@@ -229,7 +223,9 @@ export function Quadro({
   }
 
   const candidatos = (tarefa: Tarefa, coluna: ColunaDoQuadro) =>
-    vistos(coluna).filter(({ id }) => id !== tarefa.id);
+    (porColuna.find((grupo) => grupo.coluna === coluna)?.itens ?? []).filter(
+      ({ id }) => id !== tarefa.id,
+    );
   function indicar(movendo: Arraste, destino: ColunaDoQuadro, indice: number) {
     const disponiveis = candidatos(movendo.tarefa, destino);
     const posicao = Math.max(0, Math.min(indice, disponiveis.length));
@@ -245,7 +241,7 @@ export function Quadro({
   }
 
   function inicio(tarefa: Tarefa, origem: ColunaDoQuadro): Arraste {
-    const itens = vistos(origem);
+    const itens = porColuna.find((grupo) => grupo.coluna === origem)?.itens ?? [];
     const indice = itens.findIndex(({ id }) => id === tarefa.id);
     return { tarefa, origem, destino: { coluna: origem, antesDe: itens[indice + 1]?.id ?? null } };
   }
@@ -259,7 +255,12 @@ export function Quadro({
       evento.preventDefault();
       if (arraste?.tarefa.id === tarefa.id) {
         setArraste(null);
-        mover(tarefa, arraste.destino);
+        const original = inicio(tarefa, origem).destino;
+        if (
+          original.coluna !== arraste.destino.coluna ||
+          original.antesDe !== arraste.destino.antesDe
+        )
+          mover(tarefa, arraste.destino);
         return;
       }
       setArraste(inicio(tarefa, origem));
@@ -298,6 +299,9 @@ export function Quadro({
     if (!coluna) return false;
     const lista = candidatos(p.arraste.tarefa, coluna);
     const cartao = alvo?.closest<HTMLElement>("[data-cartao-quadro]");
+    if (cartao?.dataset.cartaoQuadro === p.arraste.tarefa.id || alvo?.closest(".quadro-destino"))
+      return true;
+    if (!cartao && secao.querySelector("[data-cartao-quadro]")) return true;
     const indice = lista.findIndex(({ id }) => id === cartao?.dataset.cartaoQuadro);
     const caixa = cartao?.getBoundingClientRect();
     const posicao =
@@ -352,11 +356,21 @@ export function Quadro({
     ponteiro.current = null;
     if (p.quadro !== null) cancelAnimationFrame(p.quadro);
     if (!p.iniciou) return;
+    suprimirClique.current = true;
+    window.setTimeout(() => {
+      suprimirClique.current = false;
+    }, 0);
     p.x = evento.clientX;
     p.y = evento.clientY;
     const noQuadro = !cancelar && mirar(p);
     setArraste(null);
-    if (noQuadro) mover(p.arraste.tarefa, p.arraste.destino);
+    const original = inicio(p.arraste.tarefa, p.arraste.origem).destino;
+    if (
+      noQuadro &&
+      (original.coluna !== p.arraste.destino.coluna ||
+        original.antesDe !== p.arraste.destino.antesDe)
+    )
+      mover(p.arraste.tarefa, p.arraste.destino);
     else setAnuncio("Movimento cancelado.");
   }
 
@@ -420,6 +434,25 @@ export function Quadro({
                   mover={(novo) => mover(tarefa, { coluna: novo, antesDe: null })}
                   destino={destino}
                   teclado={(evento) => teclado(evento, tarefa, coluna)}
+                  clicar={() => {
+                    if (suprimirClique.current) {
+                      suprimirClique.current = false;
+                      return;
+                    }
+                    if (arraste?.tarefa.id === tarefa.id) {
+                      setArraste(null);
+                      const original = inicio(tarefa, coluna).destino;
+                      if (
+                        original.coluna !== arraste.destino.coluna ||
+                        original.antesDe !== arraste.destino.antesDe
+                      )
+                        mover(tarefa, arraste.destino);
+                    } else setArraste(inicio(tarefa, coluna));
+                  }}
+                  desfocar={() => {
+                    setArraste(null);
+                    setAnuncio("Movimento cancelado.");
+                  }}
                   pegar={(evento) => pegar(evento, tarefa, coluna)}
                   acompanhar={acompanhar}
                   soltar={soltar}
@@ -456,6 +489,8 @@ function Cartao({
   prazo,
   mover,
   teclado,
+  clicar,
+  desfocar,
   pegar,
   acompanhar,
   soltar,
@@ -470,6 +505,8 @@ function Cartao({
   prazo: string;
   mover: (coluna: ColunaDoQuadro) => void;
   teclado: (evento: KeyboardEvent<HTMLButtonElement>) => void;
+  clicar: () => void;
+  desfocar: () => void;
   pegar: (evento: PointerEvent<HTMLButtonElement>) => void;
   acompanhar: (evento: PointerEvent<HTMLButtonElement>) => void;
   soltar: (evento: PointerEvent<HTMLButtonElement>, cancelar?: boolean) => void;
@@ -508,6 +545,8 @@ function Cartao({
             aria-pressed={movendo}
             data-alca-quadro={tarefa.id}
             onKeyDown={teclado}
+            onClick={clicar}
+            onBlur={desfocar}
             onPointerDown={pegar}
             onPointerMove={acompanhar}
             onPointerUp={(evento) => soltar(evento)}

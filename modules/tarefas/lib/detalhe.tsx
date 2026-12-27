@@ -109,6 +109,7 @@ export function Detalhe({
   // A resposta pode chegar depois de a pessoa começar a escrever.
   const receberLeitura = useEffectEvent((tarefa: Tarefa) => {
     if (aguardando.current || envioSemRecibo.current || fechamentoPendente) return;
+    if (tarefaVisivel && tarefa.version < tarefaVisivel.version) return;
     if (alterados.length > 0 && tarefa.version === tarefaVisivel?.version) return;
     mostrarLeitura(tarefa);
   });

@@ -42,7 +42,7 @@ Ao revisar um texto, preencha os campos indicados em `pendenciasDePublicacao` e 
 - Sem o cookie da sessão, a pessoa é visitante: nem o serviço é montado, nem o banco é acordado. Com o cookie e o banco fora, a página diz que está indisponível.
 - Idas ao banco por página de quem entrou: 2 no `proxy.ts` e 9 na pintura, que lê a sessão uma vez. O teste `pagina-sessao.banco.test.ts` conta.
 
-A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados precisa de `PaginaComConta` em volta. Sessão recusada pausa a tela sem perder o que foi escrito; sair de propósito descarta. Limites: sem JavaScript o aplicativo não abre, e o texto coberto continua na memória da página. A decisão está no ADR 0026.
+A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados precisa de `PaginaComConta` em volta. Se o código da tela não iniciar em dez segundos, um aviso com recarga aparece sem expor a conta. Sessão recusada pausa a tela sem perder o que foi escrito; sair de propósito descarta. Limites: sem JavaScript o aplicativo não abre, e o texto coberto continua na memória da página. A decisão está no ADR 0026.
 
 ## Agendamento
 
@@ -77,6 +77,32 @@ A compilação não precisa de nenhuma. Sem elas, o primeiro pedido à API falha
 - `pnpm --filter @app/web vitrine` abre a entrada Vite em `/vitrine.html`.
 - Após `pnpm --filter @app/web vitrine:next:build` e `pnpm --filter @app/web vitrine:build`, `pnpm --filter @app/web vitrine:testar` exercita as duas compilações com um navegador e um trabalhador.
 - `pnpm --filter @app/web autorizacao:testar` confere, no Chromium e no WebKit, que o retorno do aceite OAuth chega ao cliente. Usa o Postgres desta cópia e não compila o Next.
+
+## Cabeçalhos de segurança
+
+`proxy.ts` põe em toda página a política de `servidor/cabecalhos.ts`, com um número sorteado
+por pedido, e mais `x-content-type-options`, `referrer-policy: same-origin`,
+`permissions-policy` e, só publicado em `https`, `strict-transport-security`.
+
+- **Ameaça:** um texto de fora virar código na tela de quem tem conta, e a tela ser posta dentro
+  da de outro site para colher cliques.
+- **Script:** só com o número do pedido e o que um script com número carregar. Em
+  desenvolvimento entra `unsafe-eval`, que o React usa para montar as pilhas de erro.
+- **Estilo:** folhas da própria origem e `<style>` com o número. Fica aberto o atributo
+  `style=""` (`style-src-attr 'unsafe-inline'`), que o React pinta no servidor nas medidas do
+  Painel e da Biblioteca. Atributo não roda código; quem conseguisse injetar HTML poderia mudar
+  a aparência, e com a política não há como carregar nada de fora a partir dele. Em
+  desenvolvimento o estilo embutido fica liberado, para o Next.
+- **Fornecedores:** um endereço novo entra em `enderecos`, na lista de fornecedores, e a
+  política passa a liberá-lo para imagem e conexão. O armazenamento de arquivos publicado
+  entra assim; sem isso o navegador barra o envio. Em casa, o armazenamento simulado escuta em
+  porta sorteada de `127.0.0.1`, liberada só ali.
+- **Página nova:** nada a fazer. A raiz (`app/layout.tsx`) faz toda página ser pintada a
+  cada pedido; uma pronta desde a compilação sairia sem o número e teria os scripts barrados.
+- **Fora daqui:** `/api` e `/oauth` mandam os próprios cabeçalhos; os arquivos de `_next/static`
+  saem sem nenhum.
+- **App de Mac:** a política do pacote (`Pacote.swift`) é mais fechada: não fala com a rede,
+  não envia formulário e não usa número, porque nada é pintado no servidor.
 
 ## Lista de fornecedores
 

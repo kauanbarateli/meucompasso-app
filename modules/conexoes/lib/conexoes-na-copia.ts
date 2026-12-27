@@ -100,3 +100,45 @@ export function conexoesNaCopia(provedores: ReadonlyMap<string, Provedor>): Part
     },
   };
 }
+
+export const calendariosNaCopia = parteDaContaPorId(
+  "calendarios",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("google_calendars")
+      .select([
+        "id",
+        "connection_id",
+        "name",
+        "visible",
+        "version",
+        "changed_at",
+        "changed_channel",
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Calendários conectados",
+      arquivo: "calendarios-conectados",
+      campos: {
+        connection_id: { rotulo: "Conexão" },
+        name: { rotulo: "Nome" },
+        visible: { rotulo: "Selecionado" },
+        changed_at: { rotulo: "Alterado em", formato: "instante" },
+        changed_channel: {
+          rotulo: "Canal da alteração",
+          codigos: CANAIS,
+          valores: {
+            web: "Navegador",
+            mac: "App do Mac",
+            timbro: "Timbro",
+            assistente: "Assistente",
+            agente: "Agente",
+            trabalho: "Trabalho em segundo plano",
+          },
+        },
+      },
+    },
+  },
+);

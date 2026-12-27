@@ -63,7 +63,9 @@ it("as capacidades, situações e motivos da cópia têm rótulos declarados pel
       fonte.modo === "paginado" ? [fonte.parte.leitura] : Object.values(fonte.leitura ?? {});
     for (const leitura of leituras) if (leitura) fontesDaCopia.conferirRotulos(leitura);
   }
-  expect(fontes.find((fonte) => fonte.modulo === "tarefas" && fonte.modo === "paginado")).toMatchObject({
+  expect(
+    fontes.find((fonte) => fonte.modulo === "tarefas" && fonte.modo === "paginado"),
+  ).toMatchObject({
     parte: { leitura: { campos: { status: { valores: { paused: "Pausada" } } } } },
   });
 });

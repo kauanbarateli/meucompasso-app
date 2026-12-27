@@ -1,7 +1,7 @@
 "use client";
 
 import { SENHA } from "@app/conta/dominio";
-import { Bloco, Botao, Campo, CampoSenha } from "@app/ui";
+import { Bloco, Botao, Campo, CampoSenha, useHidratado } from "@app/ui";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { CascaDaEntrada } from "./entrada.tsx";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
@@ -10,6 +10,7 @@ const AVISO_DO_COFRE = "A senha do Cofre é outra e não muda aqui.";
 const RECEBIDO = "Se houver uma conta com este e-mail, o link chega em alguns minutos.";
 
 export function RecuperarSenha({ nome }: { nome: string }) {
+  const hidratado = useHidratado();
   const [enviando, enviar] = useState(false);
   const [recebido, receber] = useState(false);
   const [falha, falhar] = useState<string>();
@@ -50,7 +51,7 @@ export function RecuperarSenha({ nome }: { nome: string }) {
                 {falha}
               </span>
             )}
-            <Botao type="submit" variante="horizonte" carregando={enviando}>
+            <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!hidratado}>
               Enviar link
             </Botao>
           </form>
@@ -66,6 +67,7 @@ export function RecuperarSenha({ nome }: { nome: string }) {
 type EstadoDoLink = "conferindo" | "valido" | "vencido" | "sem_resposta" | "trocada";
 
 export function NovaSenha({ nome }: { nome: string }) {
+  const hidratado = useHidratado();
   const token = useRef<string>(null);
   const formulario = useRef<HTMLFormElement>(null);
   const [estado, mostrar] = useState<EstadoDoLink>("conferindo");
@@ -202,7 +204,7 @@ export function NovaSenha({ nome }: { nome: string }) {
                 {falha}
               </span>
             )}
-            <Botao type="submit" variante="horizonte" carregando={enviando}>
+            <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!hidratado}>
               Salvar nova senha
             </Botao>
           </form>
