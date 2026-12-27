@@ -1,0 +1,24 @@
+{
+  "name": "@app/agenda",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contrato": "./contrato.ts",
+    "./dominio": "./dominio.ts",
+    "./servidor": "./servidor.ts",
+    "./interface": "./interface.tsx"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/painel": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "@app/tarefas": "workspace:*",
+    "@app/ui": "workspace:*",
+    "kysely": "0.29.10",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}
