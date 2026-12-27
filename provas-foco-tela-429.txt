@@ -1,0 +1,13 @@
+provas/foco-tela-429 (85b9b58b9fe22e9d4f4ae686b5d136f239cd0ae8): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 61 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/timbro-conjunto.banco.test.ts(44,49): error TS2379: Argument of type '{ method: string | undefined; headers: Headers; body?: Buffer<ArrayBuffer>; }' is not assignable to parameter of type 'RequestInit' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the tar
+  Types of property 'method' are incompatible.
+  Type 'string | undefined' is not assignable to type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
