@@ -1,9 +1,9 @@
-provas/foco-copia (5df75d478adad108c184f06a0250e3a5a915fa80): VERMELHO
+provas/foco-copia (9cbdcc8cc2493a82f4c65c027b0db6424c2ffd00): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 31 s, 47 passaram, 4 falharam, 0 pulados
-  1x COR5 recusa a rodada quando a leitura dos índices é negada e preserva o histórico ⇒ |-
-  1x retoma a cópia independente e repõe o arquivo apagado a partir dela ⇒ |-
-  1x confere em rodízio, abre partes grandes e marca somente o arquivo sem bytes íntegros ⇒ |-
-  1x COR5 preserva exclusões dos dois preparos quando as listas divergem ⇒ |-
-  medida: {"primeira":{"bytes":2508242,"dados":2501637},"diaria":{"bytes":4564,"dados":0},"semanal":{"bytes":2511047,"dados":2501638}}
+foco: failure, 28 s, 47 passaram, 4 falharam, 0 pulados
+  1x COR5 recusa a rodada quando a leitura dos índices é negada e preserva o histórico ⇒ acervo-cor5.test.ts:8:1 Expected values to be strictly deep-equal: + actual - expected [
+  1x retoma a cópia independente e repõe o arquivo apagado a partir dela ⇒ copia-simulada.test.ts:15:1 Expected values to be strictly deep-equal: + actual - expected [
+  1x confere em rodízio, abre partes grandes e marca somente o arquivo sem bytes íntegros ⇒ copia-simulada.test.ts:151:1 The input did not match the regular expression /Ponto incompleto/. Input: 'Arquivos sem bytes íntegros no ponto (1).'
+  1x COR5 preserva exclusões dos dois preparos quando as listas divergem ⇒ lista-cor5.test.ts:9:1 'A lista de exclusões diverge da que já está no acervo.' code: 'ERR_TEST_FAILURE' stack: |- publicarLista (file:///home/runner/work/meucompasso-app/meucompasso-app/docs/provas/OP-06/copia-simulada.ts:139:11)
+  medida: {"primeira":{"bytes":2508225,"dados":2501637},"diaria":{"bytes":4548,"dados":0},"semanal":{"bytes":2511044,"dados":2501637}}
