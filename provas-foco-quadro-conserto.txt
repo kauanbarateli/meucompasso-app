@@ -1,0 +1,4 @@
+provas/foco-quadro-conserto (fdbb516afe8a071f4ae9ff0a66b6882fcbe49afb): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 117 s, 37 passaram, 0 falharam, 0 pulados
