@@ -1,0 +1,18 @@
+provas/foco-copia-185 (b894c92cd4333373b8032cd07581f4743d970523): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 45 s, 58 passaram, 5 falharam, 0 pulados
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ Array(140) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a política de agora não sobra entrada: a lista completa é o inventário, sem repetir ⇒ AssertionError: expected [ Array(140) ] to have a length of 144 but got 140 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D
+  1x a política de agora promete o prazo que a limpeza cumpre, e não o que ela usa de corte ⇒ AssertionError: expected '[{"titulo":"Em poucas palavras","para…' not to match /(?<!\d)(30|90|91|31|92|32) dias/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:93:57 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
+  1x (não abriu) copia-interface.test.tsx ⇒ Cannot find package 'react-dom/server' imported from /home/runner/work/meucompasso-app/meucompasso-app/modules/conexoes/tests/copia-interface.test.tsx
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(100) ] to deeply equal [ …(101) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:379:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.tes
+  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ …(68) ] to deeply equal [ …(69) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:1328:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  diferença: - 144
+  diferença: + 140
+  diferença: +   "public.assistant_proposals",
+  diferença: +   "public.meeting_withdrawals",
+  diferença: -   "public.study_courses",
+  diferença: -   "public.study_plans",
+  diferença: -   "public.study_preferences",
+  diferença: -   "identity.agent_call_rate",
