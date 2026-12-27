@@ -9,6 +9,7 @@ import {
   isPropertyAssignment,
   isShorthandPropertyAssignment,
   isStringLiteralLikeNode,
+  isTypeOnlyImportDeclaration,
   type Node,
 } from "typescript/ast";
 import { API, ModuleKind, ScriptTarget } from "typescript/sync";
@@ -40,7 +41,7 @@ function modulosMontados(arquivo: string, lidos = new Set<string>()): string[] {
   const fonte = arvoreDe(arquivo, readFileSync(arquivo, "utf8"));
   return fonte.statements.flatMap((no) => {
     if (!isImportDeclaration(no) || !isStringLiteralLikeNode(no.moduleSpecifier)) return [];
-    if (no.importClause?.isTypeOnly) return [];
+    if (no.importClause && isTypeOnlyImportDeclaration(no.importClause)) return [];
     const caminho = no.moduleSpecifier.text;
     const nome = /^@app\/([^/]+)\/interface$/.exec(caminho)?.[1];
     if (nome && existsSync(join(pastasDosModulos, nome))) return [nome];
@@ -84,7 +85,9 @@ function codigosDosModulos(nomes: string[], faltas: string[]) {
         (isPropertyAssignment(no) || isShorthandPropertyAssignment(no)) &&
         no.name.getText(fonte) === "code" &&
         isObjectLiteralExpression(no.parent) &&
-        no.parent.properties.some((campo) => campo.name?.getText(fonte) === "message") &&
+        no.parent.properties.some(
+          (campo) => "name" in campo && campo.name?.getText(fonte) === "message",
+        ) &&
         !(
           isCallExpression(no.parent.parent) &&
           isPropertyAccessExpression(no.parent.parent.expression) &&
