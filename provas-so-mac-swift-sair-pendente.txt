@@ -1,4 +1,7 @@
-provas/so-mac-swift-sair-pendente (1c77cbfb2011c6290486e627b082363e987459cc): VERDE
-minutos: 3
+provas/so-mac-swift-sair-pendente (d84f4b405442e634fa984f48758ecd76be35e67e): VERMELHO
+minutos: 4
 Só o Mac (swift): o Linux não rodou nesta rodada
-swift: success, 170 s, 255 passaram, 0 falharam, 1 pulados
+swift: failure, 182 s, 257 passaram, 3 falharam, 1 pulados
+  CascaTests.TravaDaCopiaTests › testApagarAContaNaoDeixaPastaChaveNemFila
+  CascaTests.TravaDaCopiaTests › testAparelhoEncerradoADistanciaTravaALeituraPausaOEnvioEGuardaAsPendencias
+  CascaTests.TravaDaCopiaTests › testVencidoOPrazoACopiaTravaAteOServicoResponderEAsPendenciasFicam
