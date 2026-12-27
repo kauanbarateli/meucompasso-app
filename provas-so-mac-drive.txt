@@ -1,7 +1,8 @@
-provas/so-mac-drive (580f8cc552269e8820ae936761fb25333d77ea73): VERMELHO
-minutos: 36
+provas/so-mac-drive (76c1ca63de8bc144229be116a9bdf28fd7f8febb): VERMELHO
+minutos: 38
 Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-chromium: failure, 571 s, 167 passaram, 15 falharam, 153 pulados
+roteiro-mac-casca: success, 113 s, 43 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: failure, 566 s, 167 passaram, 15 falharam, 153 pulados
   [mac-chromium] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Leitura atual', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount
   [mac-chromium] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado ⇒ Test timeout of 30000ms exceeded.
   [mac-chromium] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar ⇒ Test timeout of 30000ms exceeded.
@@ -17,7 +18,7 @@ roteiro-mac-chromium: failure, 571 s, 167 passaram, 15 falharam, 153 pulados
   [mac-chromium] biblioteca.spec.ts › sem total mostra só a página e pode excluir e desfazer um registro ⇒ Test timeout of 30000ms exceeded.
   [mac-chromium] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página ⇒ Test timeout of 30000ms exceeded.
   [mac-chromium] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/biblioteca"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/biblioteca"]') with timeout 5000ms - waiting for locator(
-roteiro-mac-webkit: failure, 792 s, 167 passaram, 15 falharam, 153 pulados
+roteiro-mac-webkit: failure, 721 s, 167 passaram, 15 falharam, 153 pulados
   [mac-webkit] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Leitura atual', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount
   [mac-webkit] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado ⇒ Test timeout of 30000ms exceeded.
   [mac-webkit] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar ⇒ Test timeout of 30000ms exceeded.
@@ -33,6 +34,6 @@ roteiro-mac-webkit: failure, 792 s, 167 passaram, 15 falharam, 153 pulados
   [mac-webkit] biblioteca.spec.ts › sem total mostra só a página e pode excluir e desfazer um registro ⇒ Test timeout of 30000ms exceeded.
   [mac-webkit] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página ⇒ Test timeout of 30000ms exceeded.
   [mac-webkit] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/biblioteca"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/biblioteca"]') with timeout 5000ms - waiting for locator(
-swift: failure, 79 s
-testes-mac: success, 552 s, 134 passaram, 0 falharam, 54 pulados
-sem relatório: roteiro-mac-casca
+swift: failure, 76 s
+testes-mac: failure, 658 s, 134 passaram, 1 falharam, 54 pulados
+  apps/mac/tests/contrato-dos-modulos.test.ts › toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(11) ] to deeply equal [] at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.
