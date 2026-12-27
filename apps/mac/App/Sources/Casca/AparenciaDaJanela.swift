@@ -49,6 +49,7 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
     private var observacao: AnyCancellable?
     private var motivo: String?
     private var movimentoDaConta = false
+    var aoPedirTransparencia: ((Bool) -> Void)?
     let item = NSMenuItem(title: "Transparência", action: #selector(alternar(_:)), keyEquivalent: "")
 
     init(
@@ -94,8 +95,12 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
 
     @objc private func alternar(_ remetente: Any?) {
         guard motivo == nil else { return }
-        preferencias.set(!ligada, forKey: Self.chave)
-        atualizar()
+        if let aoPedirTransparencia {
+            aoPedirTransparencia(!ligada)
+        } else {
+            preferencias.set(!ligada, forKey: Self.chave)
+            atualizar()
+        }
     }
 
     private var ligada: Bool { preferencias.object(forKey: Self.chave) as? Bool ?? true }
