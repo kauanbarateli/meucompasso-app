@@ -1,0 +1,6 @@
+provas/foco-estudos-tela-287 (ef2c2d4cf184dd75384c9befdd26198fd76d75c1): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 233 s, 62 passaram, 4 falharam, 24 pulados
+  2x [next] estudos.spec.ts › cria o plano até a prova, mostra a prévia e fixa uma sessão ⇒ linha 109: Error: expect(locator).toContainText(expected) failed Locator: getByRole('dialog').filter({ has: getByRole('button', { name: 'Concluir sessão' }) }) Expected substring: "Curso do plano sintético" Error: strict mode violation: getByRole('dialog').filter({ has: getByRole('button', { name: '
+  2x [next] estudos.spec.ts › a tarefa de estudo abre o projeto do seu curso e não oferece projeto ausente ⇒ linha 250: Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Sessão sem projeto' }) resolved to 2 elements: 1) <button type="button" class="tarefas-abrir" data-tarefa="00000000-0000-4000-8000-000000000102">Sessão sem projeto</button> aka getByRole('button', { name: 'Se
