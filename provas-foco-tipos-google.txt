@@ -1,0 +1,41 @@
+provas/foco-tipos-google (1db82e42ff8e073b7d33c42e3b103a39fe66848d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 18 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/tests/conexoes/prazo-calendarios.banco.test.ts:34:7 lint/correctness/noUnusedVariables  FIXABLE  ━━━━━━━━━━
+    ! This variable naConta is unused.
+      32 │ afterEach(() => bancada?.fechar());
+      33 │
+    > 34 │ const naConta = <T>(pessoa: Pessoa, fazer: (contexto: Contexto) => Promise<T>) =>
+         │       ^^^^^^^
+      35 │   bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+      36 │     fazer({
+    i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
+    i Unsafe fix: If this is intentional, prepend naConta with an underscore.
+       32  32 │   afterEach(() => bancada?.fechar());
+       33  33 │
+       34     │ - const·naConta·=·<T>(pessoa:·Pessoa,·fazer:·(contexto:·Contexto)·=>·Promise<T>)·=>
+           34 │ + const·_naConta·=·<T>(pessoa:·Pessoa,·fazer:·(contexto:·Contexto)·=>·Promise<T>)·=>
+       35  35 │     bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+       36  36 │       fazer({
+  apps/web/roteiro/google-ajustes.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       78  78 │   }
+       79  79 │
+       80     │ - for·(const·[tema,·esquema]·of·[["claro",·"light"],·["grafite",·"dark"]]·as·const)·{
+           80 │ + for·(const·[tema,·esquema]·of·[
+           81 │ + ··["claro",·"light"],
+           82 │ + ··["grafite",·"dark"],
+           83 │ + ]·as·const)·{
+       81  84 │     test.describe(tema, () => {
+       82  85 │       test.use({ colorScheme: esquema, reducedMotion: "reduce" });
+  Checked 767 files in 598ms. No fixes applied.
+  Found 1 error.
+  Found 1 warning.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some warnings were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
