@@ -1,0 +1,5 @@
+provas/foco-sonda-sessao-294 (d826b8f050d167716f70268d63640890aca8917e): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 108 s, 0 passaram, 2 falharam, 0 pulados
+  2x [next] estudos.spec.ts › cria o plano até a prova, mostra a prévia e fixa uma sessão ⇒ linha 148: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "keydown:TEXTAREA:c1 cancel:estudos-janela:c1 close:estudos-janela:c0 keydown>p0 cancel>p1 close>p0 aberta=undefined obs=undefined alertas= foco=BUTTON dialogos=1" 146 | ].join(" "); 147 | }); > 148 |
