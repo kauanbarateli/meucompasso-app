@@ -1,13 +1,4 @@
-provas/foco-mede-compra-3 (5356fddfd493080eeca174993a8cfb8b16635009): VERMELHO
-minutos: 2
+provas/foco-mede-compra-3 (941f56dc13501b24883599c2cb7b1e8b57c59d8e): VERDE
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 66 s, 0 passaram, 0 falharam, 0 pulados
-  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
-  roteiro/financas-rascunho.spec.ts(216,18): error TS2379: Argument of type '{ instante: number; evento: string; alvo: string; pilha: string | undefined; }' is not assignable to parameter of type 'Item' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's p
-  Types of property 'pilha' are incompatible.
-  Type 'string | undefined' is not assignable to type 'string'.
-  Type 'undefined' is not assignable to type 'string'.
-  Failed to type check.
-  [ELIFECYCLE] Command failed with exit code 1.
-  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
-  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
+foco: success, 243 s, 20 passaram, 0 falharam, 0 pulados
