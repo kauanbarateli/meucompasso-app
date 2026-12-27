@@ -6,7 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { type Armazem, ObjetoIlegivel } from "./armazem.ts";
 import { type ArmazenamentoDaCopia, levarArquivos, listarVersoes } from "./arquivos.ts";
-import { TABELAS_DO_CATALOGO } from "./catalogo.ts";
+import { DADOS_FORA_DA_COPIA, TABELAS_DO_CATALOGO } from "./catalogo.ts";
 import {
   type CausaDaFalha,
   diagnosticarBanco,
@@ -35,6 +35,7 @@ const DUMP = [
   "--compress=0",
   "--exclude-table-data=recovery.changes",
   "--exclude-table-data=recovery.state",
+  ...DADOS_FORA_DA_COPIA.map((tabela) => `--exclude-table-data=${tabela}`),
 ];
 
 export interface Copia {
@@ -99,6 +100,18 @@ async function papeis(conexao: pg.Client): Promise<Papel[]> {
 
 /** O xmin do catálogo muda até quando o gatilho volta à configuração anterior. */
 async function exigirCaptura(conexao: pg.Client) {
+  const protegida = await conexao.query<{ existe: boolean }>(`
+    SELECT EXISTS (
+      SELECT 1 FROM pg_trigger t
+       WHERE t.tgrelid = to_regclass('identity.daily_network_key')
+         AND NOT t.tgisinternal AND t.tgname IN ('recovery_capture', 'recovery_truncate')
+    ) OR EXISTS (
+      SELECT 1 FROM recovery.changes
+       WHERE schema_name = 'identity' AND table_name = 'daily_network_key'
+    ) AS existe`);
+  if (protegida.rows[0]?.existe) {
+    throw new Error("Cópia recusada: reinstale a captura para excluir a chave diária.");
+  }
   const { rows } = await conexao.query<{ nome: string; captured: boolean; capture_stamp: string }>(`
     SELECT format('%s.%s', schema_name, table_name) AS nome, captured, capture_stamp
       FROM (${TABELAS_DO_CATALOGO}) catalogo

@@ -144,6 +144,14 @@ export const DA_IDENTIDADE: ReadonlyArray<{
     apagar: async (banco: Transacao, corte: Instante, linhas: number) =>
       Number((await lote(corte, linhas).execute(banco)).numAffectedRows ?? 0),
   })),
+  {
+    tabela: "identity.daily_network_key",
+    apagar: async (banco) => {
+      const { rows } = await sql<{ total: string }>`
+        SELECT identity.discard_expired_network_keys() AS total`.execute(banco);
+      return Number(rows[0]?.total ?? 0);
+    },
+  },
   { tabela: "identity.user", apagar: apagarAcessosSemConta },
   // Não apaga linha: esvazia a resposta guardada para repetir uma renovação, vencida a janela.
   { tabela: "identity.oauthRefreshToken.copia", apagar: apagarCopiasVencidas },

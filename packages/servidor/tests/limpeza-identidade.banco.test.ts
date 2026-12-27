@@ -353,6 +353,7 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
     { nome: "identity.session", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
     { nome: "identity.authorization_code_grant", codigo: "ok", contagem: 2 },
+    { nome: "identity.daily_network_key", codigo: "ok", contagem: 0 },
     { nome: "identity.user", codigo: "ok", contagem: 0 },
     { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);

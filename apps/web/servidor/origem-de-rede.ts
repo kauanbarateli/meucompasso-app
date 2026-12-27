@@ -5,11 +5,15 @@ import { isIP } from "node:net";
 export function origemDeRede(
   cabecalhos: Headers,
   nome: string | undefined,
-  chaveDoDia: string,
+  chaveDoDia: string | Uint8Array,
   dia: string,
 ): string | null {
   const campo = nome?.trim() ?? "";
-  if (!/^[!#$%&'*+.^_`|~0-9a-z-]+$/i.test(campo) || !chave || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) {
+  if (
+    !/^[!#$%&'*+.^_`|~0-9a-z-]+$/i.test(campo) ||
+    chaveDoDia.length === 0 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(dia)
+  ) {
     return null;
   }
   const valor = cabecalhos.get(campo)?.trim();

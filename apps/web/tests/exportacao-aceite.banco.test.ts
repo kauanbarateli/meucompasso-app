@@ -88,7 +88,12 @@ const PROJECOES = [
     modulo: "conta",
     tipo: "conta",
     tabela: "public.accounts",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle interno de quando o fuso mudou.",
+      changed_channel: "Controle interno de onde o fuso mudou.",
+    },
   },
   {
     modulo: "conta",
@@ -692,6 +697,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Controle técnico da sincronização, da fila de trabalhos e das chaves da guarda.",
       tabelas: [
+        "identity.daily_network_key",
         "identity.recovery_rate_limit",
         "public.change_counters",
         "public.operation_receipts",

@@ -55,6 +55,7 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
         {...(cofre && { cofre: pagina.dados })}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
         minhaConta={pagina.minhaConta}
+        fusoDaConta={pagina.fusoDaConta}
         enderecoInicial={enderecoInicial}
       />
     </PaginaComConta>

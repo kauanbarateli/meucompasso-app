@@ -109,6 +109,7 @@ export async function recolher(conexao: pg.Client) {
         SELECT c.schema_name, c.table_name, t.key_columns, array_agg(c.seq) AS seqs,
                jsonb_agg(DISTINCT c.key) AS keys
           FROM recovery.changes c JOIN recovery.tables t USING (schema_name, table_name)
+         WHERE NOT (c.schema_name = 'identity' AND c.table_name = 'daily_network_key')
          GROUP BY 1, 2, 3
       ) AS anotadas
      ORDER BY 1, 2`);

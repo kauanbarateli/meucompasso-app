@@ -74,6 +74,12 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.daily_network_key",
+    colunas: colunas({ tecnico: "key_day secret" }),
+    semDadoPessoal:
+      "Chave aleatória diária do serviço. Fica fora da cópia; o registro interno do banco pode retê-la pelo prazo do WAL.",
+  },
+  {
     tabela: "identity.recovery_rate_limit",
     colunas: colunas({
       identificacao: "subject_hash",
