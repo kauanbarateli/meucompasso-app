@@ -22,11 +22,12 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
   const nonceDoCofre = cabecalhos.get("x-cofre-nonce");
   const politica = cabecalhos.get("content-security-policy") ?? "";
   const numero = cofre
-    ? nonceDoCofre && /^[A-Za-z0-9+/]{24}$/.test(nonceDoCofre) &&
+    ? nonceDoCofre &&
+      /^[A-Za-z0-9+/]{24}$/.test(nonceDoCofre) &&
       politica.includes(`'nonce-${nonceDoCofre}'`)
       ? nonceDoCofre
       : undefined
-    : cabecalhos.get("x-nonce") ?? undefined;
+    : (cabecalhos.get("x-nonce") ?? undefined);
   if (cofre && !numero) notFound();
 
   const pagina = await consultarNaPagina(
@@ -54,6 +55,7 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
         {...(cofre && { cofre: pagina.dados })}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
         minhaConta={pagina.minhaConta}
+        fusoDaConta={pagina.fusoDaConta}
         enderecoInicial={enderecoInicial}
       />
     </PaginaComConta>

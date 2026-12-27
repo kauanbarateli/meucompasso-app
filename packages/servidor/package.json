@@ -5,6 +5,8 @@
   "exports": {
     "./api": "./api.ts",
     "./banco": "./banco.ts",
+    "./exportacao": "./exportacao.ts",
+    "./exportacao-dados": "./exportacao-dados.ts",
     "./identidade": "./identidade.ts",
     "./inventario": "./inventario.ts",
     "./modulo": "./modulo.ts",
@@ -12,6 +14,7 @@
     "./trabalhos": "./trabalhos.ts",
     "./arquivos": "./arquivos.ts",
     "./segredos": "./segredos.ts",
+    "./email": "./email.ts",
     "./marca-da-sessao": "./marca-da-sessao.ts"
   },
   "dependencies": {

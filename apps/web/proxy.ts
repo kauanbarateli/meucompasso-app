@@ -46,7 +46,8 @@ export async function proxy(pedido: Request): Promise<Response> {
     "content-security-policy-report-only",
     "x-nonce",
     "x-cofre-nonce",
-  ]) cabecalhos.delete(nome);
+  ])
+    cabecalhos.delete(nome);
   const { pathname } = new URL(pedido.url);
   // Rotas próprias não recebem outra política, mas os cabeçalhos forjados são retirados.
   if (/^\/(?:api|oauth|_next|simulacao-conexoes)(?:\/|$)/.test(pathname)) {

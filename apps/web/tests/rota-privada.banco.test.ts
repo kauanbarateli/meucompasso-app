@@ -41,9 +41,9 @@ it("responde como endereço inexistente e reserva a política especial à conta 
     expect(resposta.headers.get("content-security-policy")).toContain("'wasm-unsafe-eval'");
     expect(resposta.headers.get("content-security-policy")).toContain("'nonce-");
     expect(resposta.headers.has("x-middleware-rewrite")).toBe(false);
-    expect((await abrir("/abcde", fora.cabecalhos)).headers.get("content-security-policy")).not.toContain(
-      "'wasm-unsafe-eval'",
-    );
+    expect(
+      (await abrir("/abcde", fora.cabecalhos)).headers.get("content-security-policy"),
+    ).not.toContain("'wasm-unsafe-eval'");
   } finally {
     vi.stubEnv("COFRE_CONTAS_DE_TESTE", "");
   }

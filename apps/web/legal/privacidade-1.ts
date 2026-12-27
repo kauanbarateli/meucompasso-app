@@ -7,6 +7,10 @@ export default {
   data: "2026-12-26",
   pedeNovoAceite: true,
   rascunho: true,
+  pendenciasDePublicacao: [
+    "Fornecedor das cópias de segurança",
+    "País do processamento das cópias de segurança",
+  ],
   titulo: "Política de privacidade",
   secoes: [
     {
@@ -26,6 +30,12 @@ export default {
           paraQue: "Criar o seu acesso e mostrar de quem é a conta.",
           prazo:
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Seu perfil, foto e atalhos pessoais",
+          paraQue: "Mostrar seu nome e sua foto e abrir os atalhos que você escolheu.",
+          prazo:
+            "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
         },
         {
           nome: "Sua senha",
@@ -67,7 +77,7 @@ export default {
             "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
         },
         {
-          nome: "Seu fuso horário e o dia em que a conta foi criada",
+          nome: "Seu fuso horário, os fusos que você recusou usar e o dia em que a conta foi criada",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },
@@ -153,10 +163,17 @@ export default {
       ],
     },
     {
+      titulo: "Cópias de segurança",
+      paragrafos: [
+        "Guardamos cópias cifradas do banco de dados e dos arquivos em outro serviço. Mantemos uma cópia por dia durante sete dias e uma por semana até completar 30 dias.",
+        "Dados que você exclui podem ficar nessas cópias por até 30 dias. Se recuperarmos o serviço a partir de uma cópia, aplicamos a exclusão antes de liberar o acesso.",
+      ],
+    },
+    {
       titulo: "Ver, corrigir, baixar ou apagar",
       paragrafos: [
         "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
-        "Ainda não há botão para baixar os dados nem para excluir a conta. O pedido é feito pelo contato.",
+        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. O pedido de exclusão da conta é feito pelo contato.",
       ],
     },
     {
@@ -171,7 +188,44 @@ export default {
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
         {
-          nome: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+          nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
+          paraQue: "Guardar a transcrição da reunião no Drive.",
+          prazo:
+            "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
+        },
+        {
+          nome: "Sessão, publicação, aplicativo autorizado, versão do aviso e referência à cópia recebida.",
+          paraQue: "Conferir quem pode publicar e devolver o estado da publicação.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "O identificador de cada envio, a publicação e a data de recebimento.",
+          paraQue: "Reconhecer um reenvio e devolver o mesmo recibo.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "Que você pediu uma cópia dos seus dados, o andamento e quando vence.",
+          paraQue: "Mostrar o andamento e habilitar o download no prazo.",
+          prazo: "O histórico do pedido fica enquanto a conta existir.",
+        },
+        {
+          nome: "Referências privadas às partes temporárias e às partes prontas da sua cópia.",
+          paraQue: "Retomar a montagem e apagar a cópia depois do prazo.",
+          prazo:
+            "Até a limpeza depois da montagem ou do vencimento, com nova tentativa se a guarda falhar.",
+        },
+        {
+          nome: "Os nomes e metadados das versões de arquivos selecionadas para uma cópia dos seus dados.",
+          paraQue: "Preparar os arquivos da cópia em lotes sem repetir nem misturar versões.",
+          prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
+        },
+        {
+          nome: "O nome de exibição, a referência à foto e os atalhos pessoais.",
+          paraQue: "Mostrar seu perfil e os atalhos que você escolheu.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },
@@ -251,6 +305,23 @@ export default {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
           paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+          paraQue:
+            "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+          prazo:
+            "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+          paraQue: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+          prazo: "Apagado na limpeza diária, em até 3 dias.",
+        },
+        {
+          nome: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+          paraQue: "Parar de enviar para esse endereço.",
+          prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",

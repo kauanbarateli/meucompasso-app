@@ -73,6 +73,7 @@
   "ponte-mac/v1/resposta.hora.exemplo.json": "6bdb96e18982ccbe5ebfebce59043a6155a7fb6a860534eb30a4f67ab6180c75",
   "ponte-mac/v1/resposta.recibo.exemplo.json": "284acb271d49f9b7a67cc61c48da9b866f8991e32aafbd647edac9fee2f73a74",
   "ponte-mac/v1/resposta.sem-internet.exemplo.json": "b418c97f03f0a84fbbc15c194eac6bc5361d2facb6e00bbdb8f7d6bc8d3d0cee",
+  "sync/v1/comando.com-autorizacao.exemplo.json": "31e62008b7bb194788b5a4d3745eb4a15625bf3d40b6efc94d2d598656ba9302",
   "sync/v1/comando.criar-completo.exemplo.json": "cb578e8f40ca787cb24ae81096ef66fc2ca4725c25d1b4471e8e4484dbe49688",
   "sync/v1/comando.criar.exemplo.json": "1b5642b6489c40fcbce84a2f40aeb2566ef55683a2e9313d03aae8564de01e71",
   "sync/v1/comando.editar.exemplo.json": "7fb1e12d693b482e6eccc303f2f537c66ea853fd37b100eaa469f9d05f567b3a",
@@ -89,5 +90,6 @@
   "sync/v1/recebimento.primeira-carga.exemplo.json": "700b101fc1ee5b3e1ab6c384ad9fde5b3061ceb005eb171b01d782632f57515c",
   "sync/v1/recibo.aplicado.exemplo.json": "5d7e75c209a22015a4b09690dda8991175b0377a5cb5831d2448497e26d7d0db",
   "sync/v1/recibo.conflito.exemplo.json": "c46e3313204db854cabb86328d5d6e1eea392171ab7897d8c0160e33d8828d00",
-  "sync/v1/recibo.recusado.exemplo.json": "4cfac0505b9f20e0dbb16e05fa4f97b63027fdf304e570fe992cf77c83e890f8"
+  "sync/v1/recibo.recusado.exemplo.json": "4cfac0505b9f20e0dbb16e05fa4f97b63027fdf304e570fe992cf77c83e890f8",
+  "timbro/v1/transcricao.exemplo.json": "4875d223b9d6745c903a979214aef63c7fe8a82f4138080f8b444e8dd0713456"
 }

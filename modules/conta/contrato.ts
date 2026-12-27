@@ -1,6 +1,6 @@
 /** O que o cadastro e a consulta aceitam. A regra da senha é do domínio: aqui só o tamanho. */
-import { fuso } from "@app/base/tempo";
 import { z } from "zod";
+import { enderecoDoAtalho, regiaoConhecida, tiposDeAtalho } from "./dominio.ts";
 
 export const LIMITES = { nome: 100, email: 254, senhaLida: 1024 } as const;
 
@@ -20,19 +20,6 @@ export const semEntrada = z.object({});
 
 const semNulo = (valor: string) => !valor.includes("\u0000");
 
-/**
- * O nome da região como o sistema o escreve. Deslocamento solto, como "+03:00", fica de fora:
- * o banco lê o sinal ao contrário.
- */
-function regiao(nome: string): string | null {
-  if (!/^[A-Za-z]/.test(nome)) return null;
-  try {
-    return new Intl.DateTimeFormat("en-US", { timeZone: fuso(nome) }).resolvedOptions().timeZone;
-  } catch {
-    return null;
-  }
-}
-
 export const cadastro = z.object({
   nome: z
     .string()
@@ -44,7 +31,7 @@ export const cadastro = z.object({
   /** A versão de cada texto que a pessoa leu na tela e marcou. */
   aceite: z.record(z.string().max(40), z.number().int().positive()),
   fuso: z.string().transform((nome, contexto) => {
-    const lida = regiao(nome);
+    const lida = regiaoConhecida(nome);
     if (lida) return lida;
     contexto.addIssue({ code: "custom" });
     return z.NEVER;
@@ -52,6 +39,30 @@ export const cadastro = z.object({
 });
 
 export type Cadastro = z.infer<typeof cadastro>;
+
+/** Só entra região que o sistema conhece, gravada como ele a escreve. */
+const regiao = z
+  .string()
+  .max(64)
+  .transform((nome, contexto) => {
+    const lida = regiaoConhecida(nome);
+    if (lida) return lida;
+    contexto.addIssue({ code: "custom" });
+    return z.NEVER;
+  });
+
+export const trocaDeFuso = z.object({ timezone: regiao });
+export const recusaDeFuso = z.object({ declined_timezone: regiao });
+
+export const respostaFusoDaConta = z
+  .object({
+    id: z.string(),
+    version: z.number().int().positive(),
+    fuso: z.string().min(1),
+    reconhecido: z.boolean(),
+    recusados: z.array(z.string()),
+  })
+  .nullable();
 
 /** A resposta da própria conta é validada antes de chegar à interface. */
 export const respostaMinhaConta = z.object({
@@ -61,3 +72,47 @@ export const respostaMinhaConta = z.object({
   email: z.email().max(LIMITES.email),
   fuso: z.string().min(1),
 });
+
+const nomeDoPerfil = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (nome) => nome.isWellFormed() && !/[\p{Cc}]/u.test(nome) && [...nome].length <= LIMITES.nome,
+  );
+const linkDoPerfil = z
+  .strictObject({
+    type: z.enum(tiposDeAtalho),
+    url: z.string().max(2048).nullable(),
+  })
+  .superRefine((link, contexto) => {
+    if (link.url !== null && enderecoDoAtalho(link.url, link.type) !== link.url) {
+      contexto.addIssue({
+        code: "custom",
+        message: "Informe um endereço HTTPS válido para este atalho.",
+      });
+    }
+  });
+export const atalhosDoPerfil = z
+  .array(linkDoPerfil)
+  .length(3)
+  .refine((links) => new Set(links.map((link) => link.type)).size === 3);
+export const alteracaoDoPerfil = z
+  .strictObject({
+    name: nomeDoPerfil.optional(),
+    photo_id: z.uuid().nullable().optional(),
+    links: atalhosDoPerfil.optional(),
+  })
+  .refine((dados) => Object.keys(dados).length > 0);
+
+/** Resposta da própria conta, usada por todas as superfícies do perfil. */
+export const respostaDoPerfil = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  name: nomeDoPerfil,
+  email: z.email().max(LIMITES.email),
+  fuso: z.string().min(1),
+  photo_id: z.uuid().nullable(),
+  links: atalhosDoPerfil,
+});
+export type PerfilDaConta = z.infer<typeof respostaDoPerfil>;

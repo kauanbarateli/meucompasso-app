@@ -10,6 +10,7 @@ import { contaComAceite } from "./lib/aceite.ts";
 import { executarComando } from "./lib/comando.ts";
 import { type Diagnostico, descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
 import { lerEnvelope } from "./lib/envelope.ts";
+import { criarTratadorDePrivadas } from "./lib/operacao-privada.ts";
 import { consultaDoRecebimento, lerRecebimento, paginaDeRecebimento } from "./lib/recebimento.ts";
 import { Recusa } from "./lib/recusa.ts";
 import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
@@ -24,7 +25,7 @@ import type {
 export type { Recibo } from "./lib/comando.ts";
 export type { Diagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
-export { contaComAceite, Recusa };
+export { contaComAceite, descreverFalha, Recusa };
 
 export interface FontesDaApi {
   banco: Banco;
@@ -75,6 +76,7 @@ const CORPO_MAXIMO = 256 * 1024;
 const RECEBIMENTO = "/api/v1/sync/recebimento";
 const COMANDOS = /^\/api\/v1\/comandos$/;
 const CONSULTAS = /^\/api\/v1\/consultas\/([A-Za-z]+)$/;
+const PRIVADAS = /^\/api\/v1\/privadas\/([a-z][A-Za-z0-9]{0,63})$/;
 
 /** `1e999` vira infinito na leitura e nulo no resumo do recibo: passaria por repetição. */
 function recusarForaDaFaixa(_chave: string, valor: unknown) {
@@ -136,24 +138,34 @@ export function criarApi(fontes: FontesDaApi): Api {
   }
 
   /** Conta e trabalho na mesma transação, já no papel da pessoa. */
-  function comConta<T>(sessao: Sessao, trabalho: (contexto: Contexto) => Promise<T>) {
+  function comConta<T>(
+    sessao: Sessao,
+    trabalho: (contexto: Contexto) => Promise<T>,
+    somenteLeitura = false,
+  ) {
     const { capacidades } = sessao;
-    return banco.comoPessoa(sessao.titular, async (transacao: Transacao) => {
+    const transacionar = somenteLeitura ? banco.lerComoPessoa : banco.comoPessoa;
+    return transacionar(sessao.titular, async (transacao: Transacao) => {
       const dados = await contaComAceite(fontes, transacao, sessao.titular);
       return trabalho({
         banco: transacao,
         titular: sessao.titular,
         fuso: dados.fuso,
         agora: relogio.agora(),
+        ...(sessao.sessao && { sessao: sessao.sessao }),
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
       });
     });
   }
 
-  async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
-    // Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde escreve.
+  /** Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde escreve. */
+  function conferirOrigem(pedido: Request, sessao: Sessao) {
     if (sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
       throw new Recusa("sem_permissao");
+  }
+
+  async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
+    conferirOrigem(pedido, sessao);
     const envelope = lerEnvelope(await lerCorpo(pedido));
     if (!envelope) throw new Recusa("invalido");
     const comando = procurar((modulo) => modulo.comandos, envelope.command, sessao);
@@ -163,13 +175,29 @@ export function criarApi(fontes: FontesDaApi): Api {
 
     const recibo = await comConta(sessao, (contexto) =>
       executarComando(
-        { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
+        {
+          envelope,
+          comando,
+          contexto,
+          canal: sessao.canal,
+          cliente: sessao.cliente,
+        },
         fontes,
       ),
     );
     nota.codigo = recibo.code ?? recibo.result;
     return { receipt: recibo };
   }
+
+  const privada = criarTratadorDePrivadas({
+    banco,
+    modulos,
+    conferirOrigem,
+    autorizar,
+    lerCorpo,
+    comConta,
+    procurar: (nome, sessao) => procurar((modulo) => modulo.privadas ?? {}, nome, sessao),
+  });
 
   async function consultar(
     url: URL,
@@ -233,6 +261,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const url = new URL(pedido.url);
       const consulta = CONSULTAS.exec(url.pathname)?.[1];
       const escrita = COMANDOS.test(url.pathname);
+      const nomePrivada = PRIVADAS.exec(url.pathname)?.[1];
       const recebimento = url.pathname === RECEBIMENTO;
       const nota: Diagnostico = {
         evento: escrita ? "comando" : "consulta",
@@ -254,13 +283,15 @@ export function criarApi(fontes: FontesDaApi): Api {
         // Antes da sessão: a recusa não chega ao banco.
         const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
         if (antigo) throw new Recusa(antigo);
-        const rota = escrita || recebimento ? "POST" : consulta ? "GET" : null;
+        const rota = escrita || nomePrivada || recebimento ? "POST" : consulta ? "GET" : null;
         if (pedido.method !== rota) throw new Recusa("nao_encontrado");
         const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
         // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
-        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
-          cabecalhos.append("set-cookie", cookie);
+        if (!nomePrivada) {
+          for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
+            cabecalhos.append("set-cookie", cookie);
+          }
         }
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
@@ -277,6 +308,8 @@ export function criarApi(fontes: FontesDaApi): Api {
           nota.codigo = pagina.status;
           nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
           corpo = pagina;
+        } else if (nomePrivada) {
+          corpo = await privada(pedido, nomePrivada, sessao, nota);
         } else {
           corpo = consulta
             ? await consultar(url, consulta, sessao, nota, opcoes?.consultasAdicionais ?? [])
@@ -284,7 +317,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         }
       } catch (erro) {
         const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
-        if (recusa !== erro) nota.falha = descreverFalha(erro);
+        if (recusa !== erro && !nomePrivada) nota.falha = descreverFalha(erro);
         nota.codigo = recusa.codigo;
         status = recusa.status;
         corpo = {

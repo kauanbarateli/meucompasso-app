@@ -9,7 +9,7 @@ vi.mock("../legal/textos.ts", async (original) => {
   const revisados = Object.fromEntries(
     Object.entries(real.TEXTOS).map(([documento, versoes]) => [
       documento,
-      versoes.map((versao) => ({ ...versao, rascunho: false })),
+      versoes.map((versao) => ({ ...versao, rascunho: false, pendenciasDePublicacao: [] })),
     ]),
   );
   return { ...real, TEXTOS: revisados };

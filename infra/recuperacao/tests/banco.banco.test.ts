@@ -10,6 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import transcricaoSintetica from "../../../contracts/timbro/v1/transcricao.exemplo.json" with {
+  type: "json",
+};
 import { conteiner } from "../../banco/conteiner.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
@@ -468,6 +471,41 @@ it("o diagnóstico da conferência aponta a tabela divergente", async () => {
   }
 });
 
+async function semearTranscricao(base: string, titular: string) {
+  await cenario.sql(
+    base,
+    `
+    WITH entrada AS (
+      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+      VALUES ($1, gen_random_uuid(), 'Transcrição sintética da recuperação', now(), 'timbro')
+      RETURNING owner_id, id
+    ), documento AS (
+      INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+      SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
+      RETURNING owner_id, id
+    ), publicacao AS (
+      INSERT INTO meeting_publications
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
+      SELECT owner_id, $3, $4, 'timbro-sintetico', 'manual', '1', now(), id,
+             decode(repeat('01', 32), 'hex')
+      FROM documento
+      RETURNING owner_id, client_id, id, document_id
+    ), trabalho AS (
+      INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+      SELECT owner_id, gen_random_uuid(), 'reunioes', 'transcricao', document_id, now() FROM publicacao
+    )
+    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+    SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
+  `,
+    [
+      titular,
+      JSON.stringify(transcricaoSintetica),
+      transcricaoSintetica.publicationId,
+      transcricaoSintetica.sessionId,
+    ],
+  );
+}
+
 it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   const origem = await cenario.origem({ semear: false });
   const { armazem } = destino();
@@ -509,6 +547,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
        SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_outbox
+         (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
+       SELECT gen_random_uuid(), owner_id, 'recuperacao', repeat('e', 43), decode('00', 'hex'),
+         now(), now() + interval '1 hour' FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_sent (id, address_hash, kind, sent_at)
+       VALUES (gen_random_uuid(), repeat('e', 43), 'recuperacao', now())`,
+    `INSERT INTO identity.email_suppression (address_hash, reason, expires_at)
+       VALUES (repeat('s', 43), 'devolvido', now() + interval '1 day')`,
+    `INSERT INTO identity.email_count (day, outcome, total) VALUES ('2026-03-16', 'enviado', 1)`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
@@ -523,6 +570,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
        SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
          FROM accounts LIMIT 1`,
+    `INSERT INTO account_exports (owner_id, id, requested_at, source_plan)
+       SELECT owner_id, gen_random_uuid(), now(), ARRAY['identidade:perfil'] FROM accounts LIMIT 1`,
+    `INSERT INTO account_export_files (owner_id, export_id, attempt_id, kind, source, position, size)
+       SELECT owner_id, id, gen_random_uuid(), 'fragment', 0, 1, 1 FROM account_exports LIMIT 1`,
+    `INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+       SELECT owner_id, id, 1, '{"name":"arquivo sintético"}' FROM account_exports LIMIT 1`,
+
     `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
          changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefas', 'prova', TRUE, 1, now(), 'web'
@@ -595,6 +649,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
+
+  await semearTranscricao(origem.base, a as string);
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,
@@ -1135,6 +1191,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
       email: "b@exemplo.invalid",
       titular: titularB,
     });
+    await semearTranscricao(origem.base, titularB);
     await copiar({
       origem: origem.servidor,
       armazem,
@@ -1192,6 +1249,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
               (SELECT count(*) FROM identity.verification)::int AS links`,
     );
     expect(restam).toEqual([{ aparelhos: 0, aceites: 0, tokens: 0, links: 0 }]);
+    expect(await cenario.sql(base, "SELECT id FROM jobs WHERE kind = 'reunioes'")).toEqual([]);
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
   });
 
@@ -1910,7 +1968,20 @@ describe("quando a trilha não basta", () => {
         agora: () => AGORA,
       }),
     ).rejects.toThrow(/sem anotação de mudança em public.sobra/);
-    expect(armazem.listar("")).toEqual([]);
+    // A cabeça vazia das exclusões é preparada antes da captura; não publica ponto.
+    expect(armazem.listar("")).toEqual(["cabecas/exclusoes"]);
+    expect(numeroDoUltimoPonto(armazem)).toBeNull();
+    expect(armazem.listar("pontos/")).toEqual([]);
+
+    await cenario.sql(origem.base, "DROP TABLE sobra");
+    const retomada = await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    expect(retomada.ponto).toBe(1);
+    expect(numeroDoUltimoPonto(armazem)).toBe(1);
   });
 
   it.each([

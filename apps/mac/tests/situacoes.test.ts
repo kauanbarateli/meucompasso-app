@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 const ler = (caminho: string) =>
   readFileSync(fileURLToPath(new URL(`../../../${caminho}`, import.meta.url)), "utf8");
 const respostas = ler("apps/mac/Packages/DadosLocais/Sources/RespostaDoContrato.swift");
+const recebimento = ler("apps/mac/Packages/DadosLocais/Sources/RecebimentoDaCopia.swift");
 const ponte = ler("apps/mac/Packages/ShellKit/Sources/Ponte.swift");
 const exemplos = JSON.parse(ler("contracts/ponte-mac/v1/respostas-do-servico.json")) as {
   consulta?: string;
@@ -26,10 +27,17 @@ const listados = (texto: string) => [...texto.matchAll(/"([a-z_]+)"/g)].map(([, 
 const daLista = daWeb.omit({ atrasada: true }).partial({ completed_at: true }).strict();
 const lidas = (consulta: string) =>
   exemplos.flatMap((caso) => (caso.consulta === consulta && caso.pagina.dados) || []);
+/** Só a lista leva a posição, que é a ordem pessoal no Quadro: o restante é a tarefa de sempre. */
+const semPosicao = ({ position, ...tarefa }: Record<string, unknown>) => {
+  if (position !== undefined && position !== null) expect(position).toMatch(/^[0-9a-f]{32}$/);
+  return tarefa;
+};
 
 describe("tarefa no app do Mac", () => {
   it("o Swift aceita exatamente as situações do contrato da web", () => {
-    const aceitas = /"status": \.um\(\[([^\]]*)\]\)/.exec(tarefaNoSwift)?.[1] ?? "";
+    // O formato da ponte aponta para a mesma lista que a cópia usa: não há uma segunda.
+    expect(tarefaNoSwift).toContain('"status": .um(TarefaEmCopia.situacoesConhecidas)');
+    const aceitas = /static let situacoesConhecidas = \[([^\]]*)\]/.exec(recebimento)?.[1] ?? "";
 
     expect(listados(aceitas).sort()).toEqual(SITUACOES);
   });
@@ -49,10 +57,13 @@ describe("tarefa no app do Mac", () => {
   });
 
   it("os exemplos da ponte são tarefas do contrato e cobrem as situações e a hora", () => {
-    const soltas = [
-      ...(lidas("listaDeTarefas") as { tarefas: unknown[] }[]).flatMap(({ tarefas }) => tarefas),
-      ...lidas("detalheDaTarefa"),
-    ].map((tarefa) => daLista.parse(tarefa));
+    const naLista = (lidas("listaDeTarefas") as { tarefas: Record<string, unknown>[] }[]).flatMap(
+      ({ tarefas }) => tarefas,
+    );
+    expect(naLista.some(({ position }) => position)).toBe(true);
+    const soltas = [...naLista.map(semPosicao), ...lidas("detalheDaTarefa")].map((tarefa) =>
+      daLista.parse(tarefa),
+    );
     const doDia = lidas("tarefasDeHoje").flatMap(
       (dados) => respostaTarefasDeHoje.parse(dados).tarefas,
     );

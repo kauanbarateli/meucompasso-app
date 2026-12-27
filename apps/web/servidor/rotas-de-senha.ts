@@ -1,4 +1,4 @@
-import type { EnviarEmail } from "@app/conectores/email";
+import type { MensagemDeEmail } from "@app/conectores/email";
 import {
   conferirRecuperacao,
   novaSenha,
@@ -7,6 +7,7 @@ import {
 } from "@app/conta/contrato";
 import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
+import { modeloDeEmail } from "@app/servidor/email";
 import { temCookieDeSessao } from "@app/servidor/identidade";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
@@ -79,27 +80,25 @@ async function conferirConta(pedido: Request, { identidade, banco, fontes, relog
 
 export const recuperar = rota(
   "pedir_recuperacao",
-  async (_pedido, corpo, { identidade, enviarEmail, origem, relogio }) => {
+  async (
+    _pedido,
+    corpo,
+    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio },
+  ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
-    if (enviarEmail) {
-      await solicitarRecuperacao(
-        {
-          identidade,
-          origem,
-          agora: relogio.agora(),
-          enviar: (para, link) =>
-            enviarEmail({
-              tipo: "recuperacao",
-              para,
-              assunto: "Recupere a senha da sua conta",
-              texto:
-                "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
-              link,
-            }),
-        },
-        entrada.data.email,
-      );
+    if (entregarRecuperacao) {
+      const agora = relogio.agora();
+      // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
+      const preparar = async () => {
+        let mensagem: MensagemDeEmail | undefined;
+        const enviar = (para: string, link: string) => {
+          mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
+        };
+        await solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email);
+        return mensagem;
+      };
+      depoisDaResposta(() => entregarRecuperacao(preparar));
     }
     return recebido();
   },
@@ -115,18 +114,6 @@ export const conferir = rota(
     return valido ? responder(200, { data: { ok: true } }) : expirou();
   },
 );
-
-function avisoDaTroca(enviarEmail?: EnviarEmail) {
-  if (!enviarEmail) return;
-  return (para: string) =>
-    enviarEmail({
-      tipo: "senha_trocada",
-      para,
-      assunto: "A senha da sua conta foi trocada",
-      texto:
-        "Outras sessões foram encerradas. Se você não reconhece esta troca, peça uma recuperação.",
-    });
-}
 
 function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {
   switch (resultado.situacao) {
@@ -148,37 +135,35 @@ function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {
 
 export const redefinir = rota(
   "redefinir_senha",
-  async (_pedido, corpo, { identidade, relogio, enviarEmail }) => {
+  async (_pedido, corpo, { identidade, relogio, depoisDaResposta, despacharEmails }) => {
     const entrada = novaSenha.safeParse(corpo);
     if (!entrada.success) return invalido();
-    return respostaDaTroca(
-      await mudarSenha(
-        {
-          identidade,
-          agora: relogio.agora(),
-          enviar: avisoDaTroca(enviarEmail),
-        },
-        entrada.data,
-      ),
+    const resultado = await mudarSenha(
+      {
+        identidade,
+        agora: relogio.agora(),
+      },
+      entrada.data,
     );
+    if (resultado.situacao === "trocada") depoisDaResposta(despacharEmails);
+    return respostaDaTroca(resultado);
   },
 );
 
 export const trocar = rota(
   "trocar_senha",
-  async (pedido, corpo, { identidade, relogio, enviarEmail }) => {
+  async (pedido, corpo, { identidade, relogio, depoisDaResposta, despacharEmails }) => {
     const entrada = trocaDeSenha.safeParse(corpo);
     if (!entrada.success) return invalido();
-    return respostaDaTroca(
-      await mudarSenha(
-        {
-          identidade,
-          agora: relogio.agora(),
-          enviar: avisoDaTroca(enviarEmail),
-        },
-        { ...entrada.data, pedido },
-      ),
+    const resultado = await mudarSenha(
+      {
+        identidade,
+        agora: relogio.agora(),
+      },
+      { ...entrada.data, pedido },
     );
+    if (resultado.situacao === "trocada") depoisDaResposta(despacharEmails);
+    return respostaDaTroca(resultado);
   },
   { privada: true },
 );

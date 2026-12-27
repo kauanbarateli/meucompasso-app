@@ -10,15 +10,17 @@ export const TABELA = "external_operations";
 export const TIPO = "operacao_externa";
 export const MODULO = "operacoes";
 
-export type Estado =
-  | "proposed"
-  | "confirmed"
-  | "executing"
-  | "done"
-  | "canceled"
-  | "refused"
-  | "uncertain"
-  | "manual_review";
+export const ESTADOS = [
+  "proposed",
+  "confirmed",
+  "executing",
+  "done",
+  "canceled",
+  "refused",
+  "uncertain",
+  "manual_review",
+] as const;
+export type Estado = (typeof ESTADOS)[number];
 
 export interface Conteudo {
   /** O nome do serviço, como a pessoa o conhece. */

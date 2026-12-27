@@ -3,20 +3,22 @@
  * de propósito: operação nova só entra aqui por decisão, e a reservada responde como se não
  * existisse (ADR 0029).
  */
+import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { expect, it } from "vitest";
 import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
 import { MODULOS } from "../servidor/montagem.ts";
 
-const operacoes = MODULOS.flatMap((modulo) =>
-  Object.entries({ ...modulo.comandos, ...modulo.consultas }),
-);
+const operacoes = MODULOS.flatMap((montado) => {
+  const modulo: ModuloNoServidor = montado;
+  return Object.entries({ ...modulo.comandos, ...modulo.consultas, ...modulo.privadas });
+});
 const nomes = (reservada: boolean) =>
   operacoes
     .filter(([, operacao]) => Boolean(operacao.soNoAplicativo) === reservada)
     .map(([nome]) => nome)
     .sort();
 
-it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira e a organização do quadro", () => {
+it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro e o fuso da conta", () => {
   expect(nomes(true)).toEqual([
     "ajustesDeIa",
     "alterarFonteDaIa",
@@ -28,8 +30,11 @@ it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da 
     "desconectarServico",
     "escolherCalendarioDoGoogle",
     "esvaziarLixeiraDoDrive",
+    "fusoDaConta",
     "moverTarefa",
+    "recusarFuso",
     "situacaoDoCofre",
+    "trocarFuso",
   ]);
 });
 

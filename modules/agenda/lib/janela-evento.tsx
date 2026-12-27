@@ -792,6 +792,7 @@ export function JanelaDaAgenda({
       if (
         voltarAoNovoEvento.current &&
         !document.querySelector("dialog[open]") &&
+        !(focoAtual instanceof HTMLElement && focoAtual.matches('[data-movendo="true"]')) &&
         (focoAtual === document.body ||
           focoAtual === janela.acionador ||
           focoAtual === focoAlternativo.current)

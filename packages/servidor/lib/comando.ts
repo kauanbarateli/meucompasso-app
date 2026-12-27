@@ -10,6 +10,13 @@ import { instante } from "@app/base/tempo";
 import type { Campos, Canal, Comando, Contexto, ModuloNoServidor, Registro } from "../modulo.ts";
 import { travarContadorDeMudancas } from "../modulo.ts";
 import { canonico, iguais } from "./canonico.ts";
+import {
+  conferirPasse,
+  escopoDeModulo,
+  geracaoDeclarada,
+  invalidarPasses,
+  recursoDeclarado,
+} from "./controle-de-acesso.ts";
 import type { Envelope } from "./envelope.ts";
 import { recusarPorImpedimento } from "./impedimento.ts";
 import { Recusa } from "./recusa.ts";
@@ -230,10 +237,36 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   const { envelope, comando, contexto, canal, cliente } = pedido;
   const { banco, titular, agora } = contexto;
   // Com chave, o resumo guardado não serve para adivinhar o que foi enviado.
-  const resumo = createHmac("sha256", fontes.chave).update(canonico(envelope)).digest();
+  const { authorization: _autorizacao, ...conteudo } = envelope;
+  const resumo = createHmac("sha256", fontes.chave).update(canonico(conteudo)).digest();
 
   // Trava a linha até o fim: é o que ordena as gravações do titular.
   const numeroAnterior = await travarContadorDeMudancas(contexto);
+  const camposEnviados = Object.fromEntries(
+    Object.entries(envelope.changes).map(([campo, mudanca]) => [campo, mudanca.next]),
+  );
+  const modulo = fontes.modulos.find((candidato) =>
+    Object.hasOwn(candidato.comandos, envelope.command),
+  );
+  if (comando.passe) {
+    const { campoRecurso, campoGeracao, validadeSegundos, grupo } = comando.passe;
+    const recurso = recursoDeclarado(camposEnviados, campoRecurso);
+    const geracao = geracaoDeclarada(camposEnviados, campoGeracao);
+    if (
+      !modulo ||
+      !recurso ||
+      !geracao ||
+      !contexto.sessao ||
+      !(await conferirPasse(banco, titular, envelope.authorization, {
+        grupo: escopoDeModulo(modulo.id, grupo),
+        recurso,
+        geracao,
+        sessao: contexto.sessao,
+        validadeSegundos,
+      }))
+    )
+      throw new Recusa("sem_permissao");
+  }
 
   const guardado = await banco
     .selectFrom("operation_receipts")
@@ -255,6 +288,16 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   if (gravar) {
     numero = numeroAnterior + 1;
     await gravar();
+    if (comando.invalidarPasses) {
+      const recurso = recursoDeclarado(camposEnviados, comando.invalidarPasses.campoRecurso);
+      if (!modulo || !recurso) throw new Recusa("invalido");
+      await invalidarPasses(
+        banco,
+        titular,
+        escopoDeModulo(modulo.id, comando.invalidarPasses.grupo),
+        recurso,
+      );
+    }
     if (pedido.comando.operacao === "criar") {
       await banco
         .insertInto("used_identifiers")

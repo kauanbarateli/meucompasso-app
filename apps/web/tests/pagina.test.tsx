@@ -13,8 +13,13 @@ async function abrirPagina() {
 async function abrirCadastro() {
   vi.stubEnv("APP_ORIGEM", "http://localhost:3000");
   const { default: Pagina } = await import("../app/criar-conta/page.tsx");
-  return renderToStaticMarkup(<Pagina />);
+  // A página espera os cabeçalhos do pedido: como no Next, desenha-se depois de ela resolver.
+  return renderToStaticMarkup(await Pagina());
 }
+
+// A primeira espera da página de criar conta. Fora de um pedido, o Next não a responde.
+const cabecalhos = vi.hoisted(() => vi.fn(async () => new Headers()));
+vi.mock("next/headers", () => ({ headers: cabecalhos }));
 
 const registrar = (...ids: string[]) =>
   vi.doMock("../servidor/montagem.ts", () => ({ MODULOS: ids.map((id) => ({ id })) }));
@@ -25,7 +30,7 @@ vi.mock("../legal/textos.ts", async (original) => {
   const revisados = Object.fromEntries(
     Object.entries(real.TEXTOS).map(([documento, versoes]) => [
       documento,
-      versoes.map((versao) => ({ ...versao, rascunho: false })),
+      versoes.map((versao) => ({ ...versao, rascunho: false, pendenciasDePublicacao: [] })),
     ]),
   );
   return { ...real, TEXTOS: revisados };
@@ -36,6 +41,7 @@ afterEach(() => {
   vi.doUnmock("../servidor/montagem.ts");
   vi.unstubAllEnvs();
   vi.resetModules();
+  cabecalhos.mockClear();
 });
 
 describe("página de entrada", () => {
@@ -106,19 +112,22 @@ describe("a tela de criar conta com o cadastro fechado", () => {
     vi.stubEnv("RESPONSAVEL_PELOS_DADOS", "Organização de Teste");
     vi.stubEnv("CONTATO_PARA_DADOS", "dados@exemplo.test");
     const { default: Pagina } = await import("../app/criar-conta/page.tsx");
-    return () => renderToStaticMarkup(<Pagina />);
+    return async () => renderToStaticMarkup(await Pagina());
   };
 
   it.each([
     ["fora do computador, sem a chave", "https://exemplo.invalid", undefined],
     ["no computador, com a chave desligada", "http://localhost:3000", "nao"],
   ])("responde 404 %s", async (_caso, origem, chave) => {
-    expect(await abrir(origem, chave)).toThrow(
-      expect.objectContaining({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" }),
-    );
+    const desenhar = await abrir(origem, chave);
+    await expect(desenhar()).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+    // A recusa vem antes de qualquer espera: nada do pedido chegou a ser lido.
+    expect(cabecalhos).not.toHaveBeenCalled();
   });
 
   it("abre fora do computador com a chave ligada", async () => {
-    expect((await abrir("https://exemplo.invalid", "sim"))()).toContain("Criar conta");
+    const desenhar = await abrir("https://exemplo.invalid", "sim");
+    expect(await desenhar()).toContain("Criar conta");
+    expect(cabecalhos).toHaveBeenCalled();
   });
 });

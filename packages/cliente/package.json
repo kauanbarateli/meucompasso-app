@@ -5,6 +5,7 @@
   "exports": {
     "./dados": "./dados.ts",
     "./http": "./http.ts",
+    "./privadas": "./privadas.ts",
     "./interface": "./interface.tsx",
     "./mac": "./mac.ts"
   },

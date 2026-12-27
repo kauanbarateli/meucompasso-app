@@ -13,8 +13,8 @@ import { getCookies, getSessionCookie } from "better-auth/cookies";
 import { hashPassword } from "better-auth/crypto";
 import { jwt } from "better-auth/plugins";
 import { serializeSignedCookie } from "better-call";
-import { Kysely, PostgresDialect } from "kysely";
-import type { Pool } from "pg";
+import { Kysely, PostgresDialect, sql } from "kysely";
+import type { Pool, PoolClient } from "pg";
 import {
   apagarCopiasAnteriores,
   apresentacao,
@@ -30,7 +30,7 @@ import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/apli
 import { descreverFalha } from "./lib/diagnostico.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
-import type { Canal } from "./modulo.ts";
+import type { Canal, Transacao } from "./modulo.ts";
 
 export type { CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 
@@ -38,6 +38,8 @@ export interface Sessao {
   titular: Id;
   canal: Canal;
   cliente: string;
+  /** Identificador opaco e estável durante a sessão, sem expor a credencial. */
+  sessao?: string;
   capacidades: "todas" | ReadonlySet<string>;
   /**
    * Sessão de primeira parte: o cookie da web ou um app instalado da lista fechada, com aparelho
@@ -68,6 +70,66 @@ export interface VerificadorDeSessao {
   ): Promise<Sessao | null>;
 }
 
+const tokenDoPedido = (pedido: Request) =>
+  pedido.headers.has("cookie")
+    ? undefined
+    : /^Bearer ([A-Za-z0-9_-]+)$/i.exec(pedido.headers.get("authorization") ?? "")?.[1];
+
+const resumoDe = (valor: string) => createHash("sha256").update(valor).digest("base64url");
+
+export class IdentidadeOcupada extends Error {}
+
+/** Revalida um cliente ligado à sessão do navegador e mantém as linhas vivas até gravar. */
+export async function conferirClienteNaTransacao(
+  banco: Transacao,
+  pedido: Request,
+  sessao: Pick<Sessao, "titular" | "cliente" | "canal">,
+  capacidade: string,
+  agora: Instante,
+): Promise<"sem_sessao" | "sem_permissao" | null> {
+  const token = tokenDoPedido(pedido);
+  if (!token || aplicativo(sessao.cliente)) return "sem_sessao";
+
+  // A identidade é privada do papel do serviço. A transação conserva os bloqueios
+  // depois de voltar ao papel da pessoa, antes de ter acesso à escrita do produto.
+  await sql`SET LOCAL ROLE NONE`.execute(banco);
+  try {
+    const credencial = await sql`
+      SELECT 1
+      FROM identity."oauthAccessToken" t
+      JOIN identity."oauthClient" c ON c."clientId" = t."clientId"
+      JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
+      JOIN identity.authorization_code_grant g
+        ON g.code_hash = t."authorizationCodeId" AND g.owner_id = a.owner_id
+        AND g.client_id = a.client_id AND g.generation = a.generation
+      JOIN identity."session" s ON s.id = t."sessionId" AND s."userId" = t."userId"
+      WHERE t.token = ${resumoDe(token)} AND a.owner_id = ${sessao.titular} AND a.client_id = ${sessao.cliente}
+        AND t."expiresAt" > ${agora} AND s."expiresAt" > ${agora}
+        AND t.revoked IS NULL AND a.revoked_at IS NULL AND NOT coalesce(c.disabled, false)
+        AND a.channel = ${sessao.canal}
+      FOR SHARE OF t, c, a, g, s NOWAIT
+    `.execute(banco);
+
+    const permissoes = credencial.rows.length
+      ? await sql`
+        SELECT 1 FROM identity.client_capability p
+        JOIN identity.approved_client_capability v USING (owner_id, client_id, capability)
+        WHERE p.owner_id = ${sessao.titular} AND p.client_id = ${sessao.cliente}
+          AND p.capability = ${capacidade}
+        FOR SHARE OF p, v NOWAIT
+      `.execute(banco)
+      : null;
+    await sql`SET LOCAL ROLE app_person`.execute(banco);
+    if (!permissoes) return "sem_sessao";
+    return permissoes.rows.length ? null : "sem_permissao";
+  } catch (erro) {
+    // As operações de identidade chegam às linhas em ordens diferentes. A
+    // publicação devolve todos os bloqueios antes de tentar de novo.
+    if ((erro as { code?: string } | null)?.code === "55P03") throw new IdentidadeOcupada();
+    throw erro;
+  }
+}
+
 export interface SessaoAberta {
   titular: Id;
   /** Os `Set-Cookie` inteiros: HttpOnly, SameSite, Secure e validade saem só daqui. */
@@ -85,6 +147,8 @@ export interface Identidade extends VerificadorDeSessao {
   cadastrar(dados: { nome: string; email: string; senha: string }): Promise<SessaoAberta | null>;
   /** Nulo quando o e-mail e a senha não conferem. */
   abrirSessao(dados: { email: string; senha: string }): Promise<SessaoAberta | null>;
+  /** Confere a senha do cookie, sem renovar nem abrir sessão. Falso indica senha incorreta. */
+  confirmarSenha(pedido: Request, senha: string): Promise<boolean>;
   /** Encerra a sessão do cookie. Devolve os `Set-Cookie` que o apagam no navegador. */
   sair(pedido: Request): Promise<string[]>;
   /** Só para dados sintéticos. */
@@ -106,9 +170,27 @@ export interface Identidade extends VerificadorDeSessao {
   };
 }
 
+const RECUSAS_DA_CONFIRMACAO = {
+  sem_sessao: "Entre de novo para continuar.",
+  canal_nao_permitido: "Confirme a senha pelo navegador.",
+  senha_longa: "A senha ultrapassa o limite permitido.",
+  indisponivel: "Não foi possível conferir a senha agora. Tente de novo.",
+} as const;
+
+export class RecusaDaConfirmacaoDeSenha extends Error {
+  readonly codigo: keyof typeof RECUSAS_DA_CONFIRMACAO;
+
+  constructor(codigo: keyof typeof RECUSAS_DA_CONFIRMACAO) {
+    super(RECUSAS_DA_CONFIRMACAO[codigo]);
+    this.codigo = codigo;
+    this.name = "RecusaDaConfirmacaoDeSenha";
+  }
+}
+
 export interface FontesDaIdentidade {
   conexoes: Pool;
   segredo: string;
+  avisarTrocaDeSenha?: (conexao: PoolClient, email: string, titular: string) => Promise<void>;
   /** Endereço público do serviço. */
   origem: string;
   /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
@@ -232,7 +314,11 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
 
   const recusa = (error: string) =>
     Response.json({ error }, { status: 400, headers: { "cache-control": "no-store" } });
-  const resumoDe = (valor: string) => createHash("sha256").update(valor).digest("base64url");
+  const marcaDeSessao = (via: "web" | "aplicativo", id: string) =>
+    createHmac("sha256", fontes.segredo)
+      .update(`sessao-privada/v1\n${via}\n`)
+      .update(id)
+      .digest("base64url");
 
   async function corpoDoToken(pedido: Request): Promise<Record<string, unknown> | null> {
     const tipo = pedido.headers.get("content-type") ?? "";
@@ -453,7 +539,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     }
   }
 
-  const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO);
+  const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO, fontes.avisarTrocaDeSenha);
   const portas: Identidade = {
     senhas: {
       ...senhas,
@@ -710,7 +796,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       const cookie = pedido.headers.has("cookie");
       if (autorizacao && cookie) return null;
       if (autorizacao) {
-        const token = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(autorizacao)?.[1];
+        const token = tokenDoPedido(pedido);
         if (!token) return null;
         const { rows } = await fontes.conexoes.query(
           `SELECT t."userId", t."clientId", t."refreshId", t."authorizationCodeId" AS concessao,
@@ -755,6 +841,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           titular: identificador(registro.userId),
           canal: registro.channel as Canal,
           cliente: registro.clientId,
+          sessao: marcaDeSessao("aplicativo", registro.concessao),
           capacidades: new Set<string>(registro.capabilities),
           // O canal não serve de prova: quem é do aplicativo é o cliente da lista.
           doAplicativo: aplicativo(registro.clientId) !== undefined && registro.aparelho !== null,
@@ -770,6 +857,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         titular: identificador(response.user.id),
         canal: "web",
         cliente: "navegador",
+        sessao: marcaDeSessao("web", response.session.id),
         capacidades: "todas",
         doAplicativo: true,
       };
@@ -800,6 +888,42 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       if (resposta.status === 401) return null;
       if (!resposta.ok) throw new Error("Não foi possível entrar.");
       return sessaoAberta(resposta);
+    },
+    async confirmarSenha(pedido, digitada) {
+      if (pedido.headers.has("authorization"))
+        throw new RecusaDaConfirmacaoDeSenha("canal_nao_permitido");
+      const cookie = pedido.headers.get("cookie");
+      if (!temCookieDeSessao(cookie)) throw new RecusaDaConfirmacaoDeSenha("sem_sessao");
+
+      const senha = naFormaGuardada(digitada);
+      let sessaoAusente = false;
+      try {
+        const { password } = await login.$context;
+        if (senha.length > password.config.maxPasswordLength)
+          throw new RecusaDaConfirmacaoDeSenha("senha_longa");
+
+        const sessao = {
+          headers: new Headers({ cookie }),
+          query: { disableRefresh: true, disableCookieCache: true },
+        };
+        const resposta = await login.api.verifyPassword({
+          ...sessao,
+          body: { password: senha },
+          asResponse: true,
+        });
+        if (resposta.ok) return true;
+        if (resposta.status === 400) {
+          const dados = (await resposta.json()) as { code?: string };
+          if (dados.code === "INVALID_PASSWORD") return false;
+        }
+        // O middleware sensível converge falha na leitura do banco e sessão ausente em 401.
+        // A leitura direta preserva a falha do banco, sem renovar a sessão.
+        if (resposta.status === 401) sessaoAusente = !(await login.api.getSession(sessao));
+      } catch (erro) {
+        if (erro instanceof RecusaDaConfirmacaoDeSenha) throw erro;
+        throw new RecusaDaConfirmacaoDeSenha("indisponivel");
+      }
+      throw new RecusaDaConfirmacaoDeSenha(sessaoAusente ? "sem_sessao" : "indisponivel");
     },
     async sair(pedido) {
       const resposta = await login.api.signOut({ headers: pedido.headers, asResponse: true });

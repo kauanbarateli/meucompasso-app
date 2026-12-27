@@ -3,5 +3,6 @@
   "assistente": ["conexoes"],
   "biblioteca": [],
   "cofre": [],
-  "habitos": []
+  "habitos": [],
+  "reunioes": ["arquivos"]
 }

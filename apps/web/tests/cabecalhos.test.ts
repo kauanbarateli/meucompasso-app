@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { config, proxy } from "../proxy.ts";
 import { politicaDeConteudo } from "../servidor/cabecalhos.ts";
-import * as servico from "../servidor/montagem.ts";
 import { FORNECEDORES, foraDaLista } from "../servidor/fornecedores.ts";
+import * as servico from "../servidor/montagem.ts";
 
 const CASA = "http://localhost:3000";
 const PUBLICADO = "https://app.exemplo.test";
@@ -196,7 +196,9 @@ describe("isolamento da política do Cofre", () => {
       expect(nonce).not.toBe("cofre-forjado");
       expect(resposta.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
       expect(resposta.headers.get("x-middleware-request-content-security-policy")).toBe(politica);
-      expect(resposta.headers.get("x-middleware-request-content-security-policy-report-only")).toBeNull();
+      expect(
+        resposta.headers.get("x-middleware-request-content-security-policy-report-only"),
+      ).toBeNull();
       expect(politica).toContain("default-src 'none'");
       expect(politica).toContain("'wasm-unsafe-eval'");
       expect(politica).not.toContain("'strict-dynamic'");
