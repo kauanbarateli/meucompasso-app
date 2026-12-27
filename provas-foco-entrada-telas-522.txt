@@ -1,0 +1,4 @@
+provas/foco-entrada-telas-522 (fe72afa8b38190e7e8297a688a197fde5b5b602b): VERDE
+minutos: 10
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 572 s, 266 passaram, 0 falharam, 0 pulados
