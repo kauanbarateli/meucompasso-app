@@ -1,0 +1,4 @@
+provas/foco-email (78a208ead16ceb1e9ca903aff093a1a9b5550b8e): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 79 s, 10 passaram, 0 falharam, 0 pulados
