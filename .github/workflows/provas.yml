@@ -26,6 +26,7 @@ env:
 #   provas/so-mac-casca-<rótulo>          só a casca, numa máquina da Apple
 #   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
 #   provas/foco-<rótulo>                  prova curta: os poucos roteiros e testes de .github/foco.json
+#   provas/foco-tipos-<rótulo>            só tipos, estilo e fronteiras
 #   provas/foco-ensaio-publicacao         o ensaio inteiro da publicação, com dois bancos e a hospedagem de mentira
 #   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
@@ -48,7 +49,7 @@ jobs:
           retention-days: 1
 
   tipos:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && (!startsWith(github.ref_name, 'provas/foco-') || startsWith(github.ref_name, 'provas/foco-tipos-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -539,7 +540,7 @@ jobs:
 
   # Prova curta: tira do computador do responsável a repetição de poucos cenários.
   foco:
-    if: ${{ startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') }}
+    if: ${{ startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && !startsWith(github.ref_name, 'provas/foco-tipos-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -553,12 +554,17 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Sem roteiro, não precisa de navegador nem de compilar o site.
+      - run: echo "ROTEIROS=$(node -p 'JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).roteiros?.length || 0')" >> "$GITHUB_ENV"
+      - if: ${{ env.ROTEIROS != '0' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - if: ${{ env.ROTEIROS != '0' }}
+        run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
       - name: compilar
+        if: ${{ env.ROTEIROS != '0' }}
         run: |
           set -o pipefail
           pnpm --filter @app/web roteiro:compilar 2>&1 | tee "$RUNNER_TEMP/compilacao.txt"
@@ -1239,7 +1245,7 @@ jobs:
       - name: gravar
         env:
           TOKEN: ${{ github.token }}
-          ESPERADAS: ${{ startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && 'ensaio-publicacao' || startsWith(github.ref_name, 'provas/foco-') && 'foco' || 'tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4' }}
+          ESPERADAS: ${{ startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && 'ensaio-publicacao' || startsWith(github.ref_name, 'provas/foco-tipos-') && 'tipos' || startsWith(github.ref_name, 'provas/foco-') && 'foco' || 'tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4' }}
           DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
           # `sim` só depois que os trabalhos do Mac acabam.
           COM_O_MAC: nao
