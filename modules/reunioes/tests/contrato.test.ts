@@ -22,3 +22,17 @@ describe("mensagens sintéticas v1", () => {
     expect(validarTranscricao({ ...exemplo, gaps })).toEqual({ code: "lacuna_invalida" });
   });
 });
+
+it.each([
+  { campo: "speakers", tamanho: 513, item: exemplo.speakers[0] },
+  { campo: "utterances", tamanho: 36_001, item: exemplo.utterances[0] },
+  { campo: "gaps", tamanho: 3_601, item: exemplo.gaps[0] },
+])("recusa a lista $campo acima do teto antes de validar os itens", ({ campo, tamanho, item }) => {
+  const lista = Array.from({ length: tamanho }, () => item);
+  expect(validarTranscricao({ ...exemplo, [campo]: lista })).toEqual({ code: "lista_grande" });
+});
+
+it("recusa mais marcas do que o vocabulário permite", () => {
+  const fala = { ...exemplo.utterances[0], flags: ["inaudible", "overlap", "uncertainVoice", "overlap"] };
+  expect(validarTranscricao({ ...exemplo, utterances: [fala] })).toEqual({ code: "lista_grande" });
+});

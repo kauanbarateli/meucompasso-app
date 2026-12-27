@@ -29,7 +29,7 @@ import {
 } from "react";
 import { type ConsultaDoDrive, type ItemDoDrive, nomeDoDrive } from "./contrato.ts";
 import { type EntradaDaArvore, verificarDestino } from "./dominio.ts";
-import { NomeDeEnvioRepetido, type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
+import { type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
@@ -127,9 +127,11 @@ function Acoes({
         <Icone nome="acoes" tamanho={16} />
       </summary>
       <div className="drive-acoes-opcoes">
-        <Botao variante="texto" onClick={() => escolher(abrir)}>
-          Abrir
-        </Botao>
+        {item.origin !== "timbro" && (
+          <Botao variante="texto" onClick={() => escolher(abrir)}>
+            Abrir
+          </Botao>
+        )}
         <Botao variante="texto" onClick={() => abrirAcao("mover")}>
           Mover
         </Botao>
@@ -334,7 +336,7 @@ function FormularioDoDrive({
                 />
               )}
               {atual.tipo === "mover" && (
-                <fieldset className="drive-destino">
+                <fieldset className="drive-destino" disabled={ocupado}>
                   <legend>Pasta de destino</legend>
                   <ul>{opcoesDeDestino(null)}</ul>
                 </fieldset>
@@ -431,12 +433,21 @@ function DriveOnline({
     aoReceber?.(recibo);
     if (recibo.result === "conflict") {
       await consulta.revalidar();
-      throw new Error("Este item mudou. Confira a lista e tente de novo.");
+      throw new FalhaDeDados(
+        "conflito_de_recibo",
+        "Este item mudou. Confira a lista e tente de novo.",
+      );
     }
     if (recibo.result === "rejected" && recibo.code === "nome_repetido")
-      throw new NomeDeEnvioRepetido(recibo.message ?? "Já existe um item com este nome na pasta.");
+      throw new FalhaDeDados(
+        "nome_repetido",
+        recibo.message ?? "Já existe um item com este nome na pasta.",
+      );
     if (recibo.result !== "applied")
-      throw new Error(recibo.message ?? "Não foi possível concluir a ação.");
+      throw new FalhaDeDados(
+        recibo.code ?? "invalido",
+        recibo.message ?? "Não foi possível concluir a ação.",
+      );
     await consulta.revalidar();
     return recibo;
   }
@@ -457,17 +468,7 @@ function DriveOnline({
           cliente,
         );
       registrosDeEnvio.current.set(id, operacao);
-      await enviarComando(operacao, ({ result, code }) => {
-        if (
-          result === "applied" ||
-          (result === "rejected" &&
-            (code === "nome_repetido" ||
-              code === "pasta_cheia" ||
-              code === "destino_invalido" ||
-              code === "profundidade"))
-        )
-          registrosDeEnvio.current.delete(id);
-      });
+      await enviarComando(operacao, () => registrosDeEnvio.current.delete(id));
     },
     async (id) => {
       const registro = consulta.ler()?.items.find((item) => item.id === id);
@@ -780,7 +781,7 @@ function DriveOnline({
                         >
                           Escolher outro nome
                         </Botao>
-                      ) : envio.falha ? (
+                      ) : envio.podeTentarDeNovo ? (
                         <Botao variante="texto" onClick={() => envios.tentarDeNovo(envio.chave)}>
                           Tentar de novo
                         </Botao>
@@ -831,19 +832,27 @@ function DriveOnline({
                     {prontos.map((item) => (
                       <tr key={item.id}>
                         <th scope="row">
-                          <Botao
-                            variante="texto"
-                            className="drive-nome"
-                            onClick={() => void abrir(item)}
-                          >
-                            <span className="drive-tipo-icone" data-cor={cor(item.id)}>
-                              <Icone nome="arquivo" tamanho={19} />
+                          {item.origin === "timbro" ? (
+                            <span className="drive-nome">
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              <span>
+                                {item.name}
+                                <span className="drive-leitura-pendente">Leitura ainda não disponível</span>
+                              </span>
                             </span>
-                            {item.name}
-                          </Botao>
+                          ) : (
+                            <Botao variante="texto" className="drive-nome" onClick={() => void abrir(item)}>
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              {item.name}
+                            </Botao>
+                          )}
                         </th>
-                        <td>{TIPOS[item.media_type ?? ""] ?? "Arquivo"}</td>
-                        <td>{item.origin === "upload" ? "Enviado por você" : item.origin}</td>
+                        <td>{item.origin === "timbro" ? "Transcrição" : TIPOS[item.media_type ?? ""] ?? "Arquivo"}</td>
+                        <td>{item.origin === "timbro" ? "Timbro" : item.origin === "upload" ? "Enviado por você" : item.origin}</td>
                         <td>
                           <time dateTime={new Date(item.modified_at).toISOString()}>
                             {data.format(new Date(item.modified_at))}

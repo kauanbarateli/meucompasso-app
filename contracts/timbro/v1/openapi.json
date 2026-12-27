@@ -29,7 +29,11 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": ["sessionId", "noticeVersion", "mode"],
+            "required": [
+              "sessionId",
+              "noticeVersion",
+              "mode"
+            ],
             "properties": {
               "sessionId": {
                 "type": "string",
@@ -92,7 +96,13 @@
       "Receipt": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["sessionId", "publicationId", "documentId", "revision", "status"],
+        "required": [
+          "sessionId",
+          "publicationId",
+          "documentId",
+          "revision",
+          "status"
+        ],
         "properties": {
           "sessionId": {
             "type": "string",
@@ -114,14 +124,20 @@
             "minimum": 1
           },
           "status": {
-            "enum": ["received", "searchable"]
+            "enum": [
+              "received",
+              "searchable"
+            ]
           }
         }
       },
       "Status": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["publicationId", "status"],
+        "required": [
+          "publicationId",
+          "status"
+        ],
         "properties": {
           "sessionId": {
             "type": "string",
@@ -143,20 +159,32 @@
             "minimum": 1
           },
           "status": {
-            "enum": ["authorized", "received", "searchable", "revoked"]
+            "enum": [
+              "authorized",
+              "received",
+              "searchable",
+              "revoked"
+            ]
           }
         }
       },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "requestId"],
+        "required": [
+          "code",
+          "requestId"
+        ],
         "properties": {
           "code": {
             "type": "string"
           },
           "requestId": {
             "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "Orientação para liberar espaço quando o Drive estiver indisponível."
           }
         }
       },
@@ -244,7 +272,7 @@
             }
           },
           "409": {
-            "description": "Revisão divergente ou desatualizada",
+            "description": "sessao_ja_autorizada ou autorizacao_diferente.",
             "content": {
               "application/json": {
                 "schema": {
@@ -617,7 +645,7 @@
             }
           },
           "409": {
-            "description": "Revisão divergente ou desatualizada",
+            "description": "conteudo_diferente, drive_indisponivel ou revisao_indisponivel.",
             "content": {
               "application/json": {
                 "schema": {
@@ -627,7 +655,7 @@
             }
           },
           "410": {
-            "description": "Autorização retirada",
+            "description": "publicacao_retirada. O documento foi excluído definitivamente.",
             "content": {
               "application/json": {
                 "schema": {
@@ -647,7 +675,7 @@
             }
           },
           "422": {
-            "description": "Conteúdo inconsistente",
+            "description": "Conteúdo inconsistente. lista_grande indica excesso de elementos em uma lista.",
             "content": {
               "application/json": {
                 "schema": {

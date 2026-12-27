@@ -42,3 +42,23 @@ quando o pedido chega sem `Content-Length`.
 A resposta de sucesso do recebimento mantém `received` enquanto a indexação
 aguarda. O identificador do documento é o mesmo quando a instalação repete a
 operação com outra chave e o mesmo conteúdo.
+
+
+O corpo admite até 512 falantes, 36.000 falas, 3.600 lacunas e três marcas
+por fala. Uma lista acima do teto recebe 422 com `lista_grande`.
+
+| Status | Código | Motivo |
+|---|---|---|
+| 409 | `sessao_ja_autorizada` | Este cliente já autorizou a sessão com outro identificador de publicação. |
+| 409 | `autorizacao_diferente` | A autorização repetida tem outra sessão ou versão do aviso. |
+| 409 | `revisao_indisponivel` | O serviço recebe a primeira revisão. |
+| 409 | `drive_indisponivel` | O Drive não tem destino disponível. A resposta orienta como liberar espaço. |
+| 410 | `publicacao_retirada` | A cópia foi excluída definitivamente. |
+
+Outro cliente da mesma conta recebe 404 ao tentar autorizar uma sessão
+já vinculada. Cada sessão tem um único emissor, e a recusa preserva
+os metadados do cliente que já autorizou.
+
+Uma credencial revogada ou uma sessão encerrada durante o envio recebe
+401. A capacidade retirada durante o envio recebe 403. O aceite pendente
+recebe 403 antes da leitura do corpo.

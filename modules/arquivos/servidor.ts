@@ -31,6 +31,7 @@ import {
   type EntradaDaArvore,
   itensParaExcluir,
   itensParaRestaurar,
+  ITENS_POR_PASTA,
   verificarDestino,
 } from "./dominio.ts";
 
@@ -256,7 +257,7 @@ export async function travarDrive({ banco, titular }: Contexto) {
 /** A publicação já está na transação do titular e usa a mesma trava das mudanças do Drive. */
 export async function registrarTranscricaoNoDrive(
   contexto: Contexto,
-  documento: { id: Id; pasta: Id; titulo: string; json: string; bytes: number },
+  documento: { id: Id; pasta: Id; mes: string; titulo: string; json: string; bytes: number },
 ) {
   const { banco, titular, agora } = contexto;
   const entradas: EntradaDaArvore[] = await arvore(contexto);
@@ -266,24 +267,40 @@ export async function registrarTranscricaoNoDrive(
     "Reuniões",
   );
   const reunioes = raiz.find((item) => chaveDoNome(item.name) === chaveDoNome(nomeDaPasta));
-  const pasta = reunioes?.id ?? documento.pasta;
-  if (!reunioes) {
+  async function criarPasta(name: string, parent_id: string | null) {
     const novaPasta: EntradaDaArvore = {
-      id: pasta,
-      parent_id: null,
-      name: nomeDaPasta,
-      kind: "folder",
-      trash_id: null,
+      id: documento.pasta, parent_id, name, kind: "folder", trash_id: null,
     };
     if (verificarDestino(entradas, novaPasta)) return false;
     await sql`
-      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
-      VALUES (${titular}, ${pasta}, ${nomeDaPasta}, ${agora}, 'timbro')
+      INSERT INTO drive_entries (owner_id, id, parent_id, name, modified_at, channel)
+      VALUES (${titular}, ${novaPasta.id}, ${parent_id}, ${name}, ${agora}, 'timbro')
     `.execute(banco);
     entradas.push(novaPasta);
+    return true;
   }
 
-  const filhos = entradas.filter((item) => item.parent_id === pasta && !item.trash_id);
+  let pasta = reunioes?.id ?? documento.pasta;
+  if (!reunioes && !(await criarPasta(nomeDaPasta, null))) return false;
+
+  const filhosDe = (id: string) => entradas.filter((item) => item.parent_id === id && !item.trash_id);
+  let filhos = filhosDe(pasta);
+  if (filhos.length >= 400) {
+    const candidatas = filhos.flatMap((item) => {
+      if (item.kind !== "folder") return [];
+      const nome = chaveDoNome(item.name);
+      if (nome === documento.mes) return [{ id: item.id, ordem: 1 }];
+      const partes = /^(\d{4}-\d{2}) \(([1-9]\d*)\)$/.exec(nome);
+      const ordem = Number(partes?.[2]);
+      return partes?.[1] === documento.mes && ordem >= 2 ? [{ id: item.id, ordem }] : [];
+    });
+    const disponivel = candidatas.sort((a, b) => a.ordem - b.ordem)
+      .find(({ id }) => filhosDe(id).length < ITENS_POR_PASTA);
+    if (!disponivel && !(await criarPasta(nomeDisponivel(filhos, documento.mes), pasta))) return false;
+    pasta = disponivel?.id ?? documento.pasta;
+    filhos = filhosDe(pasta);
+  }
+
   const prefixo = limparNomeDeArquivo(documento.titulo).slice(0, 230);
   const base = (prefixo.isWellFormed() ? prefixo : prefixo.slice(0, -1)).trimEnd();
   const nome = nomeDisponivel(filhos, base || "Transcrição");
@@ -409,7 +426,9 @@ const esvaziarLixeiraDoDrive: ComandoComImpedimento = {
 
 async function carregarDrive({ banco, titular }: Contexto): Promise<ConsultaDoDrive> {
   const itens = await sql<ItemDoDrive>`
-    SELECT e.id, e.parent_id, e.name, e.origin, e.version, e.trash_id, e.deleted_at,
+    SELECT e.id, e.parent_id, e.name,
+      CASE WHEN t.id IS NOT NULL THEN 'timbro' ELSE e.origin END AS origin,
+      e.version, e.trash_id, e.deleted_at,
       e.deleted_at + ${PRAZO_LIXEIRA} * interval '24 hours' AS expires_at,
       CASE WHEN e.object_id IS NULL AND t.id IS NULL THEN 'folder' ELSE 'file' END AS kind,
       CASE WHEN e.object_id IS NULL OR v.id IS NOT NULL THEN 'ready' ELSE 'pending' END AS status,

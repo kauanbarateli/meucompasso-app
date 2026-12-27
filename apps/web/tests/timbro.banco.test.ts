@@ -119,6 +119,7 @@ it("isola a publicação por conta e cliente, inclusive na tentativa de autoriza
     expect((await enviar("DELETE", caminho(id), outro)).status).toBe(404);
   }
   expect((await enviar("PUT", caminho(id), tokenAOutro, dados)).status).toBe(404);
+  expect((await enviar("PUT", caminho(ambiente.novoId()), tokenAOutro, dados)).status).toBe(404);
   expect((await enviar("GET", caminho(id), tokenA)).status).toBe(200);
 });
 
@@ -549,4 +550,237 @@ it("cobra o aceite também com uma credencial Timbro válida", async () => {
   }
   const atual = await enviar("GET", publicacao, tokenA);
   expect(await atual.json()).toMatchObject({ status: "authorized" });
+});
+
+it("cobra aceite antes de conferir o tamanho, a chave ou qualquer byte do corpo", async () => {
+  const id = ambiente.novoId();
+  const sobAceite = criarApiDoTimbro({ ...ambiente.fontes, aceitesExigidos: { termos: 1 } });
+  for (const variacao of [
+    { "content-length": "4000001", "idempotency-key": ambiente.novoId() },
+    { "idempotency-key": "invalida" },
+    { "idempotency-key": ambiente.novoId() },
+  ]) {
+    let leituras = 0;
+    const corpo = new ReadableStream<Uint8Array>({
+      pull(controle) {
+        leituras++;
+        controle.enqueue(new TextEncoder().encode("{"));
+        controle.close();
+      },
+    }, { highWaterMark: 0 });
+    const resposta = await sobAceite.tratar(new Request(`${ORIGEM}/api/v1/timbro/transcripts/${id}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${tokenA}`, "content-type": "application/json", ...variacao },
+      body: corpo,
+      duplex: "half",
+    } as RequestInit));
+    expect(await resposta.json()).toMatchObject({ code: "aceite_pendente" });
+    expect(resposta.status).toBe(403);
+    expect(leituras).toBe(0);
+  }
+});
+
+it.each([
+  { mudanca: "revogação", sql: "UPDATE identity.authorized_client SET revoked_at = now() WHERE owner_id = $1 AND client_id = $2", status: 401, code: "sem_sessao" },
+  { mudanca: "retirada de capacidade", sql: "DELETE FROM identity.client_capability WHERE owner_id = $1 AND client_id = $2", status: 403, code: "sem_permissao" },
+  { mudanca: "fim da sessão", sql: 'DELETE FROM identity."session" WHERE "userId" = $1 AND $2::text IS NOT NULL', status: 401, code: "sem_sessao" },
+])("recusa $mudanca antes de concluir um envio aberto", async ({ mudanca, sql, status, code }) => {
+  const pessoa = await ambiente.pessoa();
+  const cliente = `timbro-conferencia-${status}-${ambiente.novoId()}`;
+  const token = await clienteDa(pessoa, cliente);
+  const dados = await prepararTranscricao(token);
+  const chave = ambiente.novoId();
+  let mudou = false;
+  const corpo = new ReadableStream<Uint8Array>({
+    async pull(controle) {
+      await ambiente.comoAdmin(sql, [pessoa.titular, cliente]);
+      mudou = true;
+      controle.enqueue(new TextEncoder().encode(JSON.stringify(dados)));
+      controle.close();
+    },
+  }, { highWaterMark: 0 });
+  const resposta = await api.tratar(new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+    method: "PUT",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": chave },
+    body: corpo,
+    duplex: "half",
+  } as RequestInit));
+  expect(mudou, mudanca).toBe(true);
+  expect(resposta.status).toBe(status);
+  expect(await resposta.json()).toMatchObject({ code });
+  expect((await pessoa.consulta("drive")).corpo.data.items).toEqual([]);
+  expect(await ambiente.comoAdmin(
+    "SELECT document_id FROM meeting_publications WHERE owner_id = $1 AND id = $2",
+    [pessoa.titular, dados.publicationId],
+  )).toEqual([{ document_id: null }]);
+  expect(await ambiente.comoAdmin(
+    "SELECT id FROM meeting_delivery_keys WHERE owner_id = $1 AND id = $2",
+    [pessoa.titular, chave],
+  )).toEqual([]);
+});
+
+it("recusa pelo HTTP uma lista acima do limite e preserva a autorização", async () => {
+  const dados = await prepararTranscricao();
+  const fala = exemplo.utterances[0];
+  if (!fala) throw new Error("O exemplo precisa ter uma fala");
+  const falaComMarcas = { ...fala, flags: ["inaudible", "overlap", "uncertainVoice", "inaudible"] };
+  const resposta = await publicar({ ...dados, utterances: [falaComMarcas] });
+  expect(resposta.status).toBe(422);
+  expect(await resposta.json()).toMatchObject({ code: "lista_grande" });
+  expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json())
+    .toMatchObject({ status: "authorized" });
+});
+
+it("diagnostica um 503 inesperado sem repetir o conteúdo do erro", async () => {
+  const erro = Object.assign(new Error("mensagem sintética privada"), { code: "XX000" });
+  const falha = criarApiDoTimbro({
+    ...ambiente.fontes,
+    sessoes: { sessaoDe: async () => { throw erro; } },
+  });
+  const resposta = await falha.tratar(new Request(`${ORIGEM}${caminho(ambiente.novoId())}`));
+  expect(resposta.status).toBe(503);
+  expect(await resposta.json()).toEqual({ code: "indisponivel", requestId: expect.any(String) });
+  const nota = ambiente.diagnosticos.at(-1);
+  expect(nota?.falha).toEqual({ tipo: "Error", sqlstate: "XX000" });
+  expect(JSON.stringify(nota)).not.toContain(erro.message);
+});
+
+it("recomeça a conferência quando a retirada de capacidade ainda disputa o bloqueio", async () => {
+  const pessoa = await ambiente.pessoa();
+  const cliente = "timbro-retirada-em-andamento";
+  const token = await clienteDa(pessoa, cliente);
+  const dados = await prepararTranscricao(token);
+  const tentativa = Promise.withResolvers<void>();
+  const sobDisputa = criarApiDoTimbro({
+    ...ambiente.fontes,
+    banco: {
+      ...ambiente.banco,
+      async comoPessoa(titular, acao) {
+        try {
+          return await ambiente.banco.comoPessoa(titular, acao);
+        } catch (erro) {
+          tentativa.resolve();
+          throw erro;
+        }
+      },
+    },
+  });
+  const alteracao = await ambiente.banco.conexoes.connect();
+  try {
+    await alteracao.query("BEGIN");
+    await alteracao.query("DELETE FROM identity.client_capability WHERE owner_id = $1 AND client_id = $2", [
+      pessoa.titular, cliente,
+    ]);
+    const inicio = performance.now();
+    const resposta = sobDisputa.tratar(new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        "idempotency-key": ambiente.novoId(),
+      },
+      body: JSON.stringify(dados),
+    }));
+    await Promise.race([
+      tentativa.promise,
+      resposta.then(() => { throw new Error("A transação terminou sem devolver os bloqueios e tentar de novo."); }),
+    ]);
+    expect(performance.now() - inicio).toBeLessThan(1_500);
+    await alteracao.query("COMMIT");
+    const recusada = await resposta;
+    expect(recusada.status).toBe(403);
+    expect(await recusada.json()).toMatchObject({ code: "sem_permissao" });
+    expect((await pessoa.consulta("drive")).corpo.data.items).toEqual([]);
+  } finally {
+    await alteracao.query("ROLLBACK");
+    alteracao.release();
+  }
+});
+
+async function criarPastaDeReunioes(pessoa: Pessoa, quantidade: number) {
+  const raiz = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reuniões', now(), 'web')",
+    [pessoa.titular, raiz],
+  );
+  await preencherPasta(pessoa, raiz, quantidade);
+  return raiz;
+}
+
+async function preencherPasta(pessoa: Pessoa, pai: string, quantidade: number) {
+  await ambiente.comoAdmin(
+    `INSERT INTO drive_entries (owner_id, id, parent_id, name, modified_at, channel)
+     SELECT $1, gen_random_uuid(), $2, 'Pasta sintética ' || numero, now(), 'web'
+     FROM generate_series(1, $3) AS numero`,
+    [pessoa.titular, pai, quantidade],
+  );
+}
+
+it("divide Reuniões por mês aos 400 itens e escolhe de novo após encher ou alterar a subpasta", async () => {
+  const pessoa = await ambiente.pessoa();
+  const token = await clienteDa(pessoa, "timbro-pasta-do-mes");
+  const raiz = await criarPastaDeReunioes(pessoa, 399);
+  const enviarReuniao = async () => {
+    const dados = { ...(await prepararTranscricao(token)), startedAt: "2026-12-26T10:00:00Z" };
+    const resposta = await publicar(dados, ambiente.novoId(), token);
+    expect(resposta.status).toBe(200);
+    return (await resposta.json()).documentId as string;
+  };
+  const entradas = async () =>
+    (await pessoa.consulta("drive")).corpo.data.items as { id: string; name: string; parent_id: string; trash_id: string | null }[];
+  const direto = await enviarReuniao();
+  expect((await entradas()).find(({ id }) => id === direto)?.parent_id).toBe(raiz);
+
+  const dois = await Promise.all([enviarReuniao(), enviarReuniao()]);
+  const depois = await entradas();
+  const pastasDoMes = depois.filter(({ name, parent_id }) => name === "2026-12" && parent_id === raiz);
+  expect(pastasDoMes).toHaveLength(1);
+  const mes = pastasDoMes[0]?.id;
+  if (!mes) throw new Error("Faltou a pasta do mês.");
+  for (const arquivo of dois) {
+    expect(depois.find(({ id }) => id === arquivo)?.parent_id).toBe(mes);
+  }
+  await preencherPasta(pessoa, mes, 498);
+
+  const pastaDo = async (arquivo: string) => {
+    const itens = await entradas();
+    const pai = itens.find(({ id }) => id === arquivo)?.parent_id;
+    const pasta = itens.find(({ id }) => id === pai);
+    if (!pasta) throw new Error("Faltou a subpasta do documento.");
+    return pasta;
+  };
+
+  const segunda = await pastaDo(await enviarReuniao());
+  expect(segunda).toMatchObject({ name: "2026-12 (2)", parent_id: raiz });
+  const renomeou = await pessoa.comando("editarItemDoDrive", {
+    entity_id: segunda.id, observed_version: 1,
+    changes: { name: { seen: segunda.name, next: "Arquivo sintético do mês" } },
+  });
+  expect(renomeou.corpo.receipt.result).toBe("applied");
+  const recriada = await pastaDo(await enviarReuniao());
+  expect(recriada.name).toBe(segunda.name);
+  expect(recriada.id).not.toBe(segunda.id);
+
+  const descartou = await pessoa.comando("excluirItemDoDrive", {
+    entity_id: recriada.id, observed_version: 1,
+  });
+  expect(descartou.corpo.receipt.result).toBe("applied");
+  const proxima = await pastaDo(await enviarReuniao());
+  expect(proxima.name).toBe(recriada.name);
+  expect(proxima.id).not.toBe(recriada.id);
+});
+
+it("orienta a liberar espaço se Reuniões estiver cheia e sem subpasta disponível", async () => {
+  const pessoa = await ambiente.pessoa();
+  const token = await clienteDa(pessoa, "timbro-drive-sem-espaco");
+  await criarPastaDeReunioes(pessoa, 500);
+  const dados = await prepararTranscricao(token);
+  const resposta = await publicar(dados, ambiente.novoId(), token);
+  expect(resposta.status).toBe(409);
+  expect(await resposta.json()).toMatchObject({
+    code: "drive_indisponivel",
+    message: "Libere espaço na pasta Reuniões no Drive e tente enviar novamente.",
+  });
+  expect(await (await enviar("GET", caminho(dados.publicationId), token)).json())
+    .toMatchObject({ status: "authorized" });
 });

@@ -427,6 +427,41 @@ it("o diagnóstico da conferência aponta a tabela divergente", async () => {
   }
 });
 
+async function semearTranscricao(base: string, titular: string) {
+  await cenario.sql(
+    base,
+    `
+    WITH entrada AS (
+      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+      VALUES ($1, gen_random_uuid(), 'Transcrição sintética da recuperação', now(), 'timbro')
+      RETURNING owner_id, id
+    ), documento AS (
+      INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+      SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
+      RETURNING owner_id, id
+    ), publicacao AS (
+      INSERT INTO meeting_publications
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
+      SELECT owner_id, $3, $4, 'timbro-sintetico', 'manual', '1', now(), id,
+             decode(repeat('01', 32), 'hex')
+      FROM documento
+      RETURNING owner_id, client_id, id, document_id
+    ), trabalho AS (
+      INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+      SELECT owner_id, gen_random_uuid(), 'reunioes', 'transcricao', document_id, now() FROM publicacao
+    )
+    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+    SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
+  `,
+    [
+      titular,
+      JSON.stringify(transcricaoSintetica),
+      transcricaoSintetica.publicationId,
+      transcricaoSintetica.sessionId,
+    ],
+  );
+}
+
 it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   const origem = await cenario.origem({ semear: false });
   const { armazem } = destino();
@@ -513,35 +548,7 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     await cenario.sql(origem.base, sql, [a]);
   }
 
-  await cenario.sql(
-    origem.base,
-    `
-    WITH entrada AS (
-      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
-      VALUES ($1, gen_random_uuid(), 'Transcrição sintética da recuperação', now(), 'timbro')
-      RETURNING owner_id, id
-    ), documento AS (
-      INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
-      SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
-      RETURNING owner_id, id
-    ), publicacao AS (
-      INSERT INTO meeting_publications
-        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
-      SELECT owner_id, $3, $4, 'timbro-sintetico', 'manual', '1', now(), id,
-             decode(repeat('01', 32), 'hex')
-      FROM documento
-      RETURNING owner_id, client_id, id
-    )
-    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
-    SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
-  `,
-    [
-      a,
-      JSON.stringify(transcricaoSintetica),
-      transcricaoSintetica.publicationId,
-      transcricaoSintetica.sessionId,
-    ],
-  );
+  await semearTranscricao(origem.base, a as string);
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,
@@ -1040,6 +1047,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
       email: "b@exemplo.invalid",
       titular: titularB,
     });
+    await semearTranscricao(origem.base, titularB);
     await copiar({
       origem: origem.servidor,
       armazem,
@@ -1097,6 +1105,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
               (SELECT count(*) FROM identity.verification)::int AS links`,
     );
     expect(restam).toEqual([{ aparelhos: 0, aceites: 0, tokens: 0, links: 0 }]);
+    expect(await cenario.sql(base, "SELECT id FROM jobs WHERE kind = 'reunioes'")).toEqual([]);
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
   });
 

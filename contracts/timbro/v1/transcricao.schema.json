@@ -51,20 +51,23 @@
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/speaker"
-      }
+      },
+      "maxItems": 512
     },
     "utterances": {
       "type": "array",
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/utterance"
-      }
+      },
+      "maxItems": 36000
     },
     "gaps": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/gap"
-      }
+      },
+      "maxItems": 3600
     }
   },
   "$defs": {
@@ -85,7 +88,11 @@
     "speaker": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "label", "labelStatus"],
+      "required": [
+        "id",
+        "label",
+        "labelStatus"
+      ],
       "properties": {
         "id": {
           "$ref": "#/$defs/speakerId"
@@ -97,14 +104,25 @@
           "pattern": "\\S"
         },
         "labelStatus": {
-          "enum": ["provisional", "suggested", "confirmed"]
+          "enum": [
+            "provisional",
+            "suggested",
+            "confirmed"
+          ]
         }
       }
     },
     "utterance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "speakerId", "startMs", "endMs", "text", "flags"],
+      "required": [
+        "id",
+        "speakerId",
+        "startMs",
+        "endMs",
+        "text",
+        "flags"
+      ],
       "properties": {
         "id": {
           "$ref": "#/$defs/uuid"
@@ -127,15 +145,24 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "enum": ["inaudible", "overlap", "uncertainVoice"]
-          }
+            "enum": [
+              "inaudible",
+              "overlap",
+              "uncertainVoice"
+            ]
+          },
+          "maxItems": 3
         }
       }
     },
     "gap": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["startMs", "endMs", "kind"],
+      "required": [
+        "startMs",
+        "endMs",
+        "kind"
+      ],
       "properties": {
         "startMs": {
           "$ref": "#/$defs/timeMs"
@@ -144,7 +171,10 @@
           "$ref": "#/$defs/timeMs"
         },
         "kind": {
-          "enum": ["missing", "interrupted"]
+          "enum": [
+            "missing",
+            "interrupted"
+          ]
         }
       }
     }

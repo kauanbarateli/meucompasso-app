@@ -20,3 +20,15 @@ Provas locais
 - `pnpm vitest run apps/web/tests/drive.banco.test.ts`
 - `pnpm --filter @app/web roteiro drive.spec.ts --project=next --project=drive-webkit` após compilar o roteiro
 - `MC21_CAPTURAS=1 pnpm --filter @app/web roteiro drive-capturas.spec.ts --project=next --workers=1` para as capturas de revisão no Chromium, após compilar o roteiro
+
+
+A pasta Reuniões recebe transcrições diretamente até ter 400 itens
+ativos. A partir daí, o Drive usa uma subpasta pelo mês de início da
+reunião em UTC, como `2026-12`. As subpastas contam no limite de 500 itens
+do Drive. Se a primeira pasta do mês estiver cheia, a próxima usa um
+sufixo, como `2026-12 (2)`. Subpastas com nome do mês e espaço são
+reutilizadas. Se forem excluídas ou renomeadas, o destino é escolhido
+de novo no envio seguinte. A criação da pasta e do documento usa a
+mesma trava, inclusive em dois envios simultâneos. Se Reuniões estiver
+cheia e as pastas do mês não tiverem espaço, o serviço pede à pessoa
+que libere espaço no Drive.

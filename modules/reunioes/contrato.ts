@@ -2,6 +2,7 @@ import { z } from "zod";
 import { conferirLinhaDoTempo } from "./dominio.ts";
 
 export const LIMITE_TRANSCRICAO_BYTES = 4_000_000;
+export const LIMITES_DE_LISTAS = { speakers: 512, utterances: 36_000, gaps: 3_600, flags: 3 } as const;
 export const idDaPublicacao = z.string().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 
 const inteiro = z.number().int();
@@ -12,7 +13,9 @@ const intervalo = { startMs: tempoMs, endMs: tempoMs };
 
 const unicodeValido = (valor: string) => valor.isWellFormed() && !valor.includes("\0");
 const texto = z.string().regex(/\S/).refine(unicodeValido);
-const textoLimitado = (maximo: number) => texto.refine((valor) => [...valor].length <= maximo);
+const cabeEm = (maximo: number) => (valor: string) =>
+  valor.length <= maximo || (valor.length <= maximo * 2 && [...valor].length <= maximo);
+const textoLimitado = (maximo: number) => texto.refine(cabeEm(maximo));
 
 const falante = z.strictObject({
   id: falanteId,
@@ -31,7 +34,8 @@ const lacuna = z.strictObject({
   ...intervalo,
   kind: z.enum(["missing", "interrupted"]),
 });
-const transcricao = z.strictObject({
+const lista = z.custom<unknown[]>(Array.isArray);
+const envelope = z.strictObject({
   schemaVersion: z.literal(1),
   sessionId: idDaPublicacao,
   publicationId: idDaPublicacao,
@@ -39,9 +43,9 @@ const transcricao = z.strictObject({
   title: textoLimitado(512),
   startedAt: z.iso.datetime().regex(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/),
   durationMs: tempoMs,
-  speakers: z.array(falante).min(1),
-  utterances: z.array(fala).min(1),
-  gaps: z.array(lacuna),
+  speakers: lista,
+  utterances: lista,
+  gaps: lista,
 });
 
 const aviso = {
@@ -50,7 +54,7 @@ const aviso = {
     .string()
     .min(1)
     .refine(unicodeValido)
-    .refine((valor) => [...valor].length <= 64),
+    .refine(cabeEm(64)),
 };
 const manual = z.strictObject({ ...aviso, mode: z.literal("manual") });
 const calendario = z.strictObject({
@@ -62,30 +66,72 @@ const calendario = z.strictObject({
 });
 
 export type AutorizacaoManual = z.infer<typeof manual>;
-export type Transcricao = z.infer<typeof transcricao>;
+export type Transcricao = Omit<z.infer<typeof envelope>, "speakers" | "utterances" | "gaps"> & {
+  speakers: z.infer<typeof falante>[];
+  utterances: z.infer<typeof fala>[];
+  gaps: z.infer<typeof lacuna>[];
+};
 
-function problema(erro: z.ZodError) {
-  return {
-    code: erro.issues.some(({ code }) => code === "unrecognized_keys")
-      ? ("campo_desconhecido" as const)
-      : ("mensagem_invalida" as const),
-  };
+type ErroDeFormato = "campo_desconhecido" | "mensagem_invalida" | "lista_grande";
+type Leitura<T> = { dados: T; code?: never } | { code: ErroDeFormato; dados?: never };
+
+function lerObjeto<T>(esquema: z.ZodType<T> & { shape: object }, entrada: unknown): Leitura<T> {
+  if (entrada && typeof entrada === "object" && !Array.isArray(entrada)) {
+    for (const campo in entrada) {
+      if (Object.hasOwn(entrada, campo) && !Object.hasOwn(esquema.shape, campo)) {
+        return { code: "campo_desconhecido" };
+      }
+    }
+  }
+  const resultado = esquema.safeParse(entrada);
+  return resultado.success ? { dados: resultado.data } : { code: "mensagem_invalida" };
+}
+
+function lerLista<T>(lista: unknown[], esquema: z.ZodType<T> & { shape: object }): Leitura<T[]> {
+  const dados: T[] = [];
+  for (const item of lista) {
+    const lido = lerObjeto(esquema, item);
+    if (lido.code) return { code: lido.code };
+    dados.push(lido.dados);
+  }
+  return { dados };
 }
 
 export function validarTranscricao(entrada: unknown) {
-  const resultado = transcricao.safeParse(entrada);
-  if (!resultado.success) return problema(resultado.error);
-  const code = conferirLinhaDoTempo(resultado.data);
-  return code ? { code } : { dados: resultado.data };
+  const lido = lerObjeto(envelope, entrada);
+  if (lido.code) return { code: lido.code };
+  const { speakers, utterances, gaps } = lido.dados;
+  if (
+    speakers.length > LIMITES_DE_LISTAS.speakers ||
+    utterances.length > LIMITES_DE_LISTAS.utterances ||
+    gaps.length > LIMITES_DE_LISTAS.gaps
+  ) return { code: "lista_grande" as const };
+  if (!speakers.length || !utterances.length) return { code: "mensagem_invalida" as const };
+  for (const item of utterances) {
+    if (item && typeof item === "object" && "flags" in item &&
+        Array.isArray(item.flags) && item.flags.length > LIMITES_DE_LISTAS.flags) {
+      return { code: "lista_grande" as const };
+    }
+  }
+
+  const falantes = lerLista(speakers, falante);
+  if (falantes.code) return { code: falantes.code };
+  const falas = lerLista(utterances, fala);
+  if (falas.code) return { code: falas.code };
+  const lacunas = lerLista(gaps, lacuna);
+  if (lacunas.code) return { code: lacunas.code };
+
+  const dados: Transcricao = {
+    ...lido.dados, speakers: falantes.dados, utterances: falas.dados, gaps: lacunas.dados,
+  };
+  const code = conferirLinhaDoTempo(dados);
+  return code ? { code } : { dados };
 }
 
 export function validarAutorizacao(entrada: unknown) {
   if (entrada && typeof entrada === "object" && "mode" in entrada && entrada.mode === "calendar") {
-    const resultado = calendario.safeParse(entrada);
-    return resultado.success
-      ? { code: "calendario_indisponivel" as const }
-      : problema(resultado.error);
+    const resultado = lerObjeto(calendario, entrada);
+    return { code: resultado.code ?? "calendario_indisponivel" };
   }
-  const resultado = manual.safeParse(entrada);
-  return resultado.success ? { dados: resultado.data } : problema(resultado.error);
+  return lerObjeto(manual, entrada);
 }

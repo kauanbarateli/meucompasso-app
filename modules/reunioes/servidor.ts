@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { setTimeout as esperar } from "node:timers/promises";
 import {
   existeTranscricaoNoDrive,
   registrarTranscricaoNoDrive,
   travarDrive,
 } from "@app/arquivos/servidor";
-import { contaComAceite, type Diagnostico, type FontesDaApi, Recusa } from "@app/servidor/api";
-import type { Sessao } from "@app/servidor/identidade";
+import { contaComAceite, descreverFalha, type Diagnostico, type FontesDaApi, Recusa } from "@app/servidor/api";
+import { conferirClienteNaTransacao, IdentidadeOcupada, type Sessao } from "@app/servidor/identidade";
 import { agendar, type Contexto, definirServidor, type Transacao } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
@@ -113,7 +114,6 @@ async function publicar(
   fontes: Pick<FontesDaApi, "chave" | "ids">,
 ) {
   const { banco, titular, agora } = contexto;
-  await travarDrive(contexto);
   const atual = await lerPublicacao(banco, sessao, dados.publicationId);
   if (atual.session_id !== dados.sessionId) throw new Recusa("nao_encontrado");
   if (dados.revision !== 1) throw new FalhaDePublicacao(409, "revisao_indisponivel");
@@ -147,6 +147,7 @@ async function publicar(
     const registrado = await registrarTranscricaoNoDrive(contexto, {
       id,
       pasta: fontes.ids.novo(),
+      mes: dados.startedAt.slice(0, 7),
       titulo: dados.title,
       json,
       bytes: Buffer.byteLength(json, "utf8"),
@@ -217,15 +218,35 @@ export function criarApiDoTimbro(
         if (!idDaPublicacao.safeParse(id).success) {
           throw new FalhaDePublicacao(400, "mensagem_invalida");
         }
+        if (pedido.method === "PUT") {
+          await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
+            contaComAceite(fontes, banco, sessao.titular),
+          );
+        }
         const ler = () =>
           lerPedido(pedido, (bytes) => {
             nota.contagem = bytes;
           });
-        const gravar = <T>(acao: (contexto: Contexto) => Promise<T>) =>
-          fontes.banco.comoPessoa(sessao.titular, async (banco) => {
-            const { fuso } = await contaComAceite(fontes, banco, sessao.titular);
-            return acao({ banco, titular: sessao.titular, agora: fontes.relogio.agora(), fuso });
-          });
+        const gravar = async <T>(acao: (contexto: Contexto) => Promise<T>) => {
+          for (let tentativa = 0; tentativa < 10; tentativa++) {
+            try {
+              return await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
+                const { fuso } = await contaComAceite(fontes, banco, sessao.titular);
+                const contexto = { banco, titular: sessao.titular, agora: fontes.relogio.agora(), fuso };
+                await travarDrive(contexto);
+                const recusa = await conferirClienteNaTransacao(
+                  banco, pedido, sessao, CAPACIDADE_DE_PUBLICACAO, fontes.relogio.agora(),
+                );
+                if (recusa) throw new Recusa(recusa);
+                return acao(contexto);
+              });
+            } catch (erro) {
+              if (!(erro instanceof IdentidadeOcupada)) throw erro;
+              await esperar(50);
+            }
+          }
+          throw new Recusa("indisponivel");
+        };
 
         if (envio) {
           if (!recebimentoAtivo) throw new Recusa("indisponivel");
@@ -243,7 +264,7 @@ export function criarApiDoTimbro(
         }
         if (pedido.method === "PUT") {
           const entrada = validarAutorizacao(await ler());
-          if (!("dados" in entrada) || !entrada.dados) {
+          if (entrada.code !== undefined) {
             const status = entrada.code === "calendario_indisponivel" ? 403 : 422;
             throw new FalhaDePublicacao(status, entrada.code);
           }
@@ -266,9 +287,18 @@ export function criarApiDoTimbro(
             : erro instanceof Recusa
               ? new FalhaDePublicacao(erro.status, erro.codigo)
               : new FalhaDePublicacao(503, "indisponivel");
+        if (!(erro instanceof FalhaDePublicacao || erro instanceof Recusa)) {
+          nota.falha = descreverFalha(erro);
+        }
         nota.codigo = falha.code;
         return Response.json(
-          { code: falha.code, requestId: nota.request_id },
+          {
+            code: falha.code,
+            requestId: nota.request_id,
+            ...(falha.code === "drive_indisponivel" && {
+              message: "Libere espaço na pasta Reuniões no Drive e tente enviar novamente.",
+            }),
+          },
           { status: falha.status, headers },
         );
       } finally {
