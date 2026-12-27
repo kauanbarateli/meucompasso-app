@@ -1,0 +1,5 @@
+provas/foco-acesso-188 (d3fa6524807caf61a628e4b0edd7a17f58ef5531): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 40 s, 7 passaram, 0 falharam, 11 pulados
+  1x (não abriu) acesso-cruzado.banco.test.ts ⇒ insert or update on table "stored_keys" violates foreign key constraint "stored_keys_owner_id_object_id_version_id_fkey"
