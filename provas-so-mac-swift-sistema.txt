@@ -1,0 +1,6 @@
+provas/so-mac-swift-sistema (a9912330f0f1de6dde3ae5eb47627533a1eefa62): VERMELHO
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 185 s, 180 passaram, 2 falharam, 1 pulados
+  DadosLocaisTests.SondaDoDriveTests › testCancelarDeNovoDepoisDeOItemMudar
+  DadosLocaisTests.SondaDoDriveTests › testReservaVencidaDepoisDeRegistroSemResposta
