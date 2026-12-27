@@ -1,21 +1,4 @@
-provas/foco-tipos-interruptores (82d3b1799e6ad837232ab4f44df7db91636929eb): VERMELHO
+provas/foco-tipos-interruptores (4ccae6af85c8755c8f8023bffbdf58ee9b2d874c): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 19 s
-  $ tsc -b
-  modules/conexoes/lib/calendarios-google.ts(148,12): error TS2339: Property 'exigirConector' does not exist on type 'FontesDoModulo'.
-  modules/conexoes/lib/calendarios-google.ts(148,12): error TS2339: Property 'exigirConector' does not exist on type 'FontesDoModulo'.
-  packages/cliente/tests/desligamento.test.ts(5,38): error TS6142: Module '../interface.tsx' was resolved to '/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/interface.tsx', but '--jsx' is not set.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 1173 files in 812ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  Fronteiras: nenhuma violação.
+tipos: success, 24 s
