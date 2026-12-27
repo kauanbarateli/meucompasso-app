@@ -22,10 +22,12 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
+#   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,7 +43,7 @@ jobs:
           retention-days: 1
 
   tipos:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -80,7 +82,7 @@ jobs:
 
   # Os testes de apps/mac rodam no trabalho `testes-mac`.
   testes:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -103,6 +105,16 @@ jobs:
         with:
           name: plano
           path: plano
+      # O registro de imagens às vezes recusa por excesso de pedidos: três tentativas, com espera.
+      - name: imagem do banco
+        run: |
+          imagem=$(sed -n 's/^ *image: *//p' infra/banco/compose.yaml)
+          for espera in 5 20 0; do
+            docker pull --quiet "$imagem" && exit 0
+            sleep "$espera"
+          done
+          echo "::error::A imagem do banco não baixou em três tentativas."
+          exit 1
       - run: echo "PROVA=$(date +%s)" >> "$GITHUB_ENV"
       # A saída da suíte não vai para a tela: a mensagem de um erro pode trazer conteúdo.
       - name: suíte
@@ -112,7 +124,7 @@ jobs:
         run: |
           node --input-type=module <<'FIM'
           import { execFileSync, spawnSync } from "node:child_process";
-          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
           import { join, relative } from "node:path";
           const { PARTE, TOTAL, RUNNER_TEMP } = process.env;
 
@@ -138,7 +150,8 @@ jobs:
           }
 
           const lista = join(RUNNER_TEMP, "lista.json");
-          const fora = ["--exclude", "apps/mac/**"];
+          // workflows.test.ts lê os fluxos do projeto, que esta cópia pública não leva: roda antes, fora daqui.
+          const fora = ["--exclude", "apps/mac/**", "--exclude", "infra/publicacao/tests/workflows.test.ts"];
           execFileSync("pnpm", ["vitest", "list", "--filesOnly", `--json=${lista}`, ...fora], { stdio: "ignore" });
           const todos = [
             ...new Set(JSON.parse(readFileSync(lista, "utf8")).map(({ file }) => relative(process.cwd(), file))),
@@ -147,7 +160,7 @@ jobs:
           const fim = spawnSync(
             "pnpm",
             ["vitest", "run", ...minhaParte(todos, "testes"), ...fora, "--reporter=json", saida],
-            { stdio: "ignore" },
+            { stdio: ["ignore", "ignore", openSync(join(RUNNER_TEMP, "vitest.erro"), "w")] },
           );
           process.exit(fim.status ?? 1);
           FIM
@@ -194,6 +207,13 @@ jobs:
               }
               parte.falharam += caidos;
             }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              const erro = linhas.find((linha) => /Error|error:/.test(linha));
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(erro)}`);
+            }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
             anotar(parte.nomes);
@@ -225,7 +245,7 @@ jobs:
 
   # `build` é `next build` seguido de `verificar-producao`.
   compilacao:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -260,7 +280,7 @@ jobs:
 
   # Cada parte compila o seu: passar a compilação de um trabalho para os outros alongaria a espera.
   roteiro:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -431,7 +451,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -494,7 +514,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -576,7 +596,9 @@ jobs:
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
       !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-')) }}
-    runs-on: macos-26
+    # Os dois navegadores abrem o pacote do app como página comum e rodam em Linux, onde não há espera.
+    # A casca precisa do Mac. Com provas/so-mac-roteiro-, os três vão para o Mac: é a prova final.
+    runs-on: ${{ (matrix.projeto == 'mac-casca' || startsWith(github.ref_name, 'provas/so-mac-roteiro-')) && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -595,9 +617,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/Library/Caches/ms-playwright
+          path: |
+            ~/Library/Caches/ms-playwright
+            ~/.cache/ms-playwright
           key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @app/mac exec playwright install chromium webkit
+      - run: |
+          if [ "$RUNNER_OS" = Linux ]; then set -- --with-deps; fi
+          pnpm --filter @app/mac exec playwright install "$@" chromium webkit
       - name: roteiro do app
         env:
           PROJETO: ${{ matrix.projeto }}
@@ -671,9 +697,165 @@ jobs:
           path: parte.json
           retention-days: 1
 
+  # Capturas de tela nas máquinas da Apple, dos roteiros que começam com `// capturas: <ID>`
+  # (opcional, depois do ID: `--project=...`; sem ele, `next` e `memoria`).
+  capturas:
+    if: ${{ startsWith(github.ref_name, 'provas/capturas-') }}
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @app/web exec playwright install chromium webkit
+      # O Mac do GitHub não tem Docker: o Postgres 18 sobe direto, e um `docker` de mentira
+      # responde ao que o repositório pergunta sobre o contêiner. O produto não muda.
+      - name: banco
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@18 > /dev/null
+          BIN="$(brew --prefix postgresql@18)/bin"
+          "$BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust --encoding=UTF8 --locale=en_US.UTF-8 > /dev/null
+          "$BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w -o "-p 5432 -h 127.0.0.1 -k ''" start > /dev/null
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/docker" <<'DOCKER'
+          #!/bin/sh
+          case " $* " in
+            *" port banco 5432 "*) echo 127.0.0.1:5432 ;;
+            *" compose "*" ps "*) echo banco ;;
+          esac
+          DOCKER
+          chmod +x "$RUNNER_TEMP/bin/docker"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: capturar
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: |
+          node --input-type=module <<'FIM'
+          import { spawnSync } from "node:child_process";
+          import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const id = process.env.GITHUB_REF_NAME.replace(/^provas\/capturas-/, "").replace(/-[0-9a-f]{7}$/, "");
+          const pasta = "apps/web/roteiro";
+          const escolhidos = [];
+          const projetos = new Set();
+          const variaveis = { CAPTURAS: "1" };
+          for (const nome of readdirSync(pasta).filter((um) => um.endsWith(".spec.ts"))) {
+            const texto = readFileSync(join(pasta, nome), "utf8");
+            const marca = /^\/\/ capturas: (\S+)(.*)$/m.exec(texto.split("\n").slice(0, 10).join("\n"));
+            if (!marca || marca[1].toLowerCase() !== id) continue;
+            escolhidos.push(nome);
+            const pedidos = marca[2].match(/--project=[\w-]+/g) ?? ["--project=next", "--project=memoria"];
+            for (const um of pedidos) projetos.add(um);
+            for (const [, variavel] of texto.matchAll(/process\.env\.([A-Z0-9]+_CAPTURAS)\b/g)) {
+              variaveis[variavel] = "1";
+            }
+          }
+          if (escolhidos.length === 0) {
+            console.log(`::error::Nenhum roteiro começa com // capturas: ${id}`);
+            process.exit(1);
+          }
+          writeFileSync(join(process.env.RUNNER_TEMP, "id"), id);
+          console.log(`Roteiros: ${escolhidos.join(", ")} · ${[...projetos].join(" ")}`);
+          const pnpm = (argumentos, saida) =>
+            spawnSync("pnpm", argumentos, { stdio: saida, env: { ...process.env, ...variaveis } }).status ?? 1;
+          if (pnpm(["--filter", "@app/web", "roteiro:compilar"], "ignore") !== 0) {
+            console.log("::error::A compilação do roteiro falhou.");
+            process.exit(1);
+          }
+          const filtros = escolhidos.map((nome) => `roteiro/${nome.replaceAll(".", "\\.")}$`);
+          process.exit(pnpm(["--filter", "@app/web", "roteiro", ...filtros, ...projetos, "--reporter=json"], "ignore"));
+          FIM
+      # Mesmo com teste vermelho: junta o que saiu.
+      - name: juntar
+        if: ${{ !cancelled() }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+          import { dirname, join } from "node:path";
+          const { RUNNER_TEMP } = process.env;
+          const origem = "test-results/fidelidade";
+          const pngs = existsSync(origem)
+            ? readdirSync(origem, { recursive: true }).filter((um) => um.endsWith(".png")).sort()
+            : [];
+          mkdirSync("saida", { recursive: true });
+          let bytes = 0;
+          for (const png of pngs) {
+            bytes += statSync(join(origem, png)).size;
+            mkdirSync(dirname(join("saida", png)), { recursive: true });
+            copyFileSync(join(origem, png), join("saida", png));
+          }
+          const linhas = [`capturas: ${pngs.length} · ${(bytes / 1e6).toFixed(1)} MB`];
+          const relatorio = join(RUNNER_TEMP, "roteiro.json");
+          if (existsSync(relatorio)) {
+            const { stats, suites } = JSON.parse(readFileSync(relatorio, "utf8"));
+            linhas.push(`roteiro: ${stats.expected} passaram, ${stats.unexpected} falharam, ${stats.skipped} pulados`);
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) {
+                for (const teste of spec.tests) {
+                  if (teste.status !== "unexpected") continue;
+                  const nome = `[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`.replace(/\s+/g, " ");
+                  linhas.push(`vermelho: ${nome}`);
+                  console.log(`::error::${nome.replaceAll("%", "%25")}`);
+                }
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+          } else linhas.push("roteiro: sem relatório");
+          console.log(linhas.join("\n"));
+          writeFileSync("saida/lista.txt", `${[...linhas, ...pngs].join("\n")}\n`);
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: capturas
+          path: saida
+          retention-days: 1
+
+  # Só este trabalho escreve, e não roda nada do repositório.
+  capturas-gravar:
+    needs: capturas
+    if: ${{ !cancelled() && startsWith(github.ref_name, 'provas/capturas-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: capturas
+          path: saida
+      - name: gravar
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          id="${GITHUB_REF_NAME#provas/capturas-}"
+          id="$(printf '%s' "$id" | sed -E 's/-[0-9a-f]{7}$//')"
+          [ "$(du -sk saida | cut -f1)" -le 40960 ] || { echo "::error::Capturas passam de 40 MB."; exit 1; }
+          cd saida
+          git init --quiet
+          git checkout --quiet --orphan capturas
+          git add --all
+          git -c user.name=provas -c user.email=provas@exemplo.invalid commit --quiet -m "Capturas de $id"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git push --quiet --force "https://github.com/$GITHUB_REPOSITORY.git" "capturas:refs/heads/capturas/$id"
+
   resultado:
     needs: [plano, tipos, testes, compilacao, roteiro]
-    if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Só este trabalho escreve, e só o texto no ramo `resultados`.
