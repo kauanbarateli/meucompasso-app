@@ -1,0 +1,24 @@
+.sugestoes {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.sugestao {
+  padding: var(--mc-space-12) 0;
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.sugestao blockquote {
+  margin: 0;
+  padding-left: var(--mc-space-12);
+  border-left: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  overflow-wrap: anywhere;
+}
+.sugestao-campos {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.sugestao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+}
