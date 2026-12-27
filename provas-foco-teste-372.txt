@@ -1,0 +1,7 @@
+provas/foco-teste-372 (9db1e6c66b2d35b0416fd10eb80012c8cf59acd4): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 35 s, 30 passaram, 3 falharam, 0 pulados
+  1x a política de agora diz o que guarda das ações em outros serviços, sem prometer que algum está ligado ⇒ AssertionError: expected '{"titulo":"Ações em outros serviços",…' to contain 'Hoje nenhum serviço está ligado' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:110:19 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+
+  1x reconhece controles nativos sem confundir seletores e peças do produto ⇒ TypeError: Cannot read properties of undefined (reading 'Latest') at controles (/home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/controles-crus.test.ts:50:21) at /home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/controles-crus.test.ts:83:5 at file:///
+  1x não acrescenta controles nativos nas telas ⇒ TypeError: Cannot read properties of undefined (reading 'Latest') at controles (/home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/controles-crus.test.ts:50:21) at /home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/controles-crus.test.ts:96:24 at file://
