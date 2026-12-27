@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { capturarVariantes } from "../roteiro/capturas.ts";
 import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
 import { perguntaAntesDeDescartar } from "./descartar.ts";
@@ -23,12 +23,45 @@ async function abrirJanelaDoClickUp(page: Page) {
   return { linha, detalhe: page.getByRole("dialog", { name: "ClickUp" }) };
 }
 
+/** O que o serviço respondeu à janela, com a hora: numa queda, diz se a busca demorou ou se perdeu. */
+function anotarBusca(page: Page) {
+  const respostas: string[] = [];
+  page.on("response", async (resposta) => {
+    const comando =
+      resposta.url().endsWith("/api/v1/comandos") &&
+      (resposta.request().postData() ?? "").includes("descobrirClickUp");
+    if (!comando && !resposta.url().includes("/consultas/catalogoClickUp")) return;
+    const quando = new Date().toISOString();
+    // A página pode fechar antes de o corpo chegar.
+    const corpo = await resposta.text().catch(() => "sem corpo");
+    const tipo = comando ? "comando" : "consulta";
+    respostas.push(`${quando} ${resposta.status()} ${tipo} ${corpo.slice(0, 600)}`);
+  });
+  return respostas;
+}
+
+/** Pede os espaços e espera a busca acabar pelo que a janela diz, e não por um prazo curto. */
+async function atualizarEspacos(page: Page, detalhe: Locator) {
+  const respostas = anotarBusca(page);
+  const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
+  const buscando = detalhe.getByText("Buscando espaços e listas…");
+  try {
+    await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
+    await expect(buscando.or(espaco).first()).toBeVisible();
+    // Demora não derruba. Se a fila falhar, o aviso de busca some e a falha diz o que a janela mostra.
+    await expect(buscando).toBeHidden({ timeout: 75_000 });
+    await expect(espaco).toBeVisible();
+  } catch (erro) {
+    const janela = await detalhe.innerText().catch(() => "sem janela");
+    throw new Error(`${erro}\n\nJanela:\n${janela}\n\nRespostas:\n${respostas.join("\n")}`);
+  }
+  return espaco;
+}
+
 /** Uma conta nova com o ClickUp ligado, parada no detalhe da tarefa que veio dele. */
 async function abrirTarefaDoClickUp(page: Page) {
   const { linha, detalhe } = await abrirJanelaDoClickUp(page);
-  await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
-  const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
-  await expect(espaco).toBeVisible();
+  const espaco = await atualizarEspacos(page, detalhe);
   await espaco.focus();
   await espaco.press("Space");
   await expect(detalhe.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
@@ -440,9 +473,7 @@ test("a leitura que chega atrasada não apaga os espaços da tela", async ({ pag
     return entregue;
   });
   const { detalhe } = await abrirJanelaDoClickUp(page);
-  await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
-  const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
-  await expect(espaco).toBeVisible();
+  const espaco = await atualizarEspacos(page, detalhe);
 
   soltar();
   await entregue;

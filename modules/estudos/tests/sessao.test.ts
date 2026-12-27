@@ -19,6 +19,12 @@ describe("cronômetro de estudo", () => {
     const iniciada = iniciarCronometro(instante("2026-12-22T10:00:00Z"));
     expect(encerrarCronometro(iniciada, instante("2026-12-22T10:00:01Z"))).toBe(1);
     expect(() => pausarCronometro(iniciada, instante("2026-12-22T09:59:59Z"))).toThrow();
+    expect(() => encerrarCronometro(iniciada, instante("2026-12-22T09:59:59Z"))).toThrow();
+    const comTempoAcumulado = retomarCronometro(
+      pausarCronometro(iniciada, instante("2026-12-22T10:20:00Z")),
+      instante("2026-12-22T11:00:00Z"),
+    );
+    expect(() => encerrarCronometro(comTempoAcumulado, instante("2026-12-22T10:59:59Z"))).toThrow();
   });
 });
 

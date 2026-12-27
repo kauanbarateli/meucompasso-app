@@ -39,7 +39,7 @@ Se o gesto monta a janela, passe o `currentTarget` do evento como `acionador`. P
 
 Para uma escolha dentro do texto, use `<CampoEscolha id="prazo" rotulo="Prazo" variante="linha">…</CampoEscolha>`: a tipografia é herdada e o rótulo fica disponível ao leitor de tela.
 
-`<Radio name="formato" rotulo="Editável" …>` é a escolha única, com o desenho da caixa de marcar em círculo; agrupe com `fieldset` e `legend` sem moldura. Para texto de várias linhas, use `AreaDeTexto`.
+`<Radio name="formato" rotulo="Editável" …>` é a escolha única, com o desenho da caixa de marcar em círculo; agrupe com `Grupo` e `legend`, preservando a desativação nativa dos campos. `Selecao` aceita `conteudo` quando o rótulo inclui links, mantendo `rotulo` textual para a caixa isolada. Para texto de várias linhas, use `AreaDeTexto`.
 
 Componentes não definem margem externa; a tela é responsável pelo espaçamento entre eles.
 

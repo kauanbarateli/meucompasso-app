@@ -2,6 +2,10 @@
   max-width: 1156px;
   margin: 0 auto;
 }
+.transcricao > .bloco,
+.transcricao > .projetos-do-registro {
+  margin-block-end: var(--mc-space-18);
+}
 .transcricao h1 {
   font: var(--mc-type-pagina);
 }

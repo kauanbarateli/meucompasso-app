@@ -18,6 +18,7 @@ let ambiente: Ambiente;
 let conexoes: ReturnType<typeof criarConexoes>;
 const simulado = criarClickUpSimulado();
 const tokens = new Map<Id, string>();
+let foraDoAr = false;
 const ids = { novo: () => ambiente.novoId() };
 const autorizadas = async (contexto: Contexto) =>
   (await conexoesParaIa(contexto))
@@ -25,7 +26,8 @@ const autorizadas = async (contexto: Contexto) =>
     .map((item) => item.id);
 const clickup = criarClickupNoServidor(autorizadas, {
   ids,
-  transportar: simulado.transportar,
+  transportar: async (pedido) =>
+    foraDoAr ? new Response(null, { status: 500 }) : simulado.transportar(pedido),
   portas: {
     servicoValido: async (contexto: Contexto, id: Id) => (await autorizadas(contexto)).includes(id),
     geracaoDoConteudo: (contexto, alvo) => conexoes.geracaoDoConteudo(contexto, alvo),
@@ -216,6 +218,47 @@ it("a descoberta que termina no meio da leitura não vira lista vazia e parada",
   const catalogo = await consultarEnquantoAFilaRoda(p, conexao);
   // Sem itens e sem busca em andamento, a janela não pergunta de novo.
   expect(catalogo.descobrindo || catalogo.itens.length > 0).toBe(true);
+});
+
+const catalogoDe = async (p: Awaited<ReturnType<Ambiente["pessoa"]>>, conexao: Id) =>
+  (await p.consulta("catalogoClickUp", { conexao })).corpo.data;
+
+it("a busca que a fila abandona depois das tentativas diz que falhou, e não que não há espaço", async () => {
+  const { p, conexao } = await pessoaComClickUp();
+  foraDoAr = true;
+  try {
+    await p.comando("descobrirClickUp", { changes: { connection_id: { next: conexao } } });
+    // As esperas entre as oito tentativas, em minutos; a última volta é a que desiste.
+    for (const minutos of [1, 5, 15, 30, 60, 180, 360, 0]) {
+      await executarFila();
+      ambiente.relogio.avancar(minutos * 60_000 + 1000);
+    }
+  } finally {
+    foraDoAr = false;
+  }
+  expect(await catalogoDe(p, conexao)).toMatchObject({
+    itens: [],
+    descobrindo: false,
+    falhou: true,
+  });
+});
+
+it("buscar de novo depois de uma falha não deixa o aviso do trabalho antigo na janela", async () => {
+  const { p, conexao } = await pessoaComClickUp();
+  foraDoAr = true;
+  try {
+    await p.comando("descobrirClickUp", { changes: { connection_id: { next: conexao } } });
+    await executarFila();
+  } finally {
+    foraDoAr = false;
+  }
+  expect(await catalogoDe(p, conexao)).toMatchObject({ descobrindo: true, semResposta: true });
+
+  await p.comando("descobrirClickUp", { changes: { connection_id: { next: conexao } } });
+  await executarFila();
+  const catalogo = await catalogoDe(p, conexao);
+  expect(catalogo).toMatchObject({ descobrindo: false, semResposta: false, falhou: false });
+  expect(catalogo.itens.length).toBeGreaterThan(0);
 });
 
 it("a carga que termina no meio da leitura não deixa a tela parada no estado antigo", async () => {

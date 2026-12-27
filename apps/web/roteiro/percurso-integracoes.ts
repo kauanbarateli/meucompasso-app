@@ -164,6 +164,21 @@ export async function parearEPublicar(page: Page) {
     await conferirResposta(publicada, 200, "publicar transcrição");
     ({ documentId } = (await publicada.json()) as { documentId?: string });
     if (!documentId) throw new Error("A transcrição sintética não apareceu no Drive.");
+    // A publicação retorna antes do trabalho que torna as falas pesquisáveis.
+    await expect
+      .poll(
+        async () => {
+          await executarFila(page);
+          const estado = await timbro.get(`/api/v1/timbro/publications/${publicationId}`, {
+            headers: cabecalhos,
+            timeout: 10_000,
+          });
+          if (!estado.ok()) throw new Error(`Consultar publicação: HTTP ${estado.status()}.`);
+          return ((await estado.json()) as { status: string }).status;
+        },
+        { timeout: 30_000, intervals: [1_000, 2_000, 3_000] },
+      )
+      .toBe("searchable");
   } finally {
     await timbro.dispose();
   }
@@ -225,7 +240,9 @@ export async function conferirTitulares(page: Page, token: string) {
 /** A leitura do aparelho é independente da publicação já concluída. */
 export async function conferirAparelho(page: Page) {
   await page.goto("/ajustes/dispositivos");
-  await expect(page.getByText("Aparelho sintético do percurso")).toBeVisible();
+  await expect(page.getByText("Aparelho sintético do percurso", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** Configura o Cofre de teste pela interface e guarda um item sintético. */

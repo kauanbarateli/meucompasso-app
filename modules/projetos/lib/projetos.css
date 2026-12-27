@@ -47,8 +47,21 @@
   list-style: none;
 }
 .projetos-cartoes > li {
+  position: relative;
   width: 100%;
   max-width: 281px;
+}
+.projetos-cartoes > li > .selecao {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: var(--mc-space-8);
+  inset-inline-start: var(--mc-space-8);
+}
+.projetos-cartoes > li > .menu-contexto > .botao {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: var(--mc-space-8);
+  inset-inline-end: var(--mc-space-8);
 }
 .projetos-cartao {
   display: grid;
@@ -205,6 +218,11 @@ button.projetos-cartao {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--mc-space-12);
+}
+
+.projetos-pagina + .bloco,
+.projetos-pagina + [role="status"] + .bloco {
+  margin-block-start: var(--mc-space-18);
 }
 
 .projetos-pagina {

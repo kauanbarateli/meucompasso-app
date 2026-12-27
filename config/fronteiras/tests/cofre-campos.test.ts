@@ -35,6 +35,24 @@ function camposSemProtecao(arquivo: string, codigo: string): string[] {
           if (!valor || !isStringLiteral(valor) || valor.text !== "off")
             erros.push(`${nome}:${chave}`);
         }
+        const tipo = obter("type");
+        const id = obter("id");
+        const credencial =
+          nome === "CampoSenha" ||
+          (tipo && (!isStringLiteral(tipo) || tipo.text === "password")) ||
+          (id && isStringLiteral(id) && id.text === "cofre-item-usuario");
+        if (credencial) {
+          for (const chave of ["data-1p-ignore", "data-lpignore", "data-bwignore"]) {
+            const atributo = atributos.find((um) => um.name.getText(fonte) === chave);
+            const valor = atributo?.initializer;
+            const verdadeiro =
+              atributo &&
+              (!valor ||
+                (isStringLiteral(valor) && valor.text === "true") ||
+                (isJsxExpression(valor) && valor.expression?.kind === SyntaxKind.TrueKeyword));
+            if (!verdadeiro) erros.push(`${nome}:${chave}`);
+          }
+        }
       }
     }
     no.forEachChild(visitar);
@@ -53,6 +71,21 @@ it("recusa campos novos sem proteção da digitação", () => {
   expect(camposSemProtecao("exemplo.tsx", "<textarea spellCheck={true} />")).toContain(
     "textarea:spellCheck",
   );
+  expect(camposSemProtecao("exemplo.tsx", `<Campo type="password" ${protegido} />`)).toContain(
+    "Campo:data-1p-ignore",
+  );
+  expect(
+    camposSemProtecao(
+      "exemplo.tsx",
+      `<Campo type="password" ${protegido} data-1p-ignore data-lpignore="true" data-bwignore />`,
+    ),
+  ).toEqual([]);
+  expect(
+    camposSemProtecao(
+      "exemplo.tsx",
+      `<Campo id="cofre-item-usuario" ${protegido} data-1p-ignore={false} data-lpignore="true" data-bwignore />`,
+    ),
+  ).toContain("Campo:data-1p-ignore");
 });
 
 it("protege todos os campos editáveis do Cofre", () => {

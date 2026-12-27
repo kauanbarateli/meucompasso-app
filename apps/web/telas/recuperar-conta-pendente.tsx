@@ -1,6 +1,6 @@
 "use client";
 
-import { Bloco, Botao, Campo, CampoSenha } from "@app/ui";
+import { Bloco, Botao, Campo, CampoSenha, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CascaDaEntrada } from "./entrada.tsx";
 
@@ -104,10 +104,16 @@ export function RecuperarContaPendente({ nome, textos }: { nome: string; textos:
               defaultValue="UTC"
               required
             />
-            <label>
-              <input type="checkbox" required /> Li e aceito os <a href="/termos">termos de uso</a>{" "}
-              e a <a href="/privacidade">política de privacidade</a>.
-            </label>
+            <Selecao
+              required
+              rotulo="Li e aceito os termos de uso e a política de privacidade."
+              conteudo={
+                <>
+                  Li e aceito os <a href="/termos">termos de uso</a> e a{" "}
+                  <a href="/privacidade">política de privacidade</a>.
+                </>
+              }
+            />
             {falha && <p role="alert">{falha}</p>}
             <Botao type="submit" variante="horizonte" carregando={enviando}>
               Criar outra conta

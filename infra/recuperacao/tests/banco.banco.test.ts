@@ -1458,6 +1458,65 @@ describe("exclusões e revogações posteriores à cópia", () => {
     expect(await cenario.sql(base, contas)).toEqual([{ owner_id: b }]);
   });
 
+  it("reaplica a exclusão de uma conta com exemplares dos módulos depois de restaurar", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    if (!a || !b) throw new Error("Contas sintéticas ausentes.");
+    const pessoa = { email: "a@exemplo.invalid", titular: a };
+    await cenario.aparelho(origem.base, a);
+    await semearDriveELivro(cenario.servico(origem.base), pessoa);
+    await semearAgenda(cenario.servico(origem.base), pessoa);
+    await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
+      email: pessoa.email,
+      conteudo: pdf("restauração sintética"),
+    });
+    await semearExemplares((texto, valores) => cenario.sql(origem.base, texto, valores), a);
+    await cenario.sql(origem.base, "DELETE FROM account_erasures WHERE owner_id = $1", [a]);
+    const catalogo = await cenario.sql<{ tabela: string }>(
+      origem.base,
+      `
+      SELECT format('%I.%I', n.nspname, c.relname) AS tabela
+        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE a.attname = 'owner_id' AND NOT a.attisdropped AND c.relkind IN ('r', 'p')
+         AND left(n.nspname, 3) <> 'pg_' ORDER BY 1`,
+    );
+    const povoadas: string[] = [];
+    for (const { tabela } of catalogo) {
+      const [linha] = await cenario.sql<{ total: number }>(
+        origem.base,
+        `SELECT count(*)::int AS total FROM ${tabela} WHERE owner_id = $1`,
+        [a],
+      );
+      if ((linha?.total ?? 0) > 0) povoadas.push(tabela);
+    }
+    expect(povoadas.length).toBeGreaterThan(30);
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    // O registro externo representa a exclusão já confirmada após o ponto da cópia.
+    await registrarExclusao(armazem, { kind: "account", owner_id: a }, DEPOIS(5));
+    const restaurada = await restaurarEmBaseNova(armazem, 20);
+    for (const tabela of povoadas) {
+      const linhas = await cenario.sql(restaurada, `SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [
+        a,
+      ]);
+      expect(linhas, tabela).toEqual([]);
+    }
+    expect(
+      await cenario.sql(restaurada, "SELECT owner_id FROM accounts WHERE owner_id = $1", [b]),
+    ).toEqual([{ owner_id: b }]);
+    expect(
+      await cenario.sql(restaurada, "SELECT 1 FROM tasks WHERE owner_id = $1", [b]),
+    ).not.toEqual([]);
+  });
+
   it("apagam a conta com nota em caderno, sem passar pelas visões da cópia", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();

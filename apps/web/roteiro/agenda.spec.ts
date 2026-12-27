@@ -248,7 +248,14 @@ test("move só uma ocorrência, avisa a perda ao aplicar a série e permite desf
   const edicao = page.getByRole("dialog", { name: "Editar evento" });
   await edicao.getByLabel("Horário", { exact: true }).fill("09:00");
   await edicao.getByRole("button", { name: "Salvar compromisso" }).click();
-  await edicao.getByLabel("Só este", { exact: true }).check();
+  const soEste = edicao.getByLabel("Só este", { exact: true });
+  const todos = edicao.getByLabel("Todos", { exact: true });
+  await soEste.check();
+  await soEste.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(todos).toBeChecked();
+  await page.keyboard.press("ArrowLeft");
+  await expect(soEste).toBeChecked();
   await edicao.getByRole("button", { name: "Confirmar alteração" }).click();
   await expect(edicao).toBeHidden();
   await expect(page.getByRole("button", { name: /^Série sintética, 09:00/ })).toHaveCount(1);

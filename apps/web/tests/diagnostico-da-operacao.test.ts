@@ -48,3 +48,26 @@ it("escreve o registro permitido quando o banco falha", async () => {
   expect(JSON.parse(String(saida.mock.calls[0]?.[0]))).toEqual(registro);
   expect(JSON.stringify(saida.mock.calls)).not.toContain("MARCADOR");
 });
+
+it("registra sucesso como informação e preserva falhas no erro", () => {
+  vi.stubEnv("DIAGNOSTICO_ATIVO", "0");
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+  const diagnostico = montarDiagnostico({
+    connectionString: "postgresql://localhost/teste",
+    modulos: [],
+    relogio,
+  });
+  diagnostico.registrar({ ...registro, codigo: "ok" });
+  diagnostico.registrar({ ...registro, codigo: "applied" });
+  diagnostico.registrar({ ...registro, codigo: "ok", falha: { tipo: "Error", sqlstate: null } });
+  diagnostico.registrar(registro);
+  expect(info).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toEqual({ ...registro, codigo: "ok" });
+  expect(erro).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(erro.mock.calls[0]?.[0]))).toMatchObject({
+    codigo: "ok",
+    falha: { tipo: "Error" },
+  });
+  expect(JSON.parse(String(erro.mock.calls[1]?.[0]))).toEqual(registro);
+});

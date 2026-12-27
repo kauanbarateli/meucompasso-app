@@ -68,7 +68,9 @@ it("emite a matriz de tabelas, operações, rotas e pedidos da ponte, sem dados 
       prova: "acesso-cruzado.banco.test.ts: entradas sintéticas; conferir validade e massa",
     })),
   );
-  const rotas = Object.keys(import.meta.glob("../app/**/route.ts"))
+  const rotas = Object.keys(
+    import.meta.glob(["../app/**/route.ts", "../app/**/.well-known/**/route.ts"]),
+  )
     .map((arquivo) => ({
       caminho: arquivo.replace("../app", "").replace(/\/route\.ts$/, ""),
       prova: "privadas.banco.test.ts: sem sessão; prova A/B por rota ainda precisa ser conferida",
@@ -84,9 +86,66 @@ it("emite a matriz de tabelas, operações, rotas e pedidos da ponte, sem dados 
   expect(consultas.length).toBeGreaterThan(0);
   expect(rotas.length).toBeGreaterThan(30);
   expect(ponte.length).toBeGreaterThan(10);
-  // É inventário de nomes técnicos; a prova de acesso e sua massa são executadas separadamente.
-  console.info(
-    "MC30-02-MATRIZ",
-    JSON.stringify({ tabelas, comandos, consultas, privadas, rotas, ponte }),
-  );
+  // A matriz de lacunas com massa real sai da prova de banco em linhas JSON curtas.
+  expect(privadas.length).toBeGreaterThan(0);
+});
+
+// Conhecidas, mas sem prova A/B por rota identificada. Rota nova exige classificação explícita.
+const ROTAS_AINDA_SEM_PROVA = [
+  "/.well-known/oauth-authorization-server/oauth",
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-protected-resource/api/mcp",
+  "/api",
+  "/api/[...caminho]",
+  "/api/aceite",
+  "/api/cancelar-avisos",
+  "/api/comecar-outra-conta",
+  "/api/conexoes/[servico]/autorizar",
+  "/api/conexoes/[servico]/retorno",
+  "/api/conexoes/google/seletor/autorizar",
+  "/api/conexoes/google/seletor/retorno",
+  "/api/conferir-recuperacao",
+  "/api/confirmar-email",
+  "/api/conta",
+  "/api/entrar",
+  "/api/exclusao",
+  "/api/mcp",
+  "/api/nova-senha",
+  "/api/operacao",
+  "/api/operacao/diagnostico",
+  "/api/operacao/vivo",
+  "/api/recuperar-senha",
+  "/api/reenviar-confirmacao",
+  "/api/sair",
+  "/api/saude",
+  "/api/saude/banco",
+  "/api/trabalhos",
+  "/api/trocar-email",
+  "/api/trocar-senha",
+  "/api/v1/arquivos/[...caminho]",
+  "/api/v1/comandos",
+  "/api/v1/consultas/[nome]",
+  "/api/v1/exportacao/[[...parte]]",
+  "/api/v1/extratos/previa",
+  "/api/v1/lote-de-consultas",
+  "/api/v1/privadas/[nome]",
+  "/api/v1/rascunhos/chave",
+  "/api/v1/sync/recebimento",
+  "/api/v1/timbro/[...caminho]",
+  "/api/webhooks/clickup/[canal]",
+  "/oauth/[...caminho]",
+] as const;
+
+// Ao fechar uma lacuna, mova a rota para cá com o teste específico que a comprova.
+const ROTAS_COM_PROVA: Record<string, string> = {};
+
+it("não acrescenta rota sem registrar sua prova ou a lacuna", () => {
+  const existentes = Object.keys(
+    import.meta.glob(["../app/**/route.ts", "../app/**/.well-known/**/route.ts"]),
+  )
+    .map((arquivo) => arquivo.replace("../app", "").replace(/\/route\.ts$/, ""))
+    .sort();
+  // A lista explicita pendências; não é uma afirmação de que o isolamento passou.
+  expect(Object.values(ROTAS_COM_PROVA).every((teste) => teste.length > 0)).toBe(true);
+  expect(existentes).toEqual([...ROTAS_AINDA_SEM_PROVA, ...Object.keys(ROTAS_COM_PROVA)].sort());
 });

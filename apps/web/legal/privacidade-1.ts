@@ -178,7 +178,7 @@ export default {
     {
       titulo: "Ações em outros serviços",
       paragrafos: [
-        "Uma ação em outro serviço só é enviada quando você a confirma. A escrita no ClickUp e o envio pelo Gmail estão restritos ao simulador nesta etapa.",
+        "Hoje nenhum serviço está ligado de verdade para essas ações: a escrita no ClickUp e o envio pelo Gmail estão restritos ao simulador nesta etapa. Uma ação em outro serviço só é enviada quando você a confirma.",
         "Se houver uma ação em outro serviço para você confirmar, guardamos o que mudaria e onde, com o texto, até ela terminar. Proposta sem resposta é cancelada, e o texto sai em até 33 dias. Se o resultado ficar em dúvida, o texto fica até você resolver. Depois fica o histórico, sem o texto, por até 93 dias.",
       ],
     },

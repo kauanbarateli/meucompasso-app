@@ -66,6 +66,10 @@
   gap: var(--mc-space-28);
 }
 
+.biblioteca-livro + .projetos-do-registro {
+  margin-block-start: var(--mc-space-18);
+}
+
 .biblioteca-livro--painel {
   grid-template-columns: 105px minmax(0, 1fr);
   gap: var(--mc-space-20);

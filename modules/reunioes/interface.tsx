@@ -2,7 +2,7 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Bloco, Botao, Campo, TelaEstado } from "@app/ui";
+import { Bloco, Botao, Campo, Grupo, Radio, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BlocoDaLeitura,
@@ -737,30 +737,29 @@ function VinculoDeTranscricao({ id }: { id: string }) {
         <>
           {dados?.candidates.length === 0 && <p>Nenhum evento próximo encontrado.</p>}
           {dados && dados.candidates.length > 0 && (
-            <fieldset className="transcricao-eventos">
+            <Grupo className="transcricao-eventos">
               <legend>Escolha um evento ou não vincule nenhum</legend>
               {dados.candidates.map((item) => {
                 const chave = JSON.stringify([item.calendar_id, item.occurrence_key]);
                 return (
-                  <label key={chave}>
-                    <input
-                      type="radio"
-                      name="evento-da-transcricao"
-                      value={chave}
-                      checked={selecionado === chave}
-                      onChange={() => selecionar(chave)}
-                    />
-                    {item.title} · {item.calendar_name} ·{" "}
-                    {new Intl.DateTimeFormat("pt-BR", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                      timeZone: "UTC",
-                    }).format(new Date(item.starts_at))}{" "}
-                    UTC
-                  </label>
+                  <Radio
+                    key={chave}
+                    rotulo={`${item.title} · ${item.calendar_name} · ${new Intl.DateTimeFormat(
+                      "pt-BR",
+                      {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                        timeZone: "UTC",
+                      },
+                    ).format(new Date(item.starts_at))} UTC`}
+                    name="evento-da-transcricao"
+                    value={chave}
+                    checked={selecionado === chave}
+                    onChange={() => selecionar(chave)}
+                  />
                 );
               })}
-            </fieldset>
+            </Grupo>
           )}
           <Botao disabled={!selecionado || ocupado} onClick={() => void confirmar()}>
             Confirmar vínculo

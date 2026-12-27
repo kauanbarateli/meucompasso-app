@@ -2,6 +2,7 @@
  * Um campo que mudou em dois lugares: o que se mostra dele e, quando é preciso, qual fica. A mesma
  * peça serve à folha aberta em duas abas e à fila do Mac.
  */
+import { Grupo, Radio } from "@app/ui";
 import type { ReactNode } from "react";
 
 export function EscolhaPorCampo<Lado extends string>({
@@ -23,21 +24,19 @@ export function EscolhaPorCampo<Lado extends string>({
   children?: ReactNode;
 }) {
   return (
-    <fieldset>
+    <Grupo>
       <legend>{legenda}</legend>
       {children}
       {opcoes?.map(({ valor, rotulo }) => (
-        <label key={valor}>
-          <input
-            type="radio"
-            form={formulario}
-            name={nome}
-            checked={escolha === valor}
-            onChange={() => aoEscolher(valor)}
-          />{" "}
-          {rotulo}
-        </label>
+        <Radio
+          key={valor}
+          rotulo={rotulo}
+          form={formulario}
+          name={nome}
+          checked={escolha === valor}
+          onChange={() => aoEscolher(valor)}
+        />
       ))}
-    </fieldset>
+    </Grupo>
   );
 }

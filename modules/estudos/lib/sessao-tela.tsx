@@ -76,6 +76,7 @@ export function SessaoDoPlano({
   ).current;
   const [dia, setDia] = useState(diaInicial);
   const minutosTocados = useRef(false);
+  const relogioInvalido = useRef(false);
   const diaTocado = useRef(false);
   const observacaoTocada = useRef(false);
   const aulaTocada = useRef(false);
@@ -160,6 +161,8 @@ export function SessaoDoPlano({
         : { situacao: "pausado" as const, acumuladoMs: atual.estado.accumulated_ms, inicio: null };
     try {
       const duracao = String(encerrarCronometro(cronometro, cliente.relogio.agora()));
+      relogioInvalido.current = false;
+      setErro(null);
       referencia.current = {
         minutos: duracao,
         dia: atual.estado.day,
@@ -177,6 +180,7 @@ export function SessaoDoPlano({
       if (!diaTocado.current) setDia(lidos.dia);
       if (!observacaoTocada.current) setObservacao(lidos.observacao);
     } catch {
+      relogioInvalido.current = true;
       setErro("Confira o relógio e corrija a duração antes de encerrar.");
       setMostrarCampos(true);
     }
@@ -435,19 +439,23 @@ export function SessaoDoPlano({
   }
   async function pausar() {
     if (!atual?.estado.started_at) return;
-    const tempo = pausarCronometro(
-      {
-        situacao: "andando",
-        acumuladoMs: atual.estado.accumulated_ms,
-        inicio: instante(atual.estado.started_at),
-      },
-      cliente.relogio.agora(),
-    );
-    await gravar(
-      "pausarSessaoEstudo",
-      { ...atual.estado, status: "pausada", accumulated_ms: tempo.acumuladoMs, started_at: null },
-      atual,
-    );
+    try {
+      const tempo = pausarCronometro(
+        {
+          situacao: "andando",
+          acumuladoMs: atual.estado.accumulated_ms,
+          inicio: instante(atual.estado.started_at),
+        },
+        cliente.relogio.agora(),
+      );
+      await gravar(
+        "pausarSessaoEstudo",
+        { ...atual.estado, status: "pausada", accumulated_ms: tempo.acumuladoMs, started_at: null },
+        atual,
+      );
+    } catch {
+      setErro("Confira o relógio e corrija a duração antes de encerrar.");
+    }
   }
   async function retomar() {
     if (!atual) return;
@@ -479,6 +487,8 @@ export function SessaoDoPlano({
         : { situacao: "pausado" as const, acumuladoMs: atual.estado.accumulated_ms, inicio: null };
     try {
       const duracao = String(encerrarCronometro(cronometro, cliente.relogio.agora()));
+      relogioInvalido.current = false;
+      setErro(null);
       referencia.current = {
         minutos: duracao,
         dia: atual.estado.day,
@@ -498,6 +508,7 @@ export function SessaoDoPlano({
       setConfirmar(false);
       setAberta("encerrar");
     } catch {
+      relogioInvalido.current = true;
       setErro("Confira o relógio e corrija a duração antes de encerrar.");
       referencia.current = {
         minutos: "0",
@@ -520,7 +531,39 @@ export function SessaoDoPlano({
   }
   async function confirmarRegistro() {
     if ((modoJanela && registroConcluido.current) || desfeitaRemota) return;
+    // Um zero de emergência não é uma duração escolhida pela pessoa.
+    if (
+      relogioInvalido.current &&
+      !minutosTocados.current &&
+      (aberta === "encerrar" || (modoJanela && atual))
+    ) {
+      setErro("Confira o relógio e corrija a duração antes de encerrar.");
+      setMostrarCampos(true);
+      return;
+    }
     let valor = Number(minutos);
+    const emEncerramento =
+      !modoJanela && aberta === "encerrar" ? registroDoFormulario.current : null;
+    if (
+      !minutosTocados.current &&
+      emEncerramento?.estado.status === "andando" &&
+      emEncerramento.estado.started_at
+    ) {
+      try {
+        encerrarCronometro(
+          {
+            situacao: "andando",
+            acumuladoMs: emEncerramento.estado.accumulated_ms,
+            inicio: instante(emEncerramento.estado.started_at),
+          },
+          cliente.relogio.agora(),
+        );
+      } catch {
+        relogioInvalido.current = true;
+        setErro("Confira o relógio e corrija a duração antes de encerrar.");
+        return;
+      }
+    }
     if (modoJanela && atual && !minutosTocados.current) {
       try {
         const cronometro =
@@ -537,6 +580,7 @@ export function SessaoDoPlano({
               };
         valor = encerrarCronometro(cronometro, cliente.relogio.agora());
       } catch {
+        relogioInvalido.current = true;
         setErro("Confira o relógio e corrija a duração antes de encerrar.");
         setMostrarCampos(true);
         return;

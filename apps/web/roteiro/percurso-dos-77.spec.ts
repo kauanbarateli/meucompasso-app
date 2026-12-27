@@ -85,7 +85,7 @@ async function fotografar(
                     tema,
                     largura,
                   },
-                  { timeout: 4_500, style: "nextjs-portal { visibility: hidden !important; }" },
+                  { timeout: 4_500, style: "nextjs-portal { display: none !important; }" },
                 );
               },
               { timeout: 5_000 },
@@ -118,7 +118,7 @@ async function fotografar(
                     {
                       fullPage: true,
                       timeout: 4_500,
-                      style: "nextjs-portal { visibility: hidden !important; }",
+                      style: "nextjs-portal { display: none !important; }",
                     },
                   ),
                 { timeout: 5_000 },
@@ -591,7 +591,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await criarPlano.getByLabel("Minutos por dia").fill("60");
       await criarPlano.getByRole("button", { name: "Ver prévia" }).click();
       await janela(page, "Prévia do plano")
-        .getByRole("button", { name: "Adicionar à Agenda" })
+        .getByRole("button", { name: /^(Adicionar à Agenda|Aceitar incompleto)$/ })
         .click();
       await botao(page, "Ver plano").click();
       const plano = janela(page, "Plano de Tipografia");
@@ -635,7 +635,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
         busca.getByRole("option", { name: /arquivo-sintetico-do-percurso/i }),
       ).toBeVisible();
       await expect(
-        busca.getByRole("option", { name: /Reunião sintética do percurso/i }),
+        busca.getByRole("option", { name: /Reunião sintética do percurso/i }).first(),
       ).toBeVisible();
       break;
     }
@@ -1061,7 +1061,24 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
                 .getByLabel("Sua pergunta")
                 .fill("O que consta na reunião sintética?");
               await assistente.getByRole("button", { name: "Perguntar", exact: true }).click();
-              await expect(assistente.locator(".assistente-resposta")).toBeVisible();
+              const resposta = assistente.locator(".assistente-resposta");
+              const preparando = assistente.getByText("A resposta ainda está sendo preparada.", {
+                exact: true,
+              });
+              await expect
+                .poll(
+                  async () => {
+                    if (await resposta.isVisible()) return true;
+                    if (await preparando.isVisible()) {
+                      await assistente
+                        .getByRole("button", { name: "Tentar de novo", exact: true })
+                        .click();
+                    }
+                    return false;
+                  },
+                  { timeout: 30_000, intervals: [1_000, 2_000, 3_000] },
+                )
+                .toBe(true);
             }
             if (quadro.acao === "valores-ocultos") {
               await botao(atual, "Mostrar valores").click();

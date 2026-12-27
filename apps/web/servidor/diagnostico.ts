@@ -63,7 +63,20 @@ export function montarDiagnostico({
   };
   const registrarNoProcesso = (entrada: unknown) => {
     const registro = filtrarDiagnostico(entrada, catalogo);
-    if (registro) console.error(JSON.stringify(registro));
+    if (!registro) return;
+    if (
+      [
+        "ok",
+        "applied",
+        "cancelado",
+        "rascunho_criado",
+        "rascunho_retomado",
+        "rascunho_descartado",
+      ].includes(registro.codigo) &&
+      !registro.falha
+    )
+      console.info(JSON.stringify(registro));
+    else console.error(JSON.stringify(registro));
   };
   const entrega = criarEntregaDiagnostica({
     relogio,

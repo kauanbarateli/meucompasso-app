@@ -106,7 +106,7 @@
   justify-content: space-between;
   gap: var(--mc-space-12);
   margin: 0;
-  padding-top: var(--mc-space-12);
+  padding: var(--mc-space-12) var(--mc-space-6) 0;
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
   font: var(--mc-type-corpo);
 }

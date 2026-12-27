@@ -5,6 +5,7 @@ import { type Fuso, instanteDaParede } from "@app/base/tempo";
 import { type Comando, criarOperacao, type Operacao as Envelope } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
+  AreaDeTexto,
   avisoSemServico,
   Botao,
   Campo,
@@ -13,7 +14,9 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  Grupo,
   PerguntaDeDescarte,
+  Selecao,
 } from "@app/ui";
 import { ConfirmacaoDeOperacao, type SituacaoDaConfirmacao } from "@app/ui/confirmacao";
 import {
@@ -688,32 +691,30 @@ export function AlterarGoogle({
           )}
           {form && (
             <form id={`${id}-form`} onSubmit={enviarForm}>
-              <fieldset disabled={Boolean(pendente.current)}>
+              <Grupo disabled={Boolean(pendente.current)}>
                 <Campo
                   id={`${id}-titulo`}
                   rotulo="Título"
                   value={form.titulo}
                   onChange={(e) => definirForm({ ...form, titulo: e.currentTarget.value })}
                 />
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={form.diaInteiro}
-                    onChange={(e) =>
-                      definirForm({
-                        ...form,
-                        diaInteiro: e.currentTarget.checked,
-                        inicio: e.currentTarget.checked
-                          ? form.inicio.slice(0, 10)
-                          : `${form.inicio.slice(0, 10)}T09:00`,
-                        fim: e.currentTarget.checked
-                          ? form.fim.slice(0, 10)
-                          : `${form.fim.slice(0, 10)}T10:00`,
-                      })
-                    }
-                  />{" "}
-                  Dia inteiro
-                </label>
+                <Selecao
+                  rotulo="Dia inteiro"
+                  superficie="janela"
+                  checked={form.diaInteiro}
+                  onChange={(e) =>
+                    definirForm({
+                      ...form,
+                      diaInteiro: e.currentTarget.checked,
+                      inicio: e.currentTarget.checked
+                        ? form.inicio.slice(0, 10)
+                        : `${form.inicio.slice(0, 10)}T09:00`,
+                      fim: e.currentTarget.checked
+                        ? form.fim.slice(0, 10)
+                        : `${form.fim.slice(0, 10)}T10:00`,
+                    })
+                  }
+                />
                 <Campo
                   id={`${id}-inicio`}
                   rotulo="Início"
@@ -734,8 +735,8 @@ export function AlterarGoogle({
                   value={form.local}
                   onChange={(e) => definirForm({ ...form, local: e.currentTarget.value })}
                 />
-                <label htmlFor={`${id}-descricao`}>Descrição</label>
-                <textarea
+                <AreaDeTexto
+                  rotulo="Descrição"
                   id={`${id}-descricao`}
                   value={form.descricao}
                   onChange={(e) => definirForm({ ...form, descricao: e.currentTarget.value })}
@@ -769,7 +770,7 @@ export function AlterarGoogle({
                   <option value="nao">Não avisar</option>
                   <option value="sim">Avisar os convidados do evento</option>
                 </CampoEscolha>
-              </fieldset>
+              </Grupo>
             </form>
           )}
         </DialogoCorpo>

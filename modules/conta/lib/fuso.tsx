@@ -18,7 +18,9 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  Grupo,
   Icone,
+  Radio,
 } from "@app/ui";
 import {
   type ComponentType,
@@ -205,21 +207,20 @@ function JanelaDoFuso({
           {opcoes.length === 0 ? (
             <p role="status">Nenhuma cidade com esse nome.</p>
           ) : (
-            <fieldset className="conta-fuso-opcoes">
+            <Grupo className="conta-fuso-opcoes">
               <legend className="leitor">Fuso horário</legend>
               {opcoes.map((opcao) => (
-                <label key={opcao.fuso} className="conta-fuso-opcao">
-                  <input
-                    type="radio"
-                    name={`${base}-fuso`}
-                    value={opcao.fuso}
-                    checked={escolhido === opcao.fuso}
-                    onChange={() => setEscolhido(opcao.fuso)}
-                  />
-                  <span>{opcao.nome}</span>
-                </label>
+                <Radio
+                  key={opcao.fuso}
+                  rotulo={opcao.nome}
+                  superficie="janela"
+                  name={`${base}-fuso`}
+                  value={opcao.fuso}
+                  checked={escolhido === opcao.fuso}
+                  onChange={() => setEscolhido(opcao.fuso)}
+                />
               ))}
-            </fieldset>
+            </Grupo>
           )}
           {muda && escolhido && (
             <section className="conta-fuso-previa" aria-live="polite">

@@ -688,8 +688,7 @@ for (const falha of ["recusado", "perdido"] as const) {
       await expect(usuario).toBeFocused();
     } else {
       await expect(usuario).toBeDisabled();
-      await expect(pagina.getByRole("group", { name: "Usuário" })).toBeFocused();
-      await expect(botao("Tentar mesmo envio")).toBeVisible();
+      await expect(botao("Tentar mesmo envio")).toBeFocused();
     }
     await expect(usuario).toHaveValue("pessoa-sintetica");
   });
@@ -754,7 +753,7 @@ await provar("renovação recusada conserva o rascunho e pede a senha", async ()
   recusarPasse = true;
   await botao("Guardar").click();
   await expect(pagina.getByLabel("Título")).toHaveValue("Edição preservada sintética");
-  await expect(pagina.getByLabel("Senha do Cofre", { exact: true })).toBeVisible();
+  await expect(pagina.getByLabel("Senha do Cofre", { exact: true })).toBeFocused();
   recusarPasse = false;
   await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
   await botao("Confirmar senha e tentar de novo").click();

@@ -59,8 +59,9 @@ As senhas nascem ao acaso e ficam em `senhas-do-banco.json`, na pasta do ambient
 
 O banco que já existia é convertido no lugar pelo `uso:atualizar`, depois da cópia; um novo, na
 primeira subida. Se a conferência falhar (sem senha e com senha errada recusados, com a certa
-aceita), as regras anteriores voltam, o ambiente entra como antes e o comando avisa. Com o arquivo
-perdido, a subida seguinte gera senhas novas.
+aceita), as regras anteriores voltam, o ambiente entra como antes e o comando avisa; enquanto a
+senha não estiver ligada, toda subida repete o aviso. Com o arquivo perdido, a subida seguinte gera
+senhas novas; corrompido, o comando para e pede que ele seja movido antes do `uso:subir`.
 
 Arquivo, e não o Chaveiro: o serviço precisa ler sem abrir diálogo, e um item lido assim sai para
 qualquer programa do mesmo usuário, como o arquivo. **Limite:** quem já roda como o seu usuário lê
@@ -71,6 +72,8 @@ Uma versão de antes da senha não entra no banco. O bloco de volta abaixo já t
 só o código, sem o bloco, rode antes:
 
 ```sh
+docker start uso-local-banco-1 &&
+until docker exec uso-local-banco-1 pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done &&
 docker exec -u postgres uso-local-banco-1 sh -c 'cp "$PGDATA/pg_hba.conf.sem-senha" "$PGDATA/pg_hba.conf" && psql -U postgres -qc "SELECT pg_reload_conf()"'
 ```
 ## Versão no ar

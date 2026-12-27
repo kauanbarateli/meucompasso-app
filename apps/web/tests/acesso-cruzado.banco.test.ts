@@ -130,6 +130,79 @@ async function semTocarEmA(trabalho: () => Promise<void>) {
   expect(await linhasDe(ambiente, tabelas, a.titular)).toEqual(antes);
 }
 
+/** Uma linha JSON por módulo; listas longas são repartidas sem perder nomes. */
+function emitirLacunas(
+  modulo: string,
+  tabelasSemMassa: string[],
+  consultasSemMassa: string[],
+  rotasSemProva: string[],
+) {
+  const partes = {
+    tabelas_sem_massa: tabelasSemMassa,
+    consultas_sem_massa: consultasSemMassa,
+    rotas_sem_prova: rotasSemProva,
+  };
+  let linha = {
+    medida: "mc30-02",
+    modulo,
+    tabelas_sem_massa: [] as string[],
+    consultas_sem_massa: [] as string[],
+    rotas_sem_prova: [] as string[],
+  };
+  for (const campo of Object.keys(partes) as (keyof typeof partes)[]) {
+    for (const nome of partes[campo]) {
+      linha[campo].push(nome);
+      if (Buffer.byteLength(JSON.stringify(linha), "utf8") > 1100) {
+        linha[campo].pop();
+        console.info(JSON.stringify(linha));
+        linha = {
+          medida: "mc30-02",
+          modulo,
+          tabelas_sem_massa: [],
+          consultas_sem_massa: [],
+          rotas_sem_prova: [],
+        };
+        linha[campo].push(nome);
+      }
+    }
+  }
+  console.info(JSON.stringify(linha));
+}
+
+it(
+  "emite as lacunas por módulo em linhas JSON curtas",
+  async () => {
+    const deA = await linhasDe(ambiente, tabelas, a.titular);
+    const id = ambiente.novoId();
+    for (const modulo of modulos) {
+      const semMassa = modulo.inventario
+        .filter((item) => "guarda" in item && !deA[item.tabela]?.length)
+        .map((item) => item.tabela)
+        .sort();
+      const semEntrada = Object.entries(modulo.consultas)
+        .filter(
+          ([, consulta]) => !consulta.entrada.safeParse(entradaDe(consulta.entrada, id)).success,
+        )
+        .map(([nome]) => nome)
+        .sort();
+      emitirLacunas(modulo.id, semMassa, semEntrada, []);
+    }
+    // Até existir uma correspondência demonstrada por rota, não se dá ausência de prova por coberta.
+    const rotas = Object.keys(
+      import.meta.glob(["../app/**/route.ts", "../app/**/.well-known/**/route.ts"]),
+    )
+      .map((arquivo) => arquivo.replace("../app", "").replace(/\/route\.ts$/, ""))
+      .sort();
+    const doServico = tabelas.filter(
+      (tabela) =>
+        !modulos.some((modulo) => modulo.inventario.some((item) => item.tabela === tabela)) &&
+        !deA[tabela]?.length,
+    );
+    emitirLacunas("servico", doServico, [], rotas);
+  },
+  PRAZO,
+);
+
 it("a massa cobre toda tabela que os módulos declaram com titular", async () => {
   const deA = await linhasDe(ambiente, tabelas, a.titular);
   const declaradas = modulos.flatMap((modulo) => modulo.inventario.map(({ tabela }) => tabela));

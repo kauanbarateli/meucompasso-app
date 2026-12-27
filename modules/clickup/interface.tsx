@@ -39,6 +39,7 @@ export function ConteudoClickUp({
   const [falha, definirFalha] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
   const [pedindoEspacos, definirPedindoEspacos] = useState(false);
+  const [buscou, definirBuscou] = useState(false);
   const leituras = useRef({ pedida: 0, mostrada: 0 });
   const pendentes = useRef(new Map<string, Operacao>());
   const titulo = useId();
@@ -83,7 +84,10 @@ export function ConteudoClickUp({
     pendentes.current.delete(chave);
     if (recibo.result !== "applied") throw new Error("Não aplicada.");
   }
-  async function executar(acao: () => Promise<void>) {
+  async function executar(
+    acao: () => Promise<void>,
+    falhaDaAcao = "Não foi possível guardar a escolha. Tente de novo.",
+  ) {
     if (ocupado) return;
     definirOcupado(true);
     definirFalha(null);
@@ -91,7 +95,9 @@ export function ConteudoClickUp({
       await acao();
       await ler();
     } catch {
-      definirFalha("Não foi possível guardar a escolha. Tente de novo.");
+      // Sem a resposta, o pedido pode ter entrado: a janela lê o que vale antes de dizer que falhou.
+      await ler();
+      definirFalha(falhaDaAcao);
     } finally {
       definirOcupado(false);
     }
@@ -99,8 +105,8 @@ export function ConteudoClickUp({
   async function descobrir() {
     if (ocupado) return;
     definirPedindoEspacos(true);
-    await executar(() =>
-      enviar("descoberta", () =>
+    await executar(async () => {
+      await enviar("descoberta", () =>
         criarOperacao(
           {
             command: "descobrirClickUp",
@@ -110,8 +116,9 @@ export function ConteudoClickUp({
           },
           cliente,
         ),
-      ),
-    );
+      );
+      definirBuscou(true);
+    }, "Não foi possível buscar os espaços. Tente de novo.");
     definirPedindoEspacos(false);
   }
   function escolher(item: Item, selected: boolean) {
@@ -201,7 +208,14 @@ export function ConteudoClickUp({
           {buscandoEspacos && !catalogo.esperando && !catalogo.semResposta && (
             <p role="status">Buscando espaços e listas…</p>
           )}
-          {!workspaces.length && !buscandoEspacos && <p>Nenhum espaço carregado nesta conexão.</p>}
+          {!workspaces.length &&
+            !buscandoEspacos &&
+            !falha &&
+            (buscou || catalogo.falhou ? (
+              <p role="alert">Não foi possível buscar os espaços. Tente de novo.</p>
+            ) : (
+              <p>Nenhum espaço carregado nesta conexão.</p>
+            ))}
           {workspaces.map((workspace) => (
             <div key={workspace.id} className="clickup-espaco">
               <h4>{workspace.name}</h4>
@@ -285,7 +299,8 @@ export function ConteudoClickUp({
           <div className="clickup-acoes">
             <Botao
               variante="contorno"
-              disabled={ocupado || carregando}
+              // Com o ClickUp sem responder, quem não quer esperar a fila pode pedir de novo.
+              disabled={ocupado || (carregando && !catalogo.semResposta)}
               onClick={() => void descobrir()}
             >
               Atualizar espaços

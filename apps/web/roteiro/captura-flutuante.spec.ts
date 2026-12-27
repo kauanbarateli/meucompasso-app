@@ -53,6 +53,7 @@ async function clicarNoFim(page: Page, acao: ElementHandle | null, onde: string)
 for (const [largura, altura] of [
   [320, 568],
   [768, 600],
+  [1440, 900],
 ] as const) {
   test(`no fim de cada tela, a última ação fica livre do Capturar em ${largura}px`, async ({
     page,

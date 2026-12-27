@@ -513,7 +513,11 @@ test("recuperação substitui o fragmento antes de iniciar outra conta", async (
   await page.getByRole("button", { name: "Não reconheço esta conta" }).click();
   await page.getByLabel("Nome", { exact: true }).fill("Pessoa sintética");
   await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
-  await page.getByRole("checkbox").check();
+  const aceite = page.getByRole("checkbox", {
+    name: "Li e aceito os termos de uso e a política de privacidade.",
+  });
+  await expect(aceite).not.toBeChecked();
+  await aceite.check();
   await page.getByRole("button", { name: "Criar outra conta" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("Link sintético recusado.");
   expect(provas).toEqual(["b".repeat(43)]);

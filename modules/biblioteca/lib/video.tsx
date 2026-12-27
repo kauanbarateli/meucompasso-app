@@ -2,6 +2,7 @@
 import type { Comando, Recibo } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
+  BarraDeProgresso,
   Bloco,
   Botao,
   Campo,
@@ -152,10 +153,10 @@ export function FilmesESeries({
                 <h3>{obra.title}</h3>
                 <p>{descricaoDoVideo(obra)}</p>
                 {obra.percentual !== null && (
-                  <progress
+                  <BarraDeProgresso
                     aria-label={`Progresso de ${obra.title}`}
-                    value={obra.percentual}
-                    max={100}
+                    valor={obra.percentual}
+                    total={100}
                   />
                 )}
                 <p className="biblioteca-video-situacao">

@@ -5,7 +5,9 @@ const configuracao = (fase: string): NextConfig => ({
   poweredByHeader: false,
   // Duas pastas, para a atualização compilar uma enquanto a outra serve.
   ...(process.env.USO_LOCAL === "1" && { distDir: process.env.USO_DIST || ".next-uso" }),
-  ...(process.env.FN07_ROTEIRO === "1" && { devIndicators: false as const }),
+  ...((process.env.FN07_ROTEIRO === "1" || process.env.CAPTURAS === "1") && {
+    devIndicators: false as const,
+  }),
   // Só os três roteiros que aquecem antes da primeira prova conservam as páginas compiladas.
   ...(fase === PHASE_DEVELOPMENT_SERVER &&
     process.env.AQUECER_ROTEIROS === "1" && {

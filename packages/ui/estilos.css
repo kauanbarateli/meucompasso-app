@@ -374,8 +374,7 @@ body {
 }
 
 .campo input,
-.campo select,
-.campo--texto-longo textarea {
+.campo select {
   width: 100%;
   height: var(--mc-size-44);
   padding: 0 var(--mc-space-14);
@@ -468,8 +467,7 @@ body {
   opacity: 1;
 }
 
-.campo :is(input, select)[aria-invalid="true"],
-.campo--texto-longo textarea[aria-invalid="true"] {
+.campo :is(input, select)[aria-invalid="true"] {
   border-color: var(--mc-estado-erro);
 }
 
@@ -1052,4 +1050,12 @@ button.item-lista-conteudo {
 .rascunho-acoes {
   display: flex;
   gap: var(--mc-space-12);
+}
+
+/* Mantém a semântica de grupo sem a moldura nativa do navegador. */
+.grupo {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

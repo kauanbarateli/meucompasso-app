@@ -11,7 +11,7 @@
  *   Docker entra por dentro do contêiner, sem senha: é por ali que a cópia e a volta passam.
  */
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const ARQUIVO_DAS_SENHAS = "senhas-do-banco.json";
@@ -23,7 +23,23 @@ export type Entra = (papel: string, senha: string) => Promise<boolean>;
 
 function lerSenhas(pasta: string): Record<string, string> {
   const arquivo = join(pasta, ARQUIVO_DAS_SENHAS);
-  return existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, "utf8")) : {};
+  if (!existsSync(arquivo)) return {};
+  chmodSync(arquivo, 0o600);
+  let lidas: unknown = null;
+  try {
+    lidas = JSON.parse(readFileSync(arquivo, "utf8"));
+  } catch {
+    // O erro do leitor repetiria um pedaço do arquivo, que tem senha: a frase é a de baixo.
+  }
+  const inteiras =
+    typeof lidas === "object" &&
+    lidas !== null &&
+    !Array.isArray(lidas) &&
+    Object.values(lidas).every((senha) => typeof senha === "string");
+  if (inteiras) return lidas as Record<string, string>;
+  throw new Error(
+    `O arquivo das senhas do banco está corrompido: ${arquivo}. Mova-o para outro lugar e rode \`pnpm uso:subir\`.`,
+  );
 }
 
 /** Vazia enquanto o ambiente não tem senha. */
@@ -57,22 +73,31 @@ export const confiaPelaRede = (hba: string) => hba.search(CONFIA) !== -1;
 /** Só as regras de rede mudam: a do soquete, dentro do contêiner, fica. */
 export const exigirSenhaNaRede = (hba: string) => hba.replace(CONFIA, "$1scram-sha-256$2");
 
-const psql = (noBanco: NoBanco, sql: string) =>
+const psql = (noBanco: NoBanco, sql: string, base = "postgres") =>
   noBanco(
-    "psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres --single-transaction -f -".split(" "),
+    `psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d ${base} --single-transaction -f -`.split(" "),
     sql,
   ).trim();
 
 const caminhoDoHba = (noBanco: NoBanco) => psql(noBanco, "SHOW hba_file");
 export const lerHba = (noBanco: NoBanco) => noBanco(["cat", caminhoDoHba(noBanco)]);
 
+/**
+ * Só troca o arquivo se o texto chegou inteiro: com o comando morto antes, o processo de dentro
+ * gravaria um `pg_hba.conf` vazio, e o banco não subiria mais.
+ */
+export const ESCREVER_INTEIRO =
+  'cat > "$1.novo" && test "$(wc -c < "$1.novo")" -eq "$2" && chmod 600 "$1.novo" && mv "$1.novo" "$1"';
+
+export const recarregar = (noBanco: NoBanco) => void psql(noBanco, "SELECT pg_reload_conf()");
+
 function trocarHba(noBanco: NoBanco, texto: string) {
   const caminho = caminhoDoHba(noBanco);
-  const escrever = 'cat > "$1.novo" && chmod 600 "$1.novo" && mv "$1.novo" "$1"';
-  noBanco(["sh", "-c", escrever, "sh", caminho], texto);
+  const tamanho = String(Buffer.byteLength(texto));
+  noBanco(["sh", "-c", ESCREVER_INTEIRO, "sh", caminho, tamanho], texto);
   const erros = psql(noBanco, "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL");
   if (erros !== "0") throw new Error("o pg_hba.conf novo não foi entendido");
-  psql(noBanco, "SELECT pg_reload_conf()");
+  recarregar(noBanco);
 }
 
 /** Dá a cada papel que entra no banco a senha do arquivo. Devolve os papéis. */
@@ -87,7 +112,10 @@ export function aplicarSenhas(pasta: string, noBanco: NoBanco): string[] {
     (papel) =>
       `ALTER ROLE "${papel.replaceAll('"', '""')}" PASSWORD '${verificadorScram(senhas[papel] ?? "")}';`,
   );
-  psql(noBanco, comandos.join("\n"));
+  // A mesma trava das migrações: a senha não muda enquanto outro comando migra.
+  const existe = psql(noBanco, "SELECT 1 FROM pg_database WHERE datname = 'app'") === "1";
+  comandos.unshift("SELECT pg_advisory_xact_lock(hashtext('migracoes'));");
+  psql(noBanco, comandos.join("\n"), existe ? "app" : "postgres");
   return papeis;
 }
 
@@ -125,6 +153,9 @@ export async function ligarSenha({
       // Fica ao lado para quem precisar voltar a uma versão de antes da senha.
       noBanco(["cp", "-p", caminho, `${caminho}.sem-senha`]);
       trocarHba(noBanco, exigirSenhaNaRede(antes));
+    } else {
+      // O arquivo já fechado pode não ter sido relido, se o comando anterior foi cortado.
+      recarregar(noBanco);
     }
     // O servidor relê as regras logo depois do aviso, e não no mesmo instante.
     for (let vez = 1; ; vez += 1) {

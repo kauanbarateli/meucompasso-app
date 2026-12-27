@@ -38,6 +38,8 @@ export const respostaCatalogo = z.object({
   esperando: z.boolean(),
   /** O ClickUp não respondeu, e a nova tentativa está marcada. */
   semResposta: z.boolean(),
+  /** A última busca de espaços acabou sem sucesso, e nada há para mostrar. */
+  falhou: z.boolean(),
 });
 
 export const semEntrada = z.strictObject({});

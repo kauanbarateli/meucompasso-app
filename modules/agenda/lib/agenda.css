@@ -88,6 +88,13 @@
   justify-content: space-between;
 }
 
+.agenda-cabecalho-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
 .agenda-cabecalho h1 {
   margin: 0;
   font: var(--mc-type-pagina);
@@ -511,8 +518,6 @@ button.agenda-evento {
   min-block-size: 28px;
 }
 
-.agenda-dias-de-repeticao,
-.agenda-escopo,
 .agenda-confirmacao {
   margin: 0;
   padding: var(--mc-space-8) var(--mc-space-12);
@@ -520,8 +525,8 @@ button.agenda-evento {
   border-radius: var(--mc-radius-10);
 }
 
-.agenda-dias-de-repeticao .agenda-escolha,
-.agenda-escopo .agenda-escolha {
+.agenda-dias-de-repeticao .selecao,
+.agenda-escopo .selecao {
   margin-inline-end: var(--mc-space-12);
 }
 

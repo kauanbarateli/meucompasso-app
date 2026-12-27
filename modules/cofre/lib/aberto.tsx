@@ -467,6 +467,9 @@ export function CofreAbertoNaTela({
                     autoComplete="off"
                     autoCorrect="off"
                     autoCapitalize="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore
                     id="cofre-item-usuario"
                     rotulo="Usuário"
                     value={rascunho.username}
@@ -477,6 +480,9 @@ export function CofreAbertoNaTela({
                     autoComplete="off"
                     autoCorrect="off"
                     autoCapitalize="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore
                     id="cofre-item-senha"
                     rotulo="Senha"
                     type="password"
@@ -539,6 +545,7 @@ export function CofreAbertoNaTela({
                 Cancelar
               </Botao>
               <Botao
+                id="cofre-guardar"
                 disabled={enviando || pedeSenha || !rascunho.title.trim()}
                 onClick={() => void salvar(conflito)}
               >
@@ -671,6 +678,9 @@ export function CofreAbertoNaTela({
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
               id="cofre-senha-renovar"
               rotulo="Senha do Cofre"
               type="password"

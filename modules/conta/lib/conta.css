@@ -107,9 +107,9 @@
   overflow-y: auto;
   margin: var(--mc-space-12) 0;
   padding: var(--mc-space-4);
-  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border: 0;
 }
-.conta-fuso-opcao {
+.conta-fuso-opcoes .selecao {
   display: flex;
   align-items: center;
   gap: var(--mc-space-8);

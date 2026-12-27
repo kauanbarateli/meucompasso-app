@@ -485,17 +485,26 @@ test("preserva o formulário ao pausar e encerrar a sessão", async ({ page, app
   await expect(linha.getByText(/mudou em outro aparelho/)).toHaveCount(0);
 });
 
-test("preserva o formulário quando o relógio está incorreto", async ({ page, app, casca }) => {
-  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+/** O contador tem de refletir o salto para que a prova não corra à frente da tela. */
+async function prepararRelogioIncorreto(page: Page, app: Casca, abrirAntes = false) {
+  await fixarHoraDasConsultas(page.context());
   await prepararPlano(page, app);
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   const linha = plano.locator("li[data-dia]").first();
-  const dia = await linha.getAttribute("data-dia");
-  if (!dia) throw new Error("Sessão sem dia.");
   await linha.getByRole("button", { name: "Iniciar sessão" }).click();
   await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
   const agora = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(new Date(agora + 12_000));
+  await expect(linha.getByText(/Tempo decorrido: 00:00:(?:0[8-9]|1[0-9]|2[0-9])/)).toBeVisible();
+  if (abrirAntes) await linha.getByRole("button", { name: "Encerrar", exact: true }).click();
   await page.clock.setFixedTime(new Date(agora - 86_400_000));
+  await expect(linha.getByText("Tempo decorrido: 00:00:00")).toBeVisible();
+  return { plano, linha };
+}
+
+test("preserva o formulário quando o relógio está incorreto", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  const { plano, linha } = await prepararRelogioIncorreto(page, app);
   await linha.getByRole("button", { name: "Encerrar", exact: true }).click();
   await expect(linha.getByRole("alert")).toContainText("Confira o relógio");
   await linha.getByLabel("Observação").fill("Texto com relógio incorreto");
@@ -505,6 +514,90 @@ test("preserva o formulário quando o relógio está incorreto", async ({ page, 
   ).toBeVisible();
   await plano.getByRole("button", { name: "Continuar editando" }).click();
   await expect(linha.getByLabel("Observação")).toHaveValue("Texto com relógio incorreto");
+});
+
+test("não grava zero quando o relógio está incorreto sem correção explícita", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova usa o serviço web.");
+  const { linha } = await prepararRelogioIncorreto(page, app);
+  await linha.getByRole("button", { name: "Pausar", exact: true }).click();
+  await expect(linha.getByRole("alert")).toContainText("Confira o relógio");
+  await linha.getByRole("button", { name: "Encerrar", exact: true }).click();
+  await expect(linha.getByRole("alert")).toContainText("Confira o relógio");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByRole("alert")).toContainText("Confira o relógio");
+  const ler = async () => {
+    const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
+      headers: app.cabecalhos(),
+    });
+    expect(resposta.ok()).toBe(true);
+    return (await resposta.json()).data.items.map((item: { state: string }) =>
+      JSON.parse(item.state),
+    );
+  };
+  expect(await ler()).toMatchObject([{ status: "andando", minutes: null }]);
+  await linha.getByLabel("Minutos").fill("-1");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByRole("alert")).toContainText("Confira os minutos");
+  expect(await ler()).toMatchObject([{ status: "andando", minutes: null }]);
+  await linha.getByLabel("Minutos").fill("17");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByLabel("Observação")).toBeHidden();
+  expect(await ler()).toMatchObject([{ status: "concluida", minutes: 17, note: "" }]);
+});
+
+test("não salva a duração automática se o relógio recua com o formulário aberto", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova usa o serviço web.");
+  const { linha } = await prepararRelogioIncorreto(page, app, true);
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByRole("alert")).toContainText("Confira o relógio");
+  const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
+    headers: app.cabecalhos(),
+  });
+  expect(resposta.ok()).toBe(true);
+  const itens = (await resposta.json()).data.items as { state: string }[];
+  expect(itens.map(({ state }) => JSON.parse(state))).toMatchObject([
+    { status: "andando", minutes: null },
+  ]);
+  await linha.getByLabel("Minutos").fill("17");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByLabel("Minutos")).toBeHidden();
+});
+
+test("a janela exige correção explícita com o relógio incorreto", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prova usa o serviço web.");
+  const { linha } = await prepararRelogioIncorreto(page, app);
+  await linha.getByRole("button", { name: "Ver sessão" }).click();
+  const sessao = page.locator("dialog.estudos-janela-sessao");
+  await expect(sessao.getByRole("alert")).toContainText("Confira o relógio");
+  await sessao.getByRole("button", { name: "Concluir sessão" }).click();
+  await expect(sessao.getByRole("alert")).toContainText("Confira o relógio");
+  const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
+    headers: app.cabecalhos(),
+  });
+  expect(resposta.ok()).toBe(true);
+  const itens = (await resposta.json()).data.items as { state: string }[];
+  expect(itens.map(({ state }) => JSON.parse(state))).toMatchObject([
+    { status: "andando", minutes: null },
+  ]);
+  await sessao.getByLabel("Minutos").fill("17");
+  await sessao.getByRole("button", { name: "Concluir sessão" }).click();
+  await expect(sessao).toBeHidden();
+  const depois = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
+    headers: app.cabecalhos(),
+  });
+  expect(depois.ok()).toBe(true);
+  const salvos = (await depois.json()).data.items as { state: string }[];
+  expect(salvos.map(({ state }) => JSON.parse(state))).toMatchObject([
+    { status: "concluida", minutes: 17 },
+  ]);
 });
 
 test("registra no dia atual mesmo quando a sessão planejada é de outra semana", async ({

@@ -27,25 +27,15 @@ export function useFocoDaPergunta(
     if (aberta || ocupado || !restaurar.current) return;
     restaurar.current = false;
     const campo = campoId.current ? document.getElementById(campoId.current) : null;
-    if (campo && regiao.current?.contains(campo)) {
-      if (!campo.matches(":disabled")) campo.focus();
-      else {
-        // O recibo em dúvida mantém o controle bloqueado, mas não impede focar seu rótulo.
-        const bloco = campo.closest<HTMLElement>(".campo");
-        if (bloco) {
-          bloco.tabIndex = -1;
-          bloco.setAttribute("role", "group");
-          const rotulo = bloco.querySelector("label")?.textContent;
-          if (rotulo) bloco.setAttribute("aria-label", rotulo);
-          bloco.focus();
-        }
-      }
-    } else
-      regiao.current
-        ?.querySelector<HTMLElement>(
-          "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled)",
-        )
-        ?.focus();
+    const naRegiao = campo && regiao.current?.contains(campo) && !campo.matches(":disabled");
+    const renovacao = regiao.current?.querySelector<HTMLElement>(
+      "#cofre-senha-renovar:not(:disabled)",
+    );
+    const envio = regiao.current?.querySelector<HTMLElement>("#cofre-guardar:not(:disabled)");
+    const alternativa = regiao.current?.querySelector<HTMLElement>(
+      "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled)",
+    );
+    (naRegiao ? campo : (renovacao ?? envio ?? alternativa))?.focus();
   }, [aberta, ocupado, pedidoDeFoco]);
   function voltarAoCampo() {
     restaurar.current = true;

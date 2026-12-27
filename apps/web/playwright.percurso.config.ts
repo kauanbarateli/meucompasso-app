@@ -29,6 +29,10 @@ export default defineConfig<OpcoesDoRoteiro>({
     timezoneId: "America/Sao_Paulo",
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
+    launchOptions: {
+      args: ["--lang=pt-BR"],
+      env: { ...process.env, LANGUAGE: "pt_BR:pt" },
+    },
   },
   projects: [{ name: "next" }],
   webServer: {

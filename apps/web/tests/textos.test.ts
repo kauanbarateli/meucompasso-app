@@ -142,7 +142,7 @@ it("explica as áreas que já entram na cópia local e a escrita confirmada no C
   const acoes =
     secoes.find(({ titulo }) => titulo === "Ações em outros serviços")?.paragrafos?.join(" ") ?? "";
   expect(acoes).toContain("restritos ao simulador nesta etapa");
-  expect(acoes).not.toContain("nenhum serviço está ligado");
+  expect(acoes).toContain("nenhum serviço está ligado de verdade para essas ações");
 });
 
 it("o nome do produto não está escrito no texto: vem de produto.json", () => {

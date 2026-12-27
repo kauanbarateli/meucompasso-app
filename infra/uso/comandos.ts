@@ -45,6 +45,7 @@ import {
   lerHba,
   ligarSenha,
   type NoBanco,
+  recarregar,
   senhaDe,
 } from "./senha.ts";
 
@@ -121,7 +122,11 @@ const noBanco: NoBanco = (comando, entrada) => {
  */
 function ligarBanco() {
   const banco = meu().ligar();
-  if (!confiaPelaRede(lerHba(noBanco))) aplicarSenhas(pasta, noBanco);
+  if (!confiaPelaRede(lerHba(noBanco))) {
+    aplicarSenhas(pasta, noBanco);
+    // Fechado no arquivo pode não ter sido relido, se o comando anterior foi cortado.
+    recarregar(noBanco);
+  }
   return (papel: string) => ({ ...banco, usuario: papel, senha: senhaDe(pasta, papel) });
 }
 
@@ -148,10 +153,30 @@ async function protegerBanco() {
     });
     console.log("O banco pede senha para quem chega pela porta.");
   } catch (erro) {
+    const motivo = (erro as Error).message.split("\n")[0];
     console.log(
-      `ATENÇÃO: a senha do banco NÃO foi ligada, e o ambiente continua entrando como antes. Motivo: ${(erro as Error).message.split("\n")[0]}`,
+      jaPedeSenha()
+        ? `ATENÇÃO: o banco pede senha, mas a conferência dela falhou. Motivo: ${motivo}`
+        : `ATENÇÃO: a senha do banco NÃO foi ligada, e o ambiente continua entrando como antes. Motivo: ${motivo}`,
     );
   }
+}
+
+/** Se o arquivo de regras já exige senha. Sem conseguir ler, não se afirma que exige. */
+function jaPedeSenha() {
+  try {
+    return !confiaPelaRede(lerHba(noBanco));
+  } catch {
+    return false;
+  }
+}
+
+/** Em toda subida, enquanto a conversão não tiver terminado. */
+function avisarSemSenha() {
+  if (jaPedeSenha()) return;
+  console.log(
+    "ATENÇÃO: o banco ainda aceita entrar sem senha. Rode `pnpm uso:atualizar`, que copia antes de ligar a senha.",
+  );
 }
 
 /** O Next lê sozinho os `.env*` da pasta dele. Aqui nenhum pode entrar. */
@@ -346,6 +371,7 @@ async function ligarTudo(migrando: boolean) {
     throw erro;
   }
   console.log(`No ar em ${ORIGEM}. Os e-mails ficam em ${ORIGEM}/uso/caixa`);
+  avisarSemSenha();
 }
 
 function lerAnotacao(): EmCurso {
@@ -410,10 +436,13 @@ async function resolverCorte(): Promise<EmCurso | undefined> {
 async function subir() {
   exigirSemArquivoDeAmbiente();
   exigirDocker();
+  // Arquivo de senhas corrompido para aqui, antes de mexer em qualquer coisa.
+  senhaDe(pasta, "app_service");
   const noAr = processoNoAr();
   if (noAr) {
     if (!agendadorNoAr()) ligarAgendador(noAr);
     await encerrarAnotacao();
+    if (meu().endereco()) avisarSemSenha();
     return console.log(`Já está no ar em ${ORIGEM}.`);
   }
   await exigirPortasLivres();
@@ -520,6 +549,8 @@ async function atualizar() {
     );
   }
   exigirDocker();
+  // Antes de compilar e de parar o serviço.
+  senhaDe(pasta, "app_service");
   const jaEmUso = existsSync(ATUAL);
   await encerrarAnotacao();
   const preso = await resolverCorte();

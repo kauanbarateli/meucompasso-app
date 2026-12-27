@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,6 +7,7 @@ import {
   ARQUIVO_DAS_SENHAS,
   completarSenhas,
   confiaPelaRede,
+  ESCREVER_INTEIRO,
   exigirSenhaNaRede,
   ligarSenha,
   type NoBanco,
@@ -86,6 +88,33 @@ describe("senha do banco de uso", () => {
     expect(guardadas).toHaveLength(3);
     const visto = [...banco.argumentos, ...banco.recebido].join("\n");
     for (const senha of guardadas) expect(visto).not.toContain(senha);
+  });
+
+  it("só troca o arquivo de regras quando o texto chega inteiro", () => {
+    const arquivo = join(mkdtempSync(join(tmpdir(), "uso-hba-")), "pg_hba.conf");
+    writeFileSync(arquivo, HBA);
+    const escrever = (entrada: string, tamanho: number) =>
+      spawnSync("sh", ["-c", ESCREVER_INTEIRO, "sh", arquivo, String(tamanho)], { input: entrada });
+
+    expect(escrever("", 20).status).not.toBe(0);
+    expect(escrever("pela metade", 20).status).not.toBe(0);
+    expect(readFileSync(arquivo, "utf8")).toBe(HBA);
+    expect(escrever("inteiro\n", 8).status).toBe(0);
+    expect(readFileSync(arquivo, "utf8")).toBe("inteiro\n");
+  });
+
+  it("recusa o arquivo corrompido sem repetir nada dele, e devolve o 0600", () => {
+    const pasta = nova();
+    completarSenhas(pasta, ["postgres"]);
+    const arquivo = join(pasta, ARQUIVO_DAS_SENHAS);
+    chmodSync(arquivo, 0o644);
+    senhaDe(pasta, "postgres");
+    expect(statSync(arquivo).mode & 0o777).toBe(0o600);
+
+    writeFileSync(arquivo, '{"postgres":"segredo-pela-metade');
+
+    expect(() => senhaDe(pasta, "postgres")).toThrow(/corrompido.*Mova-o.*uso:subir/);
+    expect(() => senhaDe(pasta, "postgres")).not.toThrow(/segredo/);
   });
 
   it("devolve as regras de antes quando a conferência falha", async () => {

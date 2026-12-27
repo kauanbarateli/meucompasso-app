@@ -71,6 +71,31 @@ test("Ajustes de IA muda somente a fonte acionada e funciona por teclado", async
   await expect(fonte).not.toBeChecked();
 });
 
+test("as fontes mantêm o botão ao lado da descrição em tela larga e estreita", async ({
+  app,
+  casca,
+  page,
+}) => {
+  await prepararIa(page, casca);
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  for (const largura of [1440, 320]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    for (const fonte of ["Agenda de estudo", "Agenda pessoal"]) {
+      const botao = page.getByRole("switch", { name: fonte });
+      const linha = botao.locator("../..");
+      const descricao = linha.locator(":scope > div").first();
+      const caixa = await descricao.boundingBox();
+      const acao = await botao.boundingBox();
+      expect(caixa).not.toBeNull();
+      expect(acao).not.toBeNull();
+      if (!caixa || !acao) throw new Error("Fonte sem descrição ou botão visível.");
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(acao.x);
+      expect(acao.x + acao.width).toBeLessThanOrEqual(largura);
+    }
+  }
+});
+
 test("Ajustes de IA fica indisponível na configuração de partida", async ({ app, page }) => {
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();

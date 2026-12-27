@@ -12,7 +12,10 @@ import {
   DialogoCorpo,
   DialogoRodape,
   Esqueleto,
+  Grupo,
   Icone,
+  Radio,
+  Selecao,
 } from "@app/ui";
 import {
   type ComponentType,
@@ -270,14 +273,12 @@ function CamposDoCompromisso({
             )}
           </div>
           {!reserva && (
-            <label className="agenda-escolha">
-              <input
-                type="checkbox"
-                checked={dados.diaInteiro}
-                onChange={(evento) => mudar({ diaInteiro: evento.currentTarget.checked })}
-              />{" "}
-              Dia inteiro
-            </label>
+            <Selecao
+              rotulo="Dia inteiro"
+              superficie="janela"
+              checked={dados.diaInteiro}
+              onChange={(evento) => mudar({ diaInteiro: evento.currentTarget.checked })}
+            />
           )}
           {!dados.diaInteiro && (
             <div className="agenda-campos-lado">
@@ -341,25 +342,24 @@ function CamposDoCompromisso({
                 </CampoEscolha>
               </div>
               {dados.repeticao === "weekly" && (
-                <fieldset className="agenda-dias-de-repeticao">
+                <Grupo className="agenda-dias-de-repeticao">
                   <legend>Dias da semana</legend>
                   {[1, 2, 3, 4, 5, 6, 0].map((dia) => (
-                    <label key={dia} className="agenda-escolha">
-                      <input
-                        type="checkbox"
-                        checked={diasMarcados.includes(dia)}
-                        onChange={(evento) =>
-                          mudar({
-                            dias: evento.currentTarget.checked
-                              ? [...diasMarcados, dia]
-                              : diasMarcados.filter((atual) => atual !== dia),
-                          })
-                        }
-                      />{" "}
-                      {diasDaSemana[dia]}
-                    </label>
+                    <Selecao
+                      key={dia}
+                      rotulo={diasDaSemana[dia] ?? ""}
+                      superficie="janela"
+                      checked={diasMarcados.includes(dia)}
+                      onChange={(evento) =>
+                        mudar({
+                          dias: evento.currentTarget.checked
+                            ? [...diasMarcados, dia]
+                            : diasMarcados.filter((atual) => atual !== dia),
+                        })
+                      }
+                    />
                   ))}
-                </fieldset>
+                </Grupo>
               )}
               {dados.repeticao && (
                 <Campo
@@ -880,7 +880,7 @@ function FormularioDoCompromisso({
         {mostrarHorarioAtual && <p role="alert">{AVISO_DO_MOVIMENTO}</p>}
         {avisoDaSemana && <p role="status">{avisoDaSemana}</p>}
         {pedidoPendenteDaReserva && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
-        <fieldset
+        <Grupo
           className="agenda-campos"
           disabled={
             mostrarHorarioAtual ||
@@ -906,12 +906,12 @@ function FormularioDoCompromisso({
               ) : undefined
             }
           />
-        </fieldset>
+        </Grupo>
         {NoEvento && janela.modo === "editar" && evento && (
           <NoEvento evento={{ id: janela.ocorrencia.event_id }} />
         )}
         {acaoPendente && !descartar && (
-          <fieldset className="agenda-escopo" disabled={ocupada || semRecibo}>
+          <Grupo className="agenda-escopo" disabled={ocupada || semRecibo}>
             <legend>
               {acaoPendente === "excluir"
                 ? "Excluir compromisso?"
@@ -919,25 +919,21 @@ function FormularioDoCompromisso({
             </legend>
             {repetida && (
               <>
-                <label className="agenda-escolha">
-                  <input
-                    type="radio"
-                    name="escopo"
-                    checked={escopo === "one"}
-                    disabled={acaoPendente === "salvar" && mudouRepeticao}
-                    onChange={() => setEscopo("one")}
-                  />{" "}
-                  Só este
-                </label>
-                <label className="agenda-escolha">
-                  <input
-                    type="radio"
-                    name="escopo"
-                    checked={escopo === "all"}
-                    onChange={() => setEscopo("all")}
-                  />{" "}
-                  Todos
-                </label>
+                <Radio
+                  rotulo="Só este"
+                  superficie="janela"
+                  name="escopo"
+                  checked={escopo === "one"}
+                  disabled={acaoPendente === "salvar" && mudouRepeticao}
+                  onChange={() => setEscopo("one")}
+                />
+                <Radio
+                  rotulo="Todos"
+                  superficie="janela"
+                  name="escopo"
+                  checked={escopo === "all"}
+                  onChange={() => setEscopo("all")}
+                />
                 {escopo === "all" && (
                   <p>
                     {acaoPendente === "excluir"
@@ -947,7 +943,7 @@ function FormularioDoCompromisso({
                 )}
               </>
             )}
-          </fieldset>
+          </Grupo>
         )}
         {descartar && (
           <section className="agenda-confirmacao" aria-labelledby={`${id}-descarte`}>

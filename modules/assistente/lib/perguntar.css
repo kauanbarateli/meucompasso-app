@@ -16,6 +16,16 @@
 body:has(.captura-flutuante) .assistente-flutuante {
   bottom: calc(var(--mc-size-56) + var(--mc-space-24) + env(safe-area-inset-bottom));
 }
+/* A navegação até um campo também deixa o alvo acima dos botões fixos. */
+html:has(.assistente-flutuante) {
+  scroll-padding-block-end: calc(
+    2 *
+    var(--mc-size-56) +
+    2 *
+    var(--mc-space-24) +
+    env(safe-area-inset-bottom)
+  );
+}
 body:has(.assistente-flutuante) main {
   padding-bottom: calc(var(--mc-size-56) + 2 * var(--mc-space-24) + env(safe-area-inset-bottom));
 }

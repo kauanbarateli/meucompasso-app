@@ -4,6 +4,7 @@ import { type Fuso, instanteDaParede } from "@app/base/tempo";
 import { criarOperacao, type Operacao } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
+  AreaDeTexto,
   avisoSemServico,
   Botao,
   Campo,
@@ -12,7 +13,9 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  Grupo,
   PerguntaDeDescarte,
+  Selecao,
 } from "@app/ui";
 import { ConfirmacaoDeOperacao, type SituacaoDaConfirmacao } from "@app/ui/confirmacao";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -416,7 +419,7 @@ export function CriarGoogle({
             </p>
           )}
           {erro && <p role="alert">{erro}</p>}
-          <fieldset disabled={Boolean(pendente.current)}>
+          <Grupo disabled={Boolean(pendente.current)}>
             {lista?.length === 0 && <p>Não há agenda própria conectada e visível.</p>}
             <CampoEscolha
               id={`${id}-agenda`}
@@ -469,19 +472,17 @@ export function CriarGoogle({
               value={titulo}
               onChange={(e) => setTitulo(e.currentTarget.value)}
             />
-            <label>
-              <input
-                type="checkbox"
-                checked={diaInteiro}
-                onChange={(e) => {
-                  const diaTodo = e.currentTarget.checked;
-                  setDiaInteiro(diaTodo);
-                  setInicio(diaTodo ? inicio.slice(0, 10) : `${inicio.slice(0, 10)}T09:00`);
-                  setFim(diaTodo ? fim.slice(0, 10) : `${fim.slice(0, 10)}T10:00`);
-                }}
-              />{" "}
-              Dia inteiro
-            </label>
+            <Selecao
+              rotulo="Dia inteiro"
+              superficie="janela"
+              checked={diaInteiro}
+              onChange={(e) => {
+                const diaTodo = e.currentTarget.checked;
+                setDiaInteiro(diaTodo);
+                setInicio(diaTodo ? inicio.slice(0, 10) : `${inicio.slice(0, 10)}T09:00`);
+                setFim(diaTodo ? fim.slice(0, 10) : `${fim.slice(0, 10)}T10:00`);
+              }}
+            />
             <Campo
               id={`${id}-inicio`}
               rotulo="Início"
@@ -502,8 +503,8 @@ export function CriarGoogle({
               value={local}
               onChange={(e) => setLocal(e.currentTarget.value)}
             />
-            <label htmlFor={`${id}-descricao`}>Descrição</label>
-            <textarea
+            <AreaDeTexto
+              rotulo="Descrição"
               id={`${id}-descricao`}
               value={descricao}
               onChange={(e) => setDescricao(e.currentTarget.value)}
@@ -518,7 +519,7 @@ export function CriarGoogle({
               <option value="nao">Não avisar</option>
               <option value="sim">Avisar os convidados do evento</option>
             </CampoEscolha>
-          </fieldset>
+          </Grupo>
         </DialogoCorpo>
         <DialogoRodape hidden={protecao.perguntando}>
           <Botao variante="texto" onClick={protecao.fechar}>

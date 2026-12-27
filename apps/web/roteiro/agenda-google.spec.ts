@@ -691,6 +691,13 @@ test("criação e alteração no Google preservam texto ao pedir saída", async 
   await page.keyboard.press("Escape");
   await expect(criar).toHaveCount(0);
   await novo.click();
+  const diaInteiro = criar.getByRole("checkbox", { name: "Dia inteiro" });
+  await diaInteiro.check();
+  await page.keyboard.press("Escape");
+  await expect(criar.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await criar.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(diaInteiro).toBeChecked();
+  await diaInteiro.uncheck();
   const titulo = criar.getByLabel("Título", { exact: true });
   await titulo.pressSequentially("Título sintético");
   for (const saida of ["Escape", "Voltar", "navegador"] as const) {
@@ -713,6 +720,13 @@ test("criação e alteração no Google preservam texto ao pedir saída", async 
   await detalhe.getByRole("button", { name: "Alterar no Google" }).click();
   const alterar = page.getByRole("dialog", { name: "Alterar evento no Google" });
   await alterar.getByRole("button", { name: "Abrir edição" }).click();
+  const diaInteiroDaEdicao = alterar.getByRole("checkbox", { name: "Dia inteiro" });
+  await diaInteiroDaEdicao.check();
+  await page.keyboard.press("Escape");
+  await expect(alterar.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await alterar.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(diaInteiroDaEdicao).toBeChecked();
+  await diaInteiroDaEdicao.uncheck();
   const descricao = alterar.getByLabel("Descrição");
   await descricao.pressSequentially("Texto sintético");
   for (const saida of ["Escape", "Voltar", "navegador"] as const) {

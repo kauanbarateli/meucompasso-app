@@ -581,6 +581,7 @@ export function criarClickupNoServidor(
               descobrindo: false,
               esperando: false,
               semResposta: false,
+              falhou: false,
             };
           // O andamento vem antes do que o trabalho grava. Cada leitura vê o banco de um instante, e o
           // trabalho pode terminar no meio: nesta ordem sobra "em andamento", e a tela pergunta de
@@ -591,9 +592,9 @@ export function criarClickupNoServidor(
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .executeTakeFirst();
-          const esperas = await contexto.banco
+          const marcadas = await contexto.banco
             .selectFrom("jobs")
-            .select(["attempts", "error_type"])
+            .select(["attempts", "error_type", "entity_type", "entity_id"])
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .where("kind", "=", "clickup")
@@ -602,6 +603,10 @@ export function criarClickupNoServidor(
             .where("status", "=", "pending")
             .where("run_at", ">", contexto.agora)
             .execute();
+          // A busca refeita à mão troca o andamento: o trabalho da anterior já não diz nada.
+          const esperas = marcadas.filter(
+            (e) => e.entity_type !== DESCOBRIR || e.entity_id === descoberta?.id,
+          );
           const cargas = await contexto.banco
             .selectFrom("clickup_loads as l")
             .leftJoin("clickup_load_items as i", (j) =>
@@ -647,6 +652,21 @@ export function criarClickupNoServidor(
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .executeTakeFirst();
+          // A fila que desiste apaga o andamento. Sem isto, a falha pareceria uma conta sem espaços.
+          const ultimaBusca =
+            itens.length || descoberta
+              ? undefined
+              : await contexto.banco
+                  .selectFrom("jobs")
+                  .select("status")
+                  .where("owner_id", "=", contexto.titular)
+                  .where("connection_id", "=", conexao)
+                  .where("kind", "=", "clickup")
+                  .where("entity_type", "=", DESCOBRIR)
+                  .orderBy("created_at", "desc")
+                  .orderBy("id", "desc")
+                  .limit(1)
+                  .executeTakeFirst();
           return {
             itens,
             situacoes,
@@ -657,6 +677,7 @@ export function criarClickupNoServidor(
             semResposta: esperas.some((e) => e.attempts > 0),
             cargas: cargas.map((c) => ({ ...c, quantidade: Number(c.quantidade) })),
             descobrindo: Boolean(descoberta),
+            falhou: ultimaBusca?.status === "failed",
           };
         },
         montar: (dados) => dados,

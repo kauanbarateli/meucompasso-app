@@ -521,7 +521,7 @@ function CamposDaReserva({
         )}
       </DialogoCorpo>
       <DialogoRodape>
-        <Botao variante="horizonte" disabled={ocupada} onClick={fechar}>
+        <Botao variante="texto" className="dialogo-cancelar" disabled={ocupada} onClick={fechar}>
           Cancelar
         </Botao>
         <Botao type="submit" variante="principal" carregando={ocupada}>

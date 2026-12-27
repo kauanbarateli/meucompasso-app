@@ -458,10 +458,3 @@
 .cofre-detalhe[hidden] {
   display: none;
 }
-
-/* Na dúvida o campo segue bloqueado; a moldura conserva o foco de quem tentou enviar. */
-.cofre-detalhe .campo:focus-visible {
-  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
-  outline-offset: var(--mc-foco-distancia);
-  border-radius: var(--mc-radius-10);
-}

@@ -154,27 +154,29 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
           <h1 id="agenda-titulo">Agenda</h1>
           {dia && <p>{diaPorExtenso(dia)}</p>}
         </div>
-        {dia && (
-          <Botao
-            ref={acaoNova}
-            className="agenda-novo-evento"
-            variante="principal"
-            onClick={(evento) =>
-              abrirJanela({
-                modo: "nova",
-                posicao: { dia, minuto: 480 },
-                acionador: evento.currentTarget,
-              })
-            }
-          >
-            <Icone nome="mais" /> Novo evento
-          </Botao>
-        )}
-        {dia && dados?.google_write_available && dados.google?.accounts.length ? (
-          <Botao disabled={semInternet} onClick={() => setCriandoNoGoogle(true)}>
-            Novo evento no Google
-          </Botao>
-        ) : null}
+        <div className="agenda-cabecalho-acoes">
+          {dia && (
+            <Botao
+              ref={acaoNova}
+              className="agenda-novo-evento"
+              variante="principal"
+              onClick={(evento) =>
+                abrirJanela({
+                  modo: "nova",
+                  posicao: { dia, minuto: 480 },
+                  acionador: evento.currentTarget,
+                })
+              }
+            >
+              <Icone nome="mais" /> Novo evento
+            </Botao>
+          )}
+          {dia && dados?.google_write_available && dados.google?.accounts.length ? (
+            <Botao disabled={semInternet} onClick={() => setCriandoNoGoogle(true)}>
+              Novo evento no Google
+            </Botao>
+          ) : null}
+        </div>
       </header>
       {criandoNoGoogle && dia && dados && (
         <CriarGoogle

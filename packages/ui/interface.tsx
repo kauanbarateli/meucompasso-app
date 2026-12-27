@@ -459,6 +459,7 @@ export function BarraDeProgresso({
 
 export function Selecao({
   rotulo,
+  conteudo,
   parcial,
   somenteCaixa = false,
   superficie = "painel",
@@ -468,6 +469,7 @@ export function Selecao({
   ...props
 }: ComponentProps<"input"> & {
   rotulo: string;
+  conteudo?: ReactNode;
   parcial?: boolean;
   somenteCaixa?: boolean;
   superficie?: "painel" | "janela";
@@ -496,7 +498,7 @@ export function Selecao({
           <Minus className="selecao-menos" strokeWidth={1.8} />
         </span>
       </span>
-      {!somenteCaixa && <span>{rotulo}</span>}
+      {!somenteCaixa && <span>{conteudo ?? rotulo}</span>}
       {disabled && <Icone nome="permissao" className="icone--pequeno" />}
     </label>
   );
@@ -509,7 +511,7 @@ export function Radio({
   disabled,
   ...props
 }: Omit<ComponentProps<"input">, "type"> & {
-  rotulo: string;
+  rotulo: ReactNode;
   superficie?: "painel" | "janela";
 }) {
   return (
@@ -522,6 +524,11 @@ export function Radio({
       {disabled && <Icone nome="permissao" className="icone--pequeno" />}
     </label>
   );
+}
+
+/** Grupo nativo sem moldura, conservando legenda, foco e desativação dos campos. */
+export function Grupo({ className = "", ...props }: ComponentProps<"fieldset">) {
+  return <fieldset className={`grupo ${className}`} {...props} />;
 }
 
 export function Bloco({

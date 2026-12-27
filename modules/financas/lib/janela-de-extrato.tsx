@@ -330,7 +330,7 @@ export function JanelaDeExtrato({
       } else if (!feito)
         setErro("Não foi possível confirmar a reversão. Confira a conexão e tente novamente.");
     } catch {
-      setErro("Sem conexão para conferir o resultado da reversão.");
+      setErro(avisoSemServico("Sem conexão para conferir o resultado da reversão."));
     } finally {
       noAr.current = false;
       setResolvendo(false);
