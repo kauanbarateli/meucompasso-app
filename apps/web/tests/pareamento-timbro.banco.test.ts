@@ -1,0 +1,359 @@
+import { createHash } from "node:crypto";
+import { conferirClienteNaTransacao, criarIdentidade } from "@app/servidor/identidade";
+import { abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { mac } from "../../../packages/servidor/tests/aparelhos-apoio.ts";
+import {
+  CAPACIDADES_DOS_APLICATIVOS,
+  CLIENTES_NATIVOS_DELEGADOS,
+} from "../servidor/aplicativos.ts";
+import { CONTA, MODULOS } from "../servidor/montagem.ts";
+
+let ambiente: Awaited<ReturnType<typeof abrirAmbiente>>;
+beforeAll(async () => {
+  ambiente = await abrirAmbiente({
+    conta: CONTA,
+    modulos: MODULOS,
+    capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+  });
+});
+afterAll(() => ambiente?.fechar());
+
+it("apresenta a conta, a autorização limitada e o que fica no aparelho", async () => {
+  const pessoa = await ambiente.pessoa();
+  const identidade = criarIdentidade({
+    conexoes: ambiente.banco.conexoes,
+    segredo: ambiente.fontes.chave,
+    origem: ORIGEM,
+    clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+  });
+  const parametros = new URLSearchParams({
+    response_type: "code",
+    client_id: "timbro",
+    redirect_uri: "http://127.0.0.1:43000/retorno",
+    scope: "openid offline_access",
+    state: "estado-sintetico",
+    code_challenge: createHash("sha256").update("v".repeat(64)).digest("base64url"),
+    code_challenge_method: "S256",
+  });
+  const autorizacao = await identidade.tratarAutorizacao(
+    new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`, {
+      headers: { cookie: pessoa.cookie },
+    }),
+    ambiente.relogio.agora(),
+  );
+  const pagina = new URL(autorizacao.headers.get("location") ?? "", ORIGEM);
+  const resposta = await identidade.tratarAceite(
+    new Request(pagina, { headers: { cookie: pessoa.cookie } }),
+  );
+  const texto = await resposta.text();
+  expect(resposta.status).toBe(200);
+  expect(texto).toContain("Pessoa Sintética");
+  expect(texto).toContain("transcrições");
+  expect(texto).toContain("áudio");
+  expect(texto).toContain("gravações");
+  expect(texto).toContain("reuniões não confirmadas");
+  expect(texto).not.toContain("Cofre");
+});
+
+async function conectar(pessoa: Awaited<ReturnType<typeof ambiente.pessoa>>) {
+  const identidade = criarIdentidade({
+    conexoes: ambiente.banco.conexoes,
+    segredo: ambiente.fontes.chave,
+    origem: ORIGEM,
+    clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+  });
+  const parametros = new URLSearchParams({
+    response_type: "code",
+    client_id: "timbro",
+    redirect_uri: "http://127.0.0.1:43000/retorno",
+    scope: "openid offline_access",
+    state: "estado-sintetico",
+    code_challenge: createHash("sha256").update("v".repeat(64)).digest("base64url"),
+    code_challenge_method: "S256",
+  });
+  const autorizacao = await identidade.tratarAutorizacao(
+    new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`, {
+      headers: { cookie: pessoa.cookie },
+    }),
+    ambiente.relogio.agora(),
+  );
+  const pagina = new URL(autorizacao.headers.get("location") ?? "", ORIGEM);
+  const exibida = await identidade.tratarAceite(
+    new Request(pagina, { headers: { cookie: pessoa.cookie } }),
+  );
+  const assinatura = (await exibida.text()).match(
+    /name="permissoes_assinatura" value="([a-f0-9]+)"/,
+  )?.[1];
+  if (!assinatura) throw new Error("O aceite não entregou a assinatura.");
+  const aceite = await identidade.tratarAceite(
+    new Request(pagina, {
+      method: "POST",
+      headers: { cookie: pessoa.cookie, origin: ORIGEM },
+      body: new URLSearchParams({ aceitar: "sim", permissoes_assinatura: assinatura }),
+    }),
+  );
+  expect(aceite.status).toBe(303);
+  const codigo = new URL(aceite.headers.get("location") ?? "").searchParams.get("code");
+  if (!codigo) throw new Error("O aceite não entregou o código.");
+  const resposta = await identidade.tratarAutorizacao(
+    new Request(`${ORIGEM}/oauth/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: "timbro",
+        grant_type: "authorization_code",
+        code: codigo,
+        redirect_uri: "http://127.0.0.1:43000/retorno",
+        code_verifier: "v".repeat(64),
+        installation_id: "a".repeat(43),
+        device_name: "Aparelho sintético",
+        app_version: "0.1.0",
+      }),
+    }),
+    ambiente.relogio.agora(),
+  );
+  expect(resposta.status).toBe(200);
+  const dados = await resposta.json();
+  return { identidade, acesso: String(dados.access_token), aparelho: String(dados.device_id) };
+}
+
+it("isola a autorização por conta e revoga o aparelho mesmo no meio do envio", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const primeira = await conectar(a);
+  const segunda = await conectar(b);
+  const { criarApiDoTimbro } = await import("@app/reunioes/servidor");
+  const exemplo = (
+    await import("../../../contracts/timbro/v1/transcricao.exemplo.json", {
+      with: { type: "json" },
+    })
+  ).default;
+  const api = criarApiDoTimbro({ ...ambiente.fontes, sessoes: primeira.identidade });
+  const dados = { ...exemplo, sessionId: ambiente.novoId(), publicationId: ambiente.novoId() };
+  const publicacao = `${ORIGEM}/api/v1/timbro/publications/${dados.publicationId}`;
+  const autorizada = await api.tratar(
+    new Request(publicacao, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${primeira.acesso}`, "content-type": "application/json" },
+      body: JSON.stringify({ mode: "manual", sessionId: dados.sessionId, noticeVersion: "1" }),
+    }),
+  );
+  expect(autorizada.status).toBe(200);
+  const outraConta = await api.tratar(
+    new Request(publicacao, { headers: { authorization: `Bearer ${segunda.acesso}` } }),
+  );
+  expect(outraConta.status).toBe(404);
+  const corpo = new ReadableStream<Uint8Array>(
+    {
+      async pull(controle) {
+        expect(
+          await primeira.identidade.aparelhos.encerrar(a.titular, "timbro", primeira.aparelho),
+        ).toBe(true);
+        controle.enqueue(new TextEncoder().encode(JSON.stringify(dados)));
+        controle.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const envio = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${primeira.acesso}`,
+        "content-type": "application/json",
+        "idempotency-key": ambiente.novoId(),
+      },
+      body: corpo,
+      duplex: "half",
+    } as RequestInit),
+  );
+  expect(envio.status).toBe(401);
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM drive_entries WHERE owner_id = $1", [a.titular]),
+  ).toEqual([]);
+  const nova = await conectar(a);
+  expect(
+    (
+      await api.tratar(
+        new Request(publicacao, { headers: { authorization: `Bearer ${primeira.acesso}` } }),
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (
+      await api.tratar(
+        new Request(publicacao, { headers: { authorization: `Bearer ${nova.acesso}` } }),
+      )
+    ).status,
+  ).toBe(200);
+});
+
+it("a revalidação da publicação continua recusando o aplicativo do Mac", async () => {
+  const pessoa = await ambiente.pessoa();
+  const entrada = await mac(ambiente).entrar(pessoa);
+  const pedido = new Request(`${ORIGEM}/api/v1/timbro/publications/${ambiente.novoId()}`, {
+    headers: { authorization: `Bearer ${entrada.acesso}` },
+  });
+  const sessao = await ambiente.identidade.sessaoDe(pedido, ambiente.relogio.agora());
+  if (!sessao) throw new Error("A sessão sintética do Mac não foi aberta.");
+  const resultado = await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    conferirClienteNaTransacao(
+      banco,
+      pedido,
+      sessao,
+      "transcricoes.publicar",
+      ambiente.relogio.agora(),
+    ),
+  );
+  expect(resultado).toBe("sem_sessao");
+});
+
+it("o cliente nativo não pode pedir escopo adicional", async () => {
+  const pessoa = await ambiente.pessoa();
+  const identidade = criarIdentidade({
+    conexoes: ambiente.banco.conexoes,
+    segredo: ambiente.fontes.chave,
+    origem: ORIGEM,
+    clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+  });
+  const parametros = new URLSearchParams({
+    response_type: "code",
+    client_id: "timbro",
+    redirect_uri: "http://127.0.0.1:43000/retorno",
+    scope: "openid tarefas.escrever",
+    state: "estado-sintetico",
+    code_challenge: createHash("sha256").update("v".repeat(64)).digest("base64url"),
+    code_challenge_method: "S256",
+  });
+  const resposta = await identidade.tratarAutorizacao(
+    new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`, {
+      headers: { cookie: pessoa.cookie },
+    }),
+    ambiente.relogio.agora(),
+  );
+  const destino = resposta.headers.get("location");
+  expect(destino ? new URL(destino, ORIGEM).pathname : "").not.toBe("/oauth/aceite");
+});
+
+it("devolve só o resumo da conta ligada e encerra a consulta ao desligar", async () => {
+  const pessoa = await ambiente.pessoa();
+  const conectado = await conectar(pessoa);
+  const { criarApiDoTimbro } = await import("@app/reunioes/servidor");
+  const api = criarApiDoTimbro({ ...ambiente.fontes, sessoes: conectado.identidade });
+  const pedir = () =>
+    api.tratar(
+      new Request(`${ORIGEM}/api/v1/timbro/account`, {
+        headers: { authorization: `Bearer ${conectado.acesso}` },
+      }),
+    );
+  const resposta = await pedir();
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toEqual({
+    name: "Pessoa Sintética",
+    email: expect.stringMatching(/^[^@]\*\*\*@\*\*\*$/),
+    lastReceivedAt: null,
+    acceptedContractVersions: [1],
+  });
+  const publicacao = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at)
+     VALUES ($1, $2, $3, 'timbro', '1', now())`,
+    [pessoa.titular, publicacao, ambiente.novoId()],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+     VALUES ($1, 'timbro', $2, $3, '2026-03-16T13:30:00Z')`,
+    [pessoa.titular, ambiente.novoId(), publicacao],
+  );
+  expect(await (await pedir()).json()).toMatchObject({
+    lastReceivedAt: "2026-03-16T13:30:00.000Z",
+  });
+  expect(
+    await conectado.identidade.aparelhos.encerrar(pessoa.titular, "timbro", conectado.aparelho),
+  ).toBe(true);
+  expect((await pedir()).status).toBe(401);
+});
+
+it("mostra só a conexão da conta e encerra sem apagar transcrições", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const primeira = await conectar(a);
+  const segunda = await conectar(b);
+  const documento = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reunião sintética', now(), 'timbro')",
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, '{}'::jsonb, 2)",
+    [a.titular, documento],
+  );
+  const listaA = await a.consulta("conexoesDeTranscricao");
+  expect(listaA.status).toBe(200);
+  expect(listaA.corpo.data.devices).toEqual([
+    expect.objectContaining({ id: primeira.aparelho, name: "Aparelho sintético" }),
+  ]);
+  expect(JSON.stringify(listaA.corpo)).not.toContain(segunda.aparelho);
+  const recusa = await b.comando("encerrarConexaoDeTranscricao", {
+    changes: { device_id: { next: primeira.aparelho } },
+  });
+  expect(recusa.corpo.receipt.code).toBe("nao_encontrado");
+  const resultado = await a.comando("encerrarConexaoDeTranscricao", {
+    changes: { device_id: { next: primeira.aparelho } },
+  });
+  expect(resultado.corpo.receipt.result).toBe("applied");
+  const pedido = new Request(`${ORIGEM}/api/v1/timbro/account`, {
+    headers: { authorization: `Bearer ${primeira.acesso}` },
+  });
+  expect(await primeira.identidade.sessaoDe(pedido, ambiente.relogio.agora())).toBeNull();
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM drive_transcripts WHERE owner_id = $1", [a.titular]),
+  ).toEqual([{ id: documento }]);
+  expect((await b.consulta("conexoesDeTranscricao")).corpo.data.devices).toHaveLength(1);
+});
+
+it("não encerra conexão com autorização somente de leitura da conta", async () => {
+  const pessoa = await ambiente.pessoa();
+  const { criarApi } = await import("@app/servidor/api");
+  const api = criarApi({
+    ...ambiente.fontes,
+    sessoes: {
+      sessaoDe: async () => ({
+        titular: pessoa.titular,
+        canal: "mac",
+        cliente: "app-mac",
+        capacidades: new Set(["conta.ler"]),
+        doAplicativo: true,
+      }),
+    },
+  });
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/comandos`, {
+      method: "POST",
+      headers: { authorization: "Bearer token_sintetico", "content-type": "application/json" },
+      body: JSON.stringify(
+        pessoa.envelope("encerrarConexaoDeTranscricao", {
+          changes: { device_id: { next: "a".repeat(43) } },
+        }),
+      ),
+    }),
+  );
+  expect(resposta.status).toBe(403);
+  expect(await resposta.json()).toMatchObject({ error: { code: "sem_permissao" } });
+});
+
+it("mostra acesso vencido após trinta dias sem contato", async () => {
+  const pessoa = await ambiente.pessoa();
+  const conectado = await conectar(pessoa);
+  await ambiente.comoAdmin(
+    `UPDATE identity.device SET last_contact_at = $3::timestamptz - interval '31 days'
+     WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2`,
+    [pessoa.titular, conectado.aparelho, ambiente.relogio.agora()],
+  );
+  const lista = await pessoa.consulta("conexoesDeTranscricao");
+  expect(lista.status).toBe(200);
+  expect(lista.corpo.data.devices).toEqual([
+    expect.objectContaining({ id: conectado.aparelho, access_expired: true }),
+  ]);
+});
