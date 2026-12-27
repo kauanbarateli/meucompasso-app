@@ -1,0 +1,4 @@
+provas/so-mac-casca-construcao-447 (f520be1a24cf6e867fa117b1f501dd699b9348a0): VERDE
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 211 s, 132 passaram, 0 falharam, 0 pulados
