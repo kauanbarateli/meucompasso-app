@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pedido de recebimento",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "request_id", "cursor"],
+  "properties": {
+    "contract": { "const": "sync/v1" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "cursor": { "type": ["string", "null"], "minLength": 1 }
+  }
+}
