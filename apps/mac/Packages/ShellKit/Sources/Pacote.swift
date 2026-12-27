@@ -9,11 +9,15 @@ public struct Recurso: Sendable {
 /// Os arquivos da interface instalados com o app, servidos pelo esquema próprio.
 public struct Pacote: Sendable {
     /// A página não fala com a rede: tudo passa pela ponte, e nada remoto é carregado.
-    static let politicaDeConteudo = [
-        "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'",
+    private static let diretivas = [
+        "default-src 'none'", "style-src 'self'", "font-src 'self'",
         "img-src 'self' data:", "connect-src 'none'", "frame-src 'none'", "object-src 'none'",
         "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
-    ].joined(separator: "; ")
+    ]
+    static let politicaDeConteudo = (diretivas + ["script-src 'self'"]).joined(separator: "; ")
+    private static let politicaDoCofre = (
+        diretivas + ["script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'"]
+    ).joined(separator: "; ")
 
     private static let tipos = [
         "html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8",
@@ -45,12 +49,14 @@ public struct Pacote: Sendable {
             let tipo = Self.tipos[arquivo.pathExtension.lowercased()],
             let dados = try? Data(contentsOf: arquivo)
         else { return nil }
+        // Só a página privada e o trabalhador empacotado executam WebAssembly.
+        let doCofre = url.path == "/cofre" || nome.hasPrefix("assets/argon2.worker-")
         return Recurso(
             dados: dados, tipo: tipo,
             cabecalhos: [
                 "Content-Type": tipo,
                 "Content-Length": String(dados.count),
-                "Content-Security-Policy": Self.politicaDeConteudo,
+                "Content-Security-Policy": doCofre ? Self.politicaDoCofre : Self.politicaDeConteudo,
                 "X-Content-Type-Options": "nosniff",
                 "Access-Control-Allow-Origin": "\(Identidade.esquemaDoPacote)://\(Identidade.hostDoPacote)",
             ])

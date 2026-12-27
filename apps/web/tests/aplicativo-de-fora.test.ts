@@ -22,11 +22,14 @@ it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da 
     "alterarFonteDaIa",
     "autorizarFonteDaIa",
     "calendariosDoGoogle",
+    "configurarCofre",
+    "confirmarCofre",
     "contasConectadas",
     "desconectarServico",
     "escolherCalendarioDoGoogle",
     "esvaziarLixeiraDoDrive",
     "moverTarefa",
+    "situacaoDoCofre",
   ]);
 });
 

@@ -20,6 +20,7 @@ import {
   type FalhaDaPonte,
   type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
+import { TelaDoCofre, useCofreLiberado } from "@app/cofre/interface";
 import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
 import {
   Estrutura,
@@ -81,6 +82,9 @@ function navegacao(estaCoberta: () => boolean): Cliente["navegacao"] {
     endereco: naTela,
     irPara(destino) {
       if (!destino.startsWith("/")) navegarSemAvisoDeRascunho(() => location.assign("/"));
+      // O Cofre tem uma página própria para descartar a configuração ao sair.
+      else if (destino === "/cofre" || naTela === "/cofre")
+        navegarSemAvisoDeRascunho(() => location.assign(destino));
       else {
         history.pushState(null, "", destino);
         naTela = destino;
@@ -233,6 +237,14 @@ export interface TelasDaCasca {
   comFilaDeTarefas?: boolean;
 }
 
+const COFRE: TelaRegistrada = {
+  id: "cofre",
+  titulo: "Cofre",
+  endereco: "/cofre",
+  icone: "permissao",
+  Tela: () => (location.pathname === "/cofre" ? <TelaDoCofre /> : null),
+};
+
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
 function Telas({
   telas = TELAS,
@@ -243,11 +255,19 @@ function Telas({
   const produto = lerProduto();
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
+  const cofre = useCofreLiberado();
   useDiaDeHoje(dados?.fuso ?? null);
+  if (location.pathname === "/cofre" && !cofre) {
+    return (
+      <main className="painel">
+        <TelaDoCofre />
+      </main>
+    );
+  }
   const assinatura = produto.marca.assinatura;
   const estrutura = (
     <Estrutura
-      telas={telas}
+      telas={cofre ? [...telas, COFRE] : telas}
       secoes={secoes}
       Rodape={RodapeDaConta}
       nome={produto.nome}
