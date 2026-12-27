@@ -1,0 +1,4 @@
+provas/foco-pergunta-d (6607304e92a1fa421606b0d741cf28a45532cc52): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 54 s, 203 passaram, 0 falharam, 0 pulados
