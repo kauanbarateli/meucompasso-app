@@ -907,3 +907,7 @@ button.item-lista-conteudo {
   width: var(--mc-size-18);
   height: var(--mc-size-18);
 }
+
+:root[data-mc-reduzir-movimento] .icone--girar {
+  animation: none;
+}

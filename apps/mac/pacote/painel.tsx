@@ -4,6 +4,7 @@ import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import {
+  AjustesDeAparencia,
   AtalhosDoPerfil,
   MeuPerfil,
   SugestaoDeFuso,
@@ -101,6 +102,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: ConexoesNoMac,
+  },
+  {
+    id: "aparencia",
+    modulo: "conta",
+    titulo: "Aparência",
+    icone: "aparencia",
+    endereco: "/ajustes/aparencia",
+    lugar: { coluna: "larga", ordem: 4 },
+    precisaDeInternet: false,
+    Secao: AjustesDeAparencia,
   },
   {
     id: "inteligencia-artificial",

@@ -21,7 +21,7 @@ import {
   type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
 import { TelaDoCofre, useCofreLiberado } from "@app/cofre/interface";
-import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
+import { GerenteDaTransparenciaDoMac, RodapeDaConta, useMinhaConta } from "@app/conta/interface";
 import { type EscritaDeHabitosNoMac, ProvedorDeHabitosNoMac } from "@app/habitos/interface";
 import {
   Estrutura,
@@ -886,6 +886,7 @@ function Aplicacao({
             dados={habitosLocais?.dados ?? tarefasLocais?.dados ?? cliente.dados}
             aceitesConfirmados={anunciados}
           >
+            <GerenteDaTransparenciaDoMac />
             <EnviosDoMac>
               <ProvedorDaReferenciaDoPainel value={referencia}>
                 <ContextoDoEnvio value={tarefasLocais?.envio}>

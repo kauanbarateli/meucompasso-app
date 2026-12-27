@@ -91,5 +91,6 @@
   "sync/v1/recibo.aplicado.exemplo.json": "5d7e75c209a22015a4b09690dda8991175b0377a5cb5831d2448497e26d7d0db",
   "sync/v1/recibo.conflito.exemplo.json": "c46e3313204db854cabb86328d5d6e1eea392171ab7897d8c0160e33d8828d00",
   "sync/v1/recibo.recusado.exemplo.json": "4cfac0505b9f20e0dbb16e05fa4f97b63027fdf304e570fe992cf77c83e890f8",
-  "timbro/v1/transcricao.exemplo.json": "4875d223b9d6745c903a979214aef63c7fe8a82f4138080f8b444e8dd0713456"
+  "timbro/v1/transcricao.exemplo.json": "4875d223b9d6745c903a979214aef63c7fe8a82f4138080f8b444e8dd0713456",
+  "ponte-mac/v1/pedido.mudar-aparencia.exemplo.json": "b1ff4de9105f807060f9daa182828e45cce6123d922e95c1ed52307ca0c75bd0"
 }
