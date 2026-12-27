@@ -1,0 +1,421 @@
+import type { Id } from "@app/base/identificadores";
+import { fuso } from "@app/base/tempo";
+import { criarGoogleSimulado } from "@app/conectores/google/simulador";
+import { provedorDoGoogle } from "@app/conexoes/servidor";
+import type { Contexto } from "@app/servidor/modulo";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { type Bancada, conta, montarBancada, type Pessoa } from "./apoio.ts";
+
+let bancada: Bancada;
+let google: ReturnType<typeof criarGoogleSimulado>;
+let eventos: Record<string, unknown>[];
+let falharNaTerceiraPagina: boolean;
+let chamadas: number;
+let bloquearEventos: Promise<void> | null;
+let chegouNoGoogle: (() => void) | null;
+let instancias: Record<string, Record<string, unknown>[] | null>;
+let consultasDeInstancias: string[];
+
+beforeEach(async () => {
+  eventos = [1, 2, 3].map((i) => ({
+    id: `e${i}`,
+    summary: `Evento ${i}`,
+    start: { date: "2026-10-01" },
+    end: { date: "2026-10-02" },
+  }));
+  falharNaTerceiraPagina = false;
+  chamadas = 0;
+  bloquearEventos = null;
+  chegouNoGoogle = null;
+  instancias = {};
+  consultasDeInstancias = [];
+  google = criarGoogleSimulado({
+    endereco: "https://google.exemplo.invalid/consentimento",
+    calendarios: () => [{ id: "agenda", nome: "Agenda" }],
+    eventos: () => eventos,
+    instancias: (_identidade, _calendario, serie) => {
+      consultasDeInstancias.push(serie);
+      return instancias[serie] ?? null;
+    },
+    tamanhoPagina: 1,
+  });
+  bancada = await montarBancada(undefined, [
+    provedorDoGoogle(google, async (pedido) => {
+      if (new URL(pedido.url).pathname.endsWith("/events")) {
+        chamadas += 1;
+        if (bloquearEventos) {
+          chegouNoGoogle?.();
+          await bloquearEventos;
+        }
+        if (falharNaTerceiraPagina && chamadas === 3) return new Response(null, { status: 503 });
+      }
+      return google.transportar(pedido);
+    }),
+  ]);
+});
+afterEach(() => bancada?.fechar());
+
+async function conectar(pessoa: Pessoa, identidade = "conta-sintetica") {
+  const url = await bancada.abrir(pessoa, "google");
+  const { conexao } = await bancada.concluir(
+    pessoa,
+    "google",
+    google.decidir(url, { conta: conta(identidade) }),
+  );
+  if (!conexao) throw new Error("Faltou a conexão.");
+  await bancada.executor.executar();
+  const calendario = (
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_calendars WHERE owner_id = $1", [
+      pessoa.titular,
+    ])
+  )[0]?.id as Id;
+  const resposta = await bancada.api.tratar(
+    new Request("http://localhost:3000/api/v1/comandos", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+        cookie: pessoa.cookie,
+        "x-app-account": pessoa.titular,
+      },
+      body: JSON.stringify({
+        contract: "sync/v1",
+        operation_id: bancada.ambiente.novoId(),
+        entity_id: calendario,
+        command: "escolherCalendarioDoGoogle",
+        after: null,
+        observed_version: 1,
+        created_at: bancada.ambiente.relogio.agora(),
+        changes: { visible: { seen: false, next: true } },
+      }),
+    }),
+  );
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  return { conexao, calendario };
+}
+
+it("não publica nem avança cursor se a terceira página falha", async () => {
+  const pessoa = await bancada.pessoa();
+  const { calendario } = await conectar(pessoa);
+  falharNaTerceiraPagina = true;
+  await bancada.executor.executar();
+  expect(
+    await bancada.ambiente.comoAdmin(
+      "SELECT sync_cursor FROM google_calendars WHERE owner_id=$1 AND id=$2",
+      [pessoa.titular, calendario],
+    ),
+  ).toEqual([{ sync_cursor: null }]);
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [
+      pessoa.titular,
+    ]),
+  ).toEqual([]);
+  falharNaTerceiraPagina = false;
+  bancada.ambiente.relogio.avancar(60_000);
+  await bancada.executor.executar();
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [
+      pessoa.titular,
+    ]),
+  ).toHaveLength(3);
+});
+
+it("cursor vencido reconstrói só o calendário e conserva a data civil", async () => {
+  const pessoa = await bancada.pessoa();
+  const outra = await bancada.pessoa();
+  const { calendario } = await conectar(pessoa);
+  await bancada.executor.executar();
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [
+      outra.titular,
+    ]),
+  ).toEqual([]);
+  await bancada.ambiente.comoAdmin(
+    "UPDATE google_calendars SET sync_cursor='vencido' WHERE owner_id=$1 AND id=$2",
+    [pessoa.titular, calendario],
+  );
+  eventos = [
+    { id: "novo", summary: "Novo", start: { date: "2026-10-10" }, end: { date: "2026-10-11" } },
+  ];
+  bancada.ambiente.relogio.avancar(15 * 60_000);
+  await bancada.executor.executar();
+  const linhas = await bancada.ambiente.comoAdmin(
+    "SELECT external_id, start_day::text, start_at FROM google_events WHERE owner_id=$1",
+    [pessoa.titular],
+  );
+  expect(linhas).toEqual([{ external_id: "novo", start_day: "2026-10-10", start_at: null }]);
+});
+
+it("conserva regra, ocorrência movida e cancelamento de uma série", async () => {
+  eventos = [
+    {
+      id: "serie",
+      summary: "Série",
+      start: { dateTime: "2026-10-01T09:00:00-03:00", timeZone: "America/Sao_Paulo" },
+      end: { dateTime: "2026-10-01T10:00:00-03:00", timeZone: "America/Sao_Paulo" },
+      recurrence: ["RRULE:FREQ=WEEKLY"],
+    },
+    {
+      id: "movida",
+      recurringEventId: "serie",
+      originalStartTime: { dateTime: "2026-10-08T09:00:00-03:00", timeZone: "America/Sao_Paulo" },
+      start: { dateTime: "2026-10-08T11:00:00-03:00", timeZone: "America/Sao_Paulo" },
+      end: { dateTime: "2026-10-08T12:00:00-03:00", timeZone: "America/Sao_Paulo" },
+    },
+    {
+      id: "cancelada",
+      status: "cancelled",
+      recurringEventId: "serie",
+      originalStartTime: { date: "2026-10-15" },
+    },
+  ];
+  const pessoa = await bancada.pessoa();
+  await conectar(pessoa);
+  await bancada.executor.executar();
+  const linhas = await bancada.ambiente.comoAdmin(
+    "SELECT external_id, series_id, original_start, cancelled, recurrence, start_zone FROM google_events WHERE owner_id=$1 ORDER BY external_id",
+    [pessoa.titular],
+  );
+  expect(linhas).toMatchObject([
+    {
+      external_id: "cancelada",
+      series_id: "serie",
+      original_start: { dia: "2026-10-15" },
+      cancelled: true,
+    },
+    {
+      external_id: "movida",
+      series_id: "serie",
+      start_zone: "America/Sao_Paulo",
+      cancelled: false,
+    },
+    { external_id: "serie", recurrence: ["RRULE:FREQ=WEEKLY"] },
+  ]);
+});
+
+it("a limpeza diária apaga eventos que saíram da janela da própria conta", async () => {
+  const pessoa = await bancada.pessoa();
+  const outra = await bancada.pessoa();
+  const { calendario } = await conectar(pessoa);
+  await bancada.executor.executar();
+  await bancada.ambiente.comoAdmin(
+    "INSERT INTO google_events(owner_id,id,calendar_id,external_id,start_day,end_day,changed_at) VALUES ($1,$2,$3,'antigo','2020-01-01','2020-01-02',now())",
+    [pessoa.titular, bancada.ambiente.novoId(), calendario],
+  );
+  await bancada.executor.limpar();
+  expect(
+    await bancada.ambiente.comoAdmin(
+      "SELECT external_id FROM google_events WHERE owner_id=$1 ORDER BY external_id",
+      [pessoa.titular],
+    ),
+  ).toEqual([{ external_id: "e1" }, { external_id: "e2" }, { external_id: "e3" }]);
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [
+      outra.titular,
+    ]),
+  ).toEqual([]);
+});
+
+it("exporta e exclui os eventos somente do titular", async () => {
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  await conectar(a, "conta-a");
+  await conectar(b, "conta-b");
+  await bancada.executor.executar();
+  const naConta = <T>(pessoa: Pessoa, fazer: (contexto: Contexto) => Promise<T>) =>
+    bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+      fazer({
+        banco,
+        titular: pessoa.titular,
+        fuso: fuso("America/Sao_Paulo"),
+        agora: bancada.ambiente.relogio.agora(),
+      }),
+    );
+  const exportado = await naConta(a, bancada.conexoes.modulo.dadosDaConta.exportar);
+  expect(exportado).toMatchObject({
+    eventos_google: expect.arrayContaining([
+      expect.objectContaining({
+        title: "Evento 1",
+        start_day: "2026-10-01",
+        end_day: "2026-10-02",
+      }),
+    ]),
+  });
+  const parte = bancada.conexoes.modulo.dadosDaConta.partes?.find(
+    (item) => item.tipo === "eventos_google",
+  );
+  if (!parte) throw new Error("Faltou a parte paginada dos eventos.");
+  const pagina = await naConta(a, (contexto) => parte.ler(contexto, null, 100));
+  expect(pagina.linhas).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        title: "Evento 1",
+        start_day: "2026-10-01",
+        end_day: "2026-10-02",
+      }),
+    ]),
+  );
+  expect(await naConta(b, (contexto) => parte.contar(contexto))).toBe(3);
+  const idsDeB = await bancada.ambiente.comoAdmin(
+    "SELECT id FROM google_events WHERE owner_id=$1",
+    [b.titular],
+  );
+  expect(idsDeB).toHaveLength(3);
+  for (const linha of idsDeB) expect(JSON.stringify(exportado)).not.toContain(linha.id);
+  expect(await naConta(a, bancada.conexoes.prepararExclusao)).toBe(false);
+  await bancada.executor.executar();
+  expect(await naConta(a, bancada.conexoes.prepararExclusao)).toBe(true);
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [a.titular]),
+  ).toEqual([]);
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [b.titular]),
+  ).toHaveLength(3);
+});
+
+it("descarta resposta em curso quando a Agenda é desligada", async () => {
+  const pessoa = await bancada.pessoa();
+  const { conexao } = await conectar(pessoa);
+  let liberar = () => {};
+  let avisar = () => {};
+  bloquearEventos = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  const chegou = new Promise<void>((resolve) => {
+    avisar = resolve;
+  });
+  chegouNoGoogle = avisar;
+  const passo = bancada.executor.executar();
+  await chegou;
+  const versao = (await bancada.contas(pessoa)).conexoes.find(
+    (item) => item.id === conexao,
+  )?.version;
+  const resposta = await bancada.api.tratar(
+    new Request("http://localhost:3000/api/v1/comandos", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+        cookie: pessoa.cookie,
+        "x-app-account": pessoa.titular,
+      },
+      body: JSON.stringify({
+        contract: "sync/v1",
+        operation_id: bancada.ambiente.novoId(),
+        entity_id: conexao,
+        command: "desligarAgendaDoGoogle",
+        after: null,
+        observed_version: versao,
+        created_at: bancada.ambiente.relogio.agora(),
+        changes: { agenda_enabled: { seen: true, next: false } },
+      }),
+    }),
+  );
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  bloquearEventos = null;
+  liberar();
+  await passo;
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [
+      pessoa.titular,
+    ]),
+  ).toEqual([]);
+  expect(google.chamadas.revogar).toBe(0);
+});
+
+it("não guarda evento que já está fora da janela inicial", async () => {
+  eventos = [
+    { id: "antigo", summary: "Antigo", start: { date: "2020-01-01" }, end: { date: "2020-01-02" } },
+    { id: "futuro", summary: "Futuro", start: { date: "2027-01-01" }, end: { date: "2027-01-02" } },
+  ];
+  const pessoa = await bancada.pessoa();
+  await conectar(pessoa);
+  await bancada.executor.executar();
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT external_id FROM google_events WHERE owner_id=$1", [
+      pessoa.titular,
+    ]),
+  ).toEqual([{ external_id: "futuro" }]);
+});
+
+it("uma conta revogada para de consultar enquanto a outra continua", async () => {
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  await conectar(a, "conta-a");
+  await conectar(b, "conta-b");
+  await bancada.executor.executar();
+  google.perder("conta-a", "revogada");
+  eventos = [
+    { id: "novo", summary: "Novo", start: { date: "2026-10-10" }, end: { date: "2026-10-11" } },
+  ];
+  bancada.ambiente.relogio.avancar(15 * 60_000);
+  await bancada.executor.executar();
+  expect((await bancada.contas(a)).conexoes[0]?.situacao).toBe("precisa_reconectar");
+  expect((await bancada.contas(b)).conexoes[0]?.situacao).toBe("conectado");
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT external_id FROM google_events WHERE owner_id=$1", [
+      b.titular,
+    ]),
+  ).toEqual([{ external_id: "novo" }]);
+});
+
+it("consulta séries com COUNT e conserva exceção movida e resultados incertos", async () => {
+  const serie = (id: string, regra: string) => ({
+    id,
+    summary: id,
+    start: { date: "2020-01-01" },
+    end: { date: "2020-01-02" },
+    recurrence: [regra],
+  });
+  eventos = [
+    serie("antes", "RRULE:FREQ=YEARLY;COUNT=3"),
+    serie("dia", "RRULE:FREQ=YEARLY;COUNT=6"),
+    serie("depois", "RRULE:FREQ=YEARLY;COUNT=7"),
+    serie("falha", "RRULE:FREQ=YEARLY;COUNT=8"),
+    serie("until", "RRULE:FREQ=YEARLY;UNTIL=20240101"),
+    {
+      id: "movida",
+      recurringEventId: "antes",
+      originalStartTime: { date: "2020-01-01" },
+      start: { date: "2026-10-10" },
+      end: { date: "2026-10-11" },
+    },
+    {
+      id: "movida-para-fora",
+      recurringEventId: "dia",
+      originalStartTime: { date: "2026-10-20" },
+      start: { date: "2020-01-01" },
+      end: { date: "2020-01-02" },
+    },
+  ];
+  instancias = {
+    antes: [{ start: { date: "2025-03-15" }, end: { date: "2025-03-16" } }],
+    dia: [{ start: { date: "2025-03-16" }, end: { date: "2025-03-17" } }],
+    depois: [{ start: { date: "2025-03-17" }, end: { date: "2025-03-18" } }],
+    falha: null,
+  };
+  const pessoa = await bancada.pessoa();
+  await conectar(pessoa);
+  await bancada.executor.executar();
+  await bancada.executor.limpar();
+  await bancada.executor.executar();
+  const linhas = await bancada.ambiente.comoAdmin(
+    "SELECT external_id, next_retention_check::text FROM google_events WHERE owner_id=$1 ORDER BY external_id",
+    [pessoa.titular],
+  );
+  expect(linhas).toEqual([
+    { external_id: "depois", next_retention_check: "2026-03-18" },
+    { external_id: "dia", next_retention_check: "2026-03-17" },
+    { external_id: "falha", next_retention_check: null },
+    { external_id: "movida", next_retention_check: null },
+    { external_id: "movida-para-fora", next_retention_check: null },
+  ]);
+  expect(consultasDeInstancias).not.toContain("until");
+  expect(consultasDeInstancias).toEqual(
+    expect.arrayContaining(["antes", "dia", "depois", "falha"]),
+  );
+  consultasDeInstancias = [];
+  await bancada.executor.limpar();
+  await bancada.executor.executar();
+  expect(consultasDeInstancias).toEqual(["falha"]);
+});
