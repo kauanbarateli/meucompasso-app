@@ -1,0 +1,52 @@
+provas/foco-juntos-123 (5ec59bd6e4e124eba040d131540ed6231868a659): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 304 s, 854 passaram, 24 falharam, 0 pulados
+  1x o aceite dos textos apagar uma linha não leva outras junto onde a pessoa pode apagar ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:532:7 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_
+  1x excluir os dados de A apaga a chave de A e não toca no canal de B ⇒ Error: ClickUp sem exclusão. at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-conferencia.banco.test.ts:506:60 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnp
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ error: duplicate key value violates unique constraint "clickup_notice_losses_pkey" at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at as
+  1x o catálogo migrado e o inventário têm as mesmas tabelas e colunas ⇒ AssertionError: expected [ …(6) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:40:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+  1x a conferência acusa tabela sem declaração ⇒ AssertionError: expected [ Array(7) ] to deeply equal [ 'public.tasks: sem declaração' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:61:39 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_
+  1x a conferência acusa tabela declarada duas vezes ⇒ AssertionError: expected [ …(7) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:65:71 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa tabela declarada que não existe ⇒ AssertionError: expected [ …(7) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:72:61 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa coluna nova sem classificação, e coluna declarada que saiu ⇒ AssertionError: expected [ …(8) ] to deeply equal [ …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:83:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(46) ] to deeply equal [ 'aparencia', 'aporte', …(45) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:341:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa o serviço usa o esquema só para chamar funções, sem tocar em tabela ⇒ AssertionError: expected [ 'conta_ativa_para_limpeza', …(4) ] to deeply equal [ 'clickup_notice_owner', …(5) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1320:45 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async 
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: meeting_derivatives sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1916:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  1x sem cookie a rota /api/webhooks/clickup/[canal] recusa todos os métodos ⇒ AssertionError: expected [ 'POST', 404 ] to deeply equal [ 'POST', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:224:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  1x com cookie inventado a rota /api/webhooks/clickup/[canal] recusa todos os métodos ⇒ AssertionError: expected [ 'POST', 404 ] to deeply equal [ 'POST', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:224:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  1x com sessão e texto por aceitar a tela /conta-suspensa leva ao aceite ⇒ Error: expected Error: NEXT_REDIRECT { digest: 'NEXT…' } to match object { digest: StringMatching{…} } at Assertion.__VITEST_REJECTS__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/n
+  1x com sessão e texto por aceitar a rota /api/exclusao responde aceite_pendente em todos os métodos ⇒ AssertionError: expected [ 'POST', 400, { error: { …(2) } } ] to match object [ 'POST', 403, …(1) ] (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x com sessão e texto por aceitar a rota /api/v1/extratos/previa responde aceite_pendente em todos os métodos ⇒ AssertionError: expected [ 'POST', 400, { error: { …(2) } } ] to match object [ 'POST', 403, …(1) ] (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x com sessão e texto por aceitar a rota /api/webhooks/clickup/[canal] responde aceite_pendente em todos os métodos ⇒ SyntaxError: Unexpected end of JSON input at JSON.parse (<anonymous>) at parseJSONFromBytes (node:internal/deps/undici/undici:3226:19) at successSteps (node:internal/deps/undici/undici:7169:27) at consumeBody (node:internal/deps/undici/undici:7175:9) at Response.json (node:internal/deps/undici/undic
+  1x suspende só o titular sem apagar seus dados e permite retomá-los ao desistir ⇒ AssertionError: expected { tarefas: [ { …(8) } ] } to deeply equal ArrayContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/suspensao-da-conta.banco.test.ts:58:59 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner
+  1x o Mac que estava no 29º dia renova depois da desistência ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x não prolonga a folga da resposta perdida pela suspensão ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x renovações acima do tamanho do pool terminam com suspensão entre consulta e emissão ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x excluir a conta apaga só os seus contadores, épocas e passes ⇒ error: permission denied for function delete_current_account at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async PostgresConnection.executeQuery 
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(136) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(131) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(9) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "filha": "meeting_derivatives",
+  diferença: +     "pai": "drive_transcripts",
+  diferença: +   },
+  diferença: +     "filha": "meeting_summary_state",
+  diferença: + ]
+  diferença: +   "recovery.changes: sem declaração",
+  diferença: +   "recovery.copy_alerts: sem declaração",
+  diferença: +   "recovery.copy_control: sem declaração",
+  diferença: +   "recovery.copy_episodes: sem declaração",
+  diferença: +   "recovery.origin: sem declaração",
+  diferença: +   "recovery.state: sem declaração",
+  diferença: +   "resumoDaReuniao",
+  diferença: -   "clickup_notice_owner",
+  diferença: -   401,
+  diferença: +   404,
+  diferença: - {
+  diferença: -   "digest": StringMatching /^NEXT_REDIRECT;[^;]*;\/aceite;/,
+  diferença: + Error {
+  diferença: +   "digest": "NEXT_REDIRECT;replace;/;307;",
+  diferença: -   403,
+  diferença: +   400,
