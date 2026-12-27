@@ -117,9 +117,11 @@ const canalDeSaida = () => {
 };
 
 export function FormularioDeSair({ conta }: { conta: string }) {
+  const [falha, setFalha] = useState(false);
   async function sair(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
+    setFalha(false);
     try {
       const resposta = await fetch("/api/sair", {
         method: "POST",
@@ -130,7 +132,10 @@ export function FormularioDeSair({ conta }: { conta: string }) {
         descartar(() => window.location.assign(resposta.url));
         return;
       }
-      if (!resposta.ok) throw new Error("Não saiu.");
+      if (!resposta.ok) {
+        setFalha(true);
+        return;
+      }
     } catch {
       // Sem confirmação, o envio simples mostra o que aconteceu.
       descartar(() => formulario.submit());
@@ -146,6 +151,11 @@ export function FormularioDeSair({ conta }: { conta: string }) {
       <Botao type="submit" variante="contorno">
         Sair
       </Botao>
+      {falha && (
+        <p role="alert" className="erro">
+          Não foi possível sair. Tente de novo.
+        </p>
+      )}
     </form>
   );
 }

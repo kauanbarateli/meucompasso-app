@@ -50,7 +50,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
     para: "Permitir que você retome o rascunho no navegador autorizado.",
-    prazo: "A escolha e a chave vencem após 30 dias; a linha sai com a conta ou pode ser renovada.",
+    prazo: `A escolha e a chave vencem após 30 dias; a linha sai com a conta ou na limpeza em até ${PRAZOS_CUMPRIDOS.vencidos} dias após vencer.`,
     recebe: RECEBE,
   },
   {
@@ -99,6 +99,39 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     para: "Conferir o link uma vez antes de definir uma nova senha.",
     prazo: APOS_VENCER,
     recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_outbox",
+    colunas: colunas({
+      identificacao: "owner_id address_hash sealed",
+      tecnico: "id kind attempts next_attempt_at lease_until lease_number expires_at queued_order",
+    }),
+    guarda:
+      "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+    para: "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+    prazo: `Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_sent",
+    colunas: colunas({ identificacao: "address_hash link_hash", tecnico: "id kind sent_at" }),
+    guarda: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+    para: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+    prazo: `Apagado na limpeza diária, em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_suppression",
+    colunas: colunas({ identificacao: "address_hash", tecnico: "reason expires_at" }),
+    guarda: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+    para: "Parar de enviar para esse endereço.",
+    prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_count",
+    colunas: colunas({ tecnico: "day outcome total" }),
+    semDadoPessoal: "Quantas mensagens saíram, voltaram ou foram desistidas em cada dia.",
   },
   {
     tabela: "identity.verification",

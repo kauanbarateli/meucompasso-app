@@ -243,7 +243,7 @@ export async function mudarSenha(
   }: {
     identidade: Pick<Identidade, "senhas">;
     agora: Instante;
-    enviar?: ((para: string) => void) | undefined;
+    enviar?: ((para: string, conta: string) => void) | undefined;
   },
   dados: { token: string; senha: string } | { pedido: Request; senhaAtual: string; senha: string },
 ) {
@@ -255,6 +255,8 @@ export async function mudarSenha(
         { senha: dados.senha, senhaAtual: dados.senhaAtual, agora },
         validar,
       ));
-  if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
+  if (resultado.situacao === "trocada" && resultado.email) {
+    enviar?.(resultado.email, resultado.titular);
+  }
   return resultado;
 }

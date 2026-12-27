@@ -31,6 +31,7 @@ export async function cortes(banco: Transacao, agora: Instante) {
 export async function apagarVencidos(banco: Transacao, agora: Instante): Promise<number> {
   const corte = await cortes(banco, agora);
   const comandos = [
+    sql`DELETE FROM draft_keys WHERE expires_at < ${corte(0)}`,
     sql`DELETE FROM operation_receipts
         WHERE recorded_at < ${corte(LIMITES.recibosDias)}`,
     sql`DELETE FROM change_log WHERE changed_at < ${corte(LIMITES.diarioDias)}`,
@@ -99,6 +100,25 @@ const DE_AUTORIZACAO: ReadonlyArray<{
           AND NOT EXISTS (SELECT 1 FROM identity."oauthRefreshToken" t
                           WHERE t."authorizationCodeId" = g.code_hash)
         LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_outbox",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_outbox WHERE id IN (
+        SELECT id FROM identity.email_outbox WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_sent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_sent WHERE id IN (
+        SELECT id FROM identity.email_sent WHERE sent_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_suppression",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_suppression WHERE address_hash IN (
+        SELECT address_hash FROM identity.email_suppression
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
   },
 ];
 

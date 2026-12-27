@@ -24,8 +24,8 @@ Uma resposta de leitura atrasada podia repor o cookie da conta A após a entrada
 
 ## Entrega e repetição
 
-O pedido grava o resumo do link antes da resposta. No desenvolvimento, um envio em segundo plano deposita a mensagem na caixa local. A troca concluída também agenda o aviso, se o endereço estiver confirmado. A entrega nunca condiciona a resposta de recuperação ou de troca. O registro de cada tentativa contém evento, tipo da mensagem, duração, código e contagem. O texto do erro do provedor e os dados da mensagem ficam fora dele.
+A resposta do pedido sai antes de saber se a conta existe: a procura e a gravação do resumo do link acontecem depois dela, para o tempo não denunciar a conta. A troca concluída também agenda o aviso, se o endereço estiver confirmado. A entrega nunca condiciona a resposta de recuperação ou de troca. O registro de cada tentativa contém evento, tipo da mensagem, duração, código e contagem. O texto do erro do provedor e os dados da mensagem ficam fora dele.
 
-O OP-03 põe o envio na fila de trabalhos. A fila será responsável pelas novas tentativas, a partir do tipo da mensagem e do titular interno da tarefa. O executor busca o endereço confirmado no momento de enviar. Quando precisar repetir uma recuperação, emite um link novo, porque o trabalho não guarda o endereço, o link, o token ou o corpo da mensagem. O histórico de execução guarda os horários, a contagem de tentativas e códigos controlados, com a mesma restrição para o diagnóstico. Nesta entrega, a caixa simulada é volátil e o processo não retoma uma entrega interrompida.
+As novas tentativas são da fila de e-mail ([ADR 0063](0063-fila-de-email.md)). Ela guarda o link e o endereço cifrados até a mensagem sair, vencer ou ser descartada, e repete a mesma mensagem em vez de emitir outro link. Os trabalhos comuns continuam sem guardar endereço, link, token ou corpo.
 
 O envio depende do acesso ao e-mail. O limite de tentativas é do MC03-04 e o atendimento a quem perdeu o endereço é do OP-04.

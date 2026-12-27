@@ -93,6 +93,21 @@ test("sair pelo formulário simples também apaga o envio pendente da aba", asyn
   expect(await page.evaluate(() => sessionStorage.getItem("tarefas.envio"))).toBeNull();
 });
 
+test("falha na saída mantém a tela e oferece nova tentativa", async ({ page }) => {
+  await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
+  await page.route(
+    "**/api/sair",
+    (rota) => rota.fulfill({ status: 503, body: "Não foi possível sair." }),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/aceite$/);
+  await expect(page.getByRole("alert")).toContainText("Não foi possível sair. Tente de novo.");
+  await expect(page.getByRole("button", { name: "Sair" })).toBeEnabled();
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(ENDERECOS.painel);
+});
+
 test("aceita sem JavaScript", async ({ browser, baseURL }) => {
   const contexto = await browser.newContext({
     javaScriptEnabled: false,

@@ -14,3 +14,9 @@ CREATE POLICY titular ON draft_keys TO app_person
   USING (owner_id = (SELECT current_owner_id()))
   WITH CHECK (owner_id = (SELECT current_owner_id()));
 GRANT SELECT, INSERT, UPDATE ON draft_keys TO app_person;
+
+-- O executor vê só o prazo e só apaga com um dia de folga; não lê conta, navegador nem chave.
+CREATE POLICY limpeza_le ON draft_keys FOR SELECT TO app_worker USING (true);
+CREATE POLICY limpeza_apaga ON draft_keys FOR DELETE TO app_worker
+  USING (expires_at < now() - interval '24 hours');
+GRANT SELECT (expires_at), DELETE ON draft_keys TO app_worker;

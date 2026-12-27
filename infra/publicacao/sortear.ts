@@ -13,6 +13,7 @@ import {
   BYTES_DO_SEGREDO,
   carregarAmbientes,
   impressaoDoSegredo,
+  SEGREDO_DO_EMAIL,
   SEGREDOS_SORTEADOS,
 } from "./alvo.ts";
 import { executar } from "./lib/comando.ts";
@@ -43,11 +44,15 @@ function sortear(argumentos: string[]) {
     throw new Error("Recusado: o arquivo com os valores fica fora do repositório.");
   }
 
-  const valores = SEGREDOS_SORTEADOS.map(
+  const valores = [...SEGREDOS_SORTEADOS, SEGREDO_DO_EMAIL].map(
     (segredo) => [segredo, randomBytes(BYTES_DO_SEGREDO).toString("base64url")] as const,
   );
   // Com os nomes que o GitHub usa. `wx`: nunca por cima do que existe.
-  const linhas = valores.map(([segredo, valor]) => `${nome.toUpperCase()}_${segredo}=${valor}\n`);
+  // O do e-mail nasce como a versão 1; a impressão é do segredo, sem o número.
+  const linhas = valores.map(([segredo, valor]) => {
+    const versao = segredo === SEGREDO_DO_EMAIL ? "1:" : "";
+    return `${nome.toUpperCase()}_${segredo}=${versao}${valor}\n`;
+  });
   writeFileSync(saida, linhas.join(""), { flag: "wx", mode: 0o600 });
   const impressoesDosSegredos = Object.fromEntries(
     valores.map(([segredo, valor]) => [segredo, impressaoDoSegredo(segredo, nome, valor)]),
