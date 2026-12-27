@@ -1,0 +1,7 @@
+provas/so-mac-casca-sair-pendente (1c74c4aef5ccbed0f3b2c609d27c4637079c64cc): VERMELHO
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 169 s, 63 passaram, 3 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › sair da conta › com mudanças sem enviar, diz quantas são e só descarta depois de confirmar ⇒ Error: expect(received).toBe(expected) // Object.is equality Expected: false Received: true
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › sair da conta › o número que muda entre a escolha e o pedido volta a ser perguntado ⇒ Test timeout of 30000ms exceeded.
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › sair da conta › sem nada pendente, pede uma confirmação e sai ⇒ Error: expect(locator).toHaveText(expected) failed Locator: locator('.casca-saida').getByRole('heading') Expected: "Sair da conta neste Mac?" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toHaveText" locator('.casca-saida').getByRole('heading') with timeout 5000ms - waiting for loc
