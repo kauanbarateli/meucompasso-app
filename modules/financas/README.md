@@ -1,0 +1,33 @@
+# Finanças
+
+Conta a pagar com baixa, valor a receber, repetição, contas bancárias, lançamentos, saldo e valores ocultos. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
+Orçamento, metas, gastos por semana e por mês, cartão com parcelas e faturas.
+
+## Portas
+
+- `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado, previsto e gastos por período.
+- `contrato`: formatos dos comandos e das respostas.
+- `interface`: `TelaFinancas` (contas, lançamentos, gastos, orçamento, metas e cartões), `blocoDeContasAPagar` e `blocoDeOrcamento`.
+- `servidor`: `criarFinancasNoServidor({ ids })` e `contasParaAvisos`, com que o aplicativo liga a conta a pagar à Central.
+
+## Regras
+
+- **Só no aplicativo.** Nenhum cliente de fora alcança o dinheiro até o ticket dos agentes (MC26-01).
+- **Valor é centavo inteiro**, de R$ 0,01 a R$ 9.999.999,99.
+- **A baixa é uma só.** Pagar é uma edição da conta, e o pagamento vai para linha própria, com o valor e o dia. Desfazer encerra a linha, sem apagar.
+- **O tipo do registro é `contaapagar`**: "conta", sozinho, é a conta do Meu Compasso.
+- **Saldo se calcula** do saldo inicial e dos lançamentos; previsto não entra. Sem conta bancária é "sem saldo".
+- **Baixa e lançamento** nascem e se desfazem na mesma transação; o identificador é o mesmo.
+- **Valores ocultos:** a preferência é da conta, e a resposta não traz número, nem a forma do gráfico.
+- **Gasto** é a saída já paga, no dia do pagamento, no fuso da conta. Transferência, previsto e excluído não entram.
+- **A soma dos gastos existe uma vez:** o banco soma por dia e categoria, e `gastosDoPeriodo` monta o resto. A tela não soma.
+- **Semana** são os sete dias com hoje, contra os sete anteriores. **Mês** vai até hoje, e a comparação só até onde o anterior tem dia.
+- **Nome e valor** não vão para recibo, diário, erro nem diagnóstico.
+- **Excluir** pode ser desfeito por 30 dias. Conta a pagar já paga que se exclui mantém o lançamento, que passa a poder ser excluído.
+- **Paga não muda de valor**, e a baixa leva o valor que a pessoa viu.
+- **Repetição:** a regra gera contas comuns, até 12 meses adiante, pela fila. O paga e o ajustado à mão não mudam.
+- **A receber** é previsão: a baixa cria a entrada. Não avisa.
+- **Cartão:** compra não é gasto; o gasto nasce do pagamento, pelas categorias das compras. A fatura se calcula dos itens e das partes dos pagamentos, sem total guardado.
+- **Fatura** leva o nome do mês em que vence. Compra no dia do fechamento cai na seguinte. Dia 29 a 31 em mês curto é o último dia.
+
+As decisões estão nos ADRs 0080, 0088, 0091 e 0092.
