@@ -145,3 +145,15 @@ export function validarAutorizacao(entrada: unknown) {
   }
   return lerObjeto(manual, entrada);
 }
+
+export const respostaConexoesDeTranscricao = z.strictObject({
+  devices: z.array(
+    z.strictObject({
+      id: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      name: z.string(),
+      app_version: z.string(),
+      last_contact_at: z.iso.datetime(),
+      last_received_at: z.iso.datetime().nullable(),
+    }),
+  ),
+});

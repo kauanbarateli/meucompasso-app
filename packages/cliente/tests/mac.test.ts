@@ -429,7 +429,7 @@ describe("entrada do Mac pela ponte", () => {
 });
 
 describe("Hábitos pela ponte do Mac", () => {
-  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito"])(
+  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito", "conexoes-transcricao"])(
     "leva a consulta de %s",
     async (nome) => {
       const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
@@ -450,6 +450,7 @@ describe("Hábitos pela ponte do Mac", () => {
     "desarquivar-habito",
     "marcar-dia",
     "desmarcar-dia",
+    "encerrar-conexao-transcricao",
   ])("leva o comando de %s e recebe o recibo", async (nome) => {
     const pedido = ler(`pedido.${nome}.exemplo.json`);
     const exemplo = ler("resposta.recibo.exemplo.json");

@@ -170,6 +170,33 @@
     }
   },
   "paths": {
+    "/v1/timbro/account": {
+      "get": {
+        "summary": "Consultar a conta conectada e as versões aceitas",
+        "responses": {
+          "200": {
+            "description": "Conta da própria credencial, com e-mail mascarado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "email", "lastReceivedAt", "acceptedContractVersions"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "email": { "type": "string" },
+                    "lastReceivedAt": { "type": ["string", "null"], "format": "date-time" },
+                    "acceptedContractVersions": { "type": "array", "items": { "type": "integer" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credencial ou aparelho encerrado" },
+          "403": { "description": "Capacidade ou aceite ausente" }
+        }
+      }
+    },
     "/v1/timbro/publications/{publicationId}": {
       "put": {
         "operationId": "authorize",

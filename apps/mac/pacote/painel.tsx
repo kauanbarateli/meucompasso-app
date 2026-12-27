@@ -13,6 +13,7 @@ import {
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
+import { DispositivosDeTranscricao } from "@app/reunioes/interface";
 import {
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
@@ -95,6 +96,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: ConexoesNoMac,
+  },
+  {
+    id: "dispositivos",
+    modulo: "reunioes",
+    titulo: "Dispositivos",
+    icone: "permissao",
+    endereco: "/ajustes/dispositivos",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: true,
+    Secao: DispositivosDeTranscricao,
   },
   {
     id: "inteligencia-artificial",

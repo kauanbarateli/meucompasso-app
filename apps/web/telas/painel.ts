@@ -1,3 +1,4 @@
+import { DispositivosDeTranscricao } from "@app/reunioes/interface";
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
 import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
@@ -71,6 +72,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: true,
     Secao: ConexoesWeb,
+  },
+  {
+    id: "dispositivos",
+    modulo: "reunioes",
+    titulo: "Dispositivos",
+    icone: "permissao",
+    endereco: "/ajustes/dispositivos",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: true,
+    Secao: DispositivosDeTranscricao,
   },
   {
     id: "baixar-dados",
