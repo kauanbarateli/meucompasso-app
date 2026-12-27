@@ -1,0 +1,55 @@
+provas/uso-ambiente-202 (15ac6f0120220ef331d160d7845824bf635100f3): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 37 s
+  $ tsc -b
+  apps/web/servidor/montagem.ts(881,5): error TS2353: Object literal may only specify known properties, and 'aoChegarTranscricao' does not exist in type 'Montagem'.
+  modules/assistente/tests/regras.test.ts(8,14): error TS2352: Conversion of type '{ nome: string; risco: RiscoDaAcao; modulos: string[]; }' to type 'ModeloDeRegra' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' 
+    Type '{ nome: string; risco: RiscoDaAcao; modulos: string[]; }' is missing the following properties from type 'ModeloDeRegra': titulo, descricao, fonte, escopo, and 9 more.
+  modules/tarefas/servidor.ts(202,3): error TS2322: Type 'boolean' is not assignable to type 'true'.
+  apps/web/app/api/v1/timbro/[...caminho]/route.ts(6,19): error TS2339: Property 'aoChegarTranscricao' does not exist on type 'Montagem'.
+  apps/web/servidor/montagem.ts(881,5): error TS2353: Object literal may only specify known properties, and 'aoChegarTranscricao' does not exist in type 'Montagem'.
+  modules/tarefas/servidor.ts(202,3): error TS2322: Type 'boolean' is not assignable to type 'true'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2070 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
+uso: failure, 88 s, 52 passaram, 1 falharam, 0 pulados
+  subir de novo guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida ⇒ AssertionError: expected 'A compilação falhou e nada mudou. O m…' to be '' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/infra/uso/tests/subir.test.ts:44:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vi
+  (o roteiro ou os testes não chegaram a rodar)
+  app/api/v1/timbro/[...caminho]/route.ts(6,19): error TS2339: Property 'aoChegarTranscricao' does not exist on type 'Montagem'.
+  servidor/montagem.ts(881,5): error TS2353: Object literal may only specify known properties, and 'aoChegarTranscricao' does not exist in type 'Montagem'.
+  ../../modules/tarefas/servidor.ts(202,3): error TS2322: Type 'boolean' is not assignable to type 'true'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
+  ❯ unidade infra/uso/tests/subir.test.ts (1 test | 1 failed) 5195ms
+  ❯ subir de novo (1)
+  × guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida 4852ms
+  ✓ banco apps/web/tests/pedido-de-exclusao.banco.test.ts (11 tests) 2994ms
+  ✓ o pedido avisa por e-mail com a data e o caminho, e o correio que falha não o impede 329ms
+  ✓ dois pedidos juntos: um vale, o outro ouve que a conta já está suspensa 312ms
+  ✓ quem esqueceu a senha recupera durante a espera, entra e só então desiste 548ms
+  ✓ com a cópia atrasada a escrita pausa, e o pedido de exclusão continua 307ms
