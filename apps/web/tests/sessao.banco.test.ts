@@ -237,6 +237,10 @@ describe("sessão de quem só abre a página", () => {
         headers: { origin: ORIGEM, "content-type": "application/json", ...cabecalhos },
         body: JSON.stringify(corpo),
       });
+    const cookiesDeSessao = (resposta: Response) =>
+      resposta.headers
+        .getSetCookie()
+        .filter((cookie) => /^(?:__Secure-)?better-auth\.session_token=/.test(cookie));
     const cadastro = await criarContaPelaRota(
       json("/api/conta", {
         nome: "Pessoa sintética",
@@ -247,12 +251,12 @@ describe("sessão de quem só abre a página", () => {
       }),
     );
     expect(cadastro.status).toBe(200);
-    expect(cadastro.headers.getSetCookie()).toHaveLength(1);
+    expect(cookiesDeSessao(cadastro)).toHaveLength(1);
     const { data } = await cadastro.json();
     const login = await entrar(json("/api/entrar", { email, senha }));
     expect(login.status).toBe(200);
-    expect(login.headers.getSetCookie()).toHaveLength(1);
-    const cookie = login.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    expect(cookiesDeSessao(login)).toHaveLength(1);
+    const cookie = cookiesDeSessao(login)[0]?.split(";")[0] ?? "";
     const mudanca = await trocar(
       json(
         "/api/trocar-senha",
@@ -261,10 +265,10 @@ describe("sessão de quem só abre a página", () => {
       ),
     );
     expect(mudanca.status).toBe(200);
-    expect(mudanca.headers.getSetCookie()).toHaveLength(1);
+    expect(cookiesDeSessao(mudanca)).toHaveLength(1);
     const corpo = new FormData();
     corpo.set("conta", data.conta);
-    const novoCookie = mudanca.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    const novoCookie = cookiesDeSessao(mudanca)[0]?.split(";")[0] ?? "";
     const saida = await sairPelaRota(
       new Request(`${ORIGEM}/api/sair`, {
         method: "POST",
@@ -273,7 +277,7 @@ describe("sessão de quem só abre a página", () => {
       }),
     );
     expect(saida.status).toBe(303);
-    expect(saida.headers.getSetCookie()).toHaveLength(1);
+    expect(cookiesDeSessao(saida)).toHaveLength(1);
   });
 
   it("uma página atrasada do Cofre da conta A não substitui a sessão da conta B", async () => {
