@@ -1,0 +1,31 @@
+provas/foco-tipos-copias-1 (454ffffe42a35fb7e1dd16186f6bec93e0ba1767): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts(97,27): error TS2353: Object literal may only specify known properties, and 'armazenamento' does not exist in type 'FontesDaApi'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2277 files in 1838ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
