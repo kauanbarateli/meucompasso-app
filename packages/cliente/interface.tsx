@@ -171,6 +171,7 @@ interface EntradaDoDialogo {
   estado: Record<string, unknown>;
   endereco: string;
   segurada: () => boolean;
+  avisar: () => void;
 }
 
 const entradasDosDialogos = new Map<HTMLDialogElement, EntradaDoDialogo>();
@@ -272,7 +273,14 @@ function useFechamentoDaJanela({
     };
     const retirarSinal = janelas.registrar({ segurada, temTexto: () => false });
     const dialogo = dialogoRef?.current;
-    if (dialogo) entradasDosDialogos.set(dialogo, { marca, estado, endereco, segurada });
+    if (dialogo)
+      entradasDosDialogos.set(dialogo, {
+        marca,
+        estado,
+        endereco,
+        segurada,
+        avisar: avisarDaVoltaImpedida,
+      });
     const concluir = () => {
       if (finalizada) return;
       finalizada = true;
@@ -302,6 +310,7 @@ function useFechamentoDaJanela({
         evento.stopImmediatePropagation();
         restaurar();
         for (const entrada of internas) history.pushState(entrada.estado, "", entrada.endereco);
+        internas.findLast((entrada) => entrada.segurada())?.avisar();
         return;
       }
       if (!voltaSolicitada && segurada()) {
@@ -368,6 +377,132 @@ function useFechamentoDaJanela({
   return { fechar: () => fechar.current(), finalizar: () => finalizar.current() };
 }
 
+/** Protege uma janela sem guardar seu conteúdo. `mudou` deve ler o valor atual no momento da saída. */
+export function useJanelaComRascunho({
+  dialogoRef,
+  mudou,
+  ocupado,
+  aoFechar,
+}: {
+  dialogoRef: RefObject<HTMLDialogElement | null>;
+  mudou: () => boolean;
+  ocupado: () => boolean;
+  aoFechar: () => void;
+}) {
+  const cliente = useCliente();
+  const registro = useContext(ContextoDeJanelas);
+  const atual = useRef({ mudou, ocupado });
+  atual.current = { mudou, ocupado };
+  const [perguntando, setPerguntando] = useState(false);
+  const perguntaAberta = useRef(false);
+  const continuarRef = useRef<HTMLButtonElement>(null);
+  const focoAnterior = useRef<HTMLElement | null>(null);
+  const ultimoCampo = useRef<HTMLElement | null>(null);
+  const restaurarFoco = useRef(false);
+  useLayoutEffect(() => {
+    const dialogo = dialogoRef.current;
+    if (!dialogo) return;
+    const lembrar = (evento: FocusEvent) => {
+      if (
+        evento.target instanceof HTMLElement &&
+        evento.target.matches("input, textarea, select, [contenteditable=true]")
+      )
+        ultimoCampo.current = evento.target;
+    };
+    dialogo.addEventListener("focusin", lembrar);
+    return () => dialogo.removeEventListener("focusin", lembrar);
+  }, [dialogoRef]);
+  const autorizado = useRef(false);
+  const fechamentoPendente = useRef(false);
+  const coberta = () =>
+    typeof cliente.segurarJanelas === "function"
+      ? cliente.segurarJanelas()
+      : Boolean(cliente.segurarJanelas);
+  const abrirPergunta = () => {
+    if (perguntaAberta.current || atual.current.ocupado() || coberta()) return;
+    const foco = document.activeElement;
+    focoAnterior.current =
+      foco instanceof HTMLElement &&
+      foco.matches("input, textarea, select, [contenteditable=true]") &&
+      dialogoRef.current?.contains(foco)
+        ? foco
+        : ultimoCampo.current;
+    perguntaAberta.current = true;
+    setPerguntando(true);
+  };
+  const { fechar: fecharHistorico, finalizar } = useHistoricoDoDialogo({
+    dialogoRef,
+    segurar: () =>
+      atual.current.ocupado() ||
+      perguntaAberta.current ||
+      (!autorizado.current && atual.current.mudou()),
+    aoImpedirVolta: abrirPergunta,
+    aoFechar,
+  });
+  useProtegerRascunho(() => !autorizado.current && atual.current.mudou());
+  useLayoutEffect(() => {
+    if (perguntando) continuarRef.current?.focus();
+    else if (restaurarFoco.current) {
+      restaurarFoco.current = false;
+      const anterior = focoAnterior.current;
+      (anterior?.isConnected
+        ? anterior
+        : dialogoRef.current?.querySelector<HTMLElement>("input, textarea, select")
+      )?.focus();
+    }
+  }, [perguntando, dialogoRef]);
+  const tentarFechar = () => {
+    if (!fechamentoPendente.current || coberta() || atual.current.ocupado()) return;
+    fechamentoPendente.current = false;
+    fecharHistorico();
+  };
+  const tentarAtual = useRef(tentarFechar);
+  tentarAtual.current = tentarFechar;
+  useEffect(() => registro?.observar(() => tentarAtual.current()), [registro]);
+  useEffect(() => {
+    tentarAtual.current();
+  });
+  function fechar() {
+    if (perguntaAberta.current || coberta() || atual.current.ocupado()) return;
+    if (!autorizado.current && atual.current.mudou()) return abrirPergunta();
+    fechamentoPendente.current = true;
+    tentarFechar();
+  }
+  function continuar() {
+    if (!perguntaAberta.current) return;
+    perguntaAberta.current = false;
+    restaurarFoco.current = true;
+    setPerguntando(false);
+  }
+  function descartar() {
+    if (coberta() || atual.current.ocupado()) return;
+    autorizado.current = true;
+    registro?.notificar();
+    perguntaAberta.current = false;
+    setPerguntando(false);
+    fechamentoPendente.current = true;
+    tentarFechar();
+  }
+  function salvo() {
+    autorizado.current = true;
+    registro?.notificar();
+    perguntaAberta.current = false;
+    setPerguntando(false);
+    fechamentoPendente.current = true;
+    tentarFechar();
+  }
+  return {
+    fechar,
+    finalizar,
+    perguntando,
+    continuarRef,
+    continuar,
+    descartar,
+    salvo,
+    perguntar: abrirPergunta,
+  };
+}
+
 let saidaDoApp: symbol | null = null;
 
 /** A casca já decidiu sair desta página por inteiro. */
@@ -393,28 +528,32 @@ export function navegarSemAvisoDeRascunho(navegar: () => void) {
 }
 
 /** O sinal só informa se há texto; o conteúdo fica exclusivamente na tela. */
-export function useProtegerRascunho(ativo: boolean) {
+export function useProtegerRascunho(ativo: boolean | (() => boolean)) {
   const janelas = useContext(ContextoDeJanelas);
   if (!janelas) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
   const atual = useRef(ativo);
   atual.current = ativo;
+  const ativoAgora = useCallback(
+    () => (typeof atual.current === "function" ? atual.current() : atual.current),
+    [],
+  );
   useLayoutEffect(
-    () => janelas.registrar({ segurada: () => false, temTexto: () => atual.current }),
-    [janelas],
+    () => janelas.registrar({ segurada: () => false, temTexto: ativoAgora }),
+    [janelas, ativoAgora],
   );
   useLayoutEffect(() => {
     atual.current = ativo;
     janelas.notificar();
-    if (!ativo) return;
+    if (ativo === false) return;
     // Voltar para outro documento pode descarregar a página antes de a janela reagir.
     const proteger = (evento: BeforeUnloadEvent) => {
-      if (saidaDoApp) return;
+      if (saidaDoApp || !ativoAgora()) return;
       evento.preventDefault();
       evento.returnValue = true;
     };
     window.addEventListener("beforeunload", proteger);
     return () => window.removeEventListener("beforeunload", proteger);
-  }, [janelas, ativo]);
+  }, [janelas, ativo, ativoAgora]);
 }
 
 /** A mesma porta, que avisa quem pediu quando um comando é aplicado. */

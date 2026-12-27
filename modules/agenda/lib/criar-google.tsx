@@ -2,7 +2,7 @@
 
 import { type Fuso, instanteDaParede } from "@app/base/tempo";
 import { criarOperacao, type Operacao } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -11,9 +11,10 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import { ConfirmacaoDeOperacao, type SituacaoDaConfirmacao } from "@app/ui/confirmacao";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { fimExclusivo, mostrarCampoGoogle } from "./campos-google.ts";
 import { useAgendaNoMac } from "./no-mac.tsx";
@@ -102,10 +103,35 @@ export function CriarGoogle({
   const [descricao, setDescricao] = useState("");
   const [aviso, setAviso] = useState<"" | "sim" | "nao">("");
   const [erro, setErro] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState(false);
+  const [ocupado, setOcupadoEstado] = useState(false);
+  const ocupadoRef = useRef(false);
+  function setOcupado(valor: boolean) {
+    ocupadoRef.current = valor;
+    setOcupadoEstado(valor);
+  }
   const [operacaoId, setOperacaoId] = useState<string | null>(null);
   const pendente = useRef<{ id: string; envelope: Operacao } | null>(null);
   const [estado, setEstado] = useState<Estado | null>(null);
+  const protecao = useJanelaComRascunho({
+    dialogoRef: janela,
+    ocupado: () => ocupadoRef.current,
+    mudou: () => {
+      const d = janela.current;
+      if (!d?.open) return false;
+      const campo = (sufixo: string) =>
+        d.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id$="-${sufixo}"]`)?.value ?? "";
+      const inteiro = d.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? false;
+      return (
+        campo("titulo") !== "" ||
+        campo("local") !== "" ||
+        campo("descricao") !== "" ||
+        inteiro ||
+        campo("inicio") !== `${dia}T09:00` ||
+        campo("fim") !== `${dia}T10:00`
+      );
+    },
+    aoFechar,
+  });
   const escolhida = lista?.find((item) => item.id === calendario);
   const atualizarAgendas = useCallback(async () => {
     try {
@@ -279,6 +305,7 @@ export function CriarGoogle({
       setOcupado(false);
     }
   }
+  let confirmacaoVisual: ReactNode = null;
   if (operacaoId && estado) {
     const c = estado.content;
     const situacao: SituacaoDaConfirmacao =
@@ -320,7 +347,7 @@ export function CriarGoogle({
                           expired: { seen: true, next: false },
                         }),
                     };
-    return (
+    confirmacaoVisual = (
       <ConfirmacaoDeOperacao
         ref={confirmar}
         titulo="Conferir criação"
@@ -348,139 +375,155 @@ export function CriarGoogle({
     );
   }
   return (
-    <Dialogo
-      ref={janela}
-      aria-label="Criar evento no Google"
-      onClose={() => {
-        if (mudando.current) {
-          mudando.current = false;
-          return;
-        }
-        aoFechar();
-      }}
-    >
-      <DialogoCabecalho>
-        <h2>Criar evento no Google</h2>
-      </DialogoCabecalho>
-      <DialogoCorpo>
-        {semRede && <p role="status">Sem internet. Para criar no Google, conecte-se.</p>}
-        {erro && <p role="alert">{erro}</p>}
-        <fieldset disabled={Boolean(pendente.current)}>
-          {lista?.length === 0 && <p>Não há agenda própria conectada e visível.</p>}
-          <CampoEscolha
-            id={`${id}-agenda`}
-            rotulo="Conta e calendário"
-            value={calendario}
-            onChange={(e) => setCalendario(e.currentTarget.value)}
+    <>
+      {confirmacaoVisual}
+      <Dialogo
+        ref={janela}
+        aria-label="Criar evento no Google"
+        onClose={() => {
+          if (mudando.current) {
+            mudando.current = false;
+            return;
+          }
+          protecao.finalizar();
+        }}
+        onCancel={(evento) => {
+          evento.preventDefault();
+          protecao.fechar();
+        }}
+      >
+        <DialogoCabecalho>
+          <h2>Criar evento no Google</h2>
+        </DialogoCabecalho>
+        {protecao.perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={protecao.continuarRef}
+              continuar={protecao.continuar}
+              descartar={protecao.descartar}
+            />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={protecao.perguntando}>
+          {semRede && <p role="status">Sem internet. Para criar no Google, conecte-se.</p>}
+          {erro && <p role="alert">{erro}</p>}
+          <fieldset disabled={Boolean(pendente.current)}>
+            {lista?.length === 0 && <p>Não há agenda própria conectada e visível.</p>}
+            <CampoEscolha
+              id={`${id}-agenda`}
+              rotulo="Conta e calendário"
+              value={calendario}
+              onChange={(e) => setCalendario(e.currentTarget.value)}
+            >
+              <option value="">Escolha</option>
+              {lista?.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.conta} · {item.calendario}
+                </option>
+              ))}
+            </CampoEscolha>
+            {escolhida?.operacao && (
+              <p>
+                Há uma criação pendente nesta agenda.{" "}
+                <Botao
+                  onClick={() =>
+                    void (async () => {
+                      try {
+                        const op = escolhida.operacao?.id;
+                        if (!op) return;
+                        await ler(op);
+                        mudando.current = true;
+                        janela.current?.close();
+                        setOperacaoId(op);
+                      } catch {
+                        setErro("Não foi possível conferir a criação pendente.");
+                      }
+                    })()
+                  }
+                  disabled={semRede}
+                >
+                  Conferir criação pendente
+                </Botao>
+              </p>
+            )}
+            {escolhida && !escolhida.podeEscrever && (
+              <p>
+                Autorize a escrita para criar eventos. Se recusar, a leitura continua.{" "}
+                <Botao disabled={semRede} onClick={() => void autorizar()}>
+                  Autorizar edição
+                </Botao>
+              </p>
+            )}
+            <Campo
+              id={`${id}-titulo`}
+              rotulo="Título"
+              value={titulo}
+              onChange={(e) => setTitulo(e.currentTarget.value)}
+            />
+            <label>
+              <input
+                type="checkbox"
+                checked={diaInteiro}
+                onChange={(e) => {
+                  const diaTodo = e.currentTarget.checked;
+                  setDiaInteiro(diaTodo);
+                  setInicio(diaTodo ? inicio.slice(0, 10) : `${inicio.slice(0, 10)}T09:00`);
+                  setFim(diaTodo ? fim.slice(0, 10) : `${fim.slice(0, 10)}T10:00`);
+                }}
+              />{" "}
+              Dia inteiro
+            </label>
+            <Campo
+              id={`${id}-inicio`}
+              rotulo="Início"
+              type={diaInteiro ? "date" : "datetime-local"}
+              value={inicio}
+              onChange={(e) => setInicio(e.currentTarget.value)}
+            />
+            <Campo
+              id={`${id}-fim`}
+              rotulo="Fim"
+              type={diaInteiro ? "date" : "datetime-local"}
+              value={fim}
+              onChange={(e) => setFim(e.currentTarget.value)}
+            />
+            <Campo
+              id={`${id}-local`}
+              rotulo="Local"
+              value={local}
+              onChange={(e) => setLocal(e.currentTarget.value)}
+            />
+            <label htmlFor={`${id}-descricao`}>Descrição</label>
+            <textarea
+              id={`${id}-descricao`}
+              value={descricao}
+              onChange={(e) => setDescricao(e.currentTarget.value)}
+            />
+            <CampoEscolha
+              id={`${id}-avisar`}
+              rotulo="Avisar convidados"
+              value={aviso}
+              onChange={(e) => setAviso(e.currentTarget.value as typeof aviso)}
+            >
+              <option value="">Escolha</option>
+              <option value="nao">Não avisar</option>
+              <option value="sim">Avisar os convidados do evento</option>
+            </CampoEscolha>
+          </fieldset>
+        </DialogoCorpo>
+        <DialogoRodape hidden={protecao.perguntando}>
+          <Botao variante="texto" onClick={protecao.fechar}>
+            Voltar
+          </Botao>
+          <Botao
+            disabled={semRede || !escolhida?.podeEscrever || !aviso}
+            carregando={ocupado}
+            onClick={() => void propor()}
           >
-            <option value="">Escolha</option>
-            {lista?.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.conta} · {item.calendario}
-              </option>
-            ))}
-          </CampoEscolha>
-          {escolhida?.operacao && (
-            <p>
-              Há uma criação pendente nesta agenda.{" "}
-              <Botao
-                onClick={() =>
-                  void (async () => {
-                    try {
-                      const op = escolhida.operacao?.id;
-                      if (!op) return;
-                      await ler(op);
-                      mudando.current = true;
-                      janela.current?.close();
-                      setOperacaoId(op);
-                    } catch {
-                      setErro("Não foi possível conferir a criação pendente.");
-                    }
-                  })()
-                }
-                disabled={semRede}
-              >
-                Conferir criação pendente
-              </Botao>
-            </p>
-          )}
-          {escolhida && !escolhida.podeEscrever && (
-            <p>
-              Autorize a escrita para criar eventos. Se recusar, a leitura continua.{" "}
-              <Botao disabled={semRede} onClick={() => void autorizar()}>
-                Autorizar edição
-              </Botao>
-            </p>
-          )}
-          <Campo
-            id={`${id}-titulo`}
-            rotulo="Título"
-            value={titulo}
-            onChange={(e) => setTitulo(e.currentTarget.value)}
-          />
-          <label>
-            <input
-              type="checkbox"
-              checked={diaInteiro}
-              onChange={(e) => {
-                const diaTodo = e.currentTarget.checked;
-                setDiaInteiro(diaTodo);
-                setInicio(diaTodo ? inicio.slice(0, 10) : `${inicio.slice(0, 10)}T09:00`);
-                setFim(diaTodo ? fim.slice(0, 10) : `${fim.slice(0, 10)}T10:00`);
-              }}
-            />{" "}
-            Dia inteiro
-          </label>
-          <Campo
-            id={`${id}-inicio`}
-            rotulo="Início"
-            type={diaInteiro ? "date" : "datetime-local"}
-            value={inicio}
-            onChange={(e) => setInicio(e.currentTarget.value)}
-          />
-          <Campo
-            id={`${id}-fim`}
-            rotulo="Fim"
-            type={diaInteiro ? "date" : "datetime-local"}
-            value={fim}
-            onChange={(e) => setFim(e.currentTarget.value)}
-          />
-          <Campo
-            id={`${id}-local`}
-            rotulo="Local"
-            value={local}
-            onChange={(e) => setLocal(e.currentTarget.value)}
-          />
-          <label htmlFor={`${id}-descricao`}>Descrição</label>
-          <textarea
-            id={`${id}-descricao`}
-            value={descricao}
-            onChange={(e) => setDescricao(e.currentTarget.value)}
-          />
-          <CampoEscolha
-            id={`${id}-avisar`}
-            rotulo="Avisar convidados"
-            value={aviso}
-            onChange={(e) => setAviso(e.currentTarget.value as typeof aviso)}
-          >
-            <option value="">Escolha</option>
-            <option value="nao">Não avisar</option>
-            <option value="sim">Avisar os convidados do evento</option>
-          </CampoEscolha>
-        </fieldset>
-      </DialogoCorpo>
-      <DialogoRodape>
-        <Botao variante="texto" onClick={aoFechar}>
-          Voltar
-        </Botao>
-        <Botao
-          disabled={semRede || !escolhida?.podeEscrever || !aviso}
-          carregando={ocupado}
-          onClick={() => void propor()}
-        >
-          Conferir criação
-        </Botao>
-      </DialogoRodape>
-    </Dialogo>
+            Conferir criação
+          </Botao>
+        </DialogoRodape>
+      </Dialogo>
+    </>
   );
 }

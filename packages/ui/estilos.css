@@ -981,3 +981,8 @@ button.item-lista-conteudo {
   background: var(--mc-superficie-painel);
   box-shadow: var(--mc-shadow-painel);
 }
+
+.rascunho-acoes {
+  display: flex;
+  gap: var(--mc-space-12);
+}

@@ -5,8 +5,8 @@ import { FalhaDeDados } from "@app/cliente/dados";
 import {
   useCliente,
   useConsulta,
-  useHistoricoDoDialogo,
   useJanelaAberta,
+  useJanelaComRascunho,
 } from "@app/cliente/interface";
 import {
   Bloco,
@@ -19,6 +19,7 @@ import {
   DialogoRodape,
   Esqueleto,
   Icone,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { novaReserva, respostaAgendaDoPainel, respostaAgendaDoSeuDia } from "./contrato.ts";
@@ -387,6 +388,7 @@ function CamposDaReserva({
   ocupada,
   setOcupada,
   aoReservar,
+  aoSalvar,
 }: {
   tarefa: TarefaDaReserva;
   fuso: Fuso;
@@ -395,6 +397,7 @@ function CamposDaReserva({
   ocupada: boolean;
   setOcupada: (ocupada: boolean) => void;
   aoReservar: () => void;
+  aoSalvar: () => void;
 }) {
   const cliente = useCliente();
   const id = useId();
@@ -444,7 +447,7 @@ function CamposDaReserva({
       concluida.current = true;
       setOcupada(false);
       aoReservar();
-      fechar();
+      aoSalvar();
     } catch (erro) {
       const aguardando = reservaPendente(cliente.dados, tarefa.id);
       setPedido(aguardando);
@@ -551,11 +554,28 @@ function JanelaDaReserva({
   const oferecerCampos =
     pedido || (leitura.dados && (outroHorario || !leitura.dados.occurrences.length));
   const titulo = useId();
-  const { fechar, finalizar } = useHistoricoDoDialogo({
+  const protecao = useJanelaComRascunho({
     dialogoRef: dialogo,
-    segurar: () => emAndamento.current,
+    ocupado: () => emAndamento.current,
+    mudou: () => {
+      if (reservaPendente(cliente.dados, tarefa.id)) return false;
+      const d = dialogo.current;
+      const data = d?.querySelector<HTMLInputElement>('input[name="date"]');
+      const hora = d?.querySelector<HTMLInputElement>('input[name="time"]');
+      const duracao = d?.querySelector<HTMLSelectElement>('select[id$="-duracao"]');
+      const inicial = pedido?.horario.duration_minutes ?? 30;
+      const duracaoInicial = duracoes.includes(inicial) ? String(inicial) : "custom";
+      const extra = d?.querySelector<HTMLInputElement>('input[name="custom"]');
+      return Boolean(
+        (data && data.value !== data.defaultValue) ||
+          (hora && hora.value !== hora.defaultValue) ||
+          (duracao && duracao.value !== duracaoInicial) ||
+          (extra && extra.value !== extra.defaultValue),
+      );
+    },
     aoFechar,
   });
+  const { fechar, finalizar } = protecao;
   useEffect(() => {
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);
@@ -584,34 +604,46 @@ function JanelaDaReserva({
           <Icone nome="fechar" />
         </Botao>
       </DialogoCabecalho>
-      {oferecerCampos && zona ? (
-        <CamposDaReserva
-          tarefa={tarefa}
-          fuso={zona}
-          hoje={diaCivilDe(cliente.relogio.agora(), zona)}
-          fechar={fechar}
-          ocupada={ocupada}
-          setOcupada={(valor) => {
-            emAndamento.current = valor;
-            setOcupada(valor);
-          }}
-          aoReservar={() => {
-            aoReservar();
-            void revalidar();
-          }}
-        />
-      ) : (
-        <>
-          <DialogoCorpo>
-            <HorariosJaReservados leitura={leitura} aoContinuar={() => reservarOutro(true)} />
-          </DialogoCorpo>
-          <DialogoRodape>
-            <Botao variante="horizonte" onClick={fechar}>
-              Cancelar
-            </Botao>
-          </DialogoRodape>
-        </>
+      {protecao.perguntando && (
+        <DialogoCorpo>
+          <PerguntaDeDescarte
+            continuarRef={protecao.continuarRef}
+            continuar={protecao.continuar}
+            descartar={protecao.descartar}
+          />
+        </DialogoCorpo>
       )}
+      <div hidden={protecao.perguntando}>
+        {oferecerCampos && zona ? (
+          <CamposDaReserva
+            tarefa={tarefa}
+            fuso={zona}
+            hoje={diaCivilDe(cliente.relogio.agora(), zona)}
+            fechar={fechar}
+            aoSalvar={protecao.salvo}
+            ocupada={ocupada}
+            setOcupada={(valor) => {
+              emAndamento.current = valor;
+              setOcupada(valor);
+            }}
+            aoReservar={() => {
+              aoReservar();
+              void revalidar();
+            }}
+          />
+        ) : (
+          <>
+            <DialogoCorpo>
+              <HorariosJaReservados leitura={leitura} aoContinuar={() => reservarOutro(true)} />
+            </DialogoCorpo>
+            <DialogoRodape>
+              <Botao variante="horizonte" onClick={fechar}>
+                Cancelar
+              </Botao>
+            </DialogoRodape>
+          </>
+        )}
+      </div>
     </Dialogo>
   );
 }

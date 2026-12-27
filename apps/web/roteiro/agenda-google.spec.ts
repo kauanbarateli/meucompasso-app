@@ -474,6 +474,7 @@ test("resposta de nota preserva a edição aberta no Google", async ({ page, app
     await expect(texto).toHaveValue("Texto sintético ainda não salvo");
     await expect(page).toHaveURL(/\/agenda/);
     await edicao.getByRole("button", { name: "Voltar" }).click();
+    await edicao.getByRole("button", { name: "Descartar alterações" }).click();
     await expect(edicao).toBeHidden();
     await nota.click();
     await expect(page.getByRole("textbox", { name: "Título" })).toHaveValue("Consulta sintética");
@@ -649,4 +650,82 @@ test("com Notas desligado não oferece criar nota após confirmar ausência", as
   const detalhe = page.getByRole("dialog", { name: "Consulta sintética" });
   await expect(detalhe.getByRole("button", { name: "Criar nota" })).toHaveCount(0);
   await expect(detalhe.getByRole("button", { name: "Ver transcrição" })).toHaveCount(0);
+});
+
+test("criação e alteração no Google preservam texto ao pedir saída", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "os eventos conectados chegam pelo serviço");
+  await page.route("**/api/v1/consultas/agendasGoogleParaCriar*", (rota) =>
+    rota.fulfill({ json: { data: [] } }),
+  );
+  await page.route("**/api/v1/consultas/leituraAgendaGoogle*", (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          etag: "sintetico",
+          descricao: "",
+          titulo: "Consulta sintética",
+          inicio: "2027-03-16T13:00:00Z",
+          fim: "2027-03-16T14:00:00Z",
+          local: null,
+          selo: "sintetico",
+          resumo: "",
+          conta: "Conta pessoal",
+          calendario: "Agenda",
+          convidadosIncompletos: false,
+          convidados: [],
+          operacao: null,
+        },
+      },
+    }),
+  );
+  await app.abrir();
+  await comDuasContas(page, true);
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const novo = page.getByRole("button", { name: "Novo evento no Google" });
+  await novo.click();
+  const criar = page.getByRole("dialog", { name: "Criar evento no Google" });
+  await page.keyboard.press("Escape");
+  await expect(criar).toHaveCount(0);
+  await novo.click();
+  const titulo = criar.getByLabel("Título", { exact: true });
+  await titulo.pressSequentially("Título sintético");
+  for (const saida of ["Escape", "Voltar", "navegador"] as const) {
+    await titulo.focus();
+    if (saida === "Escape") await page.keyboard.press("Escape");
+    else if (saida === "navegador") await page.goBack();
+    else await criar.getByRole("button", { name: "Voltar" }).click();
+    await expect(criar.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(criar.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await criar.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(titulo).toHaveValue("Título sintético");
+    await expect(titulo).toBeFocused();
+  }
+  await criar.getByRole("button", { name: "Voltar" }).click();
+  await criar.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(criar).toHaveCount(0);
+  await page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }).click();
+  const detalhe = page.getByRole("dialog", { name: "Consulta sintética" });
+  await detalhe.getByRole("button", { name: "Alterar no Google" }).click();
+  const alterar = page.getByRole("dialog", { name: "Alterar evento no Google" });
+  await alterar.getByRole("button", { name: "Abrir edição" }).click();
+  const descricao = alterar.getByLabel("Descrição");
+  await descricao.pressSequentially("Texto sintético");
+  for (const saida of ["Escape", "Voltar", "navegador"] as const) {
+    await descricao.focus();
+    if (saida === "Escape") await page.keyboard.press("Escape");
+    else if (saida === "navegador") await page.goBack();
+    else await alterar.getByRole("button", { name: "Voltar" }).click();
+    await expect(alterar.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await alterar.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(descricao).toHaveValue("Texto sintético");
+    await expect(descricao).toBeFocused();
+  }
+  await alterar.getByRole("button", { name: "Voltar" }).click();
+  await alterar.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(alterar).toHaveCount(0);
 });

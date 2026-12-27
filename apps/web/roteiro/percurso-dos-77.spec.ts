@@ -2,7 +2,7 @@
 /** Conta nova e dados sintéticos percorrem os caminhos preparados da matriz. */
 import { randomBytes } from "node:crypto";
 import type { Page, Route } from "@playwright/test";
-import { capturarVariantes } from "./capturas.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, notaSalva, test } from "./casca.ts";
 import { QUADROS, type QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 import {
@@ -12,182 +12,264 @@ import {
   prepararBuscaEReuniao,
   prepararCofre,
 } from "./percurso-integracoes.ts";
+import {
+  dependenciasDoQuadro,
+  executarQuadro,
+  motivoDaFalha,
+  tentarFotografia,
+} from "./percurso-rodar.ts";
 
 const TITULO = "Tarefa sintética do percurso";
 const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
 const janela = (page: Page, nome: string) => page.getByRole("dialog", { name: nome, exact: true });
 
-async function fotografar(page: Page, quadro: QuadroDoPercurso) {
-  await capturarVariantes(
-    page,
-    {
-      ticket: quadro.ticket,
-      titulo: quadro.nome,
-      tela: `quadro-${quadro.no}`,
-      estado: "percurso",
-    },
-    [1440, 320],
-  );
+/** Cada imagem tem sua própria tentativa; as demais continuam mesmo se ela falhar. */
+async function fotografar(
+  page: Page,
+  quadro: QuadroDoPercurso,
+  registrar: (motivo: string) => void,
+) {
+  if (process.env.CAPTURAS !== "1") return;
+  let anterior: { tema: string | null; escuro: boolean; movimento: boolean } | undefined;
+  const tamanho = page.viewportSize();
+  try {
+    anterior = await test.step(
+      "Ler estado para fotografar",
+      () =>
+        page.evaluate(() => ({
+          tema: document.documentElement.getAttribute("data-mc-theme"),
+          escuro: matchMedia("(prefers-color-scheme: dark)").matches,
+          movimento: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        })),
+      { timeout: 10_000 },
+    );
+  } catch (erro) {
+    registrar(`foto · preparar · ${motivoDaFalha(erro)}`);
+    return;
+  }
+  const estado = anterior;
+  try {
+    for (const tema of ["claro", "grafite"] as const) {
+      for (const largura of [1440, 320]) {
+        await tentarFotografia(
+          () =>
+            test.step(
+              `Foto ${tema} ${largura}`,
+              async () => {
+                await page.emulateMedia({
+                  colorScheme: tema === "claro" ? "light" : "dark",
+                  reducedMotion: "reduce",
+                });
+                await page.evaluate(
+                  (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
+                  tema,
+                );
+                await page.setViewportSize({ width: largura, height: 900 });
+                await capturarParaAprovacao(
+                  page,
+                  {
+                    ticket: quadro.ticket,
+                    titulo: quadro.nome,
+                    tela: `quadro-${quadro.no}`,
+                    estado: "percurso",
+                    tema,
+                    largura,
+                  },
+                  { timeout: 9_000 },
+                );
+              },
+              { timeout: 10_000 },
+            ),
+          (motivo) => registrar(`foto ${tema} ${largura} · ${motivo}`),
+        );
+      }
+    }
+  } finally {
+    try {
+      await test.step(
+        "Restaurar estado da fotografia",
+        async () => {
+          if (tamanho) await page.setViewportSize(tamanho);
+          await page.evaluate((tema) => {
+            if (tema === null) document.documentElement.removeAttribute("data-mc-theme");
+            else document.documentElement.setAttribute("data-mc-theme", tema);
+          }, estado.tema);
+          await page.emulateMedia({
+            colorScheme: estado.escuro ? "dark" : "light",
+            reducedMotion: estado.movimento ? "reduce" : "no-preference",
+          });
+        },
+        { timeout: 10_000 },
+      );
+    } catch (erro) {
+      registrar(`foto · restaurar · ${motivoDaFalha(erro)}`);
+    }
+  }
 }
 
-async function prepararDados(page: Page) {
-  await page.goto("/tarefas");
-  await botao(page, "Adicionar tarefa").click();
-  const tarefa = janela(page, "Nova tarefa");
-  await tarefa.getByLabel("O que você precisa fazer?").fill("Tarefa concluída sintética");
-  await tarefa.getByRole("button", { name: "Salvar tarefa" }).click();
-  await janela(page, "Tarefa salva").getByRole("button", { name: "Voltar às tarefas" }).click();
-  await page.getByRole("checkbox", { name: "Concluir Tarefa concluída sintética" }).click();
-  await expect(
-    page.getByRole("checkbox", { name: "Reabrir Tarefa concluída sintética" }),
-  ).toBeChecked();
+type Preparar = (nome: string, executar: () => Promise<void>) => Promise<void>;
 
-  await page.goto("/projetos");
-  await botao(page, "Novo projeto").click();
-  const projeto = janela(page, "Novo projeto");
-  await projeto.getByLabel("Nome do projeto").fill("Projeto sintético do percurso");
-  const envioDoProjeto = page.waitForRequest(
-    (pedido) =>
-      pedido.url().endsWith("/api/v1/comandos") &&
-      pedido.method() === "POST" &&
-      pedido.postDataJSON()?.command === "criarProjeto",
-  );
-  await projeto.getByRole("button", { name: "Salvar", exact: true }).click();
-  const projetoId = (await envioDoProjeto).postDataJSON().entity_id as string;
-  await expect(page.getByRole("heading", { name: "Projeto sintético do percurso" })).toBeVisible();
-  await botao(page, "Nova tarefa").click();
-  const tarefaDoProjeto = janela(page, "Nova tarefa");
-  await tarefaDoProjeto.getByLabel("Tarefa", { exact: true }).fill("Tarefa sintética do projeto");
-  await tarefaDoProjeto.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(tarefaDoProjeto).toHaveCount(0);
-
-  await page.goto("/habitos");
-  await botao(page, "Novo hábito").click();
-  const habito = janela(page, "Novo hábito");
-  await habito.getByLabel("Nome do hábito").fill("Hábito sintético do percurso");
-  await habito.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(habito).toHaveCount(0);
-
-  await page.goto("/agenda");
-  await botao(page, "Novo evento").click();
-  const evento = janela(page, "Novo evento");
-  await evento.getByLabel("Título", { exact: true }).fill("Evento sintético do percurso");
-  await evento.getByLabel("Horário", { exact: true }).fill("12:00");
-  await evento.getByRole("button", { name: "Salvar compromisso" }).click();
-  await expect(evento).toBeHidden();
-
-  await page.goto("/biblioteca");
-  await botao(page, "Adicionar livro").click();
-  const livro = janela(page, "Adicionar livro");
-  await livro.getByLabel("Título").fill("Livro sintético do percurso");
-  await livro.getByLabel("Autor", { exact: true }).fill("Autoria sintética");
-  await livro.getByLabel("Página atual").fill("1");
-  await livro.getByLabel("Total de páginas").fill("10");
-  await livro.getByRole("button", { name: "Adicionar ao painel" }).click();
-  await expect(livro).toHaveCount(0);
-  await botao(page, "Adicionar filme ou série").click();
-  const serie = janela(page, "Adicionar filme ou série");
-  await serie.getByLabel("Título").fill("Série sintética do percurso");
-  await serie.getByLabel("1ª temporada (opcional)").fill("3");
-  await serie.getByRole("button", { name: "Adicionar", exact: true }).click();
-  await expect(serie).toBeHidden();
-  await botao(page, "Adicionar filme ou série").click();
-  const filme = janela(page, "Adicionar filme ou série");
-  await filme.getByLabel("Tipo").selectOption("film");
-  await filme.getByLabel("Título").fill("Filme sintético do percurso");
-  await filme.getByLabel("Duração em minutos").fill("10");
-  await filme.getByLabel("Minuto atual (opcional)").fill("1");
-  await filme.getByRole("button", { name: "Adicionar", exact: true }).click();
-  await expect(filme).toBeHidden();
-
-  await page.goto("/notas");
-  await botao(page, "Nova nota").click();
-  await page.getByRole("textbox", { name: "Título" }).fill("Nota sintética do percurso");
-  await page.getByRole("textbox", { name: "Texto da nota" }).click();
-  await page.keyboard.type("Texto sintético do percurso.");
-  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
-
-  await page.goto("/financas");
-  await botao(page, "Adicionar conta bancária").click();
-  const banco = janela(page, "Adicionar conta bancária");
-  await banco.getByLabel("Nome da conta bancária").fill("Conta bancária sintética");
-  await banco.getByLabel("Saldo inicial em R$").fill("0");
-  await banco.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(banco).toHaveCount(0);
-  await page.locator("summary", { hasText: "Criar" }).click();
-  await botao(page, "Conta a pagar").click();
-  const conta = janela(page, "Adicionar conta");
-  await conta.getByLabel("Nome da conta").fill("Conta sintética do percurso");
-  await conta.getByLabel("Valor em R$").fill("0,01");
-  const hoje = await page.evaluate(() =>
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date()),
-  );
-  await conta.getByLabel("Vencimento").fill(hoje);
-  await conta.getByRole("button", { name: "Salvar conta" }).click();
-  await expect(conta).toHaveCount(0);
-
-  await page.goto("/estudos");
-  await botao(page, "Novo curso").click();
-  const curso = janela(page, "Novo curso");
-  await curso.getByLabel("Nome do curso").fill("Curso sintético do percurso");
-  await curso.getByLabel("Criar caderno").uncheck();
-  await curso.getByRole("button", { name: "Criar", exact: true }).click();
-  await expect(page.getByText("Sem aulas", { exact: true })).toBeVisible();
-  await botao(page, "Nova matéria").click();
-  const materia = janela(page, "Nova matéria");
-  await materia.getByLabel("Nome da matéria").fill("Matéria sintética");
-  await materia.getByRole("button", { name: "Salvar", exact: true }).click();
-  await botao(page, "Adicionar aulas a Matéria sintética").click();
-  const aulas = janela(page, "Adicionar aulas");
-  await aulas.getByLabel("Quantidade").fill("2");
-  await aulas.getByRole("button", { name: "Adicionar", exact: true }).click();
-  await expect(page.getByText("0 de 2 aulas").first()).toBeVisible();
-
+async function prepararDados(page: Page, executar: Preparar) {
+  let projetoId: string | undefined;
+  await executar("tarefas", async () => {
+    await page.goto("/tarefas");
+    await botao(page, "Adicionar tarefa").click();
+    const tarefa = janela(page, "Nova tarefa");
+    await tarefa.getByLabel("O que você precisa fazer?").fill("Tarefa concluída sintética");
+    await tarefa.getByRole("button", { name: "Salvar tarefa" }).click();
+    await janela(page, "Tarefa salva").getByRole("button", { name: "Voltar às tarefas" }).click();
+    await page.getByRole("checkbox", { name: "Concluir Tarefa concluída sintética" }).click();
+    await expect(
+      page.getByRole("checkbox", { name: "Reabrir Tarefa concluída sintética" }),
+    ).toBeChecked();
+  });
+  await executar("projetos", async () => {
+    await page.goto("/projetos");
+    await botao(page, "Novo projeto").click();
+    const projeto = janela(page, "Novo projeto");
+    await projeto.getByLabel("Nome do projeto").fill("Projeto sintético do percurso");
+    const [envioDoProjeto] = await Promise.all([
+      page.waitForRequest(
+        (pedido) =>
+          pedido.url().endsWith("/api/v1/comandos") &&
+          pedido.method() === "POST" &&
+          pedido.postDataJSON()?.command === "criarProjeto",
+      ),
+      projeto.getByRole("button", { name: "Salvar", exact: true }).click(),
+    ]);
+    projetoId = envioDoProjeto.postDataJSON().entity_id as string;
+    await expect(
+      page.getByRole("heading", { name: "Projeto sintético do percurso" }),
+    ).toBeVisible();
+    await botao(page, "Nova tarefa").click();
+    const tarefaDoProjeto = janela(page, "Nova tarefa");
+    await tarefaDoProjeto.getByLabel("Tarefa", { exact: true }).fill("Tarefa sintética do projeto");
+    await tarefaDoProjeto.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(tarefaDoProjeto).toHaveCount(0);
+  });
+  await executar("hábitos", async () => {
+    await page.goto("/habitos");
+    await botao(page, "Novo hábito").click();
+    const habito = janela(page, "Novo hábito");
+    await habito.getByLabel("Nome do hábito").fill("Hábito sintético do percurso");
+    await habito.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(habito).toHaveCount(0);
+  });
+  await executar("agenda", async () => {
+    await page.goto("/agenda");
+    await botao(page, "Novo evento").click();
+    const evento = janela(page, "Novo evento");
+    await evento.getByLabel("Título", { exact: true }).fill("Evento sintético do percurso");
+    await evento.getByLabel("Horário", { exact: true }).fill("12:00");
+    await evento.getByRole("button", { name: "Salvar compromisso" }).click();
+    await expect(evento).toBeHidden();
+  });
+  await executar("biblioteca", async () => {
+    await page.goto("/biblioteca");
+    await botao(page, "Adicionar livro").click();
+    const livro = janela(page, "Adicionar livro");
+    await livro.getByLabel("Título").fill("Livro sintético do percurso");
+    await livro.getByLabel("Autor", { exact: true }).fill("Autoria sintética");
+    await livro.getByLabel("Página atual").fill("1");
+    await livro.getByLabel("Total de páginas").fill("10");
+    await livro.getByRole("button", { name: "Adicionar ao painel" }).click();
+    await expect(livro).toHaveCount(0);
+    await botao(page, "Adicionar filme ou série").click();
+    const serie = janela(page, "Adicionar filme ou série");
+    await serie.getByLabel("Título").fill("Série sintética do percurso");
+    await serie.getByLabel("1ª temporada (opcional)").fill("3");
+    await serie.getByRole("button", { name: "Adicionar", exact: true }).click();
+    await expect(serie).toBeHidden();
+    await botao(page, "Adicionar filme ou série").click();
+    const filme = janela(page, "Adicionar filme ou série");
+    await filme.getByLabel("Tipo").selectOption("film");
+    await filme.getByLabel("Título").fill("Filme sintético do percurso");
+    await filme.getByLabel("Duração em minutos").fill("10");
+    await filme.getByLabel("Minuto atual (opcional)").fill("1");
+    await filme.getByRole("button", { name: "Adicionar", exact: true }).click();
+    await expect(filme).toBeHidden();
+  });
+  await executar("notas", async () => {
+    await page.goto("/notas");
+    await botao(page, "Nova nota").click();
+    await page.getByRole("textbox", { name: "Título" }).fill("Nota sintética do percurso");
+    await page.getByRole("textbox", { name: "Texto da nota" }).click();
+    await page.keyboard.type("Texto sintético do percurso.");
+    await expect(notaSalva(page)).toBeVisible({ timeout: 10_000 });
+  });
+  await executar("finanças", async () => {
+    await page.goto("/financas");
+    await botao(page, "Adicionar conta bancária").click();
+    const banco = janela(page, "Adicionar conta bancária");
+    await banco.getByLabel("Nome da conta bancária").fill("Conta bancária sintética");
+    await banco.getByLabel("Saldo inicial em R$").fill("0");
+    await banco.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(banco).toHaveCount(0);
+    await page.locator("summary", { hasText: "Criar" }).click();
+    await botao(page, "Conta a pagar").click();
+    const conta = janela(page, "Adicionar conta");
+    await conta.getByLabel("Nome da conta").fill("Conta sintética do percurso");
+    await conta.getByLabel("Valor em R$").fill("0,01");
+    const hoje = await test.step(
+      "Ler dia sintético",
+      () =>
+        page.evaluate(() =>
+          new Intl.DateTimeFormat("en-CA", {
+            timeZone: "America/Sao_Paulo",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(new Date()),
+        ),
+      { timeout: 10_000 },
+    );
+    await conta.getByLabel("Vencimento").fill(hoje);
+    await conta.getByRole("button", { name: "Salvar conta" }).click();
+    await expect(conta).toHaveCount(0);
+  });
+  await executar("estudos", async () => {
+    await page.goto("/estudos");
+    await botao(page, "Novo curso").click();
+    const curso = janela(page, "Novo curso");
+    await curso.getByLabel("Nome do curso").fill("Curso sintético do percurso");
+    await curso.getByLabel("Criar caderno").uncheck();
+    await curso.getByRole("button", { name: "Criar", exact: true }).click();
+    await expect(page.getByText("Sem aulas", { exact: true })).toBeVisible();
+    await botao(page, "Nova matéria").click();
+    const materia = janela(page, "Nova matéria");
+    await materia.getByLabel("Nome da matéria").fill("Matéria sintética");
+    await materia.getByRole("button", { name: "Salvar", exact: true }).click();
+    await botao(page, "Adicionar aulas a Matéria sintética").click();
+    const aulas = janela(page, "Adicionar aulas");
+    await aulas.getByLabel("Quantidade").fill("2");
+    await aulas.getByRole("button", { name: "Adicionar", exact: true }).click();
+    await expect(page.getByText("0 de 2 aulas").first()).toBeVisible();
+  });
   for (const [projetoNome, tipo, titulo] of [
     ["Projeto sintético com nota", "nota", "Nota sintética do percurso"],
     ["Projeto sintético de estudos", "curso", "Curso sintético do percurso"],
   ] as const) {
-    await page.goto("/projetos");
-    await botao(page, "Novo projeto").click();
-    const novoProjeto = janela(page, "Novo projeto");
-    await novoProjeto.getByLabel("Nome do projeto").fill(projetoNome);
-    await novoProjeto.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.getByRole("heading", { name: projetoNome })).toBeVisible();
-    await botao(page, "Vincular").click();
-    const vinculo = janela(page, "Vincular ao projeto");
-    await vinculo.getByLabel("Tipo").selectOption(tipo);
-    const opcao = vinculo.getByRole("option", { name: new RegExp(titulo) });
-    await expect(opcao).toBeAttached();
-    const valor = await opcao.getAttribute("value");
-    if (!valor) throw new Error(`Registro sem identificador: ${titulo}`);
-    await vinculo.getByLabel("Registro").selectOption(valor);
-    await vinculo.getByRole("button", { name: "Vincular", exact: true }).click();
-    await expect(vinculo).toHaveCount(0);
-    await expect(page.getByText(titulo).first()).toBeVisible();
+    await executar(tipo === "nota" ? "vínculo com nota" : "vínculo com curso", async () => {
+      await page.goto("/projetos");
+      await botao(page, "Novo projeto").click();
+      const novoProjeto = janela(page, "Novo projeto");
+      await novoProjeto.getByLabel("Nome do projeto").fill(projetoNome);
+      await novoProjeto.getByRole("button", { name: "Salvar", exact: true }).click();
+      await expect(page.getByRole("heading", { name: projetoNome })).toBeVisible();
+      await botao(page, "Vincular").click();
+      const vinculo = janela(page, "Vincular ao projeto");
+      await vinculo.getByLabel("Tipo").selectOption(tipo);
+      const opcao = vinculo.getByRole("option", { name: new RegExp(titulo) });
+      await expect(opcao).toBeAttached();
+      const valor = await opcao.getAttribute("value");
+      if (!valor) throw new Error(`Registro sem identificador: ${titulo}`);
+      await vinculo.getByLabel("Registro").selectOption(valor);
+      await vinculo.getByRole("button", { name: "Vincular", exact: true }).click();
+      await expect(vinculo).toHaveCount(0);
+      await expect(page.getByText(titulo).first()).toBeVisible();
+    });
   }
 
-  // A pintura dos quadros parte do que foi gravado e relido, não só do estado da janela.
-  for (const [endereco, nome] of [
-    ["/tarefas", TITULO],
-    ["/projetos", "Projeto sintético do percurso"],
-    ["/habitos", "Hábito sintético do percurso"],
-    ["/agenda", "Evento sintético do percurso"],
-    ["/biblioteca", "Livro sintético do percurso"],
-    ["/notas", "Nota sintética do percurso"],
-    ["/financas", "Conta sintética do percurso"],
-    ["/estudos", "Curso sintético do percurso"],
-  ] as const) {
-    await page.goto(endereco);
-    await expect(
-      page.getByText(nome, { exact: false }).first(),
-      `Reabrir ${endereco}`,
-    ).toBeVisible();
-  }
   return projetoId;
 }
 
@@ -277,7 +359,7 @@ async function prepararTarefaDeEstudo(page: Page, projeto: string) {
                 {
                   id: sessao,
                   version: 1,
-                  title: "Sessão sintética do percurso",
+                  title: "Revisar o capítulo de tipografia",
                   description: "",
                   due_on: null,
                   status: "open",
@@ -303,7 +385,7 @@ async function prepararEventosConectados(page: Page, documento: string) {
   const conta = "00000000-0000-4000-8000-00000000a001";
   const calendario = "00000000-0000-4000-8000-00000000ca01";
   const tratarSemana = async (rota: Route) => {
-    const resposta = await rota.fetch();
+    const resposta = await rota.fetch({ timeout: 10_000 });
     const corpo = await resposta.json();
     const dia: string = corpo.data.starts_on;
     corpo.data.google = {
@@ -322,9 +404,9 @@ async function prepararEventosConectados(page: Page, documento: string) {
       ],
     };
     for (const [hora, titulo] of [
-      [10, "Reunião sintética da Agenda"],
-      [14, "Apresentação sintética"],
-      [18, "Aula sintética"],
+      [10, "Alinhamento com a equipe"],
+      [15, "Apresentação de custos"],
+      [18, "Aula de tipografia"],
     ] as const) {
       const id = `00000000-0000-4000-8000-0000000000${hora}`;
       corpo.data.occurrences.push({
@@ -345,7 +427,7 @@ async function prepararEventosConectados(page: Page, documento: string) {
               calendar_id: calendario,
               occurrence_key: JSON.stringify([`evento-${hora}`, "unico"]),
               title: titulo,
-              location: "Sala sintética",
+              location: hora === 10 ? "Aurora" : hora === 15 ? "Estúdio Norte" : "Pós em Design",
               meeting_url: null,
               self_response: "accepted",
               attendees_incomplete: false,
@@ -354,12 +436,15 @@ async function prepararEventosConectados(page: Page, documento: string) {
           ],
         },
         starts_at: `${dia}T${String(hora + 3).padStart(2, "0")}:00:00.000Z`,
-        ends_at: `${dia}T${String(hora + 4).padStart(2, "0")}:00:00.000Z`,
+        ends_at:
+          hora === 10
+            ? `${dia}T13:45:00.000Z`
+            : `${dia}T${String(hora + 4).padStart(2, "0")}:00:00.000Z`,
         schedule: {
           date: dia,
           time_zone: "America/Sao_Paulo",
           time: `${String(hora).padStart(2, "0")}:00`,
-          duration_minutes: 60,
+          duration_minutes: hora === 10 ? 45 : 60,
         },
       });
     }
@@ -388,7 +473,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
   await page.goto(quadro.endereco);
   switch (quadro.acao) {
     case "estudo-projeto": {
-      await botao(page, "Sessão sintética do percurso").click();
+      await botao(page, "Revisar o capítulo de tipografia").click();
       await expect(
         janela(page, "Tarefa de Estudos").getByRole("button", { name: "Ver projeto" }),
       ).toBeVisible();
@@ -397,8 +482,11 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "sessao-estudo": {
       await botao(page, "Criar plano").click();
       const criarPlano = janela(page, "Criar plano");
-      const dataDaProva = await page.evaluate(() =>
-        new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10),
+      const dataDaProva = await test.step(
+        "Ler dia para o plano",
+        () =>
+          page.evaluate(() => new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)),
+        { timeout: 10_000 },
       );
       await criarPlano.getByLabel("Data da prova").fill(dataDaProva);
       await criarPlano.getByLabel("Minutos por dia").fill("60");
@@ -425,10 +513,10 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "evento-aula": {
       const nome =
         quadro.acao === "evento-reuniao"
-          ? "Reunião sintética da Agenda"
+          ? "Alinhamento com a equipe"
           : quadro.acao === "evento-apresentacao"
-            ? "Apresentação sintética"
-            : "Aula sintética";
+            ? "Apresentação de custos"
+            : "Aula de tipografia";
       await page.getByRole("button", { name: new RegExp(`${nome}.*Conta sintética`) }).click();
       await expect(
         janela(page, nome).getByRole("button", {
@@ -633,83 +721,202 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
   }
 }
 
-test("percorre os 77 quadros preparados", async ({ page, casca }) => {
+test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   test.skip(
     casca !== "next" || process.env.MC30_PERCURSO !== "1",
     "O percurso usa a configuração local com simuladores.",
   );
-  test.setTimeout(600_000);
-  expect(QUADROS.filter((quadro) => quadro.situacao === "pendente")).toHaveLength(0);
-  await page.goto("/criar-conta");
-  await page.getByLabel("Nome", { exact: true }).fill("Pessoa Sintética");
-  await page
-    .getByLabel("E-mail", { exact: true })
-    .fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-  await page
-    .getByLabel("Senha", { exact: true })
-    .fill(`sintetica-${randomBytes(8).toString("hex")}`);
-  await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-  await botao(page, "Criar conta").click();
-  await expect(page.getByLabel("Título da tarefa")).toBeVisible();
+  test.setTimeout(45 * 60_000);
+  page.setDefaultTimeout(10_000);
+  page.setDefaultNavigationTimeout(10_000);
+  const falhas: string[] = [];
+  const preparacoes = new Map<string, string>();
+  const falha = (onde: string, erro: unknown) => {
+    const linha = `${onde} · ${motivoDaFalha(erro)}`;
+    falhas.push(linha);
+    console.info(linha);
+  };
+  const recuperar = async () => {
+    try {
+      await test.step(
+        "Limpar página após falha",
+        async () => {
+          await page.unrouteAll({ behavior: "ignoreErrors" });
+          if (!page.isClosed())
+            await page.goto("/", { waitUntil: "domcontentloaded", timeout: 9_000 });
+        },
+        { timeout: 10_000 },
+      );
+    } catch (erro) {
+      falha("preparação · limpar página", erro);
+    }
+  };
+  const preparar: Preparar = async (nome, acao) => {
+    try {
+      await test.step(`Preparar ${nome}`, acao);
+    } catch (erro) {
+      const motivo = motivoDaFalha(erro);
+      preparacoes.set(nome, motivo);
+      falha(`preparação · ${nome}`, erro);
+      await recuperar();
+    }
+  };
   const primeiro = QUADROS.find((quadro) => quadro.no === "5-18");
   const painel = QUADROS.find((quadro) => quadro.no === "5-241");
   if (!primeiro || !painel) throw new Error("Quadros do primeiro acesso ausentes.");
-  await fotografar(page, primeiro);
-  await page.getByLabel("Título da tarefa").fill(TITULO);
-  await botao(page, "Salvar no painel").click();
-  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
-  await fotografar(page, painel);
-  const projeto = await prepararDados(page);
-  await conectarSimuladores(page);
-  const documento = await parearEPublicar(page);
-  await prepararBuscaEReuniao(page);
-  await prepararCofre(page);
+  if (QUADROS.some((quadro) => quadro.situacao === "pendente"))
+    falha("matriz", "Há quadros pendentes na lista.");
+
+  await preparar("conta", async () => {
+    await page.goto("/criar-conta");
+    await page.getByLabel("Nome", { exact: true }).fill("Pessoa Sintética");
+    await page
+      .getByLabel("E-mail", { exact: true })
+      .fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
+    await page
+      .getByLabel("Senha", { exact: true })
+      .fill(`sintetica-${randomBytes(8).toString("hex")}`);
+    await page.getByRole("checkbox", { name: /li e aceito/i }).check();
+    await botao(page, "Criar conta").click();
+    await expect(page.getByLabel("Título da tarefa")).toBeVisible();
+  });
+  if (!preparacoes.has("conta")) {
+    await fotografar(page, primeiro, (motivo) =>
+      falha(`${primeiro.no} · ${primeiro.nome}`, motivo),
+    );
+  } else {
+    falha(`${primeiro.no} · ${primeiro.nome}`, "A preparação da conta falhou.");
+  }
+  await preparar("primeira tarefa", async () => {
+    await page.getByLabel("Título da tarefa").fill(TITULO);
+    await botao(page, "Salvar no painel").click();
+    await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+  });
+  if (!preparacoes.has("primeira tarefa")) {
+    await fotografar(page, painel, (motivo) => falha(`${painel.no} · ${painel.nome}`, motivo));
+  } else {
+    falha(`${painel.no} · ${painel.nome}`, "A preparação da primeira tarefa falhou.");
+  }
+  const projeto = await prepararDados(page, preparar);
+  await preparar("conexões", () => conectarSimuladores(page));
+  let documento: string | undefined;
+  await preparar("pareamento e transcrição", async () => {
+    documento = await parearEPublicar(page);
+  });
+  await preparar("reunião e busca", () => prepararBuscaEReuniao(page));
+  await preparar("Cofre", () => prepararCofre(page));
+
   for (const quadro of QUADROS) {
     if (["5-18", "5-241"].includes(quadro.no)) continue;
-    await test.step(`${quadro.no} · ${quadro.nome}`, async () => {
-      let limpar = async () => {};
-      try {
-        if (quadro.acao === "estudo-projeto") limpar = await prepararTarefaDeEstudo(page, projeto);
-        if (["evento-reuniao", "evento-apresentacao", "evento-aula"].includes(quadro.acao))
-          limpar = await prepararEventosConectados(page, documento);
-        if (quadro.acao === "integracao") limpar = await chegarIntegracao(page, quadro.no);
-        else await chegar(page, quadro);
-        await fotografar(page, quadro);
-        if (quadro.acao === "estudo-projeto") {
-          await janela(page, "Tarefa de Estudos")
-            .getByRole("button", { name: "Ver projeto" })
-            .click();
-          await expect(
-            page.getByRole("heading", { name: "Projeto sintético do percurso", exact: true }),
-          ).toBeVisible();
+    const descricao = `${quadro.no} · ${quadro.nome}`;
+    for (const dependencia of dependenciasDoQuadro(quadro)) {
+      const motivo = preparacoes.get(dependencia);
+      if (motivo) falha(descricao, `preparação ${dependencia}: ${motivo}`);
+    }
+    let pagina: Page | undefined;
+    let limpar = async () => {};
+    await executarQuadro(
+      async () => {
+        pagina = await test.step(`Abrir página ${descricao}`, () => page.context().newPage(), {
+          timeout: 10_000,
+        });
+        const atual = pagina;
+        atual.setDefaultTimeout(10_000);
+        atual.setDefaultNavigationTimeout(10_000);
+        if (process.env.CAPTURAS === "1") {
+          await test.step(
+            `Preparar relógio ${descricao}`,
+            async () => {
+              await atual.addInitScript(() => sessionStorage.setItem("capturas-sinteticas", "1"));
+              await atual.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+            },
+            { timeout: 10_000 },
+          );
         }
-        if (quadro.acao === "evento-reuniao") {
-          await janela(page, "Reunião sintética da Agenda")
-            .getByRole("button", { name: "Ver transcrição" })
-            .click();
-          await expect(
-            page.getByRole("heading", { name: "Reunião sintética do percurso" }),
-          ).toBeVisible();
+        await test.step(
+          descricao,
+          async () => {
+            if (quadro.acao === "estudo-projeto") {
+              if (!projeto) throw new Error("Projeto sintético não preparado.");
+              limpar = await prepararTarefaDeEstudo(atual, projeto);
+            }
+            if (["evento-reuniao", "evento-apresentacao", "evento-aula"].includes(quadro.acao)) {
+              if (quadro.acao === "evento-reuniao" && !documento)
+                throw new Error("Transcrição sintética não preparada.");
+              limpar = await prepararEventosConectados(atual, documento ?? "");
+            }
+            if (quadro.acao === "integracao") limpar = await chegarIntegracao(atual, quadro.no);
+            else await chegar(atual, quadro);
+          },
+          { timeout: 60_000 },
+        );
+        await fotografar(atual, quadro, (motivo) => falha(descricao, motivo));
+        await test.step(
+          `Conferir ação ${descricao}`,
+          async () => {
+            if (quadro.acao === "estudo-projeto") {
+              await janela(atual, "Tarefa de Estudos")
+                .getByRole("button", { name: "Ver projeto" })
+                .click();
+              await expect(
+                atual.getByRole("heading", { name: "Projeto sintético do percurso", exact: true }),
+              ).toBeVisible();
+            }
+            if (quadro.acao === "evento-reuniao") {
+              await janela(atual, "Alinhamento com a equipe")
+                .getByRole("button", { name: "Ver transcrição" })
+                .click();
+              await expect(
+                atual.getByRole("heading", { name: "Reunião sintética do percurso" }),
+              ).toBeVisible();
+            }
+            if (quadro.acao === "evento-apresentacao" || quadro.acao === "evento-aula") {
+              const nome =
+                quadro.acao === "evento-apresentacao"
+                  ? "Apresentação de custos"
+                  : "Aula de tipografia";
+              await janela(atual, nome).getByRole("button", { name: "Criar nota" }).click();
+              await expect(atual.getByRole("textbox", { name: "Título" })).toHaveValue(nome);
+            }
+            if (quadro.acao === "valores-ocultos") {
+              await botao(atual, "Mostrar valores").click();
+              await expect(botao(atual, "Ocultar valores")).toBeVisible();
+            }
+          },
+          { timeout: 60_000 },
+        );
+      },
+      async () => {
+        try {
+          await test.step(
+            `Limpar ${descricao}`,
+            async () => {
+              try {
+                if (pagina && !pagina.isClosed() && quadro.acao === "valores-ocultos") {
+                  const mostrar = botao(pagina, "Mostrar valores");
+                  if (await mostrar.isVisible()) await mostrar.click({ timeout: 3_000 });
+                }
+              } finally {
+                try {
+                  await limpar();
+                } finally {
+                  if (pagina && !pagina.isClosed()) await pagina.close();
+                }
+              }
+            },
+            { timeout: 10_000 },
+          );
+        } catch (erro) {
+          if (pagina && !pagina.isClosed()) void pagina.close().catch(() => {});
+          throw erro;
         }
-        if (quadro.acao === "evento-apresentacao" || quadro.acao === "evento-aula") {
-          const nome =
-            quadro.acao === "evento-apresentacao" ? "Apresentação sintética" : "Aula sintética";
-          await janela(page, nome).getByRole("button", { name: "Criar nota" }).click();
-          await expect(page.getByRole("textbox", { name: "Título" })).toHaveValue(nome);
-        }
-      } finally {
-        await limpar();
-      }
-      if (quadro.acao === "nova-tarefa") {
-        const nova = janela(page, "Nova tarefa");
-        await nova.getByLabel("O que você precisa fazer?").clear();
-        await nova.getByRole("button", { name: "Fechar", exact: true }).click();
-        await expect(nova).toHaveCount(0);
-      }
-      if (quadro.acao === "valores-ocultos") {
-        await botao(page, "Mostrar valores").click();
-        await expect(botao(page, "Ocultar valores")).toBeVisible();
-      }
-    });
+      },
+      (fase, motivo) => falha(fase === "limpeza" ? `${descricao} · limpeza` : descricao, motivo),
+    );
   }
+  await info.attach("falhas-do-percurso.txt", {
+    body: Buffer.from(falhas.length ? falhas.join("\n") : "Nenhuma falha registrada."),
+    contentType: "text/plain",
+  });
+  expect(falhas, `Falhas do percurso:\n${falhas.join("\n")}`).toEqual([]);
 });

@@ -121,7 +121,7 @@ async function registrar(captura: CapturaParaAprovacao, arquivo: string, pasta: 
 export async function capturarParaAprovacao(
   alvo: Page | Locator,
   captura: CapturaParaAprovacao,
-  opcoes: { fullPage?: boolean; style?: string; diretorio?: string } = {},
+  opcoes: { fullPage?: boolean; style?: string; diretorio?: string; timeout?: number } = {},
 ) {
   if (process.env.CAPTURAS !== "1") return;
   const pagina = "context" in alvo ? alvo : alvo.page();
@@ -137,6 +137,7 @@ export async function capturarParaAprovacao(
       path: destino,
       animations: "disabled",
       ...(imagem.style ? { style: imagem.style } : {}),
+      ...(imagem.timeout !== undefined ? { timeout: imagem.timeout } : {}),
     });
   }
   await registrar(captura, arquivo, diretorio);

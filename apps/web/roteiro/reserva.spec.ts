@@ -104,6 +104,7 @@ test("reabre Reservar tempo antes do close anterior e começa com novos campos",
     window.addEventListener("popstate", () => queueMicrotask(() => abrir?.click()), { once: true });
   });
   await reserva.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await reserva.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(reserva.getByText(titulo, { exact: true })).toBeVisible();
   await expect(reserva.getByLabel("Horário", { exact: true })).toHaveValue("");
   await expect(reserva.getByLabel("Duração", { exact: true })).toHaveValue("30");
@@ -184,4 +185,40 @@ test("depois de recarregar, Reservar tempo mostra o horário que já foi gravado
   await expect(reserva.getByRole("button", { name: "Reservar horário" })).toHaveCount(0);
   await reserva.getByRole("button", { name: "Reservar outro horário" }).click();
   await expect(reserva.getByRole("button", { name: "Reservar horário" })).toBeVisible();
+});
+
+test("a reserva pergunta antes de perder a última alteração por qualquer saída", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  const titulo = "Reserva com rascunho sintético";
+  await app.tarefaDeOntem(titulo);
+  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.getByRole("button", { name: titulo, exact: true }).click();
+  const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+  const abrir = detalhe.getByRole("button", { name: "Reservar tempo", exact: true });
+  await abrir.click();
+  const reserva = page.getByRole("dialog", { name: "Reservar tempo" });
+  await reserva.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(reserva).toHaveCount(0);
+  await abrir.click();
+  const hora = reserva.getByLabel("Horário", { exact: true });
+  await hora.fill("14:30");
+  for (const saida of ["Escape", "Fechar", "Cancelar", "Voltar"] as const) {
+    await hora.focus();
+    if (saida === "Escape") await page.keyboard.press("Escape");
+    else if (saida === "Voltar") await page.goBack();
+    else await reserva.getByRole("button", { name: saida, exact: true }).click();
+    await expect(reserva.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(reserva.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await reserva.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(hora).toHaveValue("14:30");
+    await expect(hora).toBeFocused();
+  }
+  await reserva.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await reserva.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(reserva).toHaveCount(0);
+  await expect(abrir).toBeFocused();
 });

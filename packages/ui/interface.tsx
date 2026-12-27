@@ -616,6 +616,31 @@ export function Dialogo({
   );
 }
 
+/** A pergunta não desmonta o formulário para quem escolhe continuar. */
+export function PerguntaDeDescarte({
+  continuarRef,
+  continuar,
+  descartar,
+}: {
+  continuarRef: RefObject<HTMLButtonElement | null>;
+  continuar: () => void;
+  descartar: () => void;
+}) {
+  return (
+    <section className="habito-descarte" aria-label="Descartar alterações?">
+      <h3>Descartar alterações?</h3>
+      <div className="rascunho-acoes habito-acoes">
+        <Botao ref={continuarRef} variante="contorno" onClick={continuar}>
+          Continuar editando
+        </Botao>
+        <Botao variante="principal" onClick={descartar}>
+          Descartar alterações
+        </Botao>
+      </div>
+    </section>
+  );
+}
+
 export function DialogoCabecalho({ className = "", ...props }: ComponentProps<"header">) {
   return <header className={`dialogo-cabecalho ${className}`} {...props} />;
 }

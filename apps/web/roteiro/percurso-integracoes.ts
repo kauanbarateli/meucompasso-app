@@ -55,16 +55,20 @@ export async function parearEPublicar(page: Page) {
     code_challenge: createHash("sha256").update(verificador).digest("base64url"),
     code_challenge_method: "S256",
   });
-  const inicio = await page.request.get(`/oauth/oauth2/authorize?${consulta}`, { maxRedirects: 0 });
+  const inicio = await page.request.get(`/oauth/oauth2/authorize?${consulta}`, {
+    maxRedirects: 0,
+    timeout: 10_000,
+  });
   expect(inicio.status()).toBe(302);
   const local = inicio.headers().location;
   if (!local) throw new Error("O pareamento não ofereceu o aceite.");
   const aceiteUrl = new URL(local, origem).href;
-  const formulario = await page.request.get(aceiteUrl);
+  const formulario = await page.request.get(aceiteUrl, { timeout: 10_000 });
   const html = await formulario.text();
   const assinatura = html.match(/name="permissoes_assinatura" value="([a-f0-9]+)"/)?.[1];
   if (!assinatura) throw new Error("O aceite do pareamento não foi apresentado.");
   const aceite = await page.request.post(aceiteUrl, {
+    timeout: 10_000,
     headers: { origin: origem },
     form: { aceitar: "sim", permissoes_assinatura: assinatura },
     maxRedirects: 0,
@@ -76,6 +80,7 @@ export async function parearEPublicar(page: Page) {
   const codigo = volta.searchParams.get("code");
   if (!codigo) throw new Error("O pareamento não devolveu o código.");
   const troca = await page.request.post("/oauth/oauth2/token", {
+    timeout: 10_000,
     form: {
       client_id: "timbro",
       grant_type: "authorization_code",
@@ -94,11 +99,13 @@ export async function parearEPublicar(page: Page) {
   const publicationId = randomUUID();
   const cabecalhos = { authorization: `Bearer ${token}` };
   const autorizada = await page.request.put(`/api/v1/timbro/publications/${publicationId}`, {
+    timeout: 10_000,
     headers: cabecalhos,
     data: { mode: "manual", sessionId, noticeVersion: "1" },
   });
   expect(autorizada.status()).toBe(200);
   const publicada = await page.request.put(`/api/v1/timbro/transcripts/${sessionId}`, {
+    timeout: 10_000,
     headers: { ...cabecalhos, "idempotency-key": randomUUID() },
     data: {
       schemaVersion: 1,
@@ -147,7 +154,7 @@ export async function prepararCofre(page: Page) {
   await page.getByRole("checkbox", { name: /ninguém recupera/ }).check();
   await botao(page, "Gerar chave").click();
   const chave = page.getByLabel("Chave de recuperação", { exact: true });
-  await expect(chave).toBeVisible({ timeout: 30_000 });
+  await expect(chave).toBeVisible({ timeout: 10_000 });
   const grupos = ((await chave.textContent()) ?? "").split("-");
   await page.getByRole("checkbox", { name: /Anotei a chave/ }).check();
   await botao(page, "Continuar").click();
@@ -176,13 +183,14 @@ export async function abrirCofre(page: Page) {
   await page.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
   await botao(page, "Desbloquear").click();
   await expect(page.getByRole("heading", { name: "Itens privados" })).toBeVisible({
-    timeout: 30_000,
+    timeout: 10_000,
   });
 }
 
 /** Executa a fila local, sem agendador externo nem dados de outra conta. */
 export async function executarFila(page: Page) {
   const resposta = await page.request.post("/api/trabalhos", {
+    timeout: 10_000,
     headers: { authorization: "Bearer segredo-sintetico-do-agendador" },
   });
   expect(resposta.status()).toBe(204);
@@ -205,11 +213,12 @@ export async function prepararBuscaEReuniao(page: Page) {
   if ((await fonte.getAttribute("aria-checked")) !== "true") await fonte.click();
   await expect(fonte).toHaveAttribute("aria-checked", "true");
   await abrirReuniao(page);
-  const envio = page.waitForResponse(
-    (r) => r.url().endsWith("/api/v1/comandos") && r.request().method() === "POST",
-  );
-  await botao(page, "Procurar tarefas").click();
-  await envio;
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().endsWith("/api/v1/comandos") && r.request().method() === "POST",
+    ),
+    botao(page, "Procurar tarefas").click(),
+  ]);
   await executarFila(page);
   await expect(
     page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }),
@@ -231,7 +240,7 @@ async function simularArquivoGoogle(page: Page) {
   const arquivos = "**/api/v1/consultas/arquivosGoogle?*";
   const metadados = "**/api/v1/consultas/metadadosDaCopiaDoGoogle?*";
   await page.route(contas, async (rota) => {
-    const resposta = await rota.fetch();
+    const resposta = await rota.fetch({ timeout: 10_000 });
     const corpo = (await resposta.json()) as {
       data: {
         conexoes: {

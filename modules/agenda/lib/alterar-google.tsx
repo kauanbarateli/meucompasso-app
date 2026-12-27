@@ -3,7 +3,7 @@
 /** Edição apenas com rede, confirmada pelo mesmo ciclo das demais operações externas. */
 import { type Fuso, instanteDaParede } from "@app/base/tempo";
 import { type Comando, criarOperacao, type Operacao as Envelope } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -12,9 +12,18 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import { ConfirmacaoDeOperacao, type SituacaoDaConfirmacao } from "@app/ui/confirmacao";
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { z } from "zod";
 import { respostaSemanaDaAgenda } from "../contrato.ts";
 import {
@@ -141,7 +150,12 @@ export function AlterarGoogle({
   const [base, definirBase] = useState<Leitura | null>(null);
   const [form, definirForm] = useState<Formulario | null>(null);
   const [erro, definirErro] = useState<string | null>(null);
-  const [ocupado, definirOcupado] = useState(false);
+  const [ocupado, definirOcupadoEstado] = useState(false);
+  const ocupadoRef = useRef(false);
+  function definirOcupado(valor: boolean) {
+    ocupadoRef.current = valor;
+    definirOcupadoEstado(valor);
+  }
   const [operacaoId, definirOperacaoId] = useState<string | null>(null);
   const [estado, definirEstado] = useState<Operacao | null>(null);
   const [antesAtual, definirAntesAtual] = useState<Leitura | null>(null);
@@ -152,6 +166,28 @@ export function AlterarGoogle({
   const semDescricaoPendente = useRef<{ id: string; envelope: Envelope } | null>(null);
   const mudandoDeJanela = useRef(false);
   const confirmar = useRef<HTMLDialogElement>(null);
+  const formularioOriginal = useRef<Formulario | null>(null);
+  const protecao = useJanelaComRascunho({
+    dialogoRef: janela,
+    ocupado: () => ocupadoRef.current,
+    mudou: () => {
+      const d = janela.current;
+      const original = formularioOriginal.current;
+      if (!d?.open || !original) return false;
+      const campo = (sufixo: string) =>
+        d.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id$="-${sufixo}"]`)?.value ?? "";
+      const inteiro = d.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? false;
+      return (
+        campo("titulo") !== original.titulo ||
+        campo("inicio") !== original.inicio ||
+        campo("fim") !== original.fim ||
+        campo("local") !== original.local ||
+        campo("descricao") !== original.descricao ||
+        inteiro !== original.diaInteiro
+      );
+    },
+    aoFechar,
+  });
   const alcanceEscolhido = fonte?.recurring ? alcance : "este";
   const lerOrigem = useCallback(async () => {
     if (!fonte || !alcanceEscolhido) throw new Error("Escolha a conta e o alcance.");
@@ -310,14 +346,15 @@ export function AlterarGoogle({
     try {
       const lida = await lerOrigem();
       definirBase(lida);
-      definirForm({
+      formularioOriginal.current = {
         titulo: lida.titulo,
         inicio: parede(lida.inicio, fuso),
         fim: lida.fim.length === 10 ? ultimoDiaIncluido(lida.fim) : parede(lida.fim, fuso),
         diaInteiro: lida.inicio.length === 10,
         local: lida.local ?? "",
         descricao: lida.descricao,
-      });
+      };
+      definirForm(formularioOriginal.current);
       if (lida.operacao) {
         await lerOperacao(lida.operacao.id);
         mudandoDeJanela.current = true;
@@ -466,6 +503,7 @@ export function AlterarGoogle({
       definirOcupado(false);
     }
   }
+  let confirmacaoVisual: ReactNode = null;
   if (operacaoId && estado && !semAntes) {
     const conteudo = estado.content;
     const descricao = conteudo?.changes.find((c) => c.field === "description");
@@ -510,7 +548,7 @@ export function AlterarGoogle({
                 : estado.status === "refused"
                   ? { tipo: "recusada" }
                   : { ...proposta, enviando: proposta.enviando || estado.status !== "proposed" };
-    return (
+    confirmacaoVisual = (
       <ConfirmacaoDeOperacao
         ref={confirmar}
         titulo="Conferir alteração"
@@ -555,279 +593,297 @@ export function AlterarGoogle({
     void propor();
   };
   return (
-    <Dialogo
-      ref={janela}
-      aria-label="Alterar evento no Google"
-      onClose={() => {
-        if (mudandoDeJanela.current) {
-          mudandoDeJanela.current = false;
-          return;
-        }
-        aoFechar();
-      }}
-    >
-      <DialogoCabecalho>
-        <h2>Alterar evento no Google</h2>
-      </DialogoCabecalho>
-      <DialogoCorpo>
-        {semRede && <p role="status">Sem internet. Para alterar no Google, conecte-se.</p>}
-        {erro && <p role="alert">{erro}</p>}
-        {semAntes && !origemMudou && (
-          <p>
-            Não foi possível mostrar a descrição anterior. Você pode confirmar apenas as outras
-            mudanças.
-          </p>
+    <>
+      {confirmacaoVisual}
+      <Dialogo
+        ref={janela}
+        aria-label="Alterar evento no Google"
+        onClose={() => {
+          if (mudandoDeJanela.current) {
+            mudandoDeJanela.current = false;
+            return;
+          }
+          protecao.finalizar();
+        }}
+        onCancel={(evento) => {
+          evento.preventDefault();
+          protecao.fechar();
+        }}
+      >
+        <DialogoCabecalho>
+          <h2>Alterar evento no Google</h2>
+        </DialogoCabecalho>
+        {protecao.perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={protecao.continuarRef}
+              continuar={protecao.continuar}
+              descartar={protecao.descartar}
+            />
+          </DialogoCorpo>
         )}
-        {!idFonte && (
-          <CampoEscolha
-            id={`${id}-conta`}
-            rotulo="Conta"
-            value={idFonte}
-            onChange={(e) => escolherFonte(e.currentTarget.value)}
-          >
-            <option value="">Escolha uma conta</option>
-            {permitidas.map((f) => (
-              <option key={f.event_id} value={f.event_id}>
-                {f.connection_label}
-              </option>
-            ))}
-          </CampoEscolha>
-        )}
-        {fonte?.recurring && (
-          <CampoEscolha
-            id={`${id}-alcance`}
-            rotulo="Alcance"
-            value={alcance}
-            disabled={!!form}
-            onChange={(e) => escolherAlcance(e.currentTarget.value as typeof alcance)}
-          >
-            <option value="">Escolha o alcance</option>
-            <option value="este">Só este</option>
-            <option value="todos">Todos</option>
-          </CampoEscolha>
-        )}
-        {fonte && !fonte.write_granted && (
-          <p>
-            Para alterar eventos desta conta, autorize a escrita. Se recusar, a leitura continua
-            disponível.{" "}
-            <Botao onClick={() => void autorizar()} disabled={semRede}>
-              Autorizar edição
-            </Botao>
-          </p>
-        )}
-        {fonte && !form && (
-          <Botao
-            onClick={() => void abrirFormulario()}
-            carregando={ocupado}
-            disabled={semRede || !alcanceEscolhido}
-          >
-            {fonte.write_granted ? "Abrir edição" : "Conferir pendência"}
-          </Botao>
-        )}
-        {form && (
-          <form id={`${id}-form`} onSubmit={enviarForm}>
-            <fieldset disabled={Boolean(pendente.current)}>
-              <Campo
-                id={`${id}-titulo`}
-                rotulo="Título"
-                value={form.titulo}
-                onChange={(e) => definirForm({ ...form, titulo: e.currentTarget.value })}
-              />
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.diaInteiro}
-                  onChange={(e) =>
-                    definirForm({
-                      ...form,
-                      diaInteiro: e.currentTarget.checked,
-                      inicio: e.currentTarget.checked
-                        ? form.inicio.slice(0, 10)
-                        : `${form.inicio.slice(0, 10)}T09:00`,
-                      fim: e.currentTarget.checked
-                        ? form.fim.slice(0, 10)
-                        : `${form.fim.slice(0, 10)}T10:00`,
-                    })
-                  }
-                />{" "}
-                Dia inteiro
-              </label>
-              <Campo
-                id={`${id}-inicio`}
-                rotulo="Início"
-                type={form.diaInteiro ? "date" : "datetime-local"}
-                value={form.inicio}
-                onChange={(e) => definirForm({ ...form, inicio: e.currentTarget.value })}
-              />
-              <Campo
-                id={`${id}-fim`}
-                rotulo="Fim"
-                type={form.diaInteiro ? "date" : "datetime-local"}
-                value={form.fim}
-                onChange={(e) => definirForm({ ...form, fim: e.currentTarget.value })}
-              />
-              <Campo
-                id={`${id}-local`}
-                rotulo="Local"
-                value={form.local}
-                onChange={(e) => definirForm({ ...form, local: e.currentTarget.value })}
-              />
-              <label htmlFor={`${id}-descricao`}>Descrição</label>
-              <textarea
-                id={`${id}-descricao`}
-                value={form.descricao}
-                onChange={(e) => definirForm({ ...form, descricao: e.currentTarget.value })}
-              />
-              <p>Convidados, repetição, videochamada e anexos ficam como estão.</p>
-              {base?.convidadosIncompletos ? (
-                <p>A lista está incompleta. O aviso vai aos convidados do evento no Google.</p>
-              ) : base?.convidados.length ? (
-                <div>
-                  <p>Quem recebe, se você escolher avisar:</p>
-                  <ul>
-                    {base.convidados.map((pessoa, indice) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: a origem pode repetir nomes e endereços.
-                      <li key={`${pessoa.email ?? "pessoa"}-${indice}`}>
-                        {pessoa.name ?? pessoa.email ?? "Convidado"}
-                        {pessoa.name && pessoa.email ? ` · ${pessoa.email}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p>Não há convidados na lista recebida.</p>
-              )}
-              <CampoEscolha
-                id={`${id}-avisar`}
-                rotulo="Avisar convidados"
-                value={avisar}
-                onChange={(e) => escolherAviso(e.currentTarget.value as typeof avisar)}
-              >
-                <option value="">Escolha</option>
-                <option value="nao">Não avisar</option>
-                <option value="sim">Avisar os convidados do evento</option>
-              </CampoEscolha>
-            </fieldset>
-          </form>
-        )}
-      </DialogoCorpo>
-      <DialogoRodape>
-        <Botao variante="texto" onClick={aoFechar}>
-          Voltar
-        </Botao>
-        {form && !semAntes && (
-          <Botao
-            variante="texto"
-            onClick={() => void propor(false, true)}
-            disabled={
-              semRede || !avisar || ocupado || (!!pendente.current && !pendente.current.excluir)
-            }
-          >
-            Conferir exclusão
-          </Botao>
-        )}
-        {form && !semAntes && (
-          <Botao
-            type="submit"
-            form={`${id}-form`}
-            carregando={ocupado}
-            disabled={semRede || !avisar || (!!pendente.current && pendente.current.excluir)}
-          >
-            Conferir alteração
-          </Botao>
-        )}
-        {semAntes && (
-          <Botao
-            variante="texto"
-            disabled={semRede || ocupado}
-            onClick={() =>
-              void (async () => {
-                if (
-                  await agir("cancelarOperacao", { status: { seen: "proposed", next: "canceled" } })
-                )
-                  definirSemAntes(false);
-              })()
-            }
-          >
-            Cancelar proposta
-          </Botao>
-        )}
-        {semAntes && (
-          <Botao
-            variante="texto"
-            disabled={semRede || ocupado}
-            onClick={() =>
-              void (async () => {
-                if (
-                  !(await agir("cancelarOperacao", {
-                    status: { seen: "proposed", next: "canceled" },
-                  }))
-                )
-                  return;
-                definirOperacaoId(null);
-                definirEstado(null);
-                definirBase(null);
-                definirForm(null);
-                definirSemAntes(false);
-                await abrirFormulario();
-              })()
-            }
-          >
-            Conferir a versão atual
-          </Botao>
-        )}
-        {semAntes &&
-          !origemMudou &&
-          estado?.content?.changes.some((c) => c.field === "description") &&
-          estado.content.changes.some((c) => c.field !== "description") && (
-            <Botao
-              onClick={() =>
-                void (async () => {
-                  if (!estado || !operacaoId) return;
-                  definirOcupado(true);
-                  try {
-                    const id = semDescricaoPendente.current?.id ?? cliente.ids.novo();
-                    semDescricaoPendente.current ??= {
-                      id,
-                      envelope: criarOperacao(
-                        {
-                          command: "proporAgendaSemDescricao",
-                          entity_id: id,
-                          observed_version: null,
-                          changes: {
-                            original: { next: operacaoId },
-                            versao: { next: estado.version },
-                          },
-                        },
-                        cliente,
-                      ),
-                    };
-                    const recibo = await cliente.dados.enviar(
-                      semDescricaoPendente.current.envelope,
-                    );
-                    if (recibo.result !== "applied") {
-                      semDescricaoPendente.current = null;
-                      throw new Error();
-                    }
-                    await lerOperacao(id);
-                    semDescricaoPendente.current = null;
-                    definirOperacaoId(id);
-                    definirSemAntes(false);
-                  } catch {
-                    definirErro(
-                      "Não foi possível continuar sem a descrição. Confira se há outras mudanças.",
-                    );
-                  } finally {
-                    definirOcupado(false);
-                  }
-                })()
-              }
-              disabled={semRede || ocupado}
+        <DialogoCorpo hidden={protecao.perguntando}>
+          {semRede && <p role="status">Sem internet. Para alterar no Google, conecte-se.</p>}
+          {erro && <p role="alert">{erro}</p>}
+          {semAntes && !origemMudou && (
+            <p>
+              Não foi possível mostrar a descrição anterior. Você pode confirmar apenas as outras
+              mudanças.
+            </p>
+          )}
+          {!idFonte && (
+            <CampoEscolha
+              id={`${id}-conta`}
+              rotulo="Conta"
+              value={idFonte}
+              onChange={(e) => escolherFonte(e.currentTarget.value)}
             >
-              Continuar sem descrição
+              <option value="">Escolha uma conta</option>
+              {permitidas.map((f) => (
+                <option key={f.event_id} value={f.event_id}>
+                  {f.connection_label}
+                </option>
+              ))}
+            </CampoEscolha>
+          )}
+          {fonte?.recurring && (
+            <CampoEscolha
+              id={`${id}-alcance`}
+              rotulo="Alcance"
+              value={alcance}
+              disabled={!!form}
+              onChange={(e) => escolherAlcance(e.currentTarget.value as typeof alcance)}
+            >
+              <option value="">Escolha o alcance</option>
+              <option value="este">Só este</option>
+              <option value="todos">Todos</option>
+            </CampoEscolha>
+          )}
+          {fonte && !fonte.write_granted && (
+            <p>
+              Para alterar eventos desta conta, autorize a escrita. Se recusar, a leitura continua
+              disponível.{" "}
+              <Botao onClick={() => void autorizar()} disabled={semRede}>
+                Autorizar edição
+              </Botao>
+            </p>
+          )}
+          {fonte && !form && (
+            <Botao
+              onClick={() => void abrirFormulario()}
+              carregando={ocupado}
+              disabled={semRede || !alcanceEscolhido}
+            >
+              {fonte.write_granted ? "Abrir edição" : "Conferir pendência"}
             </Botao>
           )}
-      </DialogoRodape>
-    </Dialogo>
+          {form && (
+            <form id={`${id}-form`} onSubmit={enviarForm}>
+              <fieldset disabled={Boolean(pendente.current)}>
+                <Campo
+                  id={`${id}-titulo`}
+                  rotulo="Título"
+                  value={form.titulo}
+                  onChange={(e) => definirForm({ ...form, titulo: e.currentTarget.value })}
+                />
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.diaInteiro}
+                    onChange={(e) =>
+                      definirForm({
+                        ...form,
+                        diaInteiro: e.currentTarget.checked,
+                        inicio: e.currentTarget.checked
+                          ? form.inicio.slice(0, 10)
+                          : `${form.inicio.slice(0, 10)}T09:00`,
+                        fim: e.currentTarget.checked
+                          ? form.fim.slice(0, 10)
+                          : `${form.fim.slice(0, 10)}T10:00`,
+                      })
+                    }
+                  />{" "}
+                  Dia inteiro
+                </label>
+                <Campo
+                  id={`${id}-inicio`}
+                  rotulo="Início"
+                  type={form.diaInteiro ? "date" : "datetime-local"}
+                  value={form.inicio}
+                  onChange={(e) => definirForm({ ...form, inicio: e.currentTarget.value })}
+                />
+                <Campo
+                  id={`${id}-fim`}
+                  rotulo="Fim"
+                  type={form.diaInteiro ? "date" : "datetime-local"}
+                  value={form.fim}
+                  onChange={(e) => definirForm({ ...form, fim: e.currentTarget.value })}
+                />
+                <Campo
+                  id={`${id}-local`}
+                  rotulo="Local"
+                  value={form.local}
+                  onChange={(e) => definirForm({ ...form, local: e.currentTarget.value })}
+                />
+                <label htmlFor={`${id}-descricao`}>Descrição</label>
+                <textarea
+                  id={`${id}-descricao`}
+                  value={form.descricao}
+                  onChange={(e) => definirForm({ ...form, descricao: e.currentTarget.value })}
+                />
+                <p>Convidados, repetição, videochamada e anexos ficam como estão.</p>
+                {base?.convidadosIncompletos ? (
+                  <p>A lista está incompleta. O aviso vai aos convidados do evento no Google.</p>
+                ) : base?.convidados.length ? (
+                  <div>
+                    <p>Quem recebe, se você escolher avisar:</p>
+                    <ul>
+                      {base.convidados.map((pessoa, indice) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a origem pode repetir nomes e endereços.
+                        <li key={`${pessoa.email ?? "pessoa"}-${indice}`}>
+                          {pessoa.name ?? pessoa.email ?? "Convidado"}
+                          {pessoa.name && pessoa.email ? ` · ${pessoa.email}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p>Não há convidados na lista recebida.</p>
+                )}
+                <CampoEscolha
+                  id={`${id}-avisar`}
+                  rotulo="Avisar convidados"
+                  value={avisar}
+                  onChange={(e) => escolherAviso(e.currentTarget.value as typeof avisar)}
+                >
+                  <option value="">Escolha</option>
+                  <option value="nao">Não avisar</option>
+                  <option value="sim">Avisar os convidados do evento</option>
+                </CampoEscolha>
+              </fieldset>
+            </form>
+          )}
+        </DialogoCorpo>
+        <DialogoRodape hidden={protecao.perguntando}>
+          <Botao variante="texto" onClick={protecao.fechar}>
+            Voltar
+          </Botao>
+          {form && !semAntes && (
+            <Botao
+              variante="texto"
+              onClick={() => void propor(false, true)}
+              disabled={
+                semRede || !avisar || ocupado || (!!pendente.current && !pendente.current.excluir)
+              }
+            >
+              Conferir exclusão
+            </Botao>
+          )}
+          {form && !semAntes && (
+            <Botao
+              type="submit"
+              form={`${id}-form`}
+              carregando={ocupado}
+              disabled={semRede || !avisar || (!!pendente.current && pendente.current.excluir)}
+            >
+              Conferir alteração
+            </Botao>
+          )}
+          {semAntes && (
+            <Botao
+              variante="texto"
+              disabled={semRede || ocupado}
+              onClick={() =>
+                void (async () => {
+                  if (
+                    await agir("cancelarOperacao", {
+                      status: { seen: "proposed", next: "canceled" },
+                    })
+                  )
+                    definirSemAntes(false);
+                })()
+              }
+            >
+              Cancelar proposta
+            </Botao>
+          )}
+          {semAntes && (
+            <Botao
+              variante="texto"
+              disabled={semRede || ocupado}
+              onClick={() =>
+                void (async () => {
+                  if (
+                    !(await agir("cancelarOperacao", {
+                      status: { seen: "proposed", next: "canceled" },
+                    }))
+                  )
+                    return;
+                  definirOperacaoId(null);
+                  definirEstado(null);
+                  definirBase(null);
+                  definirForm(null);
+                  definirSemAntes(false);
+                  await abrirFormulario();
+                })()
+              }
+            >
+              Conferir a versão atual
+            </Botao>
+          )}
+          {semAntes &&
+            !origemMudou &&
+            estado?.content?.changes.some((c) => c.field === "description") &&
+            estado.content.changes.some((c) => c.field !== "description") && (
+              <Botao
+                onClick={() =>
+                  void (async () => {
+                    if (!estado || !operacaoId) return;
+                    definirOcupado(true);
+                    try {
+                      const id = semDescricaoPendente.current?.id ?? cliente.ids.novo();
+                      semDescricaoPendente.current ??= {
+                        id,
+                        envelope: criarOperacao(
+                          {
+                            command: "proporAgendaSemDescricao",
+                            entity_id: id,
+                            observed_version: null,
+                            changes: {
+                              original: { next: operacaoId },
+                              versao: { next: estado.version },
+                            },
+                          },
+                          cliente,
+                        ),
+                      };
+                      const recibo = await cliente.dados.enviar(
+                        semDescricaoPendente.current.envelope,
+                      );
+                      if (recibo.result !== "applied") {
+                        semDescricaoPendente.current = null;
+                        throw new Error();
+                      }
+                      await lerOperacao(id);
+                      semDescricaoPendente.current = null;
+                      definirOperacaoId(id);
+                      definirSemAntes(false);
+                    } catch {
+                      definirErro(
+                        "Não foi possível continuar sem a descrição. Confira se há outras mudanças.",
+                      );
+                    } finally {
+                      definirOcupado(false);
+                    }
+                  })()
+                }
+                disabled={semRede || ocupado}
+              >
+                Continuar sem descrição
+              </Botao>
+            )}
+        </DialogoRodape>
+      </Dialogo>
+    </>
   );
 }

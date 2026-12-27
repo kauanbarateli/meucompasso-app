@@ -1,6 +1,6 @@
 /** "Novo hábito" e "Editar hábito". */
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -10,13 +10,14 @@ import {
   DialogoCorpo,
   DialogoRodape,
   Icone,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import {
   type FormEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -93,69 +94,18 @@ export function useAbertura<Dados>() {
   };
 }
 
-/** O que a janela tem escrito e ainda não gravou, e como ela pergunta antes de jogar fora. */
-interface Rascunho {
-  aberto: () => boolean;
-  perguntar: () => void;
-}
-
-/**
- * A janela ocupa uma entrada no histórico: voltar a fecha, e o envio a segura. Com rascunho, toda
- * saída vira pergunta.
- */
-function useJanela(noAr: { current: boolean }, aoFechar: () => void, rascunho?: Rascunho) {
-  const dialogoRef = useRef<HTMLDialogElement>(null);
+/** A moldura usa a mesma proteção em todas as janelas. */
+function useJanela(
+  noAr: { current: boolean },
+  aoFechar: () => void,
+  mudou: () => boolean,
+  dialogoRef: RefObject<HTMLDialogElement | null>,
+) {
+  const janela = useJanelaComRascunho({ dialogoRef, mudou, ocupado: () => noAr.current, aoFechar });
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
-  }, []);
-  const perguntar = () => {
-    if (!noAr.current) rascunho?.perguntar();
-  };
-  const { fechar, finalizar } = useHistoricoDoDialogo({
-    dialogoRef,
-    segurar: () => noAr.current || Boolean(rascunho?.aberto()),
-    aoImpedirVolta: perguntar,
-    aoFechar,
-  });
-  /** Para o X, o Cancelar e o Esc. */
-  const pedirFechamento = () => (rascunho?.aberto() ? perguntar() : fechar());
-  return { dialogoRef, fechar: pedirFechamento, finalizar };
-}
-
-/**
- * A pergunta toma o lugar do formulário, que fica montado. Quem continua volta ao controle em que
- * estava.
- */
-function useDescarte(dialogo: { readonly current: HTMLDialogElement | null }) {
-  const [perguntando, setPerguntando] = useState(false);
-  const continuar = useRef<HTMLButtonElement>(null);
-  const focoAnterior = useRef<HTMLElement | null>(null);
-  const voltando = useRef(false);
-  useLayoutEffect(() => {
-    if (perguntando) {
-      continuar.current?.focus();
-    } else if (voltando.current) {
-      voltando.current = false;
-      const anterior = focoAnterior.current;
-      (anterior?.isConnected ? anterior : dialogo.current?.querySelector("input"))?.focus();
-    }
-  }, [perguntando, dialogo]);
-  return {
-    perguntando,
-    continuar,
-    perguntar() {
-      if (perguntando) return;
-      const foco = document.activeElement;
-      focoAnterior.current =
-        foco instanceof HTMLElement && dialogo.current?.contains(foco) ? foco : null;
-      setPerguntando(true);
-    },
-    voltar() {
-      voltando.current = true;
-      setPerguntando(false);
-    },
-    encerrar: () => setPerguntando(false),
-  };
+  }, [dialogoRef]);
+  return { ...janela, dialogoRef };
 }
 
 function Janela({
@@ -291,12 +241,23 @@ export function NovoHabito({
   const [meta, setMeta] = useState(3);
   const [erro, setErro] = useState<string | null>(null);
   const { enviar, enviando, falha, noAr, aplicado } = useEnvio();
-  useProtegerRascunho(nome.length > 0 && !aplicado.current);
-  const janela = useJanela(noAr, () => {
-    // Sem recibo, o hábito pode ter sido criado: a tela confere ao fechar.
-    aoMudar();
-    aoFechar();
-  });
+  const dialogoRef = useRef<HTMLDialogElement>(null);
+  const janela = useJanela(
+    noAr,
+    () => {
+      // Sem recibo, o hábito pode ter sido criado: a tela confere ao fechar.
+      aoMudar();
+      aoFechar();
+    },
+    () => {
+      const campo = dialogoRef.current?.querySelector<HTMLInputElement>('input[id$="-nome"]');
+      const alvo = dialogoRef.current?.querySelector<HTMLSelectElement>('select[id$="-meta"]');
+      return (
+        !aplicado.current && ((campo?.value ?? nome) !== "" || Number(alvo?.value ?? meta) !== 3)
+      );
+    },
+    dialogoRef,
+  );
 
   function salvar() {
     const recusa = recusaDoNome(nome);
@@ -309,7 +270,7 @@ export function NovoHabito({
         observed_version: null,
         changes: { name: { next: nome }, weekly_target: { next: meta }, icon: { next: "target" } },
       },
-      janela.fechar,
+      janela.salvo,
     );
   }
 
@@ -320,6 +281,15 @@ export function NovoHabito({
       enviando={enviando}
       janela={janela}
       acionador={acionador}
+      pergunta={
+        janela.perguntando && (
+          <PerguntaDeDescarte
+            continuarRef={janela.continuarRef}
+            continuar={janela.continuar}
+            descartar={janela.descartar}
+          />
+        )
+      }
     >
       {(base) => (
         <>
@@ -378,55 +348,55 @@ export function EditarHabito({
       .map(([campo, seen, next]) => [campo, { seen, next }]),
   );
   const mudou = Object.keys(changes).length > 0;
-  const aSalvar = () => mudou && !aplicado.current;
-  useProtegerRascunho(aSalvar());
-  /** O que a pessoa pediu antes de a pergunta aparecer. Sem nada, ela pediu para fechar. */
+  const dialogoRef = useRef<HTMLDialogElement>(null);
+  const aSalvar = () => {
+    const campo = dialogoRef.current?.querySelector<HTMLInputElement>('input[id$="-nome"]');
+    const alvo = dialogoRef.current?.querySelector<HTMLSelectElement>('select[id$="-meta"]');
+    const imagem = dialogoRef.current?.querySelector<HTMLInputElement>(
+      'input[type="radio"]:checked',
+    );
+    return (
+      !aplicado.current &&
+      ((campo?.value ?? nome) !== visto.nome ||
+        Number(alvo?.value ?? meta) !== visto.meta ||
+        (imagem?.value ?? icone) !== visto.icone)
+    );
+  };
   const depois = useRef<(() => void) | null>(null);
-  const [fechando, setFechando] = useState(false);
   const janela = useJanela(
     noAr,
     () => {
       aoMudar();
       aoFechar();
     },
-    {
-      aberto: aSalvar,
-      perguntar: () => {
-        depois.current = null;
-        descarte.perguntar();
-      },
-    },
+    aSalvar,
+    dialogoRef,
   );
-  const descarte = useDescarte(janela.dialogoRef);
-
-  // Fecha só depois de o texto sair da tela: até lá, a janela ainda se segura.
-  useLayoutEffect(() => {
-    if (!fechando || mudou) return;
-    setFechando(false);
-    janela.fechar();
-  }, [fechando, mudou, janela.fechar]);
 
   function descartar() {
     setNome(visto.nome);
     setMeta(visto.meta);
     setIcone(visto.icone);
     setErro(null);
-    descarte.encerrar();
-    if (depois.current) depois.current();
-    else setFechando(true);
+    if (depois.current) {
+      const acao = depois.current;
+      depois.current = null;
+      janela.continuar();
+      acao();
+    } else janela.descartar();
   }
 
   const comandar = (command: string, changes: Record<string, { seen: unknown; next: unknown }>) =>
     void enviar({ command, entity_id: visto.id, observed_version: visto.version, changes }, () => {
       if (command === "arquivarHabito") aoArquivar();
-      janela.fechar();
+      janela.salvo();
     });
 
   /** Pausar e arquivar fecham a janela: com texto por salvar, perguntam antes. */
   function comandarSemRascunho(...pedido: Parameters<typeof comandar>) {
     if (!aSalvar()) return comandar(...pedido);
     depois.current = () => comandar(...pedido);
-    descarte.perguntar();
+    janela.perguntar();
   }
 
   function salvar() {
@@ -445,18 +415,15 @@ export function EditarHabito({
       janela={janela}
       acionador={acionador}
       pergunta={
-        descarte.perguntando && (
-          <section className="habito-descarte">
-            <h3>Descartar alterações?</h3>
-            <div className="habito-acoes">
-              <Botao ref={descarte.continuar} variante="contorno" onClick={descarte.voltar}>
-                Continuar editando
-              </Botao>
-              <Botao variante="principal" onClick={descartar}>
-                Descartar
-              </Botao>
-            </div>
-          </section>
+        janela.perguntando && (
+          <PerguntaDeDescarte
+            continuarRef={janela.continuarRef}
+            continuar={() => {
+              depois.current = null;
+              janela.continuar();
+            }}
+            descartar={descartar}
+          />
         )
       }
     >

@@ -265,6 +265,7 @@ test("abrir outra janela antes de a anterior terminar de fechar mostra a nova", 
   await janela.getByLabel("Nome do hábito").fill("Rascunho");
   await clicarNaVolta("Novo hábito");
   await janela.getByRole("button", { name: "Cancelar" }).click();
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela.getByLabel("Nome do hábito")).toHaveValue("");
   await janela.getByRole("button", { name: "Cancelar" }).click();
   await expect(janela).toHaveCount(0);
@@ -330,6 +331,8 @@ test("editar com mudança pergunta antes de descartar, por qualquer saída", asy
   for (const sair of saidas) {
     await sair();
     await expect(pergunta).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(pergunta).toBeVisible();
     await expect(continuar).toBeFocused();
     await continuar.click();
     await expect(pergunta).toHaveCount(0);
@@ -337,7 +340,7 @@ test("editar com mudança pergunta antes de descartar, por qualquer saída", asy
   }
 
   await editar.getByRole("button", { name: "Cancelar" }).click();
-  await editar.getByRole("button", { name: "Descartar" }).click();
+  await editar.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(page.locator("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Caminhar: editar" })).toBeVisible();
 

@@ -8,10 +8,15 @@ Nesta versão há **77 caminhos escritos e 0 pendentes**. Escrito significa que 
 
 O percurso isolado usa banco local, provedores e inteligência simulados; execute `pnpm --filter @app/web roteiro:percurso`. Sem `CAPTURAS=1`, não grava imagens. Nos dois quadros do seletor do Google Drive, a conexão é gravada, mas a permissão e as respostas de arquivo e metadados são simuladas no navegador; isso não comprova a integração real do seletor. As sequências de tarefa de estudo e de eventos conectados usam respostas sintéticas locais, como os roteiros dessas áreas; projeto, transcrição e notas são registros criados no serviço. As sequências dependem da primeira execução no GitHub para comprovar que chegam aos estados descritos.
 
+O percurso usa dados sintéticos e, onde o exemplo do quadro é reproduzível, mantém seus títulos, horários e locais. Os demais nomes, quantidades, saldos e datas são sintéticos; a correspondência de conteúdo de todos os quadros ainda não foi medida. Uma falha em preparação, quadro ou fotografia é anexada ao resultado; o teste continua nos demais e falha ao final se houver registros.
+
 ## Diferenças a conferir
 
 | Referência | Produto lido no código | Decisão ou ação |
 |---|---|---|
+| 22-2575: tarefa de estudo | O título corresponde ao quadro; o projeto vinculado usa um nome sintético. | Conferir a identificação do projeto. |
+| 21-6950: sessão | O plano cria matéria, curso e sessões sintéticos; o nome e a data da sessão podem diferir do quadro. | Conferir a janela de sessão. |
+| 21-6725, 21-6738 e 21-6751: eventos | Títulos, horários, durações e locais seguem os quadros; conta e transcrição são sintéticas e as datas acompanham a semana do ensaio. | Conferir a vinculação e os detalhes reais depois da prova. |
 | 26-2564: resposta | A resposta do quadro é a pergunta pronta sobre o dia, que consulta o serviço sem IA; a pergunta livre usa a IA simulada. | O percurso exercita ambas e termina na resposta pronta. |
 | 6-53, 6-229 e 12-32: detalhes de tarefas do ClickUp | O simulador disponível fornece uma tarefa de exemplo. | Os três percursos abrem o mesmo registro sintético; conferir as diferenças de estado. |
 | 6-165 e 22-2528: seleção no ClickUp | O percurso abre as configurações atuais da conexão, depois da escolha do espaço. | Conferir a apresentação em relação aos quadros. |

@@ -1305,6 +1305,12 @@ jobs:
             try {
               nomes = readdirSync(saida, { recursive: true }).filter((um) => um.endsWith(".png"));
             } catch {}
+            for (const nome of readdirSync("test-results", { recursive: true }).filter((um) => um.endsWith("falhas-do-percurso.txt"))) {
+              const texto = readFileSync(join("test-results", nome), "utf8");
+              mkdirSync("test-results/fidelidade", { recursive: true });
+              writeFileSync(join(process.env.RUNNER_TEMP, "falhas-do-percurso.txt"), texto);
+              console.log(texto.slice(0, 60000));
+            }
             for (const png of nomes) {
               const destino = join("test-results/fidelidade/MC30-01", png);
               mkdirSync(dirname(destino), { recursive: true });
@@ -1384,6 +1390,8 @@ jobs:
           } else linhas.push("roteiro: sem relatório");
           console.log(linhas.join("\n"));
           writeFileSync("saida/lista.txt", `${[...linhas, ...pngs].join("\n")}\n`);
+          const falhas = join(RUNNER_TEMP, "falhas-do-percurso.txt");
+          if (existsSync(falhas)) copyFileSync(falhas, "saida/falhas-do-percurso.txt");
           FIM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
