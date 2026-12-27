@@ -1,0 +1,20 @@
+provas/foco-tipos-leva-17 (b3a65b56e8a451fd771fc9bbe1544451038c1eef): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 21 s
+  $ tsc -b
+  apps/web/tests/acoes-uteis.test.ts(9,42): error TS2339: Property 'acaoUtil' does not exist on type '{ readonly soNoAplicativo: true; readonly capacidadeDoAplicativo: "financas.escrever"; readonly operacao: "excluir"; readonly entidade: Entidade; } | { readonly soNoAplicativo: true; readonly capacida
+    Property 'acaoUtil' does not exist on type '{ readonly soNoAplicativo: true; readonly capacidadeDoAplicativo: "financas.escrever"; readonly operacao: "excluir"; readonly entidade: Entidade; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1387 files in 954ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
