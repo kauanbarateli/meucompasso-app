@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-592 (cd7fe9004fada2f54086720db7cea4df0294c747): VERMELHO
+minutos: 40
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 2372 s
+  (o ensaio não terminou; o fim da saída)
+         ✓ a publicação apontada com versão de tipo errado: não sei 910ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 968ms
+         ✓ a publicação apontada com o 404 documentado: não sei 913ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1394ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 960ms
+         ✓ no ar há uma publicação feita por fora: para e diz 393ms
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 385ms
+       ✓ semente 1103860, 400 passos (motor: o cartão mostrava como do servidor o que ainda não tinha saído) 337ms
+       ✓ semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) 325ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 2155ms
+         ✓ não recusa nenhuma: só minúsculas 1615ms
+         ✓ não recusa nenhuma: letras e números 1519ms
+         ✓ não recusa nenhuma: três palavras 1997ms
+         ✓ não recusa nenhuma: quase toda de sinais 1718ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 978ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1169ms
+    AssertionError: expected [ Array(1) ] to deeply equal []
+    +   "public.tasks.color: coluna sem declaração",
+    AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+        "public.tasks: declarada duas vezes",
+    +   "public.tasks.color: coluna sem declaração",
+         66|       "public.tasks: declarada duas vezes",
+    AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+    +   "public.tasks.color: coluna sem declaração",
+        "public.fantasma: declarada e não existe",
+         71|     const fantasma = { ...de("public.tasks"), tabela: "public.fantasma…
+         73|       "public.fantasma: declarada e não existe",
+    AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]
+    +   "public.tasks.color: coluna sem declaração",
+        "public.tasks.segredo: coluna sem declaração",
+        "public.tasks.title: coluna declarada e não existe",
+         84|       "public.tasks.segredo: coluna sem declaração",
+         85|       "public.tasks.title: coluna declarada e não existe",
+    ✖ verificar (1067.2 s)
+    ensaio: fbf99cb4201b falhou em 1068.8 s
+    Falhou no passo verificar: publicação: verificar saiu com 1.
+  ### B no ensaio
+  ```
+  ✔ alvo (0.1 s)
+  ✔ versão fbf99cb4201b (0.6 s)
+  ✖ verificar (1067.2 s)
+  ensaio: fbf99cb4201b falhou em 1068.8 s
+  Falhou no passo verificar: publicação: verificar saiu com 1.
+  ```
+  ### A segunda publicação, pedida durante a primeira
+  ```
+  ✖ alvo (0.0 s)
+  ensaio: fbf99cb4201b falhou em 0.0 s
+  Falhou no passo alvo: Recusado: há outra publicação em curso neste banco.
+  ```
+  PROVADO: a segunda publicação ao mesmo tempo é recusada
+  FALHOU: B passou no ensaio, com os testes de A rodando no esquema novo
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: B passou no ensaio, com os testes de A rodando no esquema novo
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.bNoEnsaio [as b-no-ensaio] (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:594:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:943:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:972:42
+  Node.js v26.13.0
