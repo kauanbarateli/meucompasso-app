@@ -1,0 +1,5 @@
+provas/foco-onb-ts-547 (15b7483552fa5a29aca069087209ca9902f20f69): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 109 s, 1236 passaram, 1 falharam, 179 pulados
+  1x a tela de criar conta com o cadastro fechado abre fora do computador com a chave ligada e o cabeçalho de rede configurado ⇒ AssertionError: expected '<link rel="preload" as="image" href="…' to contain 'Criar conta' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/pagina.test.tsx:129:30 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
