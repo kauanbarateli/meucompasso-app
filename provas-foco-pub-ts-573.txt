@@ -1,0 +1,4 @@
+provas/foco-pub-ts-573 (e9a24c782a59f36167f56b427d44a86039bfc665): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 305 s, 1346 passaram, 0 falharam, 1 pulados
