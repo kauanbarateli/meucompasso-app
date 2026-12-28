@@ -34,7 +34,7 @@ Com o texto já revisado, crie `legal/termos-2.ts` (ou `privacidade-2.ts`), regi
 
 Fora do endereço local, o cadastro só abre com `CADASTRO_ABERTO=sim`, textos sem rascunho e sem pendências de publicação, `RESPONSAVEL_PELOS_DADOS` e `CONTATO_PARA_DADOS`.
 
-Ao revisar um texto, preencha os campos indicados em `pendenciasDePublicacao` e retire os marcadores correspondentes. O build padrão bloqueia a publicação enquanto houver pendências nas versões atuais. Com `COMPILACAO_DE_PROVA=1`, a verificação lista as pendências e permite concluir a compilação para ensaios. As conferências de segurança do compilado valem nos dois modos. O instalador local do Mac declara a compilação de prova junto com `SERVICO_AUTONOMO=1`.
+Ao revisar um texto, preencha os campos indicados em `pendenciasDePublicacao` e retire os marcadores correspondentes. O build padrão bloqueia a publicação enquanto a versão atual de um texto for rascunho ou tiver pendências. Com `COMPILACAO_DE_PROVA=1`, a verificação lista as pendências e permite concluir a compilação para ensaios. As conferências de segurança do compilado valem nos dois modos. O instalador local do Mac declara a compilação de prova junto com `SERVICO_AUTONOMO=1`.
 
 ## Sessão
 

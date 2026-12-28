@@ -59,6 +59,7 @@ jobs:
           CADASTRO_ABERTO: ${{ secrets.ENSAIO_CADASTRO_ABERTO }}
           CADASTRO_SO_PARA: ${{ secrets.ENSAIO_CADASTRO_SO_PARA }}
           CABECALHO_DE_REDE: ${{ secrets.ENSAIO_CABECALHO_DE_REDE }}
+          AGENDADOR: ${{ secrets.ENSAIO_AGENDADOR }}
           EMAIL_SEGREDO: ${{ secrets.ENSAIO_EMAIL_SEGREDO }}
           VERCEL_TOKEN: ${{ secrets.ENSAIO_VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.ENSAIO_VERCEL_ORG_ID }}
@@ -122,6 +123,7 @@ jobs:
           CADASTRO_ABERTO: ${{ secrets.PRODUCAO_CADASTRO_ABERTO }}
           CADASTRO_SO_PARA: ${{ secrets.PRODUCAO_CADASTRO_SO_PARA }}
           CABECALHO_DE_REDE: ${{ secrets.PRODUCAO_CABECALHO_DE_REDE }}
+          AGENDADOR: ${{ secrets.PRODUCAO_AGENDADOR }}
           EMAIL_SEGREDO: ${{ secrets.PRODUCAO_EMAIL_SEGREDO }}
           VERCEL_TOKEN: ${{ secrets.PRODUCAO_VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.PRODUCAO_VERCEL_ORG_ID }}

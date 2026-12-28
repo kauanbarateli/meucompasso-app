@@ -21,11 +21,13 @@ for (const tema of ["light", "dark"] as const) {
         await page.setViewportSize({ width: largura, height: 900 });
         await app.abrir();
         if (endereco !== "/") await page.goto(endereco);
+        // No app do Mac os perfis chegam no mesmo lote das tarefas: segurá-los seguraria o botão.
+        const perfisPresos = casca === "memoria" && !test.info().project.name.startsWith("mac-");
         if (casca === "memoria") {
-          await page.evaluate(() => {
-            sessionStorage.setItem("segurar_perfis", "sim");
+          await page.evaluate((presos) => {
+            if (presos) sessionStorage.setItem("segurar_perfis", "sim");
             sessionStorage.setItem("atraso", "250");
-          });
+          }, perfisPresos);
         }
         let liberarCodigo = () => {};
         let liberarLeituras = () => {};
@@ -82,9 +84,10 @@ for (const tema of ["light", "dark"] as const) {
                   page.evaluate(() => window.memoria.consultasPorNome.perfisDoPainel ?? 0),
                 )
                 .toBeGreaterThan(0);
-            await expect(
-              page.locator('[role="status"]').filter({ hasText: "Carregando perfis…" }),
-            ).toBeAttached();
+            if (casca === "next" || perfisPresos)
+              await expect(
+                page.locator('[role="status"]').filter({ hasText: "Carregando perfis…" }),
+              ).toBeAttached();
           }
           const blocos =
             nome === "painel"

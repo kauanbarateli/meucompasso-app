@@ -25,9 +25,14 @@ Origem: aplicativo de Mac do projeto anterior, revisão `1749ba0`. Mesma condiç
 | `apps/mac/Packages/ShellKit/Sources/Navegacao.swift` | `NavigationPolicy.swift`, `WebOrigin.swift` | a origem permitida é o pacote instalado, e não um endereço na rede |
 | `apps/mac/App/Sources/Casca/Casca.swift` | `MainWindowController.swift` | mantidos: nunca há segunda janela e o conteúdo que cai não recarrega sozinho |
 
-## Fotografia do cabeçalho
+## Fotografias
 
-A fotografia em `modules/painel/lib/ceu.webp` veio de `Painel.html` da v05, campo `images.sky`, convertida de JPEG para WebP. A licença e a autoria não foram localizadas. A imagem não vai ao ar antes da confirmação da licença ou da substituição por outra licenciada. Ela não aparece na página pública.
+| Aqui | De onde veio |
+|---|---|
+| `modules/painel/lib/ceu.webp`, o céu do cabeçalho do Painel | `Painel.html` da v05, campo `images.sky`, convertida de JPEG para WebP |
+| `modules/conta/lib/entrada/horizonte.webp`, a serra das telas de entrada e do primeiro acesso | imagem `HorizonteManha` do desenho do primeiro acesso, no Figma, recortada e convertida de PNG para WebP |
+
+A origem e a autoria das duas não foram localizadas. Em 28/12/2026, o responsável pelo produto autorizou o uso delas no ar.
 
 ## Assinatura vetorial
 

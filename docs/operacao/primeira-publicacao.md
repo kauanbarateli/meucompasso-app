@@ -13,12 +13,12 @@ Banco de produção: criado no Neon em 28/12/2026, com as 188 migrações. Nada 
 
 Quem opera roda, do computador de desenvolvimento, `publicar-de-verdade` (fica fora do repositório), primeiro com `--so-conferir`. Antes de criar ou guardar qualquer coisa, ele confere o token e os endereços do Neon, mostra a conta e o time da Vercel, o plano, os projetos, o commit e o e-mail do dono, e só segue com `sim` digitado. Depois:
 
-1. cria os dois projetos na Vercel, com `apps/web` como raiz, sem Git ligado, e liga a proteção nos dois: no painel, **Vercel Authentication** → **(Legacy) Standard Protection**. A "Standard Protection" de hoje fecharia também o endereço `.vercel.app`, e o site ficaria trancado;
+1. cria os dois projetos na Vercel, com `apps/web` como raiz, sem Git ligado, e liga a proteção nos dois: no painel, **Vercel Authentication** → **(Legacy) Standard Protection**. Ela protege as prévias e os endereços de cada implantação e deixa o domínio de produção aberto;
 2. cria a regra de limite do firewall nos dois (abaixo);
 3. troca a senha de `neondb_owner` na *branch* `ensaio`, que nasceu com a da produção, e põe senha em `app_migrator` e `app_service` nas duas;
 4. sorteia os segredos e guarda tudo no Chaveiro do Mac; rodar de novo reaproveita;
 5. anota endereços, projetos e impressões em `infra/ambientes`, em um commit. Enquanto o repositório for público, esse commit fica só na cópia limpa de onde se publica, fora das levas;
-6. publica no ensaio, confere o limite de tentativas lá (11 pedidos seguidos dão 429, também em `/api/%65ntrar`) e só então publica a produção.
+6. publica no ensaio, confere o limite de tentativas lá (11 pedidos seguidos dão 429; em `/api/%65ntrar`, 429 ou 404, que é não chegar à senha), com pedidos comuns, sem o desvio da proteção, e só então publica a produção.
 
 No ensaio o agendador fica desligado (`AGENDADOR=desligado`): cada visita acordaria o banco, na cota de horas que é da produção. A limpeza diária, por isso, não roda lá.
 
@@ -26,7 +26,7 @@ No ensaio o agendador fica desligado (`AGENDADOR=desligado`): cada visita acorda
 
 **O token** da Vercel tem validade curta e é revogado no fim; na rodada seguinte, `--trocar VERCEL_TOKEN`. Só se cola quando a pergunta aparece.
 
-**Só o dono cria conta.** A produção sobe com o cadastro aberto e `CADASTRO_SO_PARA`, um resumo com chave do e-mail dele: qualquer outro recebe a resposta de cadastro fechado. No ensaio o cadastro fica fechado. Criada a conta, rode com `--fechar-cadastro`: ele grava o fechamento, que vale nas rodadas seguintes, e publica. A variável `CADASTRO_SO_PARA` continua na Vercel até alguém a apagar no painel.
+**Só o dono cria conta.** A produção sobe com o cadastro aberto e `CADASTRO_SO_PARA`, um resumo com chave do e-mail dele: qualquer outro recebe a resposta de cadastro fechado. No ensaio o cadastro fica fechado. Criada a conta, rode com `--fechar-cadastro`: ele grava o fechamento, que vale nas rodadas seguintes, e publica. Só depois disso se revoga o token. A variável `CADASTRO_SO_PARA` continua na Vercel até alguém a apagar no painel.
 
 **Limite de tentativas.** Uma regra no firewall da Vercel, por endereço de rede: passando de 10 pedidos em um minuto, somados, em `/api/entrar`, `/api/aplicativo/entrar`, `/oauth/entrada`, `/api/conta` e `/api/aplicativo/criar-conta`, a resposta é 429. O plano gratuito aceita [uma regra de limite](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting). Os contadores são por região. A soma entre os cinco caminhos não está dita na documentação e não foi medida.
 
@@ -68,4 +68,15 @@ No app do Mac, a recusa de "Esqueci a senha" aparece ao enviar.
 
 ## Antes de mudar os textos
 
-A política descreve o serviço como sobe hoje. Ligar e-mail, Google, arquivos, inteligência artificial, Cofre ou cópia de segurança pede texto novo antes. Os fornecedores e a fonte de cada país estão em `apps/web/servidor/fornecedores.ts`.
+A política descreve o serviço como sobe hoje. Ligar e-mail, Google, arquivos, inteligência artificial, Cofre ou cópia de segurança pede texto novo antes. Os fornecedores estão em `apps/web/servidor/fornecedores.ts`, e a fonte de cada país, abaixo.
+
+### Onde cada fornecedor processa
+
+Lido em 28/12/2026, para `apps/web/servidor/fornecedores.ts`.
+
+| Fornecedor | O que a página diz | Fonte |
+|---|---|---|
+| Vercel | as funções rodam na região escolhida, `gru1`; "Primary processing facilities are in the United States" (o contrato cita Pro e Enterprise) | [regiões](https://vercel.com/docs/regions), [contrato de dados](https://vercel.com/legal/dpa), [privacidade](https://vercel.com/legal/privacy-policy) |
+| Neon | usa a AWS, na região escolhida ao criar o banco; não diz de onde o suporte acessa | [conformidade](https://neon.com/docs/security/compliance) |
+| Google | "We maintain servers around the world" | [transferências](https://policies.google.com/privacy/frameworks) |
+| ClickUp | "Stored at and processed [...] including, but not limited to the United States" | [privacidade](https://clickup.com/terms/privacy) |

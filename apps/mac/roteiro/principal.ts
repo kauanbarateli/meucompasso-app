@@ -7,7 +7,9 @@ import "@app/ui/estilos.css";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { observarErrosDaInterface } from "@app/cliente/diagnostico";
 import { useProtegerRascunho } from "@app/cliente/interface";
+import { canalDoApp, relatarDiagnosticoDoMac } from "@app/cliente/mac";
 import type { AlteracaoDoArmazem, LinhaDoArmazem } from "@app/sync/armazem";
 import type { PedidoDeRecebimento } from "@app/sync/protocolo";
 import { criarServidorEmMemoria } from "@app/sync/servidor";
@@ -110,6 +112,7 @@ const horaDaCopia = busca.get("hora") ?? undefined;
 declare global {
   interface Window {
     ponteSimulada: typeof ponteSimulada;
+    avisosDeDiagnosticoDeProva: unknown[];
   }
 }
 window.ponteSimulada = ponteSimulada;
@@ -143,6 +146,7 @@ type Mensagem =
         | "abrirConexoes";
     }
   | { type: "entradaDoApp" }
+  | { type: "diagnostico"; code: string; screen: string }
   | { type: "entrarComSenha" | "criarConta"; input: { email: string; senha: string } }
   | { type: "recuperarSenha"; input: { email: string } }
   | { type: "abrirDocumento"; document: "termos" | "privacidade" }
@@ -189,6 +193,10 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
     ponteSimulada.pedidosDeRede.push(mensagem.type === "copia" ? mensagem.action : mensagem.type);
   }
   const sobreOAcesso = { contract: "ponte-mac/v1", ok: true };
+  if (mensagem.type === "diagnostico") {
+    window.avisosDeDiagnosticoDeProva?.push({ code: mensagem.code, screen: mensagem.screen });
+    return sobreOAcesso;
+  }
   // Cada uma passa pelo `postMessage` de agora: o roteiro que intercepta uma consulta a alcança.
   if (mensagem.type === "consultarLote") {
     const { webkit } = window as unknown as {
@@ -461,6 +469,17 @@ Object.assign(window, {
     },
   },
 });
+
+// Como no `principal.tsx` do app, a falha de uma parte da tela vai ao diagnóstico pela ponte.
+if (busca.has("diagnosticoDeProva")) {
+  window.avisosDeDiagnosticoDeProva = [];
+  const canal = canalDoApp();
+  observarErrosDaInterface(
+    new EventTarget(),
+    () => "painel",
+    (aviso) => relatarDiagnosticoDoMac(canal, aviso),
+  );
+}
 
 /** Uma tela com texto protegido e nenhuma janela aberta. */
 function TelaDeTexto() {

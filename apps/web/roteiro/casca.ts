@@ -343,7 +343,12 @@ function cascaEmMemoria(page: Page): Casca {
       await page.evaluate(() => {
         window.memoria.segurar = true;
       });
-      return (fim) => page.evaluate((como) => window.memoria.soltar(como), fim);
+      return async (fim) => {
+        // No pacote do Mac a leitura de antes do envio espera o lote. Solto antes de chegar, o
+        // envio ficaria preso para sempre.
+        await page.waitForFunction(() => !window.memoria.segurar);
+        await page.evaluate((como) => window.memoria.soltar(como), fim);
+      };
     },
     async enviando(acao) {
       await acao();

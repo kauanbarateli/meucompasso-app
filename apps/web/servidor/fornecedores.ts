@@ -25,9 +25,7 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     id: "hospedagem",
     nome: "Vercel",
     papel: "Hospedagem do site e do serviço",
-    // Funções em `gru1`: https://vercel.com/docs/regions e `vercel.json`. "Primary processing
-    // facilities are in the United States": https://vercel.com/legal/dpa (cobre Pro e Enterprise).
-    // Aviso de privacidade: https://vercel.com/legal/privacy-policy
+    // Funções em `gru1`, no `vercel.json`. Fonte em docs/operacao/primeira-publicacao.md.
     pais: "Brasil (São Paulo) para as funções do serviço. O restante da rede da Vercel fica em vários países, e ela informa que as instalações principais de processamento ficam nos Estados Unidos",
     dados:
       "Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede, que ela também usa para limitar tentativas de senha, e o navegador, e os registros de funcionamento.",
@@ -39,8 +37,7 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     id: "banco",
     nome: "Neon",
     papel: "Banco de dados",
-    // A região é a escolhida ao criar o banco. A Neon usa a AWS:
-    // https://neon.com/docs/security/compliance (não diz de onde o suporte acessa).
+    // A região é a escolhida ao criar o banco. Fonte em docs/operacao/primeira-publicacao.md.
     pais: "Brasil (São Paulo), a região escolhida para o banco. A Neon não diz de quais países a equipe dela pode acessar",
     dados: "O que o serviço guarda, listado acima.",
     situacao: "em uso",
@@ -62,7 +59,7 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     nome: "Google",
     papel:
       "Autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher",
-    // "We maintain servers around the world": https://policies.google.com/privacy/frameworks
+    // Fonte em docs/operacao/primeira-publicacao.md.
     pais: "o Google informa que mantém servidores no mundo todo, e não diz em quais países ficam os dados",
     dados:
       "Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados.",
@@ -75,8 +72,7 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     nome: "ClickUp",
     papel:
       "Autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar",
-    // "Stored at and processed [...] including, but not limited to the United States":
-    // https://clickup.com/terms/privacy
+    // Fonte em docs/operacao/primeira-publicacao.md. Endereço aqui contaria como liberado.
     pais: "o ClickUp informa que pode guardar e processar nos Estados Unidos e em outros países, sem dizer quais guardam os seus dados",
     dados:
       "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário.",
