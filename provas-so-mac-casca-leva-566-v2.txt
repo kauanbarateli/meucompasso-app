@@ -1,0 +1,4 @@
+provas/so-mac-casca-leva-566-v2 (05f5a4b04031cfb0650901e69def86f79d6bd841): VERDE
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 312 s, 176 passaram, 0 falharam, 0 pulados
