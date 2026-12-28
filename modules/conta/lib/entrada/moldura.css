@@ -1,0 +1,419 @@
+/* Medidas dos quadros 102-26811 e 102-26827 (1440 x 900) e 102-26812 (402 x 874). */
+.moldura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 100dvh;
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-janela);
+}
+
+/*
+ * O conteúdo ocupa a grade inteira, e o pé legal fica fora dele, sob a coluna: só assim é o
+ * rodapé da página para quem usa leitor de tela.
+ */
+.moldura-principal {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+}
+
+.moldura-pe {
+  grid-column: -2 / -1;
+  grid-row: 2;
+  min-width: 0;
+  padding: var(--mc-space-16) var(--mc-space-24) 0;
+}
+
+.moldura-painel {
+  display: none;
+}
+
+.moldura-coluna {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: var(--mc-space-24);
+}
+
+.moldura:has(.moldura-pe) .moldura-coluna {
+  padding-bottom: 0;
+}
+
+.moldura-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-16);
+  width: 100%;
+  max-width: 514px;
+}
+
+.moldura-conteudo,
+.moldura-titulo {
+  animation: moldura-entra var(--mc-duracao-dialogo) var(--mc-curva-padrao) both;
+}
+
+@keyframes moldura-entra {
+  from {
+    opacity: 0;
+    transform: translateY(var(--mc-space-8));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moldura-conteudo,
+  .moldura-titulo {
+    animation: none;
+  }
+}
+
+:root[data-mc-reduzir-movimento] :is(.moldura-conteudo, .moldura-titulo) {
+  animation: none;
+}
+
+/* A assinatura traz as margens e a caixa do menu: aqui quem manda no tamanho é a imagem. */
+.moldura .menu-marca {
+  display: flex;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+.moldura .moldura-marca img {
+  width: 170px;
+  height: auto;
+  /* Clara no Grafite. Vem daqui porque nem toda página de entrada carrega o CSS do Painel. */
+  filter: var(--mc-filtro-assinatura);
+}
+
+.moldura-alto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+}
+
+.moldura-mini {
+  width: 48px;
+  height: 48px;
+}
+
+.moldura-mini.moldura-simbolo {
+  display: grid;
+  place-items: center;
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-superficie-painel);
+}
+
+.moldura-mini svg {
+  width: var(--mc-size-24);
+  height: var(--mc-size-24);
+}
+
+.moldura-topo {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  min-height: var(--mc-size-44);
+}
+
+.moldura-voltar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--mc-size-44);
+  height: var(--mc-size-44);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-painel);
+  cursor: pointer;
+}
+
+.moldura-rotulo {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-acao);
+}
+
+.moldura-acao {
+  margin-left: auto;
+}
+
+.moldura-acao a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  min-height: var(--mc-size-44);
+}
+
+.moldura-rotulo,
+.moldura-acao {
+  white-space: nowrap;
+}
+
+/* Na janela mais estreita, o topo cabe numa linha sem o desenho do botão. */
+@media (width < 360px) {
+  .moldura-acao .icone {
+    display: none;
+  }
+
+  .moldura-acao .botao {
+    padding-inline: 0;
+  }
+}
+
+.moldura-progresso {
+  display: flex;
+  gap: var(--mc-space-8);
+}
+
+.moldura-progresso span {
+  flex: 1;
+  height: var(--mc-altura-progresso);
+  border-radius: var(--mc-radius-4);
+  background: var(--mc-superficie-trilha);
+}
+
+.moldura-progresso span[data-feito] {
+  background: var(--mc-acao-horizonte);
+}
+
+.moldura-titulo {
+  margin: var(--mc-space-8) 0 0;
+  font: var(--mc-type-entrada-titulo-estreito);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+
+.moldura-titulo:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.moldura-titulo[data-foco-quieto]:focus {
+  outline: none;
+}
+
+.moldura-explicacao {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-paragrafo);
+}
+
+/* Os links destas telas ficam sozinhos na linha: a cor e o peso bastam, como no quadro. */
+.moldura a:not(.moldura-voltar, .botao) {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+  text-decoration: none;
+}
+
+/* O botão principal ocupa a largura da coluna; os de texto ficam centrados abaixo. */
+.moldura-acoes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+.moldura-acoes > .botao:first-child,
+.moldura-conteudo .botao[type="submit"] {
+  width: 100%;
+  min-height: var(--mc-size-52);
+  border-radius: var(--mc-radius-12);
+}
+
+.moldura-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-12);
+  margin: 0;
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-acao-suave);
+  font: var(--mc-type-explicacao);
+}
+
+/* Os textos a ler são botões no app: sem o recuo deles, começam na margem da coluna. */
+.moldura .entrada-textos .botao {
+  padding-inline: 0;
+}
+
+/* No app, o link dentro de uma frase é um botão: fica no correr do texto, como um link. */
+.moldura .moldura-aviso .botao {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  vertical-align: baseline;
+}
+
+.moldura-nota {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+  text-align: center;
+}
+
+/* Duas colunas só quando cabem a foto e os 514 da coluna: a janela mínima do app fica estreita. */
+@media (width >= 1000px) {
+  .moldura {
+    grid-template-columns: min(43%, 614px) minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .moldura-painel {
+    grid-row: 1 / -1;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    margin: var(--mc-space-22) 0 var(--mc-space-22) var(--mc-space-22);
+    padding: var(--mc-space-34) var(--mc-space-40) var(--mc-space-56);
+    border: var(--mc-stroke-1) solid var(--mc-borda-foto-entrada);
+    border-radius: var(--mc-radius-20);
+    color: var(--mc-texto-sobre-foto);
+    /* Sem a foto, o texto claro continua legível. */
+    background-color: var(--mc-fundo-painel-entrada);
+  }
+
+  .moldura-foto {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: var(--mc-filtro-foto-entrada);
+  }
+
+  .moldura-painel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--mc-nevoa-foto-entrada);
+  }
+
+  /* A lista de etapas desce até o meio da foto: ali o texto também precisa do escuro. */
+  .moldura-painel:has(.moldura-passos)::after {
+    background: var(--mc-nevoa-foto-entrada-passos);
+  }
+
+  .moldura-frase {
+    margin: var(--mc-space-56) 0 0;
+    font: var(--mc-type-entrada-frase);
+    letter-spacing: var(--mc-type-apresentacao-tracking);
+  }
+
+  .moldura-frase span {
+    display: block;
+  }
+
+  .moldura-passos {
+    display: grid;
+    gap: var(--mc-space-8);
+    margin: var(--mc-space-48) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .moldura-passos li {
+    display: flex;
+    align-items: center;
+    gap: var(--mc-space-12);
+    max-width: 306px;
+    min-height: var(--mc-size-40);
+    padding: 0 var(--mc-space-12);
+    border-radius: var(--mc-radius-12);
+    font: var(--mc-type-linha-forte);
+  }
+
+  .moldura-passos li[aria-current] {
+    color: var(--mc-texto-marcado-sobre-foto);
+    background: var(--mc-texto-sobre-foto);
+  }
+
+  .moldura-ponto {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: var(--mc-space-4) solid currentcolor;
+    border-radius: 50%;
+  }
+
+  .moldura-ponto--atual {
+    background: currentcolor;
+  }
+
+  .moldura-meio {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 0;
+  }
+
+  .moldura-meio .moldura-simbolo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 112px;
+    height: 112px;
+    border-radius: var(--mc-radius-24);
+    color: var(--mc-texto-marcado-sobre-foto);
+    background: var(--mc-texto-sobre-foto);
+  }
+
+  .moldura-meio .moldura-simbolo .icone {
+    width: var(--mc-size-48);
+    height: var(--mc-size-48);
+  }
+
+  .moldura-chamada {
+    margin: 0;
+    font: var(--mc-type-entrada-chamada);
+    letter-spacing: var(--mc-type-pagina-tracking);
+  }
+
+  .moldura-texto {
+    margin: var(--mc-space-12) 0 0;
+    font: var(--mc-type-paragrafo);
+  }
+
+  /* Na janela baixa, rola só a coluna. */
+  .moldura-coluna {
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--mc-space-32);
+  }
+
+  .moldura-conteudo {
+    margin-block: auto;
+  }
+
+  .moldura-alto {
+    display: none;
+  }
+
+  .moldura-titulo {
+    font: var(--mc-type-entrada-titulo);
+  }
+
+  .moldura .moldura-painel .moldura-marca img {
+    width: 206px;
+    filter: var(--mc-filtro-sobre-foto);
+  }
+}
