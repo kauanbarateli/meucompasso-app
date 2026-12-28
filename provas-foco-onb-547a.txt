@@ -1,0 +1,13 @@
+provas/foco-onb-547a (622c7c9408489e55d38b7a0b67f4f399bac3a2c4): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 72 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  Error: Failed to collect configuration for /[...destino]
+  at ignore-listed frames {
+  [cause]: Error: Attempted to call comRetomada() from the server but comRetomada is on the client. It's not possible to invoke a client function from the server, it can only be rendered as a Component or passed to props of a Client Component.
+  at module evaluation (telas/painel.ts:387:38)
+  at <unknown> (app/[...destino]/page.tsx:9:1)
+  at module evaluation (.next/server/chunks/ssr/_1i6wo46u7gvml._.js:1:63)
+  385 | }
+  386 |
