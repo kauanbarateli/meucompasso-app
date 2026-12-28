@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/pagina.test.tsx", "apps/web/tests/rodape-legal.test.tsx", "config/fronteiras/tests/controles-crus.test.ts", "apps/mac/tests/paridade-das-cascas.test.ts", "apps/mac/tests/recursos-do-navegador.test.ts", "apps/mac/tests/armazenamento-do-navegador.test.ts", "apps/mac/tests/servico-parado.test.ts"]}
