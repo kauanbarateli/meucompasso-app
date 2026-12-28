@@ -1,0 +1,12 @@
+provas/foco-leg-568 (28403f34d5f133271c4233ce77b1e0a573ba5a62): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 510 s, 1243 passaram, 1 falharam, 1 pulados
+  1x fornecedores todo conector e todo endereço externo liberado tem um fornecedor ⇒ AssertionError: expected [ 'endereço vercel.com', …(3) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/fornecedores.test.ts:39:78 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types
+  diferença: - []
+  diferença: + [
+  diferença: +   "endereço vercel.com",
+  diferença: +   "endereço neon.com",
+  diferença: +   "endereço policies.google.com",
+  diferença: +   "endereço clickup.com",
+  diferença: + ]
