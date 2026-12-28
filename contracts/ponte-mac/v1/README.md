@@ -93,6 +93,8 @@ Consulta fora da tabela não leva `params`. `resumoDaReuniao`, `sugestoesDaReuni
 
 ## A entrada
 
+`entradaDoApp` responde em `data` com `cadastro` (`aberto` ou `fechado`), `textos` (a versão vigente de cada um) e, só quando o serviço não envia e-mail, `envio: "desligado"`; sem o campo, há envio. O app lê apenas o que nomeia, então um campo novo não quebra o app já instalado (ver os exemplos [com envio](resposta.entrada-do-app.exemplo.json) e [sem envio](resposta.entrada-do-app-sem-envio.exemplo.json)).
+
 `access.status` diz onde o acesso deste Mac está: `indisponivel` (não há serviço publicado), `automatico` (a conta de ensaio, que entra sozinha), `entrada`, `entrando` (esperando o navegador voltar), `conectado`, `pausado` (o acesso venceu ou foi encerrado; nada é apagado) ou `trancado` (o macOS não entregou o que está guardado no Chaveiro sem perguntar). `access.notice`, quando há, diz por que a última tentativa não deu: `recusada`, `vencida`, `sem_internet` ou `falhou`.
 
 - `entrar` abre o navegador do sistema e responde `entrando` na hora. A página pergunta `acesso` até a resposta mudar.

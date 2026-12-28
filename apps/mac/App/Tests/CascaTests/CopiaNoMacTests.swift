@@ -306,7 +306,7 @@ final class TravaDaCopiaTests: XCTestCase {
     }
 }
 
-private final class CofreSinteticoDaCopia: Cofre, @unchecked Sendable {
+final class CofreSinteticoDaCopia: Cofre, @unchecked Sendable {
     private let trava = NSLock()
     private var itens: [String: Data] = [:]
 

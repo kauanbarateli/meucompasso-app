@@ -10,13 +10,14 @@ import {
   useAdotarCampo,
   useHidratado,
 } from "@app/ui";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { SENHA } from "../../dominio.ts";
 import fusos from "./fusos.json";
 import { MolduraDaEntrada } from "./moldura.tsx";
 import { Caminho, type LadoDaEntrada, PAINEL_DA_ENTRADA, voltarPara } from "./partes.tsx";
 import { type Desafio, RecusaDaEntrada, type RespostaDoDesafio } from "./recusa.ts";
 import { RodapeLegal } from "./rodape-legal.tsx";
+import { SemEnvioDeEmail } from "./sem-envio.ts";
 
 export interface DadosDoCadastro {
   nome: string;
@@ -69,6 +70,7 @@ export function CriarConta({
   cancelar?: () => void;
 }) {
   const hidratado = useHidratado();
+  const semEnvio = useContext(SemEnvioDeEmail);
   const formulario = useRef<HTMLFormElement>(null);
   const campoFuso = useRef<HTMLSelectElement>(null);
   const campoAceite = useRef<HTMLInputElement>(null);
@@ -237,7 +239,7 @@ export function CriarConta({
           ? "Você vai usar esta senha para entrar na sua conta. O Cofre tem uma senha diferente."
           : erroNoEmail
             ? "Corrija o campo abaixo para continuar."
-            : "Use um e-mail ao qual você tenha acesso. Vamos enviar um link de confirmação."
+            : `Use um e-mail ao qual você tenha acesso.${semEnvio ? "" : " Vamos enviar um link de confirmação."}`
       }
       rodape={rodape}
     >

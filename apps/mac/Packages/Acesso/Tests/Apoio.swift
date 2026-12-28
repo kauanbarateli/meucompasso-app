@@ -130,6 +130,8 @@ final class Emissor: URLProtocol, @unchecked Sendable {
         var atraso: TimeInterval = 0
         /// Os pedidos às rotas do aplicativo, como chegaram.
         var doAplicativo: [DoAplicativo] = []
+        /// Quando há, é o `data` de `/api/aplicativo/entrada`.
+        var opcoesDaEntrada: Data?
         /// Quando há, é o que a rota do aplicativo responde, no lugar do código.
         var recusaDoAplicativo: (status: Int, corpo: String)?
         /// A conta que o código vale, e a que a rota diz. Diferentes só para o teste.
@@ -291,7 +293,9 @@ final class Emissor: URLProtocol, @unchecked Sendable {
             var data: [String: Any] = [:]
             switch caminho {
             case "/api/aplicativo/entrada":
-                data = ["cadastro": "aberto", "textos": [["documento": "termos", "versao": 2]]]
+                data = estado.opcoesDaEntrada
+                    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                    ?? ["cadastro": "aberto", "textos": [["documento": "termos", "versao": 2]]]
             case "/api/aplicativo/entrar", "/api/aplicativo/criar-conta":
                 let codigo = "codigo-do-app-\(estado.doAplicativo.count)"
                 estado.codigos[codigo] = (

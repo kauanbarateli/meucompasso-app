@@ -70,10 +70,13 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
 
         let ligacao = ligar(abrirExterno: abrirExterno)
+        // Tudo o que é de conta fica separado por serviço: trocar o app de um para outro não leva
+        // cópia, fila nem saída pendente.
+        let doServico = DadosDoServico(raiz: pastaDeDados(), origem: ligacao.origem)
         let copia = (ligacao.servico as? ClienteDaAPI).map {
             let identificador = pacoteDoApp.bundleIdentifier ?? Identidade.identificador
-            return CopiaNoMac(cliente: $0, pasta: pastaDeDados().appendingPathComponent("copias", isDirectory: true),
-                              chaveiro: Chaveiro(servico: identificador + ".dados"))
+            return CopiaNoMac(cliente: $0, pasta: doServico.pasta.appendingPathComponent("copias", isDirectory: true),
+                              chaveiro: Chaveiro(servico: doServico.servicoDasChaves(para: identificador)))
         }
         let servico = copia.map { $0 as any Servico } ?? ligacao.servico
         let casca = Casca(
@@ -84,14 +87,15 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             let origem = texto("OrigemDoArmazenamento"), let bucket = texto("BucketDoArmazenamento")
         {
             casca.drive = DriveNoMac(cliente: cliente, origem: origem, bucket: bucket,
-                raiz: pastaDeDados().appendingPathComponent("transferencias", isDirectory: true))
+                raiz: doServico.pasta.appendingPathComponent("transferencias", isDirectory: true))
         }
-        casca.marcaDaSaida = SaidaEmAndamento(pasta: pastaDeDados())
+        casca.marcaDaSaida = SaidaEmAndamento(pasta: doServico.pasta)
         casca.atualizacao = atualizacao()
         // O ensaio não toca na central de notificações: o relatório dele não pede permissão a ninguém.
         #if !ENSAIO
             let notificacoes = NotificacoesDoSistema()
             let alertas = AlertasNoMac(central: notificacoes, preferencias: .standard)
+            if doServico.trocouDesdeAUltimaAbertura(.standard) { alertas.cancelarTudo() }
             alertas.explicar = { [weak casca] in await ConfirmacaoDeAlertas.explicar(na: casca?.webView.window) }
             notificacoes.aoClicar = { [weak self] tipo, item, conta in
                 self?.mostrar()
@@ -349,6 +353,8 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         let servico: any Servico
         let entrada: any PortaDeEntrada
         var aceite: URL?
+        /// O endereço do serviço. Nulo sem serviço.
+        var origem: URL?
         /// Só no app de verdade ligado a um serviço deste Mac.
         var local = false
     }
@@ -365,7 +371,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         guard let arquivo = deEnsaio ?? arquivoDoServico else { return semServico }
         if let deEnsaio, let ensaio = try? JSONDecoder().decode(ConfiguracaoDoServico.self, from: deEnsaio) {
             guard let cliente = ClienteDaAPI(configuracao: ensaio, versoes: versoes) else { return semServico }
-            return Ligacao(servico: cliente, entrada: EntradaAutomatica())
+            return Ligacao(servico: cliente, entrada: EntradaAutomatica(), origem: ensaio.endereco)
         }
         guard let endereco = try? JSONDecoder().decode([String: URL].self, from: arquivo)["api"] else {
             return semServico
@@ -385,7 +391,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             return semServico
         }
         return Ligacao(
-            servico: cliente, entrada: acesso, aceite: endereco.appendingPathComponent("aceite"),
+            servico: cliente, entrada: acesso, aceite: endereco.appendingPathComponent("aceite"), origem: endereco,
             local: deEnsaio == nil && ["localhost", "127.0.0.1"].contains(endereco.host))
     }
 

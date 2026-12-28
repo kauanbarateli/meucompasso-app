@@ -67,6 +67,7 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde e o e-mail ou endereço `https` de contato. Sem os dois, as páginas dizem que serão definidos |
 | `SESSAO_SEGREDO` | segredo das sessões, com 32 caracteres ou mais |
 | `RECIBO_CHAVE` | chave dos recibos e, com rótulo separado, do desafio simulado |
+| `CADASTRO_SO_PARA` | opcional: resumo do único e-mail que pode criar conta; os outros recebem a resposta de cadastro fechado |
 | `CONEXOES_CHAVES` | chaves que cifram o que as conexões guardam. Sem elas não há o que conectar |
 | `ABUSO_LIMITES_ATIVOS` | opcional: `sim` ativa os limites já implementados; desligado por padrão até as provas e a revisão |
 | `TETO_CADASTROS_24H` | opcional: teto global de contas novas em 24 horas; zero, o padrão, desliga |

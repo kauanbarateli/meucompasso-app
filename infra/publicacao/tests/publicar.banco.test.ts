@@ -37,6 +37,7 @@ import { portaLivre } from "../lib/processos.ts";
 import { conferirSaude } from "../lib/saude.ts";
 import { publicar } from "../publicar.ts";
 import { voltar } from "../voltar.ts";
+import { chaveDasConexoes } from "./chave-das-conexoes.ts";
 import { instalarNext } from "./next-de-mentira.ts";
 import { type Passo, vercelFalso } from "./vercel-falso.ts";
 
@@ -139,7 +140,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       randomBytes(32).toString("base64url"),
     ]),
   );
-  const chave = randomBytes(32).toString("base64");
+  const chave = chaveDasConexoes(nome);
   return travar({
     pedido: { alvo: nome, confirmar: nome },
     ambientes: new Map([

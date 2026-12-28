@@ -1392,6 +1392,14 @@ test("confirmar o e-mail: o app abre o navegador, diz onde está a caixa e o avi
   await expect(aviso).toHaveCount(0);
 });
 
+test("serviço sem envio de e-mail: o aviso não manda confirmar no navegador", async ({ page }) => {
+  await page.goto("/?acesso=conectado&envio=desligado");
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso).toContainText("Ainda não enviamos e-mail.");
+  await expect(aviso.getByRole("button", { name: "Confirmar no navegador" })).toHaveCount(0);
+  await expect(aviso.getByText("no navegador, em Meu perfil")).toHaveCount(0);
+});
+
 const PERMISSAO_DO_CLICKUP = {
   id: "consultar_tarefas",
   nome: "Consultar tarefas atribuídas a mim",

@@ -30,7 +30,7 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
       env: { ...process.env, ...ambiente, ...mais },
     });
   /** O que o instalador deixa, sem a montagem: o recibo, o app marcado, o atalho e o agente. */
-  function instalado() {
+  function instalado(tipo = "ambiente") {
     const app = em("Aplicativos", "OrganizacaoPessoal.app");
     mkdirSync(join(app, "Contents/Resources"), { recursive: true });
     writeFileSync(join(app, "Contents/Resources/recibo"), "valor-sintetico");
@@ -38,7 +38,7 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
     const recibo = em("dados", "recibo.plist");
     execFileSync("plutil", ["-create", "xml1", recibo]);
     for (const [campo, valor] of Object.entries({
-      tipo: "ambiente",
+      tipo,
       valor: "valor-sintetico",
       app,
       identificador: "br.organizacaopessoal.mac.x000000000000",
@@ -214,5 +214,85 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
     } finally {
       servico.close();
     }
+  });
+
+  it("o publicado só aceita endereço https de fora, e um serviço que responda", () => {
+    for (const endereco of [
+      "http://servico.exemplo.invalid",
+      "https://localhost:3227",
+      "https://127.0.0.1",
+      "https://servico.exemplo.invalid/entrar",
+    ]) {
+      const recusa = rodar("instalar-publicado.sh", [endereco]);
+      expect(recusa.status, endereco).toBe(1);
+      expect(recusa.stderr, endereco).toContain("Diga o endereço do serviço publicado");
+    }
+    const mudo = rodar("instalar-publicado.sh", ["https://servico.exemplo.invalid"]);
+    expect(mudo.status).toBe(1);
+    expect(mudo.stderr).toContain("O serviço não respondeu");
+    expect(existsSync(em("dados"))).toBe(false);
+  });
+
+  it("recusa o serviço publicado mais antigo que o app, e só avisa quando não dá para saber", async () => {
+    mkdirSync(em("copia", "modules"), { recursive: true });
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-C", em("copia"), "-c", "user.name=p", "-c", "user.email=p@p", ...args],
+        { encoding: "utf8" },
+      ).trim();
+    git("init", "-q");
+    const commit = (arquivo: string) => {
+      writeFileSync(em("copia", arquivo), arquivo);
+      git("add", "-A");
+      git("commit", "-q", "-m", arquivo);
+      return git("rev-parse", "HEAD");
+    };
+    const velho = commit("inicio");
+    const semMudarOServico = commit("so-documentacao");
+    const doApp = commit("modules/campo-novo");
+    let corpo: object = {};
+    const servico = createServer((_, resposta) => resposta.end(JSON.stringify(corpo)));
+    await new Promise<void>((pronto) => servico.listen(0, "127.0.0.1", pronto));
+    const { port } = servico.address() as { port: number };
+    const conferir = (commitDoApp: string) =>
+      new Promise<{ status: number | null; saida: string }>((pronto) => {
+        const chamada = `raiz="${em("copia")}"; exigir_servico_publicado http://127.0.0.1:${port} ${commitDoApp}`;
+        const filho = spawn("bash", ["-c", `. "${SCRIPTS}comum-ambiente.sh"; ${chamada}`], {
+          env: { ...process.env, ...ambiente },
+        });
+        let saida = "";
+        filho.stdout.on("data", (parte) => (saida += parte));
+        filho.stderr.on("data", (parte) => (saida += parte));
+        filho.on("close", (status) => pronto({ status, saida }));
+      });
+    try {
+      corpo = { servico: "ok", versao: semMudarOServico };
+      const antigo = await conferir(doApp);
+      expect(antigo.status).toBe(1);
+      expect(antigo.saida).toContain("O serviço publicado é de antes deste app");
+      // Sem nada do serviço entre os dois, a versão anterior serve.
+      corpo = { servico: "ok", versao: velho };
+      expect(await conferir(semMudarOServico)).toEqual({ status: 0, saida: "" });
+      corpo = { servico: "ok", versao: doApp };
+      expect(await conferir(doApp)).toEqual({ status: 0, saida: "" });
+      corpo = { servico: "ok", versao: "desconhecida" };
+      const semSaber = await conferir(doApp);
+      expect(semSaber.status).toBe(0);
+      expect(semSaber.saida).toContain("não deu para conferir");
+      corpo = { outra: "coisa" };
+      expect((await conferir(doApp)).saida).toContain("não é este serviço");
+    } finally {
+      servico.close();
+    }
+  });
+
+  it("o app do publicado sai pelo mesmo remover, e não há o que ligar no início", () => {
+    const app = instalado("publicado");
+    const inicio = rodar("inicio.sh", ["instalar"]);
+    expect(inicio.status).toBe(1);
+    expect(inicio.stderr).toContain("serviço publicado");
+    expect(rodar("remover-do-ambiente.sh", ["--ja-sai"]).status).toBe(0);
+    expect(existsSync(app)).toBe(false);
   });
 });

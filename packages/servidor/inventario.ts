@@ -279,7 +279,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     }),
     guarda:
       "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
-    para: "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
+    para: "Quando o serviço envia e-mail: enviar confirmação, recuperação, aviso de segurança e aviso solicitado, e tentar de novo se o envio cair.",
     prazo: `Apagada ao sair, ao ser substituída ou recusada; a recuperação pendente permanece até um desses eventos ou a exclusão da conta. As demais mensagens que vencem são apagadas em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
     recebe: RECEBE,
   },

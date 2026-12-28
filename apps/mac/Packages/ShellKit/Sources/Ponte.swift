@@ -392,11 +392,12 @@ public enum Ponte {
     public static func resposta(_ opcoes: OpcoesDaEntrada) -> [String: Any] {
         switch opcoes {
         case .recusa(let recusa): return resposta(recusa)
-        case .abertas(let cadastro, let textos):
-            let dados: [String: Any] = [
+        case .abertas(let cadastro, let textos, let semEnvio):
+            var dados: [String: Any] = [
                 "cadastro": cadastro ? "aberto" : "fechado",
                 "textos": textos.map { ["documento": $0.documento, "versao": $0.versao] as [String: Any] },
             ]
+            if semEnvio { dados["envio"] = "desligado" }
             return ["contract": contrato, "ok": true, "data": dados]
         }
     }

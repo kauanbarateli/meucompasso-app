@@ -1,7 +1,6 @@
 # Ambientes
 
-Parâmetros de cada ambiente publicado, sem segredo. **Os valores de hoje são inventados**: nenhum
-serviço de fora existe ainda, e o comando de publicar recusa qualquer endereço de verdade.
+Parâmetros de cada ambiente publicado, sem segredo. **Até a primeira publicação os valores são inventados**; quem a faz os troca pelos de verdade.
 
 | Campo | O que é |
 |---|---|

@@ -265,6 +265,31 @@ final class EntradaComSenhaTests: XCTestCase {
         XCTAssertEqual(doAplicativo.first?.cabecalhos["x-app-contract"], "7")
     }
 
+    /// Os mesmos exemplos que a ponte devolve à página: o `data` é o que o serviço manda.
+    func testSemOCampoDoEnvioHaEnvioEComEleNaoHa() async throws {
+        let textos = [TextoVigente(documento: "termos", versao: 2)]
+        for (arquivo, semEnvio) in [
+            ("resposta.entrada-do-app.exemplo.json", false),
+            ("resposta.entrada-do-app-sem-envio.exemplo.json", true),
+        ] {
+            let pasta = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("../../../../../contracts/ponte-mac/v1").standardized
+            let exemplo = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: pasta.appendingPathComponent(arquivo)))
+                    as? [String: Any])
+            var data = try XCTUnwrap(exemplo["data"] as? [String: Any])
+            // A leitura só pega o que nomeia: é o que deixa o app anterior aceitar um campo novo.
+            data["campo_de_uma_versao_seguinte"] = "x"
+            let corpo = try JSONSerialization.data(withJSONObject: data)
+            Emissor.mudar { $0.opcoesDaEntrada = corpo }
+
+            let opcoes = await acesso().opcoesDaEntrada()
+
+            XCTAssertEqual(
+                opcoes, .abertas(cadastro: true, textos: textos, semEnvio: semEnvio), arquivo)
+        }
+    }
+
     func testPedirOLinkDeSenhaNovaNaoMudaOAcesso() async throws {
         let acesso = acesso()
 

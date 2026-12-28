@@ -389,7 +389,8 @@ async function preparar(proxies: Proxies) {
         // Inventados. O fluxo de publicação os pede, e o ensaio segue o fluxo.
         RESPONSAVEL_PELOS_DADOS: "Quem responde no ensaio",
         CONTATO_PARA_DADOS: "contato@exemplo.invalid",
-        CADASTRO_ABERTO: "sim",
+        CADASTRO_ABERTO: "nao",
+        CADASTRO_SO_PARA: "0".repeat(64),
         CABECALHO_DE_REDE: "x-forwarded-for",
       },
     };

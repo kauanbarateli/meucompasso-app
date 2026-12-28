@@ -114,3 +114,16 @@ test("o nome para a saudação muda em Ajustes, e apagado volta a valer o nome",
   await expect(page.getByRole("heading", { name: /Liazinha/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Lia/ })).toBeVisible();
 });
+
+/** Fora do ambiente de uso, o serviço do roteiro não tem por onde mandar e-mail. */
+test("Meu perfil só oferece trocar o e-mail quando há envio", async ({ app, page, casca }) => {
+  test.skip(casca !== "next", "Quem diz se há envio é o servidor.");
+  const comEnvio = process.env.ROTEIRO_USO === "1";
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await expect(page.getByRole("button", { name: "Trocar a senha" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trocar e-mail" })).toHaveCount(comEnvio ? 1 : 0);
+  await expect(page.getByText("O envio de e-mail ainda não está disponível.")).toHaveCount(
+    comEnvio ? 0 : 1,
+  );
+});

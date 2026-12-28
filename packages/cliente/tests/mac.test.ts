@@ -663,15 +663,28 @@ describe("entrada com senha pela ponte", () => {
     expect(JSON.stringify(erro, Object.getOwnPropertyNames(erro))).not.toContain(senha);
   });
 
-  it("lê o que a entrada oferece", async () => {
-    const data = { cadastro: "aberto", textos: [{ documento: "termos", versao: 2 }] };
-    const { acesso, enviadas } = canal({ contract: "ponte-mac/v1", ok: true, data });
+  it("lê o que a entrada oferece; sem o campo do envio, há envio", async () => {
+    const resposta = ler("resposta.entrada-do-app.exemplo.json");
+    const { acesso, enviadas } = canal(resposta);
 
-    await expect(acesso.opcoesDaEntrada()).resolves.toEqual({
+    await expect(acesso.opcoesDaEntrada()).resolves.toStrictEqual({
       cadastroAberto: true,
-      textos: data.textos,
+      textos: resposta.data.textos,
     });
     expect(enviadas).toStrictEqual([ler("pedido.entrada-do-app.exemplo.json")]);
+  });
+
+  it("lê que o serviço não envia e-mail, e ignora o campo que não conhece", async () => {
+    const resposta = ler("resposta.entrada-do-app-sem-envio.exemplo.json");
+    // A leitura só pega o que nomeia: é o que deixa o app anterior aceitar um campo novo.
+    const data = { ...resposta.data, campo_de_uma_versao_seguinte: "x" };
+    const { acesso } = canal({ ...resposta, data });
+
+    await expect(acesso.opcoesDaEntrada()).resolves.toStrictEqual({
+      cadastroAberto: true,
+      textos: resposta.data.textos,
+      semEnvio: true,
+    });
   });
 
   it("pede o link e abre o documento", async () => {

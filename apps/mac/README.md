@@ -77,7 +77,7 @@ Sem conta, a janela mostra o desenho de `/entrar`: a marca e um cartão no meio,
 | endereço do serviço e conta sintética (app de teste) | entra sozinho com a conta, por cookie que fica só na memória |
 | só o endereço do serviço | entra pelo navegador do sistema |
 | só o endereço, do app de verdade ligado a um serviço (`construir.sh --servico`) | entra pelo navegador; ver [App ligado ao ambiente](#app-ligado-ao-ambiente-deste-mac) |
-| nada | diz que a entrada ainda não está disponível: o serviço não tem endereço publicado |
+| nada | diz que a entrada ainda não está disponível |
 
 - **Com senha, dentro do app** ([ADR 0141](../../docs/adr/0141-entrar-dentro-do-aplicativo.md)): a ponte leva `entradaDoApp`, `entrarComSenha`, `criarConta`, `recuperarSenha` e `abrirDocumento` (termos ou privacidade). A senha vai da página ao Swift e do Swift às rotas `/api/aplicativo`, sem cookie, cópia, redirecionamento nem registro; o que volta é um código, trocado pelo par como o do navegador, e o par só é guardado se a conta for a mesma que a rota disse. Aberta a conta, o app troca a janela web sozinho: vai ao Painel, ou ao primeiro acesso em conta nova. Recusa volta à página com um código de lista fechada. Com o acesso pausado e a mesma conta, a janela fica, com o que estava escrito; com o acesso guardado trancado, vale a conta digitada. Cancelar interrompe o pedido na rede, e a tentativa cancelada ou substituída volta como `entrada`, sem recusa.
 - **Entrar pelo navegador** abre o navegador do sistema, nunca uma janela do app. O navegador volta para `127.0.0.1`, numa porta que só fica aberta durante a tentativa: fecha no retorno, no cancelamento e aos 10 minutos. Estado e PKCE são de cada tentativa, e uma nova encerra a anterior. A página de retorno limpa o próprio endereço e não carrega nada de fora.
@@ -106,6 +106,24 @@ Nenhum deles roda com `sudo`.
 - **Criar conta** aparece na entrada do app e na tela de entrada da autorização. A conta nasce no navegador, e o primeiro acesso termina mandando voltar ao aplicativo. O pedido de entrada pendente não passa pelo cadastro: depois dele, a pessoa clica em Entrar outra vez.
 - **Ligar o serviço.** O instalador deixa ao lado do app o `Ligar o serviço.command`: abre o Docker, espera e sobe o serviço pelo `node`, sem o `pnpm`, que poderia instalar pacotes sozinho. O PATH dele é só o do Homebrew, a pasta do `docker` e as do sistema. Sem resposta do serviço, o app diz que ele está parado e manda abrir esse atalho, em vez de "Sem internet". O início automático é um LaunchAgent gerado na pasta da instalação; só `inicio.sh instalar` o coloca nos itens de início.
 - **Remover** não toca no ambiente, no banco, na conta nem no app de teste. Antes, saia da conta no app (**Sair da conta…**): isso encerra o aparelho e apaga do Chaveiro o acesso e a chave da cópia. Sem sair, eles ficam, e o aparelho continua na conta até a troca da senha ou 30 dias sem contato. O número de instalação fica no Chaveiro de um jeito ou de outro, e a pasta `~/Library/Containers/<identificador>` só o macOS apaga.
+
+## App ligado ao serviço publicado
+
+O mesmo app de verdade, no mesmo lugar, ligado a um endereço `https`. Não precisa de banco, serviço, Docker nem da cópia do repositório para abrir.
+
+```sh
+bash apps/mac/scripts/instalar-publicado.sh https://<endereço do serviço>   # instala ou atualiza
+bash apps/mac/scripts/remover-do-ambiente.sh --ja-sai                       # tira o app
+```
+
+- **Publique antes.** O instalador pergunta `/api/saude` e recusa o endereço que não responde e o serviço que, com certeza, é mais antigo que o app. Sem poder conferir o commit, avisa e segue.
+- **Por cima do app ligado ao ambiente**, reaproveita o recibo e tira o atalho e o início automático do serviço local. O ambiente, o banco dele e o que está neles ficam: nada passa de um serviço para o outro. Antes de trocar, deixe o app enviar o que estiver por enviar.
+- **Dados por serviço.** A cópia, a fila, as chaves delas, a saída pendente e as transferências de um serviço publicado ficam em `servicos/<resumo do endereço>/`, na pasta de dados do app, e no Chaveiro em itens próprios. As do serviço deste Mac continuam onde sempre estiveram. O acesso guardado já era preso ao endereço: ao trocar, entra-se de novo pelo navegador. Os alertas agendados com o anterior são cancelados.
+- **Outro endereço é outro serviço.** Use o endereço definitivo: o que estiver por enviar a um endereço não sai para outro.
+- **Para voltar ao ambiente**, rode `instalar-no-ambiente.sh`: a cópia e a fila dele continuam lá.
+- Sem internet, abre com a cópia da última entrada, como abaixo. A primeira entrada precisa de internet.
+
+`PROVA_SEM_SERVICO=1`, com `DESTINO` e `DADOS` próprios, monta sem perguntar nada ao endereço; no destino de sempre é recusado.
 
 ## App de teste
 

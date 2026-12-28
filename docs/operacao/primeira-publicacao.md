@@ -4,43 +4,34 @@ Banco de produção: criado no Neon em 28/12/2026, com as 188 migrações. Nada 
 
 ## O que depende do dono
 
-1. Criar **uma** conta gratuita na Vercel, com segundo fator, e nela dois projetos (ensaio e produção), com **Root Directory** `apps/web`.
-2. Criar no Neon um segundo projeto, em São Paulo, para o ensaio.
-3. Ter um repositório no GitHub com o código na `main`: é de lá que a publicação roda.
-4. Criar as senhas do banco (abaixo) e gravar no GitHub os segredos dos dois ambientes.
-5. Aprovar a política de privacidade e os termos, hoje em rascunho: sem isso ninguém cria conta, nem o dono.
-6. Decidir a frase das cópias de segurança (abaixo): sem ela a compilação para e nada é publicado.
-7. Dizer o nome de quem responde pelos dados e um e-mail de contato.
+1. Uma conta gratuita na Vercel, com segundo fator.
+2. Um *token* dela, criado em **Account Settings → Tokens**.
+3. O nome de quem responde pelos dados, um e-mail de contato e o e-mail com que vai criar a própria conta.
+4. Aprovar a política de privacidade e os termos, hoje em rascunho, e a frase das cópias de segurança (abaixo). Sem isso a compilação para.
 
-## O caminho mais curto
+## O resto é um comando
 
-Uma conta gratuita da Vercel basta: os dois ambientes são dois projetos da mesma conta. A ordem não muda: a produção só recebe a versão que está aprovada **e atendendo** no ensaio.
+Quem opera roda, do computador de desenvolvimento, `publicar-de-verdade` (fica fora do repositório), primeiro com `--so-conferir`. Ele:
 
-1. O dono faz os itens 1 a 3. O token da Vercel e o segredo de *Protection Bypass for Automation* de cada projeto saem como em [O que criar](o-que-criar.md).
-2. Banco do ensaio: precisa do mesmo preparo que o de produção recebeu (papel `app_migrator` dono do banco). Em seguida, as senhas.
-3. Senhas, nos dois bancos, no editor SQL do Neon, com o papel dono do banco. Cada uma é longa, sorteada, só com letras, números, `-` e `_`, e não se repete. Na produção, a senha de `app_migrator` usada no preparo foi descartada de propósito.
+1. cria os dois projetos na Vercel, com `apps/web` como raiz, sem Git ligado, e liga a proteção padrão nos dois;
+2. cria a regra de limite do firewall nos dois (abaixo);
+3. põe senha em `app_migrator` e `app_service`, nas duas *branches* do Neon (`ensaio` e `production`, do mesmo projeto);
+4. sorteia os segredos e guarda tudo no Chaveiro do Mac; rodar de novo reaproveita;
+5. anota endereços, projetos e impressões em `infra/ambientes`, em um commit;
+6. publica com o comando do projeto, no ensaio e depois na produção.
 
-   ```sql
-   ALTER ROLE app_migrator PASSWORD '...';
-   SET ROLE app_migrator;
-   ALTER ROLE app_service PASSWORD '...';
-   RESET ROLE;
-   ```
+**Só o dono cria conta.** A produção sobe com o cadastro aberto e `CADASTRO_SO_PARA`, um resumo com chave do e-mail dele: qualquer outro recebe a resposta de cadastro fechado. No ensaio o cadastro fica fechado. A variável continua gravada na Vercel até alguém a apagar no painel.
 
-4. Para cada ambiente, `node infra/publicacao/sortear.ts --alvo <nome> --saida <arquivo fora do repositório>`. Os valores vão para os segredos do GitHub, com o nome que o arquivo já traz; as impressões vão para `infra/ambientes`. **Guarde `CONEXOES_CHAVES` também num gerenciador de senhas:** perdida, as chaves do ClickUp gravadas não abrem mais.
-5. Grave também, por ambiente, `BANCO_MIGRADOR_URL` (conexão direta), `BANCO_SERVICO_URL` (conexão compartilhada, papel `app_service`), os quatro da Vercel e os quatro abaixo.
+**Limite de tentativas.** Uma regra no firewall da Vercel, por endereço de rede: passando de 10 pedidos em um minuto, somados, em `/api/entrar`, `/api/aplicativo/entrar`, `/oauth/entrada`, `/api/conta` e `/api/aplicativo/criar-conta`, a resposta é 429. O plano gratuito aceita [uma regra de limite](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting). Os contadores são por região. A soma entre os cinco caminhos não está dita na documentação e não foi medida.
 
-   | Segredo no GitHub (com `ENSAIO_` ou `PRODUCAO_`) | Valor |
-   |---|---|
-   | `RESPONSAVEL_PELOS_DADOS` | o nome que aparece na política |
-   | `CONTATO_PARA_DADOS` | o e-mail ou endereço `https` de contato |
-   | `CADASTRO_ABERTO` | `sim`. Para fechar, grave `nao` e publique: apagar o segredo não apaga a variável já gravada na Vercel |
-   | `CABECALHO_DE_REDE` | `x-forwarded-for` |
+Se a Vercel recusar a criação pela API, o comando para, e a regra é feita à mão em cada um dos dois projetos (depois, rodar o comando de novo, que a confere):
 
-6. A equipe anota em `infra/ambientes` o endereço, o `projetoNaVercel`, a impressão do banco e a dos segredos, e liga `PUBLICACAO_LIGADA=sim`.
-7. Enviar à `main` publica no ensaio. Conferir a [lista da primeira publicação](o-que-criar.md#o-que-conferir-na-primeira-publicação). Só então pedir a produção, escrevendo `producao`.
+1. **Firewall**, na barra lateral do projeto → **Configure** → **+ New Rule**; nome `limite-de-senha`.
+2. **If**: *Request Path* *Equals* `/api/entrar`; para cada um dos outros quatro caminhos, **OR** e a mesma condição.
+3. **Then**: **Rate Limit** (**Continue** no aviso de preço); *Fixed Window*; **Time Window** 60 s; **Request Limit** 10; chave *IP*; ação *Too Many Requests (429)*.
+4. **Save Rule** → **Review Changes** → **Publish**.
 
-Publicar deste Mac, à mão, não serve: o comando roda `pnpm verificar`, que aqui não roda.
+**Guarde o Chaveiro.** `CONEXOES_CHAVES` perdida, as chaves do ClickUp gravadas não abrem mais.
 
 ## Limites da Vercel no plano gratuito
 
@@ -63,11 +54,11 @@ Conferidos na documentação oficial em 28/12/2026, sem publicar nada.
 | IA | sem fornecedor | aparece como indisponível |
 | Excluir a conta pela tela | sem registro das exclusões fora do banco | recusa, e manda pedir pelo contato |
 
-No app do Mac, "Esqueci a senha" ainda abre com o texto de sempre; a recusa aparece ao enviar.
+No app do Mac, a recusa de "Esqueci a senha" aparece ao enviar.
 
 ## Antes de abrir para mais gente
 
-**Não há limite de tentativas de senha publicado.** `ABUSO_LIMITES_ATIVOS` é recusado na produção enquanto não houver um desafio de verdade ([ADR 0066](../adr/0066-origem-e-limites-de-abuso.md)). Com `CADASTRO_ABERTO=sim`, qualquer pessoa que ache o endereço cria conta e tenta senhas sem freio. Para uso só do dono: crie a sua conta, grave `nao` e publique de novo, e use uma senha longa e única.
+`ABUSO_LIMITES_ATIVOS` continua recusado na produção enquanto não houver um desafio de verdade ([ADR 0066](../adr/0066-origem-e-limites-de-abuso.md)). A regra do firewall segura a força bruta de um endereço; não segura quem troca de endereço. Abrir o cadastro para outras pessoas pede os limites do serviço.
 
 ## Proposta para as cópias de segurança (não aplicada)
 

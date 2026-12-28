@@ -40,7 +40,10 @@ extension Emissao {
             guard let cadastro = dados["cadastro"] as? String, ["aberto", "fechado"].contains(cadastro),
                 let textos = Self.textos(dados["textos"])
             else { return .recusa(.indisponivel) }
-            return .abertas(cadastro: cadastro == "aberto", textos: textos)
+            // O serviço só manda `envio` quando não há envio; sem o campo, há.
+            return .abertas(
+                cadastro: cadastro == "aberto", textos: textos,
+                semEnvio: dados["envio"] as? String == "desligado")
         }
     }
 

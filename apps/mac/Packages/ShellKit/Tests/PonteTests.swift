@@ -245,6 +245,19 @@ final class PonteTests: XCTestCase {
         }
     }
 
+    func testAsOpcoesDaEntradaTemOFormatoDosExemplos() throws {
+        for (arquivo, semEnvio) in [
+            ("resposta.entrada-do-app.exemplo.json", false),
+            ("resposta.entrada-do-app-sem-envio.exemplo.json", true),
+        ] {
+            let esperado = try json(pasta().appendingPathComponent(arquivo)) as? NSDictionary
+            let opcoes = OpcoesDaEntrada.abertas(
+                cadastro: true, textos: [TextoVigente(documento: "termos", versao: 2)],
+                semEnvio: semEnvio)
+            XCTAssertEqual(Ponte.resposta(opcoes) as NSDictionary, esperado, arquivo)
+        }
+    }
+
     func testAsRespostasTemOFormatoDosExemplos() throws {
         for (arquivo, resultado) in [
             ("resposta.sem-internet.exemplo.json",

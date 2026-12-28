@@ -113,7 +113,8 @@ public struct RecusaDaEntrada: Sendable, Equatable {
 }
 
 public enum OpcoesDaEntrada: Sendable, Equatable {
-    case abertas(cadastro: Bool, textos: [TextoVigente])
+    /// `semEnvio`: o serviço não tem por onde mandar e-mail, e nenhuma tela promete mensagem.
+    case abertas(cadastro: Bool, textos: [TextoVigente], semEnvio: Bool = false)
     case recusa(RecusaDaEntrada)
 }
 

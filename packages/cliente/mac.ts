@@ -1099,7 +1099,12 @@ export function acessoDoMac(canal: CanalDaPonte) {
       ) {
         throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       }
-      return { cadastroAberto: dados.cadastro === "aberto", textos: dados.textos };
+      return {
+        cadastroAberto: dados.cadastro === "aberto",
+        textos: dados.textos,
+        // O campo só vem sem envio de e-mail: sem ele, há envio.
+        ...(dados.envio === "desligado" && { semEnvio: true }),
+      };
     },
     entrarComSenha: (dados: DadosDaEntrada) => comSenha("entrarComSenha", dados),
     criarConta: (dados: DadosDaContaNova) => comSenha("criarConta", dados),

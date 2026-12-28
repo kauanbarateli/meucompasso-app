@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { capturarVariantes } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
+const SEM_ENVIO = "O envio de e-mail ainda não está disponível.";
+
 test.beforeEach(async ({ page }) => {
   if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
 });
@@ -54,6 +56,23 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   await page.reload();
   await expect(email).toBeChecked();
   await expect(central).toBeChecked();
+  // Sem envio a opção some, e mexer no resto não apaga a escolha gravada.
+  await page.unroute("**/api/v1/consultas/preferenciasDeAvisos**");
+  await comCorreio(page, false);
+  await page.reload();
+  await expect(page.getByText(SEM_ENVIO)).toBeVisible();
+  for (const marcar of [false, true]) {
+    resposta = gravado();
+    const depois = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
+    await central.setChecked(marcar);
+    await resposta;
+    await depois;
+  }
+  await page.unroute("**/api/v1/consultas/preferenciasDeAvisos**");
+  await comCorreio(page, true);
+  await page.reload();
+  await expect(email).toBeChecked();
+  await expect(page.getByText(SEM_ENVIO)).toHaveCount(0);
   resposta = gravado();
   const relido = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
   await email.uncheck();
@@ -75,6 +94,7 @@ test("sem correio configurado a opção de e-mail não aparece", async ({ page, 
   await expect(
     page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" }),
   ).toHaveCount(0);
+  await expect(page.getByText(SEM_ENVIO)).toBeVisible();
 });
 
 test("mostra a confirmação de cancelamento por e-mail", async ({ page, casca }) => {

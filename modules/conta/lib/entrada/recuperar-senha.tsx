@@ -1,6 +1,6 @@
 /** Esqueci a senha e "Confira seu e-mail" (quadros 102-26813 e 139-5255). */
 import { Botao, Campo, Icone, useHidratado } from "@app/ui";
-import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { MolduraDaEntrada } from "./moldura.tsx";
 import { Caminho, type LadoDaEntrada, PAINEL_DA_ENTRADA, voltarPara } from "./partes.tsx";
 import { type Desafio, RecusaDaEntrada, type RespostaDoDesafio } from "./recusa.ts";
@@ -21,9 +21,12 @@ export function RecuperarSenha({
   rodape = <RodapeLegal />,
   irPara,
   pedirLink,
+  politica = <a href="/privacidade">política de privacidade</a>,
 }: LadoDaEntrada & {
   /** Resolve com o pedido aceito, exista ou não a conta. Recusa com `RecusaDaEntrada`. */
   pedirLink(pedido: PedidoDoLink): Promise<void>;
+  /** Como abrir a política. No app um link comum não sai da janela. */
+  politica?: ReactNode;
 }) {
   const hidratado = useHidratado();
   const semEnvio = useContext(SemEnvioDeEmail);
@@ -101,10 +104,7 @@ export function RecuperarSenha({
         <>
           <p className="moldura-aviso">
             <Icone nome="informacao" tamanho={16} />
-            <span>
-              Se precisar de ajuda, escreva para o contato da{" "}
-              <a href="/privacidade">política de privacidade</a>.
-            </span>
+            <span>Se precisar de ajuda, escreva para o contato da {politica}.</span>
           </p>
           <p className="entrada-outra">
             <Caminho para="entrar" irPara={irPara}>

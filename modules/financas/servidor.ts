@@ -375,7 +375,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       desativavel: true,
       para: {
         conexoes: [],
-        avisos: ["Avisos de contas a pagar, no app e por e-mail"],
+        avisos: ["Avisos de contas a pagar"],
         trabalhos: ["Geração das contas que se repetem"],
       },
       pausar: SEM_PENDENCIAS,

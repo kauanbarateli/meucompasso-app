@@ -14,6 +14,7 @@ import {
   PAINEL_DA_ENTRADA,
   RecuperarSenha,
   RecusaDaEntrada,
+  SemEnvioDeEmail,
 } from "@app/conta/interface";
 import { avisoSemServico, Botao, COMO_LIGAR, servicoDesteMac } from "@app/ui";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -129,7 +130,10 @@ export function Entrada({
   // Com o acesso trancado, quem prefere a senha sai da tela do Chaveiro.
   const [porSenha, preferirSenha] = useState(false);
   const enviando = useRef(false);
-  const { opcoes, guardar, ler } = useOpcoes(porta, pausado || atual.situacao === "entrada");
+  const { opcoes, guardar, ler } = useOpcoes(
+    porta,
+    pausado || atual.situacao === "entrada" || (trancado && porSenha),
+  );
   const cancelarEnvio = () => void porta.cancelar().catch(() => {});
   /** Sair da tela com a senha a caminho cancela o pedido. */
   function irPara(destino: DestinoDaEntrada, conta = "") {
@@ -255,15 +259,19 @@ export function Entrada({
   };
   const pronto = opcoes && "textos" in opcoes ? opcoes : undefined;
 
+  const semEnvio = Boolean(pronto?.semEnvio);
   if (tela === "esqueci") {
     return (
-      <RecuperarSenha
-        {...lado}
-        pedirLink={async (pedido) => {
-          const resposta = await porta.recuperarSenha(pedido);
-          if (resposta.recusa) throw recusar(resposta.recusa);
-        }}
-      />
+      <SemEnvioDeEmail value={semEnvio}>
+        <RecuperarSenha
+          {...lado}
+          politica={documento("privacidade", "política de privacidade")}
+          pedirLink={async (pedido) => {
+            const resposta = await porta.recuperarSenha(pedido);
+            if (resposta.recusa) throw recusar(resposta.recusa);
+          }}
+        />
+      </SemEnvioDeEmail>
     );
   }
   // Quem já tem acesso neste Mac volta a ele, e não a uma conta nova.
@@ -291,16 +299,18 @@ export function Entrada({
       );
     }
     return (
-      <CriarConta
-        {...lado}
-        rodape={null}
-        textos={versoes(pronto.textos)}
-        documentos={documentos}
-        criar={(dados: DadosDoCadastro) => comSenha(porta.criarConta(dados))}
-        nota={NOTA}
-        apagarAoEnviar
-        cancelar={cancelarEnvio}
-      />
+      <SemEnvioDeEmail value={semEnvio}>
+        <CriarConta
+          {...lado}
+          rodape={null}
+          textos={versoes(pronto.textos)}
+          documentos={documentos}
+          criar={(dados: DadosDoCadastro) => comSenha(porta.criarConta(dados))}
+          nota={NOTA}
+          apagarAoEnviar
+          cancelar={cancelarEnvio}
+        />
+      </SemEnvioDeEmail>
     );
   }
   const aviso = atual.aviso && avisoDe(atual.aviso);

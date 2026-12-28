@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { carregarAmbientes, impressaoDoBanco, impressaoDoSegredo, travar } from "../alvo.ts";
 import { regraDaLinha } from "../lib/formatos.ts";
+import { semSegredos } from "../lib/redacao.ts";
 
 const banco = (nome: string) => `${nome}.exemplo.invalid:5432/app`;
 const url = (usuario: string, hospedeiro: string) => `postgresql://${usuario}@${hospedeiro}`;
@@ -158,6 +159,13 @@ describe("trava de alvo", () => {
     expect(com(`1:${CHAVES.ensaio}`)).toThrow(/é um segredo de ensaio/);
   });
 
+  it("o que se diz na tela esconde a chave com e sem o número", () => {
+    const chave = chaveNova();
+    const texto = semSegredos(`a ${chave} b 1:${chave}`, { CONEXOES_CHAVES: `1:${chave}` });
+
+    expect(texto).not.toContain(chave);
+  });
+
   it("a configuração que não é sorteada só vai quando existe", () => {
     const { servico } = pedir(producao, {
       ...variaveisDe(banco("producao")),
@@ -249,7 +257,7 @@ describe("trava de alvo", () => {
     }
   });
 
-  it("os ambientes do repositório são dois bancos diferentes, e inventados", () => {
+  it("os ambientes do repositório são dois bancos diferentes, em endereços https", () => {
     const doRepositorio = carregarAmbientes(
       fileURLToPath(new URL("../../ambientes/", import.meta.url)),
     );
@@ -262,7 +270,9 @@ describe("trava de alvo", () => {
       );
     }
     expect(new Set(impressoes).size).toBe(2);
-    for (const { origem } of doRepositorio.values()) expect(origem).toMatch(/exemplo\.invalid$/);
+    // Inventados até a primeira publicação; depois, os de verdade.
+    for (const { origem } of doRepositorio.values()) expect(origem).toMatch(/^https:\/\/[^/]+$/);
+    expect(new Set([...doRepositorio.values()].map(({ origem }) => origem)).size).toBe(2);
     // A impressão não pode parecer segredo à busca, ou a verificação para em todo mundo.
     for (const nome of doRepositorio.keys()) {
       const ficha = fileURLToPath(new URL(`../../ambientes/${nome}.json`, import.meta.url));

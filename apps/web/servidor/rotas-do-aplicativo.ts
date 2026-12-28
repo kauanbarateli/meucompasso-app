@@ -12,12 +12,18 @@ import { LimiteDaBiblioteca } from "@app/servidor/identidade";
 import { z } from "zod";
 import { textosAtuais } from "../legal/textos.ts";
 import { pendentes, regiaoEscolhida } from "./aceite.ts";
-import { cadastroAberto, cadastroPausado, criarContaPelaRota } from "./cadastro.ts";
+import {
+  cadastroAberto,
+  cadastroPausado,
+  contaPodeNascer,
+  criarContaPelaRota,
+} from "./cadastro.ts";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { entrar, responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 import { recuperar } from "./rotas-de-senha.ts";
 import { reservarCadastro } from "./teto-de-cadastro.ts";
+import { enviaEmail } from "./uso-local.ts";
 
 const CLIENTE = "app-mac";
 /** Ninguém ouve neste endereço: o código volta no corpo da resposta, e a troca o repete. */
@@ -96,6 +102,8 @@ async function traduzir(resposta: Response) {
   if (code === "invalido") return recusar(code, field ? { campo: field } : {}, message);
   if (code === "cadastro_pausado" || code === "cadastro_teto" || code === "nao_encontrado")
     return recusar("cadastro_fechado");
+  // O código não está no contrato do app; a frase do serviço é a que ele mostra.
+  if (code === "sem_envio") return recusar("indisponivel", {}, message);
   return recusar("indisponivel");
 }
 
@@ -135,7 +143,7 @@ async function concluir(
     if (faltam.length) {
       const atuais = textosAtuais();
       const marcou = faltam.every((documento) => dados.aceite?.[documento] === atuais[documento]);
-      if (!marcou || (semConta && cadastroPausado())) {
+      if (!marcou || (semConta && (cadastroPausado() || !(await contaPodeNascer(conta))))) {
         await encerrar(cookies);
         return marcou
           ? recusar("cadastro_fechado")
@@ -234,6 +242,11 @@ export async function entradaDoAplicativo(pedido: Request) {
   const barrado = barrar(pedido);
   if (barrado) return barrado;
   return responder(200, {
-    data: { cadastro: cadastroAberto() ? "aberto" : "fechado", textos: textos() },
+    data: {
+      cadastro: cadastroAberto() ? "aberto" : "fechado",
+      textos: textos(),
+      // Só sem envio: com ele, a resposta é a de sempre.
+      ...(!enviaEmail() && { envio: "desligado" }),
+    },
   });
 }

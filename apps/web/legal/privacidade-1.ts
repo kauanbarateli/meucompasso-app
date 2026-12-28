@@ -248,7 +248,7 @@ export default {
       titulo: "Ver, corrigir, baixar ou apagar",
       paragrafos: [
         "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
-        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. Peça a exclusão da conta em Ajustes, confirmando a senha. A conta fica suspensa por sete dias e, nesse prazo, você pode desistir; enviamos um e-mail com a data. Se a opção não aparecer em Ajustes, peça pelo contato.",
+        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. Peça a exclusão da conta em Ajustes, confirmando a senha. A conta fica suspensa por sete dias e, nesse prazo, você pode desistir; a tela mostra a data em que ela será apagada e, quando o serviço envia e-mail, a data também chega por e-mail. Se a opção não aparecer em Ajustes, peça pelo contato.",
         "A cópia não leva o material de trabalho de uma atualização em andamento com o Google ou o ClickUp, como pedidos, cargas e páginas ainda não publicadas: ele é temporário, e a cópia leva os eventos e as tarefas já publicados.",
         "Passados os sete dias, apagamos a conta e o que há nela e pedimos aos serviços conectados que encerrem o acesso. Se um deles não responder em sete dias, a exclusão termina assim mesmo. Fora do banco fica um identificador, sem conteúdo, para a conta não voltar se recuperarmos uma cópia. Resumos de endereço de e-mail e contagens sem a sua conta saem nos prazos da lista completa.",
       ],
@@ -607,7 +607,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Que tipos de aviso você ligou ou desligou, inclusive por e-mail, e com que antecedência avisar dos compromissos.",
+          nome: "Que tipos de aviso você ligou ou desligou, a escolha de receber também por e-mail, quando há envio, e com que antecedência avisar dos compromissos.",
           paraQue: "Não avisar do que você desligou.",
           prazo: "Enquanto a conta existir.",
         },
@@ -809,7 +809,7 @@ export default {
         {
           nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
           paraQue:
-            "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
+            "Quando o serviço envia e-mail: enviar confirmação, recuperação, aviso de segurança e aviso solicitado, e tentar de novo se o envio cair.",
           prazo:
             "Apagada ao sair, ao ser substituída ou recusada; a recuperação pendente permanece até um desses eventos ou a exclusão da conta. As demais mensagens que vencem são apagadas em até 3 dias.",
         },

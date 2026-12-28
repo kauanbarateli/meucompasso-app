@@ -247,6 +247,16 @@
   padding-inline: 0;
 }
 
+/* No app, o link dentro de uma frase é um botão: fica no correr do texto, como um link. */
+.moldura .moldura-aviso .botao {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  vertical-align: baseline;
+}
+
 .moldura-nota {
   margin: 0;
   color: var(--mc-texto-apoio);

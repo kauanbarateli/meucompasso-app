@@ -66,6 +66,17 @@ for (const [estado, nome, acao] of [
   });
 }
 
+for (const envio of ["ligado", "desligado"] as const) {
+  test(`a revisão com o envio de e-mail ${envio}`, async ({ page }) => {
+    await abrir(page, `&contas=nenhuma${envio === "desligado" ? "&envio=desligado" : ""}`);
+    await ateAsContas(page);
+    await botao(page, "Agora não").click();
+    await expect(page.getByText("Etapa 4 de 4")).toBeVisible();
+    await expect(botao(page, "Abrir meu dia")).toBeVisible();
+    await expect(page.getByText("pelo link que enviamos")).toHaveCount(envio === "ligado" ? 1 : 0);
+  });
+}
+
 test("outro aparelho andou: vale o que está na conta", async ({ page }) => {
   await page.goto("/primeiro-acesso?configuracao=conflito&contas=nenhuma");
   await botao(page, "Vamos começar").click();

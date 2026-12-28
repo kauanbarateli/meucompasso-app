@@ -38,6 +38,7 @@ import {
   FormularioDaEntrada,
   GerenteDaTransparenciaDoMac,
   RodapeDaConta,
+  SemEnvioDeEmail,
   useMinhaConta,
 } from "@app/conta/interface";
 import { type EscritaDeHabitosNoMac, ProvedorDeHabitosNoMac } from "@app/habitos/interface";
@@ -583,6 +584,27 @@ function Telas({
 const acesso = acessoDoMac(canalDoApp());
 const abrirConfirmacaoDeEmail = () => acesso.abrirConfirmacaoDeEmail();
 
+/**
+ * Pergunta ao serviço se há envio de e-mail, e de novo quando a internet volta. Sem resposta, as
+ * telas seguem como se houvesse.
+ */
+function ComOEnvioDeEmail({ children }: { children: ReactNode }) {
+  const [semEnvio, saber] = useState(false);
+  useEffect(() => {
+    const perguntar = () =>
+      void acesso.opcoesDaEntrada().then(
+        (lido) => {
+          if (!lido.recusa) saber(Boolean(lido.semEnvio));
+        },
+        () => {},
+      );
+    perguntar();
+    window.addEventListener("online", perguntar);
+    return () => window.removeEventListener("online", perguntar);
+  }, []);
+  return <SemEnvioDeEmail value={semEnvio}>{children}</SemEnvioDeEmail>;
+}
+
 /** Com o app ligado a uma conta, quem manda é o Painel; fora disso, a entrada. */
 
 export function CascaDoMac(registro: TelasDaCasca) {
@@ -601,7 +623,9 @@ export function CascaDoMac(registro: TelasDaCasca) {
 
   if (!atual) return null;
   return noPainel(atual) ? (
-    <Aplicacao {...registro} pelaEntrada={atual.situacao === "conectado"} />
+    <ComOEnvioDeEmail>
+      <Aplicacao {...registro} pelaEntrada={atual.situacao === "conectado"} />
+    </ComOEnvioDeEmail>
   ) : (
     <Entrada acesso={atual} aoMudar={setAtual} porta={acesso} />
   );

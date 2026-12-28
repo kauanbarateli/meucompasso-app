@@ -7,10 +7,12 @@ import { POST as criar } from "../app/api/aplicativo/criar-conta/route.ts";
 import { GET as entrada } from "../app/api/aplicativo/entrada/route.ts";
 import { POST as entrar } from "../app/api/aplicativo/entrar/route.ts";
 import { POST as recuperar } from "../app/api/aplicativo/recuperar-senha/route.ts";
+import { POST as criarNoSite } from "../app/api/conta/route.ts";
 import { POST as entrarNoSite } from "../app/api/entrar/route.ts";
 import { POST as autorizacao } from "../app/oauth/[...caminho]/route.ts";
 import { textosAtuais } from "../legal/textos.ts";
 import { OPCOES_DOS_CLIENTES } from "../servidor/aplicativos.ts";
+import { resumoDoCadastro } from "../servidor/cadastro-so-para.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -341,4 +343,36 @@ it("no navegador, o limite da biblioteca é por endereço e não vira senha erra
   for (let i = 0; i < 3; i++) expect((await tentar("203.0.113.111")).status).toBe(401);
   expect((await tentar("203.0.113.111")).status).toBe(429);
   expect((await tentar("203.0.113.112")).status).toBe(401);
+});
+
+it("com CADASTRO_SO_PARA, só aquele e-mail cria conta, nas duas entradas", async () => {
+  const dono = `${crypto.randomUUID()}@exemplo.invalid`;
+  vi.stubEnv("CADASTRO_SO_PARA", resumoDoCadastro(dono, ambiente.fontes.chave));
+  try {
+    const fora = nova(pkce().desafio);
+    const noApp = await pedir(criar, fora);
+    vi.stubEnv("CADASTRO_PAUSADO", "sim");
+    const fechado = await pedir(criar, nova(pkce().desafio));
+    vi.stubEnv("CADASTRO_PAUSADO", "");
+    // A mesma resposta do cadastro fechado: nada diz que há uma lista.
+    expect(noApp.status).toBe(fechado.status);
+    expect(await noApp.json()).toEqual(await fechado.json());
+
+    const noSite = await criarNoSite(
+      new Request(`${ORIGEM}/api/conta`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGEM },
+        body: JSON.stringify(nova(pkce().desafio)),
+      }),
+    );
+    expect(noSite.status).toBe(404);
+    expect(
+      await ambiente.comoAdmin('SELECT 1 FROM identity."user" WHERE email = $1', [fora.email]),
+    ).toHaveLength(0);
+
+    expect((await pedir(criar, nova(pkce().desafio, dono))).status).toBe(200);
+  } finally {
+    vi.stubEnv("CADASTRO_PAUSADO", "");
+    vi.stubEnv("CADASTRO_SO_PARA", "");
+  }
 });

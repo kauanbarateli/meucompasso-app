@@ -247,7 +247,9 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       { documento: "termos", versao: 1 },
       { documento: "privacidade", versao: 1 },
     ];
-    return { ...sobreOAcesso, data: { cadastro: busca.get("cadastro") ?? "aberto", textos } };
+    const envio = busca.get("envio") === "desligado" && { envio: "desligado" };
+    const data = { cadastro: busca.get("cadastro") ?? "aberto", textos, ...envio };
+    return { ...sobreOAcesso, data };
   }
   if (mensagem.type === "entrarComSenha" || mensagem.type === "criarConta") {
     if (ponteSimulada.segurarEntrada) {

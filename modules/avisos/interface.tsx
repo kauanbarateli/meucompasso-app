@@ -292,10 +292,10 @@ export function AjustesDeAvisos() {
                 onChange={(evento) => void mudar(tipo, evento.currentTarget.checked)}
               />
             ))}
-          {dados.emailDisponivel &&
-            dados.tipos
-              .filter((tipo) => tipo.tipo === "contaapagar")
-              .map((tipo) => (
+          {dados.tipos
+            .filter((tipo) => tipo.tipo === "contaapagar")
+            .map((tipo) =>
+              dados.emailDisponivel ? (
                 <Selecao
                   key="email-contaapagar"
                   rotulo="Receber avisos de contas a pagar por e-mail"
@@ -303,7 +303,11 @@ export function AjustesDeAvisos() {
                   disabled={enviando}
                   onChange={(evento) => void mudarEmail(tipo, evento.currentTarget.checked)}
                 />
-              ))}
+              ) : (
+                // A escolha já gravada fica como está: só não há onde mudá-la.
+                <p key="email-contaapagar">O envio de e-mail ainda não está disponível.</p>
+              ),
+            )}
           {dados.emailDisponivel && !dados.emailConfirmado && (
             <p>Confirme seu e-mail para receber avisos por ele.</p>
           )}

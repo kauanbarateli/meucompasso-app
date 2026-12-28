@@ -1,12 +1,13 @@
 /** O cadastro pela web: o interruptor e a rota. A regra é de `@app/conta`. */
 import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
-import { cadastrar } from "@app/conta/servidor";
+import { cadastrar, enderecoDaContaParaAviso } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
 import { comPrazoDaCopia } from "@app/servidor/banco";
 import { contarCadastro, obterChaveDeRede } from "@app/servidor/limites-de-abuso";
 import { cookieDeRascunhoNaEntrada } from "@app/servidor/rascunho";
 import { pendenciasDePublicacao, TEXTOS, textosAtuais } from "../legal/textos.ts";
+import { emailPodeCriarConta } from "./cadastro-so-para.ts";
 import { emCasa } from "./casa.ts";
 import { lerCorpo } from "./corpo-json.ts";
 import { conferirDesafio } from "./desafio.ts";
@@ -59,6 +60,20 @@ const MENSAGENS: Record<string, string> = {
 const recusar = (status: number, code: string, message: string, field?: string) =>
   responder(status, { error: { code, message, ...(field && { field }) } });
 
+/** A resposta de cadastro fechado. Quem está fora de `CADASTRO_SO_PARA` recebe a mesma. */
+const fechado = () => recusar(404, "nao_encontrado", "Registro não encontrado.");
+
+/** A conta que ficou pela metade também passa pela lista, pelo e-mail do acesso dela. */
+export async function contaPodeNascer(titular: string): Promise<boolean> {
+  if (!process.env.CADASTRO_SO_PARA) return true;
+  const { banco } = montagem();
+  const email = await enderecoDaContaParaAviso(
+    (consulta, parametros) => banco.conexoes.query(consulta, [...parametros]),
+    titular,
+  );
+  return email !== null && emailPodeCriarConta(email);
+}
+
 export async function criarContaPelaRota(pedido: Request): Promise<Response> {
   const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antigo) return antigo;
@@ -66,7 +81,7 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
     console.log(JSON.stringify({ evento: "cadastro", codigo: "cadastro_pausado" }));
     return recusar(503, "cadastro_pausado", "A criação de contas está temporariamente pausada.");
   }
-  if (!cadastroAberto()) return recusar(404, "nao_encontrado", "Registro não encontrado.");
+  if (!cadastroAberto()) return fechado();
   const { identidade, banco, relogio, origem } = montagem();
   // Sem isto, outro site poderia pôr o navegador da pessoa numa conta que ele criou.
   if (pedido.headers.get("origin") !== origem) {
@@ -79,6 +94,8 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
     const nome = typeof campo === "string" ? campo : undefined;
     return recusar(400, "invalido", MENSAGENS[nome ?? ""] ?? "Confira os campos.", nome);
   }
+  // Antes de contar tentativa ou criar qualquer coisa, e sem dizer que há uma lista.
+  if (!emailPodeCriarConta(lido.data.email)) return fechado();
 
   const inicio = performance.now();
   // Só o tipo, o código, a duração e a classe da falha: nada do que foi escrito.

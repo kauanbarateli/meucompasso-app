@@ -59,6 +59,7 @@ export const CONFIGURACAO_DO_SERVICO = [
   "RESPONSAVEL_PELOS_DADOS",
   "CONTATO_PARA_DADOS",
   "CADASTRO_ABERTO",
+  "CADASTRO_SO_PARA",
   "CABECALHO_DE_REDE",
 ];
 /** 32 bytes sorteados, na escrita mais curta: base64url. */

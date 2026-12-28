@@ -47,6 +47,7 @@ Vêm do ambiente de quem roda, nunca de arquivo do repositório.
 | `CONEXOES_CHAVES` | cifra o que as conexões guardam, como a chave do ClickUp. `número:base64`, a primeira cifra ([como trocar](../adr/0034-conexoes-de-servico.md)) | sim |
 | `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde pelos dados. Sem os dois, o cadastro não abre | sim, quando há |
 | `CADASTRO_ABERTO` | `sim` abre o cadastro, se o resto permitir | sim, quando há |
+| `CADASTRO_SO_PARA` | o resumo do único e-mail que pode criar conta. Calculado com o `RECIBO_CHAVE` (`apps/web/servidor/cadastro-so-para.ts`) | sim, quando há |
 | `CABECALHO_DE_REDE` | o cabeçalho com o endereço de quem chama (`x-forwarded-for` na Vercel). Sem ele, o cadastro não abre | sim, quando há |
 | `EMAIL_SEGREDO` | cifra a fila de e-mail. Só onde há [envio de verdade](email.md) | sim, quando exigido |
 

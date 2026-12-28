@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tira o app que instalar-no-ambiente.sh pôs, o atalho e o início automático. O ambiente de uso, o
+# Tira o app que instalar-no-ambiente.sh ou instalar-publicado.sh pôs, o atalho e o início automático. O ambiente de uso, o
 # banco, a conta e o app de teste ficam como estão. DESTINO e DADOS: os mesmos da instalação.
 #
 #   remover-do-ambiente.sh           diz o que fazer antes e não muda nada
@@ -16,7 +16,7 @@ Antes de remover, saia da conta no app: menu do app, "Sair da conta…", e feche
 Mac na conta e apaga do Chaveiro o acesso e a chave da cópia.
 
 Sem sair antes, ficam no Chaveiro o acesso e a chave da cópia (itens "$(do_recibo identificador).sessao"
-e "$(do_recibo identificador).dados"), e este Mac continua na lista de aparelhos da conta até você
+e os que começam por "$(do_recibo identificador).dados"), e este Mac continua na lista de aparelhos da conta até você
 trocar a senha ou passarem 30 dias sem contato. Essa lista ainda não tem tela: aparece na cópia dos
 dados. De um jeito ou de outro, o número de instalação deste Mac continua no Chaveiro.
 

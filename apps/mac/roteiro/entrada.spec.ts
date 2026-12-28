@@ -120,6 +120,7 @@ test("criar conta no app: dois passos, sem sair para o navegador", async ({ page
   await page.goto("/?acesso=entrada");
   await page.getByRole("link", { name: "Criar uma conta" }).click();
   await expect(titulo(page, "Crie sua conta")).toBeFocused();
+  await expect(page.getByText("Vamos enviar um link de confirmação.")).toBeVisible();
   await conferirDesenho(page, "criar conta");
 
   await campo(page, "Nome").fill("Clara Sintética");
@@ -146,6 +147,23 @@ test("esqueci a senha no app: o pedido e o aviso, sem abrir o link", async ({ pa
   await expect(titulo(page, "Confira seu e-mail")).toBeVisible();
   await expect(page.getByRole("link", { name: /abrir link/i })).toHaveCount(0);
   await conferirDesenho(page, "confira seu e-mail");
+});
+
+test("serviço sem envio de e-mail: nada promete link, e o esqueci diz antes", async ({ page }) => {
+  await page.goto("/?acesso=entrada&envio=desligado");
+  await page.getByRole("link", { name: "Criar uma conta" }).click();
+  await expect(titulo(page, "Crie sua conta")).toBeFocused();
+  const explicacao = "Use um e-mail ao qual você tenha acesso.";
+  await expect(page.getByText(explicacao, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("link de confirmação");
+
+  await page.getByRole("link", { name: "Já tenho conta" }).click();
+  await page.getByRole("link", { name: "Esqueci minha senha" }).click();
+  await expect(titulo(page, "Ainda não dá para recuperar")).toBeFocused();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  // A política abre pela ponte: um link comum não sai da janela do app.
+  await expect(botao(page, "política de privacidade")).toBeVisible();
+  await conferirDesenho(page, "recuperar acesso sem envio");
 });
 
 test("estado sem conta: esperando o navegador, e a entrada cancelada", async ({ page }) => {

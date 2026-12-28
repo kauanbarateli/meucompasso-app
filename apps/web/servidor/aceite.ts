@@ -9,7 +9,7 @@ import { comPrazoDaCopia } from "@app/servidor/banco";
 import { lerComSessao, temCookieDeSessao } from "@app/servidor/identidade";
 import { exigidos, textosAtuais, versaoAtual } from "../legal/textos.ts";
 import type { Documento } from "../legal/versao.ts";
-import { cadastroPausado } from "./cadastro.ts";
+import { cadastroPausado, contaPodeNascer } from "./cadastro.ts";
 import { responder } from "./entrada.ts";
 import { montagem } from "./montagem.ts";
 import { reservarCadastro } from "./teto-de-cadastro.ts";
@@ -158,7 +158,9 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   }
   const regiao = semConta ? regiaoEscolhida(campos.get("fuso")) : null;
   if (semConta && !regiao) return tentarDeNovo("fuso");
-  if (semConta && cadastroPausado()) return tentarDeNovo("pausado");
+  if (semConta && (cadastroPausado() || !(await contaPodeNascer(sessao.titular)))) {
+    return tentarDeNovo("pausado");
+  }
   const servico = montagem();
   const gravados = await comPrazoDaCopia(servico.banco, async () => {
     const vaga = semConta ? await reservarCadastro(servico.banco.conexoes) : undefined;
