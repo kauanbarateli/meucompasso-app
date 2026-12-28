@@ -1,0 +1,40 @@
+provas/foco-tipos-leva-543 (f737efce14721da0bdac0143129149488bc9240c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 39 s
+  $ tsc -b
+  apps/mac/pacote/casca.tsx(358,8): error TS2375: Type '{ voltarAoOnboarding: (() => void) | undefined; }' is not assignable to type '{ observarFoco?: (temCampo: boolean) => void; voltarAoOnboarding?: () => void; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of t
+    Types of property 'voltarAoOnboarding' are incompatible.
+      Type '(() => void) | undefined' is not assignable to type '() => void'.
+        Type 'undefined' is not assignable to type '() => void'.
+  apps/web/telas/onboarding.tsx(129,38): error TS2322: Type '48' is not assignable to type '14 | 15 | 16 | 17 | 18 | 19 | 20'.
+  apps/web/telas/estrutura.tsx(78,8): error TS2375: Type '{ voltarAoOnboarding: (() => void) | undefined; }' is not assignable to type '{ observarFoco?: (temCampo: boolean) => void; voltarAoOnboarding?: () => void; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of
+    Types of property 'voltarAoOnboarding' are incompatible.
+      Type '(() => void) | undefined' is not assignable to type '() => void'.
+        Type 'undefined' is not assignable to type '() => void'.
+  apps/web/telas/onboarding.tsx(129,38): error TS2322: Type '48' is not assignable to type '14 | 15 | 16 | 17 | 18 | 19 | 20'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2359 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
