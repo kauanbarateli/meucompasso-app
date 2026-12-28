@@ -1,0 +1,4 @@
+provas/so-mac-swift-leva-551-v1 (371d4e88e7213576f8885a7a7d63575cb4d17536): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
