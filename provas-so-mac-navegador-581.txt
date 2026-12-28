@@ -1,0 +1,8 @@
+provas/so-mac-navegador-581 (dc9798e756edbda45745e566b3391cd38704497c): VERMELHO
+minutos: 14
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 323 s, 176 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 457 s, 470 passaram, 0 falharam, 606 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: roteiro-mac-webkit (não rodou: em geral, faltou máquina da Apple; mande de novo)
