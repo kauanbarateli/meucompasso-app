@@ -1,0 +1,4 @@
+provas/foco-conta-540 (adefa6250ca8b01e8444b4737d7a705423a6f191): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 34 s, 9 passaram, 0 falharam, 0 pulados
