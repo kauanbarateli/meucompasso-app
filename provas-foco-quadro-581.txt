@@ -1,0 +1,4 @@
+provas/foco-quadro-581 (2d82506f06f5db309191e9abdac8ba40e9e6b675): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 176 s, 40 passaram, 0 falharam, 0 pulados
