@@ -1,0 +1,4 @@
+provas/foco-trava-579 (3a609fdf2181497320f0ef43bcd5654a02f2ab4e): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 315 s, 239 passaram, 0 falharam, 0 pulados
