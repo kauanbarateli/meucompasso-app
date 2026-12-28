@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-584 (b8ec45c542b3ae688be34f1ddb3b8061a7f5b81b): VERMELHO
+minutos: 15
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 843 s
+  (o ensaio não terminou; o fim da saída)
+         ✓ alias com tipo errado: não sei 723ms
+         ✓ alias com erro do lado de lá: não sei 764ms
+         ✓ alias com indisponível, sem corpo: não sei 1486ms
+         ✓ alias com 404 que não é o documentado: não sei 1332ms
+         ✓ alias com 404 com outro código: não sei 1462ms
+         ✓ alias com tempo esgotado: não sei 2491ms
+         ✓ a publicação apontada com corpo vazio: não sei 2017ms
+         ✓ a publicação apontada com sem identificador: não sei 1292ms
+         ✓ a publicação apontada com sem metadados: não sei 1370ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 796ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 798ms
+         ✓ a publicação apontada com o 404 documentado: não sei 793ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1270ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 817ms
+         ✓ no ar há uma publicação feita por fora: para e diz 327ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+       ✓ semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) 307ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 1613ms
+         ✓ não recusa nenhuma: só minúsculas 1331ms
+         ✓ não recusa nenhuma: letras e números 1277ms
+         ✓ não recusa nenhuma: três palavras 1558ms
+         ✓ não recusa nenhuma: quase toda de sinais 1146ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 823ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 761ms
+    Error: ENOENT: no such file or directory, open '/tmp/ensaio-publicacao-46913900/estado/copias/b8ec45c542b3/.github/workflows/verificar.yml'
+    AssertionError: expected [ 'publicação: verificar|1', …(3) ] to deeply equal [ 'publicação: verificar|1', …(1) ]
+        "publicação: verificar|1",
+        "publicação: compilar|sem",
+    +   "publicação: verificar|1",
+    +   "publicação: compilar|sem",
+         92|     "publicação: verificar|1",
+         93|     "publicação: compilar|sem",
+    AssertionError: expected [ 'publicação: verificar|1', …(5) ] to deeply equal [ 'publicação: verificar|1', …(1) ]
+        "publicação: verificar|1",
+        "publicação: compilar|sem",
+    +   "publicação: verificar|1",
+    +   "publicação: compilar|sem",
+    +   "publicação: verificar|1",
+    +   "publicação: compilar|sem",
+         92|     "publicação: verificar|1",
+         93|     "publicação: compilar|sem",
+    ✖ verificar (812.8 s)
+    ensaio: b8ec45c542b3 falhou em 813.3 s
+    Falhou no passo verificar: publicação: verificar saiu com 1.
+  ### A no ensaio
+  ```
+  ✔ alvo (0.0 s)
+  ✔ versão b8ec45c542b3 (0.5 s)
+  ✖ verificar (812.8 s)
+  ensaio: b8ec45c542b3 falhou em 813.3 s
+  Falhou no passo verificar: publicação: verificar saiu com 1.
+  ```
+  FALHOU: a versão A foi publicada no ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: a versão A foi publicada no ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:434:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:940:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:969:42
+  Node.js v26.13.0
