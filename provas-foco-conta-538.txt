@@ -1,0 +1,5 @@
+provas/foco-conta-538 (17ea8ad838f604c6c3b364fb1ffc64d70aebd041): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 68 s, 861 passaram, 1 falharam, 179 pulados
+  1x guarda o nome preferido, usa na saudação, exporta e exclui só o titular ⇒ AssertionError: expected 'Pessoa Sintética' not to be 'Pessoa Sintética' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/onboarding.banco.test.ts:51:64 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runne
