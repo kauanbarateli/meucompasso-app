@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-585c (a97a9540990c3fed8772c3488cf360a1bbaf09fc): VERMELHO
+minutos: 26
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 1531 s
+  (o ensaio não terminou; o fim da saída)
+    (node:120358) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:121787) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:123277) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+         ✓ alias com corpo vazio: não sei 1082ms
+         ✓ alias com página no lugar de JSON: não sei 1033ms
+         ✓ alias com campo ausente: não sei 1059ms
+         ✓ alias com campo nulo: não sei 1779ms
+         ✓ alias com tipo errado: não sei 2218ms
+         ✓ alias com erro do lado de lá: não sei 2022ms
+         ✓ alias com indisponível, sem corpo: não sei 2106ms
+         ✓ alias com 404 que não é o documentado: não sei 2258ms
+         ✓ alias com 404 com outro código: não sei 2139ms
+         ✓ alias com tempo esgotado: não sei 2602ms
+         ✓ a publicação apontada com corpo vazio: não sei 910ms
+         ✓ a publicação apontada com sem identificador: não sei 830ms
+         ✓ a publicação apontada com sem metadados: não sei 841ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 1012ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 1079ms
+         ✓ a publicação apontada com o 404 documentado: não sei 910ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1559ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 930ms
+         ✓ no ar há uma publicação feita por fora: para e diz 393ms
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 422ms
+       ✓ semente 1316647, 400 passos (motor: uma edição de tela antiga bifurcava a fila, e a exclusão pulava o meio) 336ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 2274ms
+         ✓ não recusa nenhuma: só minúsculas 1586ms
+         ✓ não recusa nenhuma: letras e números 1672ms
+         ✓ não recusa nenhuma: três palavras 2021ms
+         ✓ não recusa nenhuma: quase toda de sinais 1771ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 1104ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1320ms
+    ✔ verificar (1472.6 s)
+    ▶ segredos
+    ✔ segredos (1.5 s)
+    ▶ compilar
+        throw new Error(`Publicação bloqueada por pendências nos textos: ${campos}.`);
+    Error: Publicação bloqueada por pendências nos textos: Aprovação da política de privacidade, Aprovação dos termos de uso.
+    Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+    ✖ compilar (18.2 s)
+    ensaio: a97a9540990c falhou em 1493.0 s
+    Falhou no passo compilar: publicação: compilar saiu com 1.
+  ### A no ensaio
+  ```
+  ✔ alvo (0.0 s)
+  ✔ versão a97a9540990c (0.6 s)
+  ✔ verificar (1472.6 s)
+  ✔ segredos (1.5 s)
+  ✖ compilar (18.2 s)
+  ensaio: a97a9540990c falhou em 1493.0 s
+  Falhou no passo compilar: publicação: compilar saiu com 1.
+  ```
+  FALHOU: a versão A foi publicada no ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: a versão A foi publicada no ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:434:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:940:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:969:42
+  Node.js v26.13.0
