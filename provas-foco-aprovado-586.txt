@@ -1,0 +1,8 @@
+provas/foco-aprovado-586 (eb16a1720edb0145822b68d302bc6b9f5133f318): VERMELHO
+minutos: 10
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 593 s, 357 passaram, 2 falharam, 0 pulados
+  1x privacidade: aprovado, não se diz rascunho, mostra número e data e tem endereço próprio ⇒ AssertionError: expected '<div class="legal"><header><p class="…' to contain 'Versão 1, de 26 de dezembro de 2026' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/paginas-legais.test.tsx:70:18 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async
+  1x termos: aprovado, não se diz rascunho, mostra número e data e tem endereço próprio ⇒ AssertionError: expected '<div class="legal"><header><p class="…' to contain 'Versão 1, de 26 de dezembro de 2026' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/paginas-legais.test.tsx:70:18 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async
+  diferença: - Versão 1, de 26 de dezembro de 2026
+  diferença: + <div class="legal"><header><p class="legal-produto">Meu Compasso</p><nav aria-label="Textos e contato"><ul><li><a href="/privacidade" aria-current="page">Privacidade</a></li><li><a href="/termos">Te
