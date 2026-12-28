@@ -1,0 +1,6 @@
+provas/foco-aprov-579 (034466d31439491ae84e4c7774717e6b191a6bb5): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 257 s, 238 passaram, 1 falharam, 0 pulados
+  1x o rascunho não é cobrado, e a versão revisada é ⇒ AssertionError: expected { …(2) } to deeply equal { Object (termos/1) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:42:30 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  diferença: +   "privacidade/1": "fc26405d7fb6f0fe299bfbf619a790de7ec2e892257adee0537d942c55e9588c",
