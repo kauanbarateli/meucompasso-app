@@ -1,0 +1,9 @@
+provas/so-mac-swift-leva-571-v1 (973ec0d90efd5e188b3baa2a37f282c435003366): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 277 s, 479 passaram, 1 falharam, 1 pulados
+  AcessoTests.AcessoTests › testContaExcluidaNaoInsisteEContinuaDizendoQualEraAConta
+  AcessoTests.swift:62: error: -[AcessoTests.AcessoTests testContaExcluidaNaoInsisteEContinuaDizendoQualEraAConta] : failed - esperava conectado, ficou SituacaoDoAcesso(estado: ShellKit.EstadoDoAcesso.entrada, aviso: Optional(ShellKit.AvisoDoAcesso.falhou))
+  AcessoTests.swift:539: error: -[AcessoTests.AcessoTests testContaExcluidaNaoInsisteEContinuaDizendoQualEraAConta] : XCTAssertEqual failed: ("Optional(ShellKit.FalhaDeAcesso.semSessao)") is not equal to ("Optional(ShellKit.FalhaDeAcesso.contaExcluida)")
+  AcessoTests.swift:541: error: -[AcessoTests.AcessoTests testContaExcluidaNaoInsisteEContinuaDizendoQualEraAConta] : XCTAssertEqual failed: ("0") is not equal to ("1") - a resposta é definitiva
+  AcessoTests.swift:543: error: -[AcessoTests.AcessoTests testContaExcluidaNaoInsisteEContinuaDizendoQualEraAConta] : XCTAssertEqual failed: ("nil") is not equal to ("Optional("conta-a")")
