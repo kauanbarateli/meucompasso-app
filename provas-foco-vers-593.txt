@@ -1,0 +1,5 @@
+provas/foco-vers-593 (9c9c53fff488cdc1070abf4cbe56d26dcc1e9c55): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 13 s, 3 passaram, 1 falharam, 0 pulados
+  1x o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/versoes-do-ensaio.test.ts:57:23 at file:///home/runner/work/m
