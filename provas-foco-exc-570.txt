@@ -1,0 +1,4 @@
+provas/foco-exc-570 (1b52fa091295e973abe43e41eb1a3ee58cf8448e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 16 s, 1 passaram, 0 falharam, 0 pulados
