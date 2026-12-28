@@ -3,7 +3,8 @@ import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { BrowserContext, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Acesso, capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
+import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
+import { type Acesso, acompanharPedidosDaApi, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O aceite é da casca web.");
 
@@ -33,11 +34,33 @@ test("para na tela do aceite, exige a marca e depois leva ao Painel", async ({ p
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Marque que leu e aceita para continuar.",
   );
-  // Só o que funciona aparece: baixar e excluir chegam com LG-01 e LG-02.
+  // O aceite e a saída são formulários. A cópia é um endereço próprio.
   await expect(page.getByRole("button")).toHaveText(["Aceitar e continuar", "Sair"]);
   await marcar(page).check();
   await aceitar(page);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+});
+
+test("abre a cópia da conta antes de aceitar", async ({ page }) => {
+  await page.route("**/api/v1/exportacao", (rota) =>
+    rota.fulfill({
+      json: { data: { status: "empty", expires_at: null, parts: [] } },
+    }),
+  );
+  await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
+  await page.getByRole("link", { name: "Baixar meus dados" }).click();
+  await expect(page.getByRole("button", { name: "Pedir uma cópia" })).toBeVisible();
+  if (test.info().project.name === "next") {
+    await capturarVariantes(page, {
+      ticket: "LG-01",
+      titulo: "Baixar meus dados",
+      tela: "baixar-dados",
+      estado: "aceite-pendente",
+    });
+  }
+
+  await page.getByRole("link", { name: "Voltar ao aceite" }).click();
+  await expect(page).toHaveURL(/\/aceite$/);
 });
 
 test("sair encerra a sessão", async ({ page }) => {
@@ -48,6 +71,37 @@ test("sair encerra a sessão", async ({ page }) => {
   await expect(page).toHaveURL(ENDERECOS.painel);
   await page.goto("/aceite");
   await expect(page).toHaveURL(/\/entrar$/);
+});
+
+test("sair pelo formulário simples também apaga o envio pendente da aba", async ({ page }) => {
+  await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
+  await page.evaluate(() => sessionStorage.setItem("tarefas.envio", '{"tarefa":"sintetica"}'));
+  // Sem resposta ao pedido do código, a tela envia o formulário como sem JavaScript.
+  await page.route("**/api/sair", (rota) =>
+    rota.request().resourceType() === "fetch" ? rota.abort() : rota.continue(),
+  );
+
+  await page.getByRole("button", { name: "Sair" }).click();
+
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  expect(await page.evaluate(() => sessionStorage.getItem("tarefas.envio"))).toBeNull();
+});
+
+test("falha na saída mantém a tela e oferece nova tentativa", async ({ page }) => {
+  await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
+  await page.route(
+    "**/api/sair",
+    (rota) => rota.fulfill({ status: 503, body: "Não foi possível sair." }),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/aceite$/);
+  const alertasDaTela = page.getByRole("main").getByRole("alert");
+  await expect(alertasDaTela).toHaveCount(1);
+  await expect(alertasDaTela).toHaveText("Não foi possível sair. Tente de novo.");
+  await expect(page.getByRole("button", { name: "Sair" })).toBeEnabled();
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(ENDERECOS.painel);
 });
 
 test("aceita sem JavaScript", async ({ browser, baseURL }) => {
@@ -79,10 +133,18 @@ for (const tema of ["light", "dark"] as const) {
       await page.setViewportSize({ width: largura, height: 800 });
       await page.reload();
       const nome = `aceite-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
-      await page.screenshot({
-        path: `${capturasDoMotor("../../test-results/capturas-lg-03")}/${nome}`,
-        fullPage: true,
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "LG-03",
+          titulo: "Aceite",
+          tela: "aceite",
+          estado: "pendente",
+          tema: tema === "light" ? "claro" : "grafite",
+          largura,
+        },
+        { fullPage: true },
+      );
       await page.keyboard.press("Tab");
       expect(await auditarPagina(page, "main"), nome).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
@@ -490,7 +552,8 @@ test("a sessão acaba e outra conta entra sem aviso: a aba que volta não mostra
 
 const SEGREDO = "Consulta marcada de A";
 
-const item = (page: Page) => page.locator("li", { hasText: SEGREDO });
+const item = (page: Page) => page.locator(".tarefas-de-hoje").locator("li", { hasText: SEGREDO });
+const itemSeuDia = (page: Page) => page.locator(".seu-dia").locator("li", { hasText: SEGREDO });
 const campo = (page: Page) => page.getByLabel("O que você precisa fazer?");
 
 /** Painel de A com uma tarefa escrita, para haver o que não pode aparecer. */
@@ -577,6 +640,7 @@ test("antes de o vigia ligar: sem troca nenhuma, a volta confere e mostra", asyn
   await mudarVisibilidade(page, "hidden");
   await mudarVisibilidade(page, "visible");
   await expect(item(page)).toBeHidden();
+  await expect(itemSeuDia(page)).toBeHidden();
   soltar();
 
   await expect(item(page)).toBeVisible();
@@ -604,6 +668,7 @@ test("um 401 na consulta de um bloco pausa a tela, sem sair dela", async ({ page
   await assentar(page);
   await coberta(page);
   await expect(item(page)).toBeHidden();
+  await expect(itemSeuDia(page)).toBeHidden();
   expect(idas).toEqual([]);
 });
 
@@ -622,6 +687,7 @@ async function rascunhoComSessaoVencida(page: Page, origem: string) {
 /** Nada de A à vista, nem na árvore que o leitor de tela recebe. */
 async function nadaLegivel(page: Page) {
   await expect(item(page)).toBeHidden();
+  await expect(itemSeuDia(page)).toBeHidden();
   await expect(campo(page)).toBeHidden();
   const arvore = await page.locator("body").ariaSnapshot();
   expect(arvore).not.toContain(SEGREDO);
@@ -678,9 +744,13 @@ test.describe("sessão vencida com um rascunho aberto", () => {
   });
 
   test("salvar sem sessão pausa, sem perder o texto", async ({ page, context, baseURL }) => {
+    const pedidos = acompanharPedidosDaApi(page);
     const pessoa = await noPainel(page);
     await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
     await campo(page).fill("Rascunho de A");
+    await pedidos.aguardar();
+    pedidos.encerrar();
+    await expect(aviso(page)).toHaveCount(0);
     await sairPorFora(page, pessoa, baseURL as string);
 
     await page.getByRole("button", { name: "Salvar tarefa" }).click();
@@ -771,7 +841,11 @@ test("aceitar em outra aba conserva o texto e repete a mesma operação", async 
   expect(enviados).toHaveLength(2);
   expect(enviados[1]).toBe(enviados[0]);
   await page.getByRole("button", { name: "Voltar ao painel" }).click();
-  await expect(page.getByRole("checkbox", { name: "Texto sintético para aceitar" })).toHaveCount(1);
+  await expect(
+    page
+      .locator(".tarefas-de-hoje")
+      .getByRole("checkbox", { name: "Texto sintético para aceitar" }),
+  ).toHaveCount(1);
 });
 
 for (const mesma of [true, false]) {

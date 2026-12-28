@@ -9,9 +9,14 @@ O que é comum e não conhece o produto. Nenhuma função lê o relógio do sist
 | `dinheiro.ts`        | centavos inteiros, leitura e escrita em reais, divisão em parcelas          |
 | `identificadores.ts` | o tipo `Id` e sua validação                                                 |
 | `gerador-de-ids.ts`  | UUID versão 7 a partir do relógio e dos bytes que receber                   |
+| `padroes-de-senha.ts` | detecta senha composta só de sequência ou repetição                        |
 | `erros.ts`           | erro de regra com código estável                                            |
 | `produto.ts`         | nome, nome curto, frase e marca lidos de `produto.json`                     |
 
 `cidades-do-brasil.json` liga fuso a nome de cidade só para mostrar na tela: nenhum cálculo sai dele, e por isso cabe aqui apesar da regra que proíbe fuso fixo no código.
 
 `lib/` é interno. Testar: `pnpm vitest run packages/base`.
+
+A porta `politica-da-copia` calcula os limiares de atraso e de reserva sem ler o relógio.
+
+A porta `termos-da-busca` normaliza e filtra palavras comuns para as fontes de perguntas.

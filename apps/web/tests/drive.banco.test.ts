@@ -9,6 +9,7 @@ import { criarExecutor } from "@app/servidor/trabalhos";
 import {
   type Ambiente,
   abrirAmbiente,
+  apagarLinhaDaConta,
   conexaoDaSuite,
   conexaoDeManutencao,
   ORIGEM,
@@ -489,7 +490,7 @@ test("a exclusão da conta deixa as chaves elegíveis ao executor sem reter o ti
     await ambiente.comoAdmin(`DELETE FROM ${tabela} WHERE owner_id = $1`, [pessoa.titular]);
   }
   await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    arquivosNoServidor.dadosDaConta.excluir({
+    arquivosNoServidor.dadosDaConta.excluirDoTitular({
       banco,
       titular: pessoa.titular,
       agora: ambiente.relogio.agora(),
@@ -497,22 +498,7 @@ test("a exclusão da conta deixa as chaves elegíveis ao executor sem reter o ti
     }),
   );
   await ambiente.comoAdmin("DELETE FROM change_counters WHERE owner_id = $1", [pessoa.titular]);
-  // Antes da junção do LG-03, a base sintética recebe o mesmo ponto de exclusão.
-  await ambiente.comoAdmin(`
-    DO $fixture$
-    BEGIN
-      IF to_regprocedure('public.delete_current_account()') IS NULL THEN
-        CREATE FUNCTION public.delete_current_account() RETURNS void
-          LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-          AS $excluir$ DELETE FROM public.accounts WHERE owner_id = public.current_owner_id() $excluir$;
-        REVOKE ALL ON FUNCTION public.delete_current_account() FROM PUBLIC;
-        GRANT EXECUTE ON FUNCTION public.delete_current_account() TO app_person;
-      END IF;
-    END $fixture$;
-  `);
-  await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    sql`SELECT public.delete_current_account()`.execute(banco),
-  );
+  await apagarLinhaDaConta(ambiente.banco, pessoa.titular);
   expect(
     await ambiente.comoAdmin("SELECT owner_id FROM accounts WHERE owner_id = $1", [pessoa.titular]),
   ).toEqual([]);
@@ -715,3 +701,100 @@ test("outra conta não reclama, confirma ou vê a chave alheia nem a chave sem t
     ]),
   );
 });
+
+/** Um ZIP sintético de um arquivo de um byte, sem ler conteúdo ao classificá-lo. */
+function zipSintetico(comentarioCentral = 0) {
+  const nome = Buffer.from("a");
+  const conteudo = Buffer.from("x");
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(0x8cdc1683, 14);
+  local.writeUInt32LE(1, 18);
+  local.writeUInt32LE(1, 22);
+  local.writeUInt16LE(nome.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(0x8cdc1683, 16);
+  central.writeUInt32LE(1, 20);
+  central.writeUInt32LE(1, 24);
+  central.writeUInt16LE(nome.length, 28);
+  central.writeUInt16LE(comentarioCentral, 32);
+  const fim = Buffer.alloc(22);
+  fim.writeUInt32LE(0x06054b50, 0);
+  fim.writeUInt16LE(1, 8);
+  fim.writeUInt16LE(1, 10);
+  fim.writeUInt32LE(central.length + nome.length + comentarioCentral, 12);
+  fim.writeUInt32LE(local.length + nome.length + conteudo.length, 16);
+  return Buffer.concat([
+    local,
+    nome,
+    conteudo,
+    central,
+    nome,
+    Buffer.alloc(comentarioCentral),
+    fim,
+  ]);
+}
+
+test.each([
+  { descricao: "contêiner ZIP", bytes: zipSintetico(), tipo: "application/zip" },
+  { descricao: "ZIP com diretório longo", bytes: zipSintetico(3000), tipo: "application/zip" },
+  {
+    descricao: "bytes desconhecidos",
+    bytes: Buffer.from("<html>Não é ZIP</html>"),
+    tipo: "application/octet-stream",
+  },
+])(
+  "arquivo comum identifica $descricao pelos bytes e só entrega para baixar",
+  async ({ bytes, tipo }) => {
+    const a = await pessoaComAceite();
+    const b = await pessoaComAceite();
+    const reserva = await pedido(a, "pedir", {
+      operation_id: ambiente.novoId(),
+      purpose: "drive_comum",
+      name: "sintetico.docx",
+      size: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    });
+    expect(reserva.status).toBe(200);
+    const { data: envio } = (await reserva.json()) as {
+      data: { id: string; version_id: string; upload_url: string };
+    };
+    expect(
+      (
+        await a.comando("registrarEnvioDoDrive", {
+          entity_id: envio.id,
+          changes: { name: { next: "sintetico.docx" }, parent_id: { next: null } },
+        })
+      ).corpo.receipt.result,
+    ).toBe("applied");
+    expect(
+      (await armazenamento.atender(new Request(envio.upload_url, { method: "PUT", body: bytes })))
+        .ok,
+    ).toBe(true);
+    expect(
+      (
+        await pedido(a, "finalizar", {
+          id: envio.id,
+          version_id: envio.version_id,
+          operation_id: ambiente.novoId(),
+        })
+      ).status,
+    ).toBe(200);
+    expect((await pedido(b, envio.id)).status).toBe(404);
+    const leitura = await pedido(a, envio.id);
+    const { data: arquivo } = (await leitura.json()) as {
+      data: { url: string; type: string; name: string };
+    };
+    expect(arquivo).toMatchObject({ type: tipo, name: "sintetico.docx" });
+    const conteudo = await armazenamento.atender(new Request(arquivo.url));
+    expect(conteudo.headers.get("content-type")).toBe(tipo);
+    expect(conteudo.headers.get("content-disposition")).toMatch(/^attachment/);
+    expect(conteudo.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Buffer.from(await conteudo.arrayBuffer())).toEqual(bytes);
+    expect((await a.consulta("drive")).corpo.data.total_bytes).toBe(bytes.length);
+  },
+);

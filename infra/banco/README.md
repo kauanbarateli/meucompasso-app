@@ -45,7 +45,7 @@ Papéis do Postgres valem para o servidor inteiro, não para uma base: um atribu
 
 No serviço publicado, quem opera define a senha de `app_service` fora do repositório e roda as migrações com o dono.
 
-A conta só é apagada por `delete_current_account()`. Ela roda como `app_migrator`, que ignora as políticas por linha: o que a prende à conta de quem pediu é o filtro dentro dela, e não o banco. Um papel próprio, sem `BYPASSRLS`, fica para a exclusão de conta (LG-02).
+A linha da conta só é apagada por `delete_current_account()`, que só o papel `app_eraser` chama. Ela roda como `app_migrator`, que ignora as políticas por linha: o que a prende à conta da transação é o filtro dentro dela. Todo o resto da exclusão roda como `app_eraser`, sem `BYPASSRLS`, preso à conta pelas políticas por linha (ADR 0070). Tabela nova com titular, onde `app_person` não apaga, dá `SELECT`, `DELETE` e a política `eliminacao` ao papel na própria migração.
 
 ## Fila
 
@@ -55,6 +55,10 @@ A conta só é apagada por `delete_current_account()`. Ela roda como `app_migrat
 | `pnpm trabalhos:reprocessar <número>` | devolve uma à fila, com as tentativas zeradas |
 
 Só no banco local desta cópia, na base `app`. No serviço publicado ainda não há comando.
+
+## Pessoas ativas
+
+`pnpm pessoas:ativas` imprime os últimos 30 dias publicados de cada série. Os retornos D1 e D7 acompanham a coorte do dia da primeira ação. O comando mostra “menos de 5” para as estatísticas de coortes menores. A limpeza diária apaga dias de atividade por conta com mais de 90 dias (`activity_private.useful_activity`); `activity_private.active_people_daily` guarda os totais por dia e série, e `activity_private.action_series` guarda a lista de comandos por série. `pnpm pessoas:ativas marcar-teste <conta>` exclui a conta sintética ou de carga das próximas apurações. Ambos operam na base local `app`.
 
 ## Migrações
 

@@ -8,9 +8,9 @@
 }
 :root {
   --mc-cor-848d99: #848d99;
-  --mc-cor-8996a7: #8996a7;
   --mc-cor-828fa0: #828fa0;
   --mc-cor-5f6a7a: #5f6a7a;
+  --mc-cor-adbed7: #adbed7;
   --mc-cor-747a84: #747a84;
   --mc-n-3: 3px;
   --mc-size-61: var(--mc-n-61);
@@ -33,9 +33,16 @@
   --mc-largura-salvar: var(--mc-n-138);
   --mc-tamanho-marca: var(--mc-n-170);
   --mc-largura-busca: var(--mc-n-183);
+  --mc-largura-menu-contexto: var(--mc-n-170);
   --mc-altura-marca: var(--mc-n-35);
   --mc-altura-assinatura: 35.2381px;
   --mc-largura-nome-conta: 109px;
+  --mc-largura-recorte-nativo: 512px;
+  --mc-largura-previa-capa-estreita: 320px;
+  --mc-altura-foto-capa: 198px;
+  --mc-altura-faixa-com-perfis: 198px;
+  --mc-altura-primeiro-acesso: 493px;
+  --mc-altura-foto-com-perfis: 205px;
   --mc-altura-faixa-painel: 150px;
   --mc-altura-foto-painel: 157px;
   --mc-sobreposicao-painel: 30px;
@@ -56,6 +63,8 @@
     var(--mc-superficie-janela) calc(100% - var(--mc-space-32)),
     transparent
   );
+  /* Listras para o que passou de um limite: a diferença não depende só da cor. */
+  --mc-mascara-hachura: repeating-linear-gradient(135deg, #000 0 3px, transparent 3px 6px);
   --mc-mascara-nevoa-linha: linear-gradient(
     180deg,
     transparent,
@@ -80,6 +89,7 @@
   --mc-space-11: var(--mc-n-11);
   --mc-space-13: var(--mc-n-13);
   --mc-size-14: var(--mc-n-14);
+  --mc-size-15: var(--mc-n-15);
   --mc-size-17: var(--mc-n-17);
   --mc-size-19: var(--mc-n-19);
   --mc-n-17: 17px;
@@ -268,7 +278,7 @@
   --mc-stroke-1: var(--mc-n-1);
   --mc-stroke-1-5: var(--mc-n-1-5);
   --mc-stroke-2: var(--mc-n-2);
-  --mc-font: "DM Sans", system-ui, sans-serif;
+  --mc-font: var(--fonte-do-servico, "DM Sans", system-ui, sans-serif);
   --mc-type-painel: 700 35px / 46px var(--mc-font);
   --mc-type-painel-tracking: -0.035em;
   --mc-type-pagina: 700 30px / 40px var(--mc-font);
@@ -312,9 +322,17 @@
   --mc-type-apresentacao-tracking: -0.035em;
   --mc-type-apresentacao-frase: 400 20px / 30px var(--mc-font);
   --mc-type-apresentacao-frase-tracking: -0.012em;
+  /* As telas sem sessão (quadros 102-26811 e família): títulos em 600, como no desenho. */
+  --mc-type-entrada-frase: 600 40px / 48px var(--mc-font);
+  --mc-type-entrada-titulo: 600 36px / 44px var(--mc-font);
+  --mc-type-entrada-titulo-estreito: 600 30px / 40px var(--mc-font);
+  --mc-type-entrada-chamada: 600 30px / 40px var(--mc-font);
+  --mc-filtro-sobre-foto: brightness(0) invert(1);
+  --mc-texto-marcado-sobre-foto: #345688;
   --mc-shadow-painel: 0 3px 8px #182b4206;
   --mc-shadow-livro: 0 6px 12px #11284430;
   --mc-shadow-flutuante: 0 5px 16px #14213b30;
+  --mc-assistente-fundo-flutuante: #fffffff7;
   --mc-shadow-janela: 0 16px 44px #14213b26;
   --mc-shadow-pasta: 0 7px 14px #14213b28;
 }
@@ -325,7 +343,29 @@
   --mc-texto-apoio: var(--mc-cor-526074);
   --mc-texto-discreto: var(--mc-cor-5f6a7a);
   --mc-superficie-janela: var(--mc-cor-f5f6f6);
+  --mc-capa-tema: claro;
+  --mc-capa-texto: #000000;
+  --mc-capa-nevoa: #ffffff;
   --mc-filtro-foto-painel: none;
+  --mc-fundo-painel-entrada: #0f1d30;
+  --mc-filtro-foto-entrada: none;
+  --mc-filtro-botao-cursor: brightness(0.9);
+  --mc-nevoa-foto-entrada: linear-gradient(
+    180deg,
+    #0f1d308c 0%,
+    #0f1d306b 30%,
+    #0f1d301f 48%,
+    #0f1d3000 100%
+  );
+  --mc-nevoa-foto-entrada-passos: linear-gradient(
+    180deg,
+    #0f1d3099 0%,
+    #0f1d308c 55%,
+    #0f1d3066 66%,
+    #0f1d30c2 80%,
+    #0f1d30f2 100%
+  );
+  --mc-borda-foto-entrada: transparent;
   --mc-nevoa-vertical-painel: linear-gradient(180deg, #f5f6f654 0%, #f5f6f600 60%, #f5f6f6 100%);
   --mc-nevoa-painel: linear-gradient(
     90deg,
@@ -337,6 +377,7 @@
   --mc-superficie-painel: var(--mc-cor-ffffff);
   --mc-superficie-linha: var(--mc-cor-e8e9ea);
   --mc-acao-horizonte: var(--mc-cor-345688);
+  --mc-grafico-anterior: var(--mc-cor-adbed7);
   --mc-acao-grafite: var(--mc-cor-233247);
   --mc-acao-suave: var(--mc-cor-e9eff8);
   --mc-estado-confirmado: var(--mc-cor-23715d);
@@ -358,7 +399,7 @@
   --mc-texto-encontro: var(--mc-cor-835136);
   --mc-controle-contorno: var(--mc-cor-848d99);
   --mc-controle-foco: var(--mc-cor-4268a5);
-  --mc-controle-caixa: var(--mc-cor-8996a7);
+  --mc-controle-caixa: var(--mc-cor-828fa0);
   --mc-controle-caixa-janela: var(--mc-cor-828fa0);
   --mc-texto-sobre-foto: var(--mc-cor-fffffe);
   --mc-superficie-campo: var(--mc-cor-f4f7fa);
@@ -373,12 +414,35 @@
   --mc-texto-apoio: var(--mc-cor-c5c6ca);
   --mc-texto-discreto: var(--mc-cor-b7b8bd);
   --mc-superficie-janela: var(--mc-cor-151618);
+  --mc-capa-tema: grafite;
+  --mc-capa-texto: #ffffff;
+  --mc-capa-nevoa: #000000;
   --mc-filtro-foto-painel: grayscale(1);
+  --mc-fundo-painel-entrada: #0a0b0d;
+  --mc-filtro-foto-entrada: brightness(0.62) saturate(0.85);
+  --mc-filtro-botao-cursor: brightness(1.15);
+  --mc-nevoa-foto-entrada: linear-gradient(
+    180deg,
+    #0a0b0d99 0%,
+    #0a0b0d73 30%,
+    #0a0b0d26 48%,
+    #0a0b0d00 100%
+  );
+  --mc-nevoa-foto-entrada-passos: linear-gradient(
+    180deg,
+    #0a0b0da6 0%,
+    #0a0b0d99 55%,
+    #0a0b0d73 66%,
+    #1b1c1fd1 80%,
+    #222326 100%
+  );
+  --mc-borda-foto-entrada: var(--mc-superficie-divisor);
   --mc-nevoa-vertical-painel: linear-gradient(180deg, #15161855 0%, #15161811 60%, #151618 100%);
   --mc-nevoa-painel: linear-gradient(90deg, #151618 0%, #151618ed 24%, #15161822 80%);
   --mc-superficie-painel: var(--mc-cor-222326);
   --mc-superficie-linha: var(--mc-cor-393a3d);
   --mc-acao-horizonte: var(--mc-cor-d3d6de);
+  --mc-grafico-anterior: var(--mc-cor-5f6a7a);
   --mc-acao-grafite: var(--mc-cor-f0f1f2);
   --mc-acao-suave: var(--mc-cor-373a40);
   --mc-estado-confirmado: var(--mc-cor-dbe9e2);
@@ -416,12 +480,35 @@
     --mc-texto-apoio: var(--mc-cor-c5c6ca);
     --mc-texto-discreto: var(--mc-cor-b7b8bd);
     --mc-superficie-janela: var(--mc-cor-151618);
+    --mc-capa-tema: grafite;
+    --mc-capa-texto: #ffffff;
+    --mc-capa-nevoa: #000000;
     --mc-filtro-foto-painel: grayscale(1);
+    --mc-fundo-painel-entrada: #0a0b0d;
+    --mc-filtro-foto-entrada: brightness(0.62) saturate(0.85);
+    --mc-filtro-botao-cursor: brightness(1.15);
+    --mc-nevoa-foto-entrada: linear-gradient(
+      180deg,
+      #0a0b0d99 0%,
+      #0a0b0d73 30%,
+      #0a0b0d26 48%,
+      #0a0b0d00 100%
+    );
+    --mc-nevoa-foto-entrada-passos: linear-gradient(
+      180deg,
+      #0a0b0da6 0%,
+      #0a0b0d99 55%,
+      #0a0b0d73 66%,
+      #1b1c1fd1 80%,
+      #222326 100%
+    );
+    --mc-borda-foto-entrada: var(--mc-superficie-divisor);
     --mc-nevoa-vertical-painel: linear-gradient(180deg, #15161855 0%, #15161811 60%, #151618 100%);
     --mc-nevoa-painel: linear-gradient(90deg, #151618 0%, #151618ed 24%, #15161822 80%);
     --mc-superficie-painel: var(--mc-cor-222326);
     --mc-superficie-linha: var(--mc-cor-393a3d);
     --mc-acao-horizonte: var(--mc-cor-d3d6de);
+    --mc-grafico-anterior: var(--mc-cor-5f6a7a);
     --mc-acao-grafite: var(--mc-cor-f0f1f2);
     --mc-acao-suave: var(--mc-cor-373a40);
     --mc-estado-confirmado: var(--mc-cor-dbe9e2);
@@ -469,5 +556,27 @@
     /* 1280: título 664,5 px; data 294 px. */
     --mc-inicio-nevoa-titulo: 600px;
     --mc-inicio-nevoa-data: 275px;
+  }
+}
+
+/* A escolha da conta não desfaz a redução pedida pelo sistema. */
+:root[data-mc-reduzir-movimento] {
+  --mc-duracao-rapida: 0ms;
+  --mc-duracao-dialogo: 0ms;
+}
+
+:root[data-mc-sem-transparencia] {
+  --mc-vidro-topo: var(--mc-superficie-painel);
+  --mc-vidro-centro: var(--mc-superficie-painel);
+  --mc-vidro-base: var(--mc-superficie-painel);
+  --mc-desfoque-dialogo: 0px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --mc-vidro-topo: var(--mc-superficie-painel);
+    --mc-vidro-centro: var(--mc-superficie-painel);
+    --mc-vidro-base: var(--mc-superficie-painel);
+    --mc-desfoque-dialogo: 0px;
   }
 }

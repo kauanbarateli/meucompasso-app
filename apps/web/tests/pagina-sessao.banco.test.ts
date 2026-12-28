@@ -11,7 +11,10 @@ import { CONTA, MODULOS } from "../servidor/montagem.ts";
 let ambiente: Ambiente;
 let pessoa: Pessoa;
 let endereco: string;
-/** Sessão e pessoa; na transação, tarefas e perfil acrescentam uma leitura cada. */
+/**
+ * Sessão e pessoa; na transação (começo, papel com a suspensão, conta e fim), tarefas, sessões de
+ * Estudos e perfil acrescentam uma leitura cada.
+ */
 const IDAS_DA_PINTURA = 9;
 /** Sessão e pessoa. */
 const IDAS_DO_PROXY = 2;
@@ -110,6 +113,34 @@ it("com sessão de verdade e o banco fora, não manda entrar de novo", async () 
   bancoForaDoAr();
 
   expect(await pintar(pessoa.cookie)).toEqual({ situacao: "indisponivel" });
+});
+
+it("a abertura da transação recusa a conta suspensa, e só a escrita segura a linha dela", async () => {
+  const outra = await ambiente.pessoa();
+  const travarPorFora = () =>
+    ambiente.comoAdmin("SELECT 1 FROM accounts WHERE owner_id = $1 FOR UPDATE NOWAIT", [
+      outra.titular,
+    ]);
+  const { banco } = ambiente;
+  await banco.comoPessoa(outra.titular, async () => {
+    await expect(travarPorFora()).rejects.toThrow(/could not obtain lock/);
+  });
+  await banco.lerComoPessoa(outra.titular, async () => {
+    await expect(travarPorFora()).resolves.toHaveLength(1);
+  });
+
+  await ambiente.comoAdmin(
+    "UPDATE accounts SET deletion_requested_at = now(), deletion_due_at = now() + interval '7 days' WHERE owner_id = $1",
+    [outra.titular],
+  );
+  const nada = async () => {};
+  for (const tentativa of [
+    () => banco.comoPessoa(outra.titular, nada),
+    () => banco.comoPessoa(outra.titular, nada, { escreveNaConta: true }),
+    () => banco.lerComoPessoa(outra.titular, nada),
+  ]) {
+    await expect(tentativa()).rejects.toMatchObject({ codigo: "conta_suspensa" });
+  }
 });
 
 it("a pintura lê a sessão uma vez, e a conta continua conferida", async () => {

@@ -1,5 +1,5 @@
 import { type Comando, FalhaDeDados, type Recibo } from "@app/cliente/dados";
-import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -8,16 +8,9 @@ import {
   DialogoCorpo,
   DialogoRodape,
   Icone,
+  PerguntaDeDescarte,
 } from "@app/ui";
-import {
-  type FormEvent,
-  type RefObject,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { CODIGOS, LIMITES, type LivroLido, novoLivro, type RegistroLido } from "../contrato.ts";
 import { medidas, useEnvioDeLeitura } from "./cliente.ts";
 import { Capa, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
@@ -89,7 +82,7 @@ export function JanelaBiblioteca({
   salvou: (recibo: Recibo, acao: AcaoDeLeitura) => void;
   atualizeRegistro?: (id: string) => Promise<RegistroLido | undefined>;
 }) {
-  const { ids } = useCliente();
+  const { ids, aceitesConfirmados = 0 } = useCliente();
   const [novoId, setNovoId] = useState(() => ids.novo());
   const [registroSalvo, setRegistroSalvo] = useState(false);
   const aguardaNovaLeitura = useRef(false);
@@ -109,13 +102,8 @@ export function JanelaBiblioteca({
   const [confirmar, setConfirmar] = useState(false);
   const [conflito, setConflito] = useState(false);
   const [conferindo, setConferindo] = useState(false);
-  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
-  const [fecharAposAtualizar, setFecharAposAtualizar] = useState(false);
   const confirmacao = useRef<HTMLButtonElement>(null);
-  const continuarEditando = useRef<HTMLButtonElement>(null);
   const fecharBotao = useRef<HTMLButtonElement>(null);
-  const focoAntesDoDescarte = useRef<HTMLElement | null>(null);
-  const voltouAoRascunho = useRef(false);
   const janela = useRef<HTMLDialogElement>(null);
   const relendo = useRef(false);
   const houveConflito = useRef(false);
@@ -125,25 +113,35 @@ export function JanelaBiblioteca({
   const livro = "livro" in alvo ? alvo.livro : undefined;
   const novaObra = alvo.tipo === "livro";
   const apagando = alvo.tipo === "excluir";
-  const alterado =
-    alvo.tipo === "corrigir" &&
-    (pagina !== dizer(registro?.page) || minutos !== dizer(registro?.minutes));
   const ocupado = () => pendente.current || relendo.current;
   const esperando = enviando || conferindo;
   const textoIncerto =
     alvo.tipo === "leitura"
       ? "O registro pode já ter sido salvo. Tente de novo sem mudar os campos ou feche a janela para conferir."
       : "A alteração pode já ter sido salva. Tente de novo sem mudar os campos ou feche a janela para conferir.";
-  useProtegerRascunho(
-    Boolean(
-      titulo ||
-        autor ||
-        edicao ||
-        total ||
-        alterado ||
-        (alvo.tipo === "leitura" && (pagina || minutos)),
-    ),
-  );
+  const protecao = useJanelaComRascunho({
+    dialogoRef: janela,
+    ocupado,
+    mudou: () => {
+      const ler = (nome: string, alternativa: string) =>
+        janela.current?.querySelector<HTMLInputElement>(`[id$="-${nome}"]`)?.value ?? alternativa;
+      if (alvo.tipo === "excluir") return false;
+      const paginaAtual = ler("pagina", pagina);
+      const minutosAtuais = ler("minutos", minutos);
+      if (alvo.tipo === "corrigir")
+        return paginaAtual !== dizer(registro?.page) || minutosAtuais !== dizer(registro?.minutes);
+      if (alvo.tipo === "leitura") return Boolean(paginaAtual || minutosAtuais);
+      return Boolean(
+        ler("titulo", titulo) ||
+          ler("autor", autor) ||
+          ler("edicao", edicao) ||
+          paginaAtual ||
+          ler("total", total),
+      );
+    },
+    aoFechar: () => fechou(semRecibo.current !== null || houveConflito.current),
+  });
+  const { fechar: pedirFechamento, finalizar } = protecao;
   useEffect(() => {
     if (janela.current && !janela.current.open) janela.current.showModal();
   }, []);
@@ -151,50 +149,17 @@ export function JanelaBiblioteca({
     if (confirmar) confirmacao.current?.focus();
   }, [confirmar]);
 
-  useLayoutEffect(() => {
-    if (confirmarDescarte) {
-      continuarEditando.current?.focus();
-    } else if (voltouAoRascunho.current) {
-      // A volta do foco termina neste render para não tomar o foco da próxima pergunta.
-      voltouAoRascunho.current = false;
-      const anterior = focoAntesDoDescarte.current;
-      (anterior?.isConnected ? anterior : fecharBotao.current)?.focus();
-    }
-  }, [confirmarDescarte]);
-
-  function pedirDescarte() {
-    if (!alterado || ocupado() || confirmarDescarte) return;
-    const foco = document.activeElement;
-    focoAntesDoDescarte.current =
-      foco instanceof HTMLElement && janela.current?.contains(foco) ? foco : null;
-    setConfirmarDescarte(true);
-  }
-
-  const { fechar, finalizar } = useHistoricoDoDialogo({
-    dialogoRef: janela,
-    segurar: () => ocupado() || alterado,
-    aoImpedirVolta: pedirDescarte,
-    aoFechar: () => fechou(semRecibo.current !== null || houveConflito.current),
-  });
-
-  function pedirFechamento() {
-    if (alterado) pedirDescarte();
-    else fechar();
-  }
-
+  // Aceitos os textos com a janela aberta, o aviso sai e o foco vai a quem salva. Nada é salvo
+  // sozinho.
+  const botaoDeSalvar = useRef<HTMLButtonElement>(null);
+  const aceitesVistos = useRef(aceitesConfirmados);
   useEffect(() => {
-    if (!fecharAposAtualizar) return;
-    setFecharAposAtualizar(false);
-    if (!alterado) fechar();
-  }, [alterado, fechar, fecharAposAtualizar]);
-
-  function descartar() {
-    setPagina(dizer(registro?.page));
-    setMinutos(dizer(registro?.minutes));
-    setConfirmarDescarte(false);
-    setConfirmar(false);
-    setFecharAposAtualizar(true);
-  }
+    if (aceitesVistos.current === aceitesConfirmados) return;
+    aceitesVistos.current = aceitesConfirmados;
+    if (!erro?.aceitePendente) return;
+    setErro(undefined);
+    (confirmacao.current ?? botaoDeSalvar.current)?.focus();
+  }, [aceitesConfirmados, erro]);
 
   function editar(set: (valor: string) => void, valor: string) {
     set(valor);
@@ -202,7 +167,6 @@ export function JanelaBiblioteca({
       aguardaNovaLeitura.current = false;
       setRegistroSalvo(false);
     }
-    setFecharAposAtualizar(false);
     setErro(semRecibo.current ? { texto: textoIncerto } : undefined);
     if (!semRecibo.current) setConfirmar(false);
   }
@@ -288,7 +252,7 @@ export function JanelaBiblioteca({
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (ocupado() || conflito || confirmarDescarte || aguardaNovaLeitura.current) return;
+    if (ocupado() || conflito || protecao.perguntando || aguardaNovaLeitura.current) return;
     const voltaConfirmada =
       confirmar &&
       confirmacao.current !== null &&
@@ -333,8 +297,7 @@ export function JanelaBiblioteca({
           setPagina(dizer(page));
           setMinutos(dizer(minutes));
           setConfirmar(false);
-          // O fechamento vê os campos salvos já como a referência do rascunho.
-          setFecharAposAtualizar(true);
+          protecao.salvo();
         } else {
           if (alvo.tipo === "leitura") {
             // Se a casca segurar a janela, os campos já pertencem a outro registro.
@@ -345,7 +308,7 @@ export function JanelaBiblioteca({
             setMinutos("");
             setConfirmar(false);
           }
-          fechar();
+          protecao.salvo();
         }
       } else if (recibo.code === CODIGOS.confirmarVolta) {
         setConfirmar(true);
@@ -448,59 +411,28 @@ export function JanelaBiblioteca({
             <Icone nome="fechar" />
           </Botao>
         </DialogoCabecalho>
-        {confirmarDescarte && (
+        {protecao.perguntando && (
           <DialogoCorpo>
-            <section aria-labelledby={`${prefixo}-descarte`}>
-              <h3 id={`${prefixo}-descarte`}>Descartar alterações?</h3>
-              <div className="biblioteca-dois-campos">
-                <Botao
-                  ref={continuarEditando}
-                  variante="contorno"
-                  onClick={() => {
-                    voltouAoRascunho.current = true;
-                    setConfirmarDescarte(false);
-                  }}
-                >
-                  Continuar editando
-                </Botao>
-                <Botao onClick={descartar}>Descartar</Botao>
-              </div>
-            </section>
+            <PerguntaDeDescarte
+              continuarRef={protecao.continuarRef}
+              continuar={protecao.continuar}
+              descartar={protecao.descartar}
+            />
           </DialogoCorpo>
         )}
-        <DialogoCorpo hidden={confirmarDescarte}>
+        <DialogoCorpo hidden={protecao.perguntando}>
           {registroSalvo && <p role="status">Leitura registrada.</p>}
           {novaObra && (
-            <>
-              <Campo
-                id={`${prefixo}-titulo`}
-                rotulo="Título"
-                required
-                value={titulo}
-                readOnly={esperando}
-                maxLength={LIMITES.titulo}
-                erro={erro?.campo === "titulo" ? erro.texto : undefined}
-                onChange={(evento) => editar(setTitulo, evento.currentTarget.value)}
-              />
-              <div className="biblioteca-dois-campos">
-                <Campo
-                  id={`${prefixo}-autor`}
-                  rotulo="Autor"
-                  value={autor}
-                  maxLength={LIMITES.autor}
-                  readOnly={esperando}
-                  onChange={(evento) => editar(setAutor, evento.currentTarget.value)}
-                />
-                <Campo
-                  id={`${prefixo}-edicao`}
-                  rotulo="Edição"
-                  value={edicao}
-                  maxLength={LIMITES.edicao}
-                  readOnly={esperando}
-                  onChange={(evento) => editar(setEdicao, evento.currentTarget.value)}
-                />
-              </div>
-            </>
+            <Campo
+              id={`${prefixo}-titulo`}
+              rotulo="Título"
+              required
+              value={titulo}
+              readOnly={esperando}
+              maxLength={LIMITES.titulo}
+              erro={erro?.campo === "titulo" ? erro.texto : undefined}
+              onChange={(evento) => editar(setTitulo, evento.currentTarget.value)}
+            />
           )}
           {livro && alvo.tipo === "leitura" && (
             <div className="biblioteca-dialogo-livro">
@@ -536,6 +468,26 @@ export function JanelaBiblioteca({
                 ? "Você também pode acompanhar só o tempo de leitura."
                 : "Preencha um ou os dois campos."}
           </p>
+          {novaObra && (
+            <div className="biblioteca-dois-campos">
+              <Campo
+                id={`${prefixo}-autor`}
+                rotulo="Autor"
+                value={autor}
+                maxLength={LIMITES.autor}
+                readOnly={esperando}
+                onChange={(evento) => editar(setAutor, evento.currentTarget.value)}
+              />
+              <Campo
+                id={`${prefixo}-edicao`}
+                rotulo="Edição"
+                value={edicao}
+                maxLength={LIMITES.edicao}
+                readOnly={esperando}
+                onChange={(evento) => editar(setEdicao, evento.currentTarget.value)}
+              />
+            </div>
+          )}
           {apagando && registro && registroOriginal && (
             <RegistroParaExcluir visto={registroOriginal} atual={registro} />
           )}
@@ -570,8 +522,8 @@ export function JanelaBiblioteca({
           <Botao
             variante="texto"
             className="dialogo-cancelar"
-            aria-disabled={esperando || confirmarDescarte}
-            disabled={confirmarDescarte}
+            aria-disabled={esperando || protecao.perguntando}
+            disabled={protecao.perguntando}
             onClick={pedirFechamento}
           >
             Cancelar
@@ -582,17 +534,18 @@ export function JanelaBiblioteca({
               ref={confirmacao}
               variante="horizonte"
               carregando={esperando}
-              disabled={confirmarDescarte}
+              disabled={protecao.perguntando}
             >
               Confirmar volta
             </Botao>
           ) : (
             <Botao
+              ref={botaoDeSalvar}
               type="submit"
               className="dialogo-salvar"
               variante={novaObra ? "principal" : "horizonte"}
               carregando={esperando}
-              disabled={conflito || confirmarDescarte || registroSalvo}
+              disabled={conflito || protecao.perguntando || registroSalvo}
             >
               {ACOES[alvo.tipo]}
             </Botao>

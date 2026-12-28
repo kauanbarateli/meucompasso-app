@@ -8,13 +8,40 @@ import { type Id, identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
+import type { RegistroDeExclusoes } from "@app/conectores/exclusoes";
 import { sql } from "kysely";
-import type { Banco } from "./banco.ts";
+import { calcularPessoasAtivas, type DefinicaoDeAtividade, definirAtividade } from "./atividade.ts";
+import { type Banco, SemExclusaoAberta, transacaoDaExclusao } from "./banco.ts";
+import { criarEliminacao, type MotivoDaExclusao } from "./eliminacao.ts";
+import {
+  anotarPrevisoesVencidas,
+  Desativado,
+  Desligado,
+  exigirModuloLigado,
+  type Interruptores,
+  modulosDesligados,
+} from "./interruptores.ts";
 import { horaDaLimpeza, recusaDoAgendador } from "./lib/agendador.ts";
 import { executarComando } from "./lib/comando.ts";
 import type { TrabalhoComCompensacao, TrabalhoComDesistencia } from "./lib/desistencia.ts";
-import { descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
-import { concluir, falhar, limitarDuracao, type Posse, tomar, travar } from "./lib/fila.ts";
+import {
+  catalogoDeDiagnostico,
+  descreverFalha,
+  type MetadadosDoDiagnostico,
+  protegerRegistro,
+  type RegistrarDiagnostico,
+  TRABALHOS_DO_SERVICO,
+} from "./lib/diagnostico.ts";
+import {
+  cancelarDesativado,
+  concluir,
+  devolver,
+  falhar,
+  limitarDuracao,
+  type Posse,
+  tomar,
+  travar,
+} from "./lib/fila.ts";
 import { LIMITES } from "./lib/limites.ts";
 import {
   apagarVencidos,
@@ -27,8 +54,14 @@ import {
 import type { RecebeAPosse } from "./lib/posse.ts";
 import { Recusa } from "./lib/recusa.ts";
 import {
+  type AlertaDeOperacao,
+  type EnviarAlerta,
+  enviarComRepeticao,
+} from "./lib/regras-diagnostico.ts";
+import {
   type Acoes,
   type Alvo,
+  anotarNoDiario,
   type Contexto,
   EsperarAntes,
   type Excluidos,
@@ -56,18 +89,36 @@ export interface FontesDoExecutor {
   /** A mesma chave dos recibos da API. */
   chave: string;
   registrar: RegistrarDiagnostico;
+  diagnostico?: MetadadosDoDiagnostico;
+  /** Para onde vão os alertas de operação. Sem destino, fica só o registro. */
+  enviarAlerta?: EnviarAlerta;
+  manterDiagnostico?: (limpar: boolean) => void;
+  diagnosticoDaFila?: {
+    conferir(banco: Transacao, agora: Instante): Promise<AlertaDeOperacao | null>;
+    avisar(alerta: AlertaDeOperacao | null): void;
+  };
   armazenamento?: Pick<ArmazenamentoDeArquivos, "remover">;
   /** Falso cancela o trabalho, sem efeito. */
   moduloAtivo?: (contexto: Contexto, modulo: string) => Promise<boolean>;
+  /** Módulo desligado pela operação não é tomado: os trabalhos dele esperam (ADR 0076). */
+  interruptores?: Interruptores;
+  /** Onde a exclusão de uma conta é anotada antes de apagar. Sem ele, nada é apagado. */
+  registroDeExclusoes?: RegistroDeExclusoes;
 }
 
 export interface Executor {
+  /** Exclui sem os sete dias: a conta separada há trinta (MC03-03). */
+  excluirAgora(titular: Id, motivo: MotivoDaExclusao): Promise<void>;
   /** Um passo: cuida de tudo o que venceu e couber nele. Só lança se a fila não responder. */
   executar(): Promise<void>;
   /** O passo de depois de uma resposta: nunca rejeita, para não atrapalhar quem o chamou. */
   disparar(): Promise<void>;
   /** A chamada do agendador: confere o segredo, executa e, uma vez por dia, limpa. */
-  atender(pedido: Request, segredo: string | undefined): Promise<Response>;
+  atender(
+    pedido: Request,
+    segredo: string | undefined,
+    despacharCorreio?: () => Promise<void>,
+  ): Promise<Response>;
   /** Apaga o que passou do prazo. Repetir não faz mal. */
   limpar(): Promise<void>;
 }
@@ -79,7 +130,10 @@ export const falhas = (banco: Banco) => banco.comoExecutor(listarFalhas);
 export const reprocessar = (banco: Banco, numero: string) =>
   banco.comoExecutor((transacao) => reabrirFalha(transacao, numero));
 
-type Desfecho = "ok" | "cancelado" | "repetir" | "falha_definitiva" | "posse_perdida";
+type Desfecho = "ok" | "cancelado" | "repetir" | "falha_definitiva" | "posse_perdida" | "desligado";
+
+/** Quanto espera um trabalho que achou o alvo desligado depois de tomado. */
+const ESPERA_DO_DESLIGADO_MS = 60_000;
 
 class PossePerdida extends Error {}
 
@@ -96,7 +150,25 @@ function operacaoDoTrabalho(trabalho: Id, ordem: number): Id {
 }
 
 export function criarExecutor(fontes: FontesDoExecutor): Executor {
-  const { banco, conta, relogio, registrar } = fontes;
+  const { banco, conta, relogio } = fontes;
+  const registrar = protegerRegistro(
+    fontes.registrar,
+    catalogoDeDiagnostico(fontes.modulos),
+    fontes.diagnostico,
+  );
+  const definicaoDeAtividade = definirAtividade(fontes.modulos);
+  const eliminacao = criarEliminacao({ ...fontes, registrar });
+  const revogacoes = fontes.modulos.flatMap(({ id, revogacoes }) =>
+    (revogacoes?.trabalhos ?? []).map((tipo) => `${id}:${tipo}`),
+  );
+  /** Os trabalhos de uma conta em exclusão rodam na transação dela, sem a guarda da suspensão. */
+  const bancoDaExclusao: Banco = {
+    ...banco,
+    comoPessoa: (titular, trabalho) => transacaoDaExclusao(banco, titular, "app_person", trabalho),
+    lerComoPessoa: (titular, trabalho) =>
+      transacaoDaExclusao(banco, titular, "app_person", trabalho, { travar: false }),
+  };
+  const bancoDe = (posse: Posse) => (posse.naExclusao ? bancoDaExclusao : banco);
   const modulos = new Map(
     fontes.modulos.filter((modulo) => modulo.trabalho).map((modulo) => [modulo.id, modulo]),
   );
@@ -107,17 +179,23 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     tentativa: number,
     inicio: number,
     falha?: ReturnType<typeof descreverFalha>,
+    titular?: Id,
   ) {
-    registrar({
-      evento: "trabalho",
-      nome,
-      canal: "trabalho",
-      codigo,
-      duracao_ms: Math.round(performance.now() - inicio),
-      contagem: tentativa,
-      request_id: fontes.ids.novo(),
-      ...(falha && { falha }),
-    });
+    registrar(
+      {
+        evento: "trabalho",
+        arquivo: "trabalhos.ts",
+        modulo: nome,
+        nome,
+        canal: "trabalho",
+        codigo,
+        duracao_ms: Math.round(performance.now() - inicio),
+        contagem: tentativa,
+        request_id: fontes.ids.novo(),
+        ...(falha && { falha }),
+      },
+      titular,
+    );
   }
 
   function acoes(modulo: ModuloNoServidor, posse: Posse, contexto: Contexto): Acoes {
@@ -152,12 +230,26 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     return dados && { banco: transacao, titular, fuso: dados.fuso, agora: relogio.agora() };
   }
 
-  /** O contexto, se a conta existe, o módulo está ligado e o trabalho ainda é permitido. */
+  /** A trava que o módulo quer antes da linha do trabalho. Sem a conta, não há o que travar. */
+  async function antesDaPosse(transacao: Transacao, posse: Posse) {
+    const trabalho = trabalhoDe(posse);
+    const contexto = trabalho.antesDaPosse && (await contextoDe(transacao, posse.titular));
+    if (contexto) await trabalho.antesDaPosse?.(contexto);
+  }
+
+  /**
+   * O contexto, se a conta existe, o módulo está ligado e o trabalho ainda é permitido. Lança
+   * `Desligado` ou `Desativado`.
+   */
   async function liberado(transacao: Transacao, posse: Posse): Promise<Contexto | null> {
+    const modulo = modulos.get(posse.modulo) as ModuloNoServidor;
+    await fontes.interruptores?.exigirModulo(modulo);
     const contexto = await contextoDe(transacao, posse.titular);
+    if (contexto) await exigirModuloLigado(fontes.interruptores, modulo, contexto, alvoDe(posse));
     const pode =
       contexto !== null &&
-      (await (fontes.moduloAtivo?.(contexto, posse.modulo) ?? true)) &&
+      // O módulo que a pessoa desligou ainda revoga o que ela tinha ligado.
+      (posse.naExclusao || (await (fontes.moduloAtivo?.(contexto, posse.modulo) ?? true))) &&
       (await (trabalhoDe(posse).permitido?.(contexto, alvoDe(posse)) ?? true));
     return pode ? contexto : null;
   }
@@ -166,13 +258,14 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   async function preparar(posse: Posse): Promise<unknown> {
     const trabalho = trabalhoDe(posse) as Omit<Trabalho, "preparar"> & RecebeAPosse<unknown>;
     if (!trabalho.preparar) return undefined;
+    const doTrabalho = bancoDe(posse);
     const ler: Ler = (consulta) =>
-      banco.lerComoPessoa(posse.titular, async (transacao) => {
+      doTrabalho.lerComoPessoa(posse.titular, async (transacao) => {
         const contexto = await contextoDe(transacao, posse.titular);
         if (!contexto) throw new Recusa("nao_encontrado");
         return consulta(contexto);
       });
-    const antes = await banco.lerComoPessoa(posse.titular, (transacao) =>
+    const antes = await doTrabalho.lerComoPessoa(posse.titular, (transacao) =>
       liberado(transacao, posse),
     );
     const { titular, id, versao, venceEm } = posse;
@@ -188,6 +281,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     inicio: number,
   ): Promise<Desfecho> {
     await limitarDuracao(transacao);
+    await antesDaPosse(transacao, posse);
     if (!(await travar(transacao, posse, relogio.agora()))) throw new PossePerdida();
     const contexto = preparado === CANCELADO ? null : await liberado(transacao, posse);
     if (contexto) {
@@ -217,7 +311,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     if (preparado === CANCELADO || preparado === undefined) return;
     const trabalho = trabalhoDe(posse) as TrabalhoComCompensacao;
     await trabalho.compensarPreparacao?.(
-      { banco, conta, titular: posse.titular, agora: relogio.agora() },
+      { banco: bancoDe(posse), conta, titular: posse.titular, agora: relogio.agora() },
       preparado,
     );
   }
@@ -226,28 +320,86 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   async function rodar(posse: Posse): Promise<void> {
     const inicio = performance.now();
     let preparado: unknown;
+    const doTrabalho = bancoDe(posse);
     try {
       preparado = await preparar(posse);
-      const codigo = await banco.comoPessoa(posse.titular, (transacao) =>
-        efetivar(transacao, posse, preparado, inicio),
+      const codigo = await doTrabalho.comoPessoa(
+        posse.titular,
+        (transacao) => efetivar(transacao, posse, preparado, inicio),
+        { prazoFila: true },
       );
       if (codigo === "cancelado") await compensarPreparacao(posse, preparado).catch(() => {});
-      anotar(posse.modulo, codigo, posse.tentativas, inicio);
+      anotar(posse.modulo, codigo, posse.tentativas, inicio, undefined, posse.titular);
     } catch (erro) {
-      await compensarPreparacao(posse, preparado).catch(() => {});
-      if (erro instanceof PossePerdida) {
-        anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio);
+      // A exclusão passou desta etapa, ou a conta já saiu: o trabalho sai com ela.
+      if (erro instanceof SemExclusaoAberta) return;
+      if (erro instanceof Recusa && erro.codigo === "conta_suspensa") {
+        // A suspensão não consome tentativa nem cancela a preparação; a fila retoma ao desistir.
+        await banco.comoExecutor(async (transacao) => {
+          await sql`SELECT public.conta_ativa_para_limpeza(${posse.titular})`.execute(transacao);
+          await sql`UPDATE jobs SET status = 'pending', lease_until = NULL,
+            attempts = greatest(attempts - 1, 0), version = version + 1
+            WHERE owner_id = ${posse.titular} AND id = ${posse.id}
+              AND version = ${posse.versao} AND status = 'running'`.execute(transacao);
+        });
         return;
       }
-      const falha = descreverFalha(erro);
+      await compensarPreparacao(posse, preparado).catch(() => {});
+      if (erro instanceof PossePerdida) {
+        anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio, undefined, posse.titular);
+        return;
+      }
+      {
+        const pausada = await banco
+          .comoExecutor(async (transacao) => {
+            const { rows } = await sql<{
+              bloqueada: boolean;
+            }>`SELECT recovery.write_blocked() AS bloqueada`.execute(transacao);
+            if (!rows[0]?.bloqueada) return false;
+            await devolver(transacao, posse, relogio.agora(), null, true);
+            return true;
+          })
+          .catch(() => false);
+        if (pausada) {
+          anotar(posse.modulo, "desligado", posse.tentativas, inicio, undefined, posse.titular);
+          return;
+        }
+      }
+      if (erro instanceof Desativado) {
+        // Sem resposta do banco, a posse vence e o trabalho volta: a pergunta se repete.
+        await banco
+          .comoPessoa(posse.titular, (transacao) =>
+            cancelarDesativado(transacao, posse, relogio.agora()),
+          )
+          .catch(() => {});
+        anotar(posse.modulo, "cancelado", posse.tentativas, inicio, undefined, posse.titular);
+        return;
+      }
+      if (erro instanceof Desligado) {
+        // Sem resposta do banco, a posse vence e o trabalho volta do mesmo jeito.
+        await doTrabalho
+          .comoPessoa(posse.titular, (transacao) =>
+            devolver(transacao, posse, relogio.agora(), ESPERA_DO_DESLIGADO_MS),
+          )
+          .catch(() => {});
+        anotar(posse.modulo, "desligado", posse.tentativas, inicio, undefined, posse.titular);
+        return;
+      }
+      // A fila precisa do SQLSTATE completo para guardar o desfecho do trabalho.
+      const estado = (erro as { code?: unknown } | null)?.code;
+      const codigoDoBanco =
+        typeof estado === "string" && estado.length === 5 && /^[0-9A-Z]{5}$/.test(estado)
+          ? estado
+          : null;
       let codigo: Desfecho = "repetir";
       try {
-        codigo = await banco.comoPessoa(posse.titular, async (transacao) => {
+        codigo = await doTrabalho.comoPessoa(posse.titular, async (transacao) => {
+          await antesDaPosse(transacao, posse);
           const desfecho = await falhar(transacao, posse, {
             agora: relogio.agora(),
             esperaMs: erro instanceof EsperarAntes ? erro.segundos * 1000 : 0,
-            tipo: falha.tipo,
-            codigo: erro instanceof Recusa ? erro.codigo : falha.sqlstate,
+            tipo: erro instanceof Error ? erro.constructor.name : typeof erro,
+            codigo: erro instanceof Recusa ? erro.codigo : codigoDoBanco,
             duracaoMs: Math.round(performance.now() - inicio),
           });
           if (desfecho === "falha_definitiva") await desistir(transacao, posse);
@@ -256,18 +408,110 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       } catch {
         // Sem registrar a falha, a posse vence e o trabalho volta sozinho.
       }
-      anotar(posse.modulo, codigo, posse.tentativas, inicio, falha);
+      anotar(posse.modulo, codigo, posse.tentativas, inicio, descreverFalha(erro), posse.titular);
     }
   }
 
-  async function reivindicar(): Promise<Posse[]> {
-    const { recuperadas, posses } = await banco.comoExecutor((transacao) =>
-      tomar(transacao, [...modulos.keys()], relogio.agora()),
-    );
+  /** O processo caiu na última tentativa: a falha e a desistência entram juntas. */
+  async function encerrar(posse: Posse): Promise<void> {
+    const inicio = performance.now();
+    try {
+      await banco.comoPessoa(posse.titular, async (transacao) => {
+        await antesDaPosse(transacao, posse);
+        const desfecho = await falhar(transacao, posse, {
+          agora: relogio.agora(),
+          esperaMs: 0,
+          tipo: "PosseVencida",
+          codigo: null,
+          duracaoMs: 0,
+        });
+        if (desfecho === "falha_definitiva") await desistir(transacao, posse);
+      });
+      anotar(posse.modulo, "falha_definitiva", posse.tentativas, inicio, undefined, posse.titular);
+    } catch (erro) {
+      // A posse renovada vence e uma tomada adiante tenta de novo.
+      const falha = descreverFalha(erro);
+      anotar(posse.modulo, "repetir", posse.tentativas, inicio, falha, posse.titular);
+    }
+  }
+
+  type Vencidas = Awaited<ReturnType<typeof anotarPrevisoesVencidas>>;
+
+  /**
+   * Os interruptores só são lidos quando a tomada traz trabalho, na mesma transação: com a fila
+   * vazia, a visita do agendador não consulta nada a mais, e o banco não fica acordado. `parados`
+   * guarda, no passo, o que já se viu desligado, para não ser tomado de novo.
+   */
+  async function reivindicar(parados: Set<string>, doAgendador: Verificacoes) {
+    const inicio = performance.now();
+    const { recuperadas, aEncerrar, posses, correio, exclusoes, vencidas, alertas, alertaFila } =
+      await banco.comoExecutor(async (transacao) => {
+        const alvos = [...modulos.keys()].filter((id) => !parados.has(id));
+        const tomada = await tomar(transacao, alvos, relogio.agora(), {
+          ...doAgendador,
+          revogacoes,
+          porPessoa: alvos.filter((id) => modulos.get(id)?.trabalho?.dividePorPessoa),
+          comDesistencia: [...modulos.keys()].filter(
+            (id) => "desistir" in (modulos.get(id)?.trabalho ?? {}),
+          ),
+          conferirFila: fontes.diagnosticoDaFila?.conferir,
+        });
+        const nada: Vencidas = [];
+        if (!fontes.interruptores || !tomada.posses.length) return { ...tomada, vencidas: nada };
+        for (const id of await modulosDesligados(transacao)) {
+          if (!modulos.get(id)?.nuncaDesliga) parados.add(id);
+        }
+        const ligadas: Posse[] = [];
+        for (const posse of tomada.posses) {
+          if (parados.has(posse.modulo)) await devolver(transacao, posse, relogio.agora(), null);
+          else ligadas.push(posse);
+        }
+        return {
+          recuperadas: tomada.recuperadas,
+          aEncerrar: tomada.aEncerrar,
+          posses: ligadas,
+          correio: tomada.correio,
+          exclusoes: tomada.exclusoes,
+          alertas: tomada.alertas,
+          alertaFila: tomada.alertaFila,
+          vencidas: await anotarPrevisoesVencidas(transacao, relogio.agora()),
+        };
+      });
+    try {
+      fontes.diagnosticoDaFila?.avisar(alertaFila);
+    } catch {
+      // O destino de alerta não pode impedir a execução da fila.
+    }
     for (const { modulo, status, tentativas } of recuperadas) {
       if (status === "failed") anotar(modulo, "falha_definitiva", tentativas, performance.now());
     }
-    return posses;
+    await registrarVencidas(vencidas, inicio);
+    if (fontes.enviarAlerta) {
+      for (const alerta of alertas) await enviarComRepeticao(fontes.enviarAlerta, alerta, () => {});
+    }
+    return { aEncerrar, posses, correio, exclusoes };
+  }
+
+  /** Passada a previsão, quem opera é avisado uma vez, e o alvo continua desligado. */
+  async function registrarVencidas(vencidas: Vencidas, inicio: number) {
+    const anotarAlvo = (nome: string | null, codigo: string) =>
+      registrar({
+        evento: "interruptor",
+        arquivo: "trabalhos.ts",
+        nome,
+        canal: "trabalho",
+        codigo,
+        duracao_ms: Math.round(performance.now() - inicio),
+        request_id: fontes.ids.novo(),
+      });
+    for (const { alvo } of vencidas) anotarAlvo(alvo, "previsao_vencida");
+    if (!vencidas.length || !fontes.enviarAlerta) return;
+    // O alerta não leva o alvo: quem recebe confere com `interruptor listar`.
+    await enviarComRepeticao(
+      fontes.enviarAlerta,
+      { codigo: "previsao_vencida", contagem: vencidas.length, horario: relogio.agora() },
+      () => anotarAlvo(null, "sem_resposta"),
+    );
   }
 
   /** Cada titular na própria transação: a falha de um não prende os outros. */
@@ -284,8 +528,31 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
             if (!dados) return;
             const agora = relogio.agora();
             const contexto = { banco: transacao, titular, fuso: dados.fuso, agora };
-            const corte = await cortes(transacao, agora);
-            await apagarAnteriores(contexto, corte(prazoEmDias));
+            const limite = (await cortes(transacao, agora))(prazoEmDias);
+            // Antes do dono, quem guarda algo preso ao que vai sair.
+            for (const outro of fontes.modulos)
+              await outro.antesDeApagar?.[modulo.id]?.(contexto, limite);
+            const mudancas = (await apagarAnteriores(contexto, limite)) ?? [];
+            if (mudancas.length) {
+              await anotarNoDiario(contexto, mudancas);
+              const trabalhos = fontes.modulos.flatMap((destino) =>
+                mudancas
+                  .filter(({ tipo }) => destino.acompanha?.includes(tipo))
+                  .map(({ tipo, id }) => ({
+                    owner_id: titular,
+                    id: fontes.ids.novo(),
+                    kind: destino.id,
+                    entity_type: tipo,
+                    entity_id: id,
+                    created_at: agora,
+                  })),
+              );
+              for (let inicio = 0; inicio < trabalhos.length; inicio += 500)
+                await transacao
+                  .insertInto("jobs")
+                  .values(trabalhos.slice(inicio, inicio + 500))
+                  .execute();
+            }
           });
         } catch (erro) {
           anotarLimpeza(modulo.id, "indisponivel", inicio, { falha: descreverFalha(erro) });
@@ -302,6 +569,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   ) {
     registrar({
       evento: "limpeza",
+      arquivo: "trabalhos.ts",
       nome,
       canal: "trabalho",
       codigo,
@@ -329,6 +597,37 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       } catch (erro) {
         anotarLimpeza(tabela, "indisponivel", inicio, { contagem, falha: descreverFalha(erro) });
       }
+    }
+  }
+
+  /** As contas separadas há trinta dias saem sem os sete (MC03-03). Uma falha não prende outra. */
+  async function excluirSeparadas() {
+    if (!fontes.registroDeExclusoes) return;
+    const inicio = performance.now();
+    let contagem = 0;
+    try {
+      const { rows } = await banco.comoExecutor((transacao) =>
+        sql<{ titular: Id }>`
+          SELECT identity.separadas_vencidas(${relogio.agora()}::timestamptz, ${LIMITES.loteDaLimpeza})
+            AS titular
+        `.execute(transacao),
+      );
+      for (const { titular } of rows) {
+        try {
+          await eliminacao.excluirAgora(titular, "separacao");
+          contagem++;
+        } catch (erro) {
+          anotarLimpeza("identity.separated_access", "indisponivel", inicio, {
+            falha: descreverFalha(erro),
+          });
+        }
+      }
+      anotarLimpeza("identity.separated_access", "ok", inicio, { contagem });
+    } catch (erro) {
+      anotarLimpeza("identity.separated_access", "indisponivel", inicio, {
+        contagem,
+        falha: descreverFalha(erro),
+      });
     }
   }
 
@@ -398,18 +697,31 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
 
   async function limpar() {
     await apagarDaIdentidade();
+    await excluirSeparadas();
     const inicio = performance.now();
-    const apagadas = await banco.comoExecutor((transacao) =>
-      apagarVencidos(transacao, relogio.agora()),
-    );
+    let apagadas = 0;
+    let lote: number;
+    do {
+      lote = await banco.comoExecutor((transacao) => apagarVencidos(transacao, relogio.agora()));
+      apagadas += lote;
+    } while (lote >= LIMITES.loteDaLimpeza);
     await apagarExcluidos();
     await apagarChavesSemTitular();
     anotarLimpeza(null, "ok", inicio, { contagem: apagadas });
   }
 
-  async function executar() {
-    const inicio = Date.parse(relogio.agora());
+  /** O que só a visita do agendador pergunta, na consulta que ela já faz. */
+  type Verificacoes = { verificarCorreio?: boolean; verificarExclusoes?: boolean };
+
+  /** Devolve o que a visita achou vencido fora da fila. */
+  async function executar(
+    doAgendador: Verificacoes = {},
+    /** Quando a visita começou: a janela da tomada conta daqui, também num segundo passo. */
+    inicio = Date.parse(relogio.agora()),
+  ) {
+    const vencido = { correio: false, exclusoes: false };
     const emCurso = new Set<Promise<void>>();
+    const parados = new Set<string>();
     // Uma vaga que este passo abriu e nenhuma tomada ainda olhou.
     let vagaAberta = false;
     try {
@@ -417,17 +729,23 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         // Toma de novo a cada trabalho que termina: um módulo lento não segura os outros.
         vagaAberta = false;
         const noTeto = Date.parse(relogio.agora()) - inicio < LIMITES.reposicaoMs;
-        const novas = noTeto ? await reivindicar() : [];
-        for (const posse of novas) {
-          const execucao: Promise<void> = rodar(posse).then(() => {
+        const tomada = noTeto
+          ? await reivindicar(parados, doAgendador)
+          : { aEncerrar: [], posses: [], correio: false, exclusoes: false };
+        vencido.correio ||= tomada.correio;
+        vencido.exclusoes ||= tomada.exclusoes;
+        const acompanhar = (trabalho: Promise<void>) => {
+          const execucao: Promise<void> = trabalho.then(() => {
             emCurso.delete(execucao);
             vagaAberta = true;
           });
           emCurso.add(execucao);
-        }
+        };
+        for (const posse of tomada.aEncerrar) acompanhar(encerrar(posse));
+        for (const posse of tomada.posses) acompanhar(rodar(posse));
         // A vaga que abriu durante a tomada não espera o próximo trabalho terminar.
         if (vagaAberta) continue;
-        if (!emCurso.size) return;
+        if (!emCurso.size) return vencido;
         await Promise.race(emCurso);
       }
     } finally {
@@ -435,9 +753,34 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     }
   }
 
+  async function calcularAtividade({ versao, comandos }: DefinicaoDeAtividade, agora: Instante) {
+    const inicio = performance.now();
+    const total = await calcularPessoasAtivas(banco, versao, agora, comandos);
+    registrar({
+      evento: "trabalho",
+      nome: TRABALHOS_DO_SERVICO.pessoasAtivas,
+      canal: "trabalho",
+      codigo: "ok",
+      duracao_ms: Math.round(performance.now() - inicio),
+      contagem: total.ativos,
+      request_id: fontes.ids.novo(),
+    });
+  }
+
+  /** Com a fila vazia, a conferência pega carona na visita da limpeza diária. */
+  async function avisarPrevisoesVencidas() {
+    if (!fontes.interruptores) return;
+    const inicio = performance.now();
+    const vencidas = await banco.comoExecutor((transacao) =>
+      anotarPrevisoesVencidas(transacao, relogio.agora()),
+    );
+    await registrarVencidas(vencidas, inicio);
+  }
+
   const anotarFila = (erro: unknown, inicio: number) =>
     registrar({
       evento: "fila",
+      arquivo: "trabalhos.ts",
       nome: null,
       canal: "trabalho",
       codigo: "indisponivel",
@@ -447,7 +790,10 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     });
 
   return {
-    executar,
+    async executar() {
+      await executar();
+    },
+    excluirAgora: (titular, motivo) => eliminacao.excluirAgora(titular, motivo),
     limpar,
     async disparar() {
       const inicio = performance.now();
@@ -457,16 +803,40 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         anotarFila(erro, inicio);
       }
     },
-    async atender(pedido, segredo) {
+    async atender(pedido, segredo, despacharCorreio) {
       const inicio = performance.now();
       const cabecalhos = { "cache-control": "no-store" };
       // A resposta não diz nada sobre contas nem trabalhos: só o código.
       let status: number = recusaDoAgendador(pedido, segredo) ?? 204;
       if (status === 204) {
+        const limparHoje = horaDaLimpeza(relogio.agora());
         try {
-          await executar();
-          if (horaDaLimpeza(relogio.agora())) await limpar();
-          else await apagarChavesSemTitular();
+          fontes.manterDiagnostico?.(limparHoje);
+        } catch {
+          // O agendador atende mesmo se o diagnóstico não puder ser agendado.
+        }
+        try {
+          const comecou = Date.parse(relogio.agora());
+          const vencido = await executar(
+            { verificarCorreio: Boolean(despacharCorreio), verificarExclusoes: true },
+            comecou,
+          );
+          if (vencido.exclusoes) {
+            await eliminacao.executar();
+            // As revogações que a exclusão acabou de planejar saem na mesma visita, se couberem
+            // na janela dela.
+            await executar({}, comecou);
+          }
+          const agora = relogio.agora();
+          if (horaDaLimpeza(agora)) {
+            await avisarPrevisoesVencidas();
+            try {
+              if (definicaoDeAtividade) await calcularAtividade(definicaoDeAtividade, agora);
+            } finally {
+              await limpar();
+            }
+          } else await apagarChavesSemTitular();
+          if (vencido.correio) await despacharCorreio?.();
         } catch (erro) {
           anotarFila(erro, inicio);
           status = 503;

@@ -20,7 +20,14 @@ const conectores = existsSync(pasta)
 /** Os arquivos do que roda que falam em política de conteúdo. */
 const comPolitica = globSync("{apps,modules,packages}/**/*.{ts,tsx,js,mjs,json}", {
   cwd: RAIZ,
-  exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/tests/**", "**/e2e*/**"],
+  exclude: [
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/.next-uso*/**",
+    "**/dist/**",
+    "**/tests/**",
+    "**/e2e*/**",
+  ],
 })
   .map((arquivo) => readFileSync(`${RAIZ}${arquivo}`, "utf8"))
   .filter((texto) => /content-security-policy/i.test(texto));
@@ -49,7 +56,11 @@ describe("fornecedores", () => {
     ["com porta", "connect-src api.exemplo.test:8443", "api.exemplo.test"],
     ["com porta qualquer e caminho", "img-src img.exemplo.test:*/fotos/", "img.exemplo.test"],
     ["para onde o formulário envia", "form-action fora.exemplo.test", "fora.exemplo.test"],
-    ["para onde vão os relatos", "report-uri relatos.exemplo.test/csp", "relatos.exemplo.test"],
+    [
+      "para onde vão os relatos",
+      "report-uri https://relatos.exemplo.test/csp",
+      "relatos.exemplo.test",
+    ],
     ["que é um esquema inteiro", "connect-src https:", "https:"],
     ["que é qualquer lugar", "default-src *", "*"],
     [
@@ -118,6 +129,16 @@ describe("fornecedores", () => {
       "endereço fora.exemplo.test",
     ]);
   });
+
+  it.each(["relatos/csp", "csp", "./relatos", "relatos.php", "relatos.php/coleta"])(
+    "report-uri é endereço a resolver: %s fica na própria origem",
+    (item) => {
+      const textos = [`content-security-policy: report-uri ${item}`];
+
+      expect(semFornecedor({ conectores: [], textos }, FORNECEDORES)).toEqual([]);
+      expect(foraDaLista(`report-uri ${item}`, FORNECEDORES)).toEqual([]);
+    },
+  );
 
   describe("o cabeçalho de uma resposta", () => {
     const retorno = "http://127.0.0.1:49152";

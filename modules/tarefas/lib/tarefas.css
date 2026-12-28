@@ -163,3 +163,40 @@
     margin: 0;
   }
 }
+
+.resumo-tarefas-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-space-3);
+}
+.resumo-tarefas-lista .botao {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--mc-space-12);
+  min-height: 54px;
+  text-align: left;
+}
+.resumo-tarefas-lista .botao span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.resumo-tarefas-lista .botao .icone:last-child {
+  color: var(--mc-texto-discreto);
+}
+.tarefas-sugestao-reserva {
+  margin: var(--mc-space-24) var(--mc-space-8) 0;
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-botao);
+}
+.tarefas-sugestao-reserva p {
+  margin: 0 0 var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.tarefas-sugestao-reserva p:first-child {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+}

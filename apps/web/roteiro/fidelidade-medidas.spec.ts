@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { lerProduto } from "@app/base/produto";
-import { expect, test } from "./casca.ts";
+import { botaoDeCriar, preencherCadastro } from "./cadastro-pela-tela.ts";
+import { expect, passarPelaConfiguracao, test } from "./casca.ts";
 
 const perto = (medido: number | undefined, esperado: number) =>
   expect(medido).toBeCloseTo(esperado, 0);
@@ -70,9 +71,16 @@ for (const largura of [1280, 1440, 1728]) {
   });
 }
 
-test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ page, app }) => {
+test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ page, app, casca }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
+  // O quadro é o do Painel sem o aviso de e-mail, que toda conta nova vê até confirmar. Antes de
+  // o React ligar, o clique que o dispensa não faz nada.
+  if (casca === "next") await expect(page.locator("html[data-vigia]")).toBeAttached();
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await aviso.getByRole("button", { name: "Dispensar aviso" }).click();
+  await expect(aviso).toHaveCount(0);
+  await expect(page.getByText("Carregando prioridades…")).toHaveCount(0);
   const cabecalho = page.locator(".painel-cabecalho");
   await expect(cabecalho.locator("h1 span").first()).toBeVisible();
   await expect(cabecalho.locator("p").first()).toBeVisible();
@@ -80,12 +88,18 @@ test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ 
   const foto = await cabecalho.locator("img").boundingBox();
   const bloco = await page.locator(".tarefas-de-hoje").boundingBox();
   const data = await cabecalho.locator("p").boundingBox();
-  perto(faixa?.height, 150);
-  perto(foto?.height, 157);
+  const saudacao = await cabecalho.locator("h1").boundingBox();
+  const perfil = await cabecalho.getByRole("button", { name: /^Escolher perfil:/ }).boundingBox();
+  // O quadro 3-162 inclui os controles de perfil acima da saudação.
+  perto(faixa?.height, 198);
+  perto(foto?.height, 205);
+  perto(perfil?.x, 250);
+  perto(perfil?.y, 19);
+  perto(saudacao?.y, 72);
   perto(bloco?.x, 250);
-  perto(bloco?.y, 120);
+  perto(bloco?.y, 168);
   perto(data?.x, 252);
-  perto(data?.y, 74);
+  perto(data?.y, 122);
   const camadas = await cabecalho.evaluate(
     (elemento) => getComputedStyle(elemento, "::before").backgroundImage,
   );
@@ -114,6 +128,12 @@ test("Ajustes preserva posição e cabeçalho do perfil", async ({ page, app }) 
   perto(icone?.x, 273);
   perto(icone?.y, 135);
   perto(icone?.width, 20);
+  const personalizar = await page
+    .getByRole("button", { name: "Personalizar", exact: true })
+    .boundingBox();
+  perto(personalizar?.y, 34);
+  perto(personalizar?.width, 177);
+  perto(personalizar?.height, 40);
 });
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";
@@ -202,6 +222,8 @@ test("contador e trilha seguem as medidas com um, dois e três algarismos", asyn
       }, imagem);
       expect(`rgb(${pixel.join(", ")})`).toBe(cor);
       if (quantidade === 1) {
+        // Com tarefa atrasada, o Seu dia fica antes do bloco: a trilha se acha onde ela está.
+        await expect(page.getByText("Carregando prioridades…")).toHaveCount(0);
         const caixa = await trilha.boundingBox();
         if (!caixa) throw new Error("Trilha ausente.");
         const captura = (await page.screenshot()).toString("base64");
@@ -224,7 +246,7 @@ test("contador e trilha seguem as medidas com um, dois e três algarismos", asyn
               ).slice(0, 3),
             );
           },
-          { dados: captura, x: caixa.x + caixa.width / 2, y: 150 },
+          { dados: captura, x: caixa.x + caixa.width / 2, y: Math.round(caixa.y) },
         );
         const canais = (cor.match(/\d+/g) ?? []).map(Number);
         const escala = linhas.length / 6;
@@ -240,17 +262,19 @@ test("primeiro acesso usa cabeçalho do painel e preserva nome longo", async ({ 
   test.skip(casca !== "next", "O cadastro é da casca web.");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/criar-conta");
-  await page.getByLabel("Nome").fill(NOME);
-  await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-  await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
   const consultas: string[] = [];
   page.on("request", (pedido) => {
     if (/\/api\/v1\/consultas\/(minhaConta|tarefasDeHoje)/.test(pedido.url()))
       consultas.push(pedido.url());
   });
-  await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-  await page.getByRole("button", { name: "Criar conta" }).click();
+  await preencherCadastro(page, {
+    nome: NOME,
+    email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+    senha: `cavalo-${randomBytes(6).toString("hex")}`,
+  });
+  await botaoDeCriar(page).click();
   await expect(page).toHaveURL(/primeiro-acesso$/);
+  await passarPelaConfiguracao(page);
   const conta = page.getByRole("link", { name: `${NOME} — Minha conta` });
   await expect(conta).toBeVisible();
   const nome = conta.locator(".conta-rodape-texto > span").first();
@@ -274,8 +298,15 @@ test("primeiro acesso usa cabeçalho do painel e preserva nome longo", async ({ 
     "aria-current",
     "page",
   );
-  perto((await page.locator(".primeiro-registro").boundingBox())?.y, 120);
-  perto((await page.locator(".primeira-previa").boundingBox())?.y, 120);
+  // O nome longo não empurra o sino nem "Capturar": os dois seguem no canto do cabeçalho.
+  const acoes = page.locator(".painel-acoes");
+  await expect(acoes.getByRole("button")).toHaveCount(2);
+  const canto = await acoes.boundingBox();
+  perto(canto?.y, 24);
+  perto((canto?.x ?? 0) + (canto?.width ?? 0), 1406);
+  // Quadro 5-18: os blocos começam em 168, na faixa com perfis menos a sobreposição.
+  perto((await page.locator(".primeiro-registro").boundingBox())?.y, 168);
+  perto((await page.locator(".primeira-previa").boundingBox())?.y, 168);
   for (const [largura, altura] of [
     [390, 844],
     [320, 844],

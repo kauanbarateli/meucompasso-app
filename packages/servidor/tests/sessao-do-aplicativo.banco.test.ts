@@ -124,3 +124,34 @@ it.each(PERDAS)("o Mac com %s não lê nem grava", async (_nome, perder) => {
   expect(await ler(com(acesso))).toEqual({ status: 401, codigo: "sem_sessao" });
   expect(await gravar(pessoa, com(acesso))).toMatchObject({ status: 401, codigo: "sem_sessao" });
 });
+
+it("preserva recibo e efeito do primeiro envio ao revogar o acesso durante o lote", async () => {
+  const pessoa = await ambiente.pessoa();
+  const { acesso, aparelho } = await app.entrar(pessoa);
+  const primeiro = pessoa.envelope("criarPrivado", novaAnotacao("Primeira"));
+  const segundo = pessoa.envelope("criarPrivado", novaAnotacao("Segunda"));
+  const enviar = (envelope: unknown) =>
+    api().tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...com(acesso), origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(envelope),
+      }),
+    );
+
+  const aceita = await enviar(primeiro);
+  expect(aceita.status).toBe(200);
+  await expect(aceita.json()).resolves.toMatchObject({
+    receipt: { operation_id: primeiro.operation_id, result: "applied" },
+  });
+  await ambiente.identidade.aparelhos.encerrar(pessoa.titular, "app-mac", aparelho);
+  const recusada = await enviar(segundo);
+  expect(recusada.status).toBe(401);
+  await expect(recusada.json()).resolves.toMatchObject({ error: { code: "sem_sessao" } });
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT operation_id FROM operation_receipts WHERE owner_id = $1 ORDER BY recorded_at",
+      [pessoa.titular],
+    ),
+  ).toEqual([{ operation_id: primeiro.operation_id }]);
+});

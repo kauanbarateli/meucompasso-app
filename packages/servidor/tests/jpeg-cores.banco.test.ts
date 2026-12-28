@@ -30,7 +30,8 @@ async function gravar(bytes: Buffer) {
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
+    inventario: [],
     finalidadesDeArquivo: {
       foto: { tamanhoMaximo: 10_000_000, tipos: ["image/jpeg"], imagem: true },
     },

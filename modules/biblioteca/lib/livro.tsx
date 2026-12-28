@@ -1,5 +1,5 @@
 import { Botao, Icone } from "@app/ui";
-import type { MouseEventHandler } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import type { LivroLido } from "../contrato.ts";
 
 const numero = new Intl.NumberFormat("pt-BR");
@@ -37,8 +37,10 @@ export function LivroAtual({
   livro,
   pequeno = false,
   registrar,
+  acaoExtra,
 }: {
   livro: LivroLido;
+  acaoExtra?: ReactNode;
   pequeno?: boolean;
   registrar: MouseEventHandler<HTMLButtonElement>;
 }) {
@@ -84,13 +86,16 @@ export function LivroAtual({
             </p>
           )}
         </div>
-        <Botao
-          variante={pequeno ? "suave" : "horizonte"}
-          className="biblioteca-registrar"
-          onClick={registrar}
-        >
-          <Icone nome="mais" tamanho={16} /> Registrar leitura
-        </Botao>
+        <div className="biblioteca-acoes-leitura">
+          <Botao
+            variante={pequeno ? "suave" : "horizonte"}
+            className="biblioteca-registrar"
+            onClick={registrar}
+          >
+            <Icone nome="mais" tamanho={16} /> Registrar leitura
+          </Botao>
+          {acaoExtra}
+        </div>
       </div>
     </div>
   );

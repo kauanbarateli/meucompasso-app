@@ -1,17 +1,18 @@
-import { resolve } from "node:path";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-const pastaDasCapturas = resolve(
-  process.env.CAPTURAS_MC06_01 ?? "../../test-results/capturas-mc06-01",
-);
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
+
 const consulta = "**/api/v1/consultas/listaDeTarefas**";
 
 for (const [tema, cor] of [
   ["claro", "light"],
   ["grafite", "dark"],
 ] as const) {
-  for (const width of [1440, 420]) {
+  for (const width of [1440, 768, 320]) {
     test(`estados sem quadro · ${tema} · ${width}`, async ({
       page,
       context,
@@ -19,14 +20,22 @@ for (const [tema, cor] of [
       casca,
       browserName,
     }) => {
-      test.skip(casca !== "next", "Capturas da casca web para aprovação visual.");
-      const destino = resolve(pastaDasCapturas, browserName === "webkit" ? "webkit" : ".");
+      test.skip(
+        process.env.CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium",
+        "Capturas da casca web para aprovação visual.",
+      );
+      await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
       test.setTimeout(30_000);
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: cor, reducedMotion: "reduce" });
       const capturar = (estado: string) =>
-        page.screenshot({
-          path: resolve(destino, `${estado}-${tema}-${width}.png`),
+        capturarParaAprovacao(page, {
+          ticket: "MC06-01",
+          titulo: "Estados das tarefas",
+          tela: "tarefas",
+          estado,
+          tema,
+          largura: width,
         });
       const abrirLista = () => page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
       const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });

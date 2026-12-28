@@ -5,7 +5,13 @@ import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarApiDeArquivos } from "@app/servidor/arquivos";
 import { criarExecutor } from "@app/servidor/trabalhos";
-import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import {
+  type Ambiente,
+  abrirAmbiente,
+  apagarLinhaDaConta,
+  ORIGEM,
+  type Pessoa,
+} from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { exigidos, textosAtuais } from "../legal/textos.ts";
 
@@ -432,7 +438,7 @@ async function excluirContaComArquivos(quantidade: number) {
     await ambiente.comoAdmin(`DELETE FROM ${tabela} WHERE owner_id = $1`, [pessoa.titular]);
   }
   await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    arquivosNoServidor.dadosDaConta.excluir({
+    arquivosNoServidor.dadosDaConta.excluirDoTitular({
       banco,
       titular: pessoa.titular,
       agora: ambiente.relogio.agora(),
@@ -441,13 +447,9 @@ async function excluirContaComArquivos(quantidade: number) {
   );
   await ambiente.comoAdmin("DELETE FROM change_counters WHERE owner_id = $1", [pessoa.titular]);
   await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    contaNoServidor.dadosDaConta.excluir({
-      banco,
-      titular: pessoa.titular,
-      agora: ambiente.relogio.agora(),
-      fuso: fuso("America/Sao_Paulo"),
-    }),
+    contaNoServidor.dadosDaConta.excluirDoTitular({ banco, titular: pessoa.titular }),
   );
+  await apagarLinhaDaConta(ambiente.banco, pessoa.titular);
   expect(
     await ambiente.comoAdmin("SELECT 1 FROM accounts WHERE owner_id = $1", [pessoa.titular]),
   ).toHaveLength(0);

@@ -1,7 +1,15 @@
 /** Sessão recusada na casca do Painel: uma regra só, pausar sem sair e sem perder o texto. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Acesso, criarConta, entrar, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
+import {
+  type Acesso,
+  acompanharPedidosDaApi,
+  criarConta,
+  entrar,
+  expect,
+  ouvirAvisosDeSaida,
+  test,
+} from "./casca.ts";
 
 const RASCUNHO = "Rascunho sintético ainda não enviado";
 
@@ -29,21 +37,27 @@ async function noPainel(page: Page) {
 
 /** Janela de tarefa nova aberta na tela de Tarefas, aonde se chega sem recarregar. */
 async function comRascunhoDeTarefa(page: Page) {
+  const pedidos = acompanharPedidosDaApi(page);
   const pessoa = await noPainel(page);
   await page.getByRole("link", { name: "Tarefas" }).first().click();
   await expect(page).toHaveURL(ENDERECOS.tarefas);
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   await page.getByLabel("O que você precisa fazer?").fill(RASCUNHO);
   await page.getByLabel("Prazo").selectOption("sem_data");
+  await pedidos.aguardar();
+  pedidos.encerrar();
   return pessoa;
 }
 
 /** Ajustes não tem campo para escrever: o que há da conta ali é o perfil. */
 async function nosAjustes(page: Page) {
+  const pedidos = acompanharPedidosDaApi(page);
   const pessoa = await noPainel(page);
   await page.goto(ENDERECOS.ajustes);
   await expect(page.locator("html[data-vigia]")).toBeAttached();
   await expect(page.getByText(pessoa.email)).toBeVisible();
+  await pedidos.aguardar();
+  pedidos.encerrar();
   return pessoa;
 }
 
@@ -123,6 +137,8 @@ test("Ajustes antes de o vigia ligar: esconder, trocar de conta e voltar não mo
   await irEVoltar(page);
 
   await expect(page.getByText(pessoa.email)).toBeHidden();
+  // Nem na árvore que o leitor de tela lê sobra algo da primeira conta.
+  expect(await page.locator("body").ariaSnapshot()).not.toContain(pessoa.email);
 });
 
 test("consulta sem sessão não tira ninguém da tela, com ou sem texto", async ({ page, casca }) => {

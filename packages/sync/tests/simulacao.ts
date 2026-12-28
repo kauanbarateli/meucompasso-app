@@ -928,7 +928,11 @@ export async function simular(semente: number, passos = 120, contagem: Contagem 
       return;
     }
 
-    const { visto, correcoes = {} } = escolha;
+    const visto = escolha.visto;
+    const correcoes =
+      escolha.tipo === "descartar_primeira" || escolha.tipo === "descartar_exclusao"
+        ? {}
+        : (escolha.correcoes ?? {});
     const exclui = soltas.some((p) => p.comando.command === "excluirTarefa");
     // O que ela escolheu mandar: o das presas, na ordem, e as correções.
     const querido = new Map<string, Valor>();

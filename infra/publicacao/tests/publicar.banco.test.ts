@@ -42,6 +42,8 @@ import { type Passo, vercelFalso } from "./vercel-falso.ts";
 
 const BANCO_DO_REPOSITORIO = fileURLToPath(new URL("../../banco/", import.meta.url));
 const admin = inject("banco");
+/** Criar e apagar bases é de fora do modelo, que não aceita conexões. */
+const manutencao = () => conectar(admin, admin.usuario, "postgres");
 const temporarias: string[] = [];
 let base: string;
 
@@ -69,7 +71,7 @@ function copiaCom(migracoes: Record<string, string> = {}): string {
  * a tabela é só delas. Senão, uma migração real quebraria estes testes ao ser publicada.
  */
 const PROVA = "999901010000_prova.sql";
-const TABELA = { [PROVA]: "CREATE TABLE prova_de_publicacao (id integer);\n" };
+const TABELA = { [PROVA]: "CREATE TABLE prova_de_publicacao (id integer PRIMARY KEY);\n" };
 
 function mundo(versoes: Record<string, string>) {
   const passos: string[] = [];
@@ -137,6 +139,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       randomBytes(32).toString("base64url"),
     ]),
   );
+  const chave = randomBytes(32).toString("base64");
   return travar({
     pedido: { alvo: nome, confirmar: nome },
     ambientes: new Map([
@@ -148,7 +151,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
           regiao: "local",
           impressaoDoBanco: impressaoDoBancoDele,
           impressoesDosSegredos: Object.fromEntries(
-            Object.entries(segredos).map(([segredo, valor]) => [
+            Object.entries({ ...segredos, CONEXOES_CHAVES: chave }).map(([segredo, valor]) => [
               segredo,
               impressaoDoSegredo(segredo, nome, valor),
             ]),
@@ -161,6 +164,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       BANCO_MIGRADOR_URL: em("app_migrator"),
       BANCO_SERVICO_URL: em("app_service"),
       ...segredos,
+      CONEXOES_CHAVES: `1:${chave}`,
     },
   });
 }
@@ -204,13 +208,13 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   base = `publicacao_${randomBytes(6).toString("hex")}`;
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   await conexao.query(`CREATE DATABASE ${base} TEMPLATE ${admin.banco} OWNER app_migrator`);
   await conexao.end();
 });
 afterAll(async () => {
   for (const pasta of temporarias) rmSync(pasta, { recursive: true, force: true });
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   const { rows } = await conexao.query(
     "SELECT datname FROM pg_database WHERE datname LIKE 'publicacao\\_%'",
   );
@@ -773,7 +777,7 @@ describe("publicar na Vercel de mentira, com a conferência de verdade", COM_PRO
     expect(pedidos()).not.toContain("rollback");
     // O projeto recebe o que o serviço usa, e nada de quem migra.
     expect(Object.keys(vercel.variaveis("prj_ensaio")).sort()).toEqual([
-      ...["APP_ORIGEM", "BANCO_SERVICO_URL", "CRON_SECRET", "RECIBO_CHAVE"],
+      ...["APP_ORIGEM", "BANCO_SERVICO_URL", "CONEXOES_CHAVES", "CRON_SECRET", "RECIBO_CHAVE"],
       ...["SAUDE_SEGREDO", "SESSAO_SEGREDO"],
     ]);
   });

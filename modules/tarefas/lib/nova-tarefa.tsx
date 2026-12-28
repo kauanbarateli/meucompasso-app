@@ -1,7 +1,8 @@
 /** A janela "Nova tarefa" e a confirmação "Tarefa salva", no mesmo diálogo. */
 import { type DiaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
-import { FalhaDeDados } from "@app/cliente/dados";
+import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
   Botao,
   Campo,
@@ -13,11 +14,12 @@ import {
   Icone,
 } from "@app/ui";
 import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
-import type { EscolhaDePrazo, Tarefa } from "../dominio.ts";
+import { type EscolhaDePrazo, prazoDaEscolha, type Tarefa } from "../dominio.ts";
 import { terminarEnvio } from "./retomada.ts";
-import { SalvamentoRecusado } from "./salvamento.ts";
-import { recusaDoTitulo } from "./titulo.ts";
+import { type PedidoDaTarefa, SalvamentoRecusado } from "./salvamento.ts";
+import { mesmoTitulo, recusaDoTitulo } from "./titulo.ts";
 import { useSalvamento } from "./usar-salvamento.ts";
+import "./lista.css";
 
 const ROTULOS = { hoje: "Hoje", amanha: "Amanhã", sem_data: "Sem data" } as const;
 
@@ -39,17 +41,36 @@ function rotuloDoDia(dia: DiaCivil | null, hoje: DiaCivil) {
 
 export function NovaTarefa({
   fuso,
+  prazoInicial = "hoje",
   recuperada = null,
+  indisponivel = false,
+  motivoIndisponivel,
+  salvarNesteMac,
+  tarefaInicial,
+  motivoDaCorrecao,
+  voltar: textoDeVoltar,
   acionador,
+  avisoDaSessao,
   retorno,
   aoSalvar,
   aoMudar,
   aoFechar,
 }: {
   fuso: Fuso;
+  prazoInicial?: EscolhaDePrazo;
+  indisponivel?: boolean;
+  motivoIndisponivel?: string | undefined;
+  salvarNesteMac?:
+    | ((pedido: PedidoDaTarefa, fuso: Fuso, manterPrazo: boolean) => Promise<Tarefa>)
+    | undefined;
+  tarefaInicial?: Tarefa | undefined;
+  motivoDaCorrecao?: string | null | undefined;
+  /** O que o botão da confirmação diz: depende da tela de onde a janela foi aberta. */
+  voltar: "Voltar ao painel" | "Voltar às tarefas";
   /** A tarefa de um envio de antes de recarregar: a janela abre confirmando. */
   recuperada?: Tarefa | null;
   acionador: HTMLButtonElement | null;
+  avisoDaSessao?: string | undefined;
   /** Um botão que não sai da tela: recebe o foco se o acionador não estiver disponível. */
   retorno: RefObject<HTMLButtonElement | null>;
   /** Entra no bloco já, antes da releitura: quem abriu a janela pode deixar de existir. */
@@ -58,22 +79,77 @@ export function NovaTarefa({
   aoMudar: () => void;
   aoFechar: () => void;
 }) {
-  const { relogio } = useCliente();
+  const { dados, relogio, aceitesConfirmados = 0 } = useCliente();
   const janela = useRef<HTMLDialogElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
   const emAndamento = useRef(false);
   const nome = useId();
 
-  const [titulo, setTitulo] = useState("");
-  const [escolha, setEscolha] = useState<EscolhaDePrazo>("hoje");
+  const [titulo, setTitulo] = useState(tarefaInicial?.title ?? "");
+  const [prazoMudou, setPrazoMudou] = useState(false);
+  const [salvaNesteMac, setSalvaNesteMac] = useState(false);
+  const caminho = useRef<{ local: typeof salvarNesteMac } | null>(null);
+  const [escolha, setEscolha] = useState<EscolhaDePrazo>(prazoInicial);
   const [erroDoTitulo, setErroDoTitulo] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  const [quedaDeRede, setQuedaDeRede] = useState(false);
   const [aceitePendente, setAceitePendente] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [salva, setSalva] = useState<Tarefa | null>(recuperada);
   useProtegerRascunho(titulo.length > 0 && !salva);
-  const { salvar, aviso } = useSalvamento(setSalva, () => campo.current?.value ?? "");
+  const protegido = useRascunhoProtegido({
+    tela: "nova-tarefa",
+    registro: null,
+    ativo: !tarefaInicial,
+    queda: quedaDeRede,
+    atual:
+      titulo && !salva && !tarefaInicial
+        ? {
+            tela: "nova-tarefa",
+            registro: null,
+            versao: null,
+            titulo,
+            descricao: "",
+            prazo: escolha,
+            hora: null,
+          }
+        : null,
+    aoContinuar: (anterior) => {
+      setTitulo(anterior.titulo);
+      if (anterior.prazo === "hoje" || anterior.prazo === "amanha" || anterior.prazo === "sem_data")
+        setEscolha(anterior.prazo);
+      return true;
+    },
+  });
+  const ultimaRecuperada = useRef<string | null>(null);
+  const confirmarRecuperada = (tarefa: Tarefa) => {
+    if (ultimaRecuperada.current === tarefa.id) return;
+    ultimaRecuperada.current = tarefa.id;
+    setSalva(tarefa);
+    void protegido.finalizar({
+      reconhecer: (anterior) => {
+        const escolha = anterior.prazo;
+        if (escolha !== "hoje" && escolha !== "amanha" && escolha !== "sem_data") return false;
+        return (
+          mesmoTitulo(anterior.titulo, tarefa.title) &&
+          anterior.descricao === tarefa.description &&
+          prazoDaEscolha(escolha, diaCivilDe(relogio.agora(), fuso)) === tarefa.due_on
+        );
+      },
+    });
+  };
+  const recuperarAtual = useRef(confirmarRecuperada);
+  recuperarAtual.current = confirmarRecuperada;
+  useEffect(() => {
+    if (recuperada) recuperarAtual.current(recuperada);
+  }, [recuperada]);
+  const { salvar, aviso } = useSalvamento(
+    confirmarRecuperada,
+    () => campo.current?.value ?? "",
+    !salvarNesteMac,
+  );
+  const avisoDaJanela = aviso ?? avisoDaSessao ?? motivoDaCorrecao;
 
   // Serve para escrever a data na tela. A que vai gravada é resolvida no envio.
   const hoje = diaCivilDe(relogio.agora(), fuso);
@@ -86,9 +162,25 @@ export function NovaTarefa({
     if (salva) voltar.current?.focus();
   }, [salva]);
 
+  // Com a oferta aberta ou a gravação recusada, fechar perderia o título: pergunta antes.
+  const [perguntando, perguntar] = useState(false);
+  const descartado = useRef(false);
+  const continuarEditando = useRef<HTMLButtonElement>(null);
+  const semGuarda = () =>
+    !descartado.current &&
+    !salva &&
+    titulo.length > 0 &&
+    (protegido.oferta !== null || protegido.falha);
+  useEffect(() => {
+    if (perguntando) continuarEditando.current?.focus();
+  }, [perguntando]);
+
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef: janela,
-    segurar: () => emAndamento.current,
+    segurar: () => emAndamento.current || semGuarda(),
+    aoImpedirVolta: () => {
+      if (!emAndamento.current) perguntar(true);
+    },
     aoFechar: () => {
       terminarEnvio();
       aoMudar();
@@ -96,10 +188,29 @@ export function NovaTarefa({
     },
   });
 
+  function pedirFechar() {
+    if (emAndamento.current) return;
+    if (semGuarda()) perguntar(true);
+    else fechar();
+  }
+
+  // Aceitos os textos com a janela aberta, o aviso sai e o foco vai a quem salva. Nada é salvo
+  // sozinho.
+  const botaoDeSalvar = useRef<HTMLButtonElement>(null);
+  const aceitesVistos = useRef(aceitesConfirmados);
+  useEffect(() => {
+    if (aceitesVistos.current === aceitesConfirmados) return;
+    aceitesVistos.current = aceitesConfirmados;
+    if (!aceitePendente) return;
+    setAceitePendente(false);
+    setFalha(null);
+    botaoDeSalvar.current?.focus();
+  }, [aceitesConfirmados, aceitePendente]);
+
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     // O segundo clique chega antes de o botão aparecer ocupado.
-    if (emAndamento.current) return;
+    if (indisponivel || perguntando || emAndamento.current) return;
     const recusa = recusaDoTitulo(titulo);
     if (recusa) {
       setErroDoTitulo(recusa);
@@ -110,13 +221,37 @@ export function NovaTarefa({
     setEnviando(true);
     setFalha(null);
     setAceitePendente(false);
+    setQuedaDeRede(false);
     try {
-      const tarefa = await salvar({ title: titulo, description: "", escolha }, fuso);
+      caminho.current ??= { local: salvarNesteMac };
+      const local = caminho.current.local;
+      const pedido = { title: titulo, description: tarefaInicial?.description ?? "", escolha };
+      const tarefa = local ? await local(pedido, fuso, !prazoMudou) : await salvar(pedido, fuso);
       if (!tarefa) return;
+      void protegido.finalizar();
+      setSalvaNesteMac(Boolean(local));
       aoSalvar(tarefa);
       setSalva(tarefa);
       aoMudar();
     } catch (erro) {
+      if (erro instanceof FalhaDeDados && ["sem_internet", "sem_resposta"].includes(erro.codigo))
+        setQuedaDeRede(true);
+      if (erro instanceof FalhaGuardadaNaFila) {
+        try {
+          const tarefa = (await dados.consultar("detalheDaTarefa", {
+            id: erro.entityId,
+          })) as Tarefa;
+          void protegido.finalizar();
+          setSalvaNesteMac(true);
+          aoSalvar(tarefa);
+          setSalva(tarefa);
+          aoMudar();
+          return;
+        } catch {
+          setFalha("Salvo neste aparelho. Abra a lista para conferir.");
+          return;
+        }
+      }
       setAceitePendente(erro instanceof FalhaDeDados && erro.codigo === "aceite_pendente");
       setFalha(
         erro instanceof FalhaDeDados || erro instanceof SalvamentoRecusado
@@ -136,7 +271,7 @@ export function NovaTarefa({
         variante="texto"
         className="botao-icone dialogo-fechar"
         aria-label="Fechar"
-        onClick={fechar}
+        onClick={pedirFechar}
       >
         <Icone nome="fechar" />
       </Botao>
@@ -153,13 +288,13 @@ export function NovaTarefa({
       // Enquanto envia, Esc não fecha: a resposta precisa de onde aparecer.
       onCancel={(evento) => {
         evento.preventDefault();
-        if (!emAndamento.current) fechar();
+        pedirFechar();
       }}
       onClose={finalizar}
     >
       {salva ? (
         <>
-          {cabecalho("Tarefa salva")}
+          {cabecalho(salvaNesteMac ? "Tarefa salva neste Mac" : "Tarefa salva")}
           <DialogoCorpo className="tarefa-salva">
             <p id={`${nome}-resumo`}>
               {salva.title} · {rotuloDoDia(salva.due_on, hoje)}
@@ -172,32 +307,32 @@ export function NovaTarefa({
               onClick={fechar}
             >
               <Icone nome="marcado" tamanho={19} />
-              Voltar ao painel
+              {textoDeVoltar}
               <Icone nome="avancar" tamanho={17} className="tarefa-avancar" />
             </Botao>
           </DialogoCorpo>
         </>
       ) : (
         <form noValidate onSubmit={enviar}>
-          {cabecalho("Nova tarefa")}
+          {cabecalho(tarefaInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
           <DialogoCorpo className="tarefa-nova">
             <Campo
               ref={campo}
               id={`${nome}-titulo`}
               rotulo="O que você precisa fazer?"
               erro={erroDoTitulo ?? undefined}
-              aria-describedby={aviso ? `${nome}-aviso` : undefined}
+              aria-describedby={avisoDaJanela ? `${nome}-aviso` : undefined}
               autoComplete="off"
               value={titulo}
-              readOnly={enviando}
+              readOnly={enviando || perguntando}
               onChange={(evento) => {
                 setTitulo(evento.currentTarget.value);
                 setErroDoTitulo(null);
               }}
             />
-            {aviso && (
+            {avisoDaJanela && (
               <span id={`${nome}-aviso`} role="alert" className="tarefa-aviso">
-                {aviso}
+                {avisoDaJanela}
               </span>
             )}
             <p className="tarefa-contexto">
@@ -206,10 +341,11 @@ export function NovaTarefa({
                 rotulo="Prazo"
                 variante="linha"
                 value={escolha}
-                disabled={enviando}
+                disabled={enviando || perguntando}
                 onChange={(evento) => {
-                  if (!emAndamento.current)
-                    setEscolha(evento.currentTarget.value as EscolhaDePrazo);
+                  if (emAndamento.current) return;
+                  setPrazoMudou(true);
+                  setEscolha(evento.currentTarget.value as EscolhaDePrazo);
                 }}
               >
                 <option value="hoje">{ROTULOS.hoje}</option>
@@ -221,6 +357,36 @@ export function NovaTarefa({
               <span aria-hidden="true">·</span>
               <span>{escolha === "hoje" ? "Tarefa pessoal" : "Pessoal"}</span>
             </p>
+            {!perguntando && !tarefaInicial && protegido.porta && (
+              <AvisoDeRascunho estado={protegido} Botao={Botao} />
+            )}
+            {perguntando && (
+              <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
+                <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>
+                <div className="tarefa-acoes">
+                  <Botao
+                    ref={continuarEditando}
+                    variante="contorno"
+                    onClick={() => {
+                      perguntar(false);
+                      campo.current?.focus();
+                    }}
+                  >
+                    Continuar editando
+                  </Botao>
+                  <Botao
+                    onClick={() => {
+                      descartado.current = true;
+                      // O rascunho oferecido, ainda sem escolha, continua guardado.
+                      void protegido.finalizar();
+                      fechar();
+                    }}
+                  >
+                    Descartar
+                  </Botao>
+                </div>
+              </section>
+            )}
             {falha && (
               <span role="alert" className="erro">
                 {falha}
@@ -235,19 +401,24 @@ export function NovaTarefa({
               </span>
             )}
           </DialogoCorpo>
-          <DialogoRodape>
-            <Botao variante="texto" className="dialogo-cancelar" onClick={fechar}>
-              Cancelar
-            </Botao>
-            <Botao
-              type="submit"
-              variante="horizonte"
-              className="dialogo-salvar"
-              carregando={enviando}
-            >
-              Salvar tarefa
-            </Botao>
-          </DialogoRodape>
+          {!perguntando && (
+            <DialogoRodape>
+              <Botao variante="texto" className="dialogo-cancelar" onClick={pedirFechar}>
+                Cancelar
+              </Botao>
+              <Botao
+                ref={botaoDeSalvar}
+                type="submit"
+                variante="horizonte"
+                className="dialogo-salvar"
+                carregando={enviando}
+                disabled={indisponivel}
+                aria-describedby={indisponivel ? motivoIndisponivel : undefined}
+              >
+                Salvar tarefa
+              </Botao>
+            </DialogoRodape>
+          )}
         </form>
       )}
     </Dialogo>

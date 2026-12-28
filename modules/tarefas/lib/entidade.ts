@@ -105,10 +105,17 @@ export const tarefaParaRestaurar: Entidade = {
       canal: linha.changed_channel,
     };
   },
-  async atualizar(contexto, id, { versao, agora, canal }) {
+  async atualizar(contexto, id, { versao, agora, canal, campos }) {
+    const { deleted: _deleted, ...edicao } = campos;
     await tabelas(contexto)
       .updateTable("tasks")
-      .set({ deleted_at: null, version: versao, changed_at: agora, changed_channel: canal })
+      .set({
+        ...edicao,
+        deleted_at: null,
+        version: versao,
+        changed_at: agora,
+        changed_channel: canal,
+      })
       .where("owner_id", "=", contexto.titular)
       .where("id", "=", id)
       .execute();

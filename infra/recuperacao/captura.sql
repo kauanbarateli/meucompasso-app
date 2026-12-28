@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS recovery.changes (
   seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   schema_name text NOT NULL,
   table_name text NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   -- Nulo: a tabela foi esvaziada de uma vez, e só uma cópia completa dá conta.
   key jsonb
 );
@@ -51,6 +52,8 @@ BEGIN
         VALUES (TG_TABLE_SCHEMA, TG_TABLE_NAME, new_key);
     END IF;
   END IF;
+  -- O aviso é entregue só se a transação confirmar; não carrega chaves nem conteúdo.
+  PERFORM pg_notify('recovery_pending', '');
   RETURN NULL;
 END
 $$;
@@ -61,6 +64,8 @@ CREATE OR REPLACE FUNCTION recovery.capture_truncate() RETURNS trigger
   AS $$
 BEGIN
   INSERT INTO recovery.changes (schema_name, table_name) VALUES (TG_TABLE_SCHEMA, TG_TABLE_NAME);
+  -- O aviso é entregue só se a transação confirmar; não carrega chaves nem conteúdo.
+  PERFORM pg_notify('recovery_pending', '');
   RETURN NULL;
 END
 $$;
@@ -86,7 +91,8 @@ CREATE OR REPLACE VIEW recovery.tables AS
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE c.relkind IN ('r', 'p') AND n.nspname NOT LIKE 'pg\_%'
-    AND n.nspname NOT IN ('information_schema', 'recovery');
+    AND n.nspname NOT IN ('information_schema', 'recovery')
+    AND NOT (n.nspname = 'identity' AND c.relname IN ('daily_network_key', 'password_attempt', 'password_denial', 'registration_daily_slot'));
 
 CREATE OR REPLACE FUNCTION recovery.install() RETURNS void
   LANGUAGE plpgsql
@@ -95,6 +101,21 @@ CREATE OR REPLACE FUNCTION recovery.install() RETURNS void
 DECLARE
   t record;
 BEGIN
+  -- A chave diária não é copiada: remova instrumentação deixada por uma versão anterior.
+  IF to_regclass('identity.daily_network_key') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS recovery_capture ON identity.daily_network_key;
+    DROP TRIGGER IF EXISTS recovery_truncate ON identity.daily_network_key;
+    DELETE FROM recovery.changes
+      WHERE schema_name = 'identity' AND table_name = 'daily_network_key';
+  END IF;
+  -- Reservas temporárias de senha e cadastro não entram nos trechos.
+  FOR t IN SELECT unnest(ARRAY['password_attempt', 'password_denial', 'registration_daily_slot']) AS nome LOOP
+    IF to_regclass(format('identity.%I', t.nome)) IS NOT NULL THEN
+      EXECUTE format('DROP TRIGGER IF EXISTS recovery_capture ON identity.%I', t.nome);
+      EXECUTE format('DROP TRIGGER IF EXISTS recovery_truncate ON identity.%I', t.nome);
+      DELETE FROM recovery.changes WHERE schema_name = 'identity' AND table_name = t.nome;
+    END IF;
+  END LOOP;
   FOR t IN SELECT * FROM recovery.tables WHERE NOT captured LOOP
     IF t.key_columns IS NULL THEN
       RAISE EXCEPTION 'table %.% has no primary key', t.schema_name, t.table_name;

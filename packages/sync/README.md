@@ -1,23 +1,27 @@
 # `@app/sync`
 
-A sincronização entre a cópia local e o servidor. Os dois lados estão aqui em memória, para a prova de falhas; o armazém de verdade é do Mac (SQLite) e o servidor de verdade é de `packages/servidor`.
+A sincronização entre a cópia local e o servidor. Os dois lados em memória sustentam as provas sob falhas. O armazenamento SQLite fica no Mac e a rota de recebimento em `packages/servidor` serve a cópia de tarefas e hábitos.
 
 ## Promete
 
-- Um comando sai da fila só com recibo. Repetir o envio não repete o efeito.
+- Um comando sai da fila só com recibo ou quando a pessoa desfaz uma mudança ainda não enviada e sem dependentes. Repetir o envio não repete o efeito.
 - Nada escrito pela pessoa some sem escolha dela: conflito, recusa, comando parado e registro excluído ficam na fila, à espera.
 - A versão do registro e o valor visto decidem a concorrência. O relógio do aparelho não decide quem vence.
 - Nada é gravado por cima do que a pessoa não viu. "Visto" é o que a tela mostrava quando ela decidiu, e não o que a cópia tem na hora de gravar. Exclusão com mudança alheia escondida vira conflito.
 - Um pedido da pessoa não vira duas coisas, e o que ela digitou fica à vista: no servidor, na fila, em conflito ou em rascunho.
 - Página atrasada não entra, e motor encerrado não grava nem envia mais.
 - Depois de restaurar o servidor, o que tinha recibo e a cópia ainda não mostrava é enviado de novo, com a mesma operação. O que o aparelho já tinha visto na cópia antes de saber da restauração se perde com ela.
+- Registro que existe sem linha (`semRegistro`, no catálogo) é editado como os outros: a edição vai para a fila, e não vira rascunho.
 - A fila de um registro é uma cadeia só: a edição feita numa tela antiga entra no fim dela, e o que vem depois não pula o que ficou no meio.
+- A exceção é o comando `porCampo` do catálogo, em que os campos são independentes (os dias de um hábito): há uma cadeia por campo, o que para em um não segura os outros, e `resolver` recebe em `operacao` qual delas a pessoa escolheu.
 - Exclusão apoiada numa mudança de antes de uma restauração pede conferência, mesmo feita depois: o número de versão pode ter repetido com outro conteúdo.
 - Operação que já foi ao servidor há mais de 90 dias, quando o recibo pode ter sido apagado, não sai de novo. Vira conferência, e a escolha cria uma operação nova: se o efeito já está lá, nada é enviado.
 - Comando parado além de 60 dias não sai sozinho. O prazo conta também desde o último contato com o servidor antes de o comando nascer: atrasar o relógio não o solta, e quem passou muito tempo sem rede pode ser chamado a conferir antes.
 - Depois de restaurar o servidor, exclusão pendente pede conferência, porque o número de versão pode repetir.
 - Uma conta não lê nem envia o que é de outra.
-- "Enviar" manda só os campos que a pessoa escreveu no que está preso, ou corrigiu agora. Campo em branco no formulário de criação não apaga o que o servidor ganhou depois.
+- Valores compostos seguem o JSON do contrato do comando: números não finitos, datas, campos indefinidos e vetores incompletos são recusados antes de gravar. A forma do envelope continua a mesma na fila e no envio.
+- Ao refazer uma fila sobre um registro existente, cada ação conserva seu comando. Edições do mesmo comando se juntam; comandos diferentes conservam a sequência quando mudam o mesmo campo. Um campo que já tem o valor final no serviço não é reenviado, salvo acompanhante exigido pelo contrato.
+- "Enviar" manda só os campos que a pessoa escreveu no que está preso, ou corrigiu agora. Campo em branco no formulário de criação não apaga o que o servidor ganhou depois. Ao refazer uma criação recusada, ela leva o último valor dos campos do catálogo; ações posteriores levam apenas os outros campos e saem ligadas aos recibos novos.
 - O que o servidor confirmou continua na tela até uma leitura que o traga: nem escolha nem página pedida antes do recibo o tiram.
 
 **Limite aceito.** Texto da própria pessoa que estava na fila, e que o formulário antigo não mostrava, some quando ela manda enviar: vale o último que ela escreveu em cada campo.
@@ -27,9 +31,12 @@ A sincronização entre a cópia local e o servidor. Os dois lados estão aqui e
 | Porta | Contém |
 |---|---|
 | `motor.ts` | o motor do cliente e as portas de armazém e transporte |
+| `ciclo.ts` | disparos do motor na abertura, na gravação, no foco e na reconexão |
 | `protocolo.ts` | o que trafega em `sync/v1`, o catálogo de comandos e os limites |
 | `servidor.ts` | a lógica do servidor em memória: recibos, diário, época, retenção e tetos |
 | `memoria.ts` | armazém e transporte em memória |
+
+Sem mudanças locais, uma rodada em dia espera no máximo uma hora, inclusive com o app aberto. No Mac, o ciclo passivo usa uma janela comum por hora, com deslocamento estável de até três minutos escolhido no aparelho; a hora comum usa a última correção recebida do serviço. Uma mudança local, a abertura, o foco e a reconexão pedem rodada sem esperar. Alterações feitas em outro aparelho podem demorar até uma hora para aparecer se não houver outro sinal. Com gravação pendente em primeiro plano, o ciclo tenta em cinco minutos, salvo indisponibilidade. O aceite pendente pausa a fila inteira até a casca pedir a retomada.
 
 ## O que a tela tem de fazer
 
@@ -54,6 +61,12 @@ A sincronização entre a cópia local e o servidor. Os dois lados estão aqui e
 ## Estados de uma pendência
 
 `pendente` → `recebido` (some quando a cópia mostra o efeito). Os demais esperam `resolver`: `conflito`, `corrigir` (a regra recusou, com recibo), `atencao` (o serviço recusou sem recibo, como `invalido`), `conferir` (parada, ou apoiada no que o servidor não tem), `rascunho` (o registro não existe mais) e `defeito` (a mesma operação com outro conteúdo). Comando recusado por módulo desativado, permissão ou indisponibilidade continua `pendente`, com a recusa, e não segura os outros registros.
+
+## Declarar uma consulta disponível sem internet
+
+`contracts/sync/v1/consultas-locais.json` aponta o nome da consulta para o seu módulo.
+A porta `local.ts` exporta uma função com esse nome e usa a mesma montagem que a consulta no
+servidor. `pnpm fronteiras` recusa a declaração quando a leitura falta.
 
 ## Testar
 

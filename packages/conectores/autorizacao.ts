@@ -13,6 +13,8 @@ export interface PedidoDeAutorizacao {
   desafio: string;
   retorno: string;
   escopos: readonly string[];
+  /** Sugestão ao provedor; a identidade só vale após a troca verificada. */
+  dicaDeConta?: string;
 }
 
 export interface Concessao {
@@ -26,7 +28,12 @@ export interface Concessao {
   validadeSegundos: number | null;
 }
 
-export type RespostaDaTroca = ({ situacao: "concedido" } & Concessao) | { situacao: "recusado" };
+export type RespostaDaTroca =
+  | ({ situacao: "concedido" } & Concessao)
+  | { situacao: "recusado" }
+  | ({
+      situacao: "identidade_indisponivel";
+    } & Pick<Concessao, "acesso" | "renovacao" | "validadeSegundos">);
 
 export type MotivoDoProvedor = "expirada" | "recusada" | "revogada";
 

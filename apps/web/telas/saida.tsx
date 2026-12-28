@@ -12,6 +12,9 @@ import { navegarSemAvisoDeRascunho } from "@app/cliente/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { esquecerDoAplicativo } from "./marca-do-aplicativo.ts";
+import { esquecerPrimeirosEnvios } from "./primeiro-envio.ts";
+import { limparNaSaida, prepararLimpezaDaSaida } from "./rascunhos-web.ts";
 import "./saida.css";
 
 const CANAL = "saida";
@@ -65,12 +68,21 @@ export function pausandoSemSessao(dados: PortaDeDados): PortaDeDados {
     try {
       return await pedido;
     } catch (erro) {
+      if (erro instanceof FalhaDeDados && erro.codigo === "conta_suspensa") {
+        cobrir(true);
+        window.location.replace("/conta-suspensa");
+      }
       if (erro instanceof FalhaDeDados && erro.codigo === "sem_sessao") pausar();
       throw erro;
     }
   }
+  const consultarComCorpo = dados.consultarComCorpo;
   return {
     ...dados,
+    ...(consultarComCorpo && {
+      consultarComCorpo: (nome: string, entrada: unknown) =>
+        atento(consultarComCorpo(nome, entrada)),
+    }),
     consultar: (nome, parametros) => atento(dados.consultar(nome, parametros)),
     enviar: (operacao) => atento(dados.enviar(operacao)),
   };
@@ -82,6 +94,8 @@ function descartar(navegar: () => void) {
   descartada = true;
   cobrir(true);
   esquecerEnvios();
+  esquecerPrimeirosEnvios();
+  esquecerDoAplicativo();
   // Voltar pelo histórico traz a página descartada: sai de novo, sem consultar.
   window.addEventListener("pageshow", (evento) => {
     if (evento.persisted) navegarSemAvisoDeRascunho(() => window.location.replace("/entrar"));
@@ -89,10 +103,20 @@ function descartar(navegar: () => void) {
   navegarSemAvisoDeRascunho(navegar);
 }
 
+/** O aviso do HTML cede lugar à conta conferida ou ao aviso da sessão. */
+function retirarAvisoDeInicio() {
+  const aviso = document.querySelector<HTMLElement>("[data-aviso-de-inicio]");
+  if (aviso) aviso.hidden = true;
+  for (const tela of document.querySelectorAll("[data-com-conta][inert]")) {
+    tela.removeAttribute("inert");
+  }
+}
+
 /** O único lugar que descobre a página. */
 function descobrir(desta: number, atual: number) {
   if (descartada || desta !== atual || document.visibilityState !== "visible") return false;
   pausada = false;
+  retirarAvisoDeInicio();
   cobrir(false);
   return true;
 }
@@ -107,9 +131,13 @@ const canalDeSaida = () => {
 };
 
 export function FormularioDeSair({ conta }: { conta: string }) {
+  const [falha, setFalha] = useState(false);
   async function sair(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
+    setFalha(false);
+    const preparo = await prepararLimpezaDaSaida();
+    let sessaoEncerrada = false;
     try {
       const resposta = await fetch("/api/sair", {
         method: "POST",
@@ -120,14 +148,19 @@ export function FormularioDeSair({ conta }: { conta: string }) {
         descartar(() => window.location.assign(resposta.url));
         return;
       }
-      if (!resposta.ok) throw new Error("Não saiu.");
+      if (resposta.status === 401) sessaoEncerrada = true;
+      else if (!resposta.ok) {
+        setFalha(true);
+        return;
+      }
     } catch {
       // Sem confirmação, o envio simples mostra o que aconteceu.
       descartar(() => formulario.submit());
       return;
     }
+    await limparNaSaida(preparo);
     canalDeSaida().postMessage(conta);
-    descartar(() => window.location.replace("/"));
+    descartar(() => window.location.replace(sessaoEncerrada ? "/entrar" : "/"));
   }
   // Sem JavaScript, é um formulário comum.
   return (
@@ -136,6 +169,11 @@ export function FormularioDeSair({ conta }: { conta: string }) {
       <Botao type="submit" variante="contorno">
         Sair
       </Botao>
+      {falha && (
+        <p role="alert" className="erro">
+          Não foi possível sair. Tente de novo.
+        </p>
+      )}
     </form>
   );
 }
@@ -149,14 +187,16 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
   const conferir = useRef(async () => {});
 
   useEffect(() => {
-    let foco: Element | null = null;
+    let foco: WeakRef<HTMLElement> | null = null;
     // Cada vez que a tela é coberta, a conferência anterior deixa de valer: uma confirmação
     // pedida antes pode chegar depois de a sessão ter acabado.
     let vez = 0;
     const guardar = () => {
       vez += 1;
       // Com o aviso na frente, o foco a devolver continua sendo o de antes dele.
-      if (!aviso.current?.contains(document.activeElement)) foco ??= document.activeElement;
+      const atual = document.activeElement;
+      if (!aviso.current?.contains(atual) && atual instanceof HTMLElement)
+        foco ??= new WeakRef(atual);
       cobrir(true);
     };
     aoPausar = () => {
@@ -172,8 +212,9 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
         // Fechado antes de devolver o foco: atrás de uma janela modal nada o recebe.
         aviso.current?.close();
         setMostrado(null);
-        if (foco instanceof HTMLElement && foco.isConnected) foco.focus();
+        const anterior = foco?.deref();
         foco = null;
+        if (anterior?.isConnected) anterior.focus();
       };
       try {
         await dados.consultar("minhaConta");
@@ -240,10 +281,17 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
 
   // Janela modal: fica por cima e recebe o clique mesmo com outra aberta.
   const abrir = () => {
-    if (aviso.current && !aviso.current.open) aviso.current.showModal();
+    if (aviso.current && !aviso.current.open) {
+      const atual = document.activeElement;
+      if (atual instanceof HTMLElement && atual.closest("[data-sem-retorno-de-foco]")) atual.blur();
+      aviso.current.showModal();
+    }
   };
   useEffect(() => {
-    if (mostrado) abrir();
+    if (mostrado) {
+      retirarAvisoDeInicio();
+      abrir();
+    }
   });
 
   // Só existe quando aparece: a página não guarda uma janela fechada.

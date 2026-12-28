@@ -4,7 +4,7 @@ import { recusarPorVersao } from "@app/servidor/api";
 import { describe, expect, it } from "vitest";
 import { criarContaPelaRota } from "../servidor/cadastro.ts";
 import { entrar } from "../servidor/entrada.ts";
-import { atenderAgendador, VERSOES_MINIMAS } from "../servidor/montagem.ts";
+import { APP_DO_ENVIO_REAL, atenderAgendador, VERSOES_MINIMAS } from "../servidor/montagem.ts";
 
 const ler = (caminho: string) =>
   JSON.parse(readFileSync(new URL(`../../../${caminho}`, import.meta.url), "utf8"));
@@ -34,5 +34,7 @@ describe("versão mínima no serviço", () => {
       headers: { "x-app-version": versao, "x-app-contract": contrato },
     });
     expect(recusarPorVersao(pedido, VERSOES_MINIMAS)).toBeNull();
+    // O app daqui também confirma envio de verdade.
+    expect(recusarPorVersao(pedido, { ...VERSOES_MINIMAS, app: APP_DO_ENVIO_REAL })).toBeNull();
   });
 });

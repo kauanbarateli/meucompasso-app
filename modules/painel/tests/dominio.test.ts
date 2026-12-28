@@ -34,3 +34,10 @@ describe("saudação e data do Painel", () => {
     );
   });
 });
+
+it("o nome que a pessoa prefere vai inteiro", () => {
+  const agora = instante("2026-03-16T12:00:00Z");
+  expect(
+    montarCabecalho({ agora, fuso: fuso("UTC"), nome: "Dona Sintética", inteiro: true }).saudacao,
+  ).toBe("Boa tarde, Dona Sintética.");
+});

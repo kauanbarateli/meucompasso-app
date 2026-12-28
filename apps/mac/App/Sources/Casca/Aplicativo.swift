@@ -1,7 +1,9 @@
 import Acesso
 import AppKit
+import Atualizacao
 import DadosLocais
 import ShellKit
+import ResumoWidget
 import WebKit
 
 /// O app: uma janela com o pacote, os menus e de onde vêm os dados.
@@ -12,6 +14,12 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private let pacoteDoApp = Bundle.main
     private var casca: Casca?
     private var janela: NSWindow?
+    private var encerrando = false
+    private var notificacoes: NotificacoesDoSistema?
+    private var statusDaBarra: StatusDaBarra?
+    private var janelaDeCaptura: JanelaDeCaptura?
+    private var atalhoDeCaptura: AtalhoDeCaptura?
+    private var tarefaDoWidget: PedidoDeAberturaDoWidget?
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -47,6 +55,12 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         guard let recursos = pacoteDoApp.resourceURL else { return NSApp.terminate(nil) }
         _ = try? FileManager.default.createDirectory(at: pastaDeDados(), withIntermediateDirectories: true)
 
+        // Antes de qualquer coisa tocar nos dados: uma versão anterior não mexe nos de uma nova.
+        guard FormatoDosDados.abrir(pastaDeDados()) else {
+            AvisoDeVersao.dadosDeVersaoMaisNova()
+            return NSApp.terminate(nil)
+        }
+
         var abrirExterno: @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
         #if ENSAIO
             let ensaio = Ensaio()
@@ -56,25 +70,75 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
 
         let ligacao = ligar(abrirExterno: abrirExterno)
+        let copia = (ligacao.servico as? ClienteDaAPI).map {
+            let identificador = pacoteDoApp.bundleIdentifier ?? Identidade.identificador
+            return CopiaNoMac(cliente: $0, pasta: pastaDeDados().appendingPathComponent("copias", isDirectory: true),
+                              chaveiro: Chaveiro(servico: identificador + ".dados"))
+        }
+        let servico = copia.map { $0 as any Servico } ?? ligacao.servico
         let casca = Casca(
             pacote: Pacote(raiz: recursos.appendingPathComponent("pacote")),
-            servico: ligacao.servico, entrada: ligacao.entrada, aceite: ligacao.aceite,
-            abrirExterno: abrirExterno)
+            servico: servico, entrada: ligacao.entrada, aceite: ligacao.aceite,
+            copia: copia, servicoLocal: ligacao.local, abrirExterno: abrirExterno)
+        if let cliente = ligacao.servico as? ClienteDaAPI,
+            let origem = texto("OrigemDoArmazenamento"), let bucket = texto("BucketDoArmazenamento")
+        {
+            casca.drive = DriveNoMac(cliente: cliente, origem: origem, bucket: bucket,
+                raiz: pastaDeDados().appendingPathComponent("transferencias", isDirectory: true))
+        }
+        casca.marcaDaSaida = SaidaEmAndamento(pasta: pastaDeDados())
+        casca.atualizacao = atualizacao()
+        // O ensaio não toca na central de notificações: o relatório dele não pede permissão a ninguém.
+        #if !ENSAIO
+            let notificacoes = NotificacoesDoSistema()
+            let alertas = AlertasNoMac(central: notificacoes, preferencias: .standard)
+            alertas.explicar = { [weak casca] in await ConfirmacaoDeAlertas.explicar(na: casca?.webView.window) }
+            notificacoes.aoClicar = { [weak self] tipo, item, conta in
+                self?.mostrar()
+                guard let casca = self?.casca else { return }
+                Task { await casca.abrirAlerta(tipo: tipo, item: item, conta: conta) }
+            }
+            casca.alertas = alertas
+            self.notificacoes = notificacoes
+        #endif
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
-        NSApp.mainMenu = MenuPrincipal.montar(nome: nome, comVitrine: arquivoDeEnsaio != nil)
-
-        let janela = NSWindow(
-            contentRect: casca.webView.frame,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        janela.title = nome
-        janela.contentMinSize = NSSize(width: 900, height: 600)
-        janela.isReleasedWhenClosed = false
-        janela.contentView = casca.webView
-        janela.center()
-        janela.setFrameAutosaveName("principal")
+        casca.widget = WidgetNoMac(grupo: pacoteDoApp.object(forInfoDictionaryKey: "GrupoDoWidget") as? String)
+        casca.abrirAjustesDoWidget = { [weak self] in self?.ajustesDoWidget(nil) }
+        let status = StatusDaBarra(servicoLocal: ligacao.local) { [weak self] in self?.voltarParaAFrente() }
+        casca.aoMudarResumoDaBarra = { [weak self, weak status] resumo in
+            status?.atualizar(resumo)
+            if resumo != nil { self?.abrirTarefaDoWidgetSePermitida() }
+        }
+        self.statusDaBarra = status
+        let captura = JanelaDeCaptura(casca: casca)
+        self.janelaDeCaptura = captura
+        casca.aoBloquearCaptura = { [weak self, weak captura] in
+            captura?.bloquear()
+            self?.invalidarPedidoDoWidget()
+        }
+        casca.abrirEntradaDaCaptura = { [weak self] in self?.voltarParaAFrente() }
+        let atalho = AtalhoDeCaptura { [weak captura] in captura?.abrir() }
+        self.atalhoDeCaptura = atalho
+        casca.abrirAjustesDaCaptura = { [weak atalho] in atalho?.ajustes() }
+        let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
+        let transparencia = janela.instalarAparencia(para: casca.webView)
+        casca.aoMudarComandos = { comandos in MenuPrincipal.atualizarComandos(comandos) }
+        NSApp.mainMenu = MenuPrincipal.montar(
+            nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia,
+            canalDeTeste: casca.atualizacao?.canalDeTeste, temWidget: casca.widget != nil)
         self.janela = janela
-        casca.abrir()
+        if casca.temSaidaPorTerminar {
+            Task {
+                guard await casca.retomarSaida() else { return }
+                casca.abrir()
+                await casca.conferirVersao()
+            }
+        } else {
+            casca.abrir()
+            Task { await casca.conferirVersao() }
+        }
+        if atalho.ocupado { atalho.ajustes() }
         #if ENSAIO
             janela.orderFront(nil)
             ensaio.comecar(casca: casca, janela: janela, pastaDeDados: pastaDeDados())
@@ -89,23 +153,136 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         return true
     }
 
+    public func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard url.scheme == Identidade.esquemaDeLinks, url.query == nil, url.fragment == nil else { continue }
+            if url.host == "entrar", url.path.isEmpty { voltarParaAFrente(); continue }
+            guard let id = EnderecoDeTarefaDoWidget.ler(url, esquema: Identidade.esquemaDeLinks) else { continue }
+            let widget = casca?.widget ?? WidgetNoMac(grupo: pacoteDoApp.object(forInfoDictionaryKey: "GrupoDoWidget") as? String)
+            guard let titular = widget?.titularParaAbrir(id) else { continue }
+            tarefaDoWidget = PedidoDeAberturaDoWidget(tarefa: id, titular: titular, aguardaPrimeiraConta: casca?.conta == nil)
+            voltarParaAFrente()
+            abrirTarefaDoWidgetSePermitida()
+        }
+    }
+
+    private func invalidarPedidoDoWidget() {
+        guard var pedido = tarefaDoWidget else { return }
+        tarefaDoWidget = pedido.manterAposBloqueio(conta: casca?.conta) ? pedido : nil
+    }
+
+    private func abrirTarefaDoWidgetSePermitida() {
+        guard let pedido = tarefaDoWidget, let casca, let titular = casca.conta,
+              !casca.resumoBloqueado, !casca.terminandoSaida, let widget = casca.widget,
+              casca.resumoDaBarra != nil else { return }
+        tarefaDoWidget = nil
+        guard titular == pedido.titular, widget.permiteAbrir(pedido.tarefa, titular: titular) else { return }
+        casca.irParaTarefaDoWidget(pedido.tarefa, titular: titular)
+    }
+
+    public func applicationWillTerminate(_ notificacao: Notification) {
+        atalhoDeCaptura?.encerrar()
+        casca?.drive?.encerrar()
+    }
+
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
+    /// ⌘Q, o menu do Dock e o desligamento do Mac: com texto por salvar, a janela pergunta antes.
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if janelaDeCaptura?.permitirEncerramento() == false { return .terminateCancel }
+        guard let casca, casca.webView.url != nil else { return .terminateNow }
+        if !encerrando {
+            encerrando = true
+            casca.pedirParaLargar(perguntando: { [weak self] in self?.voltarParaAFrente() }) { [weak self] como in
+                self?.encerrando = false
+                NSApp.reply(toApplicationShouldTerminate: como != .fica)
+            }
+        }
+        return .terminateLater
+    }
 
     // MARK: - Menus
 
+    /// O "Sobre" diz também o que o app pede do Mac: é o mesmo mínimo que o macOS confere.
+    @objc func sobre(_ sender: Any?) {
+        let minimo = pacoteDoApp.object(forInfoDictionaryKey: "LSMinimumSystemVersion") as? String ?? ""
+        let requisito = "Requer macOS \(minimo) ou mais novo, em Mac com chip Apple."
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(
+                string: requisito,
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                    .foregroundColor: NSColor.secondaryLabelColor,
+                ])
+        ])
+    }
+
     @objc func recarregar(_ sender: Any?) {
         mostrar()
-        if casca?.webView.url == nil { casca?.abrir() } else { casca?.webView.reload() }
+        casca?.recarregar()
+    }
+
+    @objc func ajustesDoWidget(_ sender: Any?) {
+        guard let widget = casca?.widget else { return }
+        let alerta = NSAlert()
+        alerta.messageText = "Títulos no widget"
+        alerta.informativeText = "Por padrão o widget mostra apenas contagens. Os títulos escolhidos ficam no resumo compartilhado deste Mac."
+        alerta.addButton(withTitle: "Só contagens")
+        alerta.addButton(withTitle: "Mostrar títulos")
+        alerta.addButton(withTitle: "Cancelar")
+        let escolha = alerta.runModal()
+        guard escolha != .alertThirdButtonReturn else { return }
+        do {
+            try widget.escolherTitulos(escolha == .alertSecondButtonReturn)
+            casca?.webView.evaluateJavaScript("window.dispatchEvent(new Event('casca:barra'))", completionHandler: nil)
+        } catch {
+            let falha = NSAlert()
+            falha.messageText = "Não foi possível alterar o widget"
+            falha.informativeText = "Tente novamente."
+            falha.runModal()
+        }
+    }
+
+    @objc func ajustesDaCaptura(_ sender: Any?) { atalhoDeCaptura?.ajustes() }
+
+    @objc func capturar(_ sender: Any?) { janelaDeCaptura?.abrir() }
+
+    @objc func sairDaConta(_ sender: Any?) {
+        mostrar()
+        casca?.pedirSaida()
+    }
+
+    @objc func procurarAtualizacoes(_ sender: Any?) {
+        mostrar()
+        Task { await casca?.procurarAtualizacao() }
+    }
+
+    @objc func alternarCanalDeTeste(_ sender: Any?) {
+        guard let atualizacao = casca?.atualizacao else { return }
+        atualizacao.canalDeTeste.toggle()
+        (sender as? NSMenuItem)?.state = atualizacao.canalDeTeste ? .on : .off
+        Task { await casca?.conferirVersao() }
     }
 
     @objc func abrirPainel(_ sender: Any?) {
         mostrar()
-        casca?.abrir()
+        casca?.irPara()
+    }
+
+    /// Quem veio do teclado a página confere: num campo ou numa janela aberta, ela não executa.
+    @objc func executarComando(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        let peloTeclado = NSApp.currentEvent?.type == .keyDown
+        mostrar()
+        casca?.webView.evaluateJavaScript(
+            "window.dispatchEvent(new CustomEvent('casca:comando',"
+                + " { detail: { id: '\(id)', keyboard: \(peloTeclado) } }))",
+            completionHandler: nil)
     }
 
     @objc func abrirVitrine(_ sender: Any?) {
         mostrar()
-        casca?.abrir("vitrine.html")
+        casca?.irPara("vitrine.html")
     }
 
     @objc func tamanhoReal(_ sender: Any?) { ajustarZoom(1) }
@@ -129,6 +306,19 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
 
     // MARK: - Dados e serviço
 
+    /// Só com endereço HTTPS e chave na compilação.
+    private func atualizacao() -> AtualizacaoNoMac? {
+        guard let configuracao = ConfiguracaoDaAtualizacao(
+            endereco: texto("ListaDeVersoes"), chave: texto("ChaveDasVersoes")),
+            let atual = Versao(
+                texto("CFBundleShortVersionString") ?? "",
+                compilacao: Int(texto("CFBundleVersion") ?? "") ?? 0)
+        else { return nil }
+        return AtualizacaoNoMac(
+            configuracao: configuracao, pasta: pastaDeDados(), atual: atual, app: pacoteDoApp.bundleURL,
+            preferencias: .standard)
+    }
+
     private func texto(_ chave: String) -> String? {
         pacoteDoApp.localizedInfoDictionary?[chave] as? String
             ?? pacoteDoApp.object(forInfoDictionaryKey: chave) as? String
@@ -145,6 +335,11 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         pacoteDoApp.url(forResource: "ensaio", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
     }
 
+    /// O app de verdade, montado para o serviço deste Mac, leva só o endereço.
+    private var arquivoDoServico: Data? {
+        pacoteDoApp.url(forResource: "servico", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+    }
+
     private var chaveiro: Chaveiro {
         let identificador = pacoteDoApp.bundleIdentifier ?? Identidade.identificador
         return Chaveiro(servico: Identidade.servicoDoChaveiro(para: identificador))
@@ -154,6 +349,8 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         let servico: any Servico
         let entrada: any PortaDeEntrada
         var aceite: URL?
+        /// Só no app de verdade ligado a um serviço deste Mac.
+        var local = false
     }
 
     /// Com conta de ensaio, o app entra sozinho. Só com o endereço, a entrada é pelo navegador.
@@ -164,8 +361,9 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             app: versao,
             contrato: pacoteDoApp.object(forInfoDictionaryKey: "VersaoDoContrato") as? Int ?? 0)
         let semServico = Ligacao(servico: SemServico(), entrada: SemServico())
-        guard let arquivo = arquivoDeEnsaio else { return semServico }
-        if let ensaio = try? JSONDecoder().decode(ConfiguracaoDoServico.self, from: arquivo) {
+        let deEnsaio = arquivoDeEnsaio
+        guard let arquivo = deEnsaio ?? arquivoDoServico else { return semServico }
+        if let deEnsaio, let ensaio = try? JSONDecoder().decode(ConfiguracaoDoServico.self, from: deEnsaio) {
             guard let cliente = ClienteDaAPI(configuracao: ensaio, versoes: versoes) else { return semServico }
             return Ligacao(servico: cliente, entrada: EntradaAutomatica())
         }
@@ -178,13 +376,17 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
         let acesso = Acesso(
             origem: endereco,
-            aparelho: Aparelho(nome: Host.current().localizedName ?? "Mac", versao: versao),
+            aparelho: Aparelho(
+                nome: Host.current().localizedName ?? "Mac", versao: versao, contrato: versoes.contrato),
             cofre: chaveiro, abrir: { url in await abrirExterno(url) },
-            voltou: { [weak self] in await self?.voltarParaAFrente() }, aoReceber: aoReceber)
+            voltou: { [weak self] in await self?.voltarParaAFrente() }, aoReceber: aoReceber,
+            aoRetomarLeitura: { [weak self] in await self?.revalidarLeituras() })
         guard let cliente = ClienteDaAPI(origem: endereco, portador: acesso, versoes: versoes) else {
             return semServico
         }
-        return Ligacao(servico: cliente, entrada: acesso, aceite: endereco.appendingPathComponent("aceite"))
+        return Ligacao(
+            servico: cliente, entrada: acesso, aceite: endereco.appendingPathComponent("aceite"),
+            local: deEnsaio == nil && ["localhost", "127.0.0.1"].contains(endereco.host))
     }
 
     /// Depois do navegador, a janela volta. No ensaio ela não toma a tela de quem usa o Mac.
@@ -195,6 +397,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    private func revalidarLeituras() {
+        casca?.webView.evaluateJavaScript("window.dispatchEvent(new Event('focus'))", completionHandler: nil)
+    }
+
     private func apagarDados() async {
         let dados = WKWebsiteDataStore.default()
         await dados.removeData(
@@ -203,6 +409,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             UserDefaults.standard.removePersistentDomain(forName: identificador)
         }
         for item in Acesso.itensDoCofre { try? chaveiro.apagar(item) }
+        if let identificador = pacoteDoApp.bundleIdentifier {
+            let chavesDosDados = Chaveiro(servico: identificador + ".dados")
+            for item in (try? chavesDosDados.nomes()) ?? [] { try? chavesDosDados.apagar(item) }
+        }
         try? FileManager.default.removeItem(at: pastaDeDados())
         print("dados apagados")
         exit(0)
@@ -215,6 +425,9 @@ private struct EntradaAutomatica: PortaDeEntrada {
     func situacao() async -> SituacaoDoAcesso { SituacaoDoAcesso(.automatico) }
     func entrar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.automatico) }
     func cancelar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.automatico) }
+    func contaGuardada() async -> String? { nil }
+    func encerrarNoServico() async -> Bool { true }
+    func sair() async {}
 }
 
 /// Sem endereço do serviço não há dados nem entrada.
@@ -232,4 +445,7 @@ private struct SemServico: Servico, PortaDeEntrada {
     func situacao() async -> SituacaoDoAcesso { SituacaoDoAcesso(.indisponivel) }
     func entrar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.indisponivel) }
     func cancelar() async -> SituacaoDoAcesso { SituacaoDoAcesso(.indisponivel) }
+    func contaGuardada() async -> String? { nil }
+    func encerrarNoServico() async -> Bool { true }
+    func sair() async {}
 }

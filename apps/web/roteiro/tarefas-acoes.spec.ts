@@ -1,4 +1,5 @@
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 for (const modo of ["lista", "painel"]) {
@@ -47,6 +48,7 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=${modo}`);
     await page.getByRole("button", { name: tituloDaTarefa, exact: true }).click();
     await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(tituloDaTarefa);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const geometria = await detalhe.evaluate((folha) =>
       Object.fromEntries(
         (
@@ -78,17 +80,70 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
         [...folha.querySelectorAll("*")].filter((elemento) => elemento.getClientRects().length > 0)
           .length,
     );
-    return { geometria, botoes, elementosComCaixa };
+    const captura =
+      modo === "uma" ? null : await detalhe.screenshot({ animations: "disabled", caret: "hide" });
+    return { medidas: { geometria, botoes, elementosComCaixa }, captura };
   }
 
-  const ausentes = await medir("ausentes");
-  expect(await medir("vazia")).toEqual(ausentes);
-  const comAcao = await medir("uma");
+  const { medidas: ausentes, captura: capturaAusente } = await medir("ausentes");
+  const { medidas: vazia, captura: capturaVazia } = await medir("vazia");
+  expect(vazia).toEqual(ausentes);
+  if (!capturaVazia || !capturaAusente)
+    throw new Error("Faltam as capturas de ações vazias e ausentes.");
+  await conferirPixelsDaCaptura(
+    page,
+    capturaVazia,
+    capturaAusente,
+    "Detalhes sem ações extras",
+    1,
+    true,
+  );
+  const { medidas: comAcao } = await medir("uma");
   const nomeDaAcao = `Primeira ação: ${tituloDaTarefa}`;
   expect(comAcao.geometria).toEqual(ausentes.geometria);
   expect(comAcao.botoes.filter((nome) => nome === nomeDaAcao)).toHaveLength(1);
   expect(comAcao.botoes.filter((nome) => nome !== nomeDaAcao)).toEqual(ausentes.botoes);
   expect(comAcao.elementosComCaixa).toBe(ausentes.elementosComCaixa + 1);
+});
+
+test("a comparação ignora um nível e limita as diferenças maiores a oito pixels", async ({
+  page,
+}) => {
+  const imagens = await page.evaluate(() => {
+    function gerar(variacoes: number[]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 32;
+      canvas.height = 1;
+      const contexto = canvas.getContext("2d");
+      if (!contexto) throw new Error("Canvas indisponível.");
+      const pixels = contexto.createImageData(32, 1);
+      for (let i = 0; i < 32; i++) {
+        pixels.data[i * 4] = 100 + (variacoes[i] ?? 0);
+        pixels.data[i * 4 + 1] = 100;
+        pixels.data[i * 4 + 2] = 100;
+        pixels.data[i * 4 + 3] = 255;
+      }
+      contexto.putImageData(pixels, 0, 0);
+      return canvas.toDataURL("image/png").split(",")[1] ?? "";
+    }
+    return {
+      base: gerar([]),
+      tolerada: gerar([...Array(14).fill(1), ...Array(8).fill(2)]),
+      excessiva: gerar([...Array(14).fill(1), ...Array(9).fill(2)]),
+    };
+  });
+  const base = Buffer.from(imagens.base, "base64");
+  await conferirPixelsDaCaptura(
+    page,
+    Buffer.from(imagens.tolerada, "base64"),
+    base,
+    "Até oito",
+    1,
+    true,
+  );
+  await expect(
+    conferirPixelsDaCaptura(page, Buffer.from(imagens.excessiva, "base64"), base, "Nove", 1, true),
+  ).rejects.toThrow();
 });
 
 const SAIDAS = ["cancelar", "enviar", "Esc", "Voltar"];
@@ -105,7 +160,7 @@ for (const saida of SAIDAS) {
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
     const entradas = () => page.evaluate(() => history.length);
     const noInicio = await entradas();
-    await page.getByRole("button", { name: "Título antes da ação" }).click();
+    await page.getByRole("button", { name: "Título antes da ação", exact: true }).click();
     const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
     const descricao = detalhe.getByLabel("Descrição");
     await descricao.fill("Rascunho da tarefa");
@@ -141,7 +196,7 @@ test("o título abre perto do topo físico da folha da tarefa", async ({ page, a
   await app.abrir();
   await app.tarefaDeOntem("Tarefa para medir");
   await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
-  await page.getByRole("button", { name: "Tarefa para medir" }).click();
+  await page.getByRole("button", { name: "Tarefa para medir", exact: true }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   const titulo = detalhe.getByRole("heading", { name: "Detalhes da tarefa" });
   await expect(titulo).toBeVisible();
@@ -165,7 +220,7 @@ for (const saida of [
     await app.abrir();
     await app.tarefaDeOntem("Tarefa com ação pendente");
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
-    await page.getByRole("button", { name: "Tarefa com ação pendente" }).click();
+    await page.getByRole("button", { name: "Tarefa com ação pendente", exact: true }).click();
     const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
     const descricao = detalhe.getByLabel("Descrição");
     await descricao.fill("Rascunho que fica na tarefa");
@@ -227,7 +282,7 @@ test("janela interna enviando segura salto com a folha sem rascunho", async ({
   await app.abrir();
   await app.tarefaDeOntem("Tarefa sem rascunho");
   await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
-  await page.getByRole("button", { name: "Tarefa sem rascunho" }).click();
+  await page.getByRole("button", { name: "Tarefa sem rascunho", exact: true }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await detalhe.getByRole("button", { name: "Abrir ação" }).click();
   const interna = page.getByRole("dialog", { name: "Janela da ação" });
@@ -254,7 +309,7 @@ for (const comando of ["Salvar", "Confirmar exclusão", "Confirmar alteração a
     await app.abrir();
     await app.tarefaDeOntem("Tarefa com gravação");
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
-    await page.getByRole("button", { name: "Tarefa com gravação" }).click();
+    await page.getByRole("button", { name: "Tarefa com gravação", exact: true }).click();
     const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
     if (comando === "Salvar") await detalhe.getByLabel("Descrição").fill("Texto para salvar");
     else await detalhe.getByRole("button", { name: "Excluir tarefa", exact: true }).click();
@@ -298,7 +353,7 @@ test("remontar a janela interna reaproveita a entrada do histórico", async ({
   await app.abrir();
   await app.tarefaDeOntem("Tarefa para remontar");
   await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=remontagem`);
-  await page.getByRole("button", { name: "Tarefa para remontar" }).click();
+  await page.getByRole("button", { name: "Tarefa para remontar", exact: true }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   const interna = page.getByRole("dialog", { name: "Janela da ação" });
   await detalhe.getByRole("button", { name: "Abrir ação" }).click();

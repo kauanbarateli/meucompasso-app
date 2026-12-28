@@ -18,6 +18,11 @@ export interface Bancada {
   conector: Conector;
   /** Um pedido válido para o estado atual da origem. */
   pedido(): Promise<PedidoExterno>;
+  /**
+   * A escrita muda o estado de um registro que já existe, e não cria nada: repetir o mesmo valor
+   * não duplica. A prova é o estado pedido estar lá, e não a chave do pedido.
+   */
+  porEstado?: true;
   /** Quantas vezes a origem recebeu pedido de escrita, e quantas vezes gravou. */
   contar(): Promise<{ chamadas: number; gravacoes: number }>;
   /** Outra pessoa altera o alvo do último pedido. */
@@ -39,6 +44,7 @@ export function bancadaDoSimulador(simulador: Simulador): Bancada {
     pedido: async () => ({
       chave: "pedido-1",
       tipo: "tarefa.alterar",
+      titular: "titular-1",
       conta,
       alvo,
       mudancas: [{ campo: "Status", antes: "Aberta", depois: "Concluída" }],
@@ -91,7 +97,14 @@ const PROVAS: readonly Prova[] = [
       const pedido = await bancada.pedido();
       await conector.executar(pedido, sinal());
 
-      const outro = { ...pedido, chave: `${pedido.chave}-outro` };
+      const outro = {
+        ...pedido,
+        chave: `${pedido.chave}-outro`,
+        // Onde a prova é o estado, outro pedido é o que pede outro estado.
+        ...(bancada.porEstado && {
+          mudancas: pedido.mudancas.map((m) => ({ ...m, depois: `${m.depois} e mais` })),
+        }),
+      };
 
       expect((await conector.conferir(outro, sinal())).situacao).not.toBe("encontrado");
     },
@@ -117,7 +130,10 @@ const PROVAS: readonly Prova[] = [
       if (resposta.situacao !== "versao_mudou") return;
       expect(resposta.versao).not.toBe(pedido.versaoObservada);
       expect(Object.keys(resposta.atual)).toEqual(pedido.mudancas.map((m) => m.campo));
-      expect(await bancada.contar()).toEqual({ chamadas: 1, gravacoes: 0 });
+      // Quem lê antes de gravar, por a origem não ter escrita condicional, nem chega a pedir.
+      const { chamadas, gravacoes } = await bancada.contar();
+      expect(gravacoes).toBe(0);
+      expect(chamadas).toBeLessThanOrEqual(1);
     },
   ],
   ["sem_permissao: diz o motivo e nada é gravado", semGravar("sem_permissao")],

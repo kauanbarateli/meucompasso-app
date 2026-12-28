@@ -7,11 +7,18 @@ import type { BancoLocal } from "../../../packages/testes/banco-local.ts";
 import { conteiner } from "../../banco/conteiner.ts";
 import { conectar } from "../../banco/local.ts";
 import { semear } from "../../banco/sementes.ts";
-import { ACESSOS_DESCARTADOS_NA_RESTAURACAO } from "../catalogo.ts";
+import { ACESSOS_DESCARTADOS_NA_RESTAURACAO, MUDADAS_NA_RESTAURACAO } from "../catalogo.ts";
 import type { Resumo } from "../resumo.ts";
-import { instalarCaptura, type Servidor, servidorEmConteiner } from "../servidor.ts";
+import { type Servidor, servidorEmConteiner } from "../servidor.ts";
 import { criarArmazenamentoSimulado } from "../simulado.ts";
 import { aparelho, entrar, sql } from "../sinteticos.ts";
+
+/**
+ * Para os casos lentos por natureza: cada um faz várias cópias e voltas, e cada uma restaura a
+ * base inteira com `pg_restore`. Sozinhos levam de 4 a 7 s; na máquina do GitHub, com outros
+ * arquivos ao mesmo tempo, passam dos 20 s do prazo geral.
+ */
+export const VARIAS_VOLTAS = 60_000;
 
 export type Cenario = Awaited<ReturnType<typeof criarCenario>>;
 
@@ -34,12 +41,17 @@ export async function criarCenario(modelo: BancoLocal) {
     servico: (base: string): BancoLocal => ({ ...modelo, banco: base, usuario: "app_service" }),
     /** O armazenamento de arquivos sintético, um para a suíte. */
     arquivos: criarArmazenamentoSimulado(),
-    /** Uma origem migrada, com a captura ligada e as contas sintéticas A e B. */
-    async origem(opcoes: { semear?: boolean } = {}) {
+    /**
+     * Uma origem migrada, com a captura ligada e as contas sintéticas A e B. Com `de`, é a cópia
+     * de uma origem já preparada, em que ninguém está ligado.
+     */
+    async origem(opcoes: { semear?: boolean; de?: string } = {}) {
       const base = baseNova();
-      await admin.query(`CREATE DATABASE ${base} TEMPLATE ${modelo.banco} OWNER app_migrator`);
-      await instalarCaptura(servidor(base));
-      if (opcoes.semear !== false) await semear({ ...modelo, banco: base, usuario: "app_service" });
+      const molde = opcoes.de ?? modelo.banco;
+      await admin.query(`CREATE DATABASE ${base} TEMPLATE ${molde} OWNER app_migrator`);
+      if (opcoes.semear !== false && !opcoes.de) {
+        await semear({ ...modelo, banco: base, usuario: "app_service" });
+      }
       return { base, servidor: servidor(base) };
     },
     sql: <T = Record<string, unknown>>(base: string, texto: string, valores: unknown[] = []) =>
@@ -54,11 +66,16 @@ export async function criarCenario(modelo: BancoLocal) {
   };
 }
 
-/** Sessões, tokens e códigos não voltam: ficam fora da comparação, e há teste só para eles. */
+/**
+ * Sessões, tokens e códigos não voltam, e a época do diário muda: ficam fora da comparação, e há
+ * teste só para eles.
+ */
 export function semAcessos(resumo: Resumo) {
   return Object.fromEntries(
     Object.entries(resumo).filter(
-      ([tabela]) => !ACESSOS_DESCARTADOS_NA_RESTAURACAO.includes(tabela),
+      ([tabela]) =>
+        !ACESSOS_DESCARTADOS_NA_RESTAURACAO.includes(tabela) &&
+        !MUDADAS_NA_RESTAURACAO.includes(tabela),
     ),
   );
 }

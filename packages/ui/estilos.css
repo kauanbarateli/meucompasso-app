@@ -35,6 +35,10 @@ body {
   width: var(--mc-size-14);
   height: var(--mc-size-14);
 }
+.icone--tamanho-15 {
+  width: var(--mc-size-15);
+  height: var(--mc-size-15);
+}
 .icone--tamanho-16 {
   width: var(--mc-size-16);
   height: var(--mc-size-16);
@@ -306,8 +310,39 @@ body {
   background: transparent;
 }
 
-.botao:is(:hover, [data-exemplo="cursor"]):not(:disabled):not([aria-disabled="true"]) {
+/* Em espera até o código chegar. A aparência só muda se demorar, para a carga rápida não piscar. */
+.botao[data-antes-da-carga]:not([aria-pressed="true"]) {
+  cursor: progress;
+  animation: botao-em-espera var(--mc-duracao-dialogo) var(--mc-curva-andamento)
+    var(--mc-duracao-andamento) forwards;
+}
+
+@keyframes botao-em-espera {
+  to {
+    color: var(--mc-texto-discreto);
+    background: var(--mc-superficie-botao);
+  }
+}
+
+/* Sublinhado é de link. O botão com caixa responde na própria caixa. */
+.botao:not(:where(.botao--texto)):is(:hover, [data-exemplo="cursor"]):not(:disabled):not(
+  [aria-disabled="true"]
+) {
+  filter: var(--mc-filtro-botao-cursor);
+}
+
+/* O de texto tem cara de link, e é sublinhado como um. */
+.botao--texto:is(:hover, [data-exemplo="cursor"]):not(:disabled):not([aria-disabled="true"]) {
   text-decoration: underline;
+}
+
+/* Ligação sem estilo próprio usa a cor de ação, legível nos dois temas, e não o azul do navegador. */
+:where(a) {
+  color: var(--mc-acao-horizonte);
+}
+
+:where(a.botao) {
+  text-decoration: none;
 }
 
 :where(button, input, select, textarea, a, [role="button"]):is(
@@ -336,6 +371,16 @@ body {
   position: relative;
 }
 
+.campo-senha-revelar.botao {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--mc-size-44);
+  min-height: var(--mc-size-44);
+  padding: 0;
+  color: var(--mc-texto-apoio);
+}
+
 .campo input,
 .campo select {
   width: 100%;
@@ -347,6 +392,27 @@ body {
   color: var(--mc-texto-principal);
   font: var(--mc-type-linha);
   letter-spacing: var(--mc-type-linha-tracking);
+}
+
+/* O mesmo controle do campo, com espaço para texto em várias linhas. */
+.campo--area textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding: var(--mc-space-10) var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+  resize: vertical;
+}
+
+.campo--area textarea:disabled {
+  background: var(--mc-superficie-botao);
+  color: var(--mc-texto-discreto);
+  cursor: not-allowed;
 }
 
 .campo--linha {
@@ -400,6 +466,10 @@ body {
   padding-left: var(--mc-space-40);
 }
 
+.campo-controle--acao input {
+  padding-inline-end: calc(var(--mc-size-44) + var(--mc-space-8));
+}
+
 .campo input::placeholder {
   color: var(--mc-texto-apoio);
   opacity: 1;
@@ -432,6 +502,25 @@ body {
   letter-spacing: var(--mc-type-explicacao-tracking);
 }
 
+/* A barra nativa conserva sua semântica e recebe as cores do sistema. */
+.barra-progresso {
+  appearance: none;
+  height: var(--mc-altura-progresso);
+  border: 0;
+  border-radius: var(--mc-radius-4);
+  overflow: hidden;
+  background: var(--mc-superficie-trilha);
+}
+.barra-progresso::-webkit-progress-bar {
+  background: var(--mc-superficie-trilha);
+}
+.barra-progresso::-webkit-progress-value {
+  background: var(--mc-acao-horizonte);
+}
+.barra-progresso::-moz-progress-bar {
+  background: var(--mc-acao-horizonte);
+}
+
 .selecao {
   color: var(--mc-texto-principal);
   font: var(--mc-type-paragrafo);
@@ -460,6 +549,10 @@ body {
   box-shadow: var(--mc-shadow-caixa);
   border-radius: var(--mc-radius-6);
   background: var(--mc-superficie-painel);
+}
+
+.selecao--radio input {
+  border-radius: var(--mc-radius-10);
 }
 
 .selecao--janela input:where(:not(:checked):not(:indeterminate)) {
@@ -502,6 +595,18 @@ body {
 .selecao input:checked + .selecao-marca .selecao-check,
 .selecao input:indeterminate + .selecao-marca .selecao-menos {
   display: block;
+}
+
+.selecao--radio input:checked + .selecao-marca::after {
+  content: "";
+  position: absolute;
+  inset: var(--mc-space-6);
+  border-radius: var(--mc-radius-4);
+  background: var(--mc-superficie-painel);
+}
+
+.selecao--radio input:checked:disabled + .selecao-marca::after {
+  background: var(--mc-texto-discreto);
 }
 
 .lista {
@@ -749,12 +854,22 @@ button.item-lista-conteudo {
 .dialogo-rodape {
   min-height: var(--mc-altura-rodape-dialogo);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--mc-space-12);
   margin-top: auto;
-  padding: var(--mc-space-12) var(--mc-space-25) var(--mc-space-12) var(--mc-space-24);
+  padding: var(--mc-space-12) var(--mc-space-24);
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.dialogo-rodape > * {
+  max-width: 100%;
+}
+
+/* Quando as duas ações não cabem na linha, empilham; a de seguir continua à direita. */
+.dialogo-rodape > :last-child:nth-child(2) {
+  margin-inline-start: auto;
 }
 
 .dialogo-cancelar {
@@ -817,6 +932,19 @@ button.item-lista-conteudo {
 
 .aviso--erro .aviso-icone {
   color: var(--mc-estado-erro);
+}
+
+.esqueleto-com-modelo {
+  position: relative;
+}
+
+.esqueleto-modelo {
+  visibility: hidden;
+}
+
+.esqueleto-sobre-modelo {
+  position: absolute;
+  inset: 0 0 auto;
 }
 
 .esqueleto {
@@ -888,4 +1016,125 @@ button.item-lista-conteudo {
 .bloco .bloco-acao > .botao:has(> svg:only-child) > .icone {
   width: var(--mc-size-18);
   height: var(--mc-size-18);
+}
+
+:root[data-mc-reduzir-movimento] .icone--girar {
+  animation: none;
+}
+
+/* A caixa marcada antes da carga: tracejada e girando até a marcação ser enviada. */
+.selecao input[data-clique-guardado] {
+  border: var(--mc-stroke-1) dashed var(--mc-controle-caixa);
+  border-radius: var(--mc-radius-10);
+  box-shadow: none;
+  cursor: progress;
+  animation: girar var(--mc-duracao-andamento) var(--mc-curva-andamento) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selecao input[data-clique-guardado] {
+    animation: none;
+  }
+}
+
+:root[data-mc-reduzir-movimento] .selecao input[data-clique-guardado] {
+  animation: none;
+}
+
+.recorte-previa {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: calc(var(--recorte-proporcao));
+  max-width: var(--mc-largura-recorte-nativo);
+}
+
+.recorte-previa > img {
+  position: absolute;
+  max-width: none;
+  width: calc(var(--recorte-largura) * 1%);
+  height: calc(var(--recorte-altura) * 1%);
+  left: calc(var(--recorte-esquerda) * -1%);
+  top: calc(var(--recorte-topo) * -1%);
+}
+
+.menu-contexto {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--mc-space-4);
+}
+.menu-contexto-lista {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  display: grid;
+  min-width: var(--mc-largura-menu-contexto);
+  padding: var(--mc-space-4);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-painel);
+}
+
+.rascunho-acoes {
+  display: flex;
+  gap: var(--mc-space-12);
+}
+
+/* Mantém a semântica de grupo sem a moldura nativa do navegador. */
+.grupo {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A ação entregue pela casca fica junto das ações da tela. */
+.acao-do-cabecalho {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+.bloco-titulo-botao {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.bloco-titulo-botao:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+/* A moldura da entrada: marca em cima e um cartão no meio, no site e no app do Mac. */
+.entrada {
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 332px);
+  /* A tela menos o rodapé, para os dois caberem juntos sem rolagem. */
+  min-height: calc(100vh - 72px);
+  gap: var(--mc-space-24);
+  padding: var(--mc-space-34) var(--mc-space-16);
+}
+
+.entrada-marca {
+  text-align: center;
+}
+
+.entrada-marca h1 {
+  margin: 0 0 var(--mc-space-8);
+  font: var(--mc-type-pagina);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+
+.entrada-marca p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
 }

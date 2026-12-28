@@ -21,7 +21,13 @@ import {
   comTexto,
   pausa,
 } from "./janela.ts";
-import { CONTA_A, CONTA_B, servicoDeMentira } from "./servico-de-mentira.ts";
+import {
+  CONTA_A,
+  CONTA_B,
+  EMAIL_A,
+  SENHA_DE_ENSAIO,
+  servicoDeMentira,
+} from "./servico-de-mentira.ts";
 
 const PASTA = process.env.ENSAIO_DA_ENTRADA ?? "";
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
@@ -110,21 +116,21 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
       return {
         marcado: atual.tagName,
         texto: atual.textContent,
-        aVista: atual.matches(":focus-visible"),
+        aVista: getComputedStyle(atual).outlineStyle !== "none",
       };
     `);
 
-  /** O foco está no título da tela, com o contorno que a pessoa vê com o app à frente. */
+  /** O foco está no título da tela, sem contorno: ninguém usou o teclado neste ensaio. */
   async function noTitulo(texto: string) {
     await app.ate(titulo(texto));
     expect(await app.ordem({ acao: "comoAtiva" })).toEqual({ feito: true });
     await app.ate(`document.activeElement.matches(":focus-visible")`);
     const lido = await foco();
-    expect([lido.marcado, lido.texto, lido.aVista]).toEqual(["H3", texto, true]);
+    expect([lido.marcado, lido.texto, lido.aVista]).toEqual(["H1", texto, false]);
   }
 
   const titulo = (texto: string) =>
-    `[...document.querySelectorAll("h3")].some((h) => h.textContent === ${JSON.stringify(texto)})`;
+    `[...document.querySelectorAll("h1, h3")].some((h) => h.textContent === ${JSON.stringify(texto)})`;
   const ultimoPedido = async () => (await app.estado()).abertosFora.at(-1) as string;
   /** As portas que o processo do app está ouvindo. */
   const ouvindo = () =>
@@ -157,12 +163,12 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
 
   it("sem conta, mostra a entrada; cancelar ou fechar o navegador não muda nada", async () => {
     app = await abrir(instalada);
-    await noTitulo("Entre na sua conta");
+    await noTitulo("Que bom ter você aqui");
     expect(temItemNoChaveiro()).toBe(false);
     expect(ouvindo()).toEqual([]);
     await fotografar("entrada");
 
-    await app.js(clicar("Entrar"));
+    await app.js(clicar("Entrar pelo navegador"));
     await noTitulo("Continue no navegador");
     await fotografar("entrada-esperando");
     const primeiro = await ultimoPedido();
@@ -193,18 +199,18 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     expect(servico.estado.instalacoes).toEqual([]);
 
     await app.js(clicar("Cancelar"));
-    await app.ate(titulo("Entre na sua conta"));
+    await app.ate(titulo("Que bom ter você aqui"));
     expect(ouvindo()).toEqual([]);
     await expect(fetch(antigo)).rejects.toThrow();
 
-    await app.js(clicar("Entrar"));
+    await app.js(clicar("Entrar pelo navegador"));
     await app.ate(titulo("Continue no navegador"));
     await noNavegador(await ultimoPedido(), async (pagina) => {
       await pagina.getByRole("link", { name: "Recusar" }).click();
       await expect.poll(() => pagina.textContent("h1")).toBe("Acesso não autorizado.");
     });
     await app.ate(comTexto("Você não autorizou o acesso."));
-    await noTitulo("Entre na sua conta");
+    await noTitulo("Que bom ter você aqui");
     await fotografar("entrada-recusada");
   });
 
@@ -301,6 +307,85 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     await app.ate(comTexto("Nenhuma tarefa para hoje."));
   });
 
+  it("o aviso que fica na janela abre o aceite por cima dela, e o rascunho não se perde", async () => {
+    await escreverNaJanela("Rascunho antes do texto novo");
+    await app.js(`document.documentElement.dataset.mesmaPagina = "sim"; return true;`);
+    const aceite = `document.querySelector(".casca-aceite")`;
+    const link = `[...document.querySelectorAll("dialog a")].find((a) => a.textContent === "Ler e aceitar os textos")`;
+    const noAceite = (nome: string) =>
+      app.js(`
+        [...document.querySelectorAll(".casca-aceite button")].find((b) => b.textContent.trim() === ${JSON.stringify(nome)}).click();
+        return true;
+      `);
+    const intacto = async () => {
+      await app.ate(`!${aceite}`);
+      expect(await mesmaPagina(), "o documento não foi trocado").toBe(true);
+      expect(await app.js<string>(`return ${campoDaTarefa}.value;`)).toBe(
+        "Rascunho antes do texto novo",
+      );
+    };
+
+    servico.estado.aceitesPendentes.add(CONTA_A);
+    await app.js(clicar("Salvar tarefa"));
+    await app.ate(aceite);
+    servico.estado.aceitesPendentes.delete(CONTA_A);
+    await noAceite("Já aceitei");
+    await app.ate(`!${aceite}`);
+    await app.ate(link);
+
+    await app.js(`${link}.click(); return true;`);
+    await app.ate(aceite);
+    expect(await mesmaPagina()).toBe(true);
+    await fotografar("aceite-por-cima-da-janela");
+    await noAceite("Cancelar");
+    await intacto();
+
+    await app.js(`${link}.click(); return true;`);
+    await app.ate(aceite);
+    await app.js(`history.back(); return true;`);
+    await intacto();
+
+    // Pedido de janela nova, como o do menu de contexto. O de fora é o controle: ele chega ao
+    // Swift, que o entrega ao navegador; o do pacote não pode carregar por cima deste documento.
+    const emJanelaNova = (endereco: string) =>
+      app.js(`
+        const a = document.createElement("a");
+        a.href = ${JSON.stringify(endereco)};
+        a.target = "_blank";
+        document.querySelector("dialog").append(a);
+        a.click();
+        a.remove();
+        return true;
+      `);
+    await emJanelaNova("https://exemplo.invalid/controle");
+    await pausa(500);
+    expect((await app.estado()).abertosFora.at(-1)).toBe("https://exemplo.invalid/controle");
+    await emJanelaNova("pacote://app/tarefas");
+    await pausa(1_500);
+    await intacto();
+
+    // Sem data, para a lista de hoje dos passos seguintes continuar vazia.
+    await app.js(`
+      const prazo = document.querySelector("dialog select");
+      prazo.value = "sem_data";
+      prazo.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    `);
+    await app.js(clicar("Salvar tarefa"));
+    await app.ate(comTexto("Tarefa salva"));
+    // Uma tarefa só: o envio recusado vai de novo como estava, com a mesma operação, e o prazo
+    // mudado depois segue como edição dela.
+    const feitos = servico.estado.envios.map(
+      (envio) => JSON.parse(envio.operacao) as { command: string; entity_id: string },
+    );
+    expect(feitos.map((feito) => feito.command)).toEqual(["criarTarefa", "editarTarefa"]);
+    expect(new Set(feitos.map((feito) => feito.entity_id)).size).toBe(1);
+    // Os casos seguintes contam os envios do começo.
+    servico.estado.envios.length = 0;
+    await app.js(`document.querySelector("dialog .dialogo-fechar").click(); return true;`);
+    await app.ate(`!document.querySelector("dialog")`);
+  });
+
   it("acesso encerrado pausa; entrar de novo é a mesma instalação", async () => {
     servico.encerrar();
     await app.js(`window.dispatchEvent(new Event("focus")); return true;`);
@@ -308,7 +393,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     expect(await app.texto()).toContain("Nada foi apagado.");
     await fotografar("pausado");
 
-    await app.js(clicar("Entrar"));
+    await app.js(clicar("Entrar pelo navegador"));
     await app.ate(titulo("Continue no navegador"));
     await autorizar(await ultimoPedido());
     await app.ate(comTexto("Nenhuma tarefa para hoje."));
@@ -317,12 +402,42 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     expect(new Set(servico.estado.instalacoes).size).toBe(1);
   });
 
-  const campoDaTarefa = `document.querySelector("dialog input")`;
-  const escreverNaJanela = async (texto: string) => {
+  /** Preenche e envia os campos de entrar, na tela ou na cobertura. */
+  async function entrarComASenha(dentro: "main" | ".casca-sem-sessao") {
+    const enviar = `document.querySelector('${dentro} button[type="submit"]:not([disabled])')`;
+    await app.ate(enviar);
     await app.js(`
-      [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Adicionar tarefa")).click();
+      const botao = ${enviar};
+      botao.form.elements.email.value = ${JSON.stringify(EMAIL_A)};
+      botao.form.elements.senha.value = ${JSON.stringify(SENHA_DE_ENSAIO)};
+      botao.click();
       return true;
     `);
+  }
+
+  it("acesso pausado: entra com a senha, sem navegador, na mesma instalação", async () => {
+    const [instalacoes, fora] = [
+      servico.estado.instalacoes.length,
+      (await app.estado()).abertosFora.length,
+    ];
+    servico.encerrar();
+    await app.js(`window.dispatchEvent(new Event("focus")); return true;`);
+    await noTitulo("Pausado até entrar de novo");
+
+    await entrarComASenha("main");
+    await app.ate(comTexto("Nenhuma tarefa para hoje."));
+
+    expect(servico.estado.instalacoes).toHaveLength(instalacoes + 1);
+    expect(new Set(servico.estado.instalacoes).size).toBe(1);
+    expect((await app.estado()).abertosFora).toHaveLength(fora);
+  });
+
+  const campoDaTarefa = `document.querySelector("dialog input")`;
+  const escreverNaJanela = async (texto: string) => {
+    // O painel diz "Adicionar tarefa" e a lista, "Nova tarefa", que só liga com o dia sabido.
+    const abrir = `[...document.querySelectorAll("button")].find((b) => !b.disabled && /(Adicionar|Nova) tarefa/.test(b.textContent))`;
+    await app.ate(abrir);
+    await app.js(`${abrir}.click(); return true;`);
     await app.ate(campoDaTarefa);
     // Pelo caminho do teclado, para a tela saber que há texto.
     await app.js(`
@@ -368,7 +483,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     await fotografar("coberta-com-texto");
 
     // Os estados da cobertura, para a conferência visual: esperando o navegador e cancelada.
-    await app.js(clicar("Entrar de novo"));
+    await app.js(clicar("Entrar pelo navegador"));
     await app.ate(comTexto("Continue no navegador. Esta tela espera a entrada."));
     await fotografar("coberta-esperando");
     await app.js(`
@@ -384,7 +499,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
   async function sairEEntrar(como: "Autorizar" | "Outra conta") {
     await app.js(clicar("Sair desta página"));
     await app.ate(titulo("Pausado até entrar de novo"));
-    await app.js(clicar("Entrar"));
+    await app.js(clicar("Entrar pelo navegador"));
     await app.ate(titulo("Continue no navegador"));
     await noNavegador(await ultimoPedido(), async (pagina) => {
       await pagina.getByRole("link", { name: como }).click();
@@ -410,7 +525,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
   /** O botão da cobertura: o navegador abre, a página fica. */
   async function entrarDeNovo(como: "Autorizar" | "Outra conta", antesDoNavegador?: () => unknown) {
     await app.js(`document.documentElement.dataset.mesmaPagina = "sim"; return true;`);
-    await app.js(clicar("Entrar de novo"));
+    await app.js(clicar("Entrar pelo navegador"));
     await app.ate(comTexto("Continue no navegador. Esta tela espera a entrada."));
     await antesDoNavegador?.();
     await noNavegador(await ultimoPedido(), async (pagina) => {
@@ -481,6 +596,30 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     await app.js(clicar("Salvar tarefa"));
     await app.ate(comTexto("Tarefa salva"));
     expect(servico.estado.envios.map((envio) => envio.conta)).toEqual([CONTA_A]);
+    await app.js(`document.querySelector("dialog .dialogo-fechar").click(); return true;`);
+    await app.ate(`!document.querySelector("dialog")`);
+  });
+
+  it("coberta com texto, entra com a senha ali mesmo: a página e o texto ficam", async () => {
+    await cobrirComTexto("Rascunho de quem entra pela senha");
+    await app.js(`document.documentElement.dataset.mesmaPagina = "sim"; return true;`);
+    await fotografar("coberta-com-senha");
+
+    await entrarComASenha(".casca-sem-sessao");
+    await app.ate(`!document.querySelector(".casca-sem-sessao")`);
+
+    expect(await mesmaPagina()).toBe(true);
+    expect(await app.js<string>(`return ${campoDaTarefa}.value;`)).toBe(
+      "Rascunho de quem entra pela senha",
+    );
+    // Sem o texto, a janela fecha e os passos seguintes começam limpos.
+    await app.js(`
+      ${campoDaTarefa}.focus();
+      document.execCommand("selectAll");
+      document.execCommand("delete");
+      return true;
+    `);
+    await app.ate(`${campoDaTarefa}.value === ""`);
     await app.js(`document.querySelector("dialog .dialogo-fechar").click(); return true;`);
     await app.ate(`!document.querySelector("dialog")`);
   });
@@ -612,17 +751,25 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
 
     // Controle: a busca acha o que está nos arquivos.
     await app.ordem({ acao: "gravarMarca", valor: "controle-da-busca" });
-    const controle = await app.ordem<{ arquivos: string[]; lidos: number; entradas?: number }>({
-      acao: "procurar",
-      valor: "controle-da-busca",
-    });
-    expect(controle.arquivos).toContain("marca-de-ensaio.txt");
+    // Uma ordem para todos os valores: a resposta vem na mesma sequência.
+    const procurar = (valores: string[]) =>
+      app.ordem<{
+        achados: { arquivos: string[]; registros?: number }[];
+        lidos: number;
+        entradas?: number;
+      }>({ acao: "procurar", valor: valores.join("\n") });
+    const controle = await procurar(["controle-da-busca"]);
+    expect(controle.achados[0]?.arquivos).toContain("marca-de-ensaio.txt");
     console.log(`arquivos lidos: ${controle.lidos}; entradas de registro: ${controle.entradas}`);
     expect(controle.entradas).toBeDefined();
 
     const segredos = [...servico.estado.segredos];
     expect(segredos.length).toBeGreaterThan(5);
-    for (const valor of segredos) {
+    const { achados } = await procurar(segredos);
+    expect(achados).toHaveLength(segredos.length);
+    // Sem a leitura do registro do sistema a prova reprova, nas duas buscas.
+    expect(controle.achados[0]?.registros, "o registro do sistema foi lido").toBeDefined();
+    for (const [i, valor] of segredos.entries()) {
       expect(pagina.includes(valor), "na página").toBe(false);
       expect(comArgumentos.includes(valor), "em argumento de processo").toBe(false);
       expect(
@@ -630,12 +777,8 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
         "em endereço",
       ).toBe(false);
       expect(`${escrito}${app.escrito()}`.includes(valor), "na saída do app").toBe(false);
-      const achado = await app.ordem<{ arquivos: string[]; registros?: number }>({
-        acao: "procurar",
-        valor,
-      });
-      expect(achado.arquivos, "nos arquivos do app").toEqual([]);
-      expect(achado.registros ?? 0, "nos registros do processo").toBe(0);
+      expect(achados[i]?.arquivos, "nos arquivos do app").toEqual([]);
+      expect(achados[i]?.registros, "nos registros do processo").toBe(0);
     }
     console.log(`segredos procurados: ${segredos.length}`);
   });
@@ -648,7 +791,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     const antes = dialogos();
 
     app = await abrir(instalada);
-    await app.ate(`document.querySelector("h3, h2")`);
+    await app.ate(`document.querySelector("h1, h3, h2")`);
     await pausa(1_500);
     expect((await app.estado()).titulo).toBe("Nome Trocado no Ensaio");
     expect(dialogos(), "abrir o app não pede senha").toBe(antes);
@@ -665,8 +808,8 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
         spawnSync("/usr/bin/security", ["delete-generic-password", "-s", SERVICO_DO_CHAVEIRO]);
       }
       app = await abrir(instalada);
-      await app.ate(titulo("Entre na sua conta"));
-      await app.js(clicar("Entrar"));
+      await app.ate(titulo("Que bom ter você aqui"));
+      await app.js(clicar("Entrar pelo navegador"));
       await app.ate(titulo("Continue no navegador"));
       await autorizar(await ultimoPedido());
     }

@@ -210,6 +210,38 @@ describe("na web", () => {
     expect(await aceitesDe(pessoa.titular)).toEqual([]);
   });
 
+  it.each(["aceite", "sair"] as const)(
+    "%s não age sobre outra conta informada no formulário",
+    async (caminho) => {
+      const a = await ambiente.pessoa();
+      const b = await ambiente.pessoa();
+      const POST =
+        caminho === "aceite" ? await rota() : (await import("../app/api/sair/route.ts")).POST;
+      const sessoes = () =>
+        ambiente.comoAdmin(
+          'SELECT id, "userId" FROM identity."session" WHERE "userId" = ANY($1::uuid[]) ORDER BY id',
+          [[a.titular, b.titular]],
+        );
+      const antes = {
+        sessoes: await sessoes(),
+        a: await aceitesDe(a.titular),
+        b: await aceitesDe(b.titular),
+      };
+      const pedir = (conta: string) =>
+        POST(formulario(`/api/${caminho}`, a.cookie, { ...MARCADO, conta }));
+      const alheia = await pedir(b.titular);
+      const ausente = await pedir(ambiente.novoId());
+      expect(paraOnde(alheia)).toEqual(paraOnde(ausente));
+      expect(alheia.status).toBe(303);
+      expect(await alheia.text()).not.toContain(b.titular);
+      expect({
+        sessoes: await sessoes(),
+        a: await aceitesDe(a.titular),
+        b: await aceitesDe(b.titular),
+      }).toEqual(antes);
+    },
+  );
+
   it("recusa o aceite sem sessão e o vindo de outra origem", async () => {
     const pessoa = await ambiente.pessoa();
     const POST = await rota();

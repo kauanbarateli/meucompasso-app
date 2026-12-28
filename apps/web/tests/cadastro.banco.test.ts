@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import { criarIdentidade } from "@app/servidor/identidade";
-import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
+import { type Ambiente, abrirAmbiente, apagarLinhaDaConta, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
@@ -88,13 +88,38 @@ describe("criar conta", () => {
     expect(lida.status).toBe(200);
   });
 
-  it("decide os atributos do cookie: fora do alcance da página, desta origem, 30 dias", async () => {
-    const [cookie, ...outros] = (await pedir(nova())).cookies;
+  it("aceita aos 53:59 e recusa aos 54:00 antes de criar identidade", async () => {
+    let idade = 53 * 60_000 + 59_000;
+    const consulta = vi.spyOn(montagem().banco.conexoes, "query");
+    const configurar = () =>
+      consulta.mockResolvedValueOnce({ rows: [{ bloqueada: idade >= 54 * 60_000 }] } as never);
+    try {
+      const aceita = nova();
+      configurar();
+      expect((await pedir(aceita)).status).toBe(200);
+      expect(await doEmail(aceita.email)).toHaveLength(1);
+      idade = 54 * 60_000;
+      const recusada = nova();
+      configurar();
+      expect((await pedir(recusada)).status).toBe(503);
+      expect(await doEmail(recusada.email)).toEqual([]);
+    } finally {
+      consulta.mockRestore();
+    }
+  });
 
-    expect(outros).toEqual([]);
-    expect(cookie).toMatch(/^better-auth\.session_token=/);
-    expect(cookie?.split("; ").slice(1).sort()).toEqual(
-      ["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax"].sort(),
+  it("decide os atributos do cookie: fora do alcance da página e desta origem", async () => {
+    const cookies = (await pedir(nova())).cookies;
+    expect(cookies).toHaveLength(2);
+    const sessao = cookies.find((cookie) => cookie.startsWith("better-auth.session_token="));
+    const navegador = cookies.find((cookie) => cookie.startsWith("__Host-draft_browser="));
+    expect(sessao).toMatch(/^better-auth\.session_token=/);
+    expect(sessao?.split("; ").slice(1).sort()).toEqual(
+      ["HttpOnly", "Max-Age=34560000", "Path=/", "SameSite=Lax"].sort(),
+    );
+    expect(navegador).toMatch(/^__Host-draft_browser=[A-Za-z0-9_-]{43};/);
+    expect(navegador?.split("; ").slice(1).sort()).toEqual(
+      ["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax", "Secure"].sort(),
     );
   });
 
@@ -145,7 +170,13 @@ describe("criar conta", () => {
 
       const repetido = await pedir(dados);
 
-      expect([repetido.status, repetido.cookies.length]).toEqual([200, 1]);
+      expect([repetido.status, repetido.cookies.length]).toEqual([200, 2]);
+      expect(
+        repetido.cookies.filter((cookie) => cookie.includes("better-auth.session_token=")),
+      ).toHaveLength(1);
+      expect(
+        repetido.cookies.filter((cookie) => cookie.startsWith("__Host-draft_browser=")),
+      ).toHaveLength(1);
       expect(await oQueFicou()).toEqual([{ usuarios: 1, credenciais: 1, sessoes: 1 }]);
       expect(await doEmail(dados.email)).toEqual([
         expect.objectContaining({ timezone: "America/Manaus" }),
@@ -160,7 +191,13 @@ describe("criar conta", () => {
 
     expect(segunda.status).toBe(200);
     expect(segunda.corpo.data).toEqual(primeira.corpo.data);
-    expect(segunda.cookies).toHaveLength(1);
+    expect(segunda.cookies).toHaveLength(2);
+    expect(
+      segunda.cookies.filter((cookie) => cookie.includes("better-auth.session_token=")),
+    ).toHaveLength(1);
+    expect(
+      segunda.cookies.filter((cookie) => cookie.startsWith("__Host-draft_browser=")),
+    ).toHaveLength(1);
     expect(await doEmail(dados.email)).toEqual([
       expect.objectContaining({ name: "Clara Sintética", timezone: "America/Manaus" }),
     ]);
@@ -287,7 +324,12 @@ describe("criar conta", () => {
       }),
     );
 
-    expect([resposta.status, resposta.headers.getSetCookie().length]).toEqual([200, 1]);
+    const cookies = resposta.headers.getSetCookie();
+    expect([resposta.status, cookies.length]).toEqual([200, 2]);
+    expect(cookies.filter((cookie) => cookie.includes("better-auth.session_token="))).toHaveLength(
+      1,
+    );
+    expect(cookies.filter((cookie) => cookie.startsWith("__Host-draft_browser="))).toHaveLength(1);
   });
 
   it("recusa o e-mail como senha", async () => {
@@ -336,6 +378,28 @@ describe("criar conta", () => {
 
     expect((await pedir(dados, { origin })).status).toBe(403);
     expect(await doEmail(dados.email)).toEqual([]);
+  });
+
+  it("a pausa informa a situação e mantém a entrada disponível", async () => {
+    vi.stubEnv("CADASTRO_PAUSADO", "sim");
+    try {
+      const dados = nova();
+      const resposta = await pedir(dados);
+      expect(resposta.status).toBe(503);
+      expect(resposta.corpo).toMatchObject({ error: { code: "cadastro_pausado" } });
+      expect(await doEmail(dados.email)).toEqual([]);
+      const { POST: entrar } = await import("../app/api/entrar/route.ts");
+      const entrada = await entrar(
+        new Request(`${ORIGEM}/api/entrar`, {
+          method: "POST",
+          headers: { origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({ email: dados.email, senha: dados.senha }),
+        }),
+      );
+      expect(entrada.status).toBe(401);
+    } finally {
+      vi.stubEnv("CADASTRO_PAUSADO", "nao");
+    }
   });
 
   it("com o interruptor desligado, não existe", async () => {
@@ -478,7 +542,76 @@ describe("o aceite dos textos", () => {
           AND has_table_privilege('app_person', c.confrelid, 'DELETE')`,
     );
 
-    expect(caminhos).toEqual([]);
+    // Aceita só a filha que não fica na cópia de ninguém sem aviso. Nenhuma delas tem linha na
+    // lista de exclusões da cópia de segurança, que hoje só recebe contas.
+    const permitidos: { pai: string; filha: string; motivo: string }[] = [
+      {
+        pai: "projects",
+        filha: "project_clickup_tasks",
+        motivo:
+          "o vínculo externo não entra na cópia do aparelho; a exportação lê a tabela atual no retrato",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_derivatives",
+        motivo: "o derivado não sobrevive à transcrição; não tem linha própria no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_summary_state",
+        motivo: "o andamento é da transcrição; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_search_entries",
+        motivo:
+          "o índice é derivado da transcrição, fica fora da cópia e não tem linha própria no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_suggestion_state",
+        motivo: "a procura sai com a transcrição e é anotada no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_suggestion_decisions",
+        motivo: "a decisão sai com a transcrição e é anotada no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_event_links",
+        motivo: "o vínculo é da transcrição; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "google_calendars",
+        filha: "meeting_event_links",
+        motivo: "o vínculo aponta o calendário; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "google_calendars",
+        filha: "meeting_calendar_rules",
+        motivo: "a regra não vale sem o calendário; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "meeting_calendar_rules",
+        filha: "meeting_occurrence_refs",
+        motivo: "referência opaca e com prazo; não tem linha própria no diário",
+      },
+      {
+        pai: "connections",
+        filha: "google_drive_items",
+        motivo: "a referência fica, sem a conexão; Conexões a solta e anota antes",
+      },
+    ];
+    for (const { pai, filha } of permitidos) {
+      expect(caminhos).toContainEqual({ pai, filha });
+    }
+    expect(
+      caminhos.filter(
+        ({ pai, filha }) =>
+          !permitidos.some((permitido) => permitido.pai === pai && permitido.filha === filha),
+      ),
+    ).toEqual([]);
   });
 
   it("a exclusão da conta leva os aceites junto", async () => {
@@ -487,8 +620,9 @@ describe("o aceite dos textos", () => {
     const titular = corpo.data.conta as Id;
 
     await montagem().banco.comoPessoa(titular, (banco) =>
-      CONTA.dadosDaConta.excluir({ banco, titular } as never),
+      CONTA.dadosDaConta.excluirDoTitular({ banco, titular } as never),
     );
+    await apagarLinhaDaConta(montagem().banco, titular);
 
     expect(await aceitesDe(dados.email)).toEqual([]);
     expect((await doEmail(dados.email))[0]?.timezone).toBeNull();
@@ -501,8 +635,9 @@ describe("o aceite dos textos", () => {
 
     // Mesmo pedindo pela outra conta, sai a de quem abriu a transação.
     await montagem().banco.comoPessoa(titularDeA, (banco) =>
-      CONTA.dadosDaConta.excluir({ banco, titular: titularDeB } as never),
+      CONTA.dadosDaConta.excluirDoTitular({ banco, titular: titularDeB } as never),
     );
+    await apagarLinhaDaConta(montagem().banco, titularDeA);
 
     expect(await aceitesDe(a.email)).toEqual([]);
     expect((await doEmail(a.email))[0]?.timezone).toBeNull();

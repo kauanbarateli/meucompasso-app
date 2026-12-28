@@ -1,6 +1,9 @@
+import { diaCivil } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   Dialogo,
@@ -24,6 +27,7 @@ import {
 import { edicaoDeTarefa, LIMITES, tarefaPedida } from "../contrato.ts";
 import { recusaDaTarefa, type Tarefa } from "../dominio.ts";
 import { type AcaoRegistradaDaTarefa, LimiteDaAcaoRegistrada } from "./acoes-registradas.tsx";
+import { EscolhaPorCampo } from "./escolha-por-campo.tsx";
 import { type Acao, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 
 const rotulos = {
@@ -46,6 +50,9 @@ const texto = (valor: string | null) => valor || "Vazio";
 
 type Props = {
   id: string;
+  projeto?: string | undefined;
+  indisponivel?: boolean;
+  motivoIndisponivel?: string | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   acionador: HTMLButtonElement | null;
   focoAlternativo: RefObject<HTMLElement | null>;
@@ -54,10 +61,16 @@ type Props = {
   aoExcluir: (tarefa: Tarefa) => Promise<void>;
   aoExecutar: (tarefa: Tarefa, acao: Acao) => Promise<Tarefa | null>;
   confirmarEnvio?: (() => Promise<boolean>) | undefined;
+  salvarLocal?:
+    | ((tarefa: Tarefa, changes: Record<string, string | null>) => Promise<Tarefa | null>)
+    | undefined;
 };
 
 export function Detalhe({
   id,
+  projeto,
+  indisponivel = false,
+  motivoIndisponivel,
   acoesExtras,
   acionador,
   focoAlternativo,
@@ -66,9 +79,11 @@ export function Detalhe({
   aoExcluir,
   aoExecutar,
   confirmarEnvio,
+  salvarLocal,
 }: Props) {
-  const { dados, ids, relogio } = useCliente();
+  const { dados, ids, relogio, segurarJanelas } = useCliente();
   const dialogo = useRef<HTMLDialogElement>(null);
+  const destinoAoFechar = useRef<(() => void) | null>(null);
   const fecharBotao = useRef<HTMLButtonElement>(null);
   const tituloComparacao = useRef<HTMLHeadingElement>(null);
   const manterTarefa = useRef<HTMLButtonElement>(null);
@@ -85,6 +100,7 @@ export function Detalhe({
   const [compararCom, setCompararCom] = useState<Tarefa | null>(null);
   const [escolhas, setEscolhas] = useState<Escolhas>({});
   const [erro, setErro] = useState<string | null>(null);
+  const [quedaDeRede, setQuedaDeRede] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [ocupada, setOcupada] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
@@ -105,10 +121,70 @@ export function Detalhe({
     (campo) => envolvidos.has(campo) && atual?.[campo] !== rascunho?.[campo],
   );
   useProtegerRascunho(alterados.length > 0);
+  const protegido = useRascunhoProtegido({
+    tela: "detalhe-tarefa",
+    registro: id,
+    queda: quedaDeRede,
+    atual:
+      original && rascunho && alterados.length
+        ? {
+            tela: "detalhe-tarefa",
+            registro: id,
+            versao: original.version,
+            titulo: rascunho.title ?? "",
+            descricao: rascunho.description ?? "",
+            prazo: rascunho.due_on,
+            hora: rascunho.due_time,
+            base: {
+              titulo: original.title,
+              descricao: original.description ?? "",
+              prazo: original.due_on,
+              hora: original.due_time ?? null,
+            },
+          }
+        : null,
+    aoContinuar: (guardado) => {
+      if (!original) {
+        setErro("Aguarde a leitura da tarefa para retomar.");
+        return false;
+      }
+      if (original.version !== guardado.versao && !guardado.base) {
+        setErro("A tarefa mudou e este rascunho antigo não tem os valores para comparação.");
+        return false;
+      }
+      const atual = original;
+      if (guardado.base && guardado.versao !== null) {
+        try {
+          const prazo = guardado.base.prazo ? diaCivil(guardado.base.prazo) : null;
+          setOriginal({
+            ...original,
+            version: guardado.versao,
+            title: guardado.base.titulo,
+            description: guardado.base.descricao,
+            due_on: prazo,
+            due_time: guardado.base.hora,
+          });
+        } catch {
+          setErro("Não foi possível ler a data original do rascunho.");
+          return false;
+        }
+      }
+      setRascunho({
+        title: guardado.titulo,
+        description: guardado.descricao,
+        due_on: guardado.prazo,
+        due_time: guardado.hora,
+      });
+      if (atual.version !== guardado.versao) setCompararCom(atual);
+      setEscolhas({});
+      return true;
+    },
+  });
 
   // A resposta pode chegar depois de a pessoa começar a escrever.
   const receberLeitura = useEffectEvent((tarefa: Tarefa) => {
     if (aguardando.current || envioSemRecibo.current || fechamentoPendente) return;
+    if (tarefaVisivel && tarefa.version < tarefaVisivel.version) return;
     if (alterados.length > 0 && tarefa.version === tarefaVisivel?.version) return;
     mostrarLeitura(tarefa);
   });
@@ -143,6 +219,7 @@ export function Detalhe({
   }, [dados, id, tentativa]);
 
   function editar(campo: CampoEditavel, valor: string | null) {
+    if (indisponivel) return;
     setRascunho(
       (antes) =>
         antes && {
@@ -190,12 +267,25 @@ export function Detalhe({
       if (internas) for (const interna of [...internas].reverse()) interna.close();
       pedirDescarte();
     },
-    aoFechar,
+    aoFechar: () => {
+      const destino = destinoAoFechar.current;
+      destinoAoFechar.current = null;
+      aoFechar();
+      if (destino) setTimeout(destino);
+    },
   });
 
   function pedirFechamento() {
     if (!alterados.length) fechar();
     else pedirDescarte();
+  }
+
+  function aposFechar(acao: () => void) {
+    const coberta =
+      typeof segurarJanelas === "function" ? segurarJanelas() : Boolean(segurarJanelas);
+    if (!dialogo.current?.open || aguardando.current || confirmarDescarte || coberta) return;
+    destinoAoFechar.current = acao;
+    pedirFechamento();
   }
 
   useLayoutEffect(() => {
@@ -214,6 +304,7 @@ export function Detalhe({
   }
 
   function descartarRascunho() {
+    void protegido.finalizar();
     if (original) mostrarTarefa(original);
     setConfirmarDescarte(false);
     setFechamentoPendente(true);
@@ -229,12 +320,14 @@ export function Detalhe({
   }
 
   function confirmarSalvamento(tarefa: Tarefa) {
+    void protegido.finalizar();
     mostrarTarefa(tarefa);
     aoAtualizar(tarefa);
     setFechamentoPendente(true);
   }
 
   async function executar(acao: () => Promise<void>) {
+    if (indisponivel) return;
     if (aguardando.current) return;
     aguardando.current = true;
     setOcupada(true);
@@ -242,7 +335,15 @@ export function Detalhe({
     try {
       await acao();
     } catch (falha) {
-      setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      if (
+        falha instanceof FalhaDeDados &&
+        ["sem_internet", "sem_resposta"].includes(falha.codigo)
+      ) {
+        setQuedaDeRede(true);
+        setErro(avisoSemServico("Sem resposta. Confira a conexão e tente de novo."));
+      } else {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      }
     } finally {
       aguardando.current = false;
       setOcupada(false);
@@ -250,7 +351,7 @@ export function Detalhe({
   }
 
   async function ler() {
-    return (await dados.consultar("detalheDaTarefa", { id })) as Tarefa;
+    return (await dados.consultar("detalheDaTarefa", { id }, { somenteServico: true })) as Tarefa;
   }
 
   function mostrarLeitura(lida: Tarefa) {
@@ -278,6 +379,36 @@ export function Detalhe({
     evento.preventDefault();
     if (!original || !rascunho || conflitos.some((campo) => !escolhas[campo])) return;
     await executar(async () => {
+      if (salvarLocal) {
+        const vista = compararCom ?? original;
+        const vistos = valoresDe(vista);
+        const novos = { ...vistos };
+        for (const campo of envolvidos) {
+          if (escolhas[campo] !== "atual") novos[campo] = rascunho[campo];
+        }
+        const motivo = recusaDaTarefa({
+          title: novos.title ?? "",
+          description: novos.description ?? "",
+          due_on: novos.due_on,
+        });
+        if (motivo) throw new Error(motivo);
+        if (novos.due_time && !novos.due_on) throw new Error("Informe o dia para usar uma hora.");
+        const mudados = campos.filter((campo) => vistos[campo] !== novos[campo]);
+        if (mudados.includes("due_time") && !mudados.includes("due_on")) mudados.push("due_on");
+        if (mudados.includes("due_on") && !novos.due_on && !mudados.includes("due_time"))
+          mudados.push("due_time");
+        if (!mudados.length) {
+          await confirmarSalvamento(vista);
+          return;
+        }
+        const changes = Object.fromEntries(mudados.map((campo) => [campo, novos[campo]]));
+        if (!edicaoDeTarefa.safeParse(changes).success)
+          throw new Error("Confira o prazo e a hora.");
+        const salva = await salvarLocal(vista, changes);
+        if (!salva) throw new Error("Não foi possível abrir a tarefa neste Mac.");
+        await confirmarSalvamento(salva);
+        return;
+      }
       // Se a resposta se perdeu, só o mesmo envelope pode confirmar o que aconteceu.
       const anterior = envioSemRecibo.current;
       const lida = anterior ? null : await ler();
@@ -379,6 +510,9 @@ export function Detalhe({
           </Botao>
         </DialogoCabecalho>
         <DialogoCorpo>
+          {!confirmarDescarte && protegido.porta && (
+            <AvisoDeRascunho estado={protegido} Botao={Botao} />
+          )}
           {confirmarDescarte && (
             <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
               <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>
@@ -387,6 +521,7 @@ export function Detalhe({
                   ref={continuarEditando}
                   variante="contorno"
                   onClick={() => {
+                    destinoAoFechar.current = null;
                     voltouAoRascunho.current = true;
                     setConfirmarDescarte(false);
                   }}
@@ -451,18 +586,21 @@ export function Detalhe({
                       form={formulario}
                       rows={1}
                       value={rascunho.title ?? ""}
-                      readOnly={ocupada || !!envioSemRecibo.current}
+                      readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                       onChange={(evento) => editar("title", evento.currentTarget.value)}
                     />
                   </div>
                 </div>
+                <p className="tarefa-origem-projeto">
+                  {["Pessoal", projeto].filter(Boolean).join(" · ")}
+                </p>
                 <div className="campo">
                   <label htmlFor={`${nome}-descricao`}>Descrição</label>
                   <textarea
                     id={`${nome}-descricao`}
                     form={formulario}
                     value={rascunho.description ?? ""}
-                    readOnly={ocupada || !!envioSemRecibo.current}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                     onChange={(evento) => editar("description", evento.currentTarget.value)}
                   />
                 </div>
@@ -473,7 +611,7 @@ export function Detalhe({
                     rotulo="Prazo"
                     type="date"
                     value={rascunho.due_on ?? ""}
-                    readOnly={ocupada || !!envioSemRecibo.current}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                     onChange={(evento) => editar("due_on", evento.currentTarget.value || null)}
                   />
                   <Campo
@@ -483,7 +621,7 @@ export function Detalhe({
                     type="time"
                     value={rascunho.due_time ?? ""}
                     disabled={!rascunho.due_on}
-                    readOnly={ocupada || !!envioSemRecibo.current}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                     onChange={(evento) => editar("due_time", evento.currentTarget.value || null)}
                   />
                 </div>
@@ -495,7 +633,7 @@ export function Detalhe({
                     <Botao
                       variante="suave"
                       key={acao}
-                      disabled={ocupada || !!envioSemRecibo.current}
+                      disabled={indisponivel || ocupada || !!envioSemRecibo.current}
                       onClick={() =>
                         void executar(() =>
                           agirNaFolha(async () => {
@@ -515,7 +653,9 @@ export function Detalhe({
                 <Botao
                   ref={pedirExclusao}
                   variante="texto"
-                  disabled={ocupada || !!envioSemRecibo.current || confirmarExclusao}
+                  disabled={
+                    indisponivel || ocupada || !!envioSemRecibo.current || confirmarExclusao
+                  }
                   onClick={() => setConfirmarExclusao(true)}
                 >
                   Excluir tarefa
@@ -564,35 +704,28 @@ export function Detalhe({
                       </p>
                     )}
                     {externos.map((campo) => (
-                      <fieldset key={campo}>
-                        <legend>{rotulos[campo]}</legend>
+                      <EscolhaPorCampo
+                        key={campo}
+                        legenda={rotulos[campo]}
+                        nome={`${nome}-${campo}`}
+                        formulario={formulario}
+                        escolha={escolhas[campo]}
+                        aoEscolher={(lado) => setEscolhas({ ...escolhas, [campo]: lado })}
+                        opcoes={
+                          conflitos.includes(campo)
+                            ? [
+                                {
+                                  valor: "meu",
+                                  rotulo: `Manter meu valor: ${texto(rascunho[campo])}`,
+                                },
+                                { valor: "atual", rotulo: "Usar valor atual" },
+                              ]
+                            : undefined
+                        }
+                      >
                         <p>Antes: {texto(base[campo])}</p>
                         <p>Agora: {texto(atual[campo])}</p>
-                        {conflitos.includes(campo) && (
-                          <>
-                            <label>
-                              <input
-                                type="radio"
-                                form={formulario}
-                                name={`${nome}-${campo}`}
-                                checked={escolhas[campo] === "meu"}
-                                onChange={() => setEscolhas({ ...escolhas, [campo]: "meu" })}
-                              />{" "}
-                              Manter meu valor: {texto(rascunho[campo])}
-                            </label>
-                            <label>
-                              <input
-                                type="radio"
-                                form={formulario}
-                                name={`${nome}-${campo}`}
-                                checked={escolhas[campo] === "atual"}
-                                onChange={() => setEscolhas({ ...escolhas, [campo]: "atual" })}
-                              />{" "}
-                              Usar valor atual
-                            </label>
-                          </>
-                        )}
-                      </fieldset>
+                      </EscolhaPorCampo>
                     ))}
                   </section>
                 )}
@@ -611,11 +744,13 @@ export function Detalhe({
                   evento.stopPropagation();
                 }}
               >
-                {acoesExtras.map(({ id: idDaAcao, Acao }) => (
-                  <LimiteDaAcaoRegistrada key={idDaAcao}>
-                    <Acao tarefa={{ id: tarefaVisivel.id, title: tarefaVisivel.title }} />
-                  </LimiteDaAcaoRegistrada>
-                ))}
+                {acoesExtras
+                  .filter((acao) => !acao.posicao)
+                  .map(({ id: idDaAcao, Acao }) => (
+                    <LimiteDaAcaoRegistrada key={idDaAcao}>
+                      <Acao tarefa={tarefaVisivel} />
+                    </LimiteDaAcaoRegistrada>
+                  ))}
               </div>
             </>
           ) : null}
@@ -627,15 +762,37 @@ export function Detalhe({
           <Botao
             type="submit"
             form={formulario}
+            aria-describedby={indisponivel ? motivoIndisponivel : undefined}
             carregando={ocupada}
-            disabled={confirmarDescarte || !original || conflitos.some((campo) => !escolhas[campo])}
+            disabled={
+              indisponivel ||
+              confirmarDescarte ||
+              !original ||
+              conflitos.some((campo) => !escolhas[campo])
+            }
           >
-            {envioSemRecibo.current
-              ? "Tentar envio de novo"
-              : compararCom
-                ? "Confirmar e salvar"
-                : "Salvar"}
+            {indisponivel
+              ? "Salvar"
+              : envioSemRecibo.current
+                ? "Tentar envio de novo"
+                : compararCom
+                  ? "Confirmar e salvar"
+                  : "Salvar"}
           </Botao>
+          {tarefaVisivel &&
+            !ocupada &&
+            !confirmarDescarte &&
+            acoesExtras
+              ?.filter(
+                (acao) =>
+                  acao.posicao === "rodape" &&
+                  (!acao.somenteConcluida || tarefaVisivel.status === "done"),
+              )
+              .map(({ id: idDaAcao, Acao }) => (
+                <LimiteDaAcaoRegistrada key={idDaAcao}>
+                  <Acao tarefa={tarefaVisivel} aposFechar={aposFechar} />
+                </LimiteDaAcaoRegistrada>
+              ))}
         </DialogoRodape>
       </div>
     </Dialogo>

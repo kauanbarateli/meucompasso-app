@@ -4,11 +4,16 @@
  */
 import { fuso, instante } from "@app/base/tempo";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
-import { temCookieDeSessao } from "@app/servidor/identidade";
+import { Recusa } from "@app/servidor/api";
+import { comPrazoDaCopia } from "@app/servidor/banco";
+import { lerComSessao, temCookieDeSessao } from "@app/servidor/identidade";
 import { exigidos, textosAtuais, versaoAtual } from "../legal/textos.ts";
 import type { Documento } from "../legal/versao.ts";
+import { cadastroPausado } from "./cadastro.ts";
 import { responder } from "./entrada.ts";
 import { montagem } from "./montagem.ts";
+import { reservarCadastro } from "./teto-de-cadastro.ts";
+import { destinoDaVolta, nomeDaVolta } from "./volta.ts";
 
 async function sessaoDaWeb(pedido: Request) {
   if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
@@ -21,7 +26,7 @@ async function sessaoDaWeb(pedido: Request) {
  * O que o titular ainda precisa aceitar. Sem conta (o cadastro parou no meio), tudo, e a
  * conta nasce com o aceite.
  */
-async function pendentes(titular: Parameters<typeof aceitar>[1]) {
+export async function pendentes(titular: Parameters<typeof aceitar>[1]) {
   const conta = await montagem().banco.lerComoPessoa(titular, (banco) =>
     contaNoServidor.ler(banco, titular),
   );
@@ -30,7 +35,11 @@ async function pendentes(titular: Parameters<typeof aceitar>[1]) {
         ([documento, versao]) => (conta.aceitos?.[documento] ?? 0) < versao,
       )
     : Object.entries(textosAtuais());
-  return { semConta: !conta, faltam: faltam.map(([documento]) => documento as Documento) };
+  return {
+    semConta: !conta,
+    fuso: conta?.fuso ?? null,
+    faltam: faltam.map(([documento]) => documento as Documento),
+  };
 }
 
 /** Para a tela de aceite. Nulo: sem sessão. */
@@ -38,11 +47,11 @@ export async function aceitePendente(cookie: string | null) {
   if (!temCookieDeSessao(cookie)) return null;
   const sessao = await sessaoDaWeb(new Request(montagem().origem, { headers: { cookie } }));
   if (!sessao) return null;
-  const { semConta, faltam } = await pendentes(sessao.titular);
-  return { conta: sessao.titular, semConta, textos: faltam.map(versaoAtual) };
+  const { semConta, fuso, faltam } = await pendentes(sessao.titular);
+  return { conta: sessao.titular, semConta, fuso, textos: faltam.map(versaoAtual) };
 }
 
-const regiaoEscolhida = (valor: FormDataEntryValue | null) => {
+export const regiaoEscolhida = (valor: FormDataEntryValue | null) => {
   try {
     return typeof valor === "string" ? fuso(valor) : null;
   } catch {
@@ -65,12 +74,17 @@ const daTelaDoAceite = (parametros: Record<string, string | null>) => {
 export async function antesDoAceite(pedido: Request): Promise<Response | null> {
   if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
   const sessao = await sessaoDaWeb(pedido);
-  if (!sessao || !(await pendentes(sessao.titular)).faltam.length) return null;
+  if (!sessao) return null;
+  let faltam: Awaited<ReturnType<typeof pendentes>>["faltam"];
+  try {
+    ({ faltam } = await pendentes(sessao.titular));
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "conta_suspensa") return para("/conta-suspensa");
+    throw erro;
+  }
+  if (!faltam.length) return null;
   const { pathname, search } = new URL(pedido.url);
-  return para(
-    daTelaDoAceite({ voltar: `${pathname}${search}` }),
-    sessao.cabecalhos?.getSetCookie(),
-  );
+  return para(daTelaDoAceite({ voltar: `${pathname}${search}` }));
 }
 
 const para = (destino: string, cookies: string[] = []) => {
@@ -87,27 +101,54 @@ const recusar = (status: number, code: string) =>
  * navegador não herda o que a pessoa marcou na anterior.
  */
 async function entradaDoFormulario(pedido: Request) {
-  const { origem } = montagem();
+  const { origem, identidade, relogio } = montagem();
   if (pedido.headers.get("origin") !== origem) return recusar(403, "sem_permissao");
+  const inicioDaSessao = relogio.agora();
   const sessao = await sessaoDaWeb(pedido);
   if (!sessao) return recusar(401, "sem_sessao");
-  const campos = await pedido.formData().catch(() => new FormData());
+  let lido: Awaited<ReturnType<typeof lerComSessao<FormData>>>;
+  try {
+    lido = await lerComSessao(
+      sessao,
+      relogio,
+      () => pedido.formData().catch(() => new FormData()),
+      (agora) => identidade.sessaoDe(pedido, agora, { renovar: false }),
+      inicioDaSessao,
+    );
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "sem_sessao") return recusar(401, "sem_sessao");
+    throw erro;
+  }
+  if (lido.sessao.canal !== "web") return recusar(401, "sem_sessao");
+  const { corpo: campos } = lido;
   if (campos.get("conta") !== sessao.titular) {
     const voltar = destinoDeVolta(campos.get("voltar"));
-    return para(daTelaDoAceite({ erro: "conta", voltar }), sessao.cabecalhos?.getSetCookie());
+    const volta = nomeDaVolta(campos.get("volta"));
+    return para(daTelaDoAceite({ erro: "conta", voltar, volta }));
   }
-  return { sessao, campos };
+  return { sessao: lido.sessao, campos };
 }
 
 export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   const entrada = await entradaDoFormulario(pedido);
   if (entrada instanceof Response) return entrada;
   const { sessao, campos } = entrada;
-  const renovados = sessao.cabecalhos?.getSetCookie() ?? [];
-  const { semConta, faltam } = await pendentes(sessao.titular);
+  let situacao: Awaited<ReturnType<typeof pendentes>>;
+  try {
+    situacao = await pendentes(sessao.titular);
+  } catch (erro) {
+    if (erro instanceof Recusa && erro.codigo === "conta_suspensa") {
+      return para("/conta-suspensa");
+    }
+    throw erro;
+  }
+  const { semConta, faltam } = situacao;
   const voltar = destinoDeVolta(campos.get("voltar"));
-  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }), renovados);
-  if (!faltam.length) return para(voltar ?? "/", renovados);
+  const volta = nomeDaVolta(campos.get("volta"));
+  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar, volta }));
+  // A autorização que esperava vale mais; depois, a tela que o app pediu.
+  const depois = voltar ?? destinoDaVolta(volta) ?? "/";
+  if (!faltam.length) return para(depois);
   if (campos.get("aceite") !== "on") return tentarDeNovo("marque");
 
   const atuais = textosAtuais();
@@ -117,21 +158,46 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   }
   const regiao = semConta ? regiaoEscolhida(campos.get("fuso")) : null;
   if (semConta && !regiao) return tentarDeNovo("fuso");
-  const gravados = await aceitar(
-    montagem().banco,
-    sessao.titular,
-    Object.fromEntries(faltam.map((documento) => [documento, atuais[documento] as number])),
-    regiao ? { fuso: regiao, agora: instante(montagem().relogio.agora()) } : undefined,
-  );
+  if (semConta && cadastroPausado()) return tentarDeNovo("pausado");
+  const servico = montagem();
+  const gravados = await comPrazoDaCopia(servico.banco, async () => {
+    const vaga = semConta ? await reservarCadastro(servico.banco.conexoes) : undefined;
+    if (vaga === null) return null;
+    const registros = await aceitar(
+      servico.banco,
+      sessao.titular,
+      Object.fromEntries(faltam.map((documento) => [documento, atuais[documento] as number])),
+      regiao ? { fuso: regiao, agora: instante(servico.relogio.agora()) } : undefined,
+    );
+    await vaga?.concluir(sessao.titular);
+    return registros;
+  });
+  if (!gravados) return tentarDeNovo("teto");
   // Só a contagem por versão, como no cadastro.
   for (const { documento, versao } of gravados) {
     console.log(JSON.stringify({ evento: "aceite", documento, versao, contagem: 1 }));
   }
-  return para(voltar ?? "/", renovados);
+  return para(depois);
 }
 
 export async function sairPelaRota(pedido: Request): Promise<Response> {
   const entrada = await entradaDoFormulario(pedido);
   if (entrada instanceof Response) return entrada;
-  return para("/", await montagem().identidade.sair(pedido));
+  try {
+    return para("/", await montagem().identidade.sair(pedido));
+  } catch {
+    // A mesma falha precisa ser legível também quando o formulário funciona sem JavaScript.
+    return new Response(
+      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Não foi possível sair</title><main><h1>Não foi possível sair.</h1><p>Tente de novo.</p><a href="/">Voltar ao aplicativo</a></main></html>',
+      {
+        status: 503,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  }
 }

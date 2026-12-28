@@ -373,11 +373,41 @@ describe("dados", () => {
         fazer({ banco, titular: pessoa.titular } as never),
       );
     const { dadosDaConta } = cena.operacoes.modulo;
+    if (dadosDaConta.soNoAplicativo) throw new Error("As operações participam da exportação.");
 
-    const exportado = await de(a, dadosDaConta.exportar);
-    await de(a, dadosDaConta.excluir);
+    const exportado = (await de(a, dadosDaConta.exportar)) as { operacoes: object[] };
+    await de(a, dadosDaConta.excluirDoTitular);
 
     expect(exportado).toMatchObject({ operacoes: [{ content: CONTEUDO }] });
+    const inventario = cena.operacoes.modulo.inventario.find(
+      ({ tabela }) => tabela === "public.external_operations",
+    );
+    if (!inventario) throw new Error("Inventário de operações ausente.");
+    const foraDaCopia = [
+      // Chaves internas de vínculo com a conta local e a conectada.
+      "owner_id",
+      "connection_id",
+      // Concorrência e registro interno de gravações. O histórico leva o canal da confirmação.
+      "version",
+      "revision",
+      "changed_channel",
+      "changed_at",
+      // Estado interno de execução e conferência. A cópia leva a situação do histórico.
+      "reason",
+      "called_at",
+      "effect_until",
+      "claim_until",
+      "uncertain_at",
+      "next_check_at",
+      "checks",
+    ];
+    const colunas = Object.keys(inventario.colunas);
+    expect(colunas).toEqual(expect.arrayContaining(foraDaCopia));
+    const registro = exportado.operacoes[0];
+    if (!registro) throw new Error("Operação esperada na cópia.");
+    expect(Object.keys(registro).sort()).toEqual(
+      colunas.filter((coluna) => !foraDaCopia.includes(coluna)).sort(),
+    );
     expect(await cena.ambiente.comoAdmin("SELECT owner_id FROM external_operations")).toEqual([
       { owner_id: b.titular },
     ]);

@@ -22,17 +22,33 @@ it("leva os aparelhos da própria conta, com nome, versão e último contato", a
   await registrar(ana.titular, "Mac de Ana", "a".repeat(43));
   await registrar(beto.titular, "Mac de Beto", "b".repeat(43));
 
-  const dados = (await ambiente.banco.comoPessoa(ana.titular, (banco) =>
-    contaNoServidor.dadosDaConta.exportar({ banco, titular: ana.titular } as never),
-  )) as { aparelhos: Record<string, unknown>[] };
-
-  expect(dados.aparelhos).toEqual([
+  const parte = contaNoServidor.dadosDaConta.partesAdicionais?.find(
+    ({ tipo }) => tipo === "aparelhos",
+  );
+  if (!parte) throw new Error("A conta precisa exportar os aparelhos.");
+  const aparelhos = await ambiente.banco.comoPessoa(ana.titular, (banco) =>
+    parte.ler({ banco, titular: ana.titular } as never, null, 1),
+  );
+  expect(aparelhos.depois).toBeNull();
+  expect(aparelhos.linhas).toEqual([
     expect.objectContaining({
-      id: "a".repeat(43),
       name: "Mac de Ana",
       app_version: "0.1.0",
       last_contact_at: expect.any(Date),
       ended_at: null,
     }),
   ]);
+});
+
+it("exporta apenas o estado de endereço da própria conta", async () => {
+  const [ana, beto] = [await ambiente.pessoa(), await ambiente.pessoa()];
+  await ambiente.comoAdmin(
+    "INSERT INTO identity.pending_email_change (owner_id, address, requested_at) VALUES ($1, $2, now()), ($3, $4, now())",
+    [ana.titular, "novo-a@exemplo.invalid", beto.titular, "novo-b@exemplo.invalid"],
+  );
+  const dados = await ambiente.banco.comoPessoa(ana.titular, (banco) =>
+    contaNoServidor.dadosDaConta.exportar({ banco, titular: ana.titular } as never),
+  );
+  expect(JSON.stringify(dados)).toContain("novo-a@exemplo.invalid");
+  expect(JSON.stringify(dados)).not.toContain("novo-b@exemplo.invalid");
 });

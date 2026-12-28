@@ -3,6 +3,7 @@
  * pessoa sintética que autoriza neles. Os testes entram pelas portas e pela API.
  */
 import { randomBytes } from "node:crypto";
+import { podeMostrarFotoDaConta } from "@app/agenda/servidor";
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
 import {
@@ -41,6 +42,7 @@ export interface Bancada {
   conexoes: Conexoes;
   api: Api;
   executor: Executor;
+  rotas: ReturnType<typeof criarRotasDeConexao>;
   agenda: ProvedorSimulado;
   tarefas: ProvedorSimulado;
   apagamentos: Apagamento[];
@@ -50,8 +52,11 @@ export interface Bancada {
     servico: string,
     reconectar?: Id,
     origem?: string,
+    finalidade?: "drive" | "drive_amplo" | "fotos" | "gmail" | "agenda_editar" | "gmail_envio",
   ): Promise<Response>;
   voltarNaApi(pessoa: Pessoa, servico: string, volta: string): Promise<Response>;
+  abrirSeletorNaApi(pessoa: Pessoa, conexao: Id): Promise<Response>;
+  voltarSeletorNaApi(pessoa: Pessoa, volta: string): Promise<Response>;
   pessoa(): Promise<Pessoa>;
   contas(pessoa: Pessoa): Promise<Contas>;
   /** Do pedido ao retorno: a pessoa decide na tela do provedor. */
@@ -65,7 +70,12 @@ export interface Bancada {
     },
   ): ReturnType<Conexoes["concluir"]>;
   /** Só o começo: o endereço que o navegador abriria. */
-  abrir(pessoa: Pessoa, servico: string, reconectar?: Id): Promise<string>;
+  abrir(
+    pessoa: Pessoa,
+    servico: string,
+    reconectar?: Id,
+    finalidade?: "drive" | "drive_amplo" | "fotos" | "gmail" | "gmail_envio",
+  ): Promise<string>;
   concluir(pessoa: Pessoa, servico: string, volta: string): ReturnType<Conexoes["concluir"]>;
   fechar(): Promise<void>;
 }
@@ -74,6 +84,11 @@ export const conta = (id = "conta-1") => ({ id, rotulo: `${id}@exemplo.invalid` 
 
 export async function montarBancada(
   segredos: Segredos = criarSegredos(lerChaves(`1:${randomBytes(32).toString("base64")}`)),
+  adicionais: readonly Provedor[] = [],
+  precisaDeEventos?: (
+    contexto: import("@app/servidor/modulo").Contexto,
+    calendario: string,
+  ) => Promise<boolean>,
 ): Promise<Bancada> {
   const ambiente = await abrirAmbiente({ modulos: [], conta: contaNoServidor });
   const agenda = criarProvedorSimulado({ endereco: "http://agenda.invalid/autorizar" });
@@ -111,18 +126,22 @@ export async function montarBancada(
       autorizador: tarefas,
       apagarConteudo,
     },
+    ...adicionais,
   ];
   const conexoes = criarConexoes({
     banco: ambiente.banco,
     conta: contaNoServidor,
+    podeMostrarFoto: podeMostrarFotoDaConta,
     aceitesExigidos: exigidos(),
     provedores,
     segredos,
+    chaveDosResumos: "chave-sintetica",
     relogio: ambiente.relogio,
     ids: { novo: ambiente.novoId },
     retorno: (servico) => `${ORIGEM}/api/conexoes/${servico}/retorno`,
     prazoDaChamadaMs: 2000,
     registrar: (registro) => registros.push(registro),
+    ...(precisaDeEventos ? { precisaDeEventos } : {}),
   });
   const fontes = {
     ...ambiente.fontes,
@@ -158,6 +177,7 @@ export async function montarBancada(
     conexoes,
     api,
     executor,
+    rotas,
     agenda,
     tarefas,
     apagamentos,
@@ -171,7 +191,7 @@ export async function montarBancada(
       );
       return ((await resposta.json()) as { data: Contas }).data;
     },
-    iniciarNaApi({ titular, cookie }, servico, reconectar, origem = ORIGEM) {
+    iniciarNaApi({ titular, cookie }, servico, reconectar, origem = ORIGEM, finalidade) {
       return rotas.autorizar(
         new Request(`${ORIGEM}/api/conexoes/${servico}/autorizar`, {
           method: "POST",
@@ -181,16 +201,33 @@ export async function montarBancada(
             "x-app-account": titular,
             "content-type": "application/json",
           },
-          body: JSON.stringify({ reconectar }),
+          body: JSON.stringify({ reconectar, finalidade }),
         }),
         servico,
       );
     },
+    abrirSeletorNaApi({ titular, cookie }, conexao) {
+      return rotas.abrirSeletorDrive(
+        new Request(`${ORIGEM}/api/conexoes/google/seletor/autorizar`, {
+          method: "POST",
+          headers: {
+            cookie,
+            origin: ORIGEM,
+            "x-app-account": titular,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ conexao }),
+        }),
+      );
+    },
+    voltarSeletorNaApi({ cookie }, volta) {
+      return rotas.retornoSeletorDrive(new Request(volta, { headers: { cookie } }));
+    },
     voltarNaApi({ cookie }, servico, volta) {
       return rotas.retorno(new Request(volta, { headers: { cookie } }), servico);
     },
-    async abrir(quem, servico, reconectar) {
-      const resposta = await bancada.iniciarNaApi(quem, servico, reconectar);
+    async abrir(quem, servico, reconectar, finalidade) {
+      const resposta = await bancada.iniciarNaApi(quem, servico, reconectar, ORIGEM, finalidade);
       if (!resposta.ok) throw new Error(`Não abriu: ${resposta.status}`);
       return ((await resposta.json()) as { data: { endereco: string } }).data.endereco;
     },

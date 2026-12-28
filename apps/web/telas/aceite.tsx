@@ -6,10 +6,12 @@ import { lerProduto } from "@app/base/produto";
 import { type Fuso, instante, opcoesDeFuso, fuso as regiaoValida } from "@app/base/tempo";
 import { Bloco, Botao, CampoEscolha, Selecao } from "@app/ui";
 import type { VersaoDeTexto } from "../legal/versao.ts";
-import "./entrada.css";
+import "@app/ui/entrada.css";
 import { FormularioDeSair } from "./saida.tsx";
 
 const ERROS: Record<string, string> = {
+  teto: "A criação de contas atingiu o limite temporário. Tente novamente mais tarde.",
+  pausado: "A criação de contas está temporariamente pausada.",
   marque: "Marque que leu e aceita para continuar.",
   mudou: "O texto mudou. Leia de novo e marque.",
   fuso: "Escolha o seu fuso horário.",
@@ -36,6 +38,7 @@ export function Aceite({
   textos,
   erro,
   voltar,
+  volta,
 }: {
   /** Para qual conta a tela foi montada: os dois formulários a devolvem. */
   conta: string;
@@ -45,6 +48,8 @@ export function Aceite({
   erro?: string | undefined;
   /** A autorização de outro aplicativo que ficou esperando o aceite. */
   voltar?: string | null;
+  /** O nome da tela que o app pediu antes de a pessoa entrar. */
+  volta?: string | null;
 }) {
   const mensagem = erro ? ERROS[erro] : undefined;
   return (
@@ -64,6 +69,7 @@ export function Aceite({
         <form method="post" action="/api/aceite" className="entrada-formulario">
           <input type="hidden" name="conta" value={conta} />
           {voltar && <input type="hidden" name="voltar" value={voltar} />}
+          {volta && <input type="hidden" name="volta" value={volta} />}
           {textos.map((texto) => (
             <input
               key={texto.documento}
@@ -91,7 +97,7 @@ export function Aceite({
           </Botao>
         </form>
       </Bloco>
-      {/* Aqui entram baixar os dados (LG-01) e excluir a conta (LG-02), quando existirem. */}
+      {!semConta && <a href="/aceite/baixar-dados">Baixar meus dados</a>}
       <FormularioDeSair conta={conta} />
     </main>
   );

@@ -3,7 +3,7 @@ import { diaCivilDe, fuso, instante, somarDias } from "@app/base/tempo";
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Casca, criarConta, entrar, expect, test } from "./casca.ts";
+import { acompanharPedidosDaApi, type Casca, criarConta, entrar, expect, test } from "./casca.ts";
 
 const TITULO = "Enviar a proposta para a Ana";
 
@@ -61,7 +61,7 @@ test("uma tarefa para hoje aparece depois de salvar e depois de recarregar", asy
     await expect(linhas(page)).toHaveCount(1);
     await expect(linhas(page)).toContainText(TITULO);
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("0 de 1 concluídas");
     await page.reload();
   }
 });
@@ -98,7 +98,7 @@ test("a de ontem em aberto vem antes, com a palavra Atrasada", async ({ page, ap
   await expect(linhas(page).first()).toContainText("Pagar o condomínio");
   await expect(linhas(page).first()).toContainText("Atrasada");
   await expect(linhas(page).last()).toContainText("Hoje");
-  await expect(bloco(page)).toContainText("2 tarefas em aberto");
+  await expect(bloco(page)).toContainText("0 de 2 concluídas");
 });
 
 test("concluir e reabrir mudam a situação e continuam certos ao recarregar", async ({
@@ -114,7 +114,7 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
     // Quadro 3-261: a concluída troca o prazo por "Feita".
     await expect(linhas(page)).toContainText("Feita");
     await expect(linhas(page)).not.toContainText("Hoje");
-    await expect(bloco(page)).toContainText("Nenhuma tarefa em aberto");
+    await expect(bloco(page)).toContainText("1 de 1 concluídas");
     await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
     await page.reload();
   }
@@ -123,7 +123,7 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
   for (const _vez of ["na tela", "recarregada"]) {
     await expect(caixa(page)).not.toBeChecked();
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("0 de 1 concluídas");
     await page.reload();
   }
 });
@@ -144,7 +144,7 @@ test("a atrasada concluída hoje fica no lugar, e reabrir a devolve como Atrasad
     await expect(linhas(page).first()).toContainText("Pagar o condomínio");
     await expect(linhas(page).first()).toContainText("Feita");
     await expect(marcada).toBeChecked();
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("1 de 2 concluídas");
     await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
     await page.reload();
   }
@@ -153,7 +153,7 @@ test("a atrasada concluída hoje fica no lugar, e reabrir a devolve como Atrasad
   await page.reload();
   await expect(linhas(page).first()).toContainText("Atrasada");
   await expect(marcada).not.toBeChecked();
-  await expect(bloco(page)).toContainText("2 tarefas em aberto");
+  await expect(bloco(page)).toContainText("0 de 2 concluídas");
 });
 
 test("título vazio ou longo é recusado no campo, sem perder o que foi escrito", async ({
@@ -352,9 +352,17 @@ test.describe("cliques enquanto a resposta não chega", () => {
     await caixa(page).click();
     await expect(caixa(page)).toBeChecked();
     await caixa(page).click();
-    await expect(caixa(page)).not.toBeChecked();
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(caixa(page), "no segundo clique").not.toBeChecked();
+    await expect(bloco(page)).toContainText("0 de 1 concluídas");
     if (casca === "next") expect(enviados).toHaveLength(1);
+    const reaberta =
+      casca === "next"
+        ? page.waitForResponse(
+            (resposta) =>
+              resposta.url().endsWith("/api/v1/comandos") &&
+              resposta.request().postDataJSON().command === "reabrirTarefa",
+          )
+        : null;
     await soltar();
 
     // O segundo só sai depois do primeiro, sobre a versão que ele devolveu.
@@ -363,10 +371,12 @@ test.describe("cliques enquanto a resposta não chega", () => {
       expect(enviados.map((envio) => envio.command)).toEqual(["concluirTarefa", "reabrirTarefa"]);
       expect(enviados[1]).toMatchObject({ observed_version: 2 });
     }
-    await expect(caixa(page)).not.toBeChecked();
+    // A tela já mostra a vontade: recarregar antes do recibo pode cortar o segundo comando.
+    if (reaberta) expect((await (await reaberta).json()).receipt.result).toBe("applied");
+    await expect(caixa(page), "com o serviço respondendo").not.toBeChecked();
     await expect(bloco(page).getByRole("alert")).toHaveCount(0);
     await page.reload();
-    await expect(caixa(page)).not.toBeChecked();
+    await expect(caixa(page), "depois de recarregar").not.toBeChecked();
   });
 
   test("intenção que voltou ao que já foi enviado não manda outro comando", async ({
@@ -613,15 +623,36 @@ test("o alvo da caixa não cobre o título nem a linha vizinha", async ({ page, 
   await criar(page, "Primeira");
   await criar(page, "Segunda");
   const linha = linhas(page).first();
-  const alvo = await linha.locator("label").boundingBox();
-  const titulo = await linha.locator(".item-lista-titulo").boundingBox();
-  if (!alvo || !titulo) throw new Error("linha sem alvo ou sem título");
-  const meio = alvo.y + alvo.height / 2;
   const marcada = caixa(page, "Primeira");
 
-  await page.mouse.click(titulo.x + 0.5, titulo.y + titulo.height / 2);
-  await page.mouse.click(titulo.x + 0.5, meio);
-  await expect(marcada).not.toBeChecked();
+  async function medirAlvos() {
+    await linha.scrollIntoViewIfNeeded();
+    const alvo = await linha.locator("label").boundingBox();
+    const titulo = await linha.locator(".item-lista-titulo").boundingBox();
+    if (!alvo || !titulo) throw new Error("linha sem alvo ou sem título");
+    return { alvo, titulo, meio: alvo.y + alvo.height / 2 };
+  }
+
+  // Com ações registradas, o título leva à folha da tarefa. Cada clique começa no Painel.
+  const abreDetalhes =
+    (await linha.getByRole("button", { name: "Primeira", exact: true }).count()) === 1;
+  for (const altura of ["titulo", "caixa"] as const) {
+    const { titulo, meio } = await medirAlvos();
+    await page.mouse.click(
+      titulo.x + 0.5,
+      altura === "titulo" ? titulo.y + titulo.height / 2 : meio,
+    );
+    if (abreDetalhes) {
+      const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+      await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue("Primeira");
+      await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(detalhe).toHaveCount(0);
+      await page.getByRole("link", { name: "Painel", exact: true }).click();
+    }
+    await expect(marcada).not.toBeChecked();
+  }
+
+  const { alvo, meio } = await medirAlvos();
 
   // Dentro, junto de cada borda do alvo, o clique marca e desmarca.
   await page.mouse.click(alvo.x + alvo.width - 1, meio);
@@ -883,13 +914,19 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     await expect(caixa(page, "Pagar o condomínio")).toHaveCount(0);
   });
 
-  test("na virada relê tarefasDeHoje uma vez; antes dela não consulta", async ({ page, app }) => {
+  test("na virada relê cada bloco uma vez; antes dela não consulta", async ({ page, app }) => {
     await page.clock.install({ time: new Date("2026-03-17T02:40:00Z") });
     await app.abrir("America/Sao_Paulo");
     await criar(page);
     await page.reload();
     await expect(linhas(page)).toContainText("Hoje");
+    // Cada bloco lê uma vez, ao abrir e na virada.
+    await expect(page.getByText("Nenhum hábito ainda.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Dias da semana" })).toBeVisible();
+    await expect(page.getByText("Qual é a próxima conta?")).toBeVisible();
+    await expect(page.getByText("Carregando o orçamento…")).toHaveCount(0);
     const antes = await consultas(page);
+    expect(antes.orcamentoDoMes).toBe(1);
 
     await page.clock.runFor("15:00");
     expect(await consultas(page)).toEqual(antes);
@@ -899,6 +936,14 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     expect(await consultas(page)).toEqual({
       ...antes,
       tarefasDeHoje: (antes.tarefasDeHoje ?? 0) + 1,
+      rotinaDeHabitos: (antes.rotinaDeHabitos ?? 0) + 1,
+      agendaDoPainel: (antes.agendaDoPainel ?? 0) + 1,
+      tarefasDoSeuDia: (antes.tarefasDoSeuDia ?? 0) + 1,
+      agendaDoSeuDia: (antes.agendaDoSeuDia ?? 0) + 1,
+      // "Vence hoje" muda com o dia. O sino não entra: ele segue a hora do próximo aviso.
+      contasDoPainel: (antes.contasDoPainel ?? 0) + 1,
+      // O mês do orçamento sai do dia: na virada, lê uma vez. Metas não têm bloco no Painel.
+      orcamentoDoMes: 2,
     });
   });
 
@@ -1173,10 +1218,14 @@ test.describe("só no Next: conta, sessão e serviço", () => {
     app,
     context,
   }) => {
+    const pedidos = acompanharPedidosDaApi(page);
     await app.abrir();
     const cookies = await context.cookies();
     const janela = await abrirJanela(page);
     await campo(janela).fill(TITULO);
+    await pedidos.aguardar();
+    pedidos.encerrar();
+    await expect(pausa(page)).toHaveCount(0);
     await context.clearCookies();
     await salvar(janela);
 
@@ -1188,6 +1237,50 @@ test.describe("só no Next: conta, sessão e serviço", () => {
     await voltarPara(page);
     await expect(campo(janela)).toHaveValue(TITULO);
     await expect(janela.getByRole("alert")).toHaveText("Entre de novo para continuar.");
+  });
+
+  test("sessão vencida durante a abertura preserva o texto já escrito", async ({
+    page,
+    app,
+    context,
+  }) => {
+    const consulta = "**/api/v1/consultas/tarefasDoSeuDia**";
+    const iniciada = Promise.withResolvers<void>();
+    const liberar = Promise.withResolvers<void>();
+    const pedidos = acompanharPedidosDaApi(page);
+    await page.route(
+      consulta,
+      async (rota) => {
+        pedidos.ignorar(rota.request());
+        iniciada.resolve();
+        await liberar.promise;
+        await rota.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await app.abrir();
+      await iniciada.promise;
+      const cookies = await context.cookies();
+      const janela = await abrirJanela(page);
+      await campo(janela).fill(TITULO);
+      await pedidos.aguardar();
+      await expect(pausa(page)).toHaveCount(0);
+      const recusada = page.waitForResponse(consulta);
+      await context.clearCookies();
+      liberar.resolve();
+      expect((await recusada).status()).toBe(401);
+      await expect(pausa(page)).toBeVisible();
+      await expect(campo(janela)).toBeHidden();
+      await context.addCookies(cookies);
+      await voltarPara(page);
+      await expect(pausa(page)).toHaveCount(0);
+      await expect(campo(janela)).toHaveValue(TITULO);
+    } finally {
+      liberar.resolve();
+      pedidos.encerrar();
+      await page.unroute(consulta);
+    }
   });
 
   /** A pessoa volta para a aba: a tela lê de novo. */
@@ -1300,8 +1393,20 @@ test.describe("só no Next: conta, sessão e serviço", () => {
     await page.getByLabel("Senha").fill("senha-errada-de-teste");
     await page.getByRole("button", { name: "Entrar" }).click();
 
-    await expect(page.locator("main").getByRole("alert")).toContainText("Não foi possível entrar.");
+    const aviso = page.getByRole("main").getByRole("alert");
+    await expect(aviso).toHaveText("E-mail ou senha incorretos.");
     await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await expect(page).toHaveURL(/\/entrar$/);
+
+    const ausente = email.replace("@exemplo.invalid", "@ausente.exemplo.invalid");
+    await page.getByLabel("E-mail").fill(ausente);
+    await page.getByLabel("Senha").fill("senha-errada-de-teste");
+    const respostaAusente = page.waitForResponse("**/api/entrar");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    expect((await respostaAusente).status()).toBe(401);
+    await expect(aviso).toHaveText("E-mail ou senha incorretos.");
+    await expect(page.getByLabel("E-mail")).toHaveValue(ausente);
     await expect(page).toHaveURL(/\/entrar$/);
   });
 });

@@ -9,11 +9,14 @@ import type pg from "pg";
 import { type Armazem, ObjetoIlegivel } from "./armazem.ts";
 import {
   type ArmazenamentoDaCopia,
+  conferirReferencias,
   type DivergenciasDeArquivos,
   faltasNoDestino,
+  type ReferenciasDeArquivos,
   type ResultadoDosArquivos,
   reporArquivos,
 } from "./arquivos.ts";
+import { refazerIndiceDaBusca } from "./busca.ts";
 import { ACESSOS_DESCARTADOS_NA_RESTAURACAO, identificador } from "./catalogo.ts";
 import { diagnosticarBanco } from "./diagnostico.ts";
 import {
@@ -48,16 +51,47 @@ export interface Restauracao {
   exclusoesReaplicadas: number;
   exclusoesSemEfeito: number;
   arquivos: ResultadoDosArquivos;
+  /** As linhas de outros módulos que apontam para arquivo, conferidas depois das exclusões. */
+  referencias: ReferenciasDeArquivos;
+  /** Avisos já vencidos que não vão sair por e-mail outra vez. */
+  correiosCalados: number;
+  /** Banco: montar o ponto. Liberação: exclusões, arquivos e o que vem antes de abrir. */
+  etapasMs: { banco: number; liberacao: number };
   /** O que quem restaura tem de saber e de contar às pessoas. */
   avisos: string[];
 }
 
+const tabelaExiste = async (conexao: pg.Client, tabela: string) =>
+  (await conexao.query("SELECT to_regclass($1) IS NOT NULL AS existe", [tabela])).rows[0]?.existe;
+
+/**
+ * O que já venceu pode ter saído por e-mail antes da falha, e o ponto não sabe. O aviso continua
+ * na central; só o e-mail dele não é pedido outra vez. Ponto anterior ao canal não tem a coluna.
+ */
+async function calarCorreiosVencidos(conexao: pg.Client, agora: Date) {
+  const { rowCount: temCanal } = await conexao.query(
+    `SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'notices' AND column_name = 'email_requested'`,
+  );
+  if (!temCanal) return 0;
+  const { rowCount } = await conexao.query(
+    `UPDATE public.notices AS n SET email_pending = false, email_requested = true
+      WHERE coalesce(n.snoozed_until, n.due_at) <= $1
+        AND (n.email_pending OR (n.rang_at IS NULL AND NOT n.canceled AND NOT n.email_requested
+             AND EXISTS (SELECT 1 FROM public.notice_types p WHERE p.owner_id = n.owner_id
+                           AND p.item_type = n.item_type AND p.email_enabled)))`,
+    [agora],
+  );
+  return rowCount ?? 0;
+}
+
 /** Reaplica a lista, repõe os arquivos, derruba os acessos e só então deixa o serviço conectar. */
-async function liberar(
+async function liberar<T>(
   destino: Servidor,
   armazem: Armazem,
   excluidas: ListaDeExclusoes,
-  arquivos: (conexao: pg.Client, exclusoes: Exclusao[]) => Promise<ResultadoDosArquivos>,
+  agora: Date,
+  arquivos: (conexao: pg.Client, exclusoes: Exclusao[]) => Promise<T>,
 ) {
   const conexao = await destino.administrar();
   try {
@@ -68,15 +102,37 @@ async function liberar(
         throw new CopiaRecusada("Recusado: a lista de exclusões mudou durante a restauração.");
       }
       const exclusoes = await reaplicar(conexao, atual.exclusoes);
+      // O que a reaplicação apagou por fora dos comandos ainda está nas palavras do índice.
+      if (await tabelaExiste(conexao, "public.search_entries")) {
+        await refazerIndiceDaBusca(conexao, agora);
+      }
       const repostos = await arquivos(conexao, atual.exclusoes);
-      for (const tabela of ACESSOS_DESCARTADOS_NA_RESTAURACAO) {
-        const nome = tabela.split(".").map(identificador).join(".");
-        await conexao.query(`DELETE FROM ${nome}`);
+      const tabelasDeAcesso = ACESSOS_DESCARTADOS_NA_RESTAURACAO.map((tabela) =>
+        tabela.split(".").map(identificador).join("."),
+      );
+      const { rows: acessosPresentes } = await conexao.query<{ tabela: string }>(
+        "SELECT tabela FROM unnest($1::text[]) AS tabela WHERE to_regclass(tabela) IS NOT NULL",
+        [tabelasDeAcesso],
+      );
+      // Uma cópia anterior à criação de uma tabela não tem acessos dela para descartar.
+      for (const { tabela } of acessosPresentes) {
+        await conexao.query(`DELETE FROM ${tabela}`);
       }
       // Um trabalho confirmado pode ter saído depois do ponto. A pessoa precisa conferir.
       await conexao.query(
         "UPDATE external_operations SET proposed_at = proposed_at - interval '1 day' WHERE status = 'confirmed'",
       );
+      const calados = await calarCorreiosVencidos(conexao, agora);
+      // O ponto volta atrás no diário. Com época nova, o aplicativo refaz a cópia local em vez de
+      // pular ou repetir mudanças.
+      if (await tabelaExiste(conexao, "sync_meta.journal_epoch")) {
+        await conexao.query("UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+      }
+      // A origem restaurada ainda não tem acervo próprio nem episódio ativo.
+      await conexao.query(
+        "UPDATE recovery.copy_control SET configured = false, protection_enabled = false",
+      );
+      await conexao.query("UPDATE recovery.copy_episodes SET active = false");
       // A base restaurada começa uma história nova: a primeira cópia dela é completa.
       await conexao.query("TRUNCATE recovery.changes, recovery.state");
       const conferida = lerExclusoesConfirmadas(armazem);
@@ -89,7 +145,7 @@ async function liberar(
       await conexao.query(
         `GRANT CONNECT ON DATABASE ${identificador(destino.base)} TO app_service`,
       );
-      return { repostos, exclusoes };
+      return { repostos, exclusoes, calados };
     });
   } finally {
     await conexao.end();
@@ -195,27 +251,42 @@ export async function restaurar({
   if (exclusoes.nomes.length < ponto.exclusions.length) {
     throw new CopiaRecusada("Recusado: a lista de exclusões é anterior à que o ponto conhecia.");
   }
-  let resultado: Awaited<ReturnType<typeof liberar>>;
+  type Repostos = { arquivos: ResultadoDosArquivos; referencias: ReferenciasDeArquivos };
+  let resultado: Awaited<ReturnType<typeof liberar<Repostos>>>;
+  let etapasMs: Restauracao["etapasMs"];
   try {
     const destino = typeof obterDestino === "function" ? await obterDestino() : obterDestino;
+    const antesDoBanco = performance.now();
     await montar(armazem, destino, ponto);
-    resultado = await liberar(destino, armazem, exclusoes, async (conexao, finais) => {
-      exigirArquivos(
-        ponto,
-        await faltasNoDestino(conexao, armazem, ponto, finais),
-        aceitarFaltas,
-        "Peça um ponto anterior, faça uma cópia completa se a origem ainda tiver o conteúdo, " +
-          "ou aceite as faltas para seguir.",
-      );
-      const arquivos = await reporArquivos(conexao, armazem, armazenamento, ponto);
-      exigirArquivos(
-        ponto,
-        arquivos,
-        aceitarFaltas,
-        "Deixe o serviço desligado e recomece em uma base nova com armazenamento íntegro.",
-      );
-      return arquivos;
-    });
+    const antesDaLiberacao = performance.now();
+    resultado = await liberar(
+      destino,
+      armazem,
+      exclusoes,
+      instanteDaFalha,
+      async (conexao, finais) => {
+        exigirArquivos(
+          ponto,
+          await faltasNoDestino(conexao, armazem, ponto, finais),
+          aceitarFaltas,
+          "Peça um ponto anterior, faça uma cópia completa se a origem ainda tiver o conteúdo, " +
+            "ou aceite as faltas para seguir.",
+        );
+        const conferidos = new Set<string>();
+        const arquivos = await reporArquivos(conexao, armazem, armazenamento, ponto, conferidos);
+        exigirArquivos(
+          ponto,
+          arquivos,
+          aceitarFaltas,
+          "Deixe o serviço desligado e recomece em uma base nova com armazenamento íntegro.",
+        );
+        return { arquivos, referencias: await conferirReferencias(conexao, conferidos) };
+      },
+    );
+    etapasMs = {
+      banco: Math.round(antesDaLiberacao - antesDoBanco),
+      liberacao: Math.round(performance.now() - antesDaLiberacao),
+    };
   } catch (erro) {
     throw diagnosticarBanco(erro, "restaurar");
   }
@@ -226,12 +297,19 @@ export async function restaurar({
     duracaoMs: Math.round(performance.now() - inicio),
     exclusoesReaplicadas: resultado.exclusoes.reaplicadas,
     exclusoesSemEfeito: resultado.exclusoes.semEfeito,
-    arquivos: resultado.repostos,
+    arquivos: resultado.repostos.arquivos,
+    referencias: resultado.repostos.referencias,
+    correiosCalados: resultado.calados,
+    etapasMs,
     avisos: [
       "Todas as sessões, tokens e códigos foram derrubados: cada pessoa entra de novo, no " +
         "navegador e em cada aparelho.",
       `Senha e e-mail trocados depois de ${ponto.covered_until} voltaram ao valor antigo: ` +
         "avise quem fez a troca.",
+      "A cópia local de cada aparelho é refeita; o que ainda não tinha sido enviado continua lá.",
+      ...(resultado.calados
+        ? [`${resultado.calados} aviso(s) já vencido(s) não sai(em) de novo por e-mail.`]
+        : []),
     ],
   };
 }

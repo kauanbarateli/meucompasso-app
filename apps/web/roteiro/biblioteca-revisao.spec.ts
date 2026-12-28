@@ -4,7 +4,7 @@ import { expect, test } from "./casca.ts";
 
 const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
 async function preparar(page: Page) {
-  await botao(page, "Adicionar livro").click();
+  await botao(page, "Adicionar livro").first().click();
   const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
   await cadastro.getByLabel("Título").fill("Livro sintético");
   await cadastro.getByLabel("Página atual").fill("84");
@@ -62,6 +62,7 @@ test("resposta perdida: relê antes de repetir e alerta ao fechar com o valor mu
   await salvar.click();
   await expect(aviso).toContainText("O registro pode já ter sido salvo.");
   await page.keyboard.press("Escape");
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toBeHidden();
   await expect(page.getByText("25 min de leitura", { exact: true })).toBeVisible();
   const historico = page.getByRole("list", { name: "Registros de leitura" });
@@ -161,6 +162,9 @@ test("informa falta de conexão e de permissão ao abrir a Biblioteca", async ({
   }
   await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
+  await expect(botao(page, "Adicionar livro")).toHaveCount(0);
+  await expect(botao(page, "Adicionar filme ou série")).toHaveCount(0);
+  await expect(page.locator(".avisos-sino")).toBeVisible();
 
   acesso = "permissao";
   if (casca !== "next") {
@@ -171,7 +175,51 @@ test("informa falta de conexão e de permissão ao abrir a Biblioteca", async ({
   await botao(page, "Tentar de novo").click();
   await expect(page.getByRole("heading", { name: "Sem permissão" })).toBeVisible();
   await expect(botao(page, "Adicionar livro")).toHaveCount(0);
+  await expect(botao(page, "Adicionar filme ou série")).toHaveCount(0);
+  await expect(page.locator(".avisos-sino")).toBeVisible();
 });
+
+for (const largura of [320, 1440]) {
+  test(`carga, erro e retomada conservam a posição do sino em ${largura}`, async ({
+    page,
+    app,
+    casca,
+  }) => {
+    test.skip(casca !== "next", "O roteiro segura uma leitura da API real.");
+    await page.setViewportSize({ width: largura, height: 900 });
+    await app.abrir();
+    let liberar = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    await page.route(
+      "**/consultas/resumoDaBiblioteca**",
+      async (rota) => {
+        await espera;
+        await rota.fulfill({ status: 503, json: { error: { code: "indisponivel" } } });
+      },
+      { times: 1 },
+    );
+    let inicial: { x: number; y: number; width: number; height: number } | null = null;
+    try {
+      await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+      await expect(botao(page, "Adicionar livro")).toBeDisabled();
+      await expect(botao(page, "Adicionar filme ou série")).toBeDisabled();
+      inicial = await page.locator(".avisos-sino").boundingBox();
+      if (!inicial) throw new Error("Sino ausente durante a carga.");
+    } finally {
+      liberar();
+    }
+    await expect(page.getByRole("heading", { name: "Biblioteca indisponível" })).toBeVisible();
+    await expect(botao(page, "Adicionar livro")).toHaveCount(0);
+    await expect(botao(page, "Adicionar filme ou série")).toHaveCount(0);
+    expect(await page.locator(".avisos-sino").boundingBox()).toEqual(inicial);
+    await botao(page, "Tentar de novo").click();
+    await expect(botao(page, "Adicionar livro")).toBeEnabled();
+    await expect(botao(page, "Adicionar filme ou série")).toBeEnabled();
+    expect(await page.locator(".avisos-sino").boundingBox()).toEqual(inicial);
+  });
+}
 
 test("mantém o livro visível enquanto atualiza após o segundo cadastro", async ({
   page,
@@ -194,7 +242,7 @@ test("mantém o livro visível enquanto atualiza após o segundo cadastro", asyn
     { times: 1 },
   );
   try {
-    await botao(page, "Adicionar livro").click();
+    await botao(page, "Adicionar livro").first().click();
     const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
     await cadastro.getByLabel("Título").fill("Segundo livro sintético");
     await cadastro.getByLabel("Página atual").fill("10");
@@ -229,28 +277,60 @@ test("volta fecha só a janela e devolve o foco ao acionador", async ({ page, ap
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 });
 
-const cobrirJanela = (page: Page, casca: "next" | "memoria", coberta: boolean) =>
-  page.evaluate(
+const noMac = () => test.info().project.name.startsWith("mac-");
+const simularAceiteNoMac = (page: Page, aceito: boolean) =>
+  page.evaluate((aceito) => {
+    if (!("ponteSimulada" in window)) throw new Error("Roteiro sem a ponte do Mac.");
+    const ponte = window.ponteSimulada as { pedirAceite(): void; aceitar(): void };
+    if (aceito) ponte.aceitar();
+    else {
+      ponte.pedirAceite();
+      window.dispatchEvent(new Event("focus"));
+    }
+  }, aceito);
+
+async function cobrirJanela(page: Page, casca: "next" | "memoria", coberta: boolean) {
+  if (noMac()) {
+    const conferir = page.getByRole("button", { name: "Já aceitei", exact: true });
+    if (coberta) {
+      await simularAceiteNoMac(page, false);
+      await expect(conferir).toBeVisible();
+      // O aceite já foi feito no navegador. A cobertura só sai quando a casca conferir.
+      await simularAceiteNoMac(page, true);
+    } else {
+      await conferir.click();
+      await expect(conferir).toHaveCount(0);
+    }
+    return;
+  }
+  await page.evaluate(
     ({ coberta, casca }) => {
       if (casca === "memoria") {
         if (coberta) sessionStorage.setItem("segurarJanelasDeProva", "sim");
         else sessionStorage.removeItem("segurarJanelasDeProva");
+        window.dispatchEvent(new Event("cobertura-de-prova"));
         return;
       }
-      const marcador = "cobertura-da-biblioteca-de-prova";
-      if (!coberta) {
-        document.getElementById(marcador)?.remove();
-        return;
-      }
-      const cobertura = document.createElement("div");
-      cobertura.id = marcador;
-      cobertura.hidden = true;
-      cobertura.dataset.comConta = "";
-      cobertura.dataset.sessaoPorConferir = "";
-      document.body.append(cobertura);
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (coberta ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     },
     { coberta, casca },
   );
+  if (casca === "next") {
+    if (coberta)
+      await expect(page.locator("[data-com-conta]")).toHaveAttribute(
+        "data-sessao-por-conferir",
+        "",
+      );
+    else
+      await expect(page.locator("[data-com-conta]")).not.toHaveAttribute(
+        "data-sessao-por-conferir",
+      );
+  }
+}
 
 test("Corrigir protege alterações ao voltar, usar Escape e fechar", async ({ page, app }) => {
   await app.abrir();
@@ -283,7 +363,7 @@ test("Corrigir protege alterações ao voltar, usar Escape e fechar", async ({ p
     });
   }
   await janela.getByRole("button", { name: "Cancelar" }).click();
-  await janela.getByRole("button", { name: "Descartar", exact: true }).click();
+  await janela.getByRole("button", { name: "Descartar alterações", exact: true }).click();
   await expect(janela).toBeHidden();
   await expect(corrigir).toBeFocused();
   await expect(page.getByText("Página 84 de 240")).toBeVisible();
@@ -309,6 +389,7 @@ test("Esc repetido durante o envio mantém a janela de leitura aberta", async ({
   }
   await expect(janela.getByRole("alert")).toContainText("O registro pode já ter sido salvo.");
   await page.keyboard.press("Escape");
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toBeHidden();
 });
 
@@ -336,12 +417,20 @@ test("aceite pendente oferece o link na janela de leitura", async ({ page, app, 
     });
   }
   await janela.getByRole("button", { name: "Salvar leitura" }).click();
+  if (noMac()) {
+    await expect(page.getByRole("button", { name: "Abrir o aceite no navegador" })).toBeVisible();
+    await expect(janela).toBeHidden();
+    await page.getByRole("button", { name: "Já aceitei", exact: true }).click();
+    await expect(janela).toBeVisible();
+    await expect(janela.getByLabel("Minutos lidos")).toHaveValue("20");
+    return;
+  }
   const aceite = janela.getByRole("link", { name: "Ler e aceitar os textos" });
   await expect(aceite).toHaveAttribute("href", "/aceite");
   await expect(aceite).toHaveAttribute("target", "_blank");
 });
 
-test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", async ({
+test("Corrigir fecha depois de salvo quando a casca volta e protege uma nova edição", async ({
   page,
   app,
   casca,
@@ -349,7 +438,7 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   await app.abrir();
   await preparar(page);
   await botao(page, "Corrigir").click();
-  const janela = page.getByRole("dialog", { name: "Corrigir registro" });
+  const janela = page.getByRole("dialog", { name: "Corrigir registro", includeHidden: true });
   const pagina = janela.getByLabel("Página em que parou");
 
   await pagina.fill("90");
@@ -362,18 +451,33 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   } finally {
     await liberar();
   }
-  await expect(page.getByText("Página 90 de 240")).toBeVisible();
-  await expect(janela).toBeVisible();
+  // Soltar o pedido só libera a rede. A casca ainda precisa estar coberta quando a tela recebe a leitura salva.
+  const paginaSalva = page.getByText("Página 90 de 240", { exact: true });
+  await expect(paginaSalva).toHaveCount(1);
+  await expect(janela).toHaveAttribute("open", "");
   await cobrirJanela(page, casca, false);
+  await expect(paginaSalva).toBeVisible();
+  await expect(janela).toHaveCount(0);
+  await botao(page, "Corrigir").click();
+  await expect(janela).toBeVisible();
+  await expect(pagina).toHaveValue("90");
 
   await pagina.fill("96");
   await page.keyboard.press("Escape");
   await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
   await cobrirJanela(page, casca, true);
-  await janela.getByRole("button", { name: "Descartar", exact: true }).click();
-  await expect(pagina).toBeVisible();
-  await expect(pagina).toHaveValue("90");
+  const descartar = janela.getByRole("button", {
+    name: "Descartar alterações",
+    exact: true,
+    includeHidden: true,
+  });
+  // Coberta, dispare a ação diretamente para conferir a trava de fechamento.
+  await descartar.evaluate((botao: HTMLButtonElement) => botao.click());
+  await expect(pagina).toHaveValue("96");
   await cobrirJanela(page, casca, false);
+  await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(pagina).toHaveValue("96");
 
   await pagina.fill("100");
   await page.keyboard.press("Escape");
@@ -397,6 +501,7 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await expect(historico.getByText("Página 84", { exact: true })).toBeVisible();
   await registrar.click();
   const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  await janela.getByLabel("Minutos lidos").fill("13");
   if (casca === "next") {
     for (const consulta of ["resumoDaBiblioteca", "historicoDeLeitura", "leituraAtual"]) {
       await page.route(`**/consultas/${consulta}**`, (rota) =>
@@ -416,9 +521,21 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
     page.getByText("A atualização falhou. A Biblioteca mostra os últimos dados disponíveis."),
   ).toBeVisible();
   await expect(
+    page
+      .locator(".biblioteca-titulo")
+      .getByRole("button", { name: "Adicionar livro", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator(".biblioteca-titulo")
+      .getByRole("button", { name: "Adicionar filme ou série", exact: true }),
+  ).toHaveCount(0);
+  await expect(
     page.getByText("A atualização falhou. O histórico mostra os últimos dados disponíveis."),
   ).toBeVisible();
+  await expect(janela.getByLabel("Minutos lidos")).toHaveValue("13");
   await janela.getByRole("button", { name: "Cancelar" }).click();
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toBeHidden();
   await expect(registrar).toBeFocused();
   await expect(page.getByText("Página 84 de 240")).toBeVisible();
@@ -431,7 +548,7 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await expect(botao(page, "Registrar leitura")).toBeVisible();
 });
 
-test("registro salvo com a janela coberta deixa um formulário novo e vazio", async ({
+test("registro salvo com a janela coberta fecha ao descobrir e abre outro formulário vazio", async ({
   page,
   app,
   casca,
@@ -439,9 +556,9 @@ test("registro salvo com a janela coberta deixa um formulário novo e vazio", as
   await app.abrir();
   await preparar(page);
   await botao(page, "Registrar leitura").click();
-  const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  const janela = page.getByRole("dialog", { name: "Registrar leitura", includeHidden: true });
   const minutos = janela.getByLabel("Minutos lidos");
-  const salvar = janela.getByRole("button", { name: "Salvar leitura" });
+  const salvar = janela.getByRole("button", { name: "Salvar leitura", includeHidden: true });
   const liberar = await app.segurarEnvio();
   await minutos.fill("7");
   try {
@@ -451,13 +568,28 @@ test("registro salvo com a janela coberta deixa um formulário novo e vazio", as
   } finally {
     await liberar();
   }
-  await expect(janela.getByRole("status")).toHaveText("Leitura registrada.");
+  await expect(janela.getByRole("status", { includeHidden: true })).toHaveText(
+    "Leitura registrada.",
+  );
   await expect(minutos).toHaveValue("");
   await expect(salvar).toBeDisabled();
-  await expect(page.getByText("7 min de leitura", { exact: true })).toBeVisible();
+  const leituraSalva = page.getByText("7 min de leitura", { exact: true });
+  await expect(leituraSalva).toHaveCount(1);
   await cobrirJanela(page, casca, false);
-  await minutos.fill("8");
-  await salvar.click();
-  await expect(janela).toBeHidden();
-  await expect(page.getByText("15 min de leitura", { exact: true })).toBeVisible();
+  await expect(janela).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(leituraSalva).toBeVisible();
+  const historico = page.getByRole("list", { name: "Registros de leitura" });
+  // O primeiro registro veio da página inicial do livro; só um registra os sete minutos.
+  await expect(historico.getByRole("listitem")).toHaveCount(2);
+  await expect(historico.getByText("7 min", { exact: true })).toHaveCount(1);
+
+  await botao(page, "Registrar leitura").click();
+  await expect(janela).toBeVisible();
+  await expect(minutos).toHaveValue("");
+  await expect(janela.getByLabel("Página em que parou")).toHaveValue("");
+  await expect(salvar).toBeEnabled();
+  await janela.getByRole("button", { name: "Cancelar" }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(historico.getByRole("listitem")).toHaveCount(2);
 });

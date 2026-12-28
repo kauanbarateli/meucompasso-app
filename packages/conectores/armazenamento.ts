@@ -48,6 +48,17 @@ export class ErroDeRemocao extends Error {
   }
 }
 
+/** Uma falha da leitura que o consumidor pode distinguir de uma falha da sua própria rodada. */
+export class ErroDeLeitura extends Error {
+  readonly transitoria: boolean;
+
+  constructor(transitoria: boolean) {
+    super("Armazenamento indisponível.");
+    this.name = "ErroDeLeitura";
+    this.transitoria = transitoria;
+  }
+}
+
 export interface AcessoS3 {
   accessKeyId: string;
   secretAccessKey: string;
@@ -142,7 +153,8 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       if (!configuracao.cabecalhosSeguros)
         throw new Error("Origem de leitura sem cabeçalhos de segurança.");
       const imagem = tipo === "image/jpeg" || tipo === "image/png";
-      if ((!imagem && tipo !== "application/pdf") || imagem !== imagemReprocessada) {
+      const comuns = ["application/pdf", "application/zip", "application/octet-stream"];
+      if ((!imagem && !comuns.includes(tipo)) || imagem !== imagemReprocessada) {
         throw new Error("Tipo de leitura inválido.");
       }
       const assinado = await assinar(
@@ -152,7 +164,11 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
         {},
         {
           "response-content-type": tipo,
-          "response-content-disposition": imagem ? "inline" : "attachment; filename=documento.pdf",
+          "response-content-disposition": imagem
+            ? "inline"
+            : tipo === "application/pdf"
+              ? "attachment; filename=documento.pdf"
+              : "attachment; filename=arquivo",
         },
       );
       return assinado.url.toString();
@@ -215,17 +231,87 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
     },
     async ler(chave: string): Promise<ReadableStream<Uint8Array> | null> {
       const pedido = await assinar(chave, "GET", LIMITES_DE_ARQUIVOS.leituraSegundos, {});
-      const resposta = await configuracao.enviar(new Request(pedido.url));
-      if (resposta.status === 404) return null;
-      if (!resposta.ok) throw new Error("Armazenamento indisponível.");
-      return resposta.body;
+      let resposta: Response;
+      const cancelamento = new AbortController();
+      let expirou = false;
+      let prazo: ReturnType<typeof setTimeout> | undefined;
+      const espera = new Promise<never>((_, rejeitar) => {
+        prazo = setTimeout(() => {
+          expirou = true;
+          cancelamento.abort();
+          rejeitar(new ErroDeLeitura(true));
+        }, 15_000);
+      });
+      try {
+        resposta = await Promise.race([
+          configuracao.enviar(new Request(pedido.url, { signal: cancelamento.signal })),
+          espera,
+        ]);
+      } catch (erro) {
+        if (
+          expirou ||
+          erro instanceof TypeError ||
+          (erro instanceof DOMException && erro.name === "TimeoutError")
+        ) {
+          throw new ErroDeLeitura(true);
+        }
+        throw erro;
+      } finally {
+        clearTimeout(prazo);
+      }
+      const { status } = resposta;
+      if (status === 404) return null;
+      if (!resposta.ok) {
+        throw new ErroDeLeitura(
+          status === 408 || status === 429 || (status >= 500 && status !== 501 && status !== 505),
+        );
+      }
+      if (!resposta.body) return null;
+      const leitor = resposta.body.getReader();
+      return new ReadableStream<Uint8Array>({
+        async pull(controle) {
+          let expirou = false;
+          let prazo: ReturnType<typeof setTimeout> | undefined;
+          const espera = new Promise<never>((_, rejeitar) => {
+            prazo = setTimeout(() => {
+              expirou = true;
+              cancelamento.abort();
+              rejeitar(new ErroDeLeitura(true));
+            }, 15_000);
+          });
+          try {
+            const parte = await Promise.race([leitor.read(), espera]);
+            if (parte.done) controle.close();
+            else controle.enqueue(parte.value);
+          } catch (erro) {
+            controle.error(expirou ? new ErroDeLeitura(true) : erro);
+          } finally {
+            clearTimeout(prazo);
+          }
+        },
+        async cancel() {
+          cancelamento.abort();
+          await leitor.cancel().catch(() => {});
+        },
+      });
     },
   };
 }
 
 /** Adaptador apenas para ensaios locais: os bytes vivem enquanto o processo vive. */
-export function criarArmazenamentoEmMemoria({ agora }: { agora: () => Date }) {
-  const objetos = new Map<string, Uint8Array>();
+export function criarArmazenamentoEmMemoria({
+  agora,
+  objetos = new Map<string, Uint8Array>(),
+}: {
+  agora: () => Date;
+  /** Onde os bytes ficam. Sem isto, só na memória do processo. */
+  objetos?: {
+    get(chave: string): Uint8Array | undefined;
+    has(chave: string): boolean;
+    set(chave: string, bytes: Uint8Array): unknown;
+    delete(chave: string): unknown;
+  };
+}) {
   const envios = new Map<string, { chave: string; tamanho: number; expira: number }>();
   const leituras = new Map<
     string,
@@ -286,14 +372,19 @@ export function criarArmazenamentoEmMemoria({ agora }: { agora: () => Date }) {
       imagemReprocessada: boolean;
     }): Promise<string> {
       const imagem = tipo === "image/jpeg" || tipo === "image/png";
-      if ((!imagem && tipo !== "application/pdf") || imagem !== imagemReprocessada)
+      const comuns = ["application/pdf", "application/zip", "application/octet-stream"];
+      if ((!imagem && !comuns.includes(tipo)) || imagem !== imagemReprocessada)
         throw new Error("Tipo de leitura inválido.");
       expurgar();
       const id = token();
       leituras.set(id, {
         chave,
         tipo,
-        disposicao: imagem ? "inline" : "attachment; filename=documento.pdf",
+        disposicao: imagem
+          ? "inline"
+          : tipo === "application/pdf"
+            ? "attachment; filename=documento.pdf"
+            : "attachment; filename=arquivo",
         expira: agora().getTime() + LIMITES_DE_ARQUIVOS.leituraSegundos * 1000,
       });
       return `https://memoria.invalid/leitura/${id}`;

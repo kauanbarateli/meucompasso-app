@@ -48,6 +48,30 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     conectores: [],
     enderecos: [],
   },
+  {
+    id: "google",
+    nome: "Google",
+    papel:
+      "Autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher",
+    pais: "Ainda será definido na publicação",
+    dados:
+      "Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados.",
+    situacao: "previsto",
+    conectores: ["google"],
+    enderecos: [],
+  },
+  {
+    id: "clickup",
+    nome: "ClickUp",
+    papel:
+      "Autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar",
+    pais: "Ainda será definido na publicação",
+    dados:
+      "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário.",
+    situacao: "previsto",
+    conectores: ["clickup"],
+    enderecos: [],
+  },
 ];
 
 /** As diretivas que aceitam endereço: nelas, o que não for palavra reservada é endereço. */
@@ -107,12 +131,18 @@ const BASE = "https://base-interna/";
  * O endereço externo de um item de diretiva, ou nulo se ele não sai da própria origem. Quem
  * diz a máquina é o mesmo resolvedor de endereços do navegador, e não o formato escrito.
  */
-function externo(item: string, conhecida: boolean, emCasa: ReadonlySet<string>): string | null {
+function externo(
+  item: string,
+  conhecida: boolean,
+  emCasa: ReadonlySet<string>,
+  emRelatos = false,
+): string | null {
   if (!item || RESERVADO.test(item) || SEM_REDE.test(item)) return null;
   // Um esquema inteiro, ou `*`, libera qualquer lugar ou outro aplicativo: também tem dono.
   if (item === "*" || /^[a-z][a-z0-9+.-]*:$/i.test(item)) return item;
   // Começando por barra ou por esquema, é uma referência; o resto é máquina, como na política.
-  const referencia = /^([/\\]|[a-z][a-z0-9+.-]*:[/\\])/i.test(item);
+  // Em `report-uri` todo item é um endereço, que o navegador resolve contra a página.
+  const referencia = emRelatos || /^([/\\]|[a-z][a-z0-9+.-]*:[/\\])/i.test(item);
   const semCuringa = item.replace(/:\*(?=$|[/\\])/, "");
   let url: URL;
   try {
@@ -142,7 +172,9 @@ function nasDiretivas(
     const conhecida = ACEITAM_ENDERECO.has(nome);
     return (valor as string)
       .split(/\s+/)
-      .flatMap((item) => (daPessoa.has(item) ? [] : (externo(item, conhecida, emCasa) ?? [])));
+      .flatMap((item) =>
+        daPessoa.has(item) ? [] : (externo(item, conhecida, emCasa, nome === "report-uri") ?? []),
+      );
   });
 }
 

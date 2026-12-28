@@ -4,6 +4,50 @@ import XCTest
 
 /// Os mesmos arquivos que os testes em TypeScript leem.
 final class PonteTests: XCTestCase {
+    func testAbrirDriveGoogleNaoAceitaEnderecoDaPagina() {
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirDriveGoogle"]).get(), .abrirDriveGoogle)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirDriveGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirAgendaGoogle"]).get(), .abrirAgendaGoogle)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirAgendaGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirCriacaoDeConta"]).get(), .abrirCriacaoDeConta)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirCriacaoDeConta", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConfirmacaoDeEmail"]).get(), .abrirConfirmacaoDeEmail)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConfirmacaoDeEmail", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConexoes"]).get(), .abrirConexoes)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConexoes", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+    }
+
+    func testOLoteRecusaAConsultaDoCofre() {
+        XCTAssertEqual(
+            Ponte.ler([
+                "contract": "ponte-mac/v1", "type": "consultarLote",
+                "queries": [["name": "tarefasDeHoje"], ["name": "situacaoDoCofre"]],
+            ]),
+            .failure(.campoInvalido))
+    }
+
+    func testOLoteRecusaALeituraDaAgendaDeFora() {
+        XCTAssertEqual(Ponte.ler([
+            "contract": "ponte-mac/v1", "type": "consultarLote",
+            "queries": [["name": "leituraAgendaGoogle", "params": [
+                "evento": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31", "alcance": "este",
+            ]]],
+        ]), .failure(.campoInvalido))
+    }
+
+    func testOLoteRecusaAEstimativaEOsAssistentesDoClickUp() {
+        let id = "019a1b2c-3d4e-7000-8000-000000000001"
+        func ler(_ uma: [String: Any]) -> Result<PedidoDaPonte, RecusaDaPonte> {
+            Ponte.ler(["contract": "ponte-mac/v1", "type": "consultarLote", "queries": [uma]])
+        }
+        for nome in ["resumoDaReuniao", "sugestoesDaReuniao"] {
+            XCTAssertEqual(ler(["name": nome, "params": ["id": id, "estimate": "1"]]), .failure(.campoInvalido))
+        }
+        for nome in ["configuracaoCriacaoClickUp", "pessoasComentarioClickUp"] {
+            XCTAssertEqual(ler(["name": nome]), .failure(.campoInvalido))
+        }
+    }
+
     func testAceitaTodosOsExemplosDePedido() throws {
         let exemplos = try arquivosDoContrato().filter {
             $0.lastPathComponent.hasPrefix("pedido.") && $0.lastPathComponent.hasSuffix(".exemplo.json")
@@ -16,19 +60,37 @@ final class PonteTests: XCTestCase {
         }
     }
 
+    /// O pedido que fechava o app no macOS 15, agora no tamanho máximo.
+    func testAPreviaDoPlanoLevaOTextoAteOLimite() {
+        func ler(_ quantos: Int) -> Result<PedidoDaPonte, RecusaDaPonte> {
+            Ponte.ler(["contract": Ponte.contrato, "type": "consultar", "name": "previaDoPlano",
+                       "params": ["pedido": String(repeating: "x", count: quantos)]])
+        }
+        guard case .success = ler(100_000) else { return XCTFail("recusou o limite") }
+        XCTAssertEqual(ler(100_001), .failure(.campoInvalido))
+    }
+
     func testDecideCadaCasoComoOContrato() throws {
         let casos = try XCTUnwrap(try json(pasta().appendingPathComponent("casos.json")) as? [[String: Any]])
         XCTAssertGreaterThan(casos.count, 30)
-        for caso in casos {
+        // Se o processo morrer, a última linha aponta o caso e a etapa. Só o nome: nunca o pedido.
+        func anotar(_ linha: String) {
+            FileHandle.standardError.write(Data("caso do contrato \(linha)\n".utf8))
+        }
+        for (indice, caso) in casos.enumerated() {
             let nome = try XCTUnwrap(caso["caso"] as? String)
+            anotar("\(indice), montar: \(nome)")
             let pedido = try montar(caso)
+            anotar("\(indice), decidir: \(nome)")
             let obtida: String?
             switch Ponte.ler(pedido) {
             case .success: obtida = nil
             case .failure(let recusa): obtida = recusa.rawValue
             }
+            anotar("\(indice), conferir: \(nome)")
             XCTAssertEqual(obtida, caso["recusa"] as? String, nome)
         }
+        anotar("nenhum: a volta terminou")
     }
 
     func testOCasoNoLimiteTemExatamenteOTamanhoPedido() throws {
@@ -55,6 +117,13 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(
             try Ponte.ler(detalhe).get(),
             .consultar(nome: "detalheDaTarefa", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]))
+        // Uma captura só, para mostrar o outro lado de um texto em conflito.
+        XCTAssertEqual(
+            try Ponte.ler([
+                "contract": "ponte-mac/v1", "type": "consultar", "name": "capturas",
+                "params": ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"],
+            ]).get(),
+            .consultar(nome: "capturas", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]))
         let conta = try json(pasta().appendingPathComponent("pedido.conta.exemplo.json"))
         XCTAssertEqual(try Ponte.ler(conta).get(), .conta)
 
@@ -104,12 +173,66 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(Ponte.resposta(.conta(conta)) as NSDictionary, esperado as NSDictionary)
     }
 
+    func testDiagnosticoVaiEVoltaComoNosExemplos() throws {
+        let pedido = try json(pasta().appendingPathComponent("pedido.diagnostico.exemplo.json"))
+        XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: .tarefas)))
+        let esperado = try XCTUnwrap(
+            try json(pasta().appendingPathComponent("resposta.falha-do-pedido.exemplo.json")) as? [String: Any])
+        let referencia = try XCTUnwrap(esperado["request_id"] as? String)
+        let resposta = Ponte.resposta(.falhaDoPedido(
+            codigo: "indisponivel", mensagem: "Não foi possível concluir agora. Tente de novo.", pedido: referencia))
+        XCTAssertEqual(resposta as NSDictionary, esperado as NSDictionary)
+    }
+
+    func testDiagnosticoDistingueAsTelasNovas() throws {
+        for tela in [AvisoDeDiagnostico.Tela.habitos, .agenda, .financas, .estudos] {
+            let pedido: [String: Any] = ["contract": "ponte-mac/v1", "type": "diagnostico",
+                                         "code": "falha_interface", "screen": tela.rawValue]
+            XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: tela)))
+        }
+    }
+
+    func testConsultasDaPublicacaoExigemParametrosDaMesmaPonte() throws {
+        let alvo = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+        for (nome, parametros) in [
+            ("anotacaoClickUp", ["tarefa": alvo]),
+            ("pendentePublicacaoClickUp", ["tipo": "comentario", "alvo": alvo]),
+            ("configuracaoCriacaoClickUp", ["lista": alvo]),
+            ("pessoasComentarioClickUp", ["tarefa": alvo]),
+        ] {
+            let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "consultar", "name": nome, "params": parametros]
+            XCTAssertEqual(try Ponte.ler(pedido).get(), .consultar(nome: nome, parametros: parametros))
+        }
+        let invalido: [String: Any] = ["contract": Ponte.contrato, "type": "consultar", "name": "pendentePublicacaoClickUp", "params": ["tipo": "outro", "alvo": alvo]]
+        if case .success = Ponte.ler(invalido) { XCTFail("Tipo de publicação desconhecido passou.") }
+    }
+
     func testAEntradaVaiEVoltaComoNosExemplos() throws {
         for (arquivo, pedido) in [
             ("pedido.acesso.exemplo.json", PedidoDaPonte.acesso),
             ("pedido.entrar.exemplo.json", .entrar),
             ("pedido.cancelar-entrada.exemplo.json", .cancelarEntrada),
             ("pedido.abrir-aceite.exemplo.json", .abrirAceite),
+            ("pedido.abrir-drive-google.exemplo.json", .abrirDriveGoogle),
+            ("pedido.abrir-agenda-google.exemplo.json", .abrirAgendaGoogle),
+            ("pedido.abrir-criacao-de-conta.exemplo.json", .abrirCriacaoDeConta),
+            ("pedido.abrir-confirmacao-de-email.exemplo.json", .abrirConfirmacaoDeEmail),
+            ("pedido.abrir-conexoes.exemplo.json", .abrirConexoes),
+            ("pedido.entrada-do-app.exemplo.json", .entradaDoApp),
+            ("pedido.abrir-documento.exemplo.json", .abrirDocumento(.privacidade)),
+            ("pedido.entrar-com-senha.exemplo.json",
+             .entrarComSenha(PedidoComSenha(email: "pessoa@exemplo.invalid", senha: "senha sintetica de ensaio"))),
+            ("pedido.criar-conta.exemplo.json",
+             .criarConta(PedidoComSenha(
+                nome: "Pessoa de Ensaio", email: "pessoa@exemplo.invalid", senha: "senha sintetica de ensaio",
+                aceite: ["privacidade": 1, "termos": 1],
+                desafio: DesafioRespondido(token: "desafio-sintetico", resposta: "sete"),
+                fuso: "America/Sao_Paulo"))),
+            ("pedido.recuperar-senha.exemplo.json",
+             .recuperarSenha(email: "pessoa@exemplo.invalid", desafio: nil)),
+            ("pedido.navegar-google.exemplo.json", .consultar(nome: "navegarDriveGoogle", parametros: ["conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31", "nome": "arquivo sintetico"])),
+            ("pedido.procurar-clickup.exemplo.json",
+             .consultar(nome: "procurarNoClickUp", parametros: ["termo": "etapa sintética"])),
         ] {
             XCTAssertEqual(try Ponte.ler(try json(pasta().appendingPathComponent(arquivo))).get(), pedido)
         }
@@ -150,6 +273,36 @@ final class PonteTests: XCTestCase {
             .standardized
     }
 
+    func testPreviaDeExtratoAceitaApenasArquivoLimitado() throws {
+        let exemplo = try json(pasta().appendingPathComponent("pedido.previa-extrato.exemplo.json"))
+        guard case .preverExtrato(let corpo) = try Ponte.ler(exemplo).get(),
+              let lido = try JSONSerialization.jsonObject(with: corpo) as? [String: Any] else {
+            return XCTFail("A prévia deve viajar em JSON pela ponte.")
+        }
+        XCTAssertEqual(lido["format"] as? String, "ofx")
+        let grande: [String: Any] = [
+            "contract": "ponte-mac/v1", "type": "preverExtrato", "body": [
+                "account_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12", "format": "ofx",
+                "content": String(repeating: "A", count: 2_666_672),
+            ],
+        ]
+        XCTAssertThrowsError(try Ponte.ler(grande).get())
+    }
+
+    func testSoAImportacaoDeExtratoEnviaAcimaDoLimite() throws {
+        let envio = try XCTUnwrap(
+            try json(pasta().appendingPathComponent("pedido.criar.exemplo.json")) as? [String: Any])
+        var operacao = try XCTUnwrap(envio["operation"] as? [String: Any])
+        operacao["changes"] = ["content": ["next": String(repeating: "A", count: 2_666_668)]]
+        for (comando, aceito) in [("importarExtrato", true), ("criarTarefa", false)] {
+            operacao["command"] = comando
+            let pedido: [String: Any] = [
+                "contract": "ponte-mac/v1", "type": "enviar", "operation": operacao,
+            ]
+            XCTAssertEqual((try? Ponte.ler(pedido).get()) != nil, aceito, comando)
+        }
+    }
+
     private func arquivosDoContrato() throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: pasta(), includingPropertiesForKeys: nil)
     }
@@ -182,5 +335,20 @@ final class PonteTests: XCTestCase {
             trocar(String(repeating: "x", count: alvo - (try serializar(raiz)).count))
         }
         return raiz
+    }
+
+    func testServicoParadoTrocaSoAFraseDeSemInternet() throws {
+        let sozinha = try XCTUnwrap(Ponte.comServicoParado(
+            Ponte.resposta(.falha(codigo: "sem_internet", mensagem: "Sem internet."))) as? [String: Any])
+        let erro = try XCTUnwrap(sozinha["error"] as? [String: Any])
+        XCTAssertEqual(erro["code"] as? String, "sem_internet")
+        XCTAssertEqual(erro["message"] as? String, Ponte.servicoParado)
+        let lote = try XCTUnwrap(Ponte.comServicoParado(Ponte.resposta(lote: [
+            RespostaDoServico(.falha(codigo: "sem_internet", mensagem: "Sem internet.")),
+            RespostaDoServico(.falha(codigo: "invalido", mensagem: "Outra falha.")),
+        ])) as? [String: Any])
+        let itens = try XCTUnwrap(lote["data"] as? [[String: Any]])
+        XCTAssertEqual((itens[0]["error"] as? [String: Any])?["message"] as? String, Ponte.servicoParado)
+        XCTAssertEqual((itens[1]["error"] as? [String: Any])?["message"] as? String, "Outra falha.")
     }
 }

@@ -1,6 +1,8 @@
 # Aceite pendente é recusado no caminho único
 
-**Confirmado.** Quando um texto ganha uma versão que pede novo aceite, todo comando e consulta de quem não aceitou responde `aceite_pendente` (403), sem recibo, em qualquer canal: navegador, Mac, Timbro, assistente e agentes. A conferência fica em `@app/servidor`, na transação que já lê a conta; quem monta diz a versão exigida de cada texto, e o módulo de conta devolve a maior aceita na mesma instrução SQL. Fora dela passam só: ler os textos, aceitar (`/api/aceite`) e sair (`/api/sair`), e a fila de trabalhos, que não é pedido de pessoa.
+**Confirmado.** Quando um texto ganha uma versão que pede novo aceite, todo comando e consulta de quem não aceitou responde `aceite_pendente` (403), sem recibo, em qualquer canal: navegador, Mac, Timbro, assistente e agentes. A conferência fica em `@app/servidor`, na transação que já lê a conta; quem monta diz a versão exigida de cada texto, e o módulo de conta devolve a maior aceita na mesma instrução SQL. Fora dela passam só: ler os textos, aceitar (`/api/aceite`), sair (`/api/sair`), baixar a cópia dos próprios dados, desistir de uma exclusão já pedida ([ADR 0070](0070-suspensao-e-exclusao-da-conta.md)) e a fila de trabalhos, que não é pedido de pessoa.
+
+**Cópia dos dados.** Um aceite pendente preserva o acesso a `/aceite/baixar-dados` e à rota `/api/v1/exportacao` para pedir, consultar e baixar a cópia. A rota confere a sessão web e o titular, pede a senha na criação do pedido e exige que as partes estejam dentro do prazo. Assim a pessoa exerce o direito à cópia enquanto decide sobre o texto novo.
 
 **Arquivos.** Pedir, finalizar e emitir endereço de leitura passam pela mesma regra (`lib/aceite.ts`), antes de qualquer byte, na leitura da conta que já existia; a recusa que sairia antes dela lê a conta só para isso. Um envio já autorizado continua valendo por até 15 minutos, e um endereço de leitura já emitido, por até 60 segundos: quem recebe os bytes é o armazenamento, que não sabe do aceite.
 
@@ -16,6 +18,6 @@
 
 - **Ameaça:** usar o produto, ou um cliente antigo dele, sob um texto que a pessoa não viu.
 - **Motivo:** um lugar só, que nenhuma rota nova de comando ou consulta contorna, e sem consulta a mais.
-- **Limite:** rota fora de `/api/v1/comandos`, `/api/v1/consultas` e `/api/v1/arquivos` (sincronização, retorno de conexão) precisa aplicar a mesma regra quando nascer. Aceitar exige a sessão do navegador: um cliente autorizado não aceita pela pessoa. O motor do cliente ainda não conhece o código: guarda a fila e tenta de novo, em vez de pausar.
+- **Limite:** rota fora de `/api/v1/comandos`, `/api/v1/consultas` e `/api/v1/arquivos` (sincronização, retorno de conexão) precisa aplicar a mesma regra quando nascer. Aceitar exige a sessão do navegador: um cliente autorizado não aceita pela pessoa. O motor pausa a fila inteira também quando a recusa vem do envio. Guarda os comandos com o mesmo identificador e retoma depois que o cliente confirma o aceite no serviço.
 
 **Texto por salvar.** Uma leitura com aceite pendente aguarda o fim do rascunho antes de abrir o aceite; ao salvar, a recusa oferece o aceite em outra aba e o reenvio conserva o identificador da operação.

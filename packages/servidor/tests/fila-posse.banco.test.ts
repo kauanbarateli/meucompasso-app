@@ -238,6 +238,55 @@ describe("posse com prazo", () => {
   });
 });
 
+describe("processo que cai na última tentativa", () => {
+  const cairOitoVezes = async (desistir: () => Promise<void>) => {
+    const comDesistencia = [
+      moduloDaFila("um", { gravar: efeitoDeReferencia.gravar, desistir } as Trabalho),
+    ];
+    const caido = executorDe(ambiente, {
+      modulos: comDesistencia,
+      banco: { ...ambiente.banco, comoPessoa: () => Promise.reject(new Error("caiu")) },
+    });
+    const { id } = await semear(ambiente, a, "um");
+    for (let vez = 1; vez <= 8; vez += 1) {
+      await caido.executar();
+      avancarAlemDaPosse();
+    }
+    return { id, executor: executorDe(ambiente, { modulos: comDesistencia }) };
+  };
+
+  it("a desistência do módulo roda junto da falha", async () => {
+    const desistir = vi.fn(async () => {});
+    const { id, executor } = await cairOitoVezes(desistir);
+
+    await executor.executar();
+
+    expect(desistir).toHaveBeenCalledTimes(1);
+    expect(await situacao(ambiente, id)).toMatchObject({
+      status: "failed",
+      attempts: 8,
+      error_type: "PosseVencida",
+      lease_until: null,
+    });
+  });
+
+  it("se a desistência falha, o trabalho não é dado por falho e volta a ser encerrado", async () => {
+    let vezes = 0;
+    const { id, executor } = await cairOitoVezes(async () => {
+      vezes += 1;
+      if (vezes === 1) throw new Error("ainda não");
+    });
+
+    await executor.executar();
+    expect(await situacao(ambiente, id)).toMatchObject({ status: "running", attempts: 8 });
+    avancarAlemDaPosse();
+    await executor.executar();
+
+    expect(vezes).toBe(2);
+    expect(await situacao(ambiente, id)).toMatchObject({ status: "failed", attempts: 8 });
+  });
+});
+
 describe("novas tentativas", () => {
   const proxima = async (id: string) =>
     ((await situacao(ambiente, id))?.run_at?.getTime() ?? 0) - Date.parse(ambiente.relogio.agora());

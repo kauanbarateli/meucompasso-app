@@ -1,6 +1,6 @@
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
-import { contaNoServidor } from "@app/conta/servidor";
+import { transacaoDaExclusao } from "@app/servidor/banco";
 import type { Contexto } from "@app/servidor/modulo";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { AGENDA, type Bancada, montarBancada, type Pessoa, TAREFAS } from "./apoio.ts";
@@ -35,7 +35,7 @@ it("a exportação lista as conexões do titular e a exclusão requer confirmaç
   const deB = (await bancada.conectar(b, TAREFAS)).conexao;
   const acessoB = bancada.tarefas.emitidas.at(-2) as string;
   await bancada.abrir(a, TAREFAS);
-  const { exportar, excluir } = bancada.conexoes.modulo.dadosDaConta;
+  const { exportar, excluirDoTitular: excluir } = bancada.conexoes.modulo.dadosDaConta;
   const exportado = await naConta(a, exportar);
   expect(exportado).toMatchObject({
     conexoes: [{ id: deA, servico: AGENDA, permissoes: ["mudar", "ver"] }],
@@ -49,22 +49,32 @@ it("a exportação lista as conexões do titular e a exclusão requer confirmaç
   expect(await naConta(a, bancada.conexoes.prepararExclusao)).toBe(false);
   expect(await estadoDaExclusao()).toEqual([{ owner_id: a.titular }]);
   await bancada.executor.executar();
-  await expect(naConta(a, excluir)).rejects.toThrow("aguarda a revogação");
+  expect(await naConta(a, bancada.conexoes.prepararExclusao)).toBe(false);
   expect(bancada.agenda.aceita(acessoA)).toBe(true);
-  await expect(naConta(a, contaNoServidor.dadosDaConta.excluir)).rejects.toMatchObject({
-    code: "23503",
-  });
-  expect(await estadoDaExclusao()).toEqual([{ owner_id: a.titular }]);
 
   bancada.ambiente.relogio.avancar(60_000);
   await bancada.executor.executar();
-  await expect(naConta(a, excluir)).resolves.toBeUndefined();
-
+  expect(await naConta(a, bancada.conexoes.prepararExclusao)).toBe(true);
   expect(bancada.agenda.aceita(acessoA)).toBe(false);
   expect(bancada.tarefas.aceita(acessoB)).toBe(true);
+
+  // Só a exclusão aberta deixa o papel dela entrar na conta.
+  await bancada.ambiente.comoAdmin(
+    `INSERT INTO account_erasures (owner_id, reason, started_at, retry_at)
+     VALUES ($1, 'pedido', now(), now())`,
+    [a.titular],
+  );
+  await transacaoDaExclusao(bancada.ambiente.banco, a.titular, "app_eraser", (banco) =>
+    excluir({
+      banco,
+      titular: a.titular,
+      fuso: fuso("America/Sao_Paulo"),
+      agora: bancada.ambiente.relogio.agora(),
+    }),
+  );
   expect((await bancada.contas(a)).conectando).toEqual([]);
   expect((await bancada.contas(a)).conexoes).toEqual([]);
-  expect(await estadoDaExclusao()).toEqual([{ owner_id: a.titular }]);
+  expect(await estadoDaExclusao()).toEqual([]);
   expect((await bancada.contas(b)).conexoes.map((conexao) => conexao.id)).toEqual([deB]);
   expect(
     await bancada.ambiente.comoAdmin(

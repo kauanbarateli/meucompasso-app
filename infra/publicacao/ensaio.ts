@@ -35,6 +35,7 @@ import { SENHA_SINTETICA, semear } from "../banco/sementes.ts";
 import { impressaoDoBanco } from "./alvo.ts";
 import { bancoDormindo } from "./dormindo.ts";
 import { retratoDoEsquema } from "./lib/esquema.ts";
+import { filaDoEnsaio } from "./lib/fila-do-ensaio.ts";
 import { hospedagemLocal } from "./lib/hospedagem-local.ts";
 import { portaLivre } from "./lib/processos.ts";
 import { vercelFalso } from "./tests/vercel-falso.ts";
@@ -256,8 +257,9 @@ function executarPublicacao(
     });
   });
 }
-const fila = (): Record<string, string> =>
-  process.env.PUBLICACAO_FILA ? { PUBLICACAO_FILA: process.env.PUBLICACAO_FILA } : {};
+const fila = (): Record<string, string> => ({
+  PUBLICACAO_FILA: filaDoEnsaio(pasta, process.env.PUBLICACAO_FILA),
+});
 
 /** Só as linhas dos passos, para o registro. */
 const passos = (saida: string) =>
@@ -384,6 +386,11 @@ async function preparar(proxies: Proxies) {
       variaveis: {
         BANCO_MIGRADOR_URL: endereco("app_migrator", senhas[nome].migrador, proxy.porta),
         BANCO_SERVICO_URL: endereco("app_service", senhas[nome].servico, proxy.porta),
+        // Inventados. O fluxo de publicação os pede, e o ensaio segue o fluxo.
+        RESPONSAVEL_PELOS_DADOS: "Quem responde no ensaio",
+        CONTATO_PARA_DADOS: "contato@exemplo.invalid",
+        CADASTRO_ABERTO: "sim",
+        CABECALHO_DE_REDE: "x-forwarded-for",
       },
     };
     anotarAmbiente(nome, null);
@@ -394,7 +401,10 @@ async function preparar(proxies: Proxies) {
       ...["--alvo", nome, "--saida", arquivo, "--ambientes", ambientes],
     ]);
     for (const linha of readFileSync(arquivo, "utf8").trim().split("\n")) {
-      const [chave = "", valor = ""] = linha.split("=");
+      // O base64 das chaves das conexões termina em "=".
+      const igual = linha.indexOf("=");
+      const chave = linha.slice(0, igual);
+      const valor = linha.slice(igual + 1);
       destinos[nome].variaveis[chave.slice(nome.length + 1)] = valor;
       m.segredos.push(valor);
       provar(!saida.includes(valor), `o comando não mostrou o ${chave}`);
@@ -939,6 +949,9 @@ function concluir() {
   const inteiro = m.feitas.length === NOMES_DAS_ETAPAS.length;
   const quanto = inteiro ? "completo" : `em parte (${m.feitas.join(", ")})`;
   anotar(`\nEnsaio ${quanto}: ${Math.round(m.gastoMs / 1000)} s nas etapas.`);
+  const verificadas = join(pasta, "verificadas");
+  const versoes = existsSync(verificadas) ? readdirSync(verificadas).length : 0;
+  anotar(`A verificação inteira rodou uma vez para cada uma de ${versoes} versões.`);
   if (values.registro) writeFileSync(values.registro, `${m.registro.join("\n")}\n`);
 }
 

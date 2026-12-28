@@ -94,7 +94,8 @@ function daTabela(linha: Gravada): LinhaDeConexao {
 
 /**
  * Autorizar, concluir e desconectar de uma pessoa acontecem um por vez. Sem isto, os pedidos e
- * as contas seriam travados em ordens diferentes.
+ * as contas seriam travados em ordens diferentes. Quem na mesma transação anota no diário trava
+ * o contador antes (`travarDiario`), como o comando faz.
  */
 export async function travarContas({ banco, titular }: NaConta): Promise<void> {
   await sql`SELECT pg_advisory_xact_lock(hashtext('connections'), hashtext(${titular}))`.execute(
@@ -103,7 +104,7 @@ export async function travarContas({ banco, titular }: NaConta): Promise<void> {
 }
 
 export async function lerConexao(
-  { banco, titular }: NaConta,
+  { banco, titular }: Pick<NaConta, "banco" | "titular">,
   id: Id,
   trava: "nenhuma" | "escrita" = "nenhuma",
 ): Promise<LinhaDeConexao | null> {
@@ -161,6 +162,8 @@ export async function permissoesDe({ banco, titular }: NaConta, conexao: Id): Pr
     .select("permission")
     .where("owner_id", "=", titular)
     .where("connection_id", "=", conexao)
+    .where("disabled_at", "is", null)
+    .where("granted", "=", true)
     .execute();
   return linhas.map((linha) => linha.permission as string);
 }

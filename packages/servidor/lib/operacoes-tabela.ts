@@ -10,15 +10,17 @@ export const TABELA = "external_operations";
 export const TIPO = "operacao_externa";
 export const MODULO = "operacoes";
 
-export type Estado =
-  | "proposed"
-  | "confirmed"
-  | "executing"
-  | "done"
-  | "canceled"
-  | "refused"
-  | "uncertain"
-  | "manual_review";
+export const ESTADOS = [
+  "proposed",
+  "confirmed",
+  "executing",
+  "done",
+  "canceled",
+  "refused",
+  "uncertain",
+  "manual_review",
+] as const;
+export type Estado = (typeof ESTADOS)[number];
 
 export interface Conteudo {
   /** O nome do serviço, como a pessoa o conhece. */
@@ -121,6 +123,10 @@ export const situacaoDe = (linha: Linha): Estado => {
   return linha.status === "confirmed" ? "proposed" : "manual_review";
 };
 
+/** A releitura só vale enquanto há quem a leve: sem trabalho vivo, é uma proposta comum. */
+export const relendo = (linha: Linha) =>
+  linha.status === "proposed" && linha.reason === "rechecking" && linha.cuidada;
+
 /** Troca atômica a partir do estado esperado. Falso: outro chegou antes. */
 export async function saltar(
   { banco, titular }: Contexto,
@@ -150,6 +156,19 @@ export async function devolverConfirmada(
 ) {
   if (!(await saltar(contexto, id, "confirmed", { ...marca, status: "executing" }))) return false;
   return saltar(contexto, id, "executing", { ...marca, ...proposta, status: "proposed" });
+}
+
+/** Diz a quem propôs em que pé a operação ficou, na transação que a fez andar. */
+export async function avisarSituacao(
+  contexto: Contexto,
+  id: Id,
+  avisar:
+    | ((contexto: Contexto, operacao: { id: Id; situacao: Estado }) => Promise<void>)
+    | undefined,
+) {
+  if (!avisar) return;
+  const linha = await lerOperacao(contexto, id);
+  if (linha) await avisar(contexto, { id, situacao: situacaoDe(linha) });
 }
 
 /**

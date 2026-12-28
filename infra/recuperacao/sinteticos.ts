@@ -4,8 +4,14 @@
  */
 import { createHash, randomBytes, randomFillSync } from "node:crypto";
 import { exigidos } from "../../apps/web/legal/textos.ts";
+import { criarAgendaNoServidor } from "../../modules/agenda/servidor.ts";
 import { arquivosNoServidor } from "../../modules/arquivos/servidor.ts";
-import { bibliotecaNoServidor } from "../../modules/biblioteca/servidor.ts";
+import {
+  criarPropostas,
+  moduloDoAssistente,
+  operacoesDasConversas,
+} from "../../modules/assistente/servidor.ts";
+import { criarBibliotecaNoServidor } from "../../modules/biblioteca/servidor.ts";
 import { contaNoServidor } from "../../modules/conta/servidor.ts";
 import { tarefasNoServidor } from "../../modules/tarefas/servidor.ts";
 import { criarGeradorDeIds } from "../../packages/base/gerador-de-ids.ts";
@@ -105,21 +111,56 @@ export async function encerrarSessoes(servidor: Servidor, titular: string) {
 export async function excluirConta(servidor: Servidor, titular: string) {
   const conexao = await servidor.conectar();
   try {
+    const {
+      rows: [atividade],
+    } = await conexao.query<{ conserva: boolean }>(`
+      SELECT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = to_regclass('public.accounts')
+        AND tgname = 'archive_activity_before_deletion' AND tgenabled IN ('O', 'A')) AS conserva
+    `);
     // Numa transação: objeto, versão e chave se citam.
     await conexao.query("BEGIN");
     for (const texto of [
       `UPDATE stored_objects SET current_version_id = NULL, current_key = NULL,
               current_sequence = NULL WHERE owner_id = $1`,
+      "DELETE FROM meeting_delivery_keys WHERE owner_id = $1",
+      "DELETE FROM meeting_publications WHERE owner_id = $1",
+      "DELETE FROM meeting_withdrawals WHERE owner_id = $1",
+      "DELETE FROM drive_transcripts WHERE owner_id = $1",
+      "DELETE FROM drive_copies WHERE owner_id = $1",
       "DELETE FROM drive_entries WHERE owner_id = $1",
+      "UPDATE account_profiles SET photo_id = NULL, panel_cover_id = NULL WHERE owner_id = $1",
       "DELETE FROM stored_versions WHERE owner_id = $1",
       "DELETE FROM stored_keys WHERE owner_id = $1",
       "DELETE FROM stored_objects WHERE owner_id = $1",
       "DELETE FROM jobs WHERE owner_id = $1",
       "DELETE FROM used_identifiers WHERE owner_id = $1",
       "DELETE FROM change_log WHERE owner_id = $1",
-      "DELETE FROM operation_receipts WHERE owner_id = $1",
+      ...(!atividade?.conserva ? ["DELETE FROM operation_receipts WHERE owner_id = $1"] : []),
       "DELETE FROM change_counters WHERE owner_id = $1",
+      // Também sem cascata: o que veio do ClickUp sai antes da conexão, que sai com a conta.
+      "DELETE FROM clickup_notice_losses WHERE owner_id = $1",
+      "DELETE FROM clickup_notice_events WHERE owner_id = $1",
+      "DELETE FROM clickup_notice_watermarks WHERE owner_id = $1",
+      "DELETE FROM clickup_notice_pending WHERE owner_id = $1",
+      "DELETE FROM connection_private.connection_secrets WHERE owner_id = $1 AND id IN (SELECT id FROM clickup_notice_channels WHERE owner_id = $1)",
+      "DELETE FROM clickup_notice_channels WHERE owner_id = $1",
+      "DELETE FROM clickup_status_groups WHERE owner_id = $1",
+      "DELETE FROM clickup_discoveries WHERE owner_id = $1",
+      "DELETE FROM clickup_load_items WHERE owner_id = $1",
+      "DELETE FROM clickup_loads WHERE owner_id = $1",
+      "DELETE FROM clickup_catalog WHERE owner_id = $1",
+      "DELETE FROM clickup_task_access WHERE owner_id = $1",
+      "DELETE FROM clickup_private_notes WHERE owner_id = $1",
+      "DELETE FROM clickup_task_positions WHERE owner_id = $1",
+      "DELETE FROM clickup_task_links WHERE owner_id = $1",
+      // Sem cascata: os vínculos saem antes da tarefa e do projeto.
+      "DELETE FROM project_links WHERE owner_id = $1",
+      "DELETE FROM project_tasks WHERE owner_id = $1",
+      "DELETE FROM project_clickup_tasks WHERE owner_id = $1",
+      "DELETE FROM project_delegations WHERE owner_id = $1",
+      "DELETE FROM projects WHERE owner_id = $1",
       "DELETE FROM tasks WHERE owner_id = $1",
+      "DELETE FROM work_notes WHERE owner_id = $1",
       "DELETE FROM progress_entries WHERE owner_id = $1",
       "DELETE FROM works WHERE owner_id = $1",
       "DELETE FROM accounts WHERE owner_id = $1",
@@ -238,6 +279,29 @@ export async function excluirTarefaPelaApi(
   return String(versao);
 }
 
+/** Exclui pela API para usar o recibo, como nas exclusões de tarefas e arquivos. */
+export async function excluirConversaPelaApi(
+  banco: BancoLocal,
+  pessoa: { email: string; titular: string },
+  id: string,
+) {
+  const politica = { fontes: [], conexoes: [] };
+  const assistente = moduloDoAssistente(politica);
+  const operacoes = operacoesDasConversas(politica, criarPropostas());
+  const modulo = {
+    ...assistente,
+    comandos: { ...assistente.comandos, ...operacoes.comandos },
+    consultas: { ...assistente.consultas, ...operacoes.consultas },
+  };
+  const [versao] = await comandosPelaApi(
+    banco,
+    pessoa,
+    [modulo],
+    [{ command: "apagarConversaDoAssistente", entity_id: id, observed_version: 1 }],
+  );
+  return versao;
+}
+
 /** A pasta exercita o Drive, e a página inicial cria o primeiro registro de leitura. */
 export async function semearDriveELivro(
   banco: BancoLocal,
@@ -246,7 +310,7 @@ export async function semearDriveELivro(
   await comandosPelaApi(
     banco,
     pessoa,
-    [arquivosNoServidor, bibliotecaNoServidor],
+    [arquivosNoServidor, criarBibliotecaNoServidor({ notas: () => undefined })],
     [
       {
         command: "criarPasta",
@@ -260,6 +324,34 @@ export async function semearDriveELivro(
           edition: { next: null },
           page_count: { next: 240 },
           initial_page: { next: 84 },
+        },
+      },
+    ],
+  );
+}
+
+export async function semearAgenda(banco: BancoLocal, pessoa: { email: string; titular: string }) {
+  await comandosPelaApi(
+    banco,
+    pessoa,
+    [criarAgendaNoServidor(() => {})],
+    [
+      {
+        command: "criarEvento",
+        changes: {
+          title: { next: "Compromisso sintético" },
+          category: { next: "personal" },
+          quando: {
+            next: {
+              schedule: {
+                date: "2026-03-16",
+                time_zone: "America/Sao_Paulo",
+                time: "09:00",
+                duration_minutes: 30,
+              },
+              recurrence: null,
+            },
+          },
         },
       },
     ],
@@ -292,7 +384,14 @@ export async function enviarArquivo(
     conteudo,
     objeto,
     confirmar = true,
-  }: { email: string; conteudo: Buffer; objeto?: string; confirmar?: boolean },
+    finalidade = "documento",
+  }: {
+    email: string;
+    conteudo: Buffer;
+    objeto?: string;
+    confirmar?: boolean;
+    finalidade?: "documento" | "capa_painel";
+  },
 ) {
   const { conexao, identidade, segredo } = servico(banco);
   try {
@@ -312,10 +411,11 @@ export async function enviarArquivo(
       conta: contaNoServidor,
       aceitesExigidos: exigidos(),
       modulos: [
+        contaNoServidor,
         {
           ...MODULO_DE_TESTE,
           id: "ensaio",
-          dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+          dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
           finalidadesDeArquivo: {
             documento: { tamanhoMaximo: 1_000_000, tipos: ["application/pdf"], imagem: false },
           },
@@ -347,8 +447,8 @@ export async function enviarArquivo(
     const pedido = await enviar("pedir", {
       operation_id: ids.novo(),
       ...(objeto ? { object_id: objeto } : {}),
-      purpose: "documento",
-      name: "sintetico.pdf",
+      purpose: finalidade,
+      name: finalidade === "documento" ? "sintetico.pdf" : "sintetico.png",
       size: conteudo.length,
       sha256: createHash("sha256").update(conteudo).digest("hex"),
     });

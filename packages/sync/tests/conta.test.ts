@@ -1,7 +1,14 @@
 import { armazemEmMemoria, transporteEmMemoria } from "@app/sync/memoria";
 import { criarMotor } from "@app/sync/motor";
 import { describe, expect, test } from "vitest";
-import { CATALOGO, cenario, criarTarefa, geradorRepetivel, titulosNoServidor } from "./apoio.ts";
+import {
+  CATALOGO,
+  cenario,
+  criarTarefa,
+  geradorRepetivel,
+  tarefaNova,
+  titulosNoServidor,
+} from "./apoio.ts";
 
 describe("troca de conta e sessão", () => {
   test("três pendentes de A e a conta B entra: nada de A sai como B", async () => {
@@ -49,5 +56,45 @@ describe("troca de conta e sessão", () => {
     expect(await mac.motor.sincronizar()).toEqual({ situacao: "pausado", codigo: "sem_sessao" });
     expect((await mac.motor.visao()).pendencias).toHaveLength(1);
     expect(titulosNoServidor(servidor, "conta-a")).toEqual([]);
+  });
+  test("após perder o acesso, a mesma conta reenvia a fila na ordem sem entregá-la à outra", async () => {
+    const { servidor, relogio, aparelho } = cenario();
+    const armazem = armazemEmMemoria("conta-a");
+    const enviados: string[] = [];
+    const abrir = (token: string) => {
+      const direto = transporteEmMemoria(servidor, token, "conta-a");
+      return criarMotor({
+        armazem,
+        transporte: {
+          ...direto,
+          async enviar(pedido) {
+            enviados.push(...pedido.commands.map(({ operation_id }) => operation_id));
+            return direto.enviar(pedido);
+          },
+        },
+        relogio,
+        ids: geradorRepetivel(relogio, 17),
+        catalogo: CATALOGO,
+      });
+    };
+    const sessao = servidor.abrirSessao("conta-a", "mac");
+    let motor = abrir(sessao);
+    for (const titulo of ["Primeira", "Segunda", "Terceira"]) {
+      await motor.registrar({ command: "criarTarefa", changes: tarefaNova(titulo) });
+    }
+    const esperados = (await motor.visao()).pendencias.map(({ operationId }) => operationId);
+    servidor.revogarSessao(sessao);
+    expect(await motor.sincronizar()).toEqual({ situacao: "pausado", codigo: "sem_sessao" });
+    expect((await motor.visao()).pendencias.map(({ operationId }) => operationId)).toEqual(
+      esperados,
+    );
+    const outra = aparelho("conta-b");
+    expect(await outra.titulos()).toEqual([]);
+    enviados.length = 0;
+    motor = abrir(servidor.abrirSessao("conta-a", "mac"));
+    await motor.sincronizar();
+    expect(enviados).toEqual(esperados);
+    expect((await motor.visao()).pendencias).toEqual([]);
+    expect(titulosNoServidor(servidor, "conta-b")).toEqual([]);
   });
 });

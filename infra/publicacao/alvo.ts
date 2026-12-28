@@ -12,6 +12,10 @@ import { join } from "node:path";
 export interface Ambiente {
   nome: string;
   origem: string;
+  /** O endereço de quem envia os e-mails da conta. É público, e não entra na busca de segredos. */
+  remetente?: string;
+  /** Há provedor de verdade neste ambiente: a publicação exige `EMAIL_SEGREDO`. */
+  enviaEmail?: boolean;
   regiao: string;
   /** `null` enquanto o banco não existe: nada é publicado nele. */
   impressaoDoBanco: string | null;
@@ -37,6 +41,25 @@ export const SEGREDOS_SORTEADOS = [
   "RECIBO_CHAVE",
   "CRON_SECRET",
   "SAUDE_SEGREDO",
+];
+/** Exigido só onde há envio de verdade. Vai como `número:segredo`, e a impressão é do atual. */
+export const SEGREDO_DO_EMAIL = "EMAIL_SEGREDO";
+/**
+ * Cifra o que as conexões guardam, como a chave do ClickUp: sem ele, publicado, ninguém conecta.
+ * Vai como `número:base64`, a primeira é a atual, e a impressão é dela (ADR 0034).
+ */
+export const SEGREDO_DAS_CONEXOES = "CONEXOES_CHAVES";
+const CHAVES_DAS_CONEXOES =
+  /^[1-9]\d{0,5}:([A-Za-z0-9+/]{43}=)(,[1-9]\d{0,5}:[A-Za-z0-9+/]{43}=)*$/;
+/**
+ * Configuração que não é sorteada e que o serviço recebe quando quem publica a tem. Sem ela o
+ * serviço sobe e fica fechado para contas novas (`cadastroAberto`).
+ */
+export const CONFIGURACAO_DO_SERVICO = [
+  "RESPONSAVEL_PELOS_DADOS",
+  "CONTATO_PARA_DADOS",
+  "CADASTRO_ABERTO",
+  "CABECALHO_DE_REDE",
 ];
 /** 32 bytes sorteados, na escrita mais curta: base64url. */
 export const BYTES_DO_SEGREDO = 32;
@@ -153,7 +176,7 @@ export function travar({
   const migrador = exigir("BANCO_MIGRADOR_URL");
   const endereco = exigir("BANCO_SERVICO_URL");
   const segredos = Object.fromEntries(SEGREDOS_SORTEADOS.map((nome) => [nome, exigir(nome)]));
-  const servico = { BANCO_SERVICO_URL: endereco, ...segredos };
+  const servico: Record<string, string> = { BANCO_SERVICO_URL: endereco, ...segredos };
 
   const enderecos = {
     BANCO_MIGRADOR_URL: migrador,
@@ -170,7 +193,29 @@ export function travar({
   for (const [nome, valor] of Object.entries(segredos)) {
     conferirSegredo({ nome, valor, ambiente, ambientes });
   }
-  return { ambiente, migrador, servico: { ...servico, APP_ORIGEM: ambiente.origem } };
+  const chaves = exigir(SEGREDO_DAS_CONEXOES);
+  const [, chaveAtual] = CHAVES_DAS_CONEXOES.exec(chaves) ?? [];
+  if (!chaveAtual) {
+    throw new Error(`Recusado: ${SEGREDO_DAS_CONEXOES} não está como número:base64.`);
+  }
+  conferirSegredo({ nome: SEGREDO_DAS_CONEXOES, valor: chaveAtual, ambiente, ambientes });
+  servico[SEGREDO_DAS_CONEXOES] = chaves;
+  for (const nome of CONFIGURACAO_DO_SERVICO) {
+    // O fluxo entrega vazio o que não foi gravado: aí a variável não vai.
+    if (variaveis[nome]) servico[nome] = exigir(nome);
+  }
+  if (ambiente.enviaEmail) {
+    const valor = exigir(SEGREDO_DO_EMAIL);
+    const [, doAtual] = /^[1-9]\d?:([^,\s]+)(,[1-9]\d?:[^,\s]+)*$/.exec(valor) ?? [];
+    if (!doAtual) throw new Error(`Recusado: ${SEGREDO_DO_EMAIL} não está como número:segredo.`);
+    conferirSegredo({ nome: SEGREDO_DO_EMAIL, valor: doAtual, ambiente, ambientes });
+    servico[SEGREDO_DO_EMAIL] = valor;
+  }
+  const publicos = {
+    APP_ORIGEM: ambiente.origem,
+    ...(ambiente.remetente && { EMAIL_REMETENTE: ambiente.remetente }),
+  };
+  return { ambiente, migrador, servico: { ...servico, ...publicos } };
 }
 
 if (import.meta.main && process.argv[2] === "--impressao") {

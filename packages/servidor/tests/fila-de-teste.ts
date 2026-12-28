@@ -105,7 +105,7 @@ export function moduloDaFila(id: string, trabalho: Trabalho, acompanha: string[]
     acompanha,
     trabalho,
     inventario: [],
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
   });
 }
 

@@ -94,3 +94,40 @@ export function somarUso(arquivos: Iterable<{ stored_size: number; trash_id: str
   }
   return { total_bytes, trash_bytes };
 }
+
+/** Campos sugeridos para resposta; conta desconhecida nunca é adivinhada a partir do rótulo. */
+export function prepararResposta(
+  mensagem: {
+    conversa: string;
+    messageId: string;
+    referencias: readonly string[];
+    replyTo: readonly string[];
+    from: string;
+    to: readonly string[];
+    cc: readonly string[];
+  },
+  conta: string | null,
+  todos: boolean,
+) {
+  const propria = conta?.trim().toLowerCase() ?? null;
+  const vistos = new Set(propria ? [propria] : []);
+  const unicos = (lista: readonly string[]) =>
+    lista.filter((item) => {
+      const chave = item.trim().toLowerCase();
+      if (!chave || vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    });
+  const propriaMensagem = propria !== null && mensagem.from.trim().toLowerCase() === propria;
+  const para = unicos(
+    propriaMensagem ? mensagem.to : mensagem.replyTo.length ? mensagem.replyTo : [mensagem.from],
+  );
+  const cc = todos ? unicos([...mensagem.to, ...mensagem.cc]) : [];
+  return {
+    para,
+    cc,
+    conversa: mensagem.conversa,
+    referencia: mensagem.messageId,
+    referencias: [...mensagem.referencias],
+  };
+}

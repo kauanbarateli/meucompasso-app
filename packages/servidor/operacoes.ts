@@ -8,7 +8,7 @@
 import { createHmac } from "node:crypto";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Id, identificador } from "@app/base/identificadores";
-import { type Instante, instante } from "@app/base/tempo";
+import { fuso, type Instante, instante } from "@app/base/tempo";
 import type { Conector } from "@app/conectores/operacao";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -18,8 +18,10 @@ import { canonico } from "./lib/canonico.ts";
 import { criarExecucao } from "./lib/operacoes-execucao.ts";
 import { ausenciaProva, horaParaDizer, LIMITES_DE_OPERACAO } from "./lib/operacoes-regras.ts";
 import {
+  avisarSituacao,
   type Conteudo,
   devolverConfirmada,
+  ESTADOS,
   type Estado,
   efeitoAte,
   gravarAbandono,
@@ -28,6 +30,7 @@ import {
   MODULO,
   momento,
   operacoesDe,
+  relendo,
   saltar,
   situacaoDe,
   TABELA,
@@ -35,6 +38,7 @@ import {
   venceu,
 } from "./lib/operacoes-tabela.ts";
 import { Recusa } from "./lib/recusa.ts";
+import { abaixo } from "./lib/versao.ts";
 import {
   agendar,
   type Canal,
@@ -44,8 +48,9 @@ import {
   type Contexto,
   definirServidor,
   type Entidade,
-  type ModuloNoServidor,
+  type ModuloDeclarado,
   type Transacao,
+  travarContadorDeMudancas,
 } from "./modulo.ts";
 
 export {
@@ -115,12 +120,67 @@ export interface FontesDasOperacoes {
    */
   relogio?: (banco: Transacao) => Promise<Instante>;
   prazoDaChamadaMs?: number;
+  /**
+   * A origem confirmou a mudança: quem guarda uma cópia do que mudou pede a releitura. Roda na
+   * transação que grava o desfecho.
+   */
+  aoConcluir?(contexto: Contexto, operacao: OperacaoConcluida): Promise<void>;
+  /** Tipos em que a pessoa pode encerrar a conferência afirmando que não houve efeito. */
+  podeEncerrarSemEfeito?(tipo: string): boolean;
+  aoConcluirManualmente?(contexto: Contexto, operacao: OperacaoConcluida): Promise<void>;
 }
 
 export interface Operacoes {
-  modulo: ModuloNoServidor;
+  modulo: ModuloDeclarado;
   /** Na transação de quem propõe. Nada sai antes de a pessoa confirmar. */
   propor(contexto: Contexto, proposta: Proposta): Promise<void>;
+  /** As que ainda não terminaram, de um tipo: quem propôs mostra o que está pendente. */
+  emAberto(contexto: Contexto, tipo: string): Promise<OperacaoEmAberto[]>;
+  /** A pessoa retira um campo de uma proposta e recebe outra para conferir. */
+  proporSemCampo(
+    contexto: Contexto,
+    pedido: { original: Id; versao: number; nova: Id; tipo: string; campo: string; canal: Canal },
+  ): Promise<boolean>;
+  /** Uma operação do titular, em que pé está. Nulo: não existe. */
+  situacao(contexto: Contexto, id: Id): Promise<{ estado: Estado; mudadaEm: Instante } | null>;
+  /** Cancela a que ainda espera a confirmação. Falso: já não esperava. */
+  desistir(contexto: Contexto, id: Id): Promise<boolean>;
+  /**
+   * Quem propõe se inscreve para gravar o desfecho. É avisado na transação de cada passo,
+   * inclusive o que para em conferência, e pode ouvir a mesma situação de novo.
+   */
+  observar(avisar: AoMudarDeSituacao): void;
+  /** Conta a quem propôs uma mudança feita fora desta porta, na mesma transação. */
+  avisarQuemPropos: AvisarQuemPropos;
+}
+
+export interface MudancaDeOperacao {
+  id: Id;
+  situacao: Estado;
+  /** Cancelada porque a conta foi desligada: não há como preparar de novo. */
+  contaDesligada?: boolean;
+}
+
+export type AoMudarDeSituacao = (contexto: Contexto, operacao: MudancaDeOperacao) => Promise<void>;
+
+/** O mesmo aviso, para quem muda a operação fora da porta e não tem o fuso, como a desconexão. */
+export type AvisarQuemPropos = (
+  contexto: Pick<Contexto, "banco" | "titular" | "agora">,
+  operacao: MudancaDeOperacao,
+) => Promise<void>;
+
+export interface OperacaoConcluida {
+  id: Id;
+  tipo: string;
+  conta: Id;
+  alvo: string;
+}
+
+export interface OperacaoEmAberto {
+  id: Id;
+  conta: Id;
+  alvo: string;
+  situacao: Exclude<Estado, "done" | "canceled" | "refused">;
 }
 
 async function relogioDoBanco(banco: Transacao): Promise<Instante> {
@@ -135,6 +195,11 @@ function exigirPessoa(canal: Canal) {
 
 export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   const relogio = fontes.relogio ?? relogioDoBanco;
+  const observadores: AoMudarDeSituacao[] = [];
+  const aoMudarDeSituacao: AoMudarDeSituacao = async (contexto, operacao) => {
+    for (const avisar of observadores) await avisar(contexto, operacao);
+  };
+  const avisar = (contexto: Contexto, id: Id) => avisarSituacao(contexto, id, aoMudarDeSituacao);
 
   /**
    * Conta, destino, efeito e versão observada, presos a esta operação, a este titular e a esta
@@ -193,7 +258,12 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       if (para === "confirmed") {
         exigirPessoa(canal);
         // O comando já comparou o resumo. Aqui vale de novo, para quem mandar outro valor visto.
-        if (linha.status !== "proposed" || resumo(linha) !== campos.seal || venceu(linha, agora)) {
+        if (
+          linha.status !== "proposed" ||
+          relendo(linha) ||
+          resumo(linha) !== campos.seal ||
+          venceu(linha, agora)
+        ) {
           throw new Recusa("invalido");
         }
         await exigir("proposed", {
@@ -211,6 +281,15 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
         });
       } else if (para === "canceled") {
         if (linha.status === "canceled") return repetir();
+        if (linha.status === "manual_review" && fontes.podeEncerrarSemEfeito?.(linha.kind)) {
+          exigirPessoa(canal);
+          // As duas transições são atômicas: não há proposta visível nem novo envio.
+          await exigir("manual_review", {
+            status: "proposed",
+            proposed_at: agora,
+            reason: "proposed_again",
+          });
+        }
         await exigir("proposed", { status: "canceled", finished_at: agora, reason: null });
       } else if (para === "done") {
         exigirPessoa(canal);
@@ -220,8 +299,16 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
           finished_at: agora,
           reason: "closed_by_person",
         });
+        if (linha.content)
+          await fontes.aoConcluirManualmente?.(contexto, {
+            id: linha.id,
+            tipo: linha.kind,
+            conta: linha.connection_id,
+            alvo: linha.content.target,
+          });
       } else if (para === "proposed") {
         exigirPessoa(canal);
+        if (linha.reason === "account_disconnected") throw new Recusa("sem_permissao");
         if (linha.status === "proposed") return repetir();
         await exigir("manual_review", {
           status: "proposed",
@@ -231,6 +318,7 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       } else {
         await conferirDeNovo(contexto, linha, marca, agora);
       }
+      await avisar(contexto, id);
     },
     async remover() {
       throw new Recusa("invalido");
@@ -250,6 +338,31 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
         proposed_at: agora,
         reason: "confirmation_expired",
       });
+      if (
+        linha.provider !== "clickup" ||
+        !["comentario.criar", "tarefa.criar"].includes(linha.kind)
+      )
+        return;
+      const devolvida = await lerOperacao(contexto, linha.id);
+      if (!devolvida) throw new Recusa("invalido");
+      linha = devolvida;
+    }
+    if (
+      linha.status === "proposed" &&
+      linha.provider === "clickup" &&
+      ["comentario.criar", "tarefa.criar"].includes(linha.kind)
+    ) {
+      // Já há quem releia. Se o trabalho morreu, este pedido agenda outro.
+      if (relendo(linha)) return;
+      if (!(await saltar(contexto, linha.id, "proposed", { ...marca, reason: "rechecking" })))
+        throw new Recusa("invalido");
+      await agendar(contexto, {
+        id: fontes.ids.novo(),
+        modulo: MODULO,
+        tipo: TIPO,
+        entidade: linha.id,
+        conta: linha.connection_id,
+      });
       return;
     }
     const renovacao = linha.status === "proposed" ? { proposed_at: agora } : {};
@@ -259,7 +372,10 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   const editar = (campos: z.ZodType<Record<string, unknown>>): Comando => ({
     operacao: "editar",
     entidade,
-    capacidade: "operacoes.confirmar",
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "operacoes.confirmar",
+    // Assistente, agente e Timbro propõem; quando tentam decidir, a resposta é que não podem.
+    recusaDita: true,
     campos,
   });
 
@@ -270,6 +386,7 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
    * chamada que saiu, propor outra arrisca fazer duas vezes: vale a mesma soma do "nada mudou".
    */
   function reproposicaoDe(linha: Linha, agora: Instante) {
+    if (linha.reason === "account_disconnected") return { pode: false, desde: null };
     const ate = efeitoAte(linha);
     const pode = ausenciaProva(ate, agora);
     const desde =
@@ -284,6 +401,8 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
     async impedimento(contexto, id) {
       const linha = await lerOperacao(contexto, id);
       if (!linha || situacaoDe(linha) !== "manual_review") return null;
+      if (linha.reason === "account_disconnected")
+        return { code: "sem_permissao", message: "A conta foi desligada antes de confirmarmos." };
       const agora = await relogio(contexto.banco);
       const { pode, desde } = reproposicaoDe(linha, agora);
       if (pode) return null;
@@ -302,13 +421,26 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   };
 
   const comandos = {
-    confirmarOperacao: editar(
-      z.object({
-        status: z.literal("confirmed"),
-        seal: texto(100),
-        expired: z.literal(false),
-      }),
-    ),
+    confirmarOperacao: {
+      ...editar(
+        z.object({
+          status: z.literal("confirmed"),
+          seal: texto(100),
+          expired: z.literal(false),
+        }),
+      ),
+      // O app que não sabe dizer o que vai acontecer não confirma. Só a recusa por versão chega
+      // ao app já instalado com a frase de atualizar: a de um recibo ele troca por uma dele.
+      async impedimento(contexto, id) {
+        const { versaoDoApp } = contexto;
+        const linha = versaoDoApp ? await lerOperacao(contexto, id) : null;
+        const minimo =
+          linha && fontes.conectores.find((c) => c.provedor === linha.provider)?.appMinimo;
+        if (versaoDoApp && minimo && abaixo(versaoDoApp, minimo))
+          throw new Recusa("app_desatualizado");
+        return null;
+      },
+    } satisfies ComandoComImpedimento,
     cancelarOperacao: editar(z.object({ status: z.literal("canceled") })),
     encerrarOperacao: editar(z.object({ status: z.literal("done") })),
     reproporOperacao: repropor,
@@ -328,8 +460,8 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       status,
       devolvida,
       // Só a proposta gravada tem resumo: confirmar de novo o que já saiu é conflito.
-      seal: gravada ? resumo(linha) : null,
-      expired: devolvida || (vale && venceu(linha, agora)),
+      seal: gravada && !relendo(linha) ? resumo(linha) : null,
+      expired: relendo(linha) || devolvida || (vale && venceu(linha, agora)),
     };
   }
 
@@ -350,7 +482,8 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   };
 
   const detalheDaOperacao: Consulta<{ id: string }, object | null> = {
-    capacidade: "operacoes.ler",
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "operacoes.ler",
     entrada: z.object({ id: z.uuid() }),
     async carregar(contexto, { id }) {
       const linha = await lerOperacao(contexto, identificador(id));
@@ -361,16 +494,22 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       return {
         ...resumida(linha),
         version: linha.version,
-        reason: devolvida ? "not_applied" : linha.reason,
+        // A releitura que ficou sem trabalho não é motivo de nada.
+        reason: devolvida
+          ? "not_applied"
+          : linha.reason === "rechecking" && !relendo(linha)
+            ? null
+            : linha.reason,
         connection: linha.connection_id,
         content: linha.content,
         seal,
         expired,
         // Só enquanto uma conferência roda de verdade; entre as tentativas, é falso.
         checking:
-          status === "uncertain" &&
-          linha.claim_until !== null &&
-          linha.claim_until.getTime() > Date.parse(agora),
+          relendo(linha) ||
+          (status === "uncertain" &&
+            linha.claim_until !== null &&
+            linha.claim_until.getTime() > Date.parse(agora)),
         // O botão de propor de novo só existe quando pode ser usado; até lá, a hora.
         can_repropose: reproposicao?.pode ?? false,
         repropose_from: reproposicao?.desde ?? null,
@@ -389,7 +528,8 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       .execute()) as Linha[];
 
   const historicoDeOperacoes: Consulta<object, Linha[]> = {
-    capacidade: "operacoes.ler",
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "operacoes.ler",
     entrada: z.object({}),
     carregar: todas,
     montar: (linhas) => ({ operacoes: linhas.slice(0, 200).map(resumida) }),
@@ -397,13 +537,24 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
 
   const modulo = definirServidor({
     id: MODULO,
+    desativacao: {
+      desativavel: false,
+      motivo: "O que você confirmou continua sendo conferido.",
+      foraDaLista: true,
+    },
     inventario: inventarioDasOperacoes,
+    rotulosDeCapacidade: {
+      "operacoes.ler": "Ler ações em outros serviços",
+      "operacoes.confirmar": "Confirmar ações em outros serviços",
+    },
     trabalho: criarExecucao({
       banco: fontes.banco,
       conectores: fontes.conectores,
       ids: fontes.ids,
       relogio,
       prazoDaChamadaMs,
+      ...(fontes.aoConcluir && { aoConcluir: fontes.aoConcluir }),
+      aoMudarDeSituacao,
     }),
     comandos,
     consultas: { detalheDaOperacao, historicoDeOperacoes },
@@ -417,11 +568,13 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
           .where("status", "=", "confirmed")
           .where("proposed_at", "<", corte)
           .execute()) as Linha[];
+        // O contador antes das linhas, como nos comandos da pessoa, e só agora: a leitura não trava.
+        await travarContadorDeMudancas(contexto);
         const marca = { changed_at: agora, changed_channel: "trabalho" };
         for (const linha of paradas) {
           if (!linha.cuidada) await gravarAbandono(contexto, linha, marca, agora);
         }
-        await banco
+        const canceladas = await banco
           .updateTable(TABELA)
           .set({
             status: "canceled",
@@ -432,7 +585,10 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
           .where("owner_id", "=", titular)
           .where("status", "=", "proposed")
           .where("proposed_at", "<", corte)
+          .returning("id")
           .execute();
+        // Quem propôs fica sabendo na mesma transação: a confirmada que parou não fica "enviando".
+        for (const { id } of canceladas) await avisar(contexto, id as Id);
         const { historicoDias, propostaDias } = LIMITES_DE_OPERACAO;
         const antes = sql`${corte}::timestamptz - make_interval(days => ${historicoDias - propostaDias})`;
         await banco
@@ -443,11 +599,41 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       },
     },
     dadosDaConta: {
+      leitura: {
+        operacoes: {
+          titulo: "Ações em outros serviços",
+          arquivo: "acoes-em-servicos",
+          campos: {
+            id: { rotulo: "Identificador" },
+            kind: { rotulo: "Tipo de ação" },
+            provider: { rotulo: "Serviço" },
+            channel: { rotulo: "Canal" },
+            status: {
+              rotulo: "Situação",
+              codigos: ESTADOS,
+              valores: {
+                proposed: "Proposta",
+                confirmed: "Confirmada",
+                canceled: "Cancelada",
+                done: "Concluída",
+                executing: "Em andamento",
+                refused: "Recusada",
+                uncertain: "Em conferência",
+                manual_review: "A conferir à mão",
+              },
+            },
+            proposed_at: { rotulo: "Proposta em", formato: "instante" },
+            confirmed_at: { rotulo: "Confirmada em", formato: "instante" },
+            finished_at: { rotulo: "Encerrada em", formato: "instante" },
+            content: { rotulo: "Conteúdo" },
+          },
+        },
+      },
       async exportar(contexto) {
         const linhas = await todas(contexto);
         return { operacoes: linhas.map((l) => ({ ...resumida(l), content: l.content })) };
       },
-      async excluir({ banco, titular }) {
+      async excluirDoTitular({ banco, titular }) {
         await banco.deleteFrom(TABELA).where("owner_id", "=", titular).execute();
       },
     },
@@ -472,5 +658,173 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
         })
         .execute();
     },
+    async situacao(contexto, id) {
+      const linha = await lerOperacao(contexto, id);
+      return linha
+        ? { estado: situacaoDe(linha), mudadaEm: momento(linha.changed_at) as Instante }
+        : null;
+    },
+    async desistir(contexto, id) {
+      const agora = await relogio(contexto.banco);
+      return saltar(contexto, id, "proposed", {
+        status: "canceled",
+        finished_at: agora,
+        reason: null,
+        changed_at: agora,
+        changed_channel: "trabalho",
+      });
+    },
+    observar(quem) {
+      observadores.push(quem);
+    },
+    avisarQuemPropos: (contexto, operacao) =>
+      aoMudarDeSituacao({ fuso: fuso("UTC"), ...contexto }, operacao),
+    async emAberto(contexto, tipo) {
+      const linhas = (await operacoesDe(contexto)
+        .where("kind", "=", tipo)
+        .where("status", "not in", ["done", "canceled", "refused"])
+        .orderBy("proposed_at", "desc")
+        .execute()) as Linha[];
+      return linhas.flatMap((linha) =>
+        linha.content
+          ? [
+              {
+                id: linha.id,
+                conta: linha.connection_id,
+                alvo: linha.content.target,
+                situacao: situacaoDe(linha) as OperacaoEmAberto["situacao"],
+              },
+            ]
+          : [],
+      );
+    },
+    async proporSemCampo(contexto, pedido) {
+      exigirPessoa(pedido.canal);
+      const linha = await lerOperacao(contexto, pedido.original, true);
+      if (
+        !linha ||
+        linha.kind !== pedido.tipo ||
+        linha.status !== "proposed" ||
+        linha.version !== pedido.versao ||
+        !linha.content ||
+        !linha.content.changes.some((item) => item.field === pedido.campo)
+      )
+        return false;
+      const changes = linha.content.changes.filter((item) => item.field !== pedido.campo);
+      if (!changes.length) return false;
+      const agora = await relogio(contexto.banco);
+      const conteudo = CONTEUDO.parse({ ...linha.content, changes });
+      if (
+        !(await saltar(contexto, linha.id, "proposed", {
+          status: "canceled",
+          finished_at: agora,
+          reason: null,
+          changed_at: agora,
+          changed_channel: pedido.canal,
+        }))
+      )
+        return false;
+      await contexto.banco
+        .insertInto(TABELA)
+        .values({
+          owner_id: contexto.titular,
+          id: pedido.nova,
+          kind: linha.kind,
+          provider: linha.provider,
+          connection_id: linha.connection_id,
+          content: JSON.stringify(conteudo),
+          proposed_at: agora,
+          changed_at: agora,
+          changed_channel: pedido.canal,
+        })
+        .execute();
+      await avisar(contexto, linha.id);
+      return true;
+    },
   };
+}
+
+/** Cancela propostas e retira nomes de terceiros das demais operações de uma conexão desligada. */
+export async function omitirNomesDaConexao(
+  { banco, titular, agora }: Pick<Contexto, "banco" | "titular"> & Partial<Pick<Contexto, "agora">>,
+  conexao: Id,
+  avisar?: AvisarQuemPropos,
+) {
+  const { rows: canceladas } = await sql<{ id: Id; finished_at: Date }>`
+    UPDATE external_operations SET status = 'canceled', finished_at = clock_timestamp(),
+      changed_at = clock_timestamp(), changed_channel = 'trabalho', version = version + 1
+    WHERE owner_id = ${titular} AND connection_id = ${conexao} AND provider = 'clickup'
+      AND kind IN ('comentario.criar', 'tarefa.criar') AND status = 'proposed'
+    RETURNING id, finished_at`.execute(banco);
+  for (const { id, finished_at } of canceladas)
+    await avisar?.(
+      { banco, titular, agora: agora ?? instante(finished_at.toISOString()) },
+      { id, situacao: "canceled", contaDesligada: true },
+    );
+  await sql`UPDATE external_operations SET content = public.omitir_nomes_da_operacao(content),
+    changed_at = clock_timestamp(), changed_channel = 'trabalho', version = version + 1
+    WHERE owner_id = ${titular} AND connection_id = ${conexao} AND provider = 'clickup'
+      AND kind IN ('comentario.criar', 'tarefa.criar') AND status IN ('confirmed', 'executing', 'uncertain', 'manual_review')
+      AND content IS NOT NULL AND content IS DISTINCT FROM public.omitir_nomes_da_operacao(content)`.execute(
+    banco,
+  );
+  const momentoDoBanco = agora
+    ? agora
+    : (await sql<{ momento: Date }>`SELECT clock_timestamp() AS momento`.execute(banco)).rows[0]
+        ?.momento;
+  if (!momentoDoBanco) throw new Error("Horário da desconexão indisponível.");
+  const momento =
+    typeof momentoDoBanco === "string" ? momentoDoBanco : instante(momentoDoBanco.toISOString());
+  await encerrarOperacoesDaConexao({ banco, titular, agora: momento }, conexao, {
+    tipos: ["tarefa.alterar"],
+    ...(avisar && { avisar }),
+  });
+}
+
+/** Apaga o conteúdo das operações dos tipos desligados sem atribuir efeito a uma chamada em voo. */
+export async function encerrarOperacoesDaConexao(
+  contexto: Pick<Contexto, "banco" | "titular" | "agora">,
+  conexao: Id,
+  { tipos, avisar }: { tipos: readonly string[]; avisar?: AvisarQuemPropos },
+) {
+  if (!tipos.length) return;
+  const { banco, titular, agora } = contexto;
+  const { rows: afetadas } = await sql<{ id: Id }>`
+    UPDATE external_operations SET content=CASE WHEN kind = 'tarefa.alterar' AND provider = 'clickup'
+      THEN public.limpar_alteracao_clickup(content) ELSE public.limpar_operacao_da_conexao(content) END,
+      reason='account_disconnected', changed_at=${agora}, changed_channel='trabalho', version=version+1
+    WHERE owner_id=${titular} AND connection_id=${conexao} AND kind = ANY(${tipos}::text[])
+      AND status IN ('confirmed','executing','uncertain','manual_review') AND content IS NOT NULL
+      AND content IS DISTINCT FROM CASE WHEN kind = 'tarefa.alterar' AND provider = 'clickup'
+        THEN public.limpar_alteracao_clickup(content) ELSE public.limpar_operacao_da_conexao(content) END RETURNING id`.execute(
+    banco,
+  );
+  const { rows: canceladas } = await sql<{ id: Id }>`
+    UPDATE external_operations SET status='canceled', finished_at=${agora},
+      changed_at=${agora}, changed_channel='trabalho', version=version+1
+    WHERE owner_id=${titular} AND connection_id=${conexao} AND kind = ANY(${tipos}::text[])
+      AND (status='proposed' OR (status='confirmed' AND called_at IS NULL)) RETURNING id`.execute(
+    banco,
+  );
+  for (const { id } of canceladas)
+    await avisar?.(contexto, { id, situacao: "canceled", contaDesligada: true });
+  await sql`UPDATE external_operations SET status='executing', changed_at=${agora},
+      changed_channel='trabalho', version=version+1
+    WHERE owner_id=${titular} AND connection_id=${conexao} AND kind = ANY(${tipos}::text[])
+      AND status='confirmed' AND called_at IS NOT NULL AND reason='account_disconnected'`.execute(
+    banco,
+  );
+  await sql`UPDATE external_operations SET status='uncertain', uncertain_at=coalesce(uncertain_at, ${agora}),
+      claim_until=NULL, changed_at=${agora}, changed_channel='trabalho', version=version+1
+    WHERE owner_id=${titular} AND connection_id=${conexao} AND kind = ANY(${tipos}::text[])
+      AND status='executing' AND reason='account_disconnected'`.execute(banco);
+  await sql`UPDATE external_operations SET status='manual_review', next_check_at=NULL, claim_until=NULL,
+      changed_at=${agora}, changed_channel='trabalho', version=version+1
+    WHERE owner_id=${titular} AND connection_id=${conexao} AND kind = ANY(${tipos}::text[])
+      AND status='uncertain' AND reason='account_disconnected'`.execute(banco);
+  if (avisar)
+    for (const { id } of afetadas.filter(
+      ({ id }) => !canceladas.some((cancelada) => cancelada.id === id),
+    ))
+      await avisarSituacao({ ...contexto, fuso: fuso("UTC") }, id, avisar);
 }

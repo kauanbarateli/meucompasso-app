@@ -3,10 +3,19 @@
 import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
 import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arquivos/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import {
+  substituirEndereco,
+  useCliente,
+  useConsulta,
+  useJanelaAberta,
+} from "@app/cliente/interface";
+import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
+import { useAreas } from "@app/painel/interface";
+import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
+import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ENDERECOS } from "./enderecos.ts";
 
 const MUDANCA = "drive:navegacao";
@@ -39,7 +48,7 @@ function irPara(destino: LugarDoDrive) {
   window.dispatchEvent(new Event(MUDANCA));
 }
 
-function origemDosBytes(endereco: string): URL {
+export function origemDosBytes(endereco: string): URL {
   const url = new URL(endereco);
   const locais = ["localhost", "127.0.0.1", "[::1]"];
   const simulado =
@@ -57,7 +66,7 @@ function origemDosBytes(endereco: string): URL {
   return url;
 }
 
-function criarPorta(conta: string): PortaDeArquivos {
+export function criarPorta(conta: string): PortaDeArquivos {
   async function pedir<T>(caminho: string, corpo?: unknown, sinal?: AbortSignal): Promise<T> {
     const prazo = AbortSignal.timeout(caminho === "finalizar" ? 120_000 : 15_000);
     const resposta = await fetch(`/api/v1/arquivos/${caminho}`, {
@@ -124,16 +133,103 @@ function criarPorta(conta: string): PortaDeArquivos {
 }
 
 export function DriveWeb() {
-  const { dados } = useCliente();
+  const { dados, navegacao } = useCliente();
+  const navegacaoAtual = useRef(navegacao);
+  navegacaoAtual.current = navegacao;
   const { dados: conta } = useMinhaConta();
   const arquivos = useMemo(() => criarPorta(dados.conta), [dados.conta]);
   const atual = useSyncExternalStore(observar, lugar, () => null);
+  const [transcricao, abrirTranscricao] = useState<string | null>(null);
+  const [falaInicial, definirFalaInicial] = useState<string | null>(null);
+  useEffect(() => {
+    function lerDestino() {
+      const url = new URL(window.location.href);
+      const pedida = idDoDrive.safeParse(url.searchParams.get("transcricao")).data;
+      if (!pedida) return;
+      definirFalaInicial(idDoDrive.safeParse(url.searchParams.get("fala")).data ?? null);
+      url.searchParams.delete("transcricao");
+      url.searchParams.delete("fala");
+      substituirEndereco(navegacaoAtual.current, url);
+      abrirTranscricao(pedida);
+    }
+    lerDestino();
+    window.addEventListener("popstate", lerDestino);
+    return () => window.removeEventListener("popstate", lerDestino);
+  }, []);
+  const janela = useJanelaAberta<{
+    tipo: string;
+    id: string;
+    nome: string;
+    acionador: HTMLElement;
+  }>();
+  const projetos = !useAreas().desativadas.has("projetos");
+  if (transcricao)
+    return (
+      <TelaDeTranscricao
+        key={`${dados.conta}:${transcricao}`}
+        id={transcricao}
+        falaInicial={falaInicial}
+        fuso={conta?.fuso ?? "UTC"}
+        voltar={() => {
+          definirFalaInicial(null);
+          abrirTranscricao(null);
+        }}
+        noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
+      />
+    );
   return (
-    <TelaDoDrive
-      arquivos={arquivos}
-      fuso={conta?.fuso ?? "UTC"}
-      navegacao={{ lugar: atual, endereco, irPara }}
-    />
+    <>
+      <TelaDoDrive
+        autorizarEnvioGmail={async (conexao) => {
+          const resposta = await fetch("/api/conexoes/google/autorizar", {
+            method: "POST",
+            headers: { "x-app-account": dados.conta, "content-type": "application/json" },
+            body: JSON.stringify({ reconectar: conexao, finalidade: "gmail_envio" }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          const corpo = await resposta.json().catch(() => null);
+          const endereco: unknown = corpo?.data?.endereco;
+          if (!resposta.ok || typeof endereco !== "string" || !URL.canParse(endereco))
+            throw new Error("Autorização indisponível.");
+          const url = new URL(endereco);
+          if (url.protocol !== "https:" && url.origin !== window.location.origin)
+            throw new Error("Autorização indisponível.");
+          window.location.assign(url);
+        }}
+        abrirTranscricao={abrirTranscricao}
+        arquivos={arquivos}
+        fuso={conta?.fuso ?? "UTC"}
+        googleDrive={
+          <DriveGoogle
+            verPasta={irPara}
+            vincular={
+              projetos
+                ? (id, nome, acionador) =>
+                    janela.abrir({ tipo: "arquivo_google", id, nome, acionador })
+                : undefined
+            }
+          />
+        }
+        navegacao={{ lugar: atual, endereco, irPara }}
+        acaoNoArquivo={
+          projetos
+            ? {
+                rotulo: "Projetos",
+                abrir: (item, acionador) =>
+                  janela.abrir({
+                    tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
+                    id: item.id,
+                    nome: item.name,
+                    acionador,
+                  }),
+              }
+            : undefined
+        }
+      />
+      {janela.montar((registro, fechar) => (
+        <JanelaDoRegistro {...registro} aoFechar={fechar} />
+      ))}
+    </>
   );
 }
 
@@ -167,7 +263,9 @@ function DriveNoPainel() {
         <p>{erro ? "O uso do Drive está indisponível." : "Carregando o uso do Drive…"}</p>
       )}
       <p>
-        <a href={ENDERECOS.drive}>Abrir Drive</a>
+        <a className="botao botao--contorno" href={ENDERECOS.drive}>
+          Abrir Drive
+        </a>
       </p>
     </Bloco>
   );
@@ -175,8 +273,9 @@ function DriveNoPainel() {
 
 export const blocoDoDrive = {
   id: "drive",
+  modulo: "arquivos",
   titulo: "Drive",
   Bloco: DriveNoPainel,
-  lugar: { coluna: "estreita" as const, ordem: 1 },
+  lugar: { coluna: "estreita" as const, ordem: 4 },
   acompanhamento: { consulta: "drive", useLeitura: useAcompanhamentoDoDrive },
 };

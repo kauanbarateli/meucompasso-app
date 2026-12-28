@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import {
   type ArmazenamentoDeArquivos,
@@ -10,14 +11,19 @@ import {
   type AmbienteDoArmazenamento,
   verificarArmazenamentoReal,
 } from "./configuracao-do-armazenamento.ts";
+import { arquivosSimulados, objetosNoDisco, usoLocal } from "./uso-local.ts";
 
 export interface ArmazenamentoDaWeb {
   porta: ArmazenamentoDeArquivos;
   simulador: boolean;
 }
 
-function simuladorLocal(origemDaPagina: string, agora: () => Date): ArmazenamentoDaWeb {
-  const memoria = criarArmazenamentoEmMemoria({ agora });
+function simuladorLocal(
+  origemDaPagina: string,
+  agora: () => Date,
+  objetos?: ReturnType<typeof objetosNoDisco>,
+): ArmazenamentoDaWeb {
+  const memoria = criarArmazenamentoEmMemoria({ agora, ...(objetos && { objetos }) });
   let endereco: Promise<string> | undefined;
 
   function ligar() {
@@ -137,13 +143,24 @@ export function criarArmazenamentoDaWeb(
       }),
     };
   }
+  const emUso = usoLocal(ambiente, origemDaPagina);
   if (
-    (ambiente.NODE_ENV === "test" || ambiente.NODE_ENV === "development") &&
+    (ambiente.NODE_ENV === "test" ||
+      ambiente.NODE_ENV === "development" ||
+      arquivosSimulados(ambiente, origemDaPagina)) &&
     ehLocal(origemDaPagina)
   ) {
     globalDosSimuladores.armazenamentoLocalDaWeb ??= new Map();
     const simuladores = globalDosSimuladores.armazenamentoLocalDaWeb;
-    const atual = simuladores.get(origemDaPagina) ?? simuladorLocal(origemDaPagina, agora);
+    const atual =
+      simuladores.get(origemDaPagina) ??
+      simuladorLocal(
+        origemDaPagina,
+        agora,
+        emUso && ambiente.USO_PASTA
+          ? objetosNoDisco(join(ambiente.USO_PASTA, "arquivos"))
+          : undefined,
+      );
     simuladores.set(origemDaPagina, atual);
     return atual;
   }

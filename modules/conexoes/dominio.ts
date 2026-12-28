@@ -106,6 +106,8 @@ export interface Permissao {
   escopos: readonly string[];
   /** O que ela deixa fazer no serviço. */
   acesso: Acesso;
+  /** Só é pedida depois da escolha explícita da pessoa. */
+  opcional?: boolean;
 }
 
 export function permissoesConcedidas(
@@ -115,8 +117,9 @@ export function permissoesConcedidas(
   const tem = new Set(escopos);
   const concedidas: string[] = [];
   const faltando: string[] = [];
-  for (const { id, escopos: precisos } of pedidas) {
-    (precisos.every((escopo) => tem.has(escopo)) ? concedidas : faltando).push(id);
+  for (const { id, escopos: precisos, opcional } of pedidas) {
+    if (precisos.every((escopo) => tem.has(escopo))) concedidas.push(id);
+    else if (!opcional) faltando.push(id);
   }
   return { concedidas, faltando };
 }
@@ -133,4 +136,15 @@ export function acessoConcedido(
 /** Com a folga, a credencial não vence no meio da chamada que a usa. */
 export function precisaRenovar(venceEm: Instante | null, agora: Instante, folgaMs: number) {
   return venceEm !== null && Date.parse(venceEm) - Date.parse(agora) <= folgaMs;
+}
+
+/** A classificação vem da identidade verificada. Desconhecida não dispensa a confirmação. */
+export function recusaDaCopiaDoGoogle(entrada: {
+  podeBaixar: boolean;
+  organizacao: "sim" | "desconhecida";
+  confirmou: boolean;
+}): "download_proibido" | "confirmacao_necessaria" | null {
+  if (!entrada.podeBaixar) return "download_proibido";
+  if (!entrada.confirmou) return "confirmacao_necessaria";
+  return null;
 }

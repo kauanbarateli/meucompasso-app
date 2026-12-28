@@ -161,7 +161,7 @@ describe("cliente que atualiza devagar", () => {
     expect((await motor.visao()).pendencias).toHaveLength(1);
   });
 
-  test("sem a operação citada, a mudança vai à pessoa e a escolha sai sem after", async () => {
+  test("a operação citada sumiu: a pessoa escolhe duas vezes para não apagar o valor do serviço", async () => {
     const mundo = cenario();
     const enviados: Comando[] = [];
     const motor = motorCom(mundo, (direto) => ({
@@ -192,6 +192,13 @@ describe("cliente que atualiza devagar", () => {
     await motor.sincronizar();
 
     expect(enviados.at(-1)).toMatchObject({ after: null });
+    expect(titulosNoServidor(mundo.servidor, "conta-a")).toEqual(["Proposta"]);
+    expect((await motor.visao()).pendencias).toMatchObject([
+      { estado: "conflito", changes: { title: { next: "Segunda" } } },
+    ]);
+    await enviarAMinha(motor, entityId);
+    await motor.sincronizar();
     expect(titulosNoServidor(mundo.servidor, "conta-a")).toEqual(["Segunda"]);
+    expect((await motor.visao()).pendencias).toEqual([]);
   });
 });

@@ -15,6 +15,7 @@ import {
   type Identidade,
 } from "@app/servidor/identidade";
 import type { LeitorDeConta, ModuloNoServidor, Transacao } from "@app/servidor/modulo";
+import { sql } from "kysely";
 import pg from "pg";
 import { inject } from "vitest";
 import type { BancoLocal } from "./banco-local.ts";
@@ -55,6 +56,18 @@ declare module "vitest" {
 }
 
 export const ORIGEM = "http://localhost:3000";
+
+/**
+ * Apaga a linha da conta como a etapa final da exclusão, com o papel dela, sem o resto do fluxo.
+ * Para quem quer provar o que o banco leva junto.
+ */
+export const apagarLinhaDaConta = (banco: Banco, titular: Id) =>
+  banco.comoExecutor(async (transacao) => {
+    await sql`
+      SELECT set_config('role', 'app_eraser', true), set_config('app.owner_id', ${titular}, true)
+    `.execute(transacao);
+    await sql`SELECT delete_current_account()`.execute(transacao);
+  });
 
 export interface ContaNoAmbiente extends LeitorDeConta {
   criar(banco: Transacao, conta: { titular: Id; fuso: Fuso }, agora: Instante): Promise<void>;

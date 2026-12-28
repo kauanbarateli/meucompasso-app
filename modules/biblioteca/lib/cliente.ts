@@ -1,12 +1,15 @@
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
+import { avisoSemServico } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LIMITES,
   type RegistroLido,
   respostaBiblioteca,
+  respostaEstante,
   respostaHistorico,
   respostaLeituraAtual,
+  respostaNotasDasObras,
 } from "../contrato.ts";
 
 const CONSULTA_ATUAL = "leituraAtual";
@@ -16,12 +19,18 @@ export const useLeituraAtual = () =>
 export const useBiblioteca = () =>
   useConsulta("resumoDaBiblioteca", { validar: respostaBiblioteca.parse });
 
+export const useEstante = () =>
+  useConsulta("estanteDaBiblioteca", { validar: respostaEstante.parse });
+
+export const useNotasDasObras = () =>
+  useConsulta("notasDasObras", { validar: respostaNotasDasObras.parse });
+
 export function erroDeLeitura(erro: unknown) {
   if (erro instanceof FalhaDeDados) {
     if (erro.codigo === "sem_permissao") return "Você não tem permissão para acessar a Biblioteca.";
     if (erro.codigo === "sem_sessao") return "Entre de novo para acessar a Biblioteca.";
     if (erro.codigo === "sem_resposta")
-      return "A Biblioteca precisa de internet. Confira a conexão.";
+      return avisoSemServico("A Biblioteca precisa de internet. Confira a conexão.");
   }
   return "Não foi possível carregar a Biblioteca.";
 }

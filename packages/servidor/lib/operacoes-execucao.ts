@@ -8,9 +8,16 @@ import { createHash } from "node:crypto";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
-import type { Conector, PedidoExterno } from "@app/conectores/operacao";
+import type { Conector, PedidoExterno, RespostaExterna } from "@app/conectores/operacao";
 import type { Banco } from "../banco.ts";
-import { agendar, type Contexto, EsperarAntes, type Ler, type Transacao } from "../modulo.ts";
+import {
+  agendar,
+  type Contexto,
+  EsperarAntes,
+  type Ler,
+  type Transacao,
+  travarContadorDeMudancas,
+} from "../modulo.ts";
 import type { TrabalhoComDesistencia } from "./desistencia.ts";
 import { travar } from "./fila.ts";
 import {
@@ -21,7 +28,9 @@ import {
   LIMITES_DE_OPERACAO,
 } from "./operacoes-regras.ts";
 import {
+  avisarSituacao,
   devolverConfirmada,
+  type Estado,
   efeitoAte,
   gravarAbandono,
   type Linha,
@@ -40,6 +49,11 @@ export interface FontesDaExecucao {
   ids: GeradorDeIds;
   relogio: (banco: Transacao) => Promise<Instante>;
   prazoDaChamadaMs: number;
+  aoConcluir?(
+    contexto: Contexto,
+    operacao: { id: Id; tipo: string; conta: Id; alvo: string },
+  ): Promise<void>;
+  aoMudarDeSituacao?(contexto: Contexto, operacao: { id: Id; situacao: Estado }): Promise<void>;
 }
 
 /** Quem pede o trabalho, com o relógio da fila, o mesmo que decide a hora de cada um. */
@@ -78,6 +92,7 @@ const pedidoDe = (linha: Linha): PedidoExterno => {
   return {
     chave: chaveDe(linha, conteudo),
     tipo: linha.kind,
+    titular: linha.owner_id,
     conta: linha.connection_id,
     alvo: conteudo.target,
     mudancas: conteudo.changes.map(({ field, before, after }) => ({
@@ -86,6 +101,7 @@ const pedidoDe = (linha: Linha): PedidoExterno => {
       depois: after,
     })),
     versaoObservada: conteudo.observed_version,
+    chamadoEm: linha.called_at?.toISOString() ?? null,
   };
 };
 
@@ -115,6 +131,16 @@ export function criarExecucao(
   const emTransacao = <T>(naFila: NaFila, fazer: (contexto: Contexto) => Promise<T>) =>
     banco.comoPessoa(naFila.titular, (transacao) => fazer({ ...naFila, banco: transacao }));
 
+  /** Como `emTransacao`, avisando na mesma transação em que pé a operação ficou. */
+  const andar = <T>(naFila: NaFila, id: Id, fazer: (contexto: Contexto) => Promise<T>) =>
+    emTransacao(naFila, async (contexto) => {
+      // Na ordem dos comandos da pessoa, o contador antes das linhas, para a fila não os cruzar.
+      await travarContadorDeMudancas(contexto);
+      const feito = await fazer(contexto);
+      await avisarSituacao(contexto, id, fontes.aoMudarDeSituacao);
+      return feito;
+    });
+
   /** O provedor pode não voltar nunca: quem chama desiste, e a resposta fica perdida. */
   async function chamar<T>(fazer: (sinal: AbortSignal) => Promise<T>): Promise<T | undefined> {
     const sinal = AbortSignal.timeout(prazoDaChamadaMs);
@@ -138,6 +164,17 @@ export function criarExecucao(
       conta: linha.connection_id,
       para: para.toISOString() as Instante,
     });
+
+  /** Lido antes do salto: o que termina apaga o conteúdo. */
+  async function concluida(contexto: Contexto, linha: Linha) {
+    if (!linha.content) return;
+    await fontes.aoConcluir?.(contexto, {
+      id: linha.id,
+      tipo: linha.kind,
+      conta: linha.connection_id,
+      alvo: linha.content.target,
+    });
+  }
 
   async function ficarIncerta(contexto: Contexto, linha: Linha, agora: Instante) {
     const primeira = new Date(contexto.agora);
@@ -168,6 +205,9 @@ export function criarExecucao(
     if (!linha) return null;
     const agora = await relogio(contexto.banco);
 
+    if (linha.status === "proposed" && linha.reason === "rechecking") {
+      return { acao: "revalidar" as const, linha, conector: conectorDe(linha), agora };
+    }
     if (linha.status === "confirmed") {
       const conector = conectorDe(linha);
       const impede = impedimentoDoEnvio({
@@ -219,14 +259,15 @@ export function criarExecucao(
    * "em andamento" acorda quando a operação já pode ter outra revisão, ou o trabalho outro dono.
    * Entre esta conferência e o envio sobra uma janela que só o provedor fecharia.
    */
-  const podeChamar = (naFila: NaFila, passo: Passo, posse: PosseDoTrabalho | undefined) =>
-    emTransacao(naFila, async (contexto) => {
-      const { linha: chamada, agora: gravadaEm } = passo;
+  async function podeChamar(naFila: NaFila, passo: Passo, posse: PosseDoTrabalho | undefined) {
+    const { linha: chamada, agora: gravadaEm } = passo;
+    // Só lê, e por isso não espera o contador: esperando, o que não saiu viraria "a conferir".
+    const impede = await emTransacao(naFila, async (contexto) => {
       const posseVenceEm = await venceAMinha(contexto, posse);
       const linha = await lerOperacao(contexto, chamada.id, true);
-      if (!linha) return false;
+      if (!linha) return "operacao" as const;
       const agora = await relogio(contexto.banco);
-      const impede = impedimentoDoEnvio({
+      const achado = impedimentoDoEnvio({
         linha,
         revisao: chamada.revision,
         gravadaEm,
@@ -234,54 +275,160 @@ export function criarExecucao(
         agora,
         chamadaMs: prazoDaChamadaMs,
       });
-      if (impede === null) return true;
-      // Nada saiu, e o "em andamento" é dele: quem decide o que houve é a conferência.
-      if (impede !== "operacao") await ficarIncerta(contexto, linha, agora);
-      return false;
+      return achado ?? true;
     });
+    if (impede === true) return true;
+    // Nada saiu, e o "em andamento" é dele: quem decide o que houve é a conferência.
+    if (impede !== "operacao") {
+      await andar(naFila, chamada.id, async (contexto) => {
+        const linha = await lerOperacao(contexto, chamada.id, true);
+        if (linha?.revision !== chamada.revision) return;
+        await ficarIncerta(contexto, linha, await relogio(contexto.banco));
+      });
+    }
+    return false;
+  }
+
+  /**
+   * Outra gravação da pessoa pode segurar a trava além do prazo, ou pode faltar conexão. A
+   * resposta do provedor só existe aqui, na memória: grava de novo, uma vez, sem chamar outra vez.
+   */
+  async function insistir(gravar: () => Promise<unknown>) {
+    try {
+      await gravar();
+    } catch (erro) {
+      const { code } = erro as { code?: unknown };
+      if (code !== "55P03" && code !== "53300") throw erro;
+      await gravar();
+    }
+  }
 
   async function executar(naFila: NaFila, passo: Passo, posse: PosseDoTrabalho | undefined) {
     const { linha: chamada, conector } = passo;
     if (!(await podeChamar(naFila, passo, posse))) return;
     const resposta = await chamar((sinal) => conector.executar(pedidoDe(chamada), sinal));
 
-    await emTransacao(naFila, async (contexto) => {
-      const linha = await lerOperacao(contexto, chamada.id, true);
-      // Outra revisão é outra decisão da pessoa: esta resposta não fala dela.
-      if (!linha || linha.revision !== chamada.revision) return;
-      const de = linha.status;
-      if (de !== "executing" && de !== "uncertain") return;
-      const agora = await relogio(contexto.banco);
-      const mudar = (dados: Record<string, unknown>) =>
-        saltar(contexto, linha.id, de, { ...marca(agora), ...dados });
-      const voltar = (reason: string, dados: Record<string, unknown> = {}) =>
-        mudar({ status: "proposed", proposed_at: agora, reason, ...dados });
+    await insistir(() =>
+      andar(naFila, chamada.id, async (contexto) => {
+        const linha = await lerOperacao(contexto, chamada.id, true);
+        // Outra revisão é outra decisão da pessoa: esta resposta não fala dela.
+        if (!linha || linha.revision !== chamada.revision) return;
+        const de = linha.status;
+        if (de !== "executing" && de !== "uncertain") return;
+        const agora = await relogio(contexto.banco);
+        const mudar = (dados: Record<string, unknown>) =>
+          saltar(contexto, linha.id, de, { ...marca(agora), ...dados });
+        const voltar = (reason: string, dados: Record<string, unknown> = {}) =>
+          mudar({ status: "proposed", proposed_at: agora, reason, ...dados });
 
-      switch (resposta?.situacao) {
-        case "feito":
-          await mudar({ status: "done", finished_at: agora, reason: null });
-          break;
-        case "versao_mudou": {
-          const conteudo = linha.content as NonNullable<Linha["content"]>;
-          const changes = conteudo.changes.map((mudanca) => ({
-            ...mudanca,
-            before: resposta.atual[mudanca.field] ?? null,
-            previous: mudanca.before,
-          }));
-          await voltar("version_changed", {
-            content: JSON.stringify({ ...conteudo, changes, observed_version: resposta.versao }),
-          });
-          break;
+        switch (resposta?.situacao) {
+          case "feito":
+            if (await mudar({ status: "done", finished_at: agora, reason: null })) {
+              await concluida(contexto, linha);
+            }
+            break;
+          case "versao_mudou": {
+            const conteudo = linha.content as NonNullable<Linha["content"]>;
+            const publicacao = linha.kind === "comentario.criar" || linha.kind === "tarefa.criar";
+            const changes = conteudo.changes.map((mudanca) => {
+              if (publicacao)
+                return Object.hasOwn(resposta.atual, mudanca.field)
+                  ? {
+                      ...mudanca,
+                      after: resposta.atual[mudanca.field] ?? null,
+                      previous: mudanca.after,
+                    }
+                  : mudanca;
+              return {
+                ...mudanca,
+                before: resposta.atual[mudanca.field] ?? null,
+                previous: mudanca.before,
+              };
+            });
+            await voltar("version_changed", {
+              content: JSON.stringify({ ...conteudo, changes, observed_version: resposta.versao }),
+            });
+            break;
+          }
+          case "limite_de_uso":
+            await voltar(resposta.semResposta ? "no_response" : "rate_limited");
+            break;
+          case "recusado":
+            if (de === "uncertain") await voltar(resposta.motivo);
+            else await mudar({ status: "refused", finished_at: agora, reason: resposta.motivo });
+            break;
+          case "nao_enviado":
+            if (de === "executing")
+              await mudar({
+                status: "refused",
+                finished_at: agora,
+                reason:
+                  resposta.motivo === "anexo_indisponivel"
+                    ? "attachment_unavailable"
+                    : "invalid_message",
+              });
+            break;
+          case "sem_permissao":
+            if (de === "uncertain") await voltar("no_permission");
+            else await mudar({ status: "refused", finished_at: agora, reason: "no_permission" });
+            break;
+          default:
+            if (de === "executing") await ficarIncerta(contexto, linha, agora);
         }
-        case "limite_de_uso":
-          await voltar("rate_limited");
-          break;
-        case "sem_permissao":
-          if (de === "uncertain") await voltar("no_permission");
-          else await mudar({ status: "refused", finished_at: agora, reason: "no_permission" });
-          break;
-        default:
-          if (de === "executing") await ficarIncerta(contexto, linha, agora);
+      }),
+    );
+  }
+
+  /** Confere a origem fora de transação e devolve a proposta sem realizar escrita externa. */
+  async function revalidar(naFila: NaFila, { linha: original, conector }: Passo) {
+    const resultado = conector.revalidar
+      ? await chamar(
+          (sinal) => conector.revalidar?.(pedidoDe(original), sinal) as Promise<RespostaExterna>,
+        )
+      : undefined;
+    await andar(naFila, original.id, async (contexto) => {
+      const linha = await lerOperacao(contexto, original.id, true);
+      if (
+        linha?.status !== "proposed" ||
+        linha.reason !== "rechecking" ||
+        linha.revision !== original.revision
+      )
+        return;
+      const agora = await relogio(contexto.banco);
+      const dados = { ...marca(agora) };
+      if (resultado?.situacao === "feito") {
+        await saltar(contexto, linha.id, "proposed", {
+          ...dados,
+          reason: null,
+          proposed_at: agora,
+        });
+      } else if (resultado?.situacao === "versao_mudou" && linha.content) {
+        const changes = linha.content.changes.map((mudanca) =>
+          Object.hasOwn(resultado.atual, mudanca.field)
+            ? { ...mudanca, after: resultado.atual[mudanca.field] ?? null, previous: mudanca.after }
+            : mudanca,
+        );
+        await saltar(contexto, linha.id, "proposed", {
+          ...dados,
+          reason: "version_changed",
+          proposed_at: agora,
+          content: JSON.stringify({
+            ...linha.content,
+            changes,
+            observed_version: resultado.versao,
+          }),
+        });
+      } else if (resultado?.situacao === "sem_permissao" || resultado?.situacao === "recusado") {
+        await saltar(contexto, linha.id, "proposed", {
+          ...dados,
+          status: "refused",
+          finished_at: agora,
+          reason: resultado.situacao === "sem_permissao" ? "no_permission" : resultado.motivo,
+        });
+      } else {
+        const pediu = resultado?.situacao === "limite_de_uso" && !resultado.semResposta;
+        const reason = pediu ? "rate_limited" : "no_response";
+        await saltar(contexto, linha.id, "proposed", { ...dados, reason });
       }
     });
   }
@@ -289,7 +436,7 @@ export function criarExecucao(
   async function conferir(naFila: NaFila, { linha: conferida, conector, agora: feitaEm }: Passo) {
     const conferencia = await chamar((sinal) => conector.conferir(pedidoDe(conferida), sinal));
 
-    await emTransacao(naFila, async (contexto) => {
+    await andar(naFila, conferida.id, async (contexto) => {
       const linha = await lerOperacao(contexto, conferida.id, true);
       // `checks` mudou: outra conferência já foi contada.
       if (linha?.status !== "uncertain" || linha.checks !== conferida.checks) return;
@@ -300,7 +447,9 @@ export function criarExecucao(
       const ate = efeitoAte(linha);
 
       if (conferencia?.situacao === "encontrado") {
-        await mudar({ status: "done", finished_at: agora, reason: null });
+        if (await mudar({ status: "done", finished_at: agora, reason: null })) {
+          await concluida(contexto, linha);
+        }
         return;
       }
       const naoAchou = conferencia?.situacao === "nada_mudou";
@@ -326,18 +475,28 @@ export function criarExecucao(
   return {
     async preparar({ id }, ler: Ler, posse?: PosseDoTrabalho) {
       const naFila = await ler(async ({ titular, fuso, agora }) => ({ titular, fuso, agora }));
-      const passo = await emTransacao(naFila, (contexto) => decidir(contexto, id, posse));
+      const passo = await andar(naFila, id, (contexto) => decidir(contexto, id, posse));
       if (passo?.acao === "executar") await executar(naFila, passo, posse);
+      else if (passo?.acao === "revalidar") await revalidar(naFila, passo);
       else if (passo) await conferir(naFila, passo);
     },
+    // Também na falha e na desistência, o contador antes do trabalho e da operação, como em
+    // `andar` e nos comandos da pessoa; senão a desistência e um comando se esperam.
+    antesDaPosse: travarContadorDeMudancas,
     // Cada desfecho já foi gravado: o provedor não pode depender de o trabalho ser concluído.
     async gravar() {},
     async desistir(contexto, { id }) {
       const linha = await lerOperacao(contexto, id, true);
-      // Já decidida, ou outro trabalho ainda vai cuidar dela.
-      if (!linha || situacaoDe(linha) === linha.status) return;
+      if (!linha) return;
       const agora = await relogio(contexto.banco);
+      if (linha.status === "proposed" && linha.reason === "rechecking") {
+        await saltar(contexto, linha.id, "proposed", { ...marca(agora), reason: "no_response" });
+        return;
+      }
+      // Já decidida, ou outro trabalho ainda vai cuidar dela.
+      if (situacaoDe(linha) === linha.status) return;
       await gravarAbandono(contexto, linha, marca(agora), agora);
+      await avisarSituacao(contexto, id, fontes.aoMudarDeSituacao);
     },
   };
 }

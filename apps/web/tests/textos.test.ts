@@ -56,6 +56,14 @@ describe("a política de agora", () => {
     for (const dado of doInventario) expect(completa?.dados).toContainEqual(dado);
   });
 
+  it("inclui na lista completa os totais por referência exatamente como no inventário", () => {
+    const entrada = INVENTARIO.find(
+      (item) => item.tabela === "operation_diagnostics.account_usage",
+    );
+    if (!entrada || !("guarda" in entrada)) throw new Error("Inventário de consumo ausente.");
+    expect(completa?.dados).toContainEqual(dadoDoInventario(entrada));
+  });
+
   it("não sobra entrada: a lista completa é o inventário, sem repetir", () => {
     expect(completa?.dados).toHaveLength(doInventario.length);
   });
@@ -69,6 +77,7 @@ describe("a política de agora", () => {
   it("promete o prazo que a limpeza cumpre, e não o que ela usa de corte", () => {
     // Corte de 90 dias, um de folga, a passagem diária e a janela em que ela pode começar.
     expect(PRAZOS_CUMPRIDOS).toEqual({
+      diagnostico: 33,
       recibos: 93,
       diario: 93,
       concluidos: 33,
@@ -77,18 +86,29 @@ describe("a política de agora", () => {
       propostas: 33,
       historico: 93,
     });
-    const texto = JSON.stringify(versaoAtual("privacidade"));
+    // As cópias de segurança têm retenção própria, conferida na página de privacidade.
+    const texto = JSON.stringify(secoes.filter((secao) => secao.titulo !== "Cópias de segurança"));
     for (const dias of Object.values(PRAZOS_CUMPRIDOS)) expect(texto).toContain(`${dias} dias`);
     // O único número redondo que fica é o da sessão, que não é da limpeza.
     expect(texto.replaceAll("30 dias sem uso", "")).not.toMatch(/(?<!\d)(30|90|91|31|92|32) dias/);
     expect(texto).not.toMatch(/um dia ou mais/i);
   });
 
-  it("diz o que guarda das ações em outros serviços, sem prometer que algum está ligado", () => {
+  it("informa o prazo cumprido para a sessão e a chave de rascunhos vencidas", () => {
+    for (const tabela of ["identity.session", "public.draft_keys"]) {
+      const entrada = INVENTARIO.find((item) => item.tabela === tabela);
+      expect(entrada && "prazo" in entrada && entrada.prazo).toContain(
+        `até ${PRAZOS_CUMPRIDOS.vencidos} dias`,
+      );
+    }
+  });
+
+  it("diz o que guarda das ações em outros serviços, pela chave da pessoa e só confirmadas", () => {
     const sobre = secoes.find((secao) => secao.titulo === "Ações em outros serviços");
     const texto = JSON.stringify(sobre);
 
-    expect(texto).toContain("Hoje nenhum serviço está ligado");
+    expect(texto).toContain("usando a chave pessoal que você colou");
+    expect(texto).toContain("só é enviada quando você a confirma");
     expect(texto).toContain(`${PRAZOS_CUMPRIDOS.propostas} dias`);
     expect(texto).toContain(`${PRAZOS_CUMPRIDOS.historico} dias`);
     // O que fica sem prazo é dito como é.
@@ -98,6 +118,33 @@ describe("a política de agora", () => {
   it("nomeia todo fornecedor, com papel, país e o que recebe, e nada além deles", () => {
     expect(itens).toEqual(FORNECEDORES.map(fraseDoFornecedor));
   });
+
+  it("informa o uso e os dados da escrita de eventos no Google", () => {
+    const google = FORNECEDORES.find((fornecedor) => fornecedor.id === "google");
+    if (!google) throw new Error("Faltou o fornecedor Google.");
+    expect(google.papel).toContain("criar, alterar ou excluir eventos quando você pedir");
+    expect(google.dados).toContain("dados que você confirmar");
+    for (const campo of ["título", "horário", "local", "descrição", "convidados"])
+      expect(google.dados).toContain(campo);
+    expect(google.dados).toContain("escolha sobre avisar os convidados");
+  });
+});
+
+it("explica as áreas que já entram na cópia local e a escrita confirmada no ClickUp", () => {
+  const secoes = versaoAtual("privacidade").secoes;
+  const mac =
+    secoes.find(({ titulo }) => titulo === "No aplicativo para Mac")?.paragrafos?.join(" ") ?? "";
+  for (const trecho of ["projetos e vínculos", "cursos", "planos", "sessões de estudo"])
+    expect(mac).toContain(trecho);
+  const clickup = FORNECEDORES.find(({ id }) => id === "clickup");
+  expect(clickup?.papel).toContain("quando você confirmar");
+  for (const trecho of ["criar ou alterar tarefas", "comentários", "responsáveis"])
+    expect(clickup?.dados).toContain(trecho);
+  const acoes =
+    secoes.find(({ titulo }) => titulo === "Ações em outros serviços")?.paragrafos?.join(" ") ?? "";
+  // O que já fala com o serviço de verdade não é descrito como simulação.
+  expect(acoes).toContain("usando a chave pessoal que você colou");
+  expect(JSON.stringify(secoes)).not.toContain("simulador");
 });
 
 it("o nome do produto não está escrito no texto: vem de produto.json", () => {

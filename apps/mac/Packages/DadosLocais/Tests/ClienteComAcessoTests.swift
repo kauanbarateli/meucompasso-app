@@ -60,6 +60,46 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertTrue(Servidor.pedidos.isEmpty)
     }
 
+    /// É a resposta que faz a cópia local ser apagada: ela precisa dizer de qual conta.
+    func testContaExcluidaNaRenovacaoChegaComAContaDela() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        _ = await cliente.conta(tela: 1)
+        await portador.falhar(.contaExcluida)
+
+        let resultado = await cliente.consultar("tarefasDeHoje", tela: 1).resultado
+        let conta = await cliente.contaDaJanela(1)
+
+        guard case .falha("conta_excluida", _) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertEqual(conta, "conta-a")
+        XCTAssertTrue(Servidor.pedidos.isEmpty)
+    }
+
+    func testContaSuspensaNaRenovacaoNaoViraFaltaDeResposta() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        _ = await cliente.conta(tela: 1)
+        await portador.falhar(.contaSuspensa)
+
+        let resultado = await cliente.consultar("tarefasDeHoje", tela: 1).resultado
+
+        guard case .falha("conta_suspensa", _) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertTrue(Servidor.pedidos.isEmpty)
+    }
+
+    func testSoGetAdotaARenovacaoQueDevolveSemRedeNaPrimeiraFalha() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        await portador.falhar(.semInternet)
+
+        _ = await cliente.consultar("tarefasDeHoje", tela: 1)
+        _ = await cliente.enviar(Data("{}".utf8), tela: 1)
+        _ = await cliente.receberCopia(PedidoDeCopia(cursor: nil, titular: "conta-a"), tela: 1)
+
+        let credenciaisParaLeitura = await portador.credenciaisParaLeitura
+        XCTAssertEqual(credenciaisParaLeitura, 1)
+    }
+
     func testTokenRecusadoRenovaERepeteUmaVez() async throws {
         Servidor.semSessao()
         Servidor.responder(200, Servidor.reciboAplicado)
@@ -72,6 +112,16 @@ final class ClienteComAcessoTests: XCTestCase {
             Servidor.pedidos.map { $0.cabecalhos["authorization"] }, ["Bearer acesso-1", "Bearer acesso-2"])
         let encerrados = await portador.encerrados
         XCTAssertEqual(encerrados, [])
+    }
+
+    func testRecusaRealDaLeituraPrevaleceSeARedeCaiNaRenovacao() async throws {
+        Servidor.semSessao()
+        let portador = PortadorDeMentira(semRedeAoRenovarLeitura: true)
+
+        let resultado = try await cliente(portador).consultar("tarefasDeHoje", tela: 1).resultado
+
+        guard case .falha("sem_sessao", _) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertEqual(Servidor.pedidos.count, 1)
     }
 
     func testRecusadoTambemOTokenNovoOAcessoAcabou() async throws {
@@ -99,6 +149,66 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertTrue(Servidor.pedidos.isEmpty)
         let nova = await cliente.conta(tela: 2).resultado
         XCTAssertEqual(nova, .conta("conta-b"))
+    }
+
+    /// Cada caminho envia um identificador alheio pela conta A. O simulador segura uma resposta
+    /// válida enquanto a credencial passa a B: a resposta antiga não pode chegar à tela.
+    func testConsultaEnvioEPrivadaEmVooNaoChegamDepoisDaTrocaDeConta() async throws {
+        let idDeB = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+        for tipo in ["consultar", "enviar", "privada", "preverExtrato"] {
+            Servidor.zerar()
+            let portador = PortadorDeMentira()
+            let cliente = try cliente(portador)
+            _ = await cliente.conta(tela: 1)
+            let corpo: String
+            switch tipo {
+            case "consultar": corpo = #"{"data":null}"#
+            case "enviar": corpo = Servidor.reciboAplicado
+            case "preverExtrato": corpo = #"{"data":{"oculto":false,"versaoDaPreferencia":1,"codificacao":"utf-8","separador":null,"linhas":[]}}"#
+            default: corpo = #"{"data":{"bloqueado":true}}"#
+            }
+            let retida = Servidor.prender(200, corpo)
+            let pedido = Task {
+                switch tipo {
+                case "consultar":
+                    return await cliente.consultar("detalheDaTarefa", parametros: ["id": idDeB], tela: 1).resultado
+                case "enviar":
+                    return await cliente.enviar(Data(#"{"entity_id":"\#(idDeB)","command":"editarTarefa"}"#.utf8), tela: 1).resultado
+                case "preverExtrato":
+                    return await cliente.preverExtrato(Data(#"{"account_id":"\#(idDeB)"}"#.utf8), tela: 1).resultado
+                default:
+                    return await cliente.privada("bloquearCofre", entrada: Data(#"{"id":"\#(idDeB)"}"#.utf8), tela: 1).resultado
+                }
+            }
+            await retida.chegou()
+            XCTAssertEqual(Servidor.pedidos.count, 1, tipo)
+            let enviado = try XCTUnwrap(Servidor.pedidos.first)
+            XCTAssertEqual(enviado.cabecalhos["authorization"], "Bearer acesso-1", tipo)
+            XCTAssertTrue(enviado.url.contains(idDeB) || enviado.corpo.contains(idDeB), tipo)
+            await portador.trocarConta("conta-b")
+            retida.soltar()
+            let resultado = await pedido.value
+            guard case .falha("sem_sessao", _) = resultado else {
+                XCTFail("\(tipo): resposta da conta anterior chegou: \(resultado)")
+                continue
+            }
+            XCTAssertEqual(Servidor.pedidos.count, 1, tipo)
+        }
+    }
+
+    func testOPedidoDaFilaDeUmaContaNaoSaiComOAcessoDeOutra() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        await portador.trocarConta("conta-b")
+
+        // Tela ainda sem conta: quem diz de quem é o pedido é a fila.
+        let envio = await cliente.enviar(Data("{}".utf8), tela: 1, daFila: "conta-a").resultado
+
+        guard case .falha("sem_sessao", _) = envio else { return XCTFail("\(envio)") }
+        XCTAssertTrue(Servidor.pedidos.isEmpty)
+        Servidor.responder(200, Servidor.blocoVazio)
+        _ = await cliente.enviar(Data("{}".utf8), tela: 1, daFila: "conta-b")
+        XCTAssertEqual(Servidor.pedidos.count, 1)
     }
 
     func testRespostaQueRepeteOTokenNaoChegaAPagina() async throws {
@@ -152,9 +262,13 @@ actor PortadorDeMentira: Portador {
     private var contaAtual: String? = "conta-a"
     private var falha: FalhaDeAcesso?
     private(set) var encerrados: [String] = []
+    private(set) var credenciaisParaLeitura = 0
 
-    init(descartarTokenAoEncerrar: Bool = false) {
+    private let semRedeAoRenovarLeitura: Bool
+
+    init(descartarTokenAoEncerrar: Bool = false, semRedeAoRenovarLeitura: Bool = false) {
         self.descartarTokenAoEncerrar = descartarTokenAoEncerrar
+        self.semRedeAoRenovarLeitura = semRedeAoRenovarLeitura
     }
 
     func pausar() { (contaAtual, falha) = (nil, .semSessao) }
@@ -172,9 +286,19 @@ actor PortadorDeMentira: Portador {
         return Credencial(token: "acesso-\(numero)", conta: contaAtual)
     }
 
+    func credencialParaLeitura() async throws -> Credencial {
+        credenciaisParaLeitura += 1
+        return try credencial()
+    }
+
     func recusada(_ token: String) throws -> Credencial {
         if token == "acesso-\(numero)" { numero += 1 }
         return try credencial()
+    }
+
+    func recusadaParaLeitura(_ token: String) async throws -> Credencial {
+        if semRedeAoRenovarLeitura { throw FalhaDeAcesso.semInternet }
+        return try recusada(token)
     }
 
     func encerrado(_ token: String) {

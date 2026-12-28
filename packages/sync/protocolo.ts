@@ -34,7 +34,26 @@ export function bytesDe(valor: unknown): number {
   return total;
 }
 
-export type Valor = string | number | boolean | null;
+/** Compara envelopes pelo conteúdo, independente da ordem das chaves dos objetos. */
+export function impressaoDoComando(valor: unknown): string {
+  function escrever(item: unknown): string | undefined {
+    if (typeof item === "number" && !Number.isFinite(item)) return String(item);
+    if (Array.isArray(item))
+      return `[${Array.from(item, (valor) => escrever(valor) ?? "null").join(",")}]`;
+    if (item === null || typeof item !== "object") return JSON.stringify(item);
+    const objeto = item as Record<string, unknown>;
+    const pares = Object.keys(objeto)
+      .sort()
+      .flatMap((chave) => {
+        const valor = escrever(objeto[chave]);
+        return valor === undefined ? [] : [`${JSON.stringify(chave)}:${valor}`];
+      });
+    return `{${pares.join(",")}}`;
+  }
+  return escrever(valor) ?? "undefined";
+}
+
+export type Valor = string | number | boolean | null | Valor[] | { [campo: string]: Valor };
 export type Campos = Record<string, Valor>;
 export type Alteracoes = Record<string, { seen?: Valor; next: Valor }>;
 
@@ -79,6 +98,7 @@ export interface Recusa {
     | "indisponivel"
     | "limite"
     | "modulo_desativado"
+    | "modulo_desligado"
     | "operacao_anterior_desconhecida"
     | "sem_permissao"
     | "sem_sessao"
@@ -120,6 +140,8 @@ export interface PedidoDeRecebimento {
   request_id: string;
   /** Opaco para o cliente. Nulo pede a carga completa. */
   cursor: string | null;
+  /** Sem lista, o serviço conserva a cópia antiga. */
+  types?: string[];
 }
 
 export type Mudanca =
@@ -155,8 +177,30 @@ export type Acao = "criar" | "editar" | "excluir";
  * isso, a edição seguinte diria ter visto vazio onde o serviço gravou o padrão.
  */
 export type EntradaDoCatalogo = { type: string } & (
-  | { acao: "criar"; campos: readonly string[] }
-  | { acao: "editar" | "excluir" }
+  | { acao: "criar"; campos: readonly string[]; camposOpcionais?: readonly string[] }
+  | {
+      acao: "editar" | "excluir";
+      /** Campos independentes só se apoiam em mudanças do mesmo campo. */
+      porCampo?: true;
+      /**
+       * O registro existe sem linha na cópia, na versão 1 e com estes campos: o projeto de uma
+       * tarefa que nunca foi ligada. Editá-lo não vira rascunho de registro excluído.
+       */
+      semRegistro?: Campos;
+      acompanha?: Readonly<Record<string, readonly string[]>>;
+      limpaAoNulo?: Readonly<Record<string, readonly string[]>>;
+      /**
+       * Recibo aplicado sem número de mudança diz que nada foi gravado. Com isto, a operação fica
+       * parada, com este motivo, em vez de sair da fila como feita.
+       */
+      semGravar?: string;
+      /** Ações com efeitos indiretos precisam ser refeitas separadas e na ordem original. */
+      camposAfetados?: readonly string[];
+      camposEfemeros?: readonly string[];
+      /** Recalcula um pedido transitório quando a pessoa escolhe reenviá-lo. */
+      aoRefazer?: { campo: string; ajustar(campos: Campos, alteracoes: Alteracoes): Alteracoes };
+      projetarEfeitos?(campos: Campos, alteracoes: Alteracoes): Campos;
+    }
 );
 
 /** Cada módulo entrega a sua parte; este pacote não conhece o produto. */

@@ -2,12 +2,16 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
 import {
+  substituirEndereco,
   useCliente,
   useConsulta,
   useHistoricoDoDialogo,
   useProtegerRascunho,
 } from "@app/cliente/interface";
 import {
+  AcaoDoCabecalho,
+  avisoSemServico,
+  BarraDeProgresso,
   Bloco,
   Botao,
   Campo,
@@ -17,22 +21,44 @@ import {
   DialogoRodape,
   Icone,
   Lista,
+  Radio,
   TelaEstado,
 } from "@app/ui";
 import {
   type FormEvent,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useRef,
   useState,
 } from "react";
-import { type ConsultaDoDrive, type ItemDoDrive, nomeDoDrive } from "./contrato.ts";
+import { type ConsultaDoDrive, type ItemDoDrive, idDoDrive, nomeDoDrive } from "./contrato.ts";
 import { type EntradaDaArvore, verificarDestino } from "./dominio.ts";
 import { type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
+import {
+  ContextoDeEnviosNoMac,
+  type PortaNativaDeArquivos,
+  useEnviosNativosCompartilhados,
+  useEnviosNoMac,
+} from "./lib/envios-no-mac.ts";
+import { PesquisaGmail } from "./lib/pesquisa-gmail.tsx";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
+export type { PortaNativaDeArquivos } from "./lib/envios-no-mac.ts";
+
+export function ProvedorDeEnviosNoMac({
+  arquivos,
+  children,
+}: {
+  arquivos: PortaNativaDeArquivos;
+  children: ReactNode;
+}) {
+  const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
+  const envios = useEnviosNoMac(arquivos, () => void consulta.revalidar());
+  return <ContextoDeEnviosNoMac.Provider value={envios}>{children}</ContextoDeEnviosNoMac.Provider>;
+}
 
 export type LugarDoDrive = string | null;
 interface NavegacaoDoDrive {
@@ -96,14 +122,22 @@ function LinkDoDrive({
   );
 }
 
+/** O que quem monta acrescenta ao menu de um arquivo. */
+export interface AcaoNoArquivo {
+  rotulo: string;
+  abrir(item: ItemDoDrive, acionador: HTMLElement): void;
+}
+
 function Acoes({
   item,
   abrir,
   selecionar,
+  extra,
 }: {
   item: ItemDoDrive;
   abrir(): void;
   selecionar(acao: "mover" | "renomear" | "excluir", acionador: HTMLElement): void;
+  extra?: AcaoNoArquivo | undefined;
 }) {
   const detalhes = useRef<HTMLDetailsElement>(null);
   function escolher(acao: () => void) {
@@ -127,9 +161,22 @@ function Acoes({
         <Icone nome="acoes" tamanho={16} />
       </summary>
       <div className="drive-acoes-opcoes">
-        <Botao variante="texto" onClick={() => escolher(abrir)}>
-          Abrir
-        </Botao>
+        {item.origin !== "timbro" && (
+          <Botao variante="texto" onClick={() => escolher(abrir)}>
+            Abrir
+          </Botao>
+        )}
+        {extra && item.kind === "file" && (
+          <Botao
+            variante="texto"
+            onClick={() => {
+              const resumo = detalhes.current?.querySelector("summary");
+              if (resumo) escolher(() => extra.abrir(item, resumo));
+            }}
+          >
+            {extra.rotulo}
+          </Botao>
+        )}
         <Botao variante="texto" onClick={() => abrirAcao("mover")}>
           Mover
         </Botao>
@@ -262,20 +309,15 @@ function FormularioDoDrive({
     );
     return (
       <li key={id ?? "raiz"}>
-        <label>
-          <input
-            type="radio"
-            name="valor"
-            value={id ?? ""}
-            disabled={problema !== null}
-            defaultChecked={id === alvo.parent_id && problema === null}
-            required
-          />
-          <span>
-            {pasta?.name ?? "Drive"}
-            {problema && ` — ${razoes[problema]}`}
-          </span>
-        </label>
+        <Radio
+          rotulo={`${pasta?.name ?? "Drive"}${problema ? ` — ${razoes[problema]}` : ""}`}
+          superficie="janela"
+          name="valor"
+          value={id ?? ""}
+          disabled={problema !== null}
+          defaultChecked={id === alvo.parent_id && problema === null}
+          required
+        />
         {filhas.length > 0 && <ul>{filhas.map(opcoesDeDestino)}</ul>}
       </li>
     );
@@ -365,34 +407,72 @@ export function TelaDoDrive({
   navegacao,
   fuso,
   offline = false,
+  abrirTranscricao,
+  acaoNoArquivo,
+  googleDrive,
+  autorizarEnvioGmail,
 }: {
-  arquivos: PortaDeArquivos;
+  arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
   offline?: boolean;
+  abrirTranscricao?: (id: string) => void;
+  acaoNoArquivo?: AcaoNoArquivo | undefined;
+  googleDrive?: ReactNode;
+  autorizarEnvioGmail?: ((conexao: string) => Promise<void>) | undefined;
 }) {
-  if (offline)
+  const [compondo, setCompondo] = useState(false);
+  if (offline && !compondo)
     return (
       <TelaEstado
         titulo="Drive"
-        descricao="Conecte-se à internet para acessar o Drive no Mac."
+        descricao={avisoSemServico("Conecte-se à internet para acessar o Drive no Mac.")}
         icone="offline"
       />
     );
-  return <DriveOnline arquivos={arquivos} navegacao={navegacao} fuso={fuso} />;
+  return (
+    <DriveOnline
+      arquivos={arquivos}
+      navegacao={navegacao}
+      fuso={fuso}
+      abrirTranscricao={abrirTranscricao}
+      acaoNoArquivo={acaoNoArquivo}
+      googleDrive={googleDrive}
+      autorizarEnvioGmail={autorizarEnvioGmail}
+      compondo={compondo}
+      aoCompor={setCompondo}
+    />
+  );
 }
 
 function DriveOnline({
   arquivos,
   navegacao,
   fuso,
+  abrirTranscricao,
+  acaoNoArquivo,
+  googleDrive,
+  autorizarEnvioGmail,
+  compondo,
+  aoCompor,
 }: {
-  arquivos: PortaDeArquivos;
+  arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
+  abrirTranscricao?: ((id: string) => void) | undefined;
+  acaoNoArquivo?: AcaoNoArquivo | undefined;
+  googleDrive?: ReactNode;
+  autorizarEnvioGmail?: ((conexao: string) => Promise<void>) | undefined;
+  compondo: boolean;
+  aoCompor: (aberta: boolean) => void;
 }) {
   const cliente = useCliente();
+  const navegacaoAtual = useRef(cliente.navegacao);
+  navegacaoAtual.current = cliente.navegacao;
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
+  const ultimo = useRef<ConsultaDoDrive | undefined>(undefined);
+  if (consulta.dados) ultimo.current = consulta.dados;
+  const dadosDoDrive = consulta.dados ?? (compondo ? ultimo.current : undefined);
   const [janela, definirJanela] = useState<{
     abertura: number;
     atual: DialogoAtual;
@@ -401,12 +481,39 @@ function DriveOnline({
   const ultimaAbertura = useRef(0);
   const [erro, definirErro] = useState<string | null>(null);
   const [desfazer, definirDesfazer] = useState<ItemDoDrive | null>(null);
+  const [arquivoInicial, definirArquivoInicial] = useState<string | null>(null);
+  useEffect(() => {
+    function lerDestino() {
+      const url = new URL(window.location.href);
+      const id = idDoDrive.safeParse(url.searchParams.get("arquivo")).data;
+      if (!id) return;
+      url.searchParams.delete("arquivo");
+      substituirEndereco(navegacaoAtual.current, url);
+      definirArquivoInicial(id);
+    }
+    lerDestino();
+    window.addEventListener("popstate", lerDestino);
+    return () => window.removeEventListener("popstate", lerDestino);
+  }, []);
+  useEffect(() => {
+    if (!arquivoInicial || !dadosDoDrive) return;
+    const item = dadosDoDrive.items.find(
+      (atual) => atual.id === arquivoInicial && !atual.trash_id && atual.kind === "file",
+    );
+    definirArquivoInicial(null);
+    if (!item) {
+      definirErro("Este arquivo não está disponível.");
+      return;
+    }
+    if (item.origin === "timbro" && abrirTranscricao) abrirTranscricao(item.id);
+    else void arquivos.abrir(item.id).catch(() => definirErro("Não foi possível abrir o arquivo."));
+  }, [arquivoInicial, dadosDoDrive, arquivos, abrirTranscricao]);
   const titulo = useRef<HTMLHeadingElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
   const registrosDeEnvio = useRef(new Map<string, Operacao>());
   const retorno = useRef<HTMLInputElement>(null);
   const retomar = useRef<ItemDoDrive | null>(null);
-  const itens = consulta.dados?.items ?? [];
+  const itens = dadosDoDrive?.items ?? [];
   const lixeira = navegacao.lugar === "lixeira";
   const pasta = lixeira ? null : navegacao.lugar;
   const caminho = trilha(itens, pasta);
@@ -450,8 +557,9 @@ function DriveOnline({
     return recibo;
   }
 
-  const envios = useEnvios(
-    arquivos,
+  const nativa = "modo" in arquivos ? arquivos : null;
+  const enviosWeb = useEnvios(
+    "modo" in arquivos ? null : arquivos,
     () => cliente.ids.novo(),
     async (id, name, parent_id) => {
       const operacao =
@@ -474,6 +582,17 @@ function DriveOnline({
     },
     () => void consulta.revalidar(),
   );
+  const compartilhados = useEnviosNativosCompartilhados();
+  const locais = useEnviosNoMac(compartilhados ? null : nativa, () => void consulta.revalidar());
+  const enviosMac = compartilhados ?? locais;
+  const envios = nativa ? enviosMac : enviosWeb;
+
+  function escolherNoMac(pasta: string | null, item?: string) {
+    definirErro(null);
+    void enviosMac.escolher(pasta, item).catch((falha) => {
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível escolher o arquivo.");
+    });
+  }
 
   function modal(atual: DialogoAtual, acionador: HTMLElement) {
     definirJanela({ abertura: ++ultimaAbertura.current, atual, acionador });
@@ -541,6 +660,10 @@ function DriveOnline({
       navegacao.irPara(item.id);
       return;
     }
+    if (item.origin === "timbro" && abrirTranscricao) {
+      abrirTranscricao(item.id);
+      return;
+    }
     try {
       await arquivos.abrir(item.id);
     } catch (falha) {
@@ -548,7 +671,7 @@ function DriveOnline({
     }
   }
 
-  if (!consulta.dados && consulta.erro) {
+  if (!dadosDoDrive && consulta.erro) {
     const semPermissao =
       consulta.erro instanceof FalhaDeDados &&
       ["sem_permissao", "sem_sessao"].includes(consulta.erro.codigo);
@@ -566,10 +689,29 @@ function DriveOnline({
       </TelaEstado>
     );
   }
-  if (!consulta.dados)
+  if (!dadosDoDrive)
     return (
       <div className="drive">
-        <h1>Drive</h1>
+        <header className="drive-cabecalho">
+          <div>
+            <h1>{lixeira ? "Lixeira" : "Drive"}</h1>
+            <p className="drive-reserva-de-uso" aria-hidden="true">
+              0 bytes usados, 0 bytes na lixeira · {lixeira ? "Voltar ao Drive" : "Lixeira"}
+            </p>
+          </div>
+          <AcaoDoCabecalho />
+          {!lixeira && (
+            <div className="drive-botoes">
+              <Botao variante="contorno" disabled>
+                Nova pasta
+              </Botao>
+              <Botao disabled>
+                <Icone nome="mais" tamanho={16} />
+                Adicionar arquivo
+              </Botao>
+            </div>
+          )}
+        </header>
         <p role="status">Carregando arquivos…</p>
       </div>
     );
@@ -582,7 +724,7 @@ function DriveOnline({
     (item) => item.status === "pending" && !visiveis.some((envio) => envio.item === item.id),
   );
   const excluidos = itens.filter((item) => item.trash_id !== null);
-  const envioDisponivel = consulta.dados.uploads_available !== false;
+  const envioDisponivel = dadosDoDrive.uploads_available !== false;
   const pastaIndisponivel =
     pasta !== null &&
     !caminho.some((item) => item.id === pasta && item.kind === "folder" && item.trash_id === null);
@@ -595,14 +737,15 @@ function DriveOnline({
             {lixeira ? "Lixeira" : "Drive"}
           </h1>
           <p>
-            {inteiro.format(consulta.dados.total_bytes)} bytes usados,{" "}
-            {inteiro.format(consulta.dados.trash_bytes)} bytes na lixeira
+            {inteiro.format(dadosDoDrive.total_bytes)} bytes usados,{" "}
+            {inteiro.format(dadosDoDrive.trash_bytes)} bytes na lixeira
             {" · "}
             <LinkDoDrive navegacao={navegacao} destino={lixeira ? null : "lixeira"}>
               {lixeira ? "Voltar ao Drive" : "Lixeira"}
             </LinkDoDrive>
           </p>
         </div>
+        <AcaoDoCabecalho />
         {!lixeira && !pastaIndisponivel && (
           <div className="drive-botoes">
             <Botao
@@ -611,37 +754,47 @@ function DriveOnline({
             >
               Nova pasta
             </Botao>
-            <Botao disabled={!envioDisponivel} onClick={() => entrada.current?.click()}>
+            <Botao
+              disabled={!envioDisponivel}
+              onClick={() => (nativa ? escolherNoMac(pasta) : entrada.current?.click())}
+            >
               <Icone nome="mais" tamanho={16} />
               Adicionar arquivo
             </Botao>
-            <input
-              ref={entrada}
-              type="file"
-              hidden
-              multiple
-              aria-label="Adicionar arquivo"
-              onChange={(evento) => {
-                for (const arquivo of evento.currentTarget.files ?? [])
-                  envios.adicionar(arquivo, pasta);
-                evento.currentTarget.value = "";
-              }}
-            />
-            <input
-              ref={retorno}
-              type="file"
-              hidden
-              aria-label="Selecionar arquivo para tentar de novo"
-              onChange={(evento) => {
-                const arquivo = evento.currentTarget.files?.[0];
-                const item = retomar.current;
-                if (arquivo && item) envios.adicionar(arquivo, item.parent_id, item.id);
-                evento.currentTarget.value = "";
-              }}
-            />
+            {!nativa && (
+              <>
+                <input
+                  ref={entrada}
+                  type="file"
+                  hidden
+                  multiple
+                  aria-label="Adicionar arquivo"
+                  onChange={(evento) => {
+                    for (const arquivo of evento.currentTarget.files ?? [])
+                      enviosWeb.adicionar(arquivo, pasta);
+                    evento.currentTarget.value = "";
+                  }}
+                />
+                <input
+                  ref={retorno}
+                  type="file"
+                  hidden
+                  aria-label="Selecionar arquivo para tentar de novo"
+                  onChange={(evento) => {
+                    const arquivo = evento.currentTarget.files?.[0];
+                    const item = retomar.current;
+                    if (arquivo && item) enviosWeb.adicionar(arquivo, item.parent_id, item.id);
+                    evento.currentTarget.value = "";
+                  }}
+                />
+              </>
+            )}
           </div>
         )}
       </header>
+      {(!lixeira || compondo) && (
+        <PesquisaGmail autorizarEnvio={autorizarEnvioGmail} aoCompor={aoCompor} />
+      )}
       {consulta.erro && (
         <p role="status">
           Não foi possível atualizar o Drive.{" "}
@@ -741,6 +894,7 @@ function DriveOnline({
                       <strong>{item.name}</strong>
                     </LinkDoDrive>
                     <Acoes
+                      extra={acaoNoArquivo}
                       item={item}
                       abrir={() => void abrir(item)}
                       selecionar={(tipo, acionador) => modal({ tipo, item }, acionador)}
@@ -758,12 +912,12 @@ function DriveOnline({
                     <li key={envio.chave}>
                       <strong>{envio.nome}</strong>
                       <span role={envio.falha ? "alert" : undefined}>
-                        {envio.falha ?? `${envio.progresso}%`}
+                        {envio.falha ?? envio.mensagem ?? `${envio.progresso}%`}
                       </span>
                       {!envio.falha && (
-                        <progress
-                          value={envio.progresso}
-                          max={100}
+                        <BarraDeProgresso
+                          valor={envio.progresso}
+                          total={100}
                           aria-label={`Envio de ${envio.nome}`}
                         />
                       )}
@@ -797,6 +951,7 @@ function DriveOnline({
                         variante="texto"
                         disabled={!envioDisponivel}
                         onClick={() => {
+                          if (nativa) return escolherNoMac(item.parent_id, item.id);
                           retomar.current = item;
                           retorno.current?.click();
                         }}
@@ -830,19 +985,43 @@ function DriveOnline({
                     {prontos.map((item) => (
                       <tr key={item.id}>
                         <th scope="row">
-                          <Botao
-                            variante="texto"
-                            className="drive-nome"
-                            onClick={() => void abrir(item)}
-                          >
-                            <span className="drive-tipo-icone" data-cor={cor(item.id)}>
-                              <Icone nome="arquivo" tamanho={19} />
+                          {item.origin === "timbro" && !abrirTranscricao ? (
+                            <span className="drive-nome">
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              <span>
+                                {item.name}
+                                <span className="drive-leitura-pendente">
+                                  Leitura ainda não disponível
+                                </span>
+                              </span>
                             </span>
-                            {item.name}
-                          </Botao>
+                          ) : (
+                            <Botao
+                              variante="texto"
+                              className="drive-nome"
+                              onClick={() => void abrir(item)}
+                            >
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              {item.name}
+                            </Botao>
+                          )}
                         </th>
-                        <td>{TIPOS[item.media_type ?? ""] ?? "Arquivo"}</td>
-                        <td>{item.origin === "upload" ? "Enviado por você" : item.origin}</td>
+                        <td>
+                          {item.origin === "timbro"
+                            ? "Transcrição"
+                            : (TIPOS[item.media_type ?? ""] ?? "Arquivo")}
+                        </td>
+                        <td>
+                          {item.origin === "timbro"
+                            ? "Timbro"
+                            : item.origin === "upload"
+                              ? "Enviado por você"
+                              : item.origin}
+                        </td>
                         <td>
                           <time dateTime={new Date(item.modified_at).toISOString()}>
                             {data.format(new Date(item.modified_at))}
@@ -850,6 +1029,7 @@ function DriveOnline({
                         </td>
                         <td>
                           <Acoes
+                            extra={acaoNoArquivo}
                             item={item}
                             abrir={() => void abrir(item)}
                             selecionar={(tipo, acionador) => modal({ tipo, item }, acionador)}
@@ -864,6 +1044,7 @@ function DriveOnline({
           )}
         </>
       )}
+      {!lixeira && !pasta && googleDrive}
       {janela && (
         <FormularioDoDrive
           key={janela.abertura}

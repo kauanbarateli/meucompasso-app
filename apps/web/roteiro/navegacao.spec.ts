@@ -46,7 +46,7 @@ test("conta sintética aparece na saudação, no rodapé e em Meu perfil", async
     .filter({ has: page.getByRole("heading", { name: "Meu perfil" }) });
   await expect(perfil.getByText("Clara Sintética")).toBeVisible();
   await expect(perfil.getByText("clara@exemplo.invalid")).toBeVisible();
-  await expect(perfil.getByText("São Paulo (GMT−3)")).toBeVisible();
+  await expect(perfil.getByText("São Paulo (UTC−3)")).toBeVisible();
 });
 
 test("sem a conta, navegação e saudação continuam disponíveis", async ({ page, casca }) => {
@@ -210,14 +210,20 @@ test("menu reduzido fecha os espaços dos destinos ausentes", async ({ page, app
   expect(painel).not.toBeNull();
   expect(tarefas).not.toBeNull();
   expect(painel?.x).toBe(14);
-  expect(painel?.y).toBe(83);
+  // MC23-01 inseriu Busca no lugar previsto pelo quadro, acima dos destinos.
+  const busca = await page.locator(".menu-busca button").boundingBox();
+  expect(busca?.x).toBe(16);
+  expect(busca?.y).toBe(83);
+  expect(busca?.width).toBe(183);
+  expect(busca?.height).toBe(36);
+  expect(painel?.y).toBe(133);
   expect(painel?.width).toBe(187);
   const icone = await page
     .getByRole("link", { name: "Painel", exact: true })
     .locator("svg")
     .boundingBox();
   expect(icone?.width).toBe(19);
-  expect(tarefas?.y).toBe(125);
+  expect(tarefas?.y).toBe(175);
 });
 
 test("o título recebe foco e mostra anel quando o navegador indica foco visível", async ({
@@ -246,17 +252,26 @@ test("erro de uma seção de Ajustes preserva as demais e permite nova tentativa
   casca,
 }) => {
   test.skip(casca !== "memoria", "A seção defeituosa existe apenas na casca sintética.");
+  await page.route("**/api/v1/exportacao", (rota) =>
+    rota.fulfill({ json: { data: { status: "empty", expires_at: null, parts: [] } } }),
+  );
   await page.goto(`${ENDERECOS.ajustes}?secoesDeProva=1`);
   await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meu perfil", exact: true })).toBeVisible();
   await expect(
     page.getByRole("navigation").getByRole("link", { name: "Painel", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Seção defeituosa", { exact: true })).toBeVisible();
+  const defeituosa = page.locator("#ajustes-defeituosa");
+  const pedirCopia = page.locator("#ajustes-baixar-dados").getByRole("button", {
+    name: "Pedir uma cópia",
+  });
+  await expect(defeituosa.getByText("Seção defeituosa", { exact: true })).toBeVisible();
+  await expect(pedirCopia).toBeEnabled();
   await page.evaluate(() => window.repararSecao());
-  await page.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByRole("heading", { name: "Seção reparada" })).toBeVisible();
+  await defeituosa.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(defeituosa.getByRole("heading", { name: "Seção reparada" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meu perfil", exact: true })).toBeVisible();
+  await expect(pedirCopia).toBeEnabled();
 });
 
 for (const resposta of ["nula", "ausente", "vazia"] as const) {
@@ -273,18 +288,29 @@ for (const resposta of ["nula", "ausente", "vazia"] as const) {
   });
 }
 
-test("fuso desconhecido da conta preserva nome e tarefas e isola o perfil", async ({
+test("fuso desconhecido da conta abre com a reserva, avisa e deixa trocar", async ({
   page,
   casca,
 }) => {
   test.skip(casca !== "memoria", "A resposta malformada é sintética.");
   await page.goto(`${ENDERECOS.painel}?contaInvalida=fuso`);
-  await expect(page.getByRole("heading", { name: "Olá.", exact: true })).toBeVisible();
+  // ADR 0040: a conta continua abrindo com o fuso de reserva, e o nome segue à vista.
+  await expect(
+    page.getByRole("heading", { name: /^(Bom dia|Boa tarde|Boa noite), Clara\.$/ }),
+  ).toBeVisible();
   await expect(page.locator(".painel-cabecalho")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
   await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
   await page.getByRole("link", { name: "Clara Sintética — Minha conta" }).click();
-  await expect(page.getByText("Não foi possível carregar seu perfil.")).toBeVisible();
+  const aviso = page.getByText("O sistema não reconhece mais este fuso. Escolha outro.");
+  await expect(aviso).toBeVisible();
+  await page.getByRole("button", { name: "Fuso horário: Fuso/Desconhecido. Trocar" }).click();
+  const janela = page.getByRole("dialog", { name: "Trocar o fuso horário" });
+  await janela.getByLabel("Cidade").fill("toquio");
+  await janela.getByRole("radio", { name: "Tóquio (UTC+9)" }).check();
+  await janela.getByRole("button", { name: "Usar este fuso" }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(aviso).toHaveCount(0);
 });
 
 for (const resposta of ["vazia", "fuso"] as const) {
@@ -412,4 +438,13 @@ test("registra as seções de Ajustes em duas colunas e empilha na ordem de leit
   expect(segunda?.y).toBeGreaterThan(primeira?.y ?? Infinity);
   expect(terceira?.y).toBeGreaterThan(segunda?.y ?? Infinity);
   await expect(dados).toBeFocused();
+});
+
+test("fronteira relata a falha de um bloco real sem conteúdo", async ({ page, casca }) => {
+  test.skip(casca !== "memoria", "O bloco defeituoso é sintético.");
+  await page.goto("/exemplo?blocosDeProva=1&diagnosticoDeProva=1");
+  await expect(page.getByText("Bloco defeituoso")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.avisosDeDiagnosticoDeProva))
+    .toEqual([{ code: "falha_interface", screen: "painel" }]);
 });

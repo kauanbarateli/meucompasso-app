@@ -30,16 +30,26 @@ export async function cortes(banco: Transacao, agora: Instante) {
  */
 export async function apagarVencidos(banco: Transacao, agora: Instante): Promise<number> {
   const corte = await cortes(banco, agora);
+  const {
+    rows: [atividade],
+  } = await sql<{ apagadas: number }>`
+    SELECT activity_private.purge_useful_activity((${agora}::timestamptz AT TIME ZONE 'UTC')::date) AS apagadas
+  `.execute(banco);
   const comandos = [
-    sql`DELETE FROM operation_receipts
-        WHERE recorded_at < ${corte(LIMITES.recibosDias)}`,
-    sql`DELETE FROM change_log WHERE changed_at < ${corte(LIMITES.diarioDias)}`,
-    sql`DELETE FROM jobs
+    sql`DELETE FROM private_access_passes WHERE ctid IN (SELECT ctid FROM private_access_passes WHERE expires_at < ${corte(1)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM private_access_attempts WHERE ctid IN (SELECT ctid FROM private_access_attempts WHERE updated_at < ${corte(1)} AND (blocked_until IS NULL OR blocked_until < now()) LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM private_access_epochs WHERE ctid IN (SELECT ctid FROM private_access_epochs WHERE updated_at < ${corte(1)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM draft_keys WHERE ctid IN (SELECT ctid FROM draft_keys WHERE expires_at < ${corte(0)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM operation_receipts WHERE ctid IN (SELECT ctid FROM operation_receipts
+        WHERE recorded_at < ${corte(LIMITES.recibosDias)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM change_log WHERE ctid IN (SELECT ctid FROM change_log WHERE changed_at < ${corte(LIMITES.diarioDias)} LIMIT ${LIMITES.loteDaLimpeza})`,
+    sql`DELETE FROM jobs WHERE ctid IN (SELECT ctid FROM jobs
         WHERE (status IN ('done', 'canceled')
                AND finished_at < ${corte(LIMITES.concluidosDias)})
-           OR (status = 'failed' AND finished_at < ${corte(LIMITES.comFalhaDias)})`,
+           OR (status = 'failed' AND finished_at < ${corte(LIMITES.comFalhaDias)})
+        LIMIT ${LIMITES.loteDaLimpeza})`,
   ];
-  let apagadas = 0;
+  let apagadas = atividade?.apagadas ?? 0;
   for (const comando of comandos) {
     apagadas += Number((await comando.execute(banco)).numAffectedRows ?? 0);
   }
@@ -64,11 +74,79 @@ const DE_AUTORIZACAO: ReadonlyArray<{
         SELECT id FROM identity."oauthRefreshToken" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
   },
   {
+    tabela: "identity.deleted_account_tokens",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.deleted_account_tokens WHERE token_hash IN (
+        SELECT token_hash FROM identity.deleted_account_tokens
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
     tabela: "identity.answered_consent",
     lote: (corte, linhas) => sql`
       DELETE FROM identity.answered_consent WHERE request_hash IN (
         SELECT request_hash FROM identity.answered_consent
         WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.registration_daily_slot",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.registration_daily_slot WHERE id IN (
+        SELECT id FROM identity.registration_daily_slot
+        WHERE coalesce(completed_at, reserved_at) < ${corte}::timestamptz - interval '30 seconds' LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.password_attempt",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.password_attempt WHERE id IN (
+        SELECT id FROM identity.password_attempt WHERE created_at < ${corte}::timestamptz + interval '1 day' - interval '15 minutes' LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.password_denial",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.password_denial WHERE subject_hash IN (
+        SELECT subject_hash FROM identity.password_denial WHERE expires_at < ${corte}::timestamptz + interval '1 day' LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.used_challenge",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.used_challenge WHERE proof_hash IN (
+        SELECT proof_hash FROM identity.used_challenge WHERE expires_at < ${corte}::timestamptz + interval '1 day' LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.recovery_rate_limit",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.recovery_rate_limit WHERE subject_hash IN (
+        SELECT subject_hash FROM identity.recovery_rate_limit WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_confirmation",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_confirmation WHERE token_hash IN (
+        SELECT token_hash FROM identity.email_confirmation WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_delivery_rate",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_delivery_rate WHERE id IN (
+        SELECT id FROM identity.email_delivery_rate WHERE created_at < ${corte}::timestamptz - interval '1 hour' LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.unconfirmed_recovery",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.unconfirmed_recovery WHERE token_hash IN (
+        SELECT token_hash FROM identity.unconfirmed_recovery WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.password_recovery",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.password_recovery WHERE token_hash IN (
+        SELECT token_hash FROM identity.password_recovery WHERE email_queue_id IS NULL AND expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.session",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity."session" WHERE id IN (
+        SELECT id FROM identity."session" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
   },
   {
     tabela: "identity.verification",
@@ -87,6 +165,25 @@ const DE_AUTORIZACAO: ReadonlyArray<{
           AND NOT EXISTS (SELECT 1 FROM identity."oauthRefreshToken" t
                           WHERE t."authorizationCodeId" = g.code_hash)
         LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_outbox",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_outbox WHERE id IN (
+        SELECT id FROM identity.email_outbox WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_sent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_sent WHERE id IN (
+        SELECT id FROM identity.email_sent WHERE sent_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_suppression",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_suppression WHERE address_hash IN (
+        SELECT address_hash FROM identity.email_suppression
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
   },
 ];
 
@@ -126,6 +223,51 @@ export const DA_IDENTIDADE: ReadonlyArray<{
     apagar: async (banco: Transacao, corte: Instante, linhas: number) =>
       Number((await lote(corte, linhas).execute(banco)).numAffectedRows ?? 0),
   })),
+  {
+    tabela: "identity.registration_rate_limit",
+    apagar: async (banco, corte, linhas) =>
+      Number(
+        (
+          await sql`
+        DELETE FROM identity.registration_rate_limit WHERE (scope, subject_hash, window_end) IN (
+          SELECT scope, subject_hash, window_end FROM identity.registration_rate_limit
+           WHERE window_end <= ${corte}::timestamptz + interval '1 day' LIMIT ${linhas})
+      `.execute(banco)
+        ).numAffectedRows ?? 0,
+      ),
+  },
+  {
+    tabela: "identity.recovery_network_rate_limit",
+    apagar: async (banco, corte, linhas) =>
+      Number(
+        (
+          await sql`
+        DELETE FROM identity.recovery_network_rate_limit WHERE (scope, subject_hash, window_end) IN (
+          SELECT scope, subject_hash, window_end FROM identity.recovery_network_rate_limit
+           WHERE window_end <= ${corte}::timestamptz + interval '1 day' LIMIT ${linhas})
+      `.execute(banco)
+        ).numAffectedRows ?? 0,
+      ),
+  },
+  {
+    tabela: "identity.daily_network_key",
+    apagar: async (banco) => {
+      const { rows } = await sql<{ total: string }>`
+        SELECT identity.discard_expired_network_keys() AS total`.execute(banco);
+      return Number(rows[0]?.total ?? 0);
+    },
+  },
+  {
+    tabela: "identity.separated_access.vencidas",
+    apagar: async (banco, corte, linhas) => {
+      const { rows } = await sql<{
+        total: string;
+      }>`SELECT identity.mark_expired_separated(${corte}::timestamptz + interval '1 day', ${linhas}) AS total`.execute(
+        banco,
+      );
+      return Number(rows[0]?.total ?? 0);
+    },
+  },
   { tabela: "identity.user", apagar: apagarAcessosSemConta },
   // Não apaga linha: esvazia a resposta guardada para repetir uma renovação, vencida a janela.
   { tabela: "identity.oauthRefreshToken.copia", apagar: apagarCopiasVencidas },

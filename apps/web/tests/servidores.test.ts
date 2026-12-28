@@ -26,7 +26,9 @@ describe("servidores deste computador", () => {
       "package.json",
       "playwright.conheca.config.ts",
       "playwright.legal.config.ts",
+      "playwright.percurso.config.ts",
       "playwright.roteiro.config.ts",
+      "playwright.senha-capturas.config.ts",
       "playwright.vitrine.config.ts",
     ]);
   });

@@ -1,5 +1,5 @@
 /** O inventário inteiro: o que cada módulo declara, o do serviço e o da própria base. */
-import { inventarioDasOperacoes, inventarioDoServico } from "@app/servidor/inventario";
+import { inventarioDoServico } from "@app/servidor/inventario";
 import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 import { MODULOS } from "./montagem.ts";
 
@@ -15,9 +15,6 @@ const DA_BASE: readonly DeclaracaoDeTabela[] = [
 export const INVENTARIO: readonly DeclaracaoDeTabela[] = [
   ...MODULOS.flatMap((modulo) => modulo.inventario),
   ...inventarioDoServico,
-  // Sai quando o módulo das operações for montado, com o primeiro conector que grava: até lá a
-  // tabela fica vazia. Se ficar, o teste do catálogo acusa a tabela declarada duas vezes.
-  ...inventarioDasOperacoes,
   ...DA_BASE,
 ];
 

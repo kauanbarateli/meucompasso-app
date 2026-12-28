@@ -100,6 +100,10 @@
           "const": false
         },
         "server_time": { "$ref": "#/$defs/hora" },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
         "error": {
           "type": "object",
           "additionalProperties": false,
@@ -112,6 +116,29 @@
             "message": {
               "type": "string",
               "minLength": 1
+            },
+            "campo": { "type": "string", "pattern": "^[a-z_]{1,40}$" },
+            "desafio": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["token", "pergunta"],
+              "properties": {
+                "token": { "type": "string", "minLength": 1, "maxLength": 256 },
+                "pergunta": { "type": "string", "minLength": 1, "maxLength": 300 }
+              }
+            },
+            "textos": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["documento", "versao"],
+                "properties": {
+                  "documento": { "type": "string", "pattern": "^[a-z_]{1,40}$" },
+                  "versao": { "type": "integer", "minimum": 1 }
+                }
+              }
             }
           }
         }

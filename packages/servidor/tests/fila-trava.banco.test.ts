@@ -270,3 +270,40 @@ describe("na gravação", () => {
     },
   );
 });
+
+it("devolve sem gastar tentativa quando a cópia pausa após tomar o trabalho", async () => {
+  const ponto = parada();
+  trabalho.preparar = async () => {
+    await ponto.parar();
+    return "";
+  };
+  const { id } = await semear(ambiente, a, "um");
+  const passo = executorDe(ambiente).executar();
+  try {
+    await ponto.chegou;
+    await ambiente.comoAdmin(
+      "UPDATE recovery.copy_control SET configured = true, protection_enabled = true",
+    );
+    await ambiente.comoAdmin(`INSERT INTO recovery.changes (schema_name, table_name, key, recorded_at)
+      VALUES ('sintetico', 'pausa_fila', NULL, clock_timestamp() - interval '54 minutes')`);
+    ponto.soltar();
+    await passo;
+    expect(await situacao(ambiente, id)).toMatchObject({ status: "pending", attempts: 0 });
+    expect(await rotulos()).toEqual([]);
+    await ambiente.comoAdmin(
+      "DELETE FROM recovery.changes WHERE schema_name = 'sintetico' AND table_name = 'pausa_fila'",
+    );
+    trabalho.preparar = async () => "";
+    await executorDe(ambiente).executar();
+    expect(await situacao(ambiente, id)).toMatchObject({ status: "done", attempts: 1 });
+  } finally {
+    ponto.soltar();
+    await ambiente.comoAdmin(
+      "DELETE FROM recovery.changes WHERE schema_name = 'sintetico' AND table_name = 'pausa_fila'",
+    );
+    await ambiente.comoAdmin(
+      "UPDATE recovery.copy_control SET configured = false, protection_enabled = false",
+    );
+    await passo.catch(() => {});
+  }
+});

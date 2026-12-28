@@ -6,7 +6,7 @@ test("lista atrasadas e devolve o foco ao fechar o detalhe pelo teclado", async 
   await app.tarefaDeOntem("Revisar documento sintético");
   await page.reload();
   await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
-  const linha = page.getByRole("button", { name: /Revisar documento sintético/ });
+  const linha = page.getByRole("button", { name: "Revisar documento sintético", exact: true });
   await expect(page.getByText("Atrasadas", { exact: false })).toBeVisible();
   await expect(page.getByText(/^Atrasada ·/)).toBeVisible();
   await linha.focus();
@@ -23,6 +23,70 @@ test("o filtro de situação fica no endereço", async ({ page, app }) => {
   await expect(page).toHaveURL(/situacao=cancelled/);
 });
 
+test("o filtro escolhido antes de hidratar é aplicado", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A retenção de scripts é da casca Next.");
+  await app.abrir();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
+  const consultas: string[] = [];
+  page.on("request", (pedido) => {
+    if (pedido.url().includes("/api/v1/consultas/listaDeTarefas")) consultas.push(pedido.url());
+  });
+  const liberar = Promise.withResolvers<void>();
+  let retidos = 0;
+  await page.route("**/_next/static/chunks/**", async (rota) => {
+    if (rota.request().resourceType() === "script") {
+      retidos++;
+      await liberar.promise;
+    }
+    await rota.continue();
+  });
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await expect.poll(() => retidos).toBeGreaterThan(0);
+    const filtro = page.getByLabel("Situação");
+    await expect(filtro).toBeEnabled();
+    await filtro.selectOption("cancelled");
+    await expect(filtro).toHaveValue("cancelled");
+  } finally {
+    liberar.resolve();
+  }
+  await expect(page.getByLabel("Situação")).toHaveValue("cancelled");
+  await expect(page).toHaveURL(/situacao=cancelled/);
+  await expect
+    .poll(() => consultas.some((url) => new URL(url).searchParams.get("status") === "cancelled"))
+    .toBe(true);
+});
+
+test("o filtro conserva a escolha feita antes da página ficar viva", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova segura os scripts servidos com o HTML do Next.");
+  await app.abrir();
+  let liberar = () => {};
+  const aguardar = new Promise<void>((pronto) => {
+    liberar = pronto;
+  });
+  await page.route("**/_next/static/**/*.js", async (rota) => {
+    await aguardar;
+    await rota.continue().catch(() => {});
+  });
+  const filtro = page.getByLabel("Situação", { exact: true });
+  try {
+    await page.goto(ENDERECOS.tarefas, { waitUntil: "commit" });
+    await expect(filtro).toBeVisible();
+    await expect(filtro).toBeEnabled();
+    await filtro.selectOption("cancelled");
+  } finally {
+    liberar();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await expect(page).toHaveURL(/situacao=cancelled/);
+  await page.reload();
+  await expect(filtro).toHaveValue("cancelled");
+});
+
 test("a tarefa criada pela lista aparece sem recarregar a página", async ({ page, app }) => {
   await app.abrir();
   await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
@@ -35,7 +99,7 @@ test("a tarefa criada pela lista aparece sem recarregar a página", async ({ pag
     await janela.getByLabel("O que você precisa fazer?").fill(titulo);
     await janela.getByLabel("Prazo").selectOption(escolha);
     await janela.getByRole("button", { name: "Salvar tarefa" }).click();
-    await page.getByRole("button", { name: "Voltar ao painel" }).click();
+    await page.getByRole("button", { name: "Voltar às tarefas" }).click();
     await expect(page.getByRole("button", { name: titulo, exact: true })).toBeVisible();
   }
 
@@ -59,7 +123,7 @@ test("Lista e Painel contam a mesma leitura com e sem atrasada", async ({ page, 
   await janela.getByLabel("O que você precisa fazer?").fill("Tarefa do dia");
   await janela.getByLabel("Prazo").selectOption("hoje");
   await janela.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   const conferir = (name: string) => expect(page.getByRole("progressbar", { name })).toBeVisible();
   await conferir("0 de 1 concluídas");
   await painel.click();
@@ -116,7 +180,9 @@ test("Lista e Painel viram o dia juntos sem rede", async ({ page, app, casca }) 
     await janela.getByRole("button", { name: "Salvar tarefa" }).click();
     await page.getByRole("button", { name: "Voltar ao painel" }).click();
   }
-  await page.getByRole("checkbox", { name: /Feita hoje/ }).click();
+  // "Seu dia" lista as mesmas tarefas: a marca é a do bloco delas.
+  const bloco = page.locator(".tarefas-de-hoje");
+  await bloco.getByRole("checkbox", { name: /Feita hoje/ }).click();
   await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
   await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
@@ -143,7 +209,9 @@ test("falha na primeira leitura do dia não mostra lista vazia", async ({ page, 
     window.memoria.tarefasInvalidas = null;
   });
   await page.getByRole("button", { name: "Tentar de novo" }).click();
-  await expect(page.getByRole("button", { name: "Uma tarefa existente" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Uma tarefa existente", exact: true }),
+  ).toBeVisible();
 });
 
 test("a Lista relê ao recuperar o foco", async ({ page, app, casca }) => {
@@ -155,7 +223,9 @@ test("a Lista relê ao recuperar o foco", async ({ page, app, casca }) => {
     casca === "next" ? page.waitForRequest("**/api/v1/consultas/listaDeTarefas**") : null;
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await consulta;
-  await expect(page.getByRole("button", { name: "Tarefa gravada fora da lista" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Tarefa gravada fora da lista", exact: true }),
+  ).toBeVisible();
 });
 
 test("dois cliques em concluir enquanto envia gravam uma vez sem alerta", async ({ page, app }) => {

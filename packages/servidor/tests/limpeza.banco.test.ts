@@ -80,6 +80,58 @@ async function rastro(idade: string) {
 }
 const rastros = async () => [await de("operation_receipts"), await de("change_log")];
 
+describe("permissões dos lotes", () => {
+  it("lê só a posição e o prazo, sem abrir os dados das tabelas", async () => {
+    for (const [tabela, prazo, privado] of [
+      ["draft_keys", "expires_at", "key_bytes"],
+      ["operation_receipts", "recorded_at", "owner_id"],
+      ["change_log", "changed_at", "owner_id"],
+      ["private_access_attempts", "updated_at", "owner_id"],
+      ["private_access_epochs", "updated_at", "owner_id"],
+      ["private_access_passes", "expires_at", "owner_id"],
+    ] as const) {
+      await expect(
+        ambiente.banco.comoExecutor((banco) =>
+          sql.raw(`SELECT ctid, ${prazo} FROM ${tabela} LIMIT 1`).execute(banco),
+        ),
+      ).resolves.toBeDefined();
+      await expect(
+        ambiente.banco.comoExecutor((banco) =>
+          sql.raw(`SELECT ${privado} FROM ${tabela} LIMIT 1`).execute(banco),
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+    }
+  });
+});
+
+describe("chaves vencidas de rascunho", () => {
+  it("limpa só o que venceu com a folga, sem dar ao executor leitura da conta ou da chave", async () => {
+    await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+      for (const [marca, intervalo] of [
+        ["a", "26 hours"],
+        ["b", "23 hours"],
+        ["c", "-24 hours"],
+      ] as const) {
+        await sql`INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
+          VALUES (${a.titular}, ${marca.repeat(43)}, ${Buffer.alloc(32, 1)}, true, now() - ${intervalo}::interval)`.execute(
+          banco,
+        );
+      }
+    });
+    await expect(
+      ambiente.banco.comoExecutor((banco) =>
+        sql`SELECT browser_hash FROM draft_keys`.execute(banco),
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await limpar();
+    const linhas = await ambiente.comoAdmin<{ browser_hash: string }>(
+      "SELECT browser_hash FROM draft_keys WHERE owner_id = $1 ORDER BY browser_hash",
+      [a.titular],
+    );
+    expect(linhas.map((linha) => linha.browser_hash)).toEqual(["b".repeat(43), "c".repeat(43)]);
+  });
+});
+
 describe("recibos e diário", () => {
   it("dentro do prazo nada sai, com o relógio atrasado, certo ou adiantado", async () => {
     await rastro("90 days -1 minute");
@@ -316,4 +368,55 @@ describe("o papel do executor", () => {
       ambiente.banco.comoExecutor((banco) => sql.raw(consulta).execute(banco)),
     ).rejects.toMatchObject({ code: "42501" });
   });
+});
+
+it("controles privados vencidos são limpos sem apagar os recentes", async () => {
+  const velho = ambiente.novoId();
+  const recente = ambiente.novoId();
+  await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+    for (const [recurso, idade] of [
+      [velho, "3 days"],
+      [recente, "1 hour"],
+    ] as const) {
+      await sql`INSERT INTO private_access_attempts (owner_id, scope, resource_id, channel, updated_at)
+        VALUES (${a.titular}, 'sintetico', ${recurso}, 'senha', now() - ${idade}::interval)`.execute(
+        banco,
+      );
+      const epoca = await sql<{
+        epoch: string;
+      }>`INSERT INTO private_access_epochs (owner_id, scope, resource_id, updated_at)
+        VALUES (${a.titular}, 'sintetico', ${recurso}, now() - ${idade}::interval) RETURNING epoch`.execute(
+        banco,
+      );
+      await sql`INSERT INTO private_access_passes (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+        VALUES (${a.titular}, 'sintetico', ${recurso}, 1, ${epoca.rows[0]?.epoch}, ${"A".repeat(43)}, ${Buffer.alloc(32, recurso === velho ? 1 : 2)}, now() - ${idade}::interval)`.execute(
+        banco,
+      );
+    }
+  });
+  await limpar();
+  for (const tabela of [
+    "private_access_attempts",
+    "private_access_epochs",
+    "private_access_passes",
+  ]) {
+    expect(
+      await contar(ambiente, tabela, `owner_id = '${a.titular}' AND resource_id = '${velho}'`),
+    ).toBe(0);
+    expect(
+      await contar(ambiente, tabela, `owner_id = '${a.titular}' AND resource_id = '${recente}'`),
+    ).toBe(1);
+  }
+});
+
+it("confirma lotes sucessivos da limpeza de chaves vencidas", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
+     SELECT $1, lpad(i::text, 43, '0'), decode(repeat('01', 32), 'hex'), true,
+            now() - interval '5 days' FROM generate_series(1, 1101) AS i`,
+    [a.titular],
+  );
+  expect(await de("draft_keys")).toBe(1101);
+  await limpar();
+  expect(await de("draft_keys")).toBe(0);
 });

@@ -35,7 +35,7 @@ it.each([
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       foto: {
         tamanhoMaximo: 10_000_000,
@@ -183,7 +183,7 @@ it("aplica as oito orientações, inclusive espelhamentos, e remove o EXIF", asy
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       foto: { tamanhoMaximo: 10_000_000, tipos: ["image/png"], imagem: true },
     },
@@ -298,7 +298,7 @@ it("admite uma só imagem por processo e permite repetir a outra", async () => {
   };
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       foto: { tamanhoMaximo: 10_000_000, tipos: ["image/png"], imagem: true },
     },
@@ -376,7 +376,7 @@ it.each([
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
-    dadosDaConta: { exportar: async () => ({}), excluir: async () => {} },
+    dadosDaConta: { exportar: async () => ({}), excluirDoTitular: async () => {} },
     finalidadesDeArquivo: {
       foto: { tamanhoMaximo: 10_000_000, tipos: ["image/png"], imagem: true },
     },

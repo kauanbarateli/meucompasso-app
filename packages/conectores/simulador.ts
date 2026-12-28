@@ -8,6 +8,7 @@ import type { Conector, Conferencia, PedidoExterno, RespostaExterna } from "./op
 export type Comportamento =
   | "responde"
   | "sem_permissao"
+  | "nao_enviado"
   | "versao_mudou"
   | "limite_de_uso"
   | "grava_sem_responder"
@@ -157,6 +158,8 @@ export function criarSimulador({ gravaAteMs = 60_000 as number | null } = {}): S
       switch (comportamento) {
         case "sem_permissao":
           return { situacao: "sem_permissao" };
+        case "nao_enviado":
+          return { situacao: "nao_enviado", motivo: "anexo_indisponivel" };
         case "limite_de_uso":
           return { situacao: "limite_de_uso", esperarSegundos: 60 };
         case "versao_mudou": {

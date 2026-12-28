@@ -31,6 +31,44 @@ final class ClienteDaAPITests: XCTestCase {
         XCTAssertEqual(pedido.cabecalhos["x-app-contract"], "1")
     }
 
+    func testOLoteVaiNumPedidoSoECadaRespostaPassaPeloSeuFormato() async throws {
+        let bloco = String(decoding: Servidor.dadosDoBlocoVazio, as: UTF8.self)
+        Servidor.responder(
+            200,
+            #"{"data":[{"data":\#(bloco)},{"error":{"code":"sem_permissao","message":"texto do serviço"}},{"data":{"segredo":"x"}}]}"#)
+
+        let respostas = try await cliente().consultarEmLote(
+            [
+                ConsultaDaPonte("tarefasDeHoje"),
+                ConsultaDaPonte("listaDeTarefas", parametros: ["status": "open"]),
+                ConsultaDaPonte("tarefasDeHoje"),
+            ], tela: 1)
+
+        XCTAssertEqual(Servidor.pedidos.count, 1)
+        let pedido = try XCTUnwrap(Servidor.pedidos.first)
+        XCTAssertEqual(pedido.metodo, "POST")
+        XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/lote-de-consultas")
+        XCTAssertEqual(
+            pedido.objeto,
+            [
+                "consultas": [
+                    ["nome": "tarefasDeHoje"],
+                    ["nome": "listaDeTarefas", "params": ["status": "open"]],
+                    ["nome": "tarefasDeHoje"],
+                ]
+            ])
+        XCTAssertEqual(respostas.count, 3)
+        XCTAssertEqual(respostas[0].resultado, .dados(Servidor.dadosDoBlocoVazio))
+        guard case .falha("sem_permissao", let frase) = respostas[1].resultado else {
+            return XCTFail("esperava a recusa da segunda")
+        }
+        XCTAssertNotEqual(frase, "texto do serviço")
+        // Fora do formato da consulta, nada chega à página.
+        if case .dados(let dados) = respostas[2].resultado {
+            XCTAssertFalse(String(decoding: dados, as: UTF8.self).contains("segredo"))
+        }
+    }
+
     func testEnvioMandaOEnvelopeComAOrigemEDevolveORecibo() async throws {
         Servidor.responder(200, Servidor.reciboAplicado)
 
@@ -42,6 +80,7 @@ final class ClienteDaAPITests: XCTestCase {
         XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/comandos")
         XCTAssertEqual(pedido.cabecalhos["origin"], "http://127.0.0.1:3201")
         XCTAssertEqual(pedido.cabecalhos["content-type"], "application/json")
+        XCTAssertEqual(pedido.cabecalhos["x-app-command"], "criarTarefa")
         XCTAssertEqual(pedido.corpo, #"{"command":"criarTarefa"}"#)
     }
 
@@ -340,6 +379,7 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case falha(any Error)
         case redirecionar(String)
         case presa(Int, String, Retida)
+        case falhaPresa(URLError, Retida)
     }
     /// Uma resposta que o teste segura, para outra passar na frente.
     final class Retida: @unchecked Sendable {
@@ -381,6 +421,12 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         passos.append(.presa(status, corpo, retida))
         return retida
     }
+    static func prenderFalha(_ codigo: URLError.Code) -> Retida {
+        let retida = Retida()
+        passos.append(.falhaPresa(URLError(codigo), retida))
+        return retida
+    }
+
     static func responder(_ status: Int, _ corpo: String, _ cabecalhos: [String: String] = [:]) {
         passos.append(.resposta(status, corpo, cabecalhos))
     }
@@ -445,12 +491,18 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case .resposta(let status, let texto, let extras):
             entregar(status, texto, extras)
         case .presa(let status, let texto, let retida):
-            // Quem solta é o teste, de outra linha: a entrega volta para a desta carga.
-            let linha = RunLoop.current
-            retida.guardar { [self] in
-                linha.perform { self.entregar(status, texto, [:]) }
-                CFRunLoopWakeUp(linha.getCFRunLoop())
-            }
+            segurar(retida) { [self] in entregar(status, texto, [:]) }
+        case .falhaPresa(let erro, let retida):
+            segurar(retida) { [self] in client?.urlProtocol(self, didFailWithError: erro) }
+        }
+    }
+
+    private func segurar(_ retida: Retida, entregar: @escaping @Sendable () -> Void) {
+        // Quem solta é o teste, de outra linha: a entrega volta para a desta carga.
+        let linha = RunLoop.current
+        retida.guardar {
+            linha.perform(entregar)
+            CFRunLoopWakeUp(linha.getCFRunLoop())
         }
     }
 

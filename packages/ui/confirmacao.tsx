@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Janela de confirmação de uma operação externa, do pedido ao resultado. É só desenho: recebe tudo
- * por parâmetro, e quem fala com o servidor é o módulo que a usa. Os estilos entram por
- * `@app/ui/confirmacao.css`, depois de `@app/ui/estilos.css`.
- */
 import { type ReactNode, type Ref, useEffect, useId, useImperativeHandle, useRef } from "react";
 import {
   Botao,
@@ -15,6 +10,12 @@ import {
   Icone,
   type NomeIcone,
 } from "./interface.tsx";
+/**
+ * Janela de confirmação de uma operação externa, do pedido ao resultado. É só desenho: recebe tudo
+ * por parâmetro, e quem fala com o servidor é o módulo que a usa. Os estilos entram por
+ * `@app/ui/confirmacao.css`, depois de `@app/ui/estilos.css`.
+ */
+import { avisoSemServico } from "./servico-parado.ts";
 
 export interface ServicoDaConfirmacao {
   /** Como a pessoa conhece o serviço: "ClickUp", "Agenda". */
@@ -39,17 +40,30 @@ export type SituacaoDaConfirmacao =
       /** O verbo do botão que confirma, como veio na operação. */
       verbo: string;
       /** Por que a operação voltou para a pessoa. */
-      motivo?: "versao_mudou" | "nao_feita" | "esperar" | undefined;
+      motivo?:
+        | "versao_mudou"
+        | "pessoas_mudaram"
+        | "conferindo"
+        | "nao_feita"
+        | "esperar"
+        | "sem_resposta"
+        | undefined;
       /** Passaram os 10 minutos: conferir de novo antes de confirmar. */
       vencida?: boolean;
       enviando?: boolean;
+      confirmacaoDesabilitada?: boolean;
       aoConfirmar: () => void;
       aoCancelar: () => void;
       aoConferirDeNovo: () => void;
     }
   /** `conferindo` só é verdade enquanto uma conferência roda. */
   | { tipo: "incerta"; conferindo: boolean }
-  | { tipo: "recusada"; motivo?: string | undefined }
+  | {
+      tipo: "recusada";
+      motivo?: string | undefined;
+      /** Volta ao que a pessoa escreveu, quando há para onde voltar. */
+      aoCorrigir?: (() => void) | undefined;
+    }
   | {
       tipo: "a_conferir";
       enviando?: boolean;
@@ -62,7 +76,10 @@ export type SituacaoDaConfirmacao =
        */
       podeProporAPartirDe?: string | undefined;
     }
-  | { tipo: "feita" };
+  | { tipo: "feita" }
+  | { tipo: "cancelada" }
+  /** A pessoa encerrou a conferência: não se sabe se foi feito. */
+  | { tipo: "encerrada" };
 
 export interface ConfirmacaoDeOperacaoProps {
   ref?: Ref<HTMLDialogElement>;
@@ -81,8 +98,12 @@ export interface ConfirmacaoDeOperacaoProps {
   mudancas?: MudancaDaConfirmacao[] | undefined;
   consequencia?: string | undefined;
   irreversivel?: boolean;
+  /** Endereço da origem para uma conferência manual. */
+  linkConferencia?: { href: string; texto: string } | undefined;
   /** Sem rede, nada é confirmado nem fica na fila. */
   semRede?: boolean;
+  /** Uma ação da janela que não chegou ao serviço. */
+  erro?: string | null | undefined;
   /** Fechar a janela não confirma nem cancela. */
   aoFechar: () => void;
 }
@@ -109,10 +130,25 @@ function recadoDe(
     return {
       icone: "offline",
       tom: "neutro",
-      texto: "Sem conexão. Nada é enviado agora nem fica na fila.",
+      texto: avisoSemServico(
+        "Sem conexão. Nada é enviado agora nem fica na fila.",
+        undefined,
+        "Nada é enviado agora nem fica na fila.",
+      ),
     };
   switch (situacao.tipo) {
     case "proposta":
+      if (situacao.motivo === "conferindo")
+        return {
+          icone: "sincronizando",
+          tom: "neutro",
+          texto: `Estamos conferindo ${no}. Espere para confirmar.`,
+          girando: true,
+        };
+      if (situacao.motivo === "pessoas_mudaram")
+        return alerta(
+          "As pessoas que podem ser avisadas mudaram. Olhe os nomes e escolha Conferir de novo.",
+        );
       if (situacao.vencida && situacao.motivo === "nao_feita")
         return alerta(`Nada mudou ${no}. Confira de novo antes de confirmar.`);
       if (situacao.vencida)
@@ -123,6 +159,10 @@ function recadoDe(
         return alerta(`Nada mudou ${no}. Se ainda quiser, confirme de novo.`);
       if (situacao.motivo === "esperar")
         return alerta(`${oServico} pediu para esperar. Confirme de novo daqui a pouco.`);
+      if (situacao.motivo === "sem_resposta")
+        return alerta(
+          `${oServico} não respondeu. Nada foi enviado. Confirme de novo daqui a pouco.`,
+        );
       return null;
     case "incerta": {
       const comeco = "Ainda não sabemos se a alteração foi feita.";
@@ -155,6 +195,18 @@ function recadoDe(
     }
     case "feita":
       return { icone: "concluido", tom: "feito", texto: `A alteração foi feita ${no}.` };
+    case "cancelada":
+      return {
+        icone: "informacao",
+        tom: "neutro",
+        texto: "A proposta foi cancelada. Nada foi enviado.",
+      };
+    case "encerrada":
+      return {
+        icone: "informacao",
+        tom: "neutro",
+        texto: `Conferência encerrada por você. Não confirmamos se ${item} está ${no}.`,
+      };
   }
 }
 
@@ -180,7 +232,9 @@ export function ConfirmacaoDeOperacao({
   mudancas = [],
   consequencia,
   irreversivel = false,
+  linkConferencia,
   semRede = false,
+  erro,
   aoFechar,
 }: ConfirmacaoDeOperacaoProps) {
   const idDoTitulo = useId();
@@ -209,6 +263,8 @@ export function ConfirmacaoDeOperacao({
 
   const recado = recadoDe(situacao, servico, semRede);
   const proposta = situacao.tipo === "proposta" ? situacao : null;
+  // Durante a releitura só a confirmação espera: desistir continua valendo.
+  const cancelarEspera = proposta?.enviando === true && proposta.motivo !== "conferindo";
   const varias = mudancas.length > 1;
 
   return (
@@ -262,6 +318,13 @@ export function ConfirmacaoDeOperacao({
             </div>
           ))}
         </dl>
+        {(situacao.tipo === "a_conferir" || situacao.tipo === "incerta") && linkConferencia && (
+          <p>
+            <a href={linkConferencia.href} target="_blank" rel="noreferrer">
+              {linkConferencia.texto}
+            </a>
+          </p>
+        )}
         {proposta && consequencia && (
           <div className="confirmacao-consequencia">
             <p>{consequencia}</p>
@@ -275,6 +338,12 @@ export function ConfirmacaoDeOperacao({
           className={`confirmacao-irreversivel${consequencia ? "" : " confirmacao-irreversivel--so"}`}
         >
           Não é possível desfazer esta ação.
+        </p>
+      )}
+
+      {erro && (
+        <p className="confirmacao-erro" role="alert">
+          {erro}
         </p>
       )}
 
@@ -295,7 +364,7 @@ export function ConfirmacaoDeOperacao({
               ref={seguro}
               variante="texto"
               className="dialogo-cancelar"
-              aria-disabled={proposta.enviando || undefined}
+              aria-disabled={cancelarEspera || undefined}
               onClick={proposta.aoCancelar}
             >
               Cancelar
@@ -304,7 +373,7 @@ export function ConfirmacaoDeOperacao({
               variante="horizonte"
               className="confirmacao-acao"
               carregando={proposta.enviando ?? false}
-              disabled={semRede}
+              disabled={semRede || (!proposta.vencida && proposta.confirmacaoDesabilitada)}
               onClick={proposta.vencida ? proposta.aoConferirDeNovo : proposta.aoConfirmar}
             >
               {proposta.vencida ? "Conferir de novo" : proposta.verbo}
@@ -334,6 +403,11 @@ export function ConfirmacaoDeOperacao({
               </Botao>
             )}
           </>
+        )}
+        {situacao.tipo === "recusada" && situacao.aoCorrigir && (
+          <Botao variante="contorno" onClick={situacao.aoCorrigir}>
+            Voltar ao texto
+          </Botao>
         )}
         {!proposta && situacao.tipo !== "a_conferir" && (
           <Botao

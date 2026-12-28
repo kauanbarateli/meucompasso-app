@@ -181,6 +181,10 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  prosemirror-model: 1.25.13
+  prosemirror-transform: 1.13.0
+
 importers:
 
   .:
@@ -234,18 +238,69 @@ importers:
 
   apps/mac:
     dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../../modules/arquivos
+      '@app/assistente':
+        specifier: workspace:*
+        version: link:../../modules/assistente
+      '@app/avisos':
+        specifier: workspace:*
+        version: link:../../modules/avisos
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/biblioteca':
+        specifier: workspace:*
+        version: link:../../modules/biblioteca
+      '@app/busca':
+        specifier: workspace:*
+        version: link:../../modules/busca
+      '@app/captura':
+        specifier: workspace:*
+        version: link:../../modules/captura
+      '@app/clickup':
+        specifier: workspace:*
+        version: link:../../modules/clickup
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
+      '@app/cofre':
+        specifier: workspace:*
+        version: link:../../modules/cofre
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../../modules/conexoes
       '@app/conta':
         specifier: workspace:*
         version: link:../../modules/conta
+      '@app/estudos':
+        specifier: workspace:*
+        version: link:../../modules/estudos
+      '@app/financas':
+        specifier: workspace:*
+        version: link:../../modules/financas
+      '@app/habitos':
+        specifier: workspace:*
+        version: link:../../modules/habitos
+      '@app/notas':
+        specifier: workspace:*
+        version: link:../../modules/notas
+      '@app/projetos':
+        specifier: workspace:*
+        version: link:../../modules/projetos
+      '@app/reunioes':
+        specifier: workspace:*
+        version: link:../../modules/reunioes
       '@app/painel':
         specifier: workspace:*
         version: link:../../modules/painel
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@app/tarefas':
         specifier: workspace:*
         version: link:../../modules/tarefas
@@ -280,18 +335,39 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/clickup':
+        specifier: workspace:*
+        version: link:../../modules/clickup
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
       '@app/arquivos':
         specifier: workspace:*
         version: link:../../modules/arquivos
+      '@app/assistente':
+        specifier: workspace:*
+        version: link:../../modules/assistente
+      '@app/avisos':
+        specifier: workspace:*
+        version: link:../../modules/avisos
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
       '@app/biblioteca':
         specifier: workspace:*
         version: link:../../modules/biblioteca
+      '@app/busca':
+        specifier: workspace:*
+        version: link:../../modules/busca
+      '@app/captura':
+        specifier: workspace:*
+        version: link:../../modules/captura
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
+      '@app/cofre':
+        specifier: workspace:*
+        version: link:../../modules/cofre
       '@app/conectores':
         specifier: workspace:*
         version: link:../../packages/conectores
@@ -301,9 +377,27 @@ importers:
       '@app/conta':
         specifier: workspace:*
         version: link:../../modules/conta
+      '@app/estudos':
+        specifier: workspace:*
+        version: link:../../modules/estudos
+      '@app/financas':
+        specifier: workspace:*
+        version: link:../../modules/financas
+      '@app/habitos':
+        specifier: workspace:*
+        version: link:../../modules/habitos
+      '@app/notas':
+        specifier: workspace:*
+        version: link:../../modules/notas
       '@app/painel':
         specifier: workspace:*
         version: link:../../modules/painel
+      '@app/projetos':
+        specifier: workspace:*
+        version: link:../../modules/projetos
+      '@app/reunioes':
+        specifier: workspace:*
+        version: link:../../modules/reunioes
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
@@ -322,6 +416,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@app/testes':
         specifier: workspace:*
@@ -345,6 +442,52 @@ importers:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
+  modules/agenda:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../conexoes
+      '@app/painel':
+        specifier: workspace:*
+        version: link:../painel
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
   modules/arquivos:
     dependencies:
       '@app/base':
@@ -356,6 +499,74 @@ importers:
       '@app/conectores':
         specifier: workspace:*
         version: link:../../packages/conectores
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/assistente:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/conectores':
+        specifier: workspace:*
+        version: link:../../packages/conectores
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../conexoes
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  modules/avisos:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
@@ -410,6 +621,142 @@ importers:
         specifier: 19.3.4
         version: 19.3.4
 
+  modules/busca:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/captura:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/cofre:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      hash-wasm:
+        specifier: 4.13.0
+        version: 4.13.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  modules/clickup:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/conectores':
+        specifier: workspace:*
+        version: link:../../packages/conectores
+      '@app/projetos':
+        specifier: workspace:*
+        version: link:../projetos
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
   modules/conexoes:
     dependencies:
       '@app/base':
@@ -424,6 +771,9 @@ importers:
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@app/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -449,6 +799,9 @@ importers:
 
   modules/conta:
     dependencies:
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
@@ -475,11 +828,260 @@ importers:
         specifier: 19.3.4
         version: 19.3.4
 
+  modules/estudos:
+    dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../agenda
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/projetos':
+        specifier: workspace:*
+        version: link:../projetos
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/notas':
+        specifier: workspace:*
+        version: link:../notas
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/financas:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/habitos:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/notas:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      prosemirror-commands:
+        specifier: 1.7.2
+        version: 1.7.2
+      prosemirror-history:
+        specifier: 1.5.3
+        version: 1.5.3
+      prosemirror-keymap:
+        specifier: 1.2.3
+        version: 1.2.3
+      prosemirror-model:
+        specifier: 1.25.13
+        version: 1.25.13
+      prosemirror-schema-list:
+        specifier: 1.6.1
+        version: 1.6.1
+      prosemirror-state:
+        specifier: 1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: 1.44.4
+        version: 1.44.4
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
   modules/painel:
     dependencies:
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/projetos:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/reunioes:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../conexoes
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
@@ -489,10 +1091,21 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
-    devDependencies:
-      '@types/react':
-        specifier: 19.3.4
-        version: 19.3.4
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../arquivos
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   modules/tarefas:
     dependencies:
@@ -502,6 +1115,9 @@ importers:
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
+      '@app/painel':
+        specifier: workspace:*
+        version: link:../painel
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
@@ -563,6 +1179,9 @@ importers:
       '@app/conectores':
         specifier: workspace:*
         version: link:../conectores
+      '@better-auth/kysely-adapter':
+        specifier: 1.7.32
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(kysely@0.29.10)
       '@better-auth/oauth-provider':
         specifier: 1.7.32
         version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@types/react@19.3.4)(next@16.5.3(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
@@ -572,6 +1191,9 @@ importers:
       better-auth:
         specifier: 1.7.32
         version: 1.7.32(@types/react@19.3.4)(next@16.5.3(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))
+      better-call:
+        specifier: 1.4.6
+        version: 1.4.6(zod@4.6.7)
       kysely:
         specifier: 0.29.10
         version: 0.29.10
@@ -1719,6 +2341,9 @@ packages:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
     engines: {node: '>=8'}
 
+  hash-wasm@4.13.0:
+    resolution: {integrity: sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ==}
+
   hasown@2.0.4:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
@@ -1899,6 +2524,9 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  orderedmap@2.1.1:
+    resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
+
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
 
@@ -1981,6 +2609,30 @@ packages:
     resolution: {integrity: sha512-NxNv/kLguCA7p3jE8oL2aEBsrJWgAakBpgmgK6lpPWV+WuOmY6r2/zbAVnP+T8bQlA0nzHXSJSJW0Hq7ylaD2Q==}
     engines: {node: '>= 6'}
 
+  prosemirror-commands@1.7.2:
+    resolution: {integrity: sha512-q6Q6szxqdu9Xd6EcdKsqXghu5nQdZTpB4Q9yd04WRc7/jt763e/rT60Owh0L1GYY+T46o5rD+9lEN36dZS43tw==}
+
+  prosemirror-history@1.5.3:
+    resolution: {integrity: sha512-eVxyydMxDLDud1kfuLjv6TgNeu0gsjoSSZC88gRlZezUblmfhOjPPBI2Xe26619EwlO/0vdeeyio7DQTXj8GrA==}
+
+  prosemirror-keymap@1.2.3:
+    resolution: {integrity: sha512-4HucRlpiLd1IPQQXNqeo81BGtkY8Ai5smHhKW9jjPKRc2wQIxksg7Hl1tTI2IfT2B/LgX6bfYvXxEpJl7aKYKw==}
+
+  prosemirror-model@1.25.13:
+    resolution: {integrity: sha512-MlDMWGjYXaYOeCiO17jcybntCOzPnN+97U0809ke2QsgPtxW3n5/sD6ZKyJONUgMw1iP93ohZTjeKjnRJ7L6kQ==}
+
+  prosemirror-schema-list@1.6.1:
+    resolution: {integrity: sha512-QiL/QjgCWr+3Mhukm48E5d3XCC8lVEIanixGkXbWKUyxCUGy4ntVffFapmMwQ4vxhZw+8i7117W2N6FSyqyWfA==}
+
+  prosemirror-state@1.4.4:
+    resolution: {integrity: sha512-6jiYHH2CIGbCfnxdHbXZ12gySFY/fz/ulZE333G6bPqIZ4F+TXo9ifiR86nAHpWnfoNjOb3o5ESi7J8Uz1jXHw==}
+
+  prosemirror-transform@1.13.0:
+    resolution: {integrity: sha512-vWI7Z5+bhUhc7Ntx4zLAUKKUMTMBEFtDXLU33fiWqOcyq3TMZhB0TRtQwWVVJPf45rGAB6DRxc26EJa+PaGdAA==}
+
+  prosemirror-view@1.44.4:
+    resolution: {integrity: sha512-en23VTenVnc5O2Mes9akMWcwuzVBSP32RLqRVH9n/aHqiVuz1dkQdDBPuE+S20HLVe7C2n66rrCgFBoHzJ7fOg==}
+
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
     peerDependencies:
@@ -2011,6 +2663,9 @@ packages:
     resolution: {integrity: sha512-H0C5vEUKNnSf+RE2ZAx4VHMOX8taWVXwTaQTXVvluKxJyew/IBeyK+WzAIobk4CkV7RGkxb43SVnggpsk4O3MQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  rope-sequence@1.3.4:
+    resolution: {integrity: sha512-UT5EDe2cu2E/6O4igUr5PSFs23nvvukicWHx6GnOPlHAiiYbzNuCRQCuiUdHJQcqKalLKlrYJnjY0ySGsXNQXQ==}
 
   rou3@0.9.2:
     resolution: {integrity: sha512-3SOzvaAg8rkHrXtRjpCvCvbyO5to9oOO27Z/XqHEYXfMRVSw/qMIVdmaOk9W2lcRLtR6dlqTjo9hDeJk70QBYQ==}
@@ -2207,6 +2862,9 @@ packages:
         optional: true
       jsdom:
         optional: true
+
+  w3c-keyname@2.2.8:
+    resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
 
   watskeburt@6.0.0:
     resolution: {integrity: sha512-jfiuDABaxSkC71T6oZ3vCS99roYkSHm/+As+G0Dz8taAHQb+SJBvLEm5RlsgG71XdfAj3rv7eudUBTgwcQUPlQ==}
@@ -2965,6 +3623,8 @@ snapshots:
 
   has-flag@4.0.0: {}
 
+  hash-wasm@4.13.0: {}
+
   hasown@2.0.4:
     dependencies:
       function-bind: 1.1.2
@@ -3096,6 +3756,8 @@ snapshots:
 
   obug@3.0.0: {}
 
+  orderedmap@2.1.1: {}
+
   path-parse@1.0.7: {}
 
   pg-cloudflare@1.4.1:
@@ -3170,6 +3832,50 @@ snapshots:
       kleur: 3.0.3
       sisteransi: 1.0.5
 
+  prosemirror-commands@1.7.2:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.13.0
+
+  prosemirror-history@1.5.3:
+    dependencies:
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.13.0
+      prosemirror-view: 1.44.4
+      rope-sequence: 1.3.4
+
+  prosemirror-keymap@1.2.3:
+    dependencies:
+      prosemirror-state: 1.4.4
+      w3c-keyname: 2.2.8
+
+  prosemirror-model@1.25.13:
+    dependencies:
+      orderedmap: 2.1.1
+
+  prosemirror-schema-list@1.6.1:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.13.0
+
+  prosemirror-state@1.4.4:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-transform: 1.13.0
+      prosemirror-view: 1.44.4
+
+  prosemirror-transform@1.13.0:
+    dependencies:
+      prosemirror-model: 1.25.13
+
+  prosemirror-view@1.44.4:
+    dependencies:
+      prosemirror-model: 1.25.13
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.13.0
+
   react-dom@19.3.1(react@19.3.1):
     dependencies:
       react: 19.3.1
@@ -3213,6 +3919,8 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.6.0
       '@rolldown/binding-win32-arm64-msvc': 1.6.0
       '@rolldown/binding-win32-x64-msvc': 1.6.0
+
+  rope-sequence@1.3.4: {}
 
   rou3@0.9.2: {}
 
@@ -3382,6 +4090,8 @@ snapshots:
       '@types/node': 26.6.12
     transitivePeerDependencies:
       - msw
+
+  w3c-keyname@2.2.8: {}
 
   watskeburt@6.0.0: {}
 

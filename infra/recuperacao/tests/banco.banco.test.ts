@@ -4,18 +4,28 @@
  * dados, sintéticos, são gravados como o serviço grava.
  */
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomFillSync } from "node:crypto";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, onTestFinished } from "vitest";
+import { contaNoServidor } from "../../../modules/conta/servidor.ts";
+import { tarefasNoServidor } from "../../../modules/tarefas/servidor.ts";
+import { criarGeradorDeIds } from "../../../packages/base/gerador-de-ids.ts";
+import type { Id } from "../../../packages/base/identificadores.ts";
+import { instante } from "../../../packages/base/tempo.ts";
+import { criarBanco } from "../../../packages/servidor/banco.ts";
+import { criarEliminacao } from "../../../packages/servidor/eliminacao.ts";
+import { semearExemplares, semearTranscricao } from "../../../packages/testes/tests/exemplares.ts";
 import { conteiner } from "../../banco/conteiner.ts";
+import { migrar } from "../../banco/migrar.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
 import { criarArmazem } from "../armazem.ts";
+import { ACESSOS_DESCARTADOS_NA_RESTAURACAO } from "../catalogo.ts";
 import { consolidar, copiar as copiarNoDestino } from "../copia.ts";
-import { registrarExclusao } from "../exclusoes.ts";
+import { lerExclusoes, reaplicar, registrarExclusao, registroNoArmazem } from "../exclusoes.ts";
 import { montar } from "../montagem.ts";
 import { lerPonto, numeroDoUltimoPonto } from "../ponto.ts";
 import { restaurar } from "../restauracao.ts";
@@ -27,15 +37,17 @@ import {
   excluirTarefaPelaApi,
   NOVA_TAREFA,
   pdf,
+  semearAgenda,
   semearDriveELivro,
   titulares,
 } from "../sinteticos.ts";
-import { type Cenario, criarCenario, semAcessos } from "./apoio.ts";
+import { type Cenario, criarCenario, semAcessos, VARIAS_VOLTAS } from "./apoio.ts";
 
 const AGORA = new Date("2026-03-16T13:00:00Z");
 const DEPOIS = (minutos: number) => new Date(AGORA.getTime() + minutos * 60_000);
 
 let cenario: Cenario;
+let preparados: Awaited<ReturnType<typeof prepararDoisPontos>>;
 const pastas: string[] = [];
 
 const copiar = (pedido: Omit<Parameters<typeof copiarNoDestino>[0], "oficina">) =>
@@ -59,6 +71,44 @@ async function restaurarEmBaseNova(armazem: ReturnType<typeof destino>["armazem"
   return base;
 }
 
+/**
+ * Reaplica a exclusão direto numa base já restaurada, para a falha dizer a tabela e o vínculo,
+ * que o diagnóstico do produto não leva. A mensagem do Postgres não traz os valores da linha.
+ */
+async function dizerOVinculo(base: string, titular: string) {
+  const conexao = await cenario.servidor(base).administrar();
+  try {
+    await reaplicar(conexao, [{ kind: "account", owner_id: titular }]);
+  } catch (erro) {
+    const { code, table, constraint, message } = erro as Record<string, string | undefined>;
+    throw new Error(`Exclusão recusada (${code}) em ${table}, vínculo ${constraint}: ${message}`);
+  } finally {
+    await conexao.end();
+  }
+}
+
+/** Quantas linhas de cada tabela, de qualquer esquema, dizem o titular, mesmo sem coluna dele. */
+async function linhasQueDizem(base: string, titular: string) {
+  // As anotações da captura são da cópia, e a restauração as esvazia.
+  const tabelas = await cenario.sql<{ tabela: string }>(
+    base,
+    `SELECT format('%I.%I', n.nspname, c.relname) AS tabela
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind IN ('r', 'p') AND left(n.nspname, 3) <> 'pg_'
+        AND n.nspname NOT IN ('information_schema', 'recovery') ORDER BY 1`,
+  );
+  const achadas: Record<string, number> = {};
+  for (const { tabela } of tabelas) {
+    const [linha] = await cenario.sql<{ total: number }>(
+      base,
+      `SELECT count(*)::int AS total FROM ${tabela} t WHERE position($1 in t::text) > 0`,
+      [titular],
+    );
+    if (linha?.total) achadas[tabela] = linha.total;
+  }
+  return achadas;
+}
+
 const titulos = async (base: string) =>
   (await cenario.sql<{ title: string }>(base, "SELECT title FROM tasks ORDER BY title")).map(
     (linha) => linha.title,
@@ -66,6 +116,7 @@ const titulos = async (base: string) =>
 
 beforeAll(async () => {
   cenario = await criarCenario(inject("banco"));
+  preparados = await prepararDoisPontos();
 });
 
 afterAll(async () => {
@@ -73,10 +124,223 @@ afterAll(async () => {
   for (const pasta of pastas) rmSync(pasta, { recursive: true, force: true });
 });
 
+function conferirSemChave(conteudo: Buffer, byte: number) {
+  expect(conteudo.includes(Buffer.alloc(32, byte))).toBe(false);
+  expect(conteudo.includes(Buffer.from(byte.toString(16).padStart(2, "0").repeat(32)))).toBe(false);
+}
+
+it("a prova acusa uma cópia que contém a chave diária", async () => {
+  const origem = await cenario.origem();
+  await cenario.sql(
+    origem.base,
+    "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (DATE '2026-03-16', decode(repeat('aa', 32), 'hex'))",
+  );
+  // Contraprova: dump sem a exclusão, com dados sintéticos, nunca publicado como cópia.
+  const comChave = origem.servidor.pgDump(["--format=custom", "--compress=0"]);
+  expect(comChave.includes(Buffer.from("aa".repeat(32)))).toBe(true);
+  expect(() => conferirSemChave(comChave, 0xaa)).toThrow();
+});
+
+it("não leva a chave diária de rede na cópia completa nem no trecho", {
+  timeout: VARIAS_VOLTAS,
+}, async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  const copia = (minutos: number) =>
+    copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => DEPOIS(minutos),
+    });
+  await cenario.sql(
+    origem.base,
+    "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (DATE '2026-03-16', decode(repeat('aa', 32), 'hex'))",
+  );
+  await cenario.sql(
+    origem.base,
+    `
+    INSERT INTO identity.password_attempt (id, account_hash, group_hash, network_hash, created_at, outcome)
+      VALUES (gen_random_uuid(), repeat('a', 43), repeat('g', 43), repeat('b', 43), now(), 'failed');
+    INSERT INTO identity.password_denial (subject_hash, attempts, expires_at)
+      VALUES (repeat('a', 43), 1, now() + interval '15 minutes');
+    INSERT INTO identity.registration_daily_slot (id, reserved_at, completed_at, account_hash)
+      VALUES (gen_random_uuid(), now(), now(), repeat('r', 43))`,
+  );
+  const primeiroPonto = await copia(0);
+  const completa = armazem.ler(lerPonto(armazem, primeiroPonto.ponto).full);
+  conferirSemChave(completa, 0xaa);
+  const primeira = await restaurarEmBaseNova(armazem);
+  expect(await cenario.sql(primeira, "SELECT key_day FROM identity.daily_network_key")).toEqual([]);
+  expect(await cenario.sql(primeira, "SELECT id FROM identity.password_attempt")).toEqual([]);
+  expect(await cenario.sql(primeira, "SELECT id FROM identity.registration_daily_slot")).toEqual(
+    [],
+  );
+  expect(await cenario.sql(primeira, "SELECT subject_hash FROM identity.password_denial")).toEqual(
+    [],
+  );
+  await cenario.sql(
+    origem.base,
+    "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (DATE '2026-03-17', decode(repeat('bb', 32), 'hex'))",
+  );
+  await cenario.sql(
+    origem.base,
+    `
+    INSERT INTO identity.password_attempt (id, account_hash, group_hash, network_hash, created_at, outcome)
+      VALUES (gen_random_uuid(), repeat('c', 43), repeat('g', 43), repeat('d', 43), now(), 'failed');
+    INSERT INTO identity.password_denial (subject_hash, attempts, expires_at)
+      VALUES (repeat('c', 43), 1, now() + interval '15 minutes');
+    INSERT INTO identity.registration_daily_slot (id, reserved_at, completed_at, account_hash)
+      VALUES (gen_random_uuid(), now(), now(), repeat('s', 43))`,
+  );
+  const segundoPonto = await copia(5);
+  for (const nome of lerPonto(armazem, segundoPonto.ponto).segments) {
+    const trecho = armazem.ler(nome);
+    conferirSemChave(trecho, 0xbb);
+    expect(trecho.toString("utf8")).not.toContain("daily_network_key");
+    expect(trecho.toString("utf8")).not.toContain("password_attempt");
+    expect(trecho.toString("utf8")).not.toContain("password_denial");
+    expect(trecho.toString("utf8")).not.toContain("registration_daily_slot");
+  }
+  const segunda = await restaurarEmBaseNova(armazem);
+  expect(await cenario.sql(segunda, "SELECT key_day FROM identity.daily_network_key")).toEqual([]);
+  expect(await cenario.sql(segunda, "SELECT id FROM identity.password_attempt")).toEqual([]);
+  expect(await cenario.sql(segunda, "SELECT id FROM identity.registration_daily_slot")).toEqual([]);
+  expect(await cenario.sql(segunda, "SELECT subject_hash FROM identity.password_denial")).toEqual(
+    [],
+  );
+});
+
+it("recusa e remove captura antiga da chave diária antes de copiar", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `
+    CREATE TRIGGER recovery_capture AFTER INSERT OR UPDATE OR DELETE ON identity.daily_network_key
+      FOR EACH ROW EXECUTE FUNCTION recovery.capture('key_day');
+    INSERT INTO identity.daily_network_key (key_day, secret)
+      VALUES (DATE '2026-03-16', decode(repeat('cc', 32), 'hex'))`,
+  );
+  const copiarPonto = () =>
+    copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+  await expect(copiarPonto()).rejects.toThrow(/reinstale a captura/);
+  await instalarCaptura(origem.servidor);
+  expect(
+    await cenario.sql(
+      origem.base,
+      "SELECT 1 FROM recovery.changes WHERE schema_name = 'identity' AND table_name = 'daily_network_key'",
+    ),
+  ).toEqual([]);
+  const ponto = await copiarPonto();
+  const dump = armazem.ler(lerPonto(armazem, ponto.ponto).full);
+  expect(dump.includes(Buffer.from("cc".repeat(32)))).toBe(false);
+});
+
+it("remove captura antiga e registros de reservas diárias antes de copiar", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `
+    CREATE TRIGGER recovery_capture AFTER INSERT OR UPDATE OR DELETE ON identity.registration_daily_slot
+      FOR EACH ROW EXECUTE FUNCTION recovery.capture('id');
+    INSERT INTO identity.registration_daily_slot (id, reserved_at) VALUES (gen_random_uuid(), clock_timestamp())`,
+  );
+  const copiarPonto = () =>
+    copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+  await expect(copiarPonto()).rejects.toThrow(/reinstale a captura/);
+  await instalarCaptura(origem.servidor);
+  expect(
+    await cenario.sql(
+      origem.base,
+      "SELECT 1 FROM recovery.changes WHERE schema_name = 'identity' AND table_name = 'registration_daily_slot'",
+    ),
+  ).toEqual([]);
+  await copiarPonto();
+});
+
+it("atualiza automaticamente uma base com captura antiga sem incluir dados temporários", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `
+    DELETE FROM migrations.applied WHERE name = '202612271790_exclui_temporarios_da_captura.sql';
+    CREATE TRIGGER recovery_capture AFTER INSERT OR UPDATE OR DELETE ON identity.daily_network_key
+      FOR EACH ROW EXECUTE FUNCTION recovery.capture('key_day');
+    CREATE TRIGGER recovery_truncate AFTER TRUNCATE ON identity.daily_network_key
+      FOR EACH STATEMENT EXECUTE FUNCTION recovery.capture_truncate();
+    CREATE TRIGGER recovery_capture AFTER INSERT OR UPDATE OR DELETE ON identity.registration_daily_slot
+      FOR EACH ROW EXECUTE FUNCTION recovery.capture('id');
+    CREATE TRIGGER recovery_truncate AFTER TRUNCATE ON identity.registration_daily_slot
+      FOR EACH STATEMENT EXECUTE FUNCTION recovery.capture_truncate();
+    INSERT INTO identity.daily_network_key (key_day, secret)
+      VALUES (DATE '2026-03-16', decode(repeat('dd', 32), 'hex'));
+    INSERT INTO identity.registration_daily_slot (id, reserved_at) VALUES (gen_random_uuid(), clock_timestamp())`,
+  );
+  const conexao = await origem.servidor.administrar();
+  try {
+    expect(await migrar(conexao)).toContain("202612271790_exclui_temporarios_da_captura.sql");
+    expect(await migrar(conexao)).toEqual([]);
+  } finally {
+    await conexao.end();
+  }
+  expect(
+    await cenario.sql(
+      origem.base,
+      `SELECT t.tgname FROM pg_trigger t
+    WHERE t.tgrelid IN ('identity.daily_network_key'::regclass, 'identity.registration_daily_slot'::regclass)
+      AND t.tgname IN ('recovery_capture', 'recovery_truncate')`,
+    ),
+  ).toEqual([]);
+  expect(
+    await cenario.sql(
+      origem.base,
+      `SELECT 1 FROM recovery.changes WHERE schema_name = 'identity'
+    AND table_name IN ('daily_network_key', 'registration_daily_slot')`,
+    ),
+  ).toEqual([]);
+  const ponto = await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+  conferirSemChave(armazem.ler(lerPonto(armazem, ponto.ponto).full), 0xdd);
+});
+
 describe("cópia completa", () => {
   it("volta igual em uma base isolada, e as contas entram com a mesma senha", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      "INSERT INTO gmail_drafts (owner_id,id,content,version,changed_at,channel) VALUES ($1,gen_random_uuid(),$2::jsonb,1,now(),'web')",
+      [titular, JSON.stringify({ body: "Rascunho sintético" })],
+    );
+    await cenario.sql(
+      origem.base,
+      "INSERT INTO activity_private.useful_activity(owner_id, day, series) VALUES ($1, '2026-03-16', repeat('a', 64))",
+      [titular],
+    );
+    await cenario.sql(
+      origem.base,
+      "INSERT INTO activity_private.test_accounts(owner_id) VALUES ($1)",
+      [titular],
+    );
 
     const copia = await copiar({
       origem: origem.servidor,
@@ -92,6 +356,27 @@ describe("cópia completa", () => {
       agora: () => DEPOIS(10),
     });
 
+    expect(
+      await cenario.sql(
+        alvo,
+        "SELECT day::text FROM activity_private.useful_activity WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([{ day: "2026-03-16" }]);
+    expect(
+      await cenario.sql(
+        alvo,
+        "SELECT owner_id FROM activity_private.test_accounts WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([{ owner_id: titular }]);
+    expect(
+      await cenario.sql(
+        alvo,
+        "SELECT content->>'body' AS texto FROM gmail_drafts WHERE owner_id = $1 AND content->>'body' = 'Rascunho sintético'",
+        [titular],
+      ),
+    ).toEqual([{ texto: "Rascunho sintético" }]);
     expect(copia.tipo).toBe("completa");
     expect(volta.ponto).toBe(copia.ponto);
     expect(volta.idadeMinutos).toBe(10);
@@ -102,6 +387,47 @@ describe("cópia completa", () => {
       await expect(cenario.entrar(alvo, email)).resolves.toContain("session_token");
     }
   });
+});
+
+it("recupera a imagem privada e o foco do Painel na cópia completa", async () => {
+  const origem = await cenario.origem();
+  const [titular] = await titulares(origem.servidor);
+  if (!titular) throw new Error("Conta sintética ausente.");
+  const conteudo = readFileSync(
+    new URL("../../../apps/web/tests/fixtures/imagem-larga.png", import.meta.url),
+  );
+  const imagem = await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
+    email: "a@exemplo.invalid",
+    conteudo,
+    finalidade: "capa_painel",
+  });
+  await cenario.sql(
+    origem.base,
+    "UPDATE account_profiles SET panel_cover_id = $1, panel_focus_x = 2500, panel_focus_y = 7500 WHERE owner_id = $2",
+    [imagem.objeto, titular],
+  );
+  const { armazem } = destino();
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+  const alvo = await restaurarEmBaseNova(armazem);
+  expect(
+    await cenario.sql(
+      alvo,
+      "SELECT panel_cover_id, panel_focus_x, panel_focus_y FROM account_profiles WHERE owner_id = $1",
+      [titular],
+    ),
+  ).toEqual([{ panel_cover_id: imagem.objeto, panel_focus_x: 2500, panel_focus_y: 7500 }]);
+  expect(
+    await cenario.sql(
+      alvo,
+      "SELECT id, current_version_id FROM stored_objects WHERE owner_id = $1 AND id = $2",
+      [titular, imagem.objeto],
+    ),
+  ).toEqual([{ id: imagem.objeto, current_version_id: imagem.versao }]);
 });
 
 async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
@@ -122,9 +448,12 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
     await admin.query(`CREATE ROLE ${papel} LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS`);
     criouPapel = true;
     await admin.query(`
-      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery, activity_private TO ${papel};
+      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery, activity_private TO ${papel};
       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT app_backup_diagnostico TO ${papel};
+      GRANT USAGE ON SCHEMA sync_meta TO ${papel};
+      GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
       GRANT UPDATE ON recovery.state TO ${papel};
       GRANT DELETE ON recovery.changes TO ${papel};
@@ -146,6 +475,7 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
 
 it.each(["antes da cópia", "durante a leitura"] as const)(
   "a cópia mantém o último ponto quando o papel perde BYPASSRLS %s",
+  { timeout: VARIAS_VOLTAS },
   async (momento) => {
     const origem = await cenario.origem();
     const { servidor, admin, papel, fechar } = await leitorDaCopia(origem);
@@ -168,14 +498,37 @@ it.each(["antes da cópia", "durante a leitura"] as const)(
         login: true,
         bypass_rls: true,
         create_role: false,
-        member_of: [],
+        member_of: [{ role: "app_backup_diagnostico", inherit: true, set: true }],
       });
       const leitor = await servidor.conectar();
       try {
-        const { rows } = await leitor.query(`SELECT rolname, rolsuper, rolcreaterole, rolcreatedb
+        const { rows } = await leitor.query(`SELECT rolname, rolsuper, rolcreaterole, rolcreatedb,
+          has_schema_privilege(current_user, 'operation_diagnostics', 'USAGE') AS usa_diagnostico,
+          has_table_privilege(current_user, 'operation_diagnostics.alerts', 'SELECT') AS le_alertas,
+          has_table_privilege(current_user, 'operation_diagnostics.alerts', 'INSERT') AS grava_alertas
         FROM pg_roles WHERE rolname = current_user`);
         expect(rows).toEqual([
-          { rolname: papel, rolsuper: false, rolcreaterole: false, rolcreatedb: false },
+          {
+            rolname: papel,
+            rolsuper: false,
+            rolcreaterole: false,
+            rolcreatedb: false,
+            usa_diagnostico: true,
+            le_alertas: true,
+            grava_alertas: false,
+          },
+        ]);
+        const grupo =
+          await admin.query(`SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+          FROM pg_roles WHERE rolname = 'app_backup_diagnostico'`);
+        expect(grupo.rows).toEqual([
+          {
+            rolcanlogin: false,
+            rolsuper: false,
+            rolcreaterole: false,
+            rolcreatedb: false,
+            rolbypassrls: false,
+          },
         ]);
       } finally {
         await leitor.end();
@@ -281,7 +634,7 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
           "SELECT seq::text FROM recovery.changes ORDER BY recovery.changes.seq",
         );
       const anterior = await lerTrilha();
-      const ultimaTabela = '"storage_private"."removal_queue"';
+      const ultimaTabela = '"sync_meta"."journal_epoch"';
       const noDump = etapa === "pg_dump";
 
       const tabela = etapa === "lista de arquivos" ? "public.stored_versions" : "public.tasks";
@@ -338,18 +691,67 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
   },
 );
 
+it.each(["USAGE ON SCHEMA sync_meta", "SELECT ON sync_meta.journal_epoch"] as const)(
+  "a cópia preserva o ponto sem %s e retoma ao devolver o acesso à época",
+  async (acesso) => {
+    const origem = await cenario.origem();
+    const { servidor, admin, papel, fechar } = await leitorDaCopia(origem);
+    const { armazem } = destino();
+    const rodar = (minutos: number) =>
+      copiar({
+        origem: servidor,
+        armazem,
+        armazenamento: cenario.arquivos,
+        agora: () => DEPOIS(minutos),
+        completa: true,
+      });
+    try {
+      const anterior = await rodar(0);
+      await admin.query("UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+      const trilha = () =>
+        cenario.sql(origem.base, "SELECT seq::text FROM recovery.changes ORDER BY seq");
+      const pendentes = await trilha();
+      expect(pendentes.length).toBeGreaterThan(0);
+
+      await admin.query(`REVOKE ${acesso} FROM ${papel}`);
+      await expect(rodar(5)).rejects.toMatchObject({
+        code: "42501",
+        tabela: "sync_meta.journal_epoch",
+      });
+      expect(numeroDoUltimoPonto(armazem)).toBe(anterior.ponto);
+      expect(await trilha()).toEqual(pendentes);
+
+      await admin.query(`GRANT ${acesso} TO ${papel}`);
+      const nova = await rodar(6);
+      expect(nova.ponto).toBeGreaterThan(anterior.ponto);
+      expect(numeroDoUltimoPonto(armazem)).toBe(nova.ponto);
+      expect(await trilha()).toEqual([]);
+    } finally {
+      await fechar();
+    }
+  },
+);
+
 it("a limpeza diária dos códigos vencidos mantém as 30 rodadas em trecho", {
   timeout: 120_000,
 }, async () => {
   const origem = await cenario.origem();
   const { armazem } = destino();
-  const rodar = (instante: Date) =>
-    copiar({
+  // Milissegundos da rodada e, deles, os da conferência. Saem também quando o prazo estoura, e
+  // dizem se o tempo vai crescendo com os trechos ou se uma rodada parou.
+  const tempos: [number, number][] = [];
+  onTestFinished(() => console.log(JSON.stringify({ limpezaEm: tempos })));
+  const rodar = async (instante: Date) => {
+    const inicio = performance.now();
+    const copia = await copiar({
       origem: origem.servidor,
       armazem,
       armazenamento: cenario.arquivos,
       agora: () => instante,
     });
+    tempos.push([Math.round(performance.now() - inicio), copia.conferencia.duracaoMs]);
+    return copia;
+  };
   await cenario.sql(origem.base, "DELETE FROM identity.verification");
   await rodar(AGORA);
 
@@ -424,7 +826,9 @@ it("o diagnóstico da conferência aponta a tabela divergente", async () => {
   }
 });
 
-it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
+it("cada tabela de dados do catálogo leva uma linha pelo trecho", {
+  timeout: VARIAS_VOLTAS,
+}, async () => {
   const origem = await cenario.origem({ semear: false });
   const { armazem } = destino();
   const rodar = (minutos: number) =>
@@ -440,75 +844,17 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   await semear(cenario.servico(origem.base));
   const [a] = await titulares(origem.servidor);
   await cenario.aparelho(origem.base, a as string);
-  await semearDriveELivro(cenario.servico(origem.base), {
-    email: "a@exemplo.invalid",
-    titular: a as string,
-  });
+  const pessoa = { email: "a@exemplo.invalid", titular: a as string };
+  await semearDriveELivro(cenario.servico(origem.base), pessoa);
+  await semearAgenda(cenario.servico(origem.base), pessoa);
   await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
     email: "a@exemplo.invalid",
     conteudo: pdf("catálogo"),
   });
-  // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
-  for (const sql of [
-    `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
-       VALUES ('chave pública sintética', 'chave privada sintética', now())`,
-    `INSERT INTO identity."oauthResource" (identifier, name)
-       VALUES ('recurso-sintetico', 'Recurso sintético')`,
-    `INSERT INTO identity."oauthClientResource" ("clientId", "resourceId")
-       SELECT "clientId", 'recurso-sintetico' FROM identity."oauthClient"`,
-    `INSERT INTO identity."oauthConsent" ("clientId", "userId", scopes, "createdAt", "updatedAt")
-       SELECT "clientId", (SELECT owner_id FROM accounts ORDER BY owner_id LIMIT 1), '[]', now(), now()
-         FROM identity."oauthClient"`,
-    `INSERT INTO identity."oauthClientAssertion" ("expiresAt") VALUES (now() + interval '1 hour')`,
-    `INSERT INTO identity.answered_consent (request_hash, expires_at)
-       VALUES (repeat('a', 43), now() + interval '10 minutes')`,
-    // O aparelho do app, que o ajudante de aparelho autorizado não cria.
-    `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
-       SELECT owner_id, 'app-mac', repeat('b', 43), 'Mac sintético', '1.0.0', now()
-         FROM accounts ORDER BY owner_id LIMIT 1`,
-    `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
-       SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
-    `INSERT INTO external_operations
-         (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
-       SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
-         FROM accounts LIMIT 1`,
-    `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
-       VALUES (gen_random_uuid(), now() + interval '1 day')`,
-    `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
-       WHERE name = (SELECT min(name) FROM migrations.applied)`,
-  ]) {
-    await cenario.sql(origem.base, sql);
-  }
+  // A migração já fornece a única linha da época. A atualização viaja no trecho.
+  await cenario.sql(origem.base, "UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
 
-  // A cópia trata as credenciais como bytes opacos. Os bytes do ensaio são sintéticos.
-  for (const sql of [
-    `INSERT INTO connections
-       (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
-       VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'conta-da-copia',
-               'Conta sintética para a cópia', now(), now(), 'web')`,
-    `INSERT INTO connection_permissions (owner_id, connection_id, permission)
-       SELECT owner_id, id, 'ver' FROM connections WHERE owner_id = $1`,
-    `INSERT INTO connection_requests
-       (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
-       SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
-              decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes'
-         FROM connections WHERE owner_id = $1`,
-    `INSERT INTO connection_revocations (owner_id, id, service, external_id)
-       VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'outra-conta-sintetica')`,
-    `INSERT INTO connection_private.connection_secrets (owner_id, id, key_number, sealed)
-       SELECT owner_id, id, 1, decode(repeat('ab', 32), 'hex')
-         FROM connections WHERE owner_id = $1
-       UNION ALL
-       SELECT owner_id, id, 1, decode(repeat('cd', 32), 'hex')
-         FROM connection_revocations WHERE owner_id = $1
-       UNION ALL
-       SELECT owner_id, id, 1, decode(repeat('ef', 32), 'hex')
-         FROM connection_requests WHERE owner_id = $1`,
-    `INSERT INTO connection_account_deletions (owner_id, started_at)
-       SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
-  ]) {
-    await cenario.sql(origem.base, sql, [a]);
-  }
+  await semearExemplares((texto, valores) => cenario.sql(origem.base, texto, valores), a as string);
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,
@@ -517,9 +863,11 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
       WHERE c.relkind IN ('r', 'p')
         AND left(n.nspname, 3) <> 'pg_'
         AND n.nspname NOT IN ('recovery', 'information_schema')
+        AND NOT (n.nspname = 'identity' AND c.relname IN ('daily_network_key', 'password_attempt', 'password_denial', 'registration_daily_slot'))
       ORDER BY tabela`,
   );
   const esperado = await resumoDoBanco(origem.servidor);
+  expect(esperado["public.study_sessions"]?.linhas).toBeGreaterThan(0);
   expect(Object.keys(esperado).sort()).toEqual(catalogo.map(({ tabela }) => tabela).sort());
   for (const { tabela } of catalogo) {
     expect(esperado[tabela]?.linhas, tabela).toBeGreaterThan(0);
@@ -562,7 +910,9 @@ describe("dados do trecho", () => {
     ]);
   }, 60_000);
 
-  it("repõe colunas graváveis e preserva identidade e valores gerados no trecho", async () => {
+  it("repõe colunas graváveis e preserva identidade e valores gerados no trecho", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
     await cenario.sql(
@@ -606,7 +956,9 @@ describe("dados do trecho", () => {
     ]);
   });
 
-  it("preserva uma chave bigint além da precisão do Number na coleta e na aplicação", async () => {
+  it("preserva uma chave bigint além da precisão do Number na coleta e na aplicação", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
     await cenario.sql(
@@ -735,7 +1087,9 @@ describe("dados do trecho", () => {
 });
 
 describe("trilha das mudanças", () => {
-  it("leva só o que mudou, inclusive exclusões, e o ponto volta igual à origem", async () => {
+  it("leva só o que mudou, inclusive exclusões, e o ponto volta igual à origem", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
     await cenario.sql(
@@ -773,7 +1127,9 @@ describe("trilha das mudanças", () => {
     expect(await titulos(base)).not.toContain("Separar documentos");
   });
 
-  it("não perde a transação que começa antes e confirma depois", async () => {
+  it("não perde a transação que começa antes e confirma depois", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
     await copiar({
@@ -969,6 +1325,34 @@ describe("a lista externa de exclusões", () => {
     expect(resultado).toMatchObject({ exclusoesReaplicadas: 1, exclusoesSemEfeito: 1 });
   });
 
+  it("pede a reconstrução do índice da busca, que ficaria com o que se apagou", async () => {
+    const { origem, armazem } = await doisPontos();
+    const tarefa = await umaTarefa(origem.base);
+    await cenario.sql(
+      origem.base,
+      `INSERT INTO search_entries (owner_id, entity_type, entity_id, title_words, words, changed_at)
+       SELECT owner_id, 'tarefa', id, ' sintetica', ' sintetica', now() FROM tasks WHERE id = $1`,
+      [tarefa.id],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => DEPOIS(33),
+    });
+    await registrarExclusao(armazem, tarefa, DEPOIS(35));
+
+    const base = cenario.baseNova();
+    await restauro(armazem, 40, { destino: cenario.servidor(base) });
+
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT count(*)::int AS pedidos FROM jobs WHERE kind = 'busca' AND entity_type = 'indice'",
+      ),
+    ).toEqual([{ pedidos: 1 }]);
+  });
+
   it("a exclusão vale para a versão registrada e preserva a versão posterior", async () => {
     const { origem, armazem } = await doisPontos();
     const tarefa = await umaTarefa(origem.base);
@@ -992,7 +1376,249 @@ describe("a lista externa de exclusões", () => {
   });
 });
 
+it("descarta links de senha ainda válidos antes de liberar a base restaurada", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
+       SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+  );
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+
+  const base = await restaurarEmBaseNova(armazem, 1);
+
+  expect(await cenario.sql(base, "SELECT token_hash FROM identity.password_recovery")).toEqual([]);
+});
+
+it("restaura um ponto anterior à tabela de links de senha", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(origem.base, "DROP TABLE identity.password_recovery");
+  await cenario.sql(origem.base, "DELETE FROM migrations.applied WHERE name = $1", [
+    "202612261170_recuperacao_de_senha.sql",
+  ]);
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+
+  const base = await restaurarEmBaseNova(armazem, 1);
+
+  expect(
+    await cenario.sql(base, "SELECT to_regclass('identity.password_recovery') AS tabela"),
+  ).toEqual([{ tabela: null }]);
+});
+
 describe("exclusões e revogações posteriores à cópia", () => {
+  it("preserva os recibos até projetar a atividade na exclusão reaplicada", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      "UPDATE operation_receipts SET activity_day = (now() AT TIME ZONE 'UTC')::date, activity_series = repeat('a', 64), recorded_at = now() WHERE owner_id = $1 AND result = 'applied'",
+      [titular],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(armazem, { kind: "account", owner_id: titular }, DEPOIS(5));
+    const base = await restaurarEmBaseNova(armazem, 20);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT 1 FROM activity_private.useful_activity WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([]);
+    expect(
+      await cenario.sql(base, "SELECT 1 FROM operation_receipts WHERE owner_id = $1", [titular]),
+    ).toEqual([]);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT deleted_active FROM activity_private.active_people_daily WHERE series = repeat('a', 64) AND deleted_active > 0",
+      ),
+    ).toEqual([{ deleted_active: 1 }]);
+  });
+
+  it("a exclusão feita pelo serviço é anotada antes, e a conta não volta da cópia", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+
+    const relogio = { agora: () => instante(DEPOIS(5).toISOString()) };
+    const { host, porta, usuario, senha, banco: database } = cenario.servico(origem.base);
+    const banco = criarBanco({ host, port: porta, user: usuario, password: senha, database });
+    try {
+      // A conta separada há trinta dias, como a disputa de endereço a deixa.
+      await banco.conexoes.query(
+        `INSERT INTO identity.separated_access (user_id, separated_at, expires_at)
+         VALUES ($1, $2::timestamptz - interval '31 days', $2::timestamptz - interval '1 day')`,
+        [a, relogio.agora()],
+      );
+      await criarEliminacao({
+        banco,
+        conta: contaNoServidor,
+        modulos: [contaNoServidor, tarefasNoServidor],
+        relogio,
+        ids: criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync }),
+        registrar: () => {},
+        registroDeExclusoes: registroNoArmazem(armazem),
+      }).excluirAgora(a as Id, "separacao");
+    } finally {
+      await banco.fechar();
+    }
+    const contas = "SELECT owner_id FROM accounts ORDER BY owner_id";
+    expect(await cenario.sql(origem.base, contas)).toEqual([{ owner_id: b }]);
+    expect(lerExclusoes(armazem).exclusoes).toEqual([{ kind: "account", owner_id: a }]);
+
+    const base = await restaurarEmBaseNova(armazem, 20);
+
+    expect(await cenario.sql(base, contas)).toEqual([{ owner_id: b }]);
+  });
+
+  it("reaplica a exclusão de uma conta com exemplares dos módulos depois de restaurar", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    if (!a || !b) throw new Error("Contas sintéticas ausentes.");
+    const pessoa = { email: "a@exemplo.invalid", titular: a };
+    await cenario.aparelho(origem.base, a);
+    await semearDriveELivro(cenario.servico(origem.base), pessoa);
+    await semearAgenda(cenario.servico(origem.base), pessoa);
+    await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
+      email: pessoa.email,
+      conteudo: pdf("restauração sintética"),
+    });
+    await semearExemplares((texto, valores) => cenario.sql(origem.base, texto, valores), a);
+    await cenario.sql(origem.base, "DELETE FROM account_erasures WHERE owner_id = $1", [a]);
+    // Quem fica também tem linha fora do esquema dos módulos, para a exclusão não a levar.
+    for (const texto of [
+      `INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
+           changed_at, changed_channel)
+         VALUES ($1, gen_random_uuid(), 'google', 'conta-de-quem-fica', 'Conta sintética', now(),
+           now(), 'web')`,
+      `INSERT INTO connection_private.connection_secrets (owner_id, id, key_number, sealed)
+         SELECT owner_id, id, 1, decode(repeat('cd', 32), 'hex') FROM connections WHERE owner_id = $1`,
+      `INSERT INTO activity_private.useful_activity (owner_id, day, series)
+         VALUES ($1, (now() AT TIME ZONE 'UTC')::date, repeat('a', 64)) ON CONFLICT DO NOTHING`,
+    ]) {
+      await cenario.sql(origem.base, texto, [b]);
+    }
+    const catalogo = await cenario.sql<{ tabela: string }>(
+      origem.base,
+      `
+      SELECT format('%I.%I', n.nspname, c.relname) AS tabela
+        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE a.attname = 'owner_id' AND NOT a.attisdropped AND c.relkind IN ('r', 'p')
+         AND left(n.nspname, 3) <> 'pg_' ORDER BY 1`,
+    );
+    const povoadas: string[] = [];
+    for (const { tabela } of catalogo) {
+      const [linha] = await cenario.sql<{ total: number }>(
+        origem.base,
+        `SELECT count(*)::int AS total FROM ${tabela} WHERE owner_id = $1`,
+        [a],
+      );
+      if ((linha?.total ?? 0) > 0) povoadas.push(tabela);
+    }
+    expect(povoadas.length).toBeGreaterThan(30);
+    expect(povoadas).toEqual(
+      expect.arrayContaining([
+        "activity_private.useful_activity",
+        "connection_private.connection_secrets",
+      ]),
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    // Sem exclusão no meio, a massa de todos os módulos volta inteira.
+    const semExclusao = await restaurarEmBaseNova(armazem, 20);
+    // A restauração esvazia os acessos e o índice de falas de propósito.
+    const esvaziadas = [...ACESSOS_DESCARTADOS_NA_RESTAURACAO, "public.meeting_search_entries"];
+    for (const tabela of povoadas.filter((nome) => !esvaziadas.includes(nome))) {
+      const linhas = await cenario.sql(semExclusao, `SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [
+        a,
+      ]);
+      expect.soft(linhas, `sem exclusão: ${tabela}`).not.toEqual([]);
+    }
+    const deQuemFica = await linhasQueDizem(semExclusao, b);
+    expect(deQuemFica["connection_private.connection_secrets"]).toBe(1);
+    await dizerOVinculo(semExclusao, a);
+    // O registro externo representa a exclusão já confirmada após o ponto da cópia.
+    await registrarExclusao(armazem, { kind: "account", owner_id: a }, DEPOIS(5));
+    const restaurada = await restaurarEmBaseNova(armazem, 20);
+    expect(await linhasQueDizem(restaurada, a)).toEqual({});
+    const ficou = await linhasQueDizem(restaurada, b);
+    // A apuração da atividade, chamada pela saída de A, pode publicar mais dias de B.
+    const projecao = "activity_private.useful_activity";
+    expect(ficou[projecao]).toBeGreaterThanOrEqual(deQuemFica[projecao] ?? 0);
+    expect({ ...ficou, [projecao]: 0 }).toEqual({ ...deQuemFica, [projecao]: 0 });
+  });
+
+  it("apagam a conta com nota em caderno, sem passar pelas visões da cópia", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      `WITH caderno AS (
+         INSERT INTO notebooks (owner_id, id, version, name, created_at, changed_at, changed_channel)
+         VALUES ($1, gen_random_uuid(), 1, 'Caderno', $2, $2, 'web') RETURNING id
+       )
+       INSERT INTO notes (owner_id, id, version, notebook_id, title, content, first_line,
+         created_at, changed_at, changed_channel)
+       SELECT $1, gen_random_uuid(), 1, id, 'Nota', '{}', '', $2, $2, 'web' FROM caderno`,
+      [titular, AGORA],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(armazem, { kind: "account", owner_id: titular }, DEPOIS(5));
+
+    const base = await restaurarEmBaseNova(armazem, 20);
+
+    expect(
+      await cenario.sql(
+        base,
+        `SELECT (SELECT count(*) FROM notes WHERE owner_id = $1)::int AS notas,
+                (SELECT count(*) FROM notebooks WHERE owner_id = $1)::int AS cadernos,
+                (SELECT count(*) FROM accounts WHERE owner_id = $1)::int AS contas`,
+        [titular],
+      ),
+    ).toEqual([{ notas: 0, cadernos: 0, contas: 0 }]);
+  });
+
   it("não reaparecem, mesmo com o banco perdido", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
@@ -1007,6 +1633,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
       email: "b@exemplo.invalid",
       titular: titularB,
     });
+    await semearTranscricao((texto, valores) => cenario.sql(origem.base, texto, valores), titularB);
     await copiar({
       origem: origem.servidor,
       armazem,
@@ -1064,7 +1691,49 @@ describe("exclusões e revogações posteriores à cópia", () => {
               (SELECT count(*) FROM identity.verification)::int AS links`,
     );
     expect(restam).toEqual([{ aparelhos: 0, aceites: 0, tokens: 0, links: 0 }]);
+    expect(await cenario.sql(base, "SELECT id FROM jobs WHERE kind = 'reunioes'")).toEqual([]);
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
+  });
+
+  it("reaplica a revogação de IA posterior à cópia, sem afetar a permissão de outro titular", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    const id = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14";
+    await cenario.sql(
+      origem.base,
+      `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version, changed_at, changed_channel)
+       VALUES ($1, $3, 'tarefas', 'prova', TRUE, 1, now(), 'web'),
+              ($2, $3, 'tarefas', 'prova', TRUE, 1, now(), 'web')`,
+      [a, b, id],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(
+      armazem,
+      { kind: "ai_permission", owner_id: a as string, id, version: "2" },
+      DEPOIS(5),
+    );
+
+    const base = await restaurarEmBaseNova(armazem);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT enabled, version FROM ai_permissions WHERE owner_id = $1 AND id = $2",
+        [a, id],
+      ),
+    ).toEqual([{ enabled: false, version: 2 }]);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT enabled, version FROM ai_permissions WHERE owner_id = $1 AND id = $2",
+        [b, id],
+      ),
+    ).toEqual([{ enabled: true, version: 1 }]);
   });
 
   it("retira um aceite sem revogar o aparelho", async () => {
@@ -1153,7 +1822,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
 });
 
 /** Origem com uma completa em `AGORA` e um trecho meia hora depois, que traz uma tarefa a mais. */
-async function doisPontos() {
+async function prepararDoisPontos() {
   const origem = await cenario.origem();
   const onde = destino();
   await copiar({
@@ -1169,8 +1838,32 @@ async function doisPontos() {
     armazem: onde.armazem,
     agora: () => DEPOIS(30),
   });
+  const identidade = onde.armazem.identidade() as string;
+  return { base: origem.base, pasta: onde.pasta, chave: onde.chave, identidade };
+}
+
+/**
+ * Os dois pontos são preparados uma vez: cada cópia restaura a base inteira para se conferir, e
+ * refazer as duas em cada caso era o que mais se repetia. Cada caso recebe a sua base, copiada da
+ * preparada, e a sua pasta, e altera as duas sem que outro veja.
+ */
+async function doisPontos() {
+  const origem = await cenario.origem({ de: preparados.base });
+  const onde = destino(preparados.chave);
+  cpSync(preparados.pasta, onde.pasta, { recursive: true });
+  onde.armazem.vincularOrigem(preparados.identidade);
   return { origem, ...onde };
 }
+
+it("cada caso recebe os dois pontos só seus: o que um altera, o outro não vê", async () => {
+  const um = await doisPontos();
+  await cenario.sql(um.origem.base, "DELETE FROM tasks");
+  rmSync(join(um.pasta, um.armazem.listar("trechos/")[0] as string));
+
+  const outro = await doisPontos();
+  expect(await titulos(outro.origem.base)).toContain("só no segundo ponto");
+  expect(outro.armazem.listar("trechos/")).toHaveLength(1);
+});
 
 function apareceNoRegistro(sentinela: string, desde: string) {
   const contexto = contextoDoEnsaio();
@@ -1390,7 +2083,9 @@ describe("um ponto só vale depois de montado", () => {
     expect(armazem.listar("pontos/")).toHaveLength(2);
   });
 
-  it("retoma após interrupção e remove só a base marcada mesmo havendo outra com nome parecido", async () => {
+  it("retoma após interrupção e remove só a base marcada mesmo havendo outra com nome parecido", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const { origem, armazem } = await doisPontos();
     await cenario.sql(origem.base, NOVA_TAREFA, ["da rodada recomeçada"]);
     const antes = await cenario.sql(origem.base, "SELECT * FROM recovery.changes ORDER BY seq");
@@ -1682,7 +2377,9 @@ describe("registro apagado por engano", () => {
 });
 
 describe("a identidade da captura", () => {
-  it("captura gravação em réplica e exige completa depois de desligar e religar", async () => {
+  it("captura gravação em réplica e exige completa depois de desligar e religar", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
     await cenario.sql(origem.base, "CREATE TABLE captura_local (id int PRIMARY KEY)");
@@ -1741,13 +2438,26 @@ describe("quando a trilha não basta", () => {
         agora: () => AGORA,
       }),
     ).rejects.toThrow(/sem anotação de mudança em public.sobra/);
-    expect(armazem.listar("")).toEqual([]);
+    // A cabeça vazia das exclusões é preparada antes da captura; não publica ponto.
+    expect(armazem.listar("")).toEqual(["cabecas/exclusoes"]);
+    expect(numeroDoUltimoPonto(armazem)).toBeNull();
+    expect(armazem.listar("pontos/")).toEqual([]);
+
+    await cenario.sql(origem.base, "DROP TABLE sobra");
+    const retomada = await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    expect(retomada.ponto).toBe(1);
+    expect(numeroDoUltimoPonto(armazem)).toBe(1);
   });
 
   it.each([
     ["a origem voltou no tempo", "UPDATE recovery.state SET last_point = 'de-antes'"],
     ["o esquema mudou", "INSERT INTO migrations.applied (name, checksum) VALUES ('nova', 'x')"],
-    ["uma tabela foi esvaziada", "TRUNCATE tasks"],
+    ["uma tabela foi esvaziada", "TRUNCATE project_tasks, task_positions, tasks"],
   ])("faz outra completa quando %s", async (_caso, mudanca) => {
     const { origem, armazem } = await doisPontos();
     await cenario.sql(origem.base, mudanca);
@@ -1768,7 +2478,9 @@ describe("quando a trilha não basta", () => {
 });
 
 describe("o ponto do dia", () => {
-  it("é montado no destino, sem ler a origem, e a trilha continua dele", async () => {
+  it("é montado no destino, sem ler a origem, e a trilha continua dele", {
+    timeout: VARIAS_VOLTAS,
+  }, async () => {
     const { origem, armazem } = await doisPontos();
 
     const oficina = cenario.baseNova();

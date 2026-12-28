@@ -2,7 +2,17 @@ import { diaCivilDe } from "@app/base/tempo";
 import type { Contexto } from "@app/servidor/modulo";
 import { LIMITES } from "../contrato.ts";
 import { montarProgressoDeLeitura, montarSemanaDeLeitura, obraDaLeituraAtual } from "../dominio.ts";
-import { ativos, camposDoLivro, camposDoRegistro, diaDoRegistro, obras } from "./tabelas.ts";
+import { posicaoNaSerie, type Situacao, situacaoDaObra } from "./assistir.ts";
+import {
+  ativos,
+  camposDoAssistido,
+  camposDoLivro,
+  camposDoRegistro,
+  diaDoRegistro,
+  obras,
+  obrasPresentes,
+  todosOsRegistros,
+} from "./tabelas.ts";
 
 export function paraDominio(registro: {
   id: string;
@@ -107,4 +117,119 @@ export async function carregarHistorico(
     .offset(offset)
     .limit(LIMITES.historico + 1)
     .execute();
+}
+
+export async function carregarEstante(contexto: Contexto) {
+  return {
+    obras: await obrasPresentes(contexto)
+      .select([
+        "id",
+        "version",
+        "kind",
+        "title",
+        "page_count",
+        "release_year",
+        "season_episodes",
+        "duration_minutes",
+        "status",
+        "status_at",
+        "created_at",
+      ])
+      .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
+      .execute(),
+    registros: await todosOsRegistros(contexto)
+      .where("deleted_at", "is", null)
+      .select([...camposDoAssistido, "page", "minutes", diaDoRegistro])
+      .orderBy("entry_order", "asc")
+      .execute(),
+  };
+}
+
+const instanteOuNulo = (valor: Date | string | null | undefined) =>
+  valor ? new Date(valor).toISOString() : null;
+
+export function montarEstante({ obras, registros }: Awaited<ReturnType<typeof carregarEstante>>) {
+  const porObra = Map.groupBy(registros, ({ work_id }) => work_id);
+  const videos: (ReturnType<typeof montarVideo> & { atividade: string })[] = [];
+  const livros: {
+    id: string;
+    version: number;
+    status: Situacao | null;
+    situacao: Situacao;
+  }[] = [];
+  for (const obra of obras) {
+    const linhas = porObra.get(obra.id) ?? [];
+    const ultimo = linhas.at(-1);
+    const escolha = {
+      escolhida: obra.status,
+      escolhidaEm: instanteOuNulo(obra.status_at),
+      progressoEm: instanteOuNulo(ultimo?.created_at),
+    };
+    if (obra.kind === "book") {
+      const { lido } = montarProgressoDeLeitura({
+        total: obra.page_count,
+        registros: linhas.map(paraDominio),
+      });
+      const situacao = situacaoDaObra({ ...escolha, concluida: lido });
+      livros.push({ id: obra.id, version: obra.version, status: obra.status, situacao });
+      continue;
+    }
+    videos.push({
+      ...montarVideo(obra, ultimo, situacaoDaObra(escolha)),
+      atividade: escolha.progressoEm ?? (instanteOuNulo(obra.created_at) as string),
+    });
+  }
+  return {
+    // Primeiro o que a pessoa mexeu por último.
+    obras: videos
+      .sort((a, b) => b.atividade.localeCompare(a.atividade))
+      .map(({ atividade: _, ...video }) => video),
+    livros,
+  };
+}
+
+type Estante = Awaited<ReturnType<typeof carregarEstante>>;
+
+function montarVideo(
+  obra: Estante["obras"][number],
+  ultimo: Estante["registros"][number] | undefined,
+  situacao: Situacao,
+) {
+  const base = {
+    id: obra.id,
+    version: obra.version,
+    kind: obra.kind as "series" | "film",
+    title: obra.title,
+    release_year: obra.release_year,
+    season_episodes: obra.season_episodes,
+    duration_minutes: obra.duration_minutes,
+    status: obra.status,
+    situacao,
+  };
+  if (obra.kind === "film") {
+    const minuto = ultimo?.film_minute ?? null;
+    return {
+      ...base,
+      temporada: null,
+      vistos: null,
+      totalDaTemporada: null,
+      proximo: null,
+      minuto,
+      percentual: minuto === null ? null : (minuto / (obra.duration_minutes as number)) * 100,
+    };
+  }
+  const posicao = posicaoNaSerie(
+    obra.season_episodes ?? [],
+    ultimo ? { temporada: ultimo.season as number, episodio: ultimo.episode as number } : null,
+  );
+  return {
+    ...base,
+    temporada: posicao.temporada,
+    vistos: posicao.vistos,
+    totalDaTemporada: posicao.total,
+    proximo: posicao.proximo,
+    minuto: null,
+    percentual: posicao.percentual,
+  };
 }

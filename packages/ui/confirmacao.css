@@ -119,6 +119,11 @@
   letter-spacing: var(--mc-type-corpo-tracking);
 }
 
+.confirmacao-erro {
+  margin: var(--mc-space-16) var(--mc-space-28) 0;
+  color: var(--mc-estado-erro);
+}
+
 .confirmacao-recado .confirmacao-recado--alerta {
   background: var(--mc-superficie-alerta);
 }

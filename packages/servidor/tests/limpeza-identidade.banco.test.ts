@@ -272,15 +272,6 @@ it("o vínculo sem código e sem token espera um dia: a troca pode estar no meio
   expect(await contar(VINCULO)).toBe(0);
 });
 
-it("sessão vencida não sai nesta limpeza", async () => {
-  const antes = await contar('identity."session"');
-  await envelhecer('identity."session"', "expiresAt", "40 days");
-
-  await limpar();
-
-  expect(await contar('identity."session"')).toBe(antes);
-});
-
 const daIdentidade = () =>
   ambiente.diagnosticos.filter(
     ({ evento, nome }) => evento === "limpeza" && nome?.startsWith("identity."),
@@ -356,13 +347,106 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
       falha: { tipo: expect.any(String), sqlstate: "23514" },
     },
     { nome: "identity.oauthRefreshToken", codigo: "ok", contagem: 1 },
+    { nome: "identity.deleted_account_tokens", codigo: "ok", contagem: 0 },
     { nome: "identity.answered_consent", codigo: "ok", contagem: 0 },
+    { nome: "identity.registration_daily_slot", codigo: "ok", contagem: 0 },
+    { nome: "identity.password_attempt", codigo: "ok", contagem: 0 },
+    { nome: "identity.password_denial", codigo: "ok", contagem: 0 },
+    { nome: "identity.used_challenge", codigo: "ok", contagem: 0 },
+    { nome: "identity.recovery_rate_limit", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_confirmation", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_delivery_rate", codigo: "ok", contagem: 0 },
+    { nome: "identity.unconfirmed_recovery", codigo: "ok", contagem: 0 },
+    { nome: "identity.password_recovery", codigo: "ok", contagem: 0 },
+    { nome: "identity.session", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
     { nome: "identity.authorization_code_grant", codigo: "ok", contagem: 2 },
+    { nome: "identity.email_outbox", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_sent", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_suppression", codigo: "ok", contagem: 0 },
+    { nome: "identity.registration_rate_limit", codigo: "ok", contagem: 0 },
+    { nome: "identity.recovery_network_rate_limit", codigo: "ok", contagem: 0 },
+    { nome: "identity.daily_network_key", codigo: "ok", contagem: 0 },
+    { nome: "identity.separated_access.vencidas", codigo: "ok", contagem: 0 },
     { nome: "identity.user", codigo: "ok", contagem: 0 },
     { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);
   expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("MARCADOR");
+});
+
+it("limpa só janelas de cadastro já vencidas", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.registration_rate_limit (scope, subject_hash, window_end, attempts)
+     VALUES ('network', $1, now() - interval '1 hour', 1),
+            ('network', $2, now() + interval '1 hour', 1)`,
+    ["a".repeat(43), "b".repeat(43)],
+  );
+  await limpar();
+  const linhas = await ambiente.comoAdmin<{ subject_hash: string }>(
+    "SELECT subject_hash FROM identity.registration_rate_limit ORDER BY subject_hash",
+  );
+  expect(linhas).toEqual([{ subject_hash: "b".repeat(43) }]);
+});
+
+it("limpa só contadores de recuperação que passaram da folga", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.recovery_rate_limit (subject_hash, accepted_at, attempts, allowed, expires_at)
+     VALUES ($1, ARRAY[now()], 1, true, now() - interval '2 days'),
+            ($2, ARRAY[now()], 1, true, now() + interval '1 hour')`,
+    ["a".repeat(43), "b".repeat(43)],
+  );
+  await limpar();
+  const linhas = await ambiente.comoAdmin<{ subject_hash: string }>(
+    "SELECT subject_hash FROM identity.recovery_rate_limit ORDER BY subject_hash",
+  );
+  expect(linhas).toEqual([{ subject_hash: "b".repeat(43) }]);
+});
+
+it("limpa reservas de senha vencidas sem tocar as janelas ativas", async () => {
+  const [velho, atual] = [crypto.randomUUID(), crypto.randomUUID()];
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.password_attempt (id, account_hash, group_hash, created_at, outcome)
+       VALUES ($1, repeat('u', 43), repeat('g', 43), clock_timestamp() - interval '16 minutes', 'failed'),
+              ($2, repeat('v', 43), repeat('h', 43), clock_timestamp(), 'failed')`,
+    [velho, atual],
+  );
+  await limpar();
+  const linhas = await ambiente.comoAdmin<{ id: string }>(
+    "SELECT id FROM identity.password_attempt WHERE id = ANY($1::uuid[])",
+    [[velho, atual]],
+  );
+  expect(linhas).toEqual([{ id: atual }]);
+});
+
+it("preserva recuperação vencida enquanto há mensagem pendente e limpa após o cancelamento", async () => {
+  const pessoa = await ambiente.pessoa();
+  const mensagem = crypto.randomUUID();
+  const token = "z".repeat(43);
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.email_outbox (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
+       VALUES ($1, $2, 'recuperacao', repeat('h', 43), decode('00', 'hex'), now(), now() + interval '1 day')`,
+    [mensagem, pessoa.titular],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at, queued, email_queue_id)
+       VALUES ($1, $2, now() - interval '2 days', true, $3)`,
+    [token, pessoa.titular, mensagem],
+  );
+  await limpar();
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT token_hash FROM identity.password_recovery WHERE token_hash = $1",
+      [token],
+    ),
+  ).toHaveLength(1);
+  await ambiente.comoAdmin("DELETE FROM identity.email_outbox WHERE id = $1", [mensagem]);
+  await limpar();
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT token_hash FROM identity.password_recovery WHERE token_hash = $1",
+      [token],
+    ),
+  ).toHaveLength(0);
 });
 
 const acessoSemConta = async (nome: string) => {
@@ -425,4 +509,50 @@ it("confere de novo ao apagar: a conta que nasce no meio da limpeza segura o ace
 
   await limpar();
   expect(await existe(titular)).toBe(1);
+});
+
+it("o executor apaga sessões vencidas depois da folga e conserva as que ainda valem", async () => {
+  const [vencida, naFolga, viva] = await Promise.all([
+    ambiente.pessoa(),
+    ambiente.pessoa(),
+    ambiente.pessoa(),
+  ]);
+  const expirar = ({ titular }: Pessoa, horas: number) =>
+    ambiente.comoAdmin(
+      'UPDATE identity."session" SET "expiresAt" = now() - make_interval(hours => $2) WHERE "userId" = $1',
+      [titular, horas],
+    );
+  await expirar(vencida, 25);
+  await expirar(naFolga, 23);
+
+  await limpar();
+
+  const presentes = await ambiente.comoAdmin<{ titular: string }>(
+    'SELECT "userId" AS titular FROM identity."session" WHERE "userId" = ANY($1::uuid[])',
+    [[vencida.titular, naFolga.titular, viva.titular]],
+  );
+  expect(new Set(presentes.map(({ titular }) => titular))).toEqual(
+    new Set([naFolga.titular, viva.titular]),
+  );
+});
+
+it("marca apenas o prazo vencido de conta separada e conserva as contas", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.separated_access (user_id, separated_at, expires_at)
+     VALUES ($1, now() - interval '31 days', now() - interval '1 day'),
+            ($2, now(), now() + interval '30 days')`,
+    [c.a.titular, c.b.titular],
+  );
+  await limpar();
+  const marcas = await ambiente.comoAdmin<{ user_id: string; vencida: boolean }>(
+    "SELECT user_id, expired_at IS NOT NULL AS vencida FROM identity.separated_access WHERE user_id = ANY($1::uuid[]) ORDER BY user_id",
+    [[c.a.titular, c.b.titular]],
+  );
+  expect(marcas.find((marca) => marca.user_id === c.a.titular)?.vencida).toBe(true);
+  expect(marcas.find((marca) => marca.user_id === c.b.titular)?.vencida).toBe(false);
+  const contas = await ambiente.comoAdmin(
+    "SELECT owner_id FROM accounts WHERE owner_id = ANY($1::uuid[])",
+    [[c.a.titular, c.b.titular]],
+  );
+  expect(contas).toHaveLength(2);
 });

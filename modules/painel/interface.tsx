@@ -1,13 +1,28 @@
 "use client";
 
-import type { Fuso, Instante } from "@app/base/tempo";
+import { diaCivilDe, type Fuso, type Instante } from "@app/base/tempo";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 /** O Painel recebe seus pontos de extensão de quem monta o aplicativo. */
 import {
   ProvedorDeConsultasDoBloco,
+  useAvisosDeDesligamento,
   useCliente,
+  useConsultaDesligada,
+  useJanelaAberta,
   useRegistrarConsultaDoBloco,
 } from "@app/cliente/interface";
-import { Botao, Icone, type LinkNavegacao, MenuLateral, type NomeIcone, TelaEstado } from "@app/ui";
+import {
+  AcaoDoCabecalho,
+  avisoSemServico,
+  Bloco,
+  Botao,
+  Icone,
+  type LinkNavegacao,
+  MenuLateral,
+  type NomeIcone,
+  Selecao,
+  TelaEstado,
+} from "@app/ui";
 import {
   Component,
   type ComponentType,
@@ -16,43 +31,203 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
 } from "react";
-import { montarCabecalho } from "./dominio.ts";
+import {
+  blocosDeAreasAtivas,
+  calcularVeu,
+  enquadrarCapa,
+  type ItemDoDia,
+  montarCabecalho,
+  selecionarPrioridadesDoDia,
+} from "./dominio.ts";
+import { AreasDoMenu, useAreas } from "./lib/areas.tsx";
+import { LinhaDoPerfilDoPainel, ProvedorDePerfis, usePerfisDoPainel } from "./lib/perfis.tsx";
+
+export { LinhaDoPerfilDoPainel, ProvedorDePerfis };
+
 import foto from "./lib/ceu.webp";
 import "./lib/painel.css";
+
+export { AjustesDeAreas, CONSULTA_DAS_AREAS, SeAtiva, useAreas } from "./lib/areas.tsx";
+export { useBlocosDoPainel } from "./lib/escolha-de-blocos.ts";
 
 export function CabecalhoDoPainel({
   pessoa,
   agora,
   erro,
+  acoes,
+  capa,
+  capitalizarData = false,
 }: {
-  pessoa: { nome: string; fuso: Fuso } | null;
+  capa?: { imagem: string | null; foco: { focus_x: number; focus_y: number } };
+  pessoa: { nome: string; inteiro?: boolean; fuso: Fuso } | null;
   agora: Instante;
   erro: boolean;
+  capitalizarData?: boolean;
+  /** O que quem monta o aplicativo põe no canto do cabeçalho, como o sino. */
+  acoes?: ReactNode;
 }) {
   const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
+  const perfis = usePerfisDoPainel();
+  const fotoRef = useRef<HTMLImageElement>(null);
+  const [posicao, definirPosicao] = useState({ x: 50, y: 50 });
+  const [veu, definirVeu] = useState(1);
+  useEffect(() => {
+    const elemento = fotoRef.current;
+    if (!elemento || !capa?.imagem) return;
+    const atualizar = () => {
+      if (
+        !elemento.naturalWidth ||
+        !elemento.naturalHeight ||
+        !elemento.clientWidth ||
+        !elemento.clientHeight
+      )
+        return;
+      const largura = elemento.naturalWidth;
+      const altura = elemento.naturalHeight;
+      const recorte = enquadrarCapa(largura, altura, elemento.clientWidth, elemento.clientHeight, {
+        x: capa.foco.focus_x / 10000,
+        y: capa.foco.focus_y / 10000,
+      });
+      definirPosicao({
+        x: largura === recorte.largura ? 50 : (recorte.x * 100) / (largura - recorte.largura),
+        y: altura === recorte.altura ? 50 : (recorte.y * 100) / (altura - recorte.altura),
+      });
+    };
+    const observador = new ResizeObserver(atualizar);
+    observador.observe(elemento);
+    elemento.addEventListener("load", atualizar);
+    atualizar();
+    return () => {
+      observador.disconnect();
+      elemento.removeEventListener("load", atualizar);
+    };
+  }, [capa?.imagem, capa?.foco.focus_x, capa?.foco.focus_y]);
+  useLayoutEffect(() => {
+    const elemento = fotoRef.current;
+    const cabeca = elemento?.parentElement;
+    if (!elemento || !cabeca || !capa?.imagem) return;
+    definirVeu(1);
+    const atualizar = () => {
+      if (
+        !elemento.naturalWidth ||
+        !elemento.naturalHeight ||
+        !elemento.clientWidth ||
+        !elemento.clientHeight
+      )
+        return;
+      try {
+        const tema =
+          getComputedStyle(cabeca).getPropertyValue("--mc-capa-tema").trim() === "grafite"
+            ? "grafite"
+            : "claro";
+        const quadro = document.createElement("canvas");
+        quadro.width = elemento.clientWidth;
+        quadro.height = elemento.clientHeight;
+        const ctx = quadro.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.fillStyle = tema === "claro" ? "white" : "black";
+        ctx.fillRect(0, 0, quadro.width, quadro.height);
+        const recorte = enquadrarCapa(
+          elemento.naturalWidth,
+          elemento.naturalHeight,
+          quadro.width,
+          quadro.height,
+          {
+            x: capa.foco.focus_x / 10000,
+            y: capa.foco.focus_y / 10000,
+          },
+        );
+        ctx.drawImage(
+          elemento,
+          recorte.x,
+          recorte.y,
+          recorte.largura,
+          recorte.altura,
+          0,
+          0,
+          quadro.width,
+          quadro.height,
+        );
+        const pixels = ctx.getImageData(0, 0, quadro.width, quadro.height).data;
+        // O extremo de cada canal cobre até combinações piores que as presentes na imagem.
+        const extremo: [number, number, number] = tema === "claro" ? [255, 255, 255] : [0, 0, 0];
+        for (let i = 0; i < pixels.length; i += 4) {
+          for (let canal = 0; canal < 3; canal++) {
+            const atual = extremo[canal] ?? 0;
+            const valor = pixels[i + canal] ?? atual;
+            extremo[canal] = tema === "claro" ? Math.min(atual, valor) : Math.max(atual, valor);
+          }
+        }
+        definirVeu(Math.min(1, Math.ceil(calcularVeu([extremo], tema) * 1000) / 1000));
+      } catch {
+        definirVeu(1);
+      }
+    };
+    const observador = new ResizeObserver(atualizar);
+    observador.observe(elemento);
+    const tema = new MutationObserver(atualizar);
+    tema.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-mc-theme"],
+    });
+    const sistema = matchMedia("(prefers-color-scheme: dark)");
+    sistema.addEventListener("change", atualizar);
+    elemento.addEventListener("load", atualizar);
+    atualizar();
+    return () => {
+      observador.disconnect();
+      tema.disconnect();
+      sistema.removeEventListener("change", atualizar);
+      elemento.removeEventListener("load", atualizar);
+    };
+  }, [capa?.imagem, capa?.foco.focus_x, capa?.foco.focus_y]);
   return (
-    <header className="painel-cabecalho" aria-busy={!pessoa && !erro}>
-      <img className="painel-foto" src={typeof foto === "string" ? foto : foto.src} alt="" />
+    <header
+      className={`painel-cabecalho${capa?.imagem ? " painel-cabecalho--capa" : ""}`}
+      aria-busy={!pessoa && !erro}
+      style={{ "--opacidade-capa": veu }}
+    >
+      <img
+        ref={fotoRef}
+        className="painel-foto"
+        src={capa?.imagem ?? (typeof foto === "string" ? foto : foto.src)}
+        alt=""
+        style={{ "--foco-capa-x": posicao.x, "--foco-capa-y": posicao.y }}
+      />
       <h1 tabIndex={-1}>
         <span>{cabecalho?.saudacao ?? "Olá."}</span>
       </h1>
       {cabecalho && (
         <p>
-          <span>{cabecalho.data}</span>
+          <span>
+            {capitalizarData
+              ? cabecalho.data.charAt(0).toUpperCase() + cabecalho.data.slice(1)
+              : cabecalho.data}
+          </span>
         </p>
       )}
       {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
+      {perfis?.controles}
+      {acoes && <div className="painel-acoes">{acoes}</div>}
     </header>
   );
 }
 
+export type ReferenciaDaLeitura = { origem: "servico" | "copia"; hora: Instante };
+
 export interface BlocoDoPainel {
   id: string;
+  /** O módulo dono, quando não tem o mesmo nome do bloco. */
+  modulo?: string;
   titulo: string;
-  Bloco: ComponentType;
+  Bloco: ComponentType<{ aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined }>;
   lugar: { coluna: "larga" | "estreita"; ordem: number };
+  /** Modelos em que o bloco aparece inicialmente; ausente vale para todos. */
+  modelos?: readonly ("trabalho" | "faculdade")[];
   acompanhamento: {
     consulta: string;
     useLeitura: () => {
@@ -60,6 +235,8 @@ export interface BlocoDoPainel {
       fuso: Fuso | null;
       demorado: boolean;
       atualizadoEm: number | null;
+      /** Quando a casca informa a origem, o horário do cache deixa de valer como referência. */
+      referencia?: ReferenciaDaLeitura | null;
       tentarDeNovo: () => void;
     };
   };
@@ -67,23 +244,30 @@ export interface BlocoDoPainel {
 
 export interface TelaRegistrada {
   id: string;
+  /** O módulo dono, quando não tem o mesmo nome da tela. */
+  modulo?: string;
   titulo: string;
   endereco: string;
   icone: NomeIcone;
   Tela: ComponentType;
   Contador?: ComponentType;
+  /** Só telas que declaram explicitamente recebem o assistente. */
+  aceitaAssistente?: boolean;
 }
 
-export interface SecaoDeAjustes {
-  id: string;
+interface PosicaoDaSecao {
   modulo: string;
-  titulo: string;
   icone: NomeIcone;
   endereco: `/ajustes/${string}`;
   lugar: { coluna: "estreita" | "larga"; ordem: number };
   precisaDeInternet: boolean;
-  Secao: ComponentType;
 }
+
+export type SecaoDeAjustes = { id: string; titulo: string; Secao: ComponentType } & (
+  | PosicaoDaSecao
+  // A casca instalada anterior ainda registra apenas o perfil, na coluna estreita.
+  | { [Campo in keyof PosicaoDaSecao]?: never }
+);
 
 class FronteiraDoBloco extends Component<
   { titulo: string; reler: () => Promise<void>; children: ReactNode },
@@ -92,6 +276,9 @@ class FronteiraDoBloco extends Component<
   override state = { falhou: false, tentando: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   private tentar = async () => {
     this.setState({ tentando: true });
@@ -118,54 +305,76 @@ class FronteiraDoBloco extends Component<
   }
 }
 
+function CabecalhoDosAjustes() {
+  const perfis = usePerfisDoPainel();
+  return (
+    <div className="ajustes-cabecalho">
+      <div>
+        <h1 tabIndex={-1}>Ajustes</h1>
+        <p>Conta e preferências</p>
+      </div>
+      <div className="ajustes-acoes">
+        {/* O sino ao lado de "Personalizar", como nas outras telas (20-854). */}
+        <AcaoDoCabecalho />
+        {perfis?.controles}
+      </div>
+    </div>
+  );
+}
+
 function Ajustes({
   secoes,
   semInternet,
+  blocos,
 }: {
   secoes: readonly SecaoDeAjustes[];
   semInternet: boolean;
+  blocos: readonly BlocoDoPainel[] | undefined;
 }) {
-  const colunas = (["estreita", "larga"] as const).map((coluna) =>
-    secoes
-      .filter(({ lugar }) => lugar.coluna === coluna)
-      .sort((a, b) => a.lugar.ordem - b.lugar.ordem),
-  );
+  const colunas = (["estreita", "larga"] as const).map((coluna) => ({
+    coluna,
+    secoes: secoes
+      .filter(({ lugar }) => (lugar?.coluna ?? "estreita") === coluna)
+      .sort((a, b) => (a.lugar?.ordem ?? 1) - (b.lugar?.ordem ?? 1)),
+  }));
 
-  return (
+  const pagina = (
     <div className="ajustes">
-      <h1 tabIndex={-1}>Ajustes</h1>
-      <p>Conta e preferências</p>
+      <CabecalhoDosAjustes />
       <div className="ajustes-grade">
-        {colunas.map((secoesDaColuna) => {
-          const coluna = secoesDaColuna[0]?.lugar.coluna;
-          return (
-            coluna && (
-              <div key={coluna} className="ajustes-coluna">
-                {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
-                  <div key={id} id={`ajustes-${id}`}>
-                    {semInternet && precisaDeInternet ? (
-                      <TelaEstado
-                        titulo={titulo}
-                        descricao="Esta seção precisa de internet."
-                        icone="offline"
-                      />
-                    ) : (
-                      <ProvedorDeConsultasDoBloco>
-                        {(reler) => (
-                          <FronteiraDoBloco titulo={titulo} reler={reler}>
-                            <Secao />
-                          </FronteiraDoBloco>
-                        )}
-                      </ProvedorDeConsultasDoBloco>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )
-          );
-        })}
+        {colunas.map(({ coluna, secoes: secoesDaColuna }) =>
+          secoesDaColuna.length > 0 ? (
+            <div key={coluna} className="ajustes-coluna">
+              {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
+                <div key={id} id={`ajustes-${id}`}>
+                  {semInternet && precisaDeInternet ? (
+                    <TelaEstado
+                      titulo={titulo}
+                      descricao={avisoSemServico("Esta seção precisa de internet.")}
+                      icone="offline"
+                    />
+                  ) : (
+                    <ProvedorDeConsultasDoBloco>
+                      {(reler) => (
+                        <FronteiraDoBloco titulo={titulo} reler={reler}>
+                          <Secao />
+                        </FronteiraDoBloco>
+                      )}
+                    </ProvedorDeConsultasDoBloco>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : null,
+        )}
       </div>
     </div>
+  );
+  if (!blocos) return pagina;
+  return (
+    <ProvedorDePerfis registros={blocos} emAjustes>
+      {pagina}
+    </ProvedorDePerfis>
   );
 }
 
@@ -176,6 +385,9 @@ class FronteiraDaTela extends Component<
   override state = { falhou: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   override render() {
     if (!this.state.falhou) return this.props.children;
@@ -201,6 +413,9 @@ class FronteiraDoContador extends Component<{ children: ReactNode }, { falhou: b
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     return this.state.falhou ? null : this.props.children;
   }
@@ -213,6 +428,9 @@ class FronteiraDaParte extends Component<
   override state = { falhou: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;
@@ -247,28 +465,53 @@ const LinkDoMenu: LinkNavegacao = ({ destino, children, onClick, ...props }) => 
   );
 };
 
+/** A área que a operação desligou. A região fica sempre na tela, para o leitor anunciar. */
+function AvisosDeDesligamento() {
+  return (
+    <div role="status">
+      {useAvisosDeDesligamento().map((frase) => (
+        <p className="aviso-desligado" key={frase}>
+          <Icone nome="aviso" tamanho={20} />
+          <span>{frase}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ComAcompanhamento({
   bloco,
   acompanhamento,
+  aoAbrir,
 }: {
-  bloco: ComponentType;
+  bloco: BlocoDoPainel["Bloco"];
   acompanhamento: BlocoDoPainel["acompanhamento"];
+  aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined;
 }) {
   useRegistrarConsultaDoBloco(acompanhamento.consulta);
   const leitura = acompanhamento.useLeitura();
   const { relogio } = useCliente();
+  const { referencia, atualizadoEm } = leitura;
+  let horaDosDados: number | null = null;
+  if (referencia) horaDosDados = Date.parse(referencia.hora);
+  else if (referencia === undefined && atualizadoEm) {
+    horaDosDados = Date.parse(relogio.agora()) - (Date.now() - atualizadoEm);
+  }
   const atualizacao =
-    leitura.disponivel && leitura.atualizadoEm && leitura.fuso
+    leitura.disponivel && leitura.fuso && horaDosDados !== null
       ? new Intl.DateTimeFormat("pt-BR", {
           timeZone: leitura.fuso,
           hour: "2-digit",
           minute: "2-digit",
-        }).format(new Date(Date.parse(relogio.agora()) - (Date.now() - leitura.atualizadoEm)))
+        }).format(horaDosDados)
       : null;
+  const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
   const Bloco = bloco;
+  // Área desligada: o Painel segue sem o bloco. Ele fica montado e volta quando ela voltar.
+  const desligado = useConsultaDesligada(acompanhamento.consulta);
   return (
-    <div className="bloco-registrado">
-      <Bloco />
+    <div className="bloco-registrado" hidden={desligado}>
+      <Bloco aoAbrir={aoAbrir} />
       {leitura.demorado && (
         <div role="status">
           Ainda carregando.{" "}
@@ -277,7 +520,15 @@ function ComAcompanhamento({
           </Botao>
         </div>
       )}
-      {atualizacao && <p className="bloco-atualizacao">Atualizado às {atualizacao}</p>}
+      {atualizacao ? (
+        <p className="bloco-atualizacao">
+          {rotulo} {atualizacao}
+        </p>
+      ) : (
+        <p className="bloco-atualizacao bloco-atualizacao--reserva" aria-hidden="true">
+          Atualizado às 00:00
+        </p>
+      )}
     </div>
   );
 }
@@ -302,47 +553,349 @@ function validarBloco(registro: BlocoDoPainel) {
 }
 
 /** Aplica o acompanhamento e a fronteira a qualquer bloco registrado. */
-export function BlocoRegistrado({ registro }: { registro: BlocoDoPainel }) {
+export function BlocoRegistrado({
+  registro,
+  aoAbrir,
+}: {
+  registro: BlocoDoPainel;
+  aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined;
+}) {
   validarBloco(registro);
   const { titulo, Bloco, acompanhamento } = registro;
   return (
     <ProvedorDeConsultasDoBloco>
       {(reler) => (
         <FronteiraDoBloco titulo={titulo} reler={reler}>
-          <ComAcompanhamento bloco={Bloco} acompanhamento={acompanhamento} />
+          <ComAcompanhamento bloco={Bloco} acompanhamento={acompanhamento} aoAbrir={aoAbrir} />
         </FronteiraDoBloco>
       )}
     </ProvedorDeConsultasDoBloco>
   );
 }
 
-export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
+export type ItemSeuDia = ItemDoDia & {
+  origem: string;
+  selecionar: () => void;
+  concluir?: (valor: boolean) => void;
+};
+export type FonteDoSeuDia = {
+  id: string;
+  mensagem: string;
+  itens: ItemSeuDia[];
+  erro: unknown;
+  carregando: boolean;
+  tentarDeNovo: () => void;
+};
+
+export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fuso: Fuso | null }) {
+  const { relogio, navegacao } = useCliente();
+  const [desfazer, setDesfazer] = useState<ItemSeuDia | null>(null);
+  const [restituido, setRestituido] = useState<ItemSeuDia | null>(null);
+  const [removidos, setRemovidos] = useState<ReadonlySet<string>>(new Set());
+  const regiao = useRef<HTMLDivElement>(null);
+  const alturaGuardada = useRef<number | null>(null);
+  const precisaFoco = useRef(false);
+  const [alturaReservada, setAlturaReservada] = useState<number | null>(null);
+
+  // Enquanto alguém opera um bloco abaixo, preserve a posição dos seus controles.
+  useEffect(() => {
+    let ponteiroAbaixo = false;
+    let focoAbaixo = false;
+    const abaixo = (alvo: EventTarget | null) => {
+      const atual = regiao.current;
+      return (
+        alvo instanceof Node &&
+        atual !== null &&
+        atual.parentElement?.contains(alvo) === true &&
+        !atual.contains(alvo) &&
+        Boolean(atual.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+    };
+    const atualizar = () => {
+      if (ponteiroAbaixo || focoAbaixo) {
+        if (alturaGuardada.current === null && regiao.current) {
+          const altura = regiao.current.getBoundingClientRect().height;
+          if (altura > 0) {
+            alturaGuardada.current = altura;
+            setAlturaReservada(altura);
+          }
+        }
+      } else if (alturaGuardada.current !== null) {
+        alturaGuardada.current = null;
+        setAlturaReservada(null);
+      }
+    };
+    const sobre = (evento: PointerEvent) => {
+      ponteiroAbaixo = abaixo(evento.target);
+      atualizar();
+    };
+    const saiu = (evento: PointerEvent) => {
+      ponteiroAbaixo = abaixo(evento.relatedTarget);
+      atualizar();
+    };
+    const entrouFoco = (evento: FocusEvent) => {
+      focoAbaixo = abaixo(evento.target);
+      atualizar();
+    };
+    const saiuFoco = (evento: FocusEvent) => {
+      focoAbaixo = abaixo(evento.relatedTarget);
+      atualizar();
+    };
+    document.addEventListener("pointerover", sobre);
+    document.addEventListener("pointerout", saiu);
+    document.addEventListener("focusin", entrouFoco);
+    document.addEventListener("focusout", saiuFoco);
+    return () => {
+      document.removeEventListener("pointerover", sobre);
+      document.removeEventListener("pointerout", saiu);
+      document.removeEventListener("focusin", entrouFoco);
+      document.removeEventListener("focusout", saiuFoco);
+    };
+  }, []);
+  const falhouTarefa = fontes.some((fonte) => fonte.id === "tarefas" && Boolean(fonte.erro));
+  useEffect(() => {
+    if (falhouTarefa) {
+      setRemovidos(new Set());
+      setDesfazer(null);
+      setRestituido(null);
+    }
+  }, [falhouTarefa]);
+
+  const agora = relogio.agora();
+  // Área desativada não propõe o que fazer hoje. Cada fonte leva o nome do seu módulo.
+  const { desativadas } = useAreas();
+  const ativas = fontes.filter((fonte) => !desativadas.has(fonte.id));
+  const declarados = ativas.flatMap((fonte) => fonte.itens);
+  const restituiuNaFonte =
+    restituido !== null && declarados.some((item) => item.registro === restituido.registro);
+  useEffect(() => {
+    if (restituiuNaFonte) setRestituido(null);
+  }, [restituiuNaFonte]);
+  if (restituido && !restituiuNaFonte) declarados.push(restituido);
+  const itensComAcoes = declarados
+    .filter((item) => !removidos.has(item.registro))
+    .map((item) => {
+      const acao = declarados.find(
+        (outro) => outro.registro === item.registro && outro.concluir,
+      )?.concluir;
+      return acao ? { ...item, concluir: acao } : item;
+    });
+  const itens = fuso ? selecionarPrioridadesDoDia(itensComAcoes, agora, fuso, 4) : [];
+  const falhas = ativas.filter((fonte) => fonte.erro);
+  const carregando = ativas.some((fonte) => fonte.carregando);
+  const vazio = !itens.length && !falhas.length && !carregando && !desfazer;
+  useLayoutEffect(() => {
+    if (!vazio && alturaGuardada.current !== null && regiao.current) {
+      const altura = regiao.current.getBoundingClientRect().height;
+      if (altura > alturaGuardada.current) {
+        alturaGuardada.current = altura;
+        setAlturaReservada(altura);
+      }
+    }
+    if (precisaFoco.current) {
+      precisaFoco.current = false;
+      const controle = regiao.current?.querySelector<HTMLElement>(
+        ".seu-dia-lista input:not(:disabled), .seu-dia-desfazer",
+      );
+      controle?.focus();
+    }
+  });
+  if (vazio && alturaReservada === null) return null;
+  const hoje = fuso ? diaCivilDe(agora, fuso) : null;
+  const detalhe = (item: ItemSeuDia) =>
+    item.dia < (hoje ?? "")
+      ? `Atrasado desde ${item.dia.slice(8, 10)}/${item.dia.slice(5, 7)}`
+      : item.dia === hoje
+        ? (item.hora ?? "hoje")
+        : `${item.dia.slice(8, 10)}/${item.dia.slice(5, 7)}${item.hora ? ` às ${item.hora}` : ""}`;
+  return (
+    <div
+      ref={regiao}
+      className="seu-dia seu-dia-reservado"
+      style={{ "--altura-seu-dia": alturaReservada === null ? undefined : `${alturaReservada}px` }}
+    >
+      <div className="seu-dia-modelo" aria-hidden="true">
+        <section className="bloco bloco--cabecalho">
+          <header className="bloco-cabecalho" />
+          <ul className="seu-dia-lista">
+            <li>
+              <span className="selecao">
+                <span className="selecao-caixa" />
+              </span>
+              <button type="button" disabled tabIndex={-1}>
+                <strong>Tarefa</strong>
+                <span>Tarefas</span>
+              </button>
+              <span>Atrasado desde 00/00</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+      {!vazio && (
+        <div className="seu-dia-conteudo">
+          <Bloco
+            titulo="Seu dia"
+            icone="calendar-days"
+            acao={
+              itens.length > 3 ? (
+                <Botao variante="texto" onClick={() => navegacao.irPara("/tarefas")}>
+                  Ver tudo
+                </Botao>
+              ) : undefined
+            }
+          >
+            {carregando && (
+              <p role="status" className={itens.length ? "leitor" : undefined}>
+                Carregando prioridades…
+              </p>
+            )}
+            {falhas.map((fonte) => (
+              <p role="status" key={fonte.id}>
+                {fonte.mensagem}{" "}
+                <Botao variante="texto" onClick={fonte.tentarDeNovo}>
+                  Tentar novamente
+                </Botao>
+              </p>
+            ))}
+            {itens.length > 0 && (
+              <ul className="seu-dia-lista">
+                {itens.slice(0, 3).map((item) => (
+                  <li key={item.registro}>
+                    {item.concluir && (
+                      <Selecao
+                        somenteCaixa
+                        rotulo={`Concluir ${item.titulo}`}
+                        checked={false}
+                        onChange={() => {
+                          precisaFoco.current = true;
+                          setRestituido(null);
+                          setDesfazer(item);
+                          setRemovidos((atual) => new Set([...atual, item.registro]));
+                          item.concluir?.(true);
+                        }}
+                      />
+                    )}
+                    <button type="button" onClick={item.selecionar}>
+                      <strong>{item.titulo}</strong>
+                      <span>{item.origem}</span>
+                    </button>
+                    <span>{detalhe(item)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {desfazer && (
+              <p role="status">
+                Tarefa concluída.{" "}
+                <Botao
+                  variante="texto"
+                  className="seu-dia-desfazer"
+                  onClick={() => {
+                    desfazer.concluir?.(false);
+                    setRestituido(desfazer);
+                    setRemovidos((atual) => {
+                      const proximo = new Set(atual);
+                      proximo.delete(desfazer.registro);
+                      return proximo;
+                    });
+                    setDesfazer(null);
+                  }}
+                >
+                  Desfazer
+                </Botao>
+              </p>
+            )}
+          </Bloco>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Painel({
+  blocos,
+  seuDia,
+  JanelaDeTarefasDoPainel,
+}: {
+  blocos: readonly BlocoDoPainel[];
+  seuDia?: ReactNode;
+  JanelaDeTarefasDoPainel?:
+    | ComponentType<{ acionador: HTMLButtonElement; aoFechar: () => void }>
+    | undefined;
+}) {
+  const janelaDasTarefas = useJanelaAberta<HTMLButtonElement>();
+  const perfis = usePerfisDoPainel();
+  const selecionados = perfis
+    ? perfis.blocos.flatMap((escolha, indice) => {
+        const registro = blocos.find((item) => item.id === escolha.id);
+        return registro
+          ? [{ ...registro, lugar: { coluna: escolha.tamanho, ordem: indice + 1 } }]
+          : [];
+      })
+    : blocos;
   const lugares = new Set<string>();
-  for (const bloco of blocos) {
+  for (const bloco of selecionados) {
     validarBloco(bloco);
     const chave = `${bloco.lugar.coluna}:${bloco.lugar.ordem}`;
     if (lugares.has(chave)) throw new Error(`Dois blocos ocupam o mesmo lugar: ${chave}.`);
     lugares.add(chave);
   }
-  const larga = blocos
+  return (
+    <>
+      <Colunas
+        blocos={selecionados}
+        seuDia={seuDia}
+        temPerfil={!!perfis}
+        abrirTarefas={
+          JanelaDeTarefasDoPainel ? (acionador) => janelaDasTarefas.abrir(acionador) : undefined
+        }
+      />
+      {JanelaDeTarefasDoPainel &&
+        janelaDasTarefas.montar((acionador, fechar) => (
+          <JanelaDeTarefasDoPainel acionador={acionador} aoFechar={fechar} />
+        ))}
+    </>
+  );
+}
+
+function Colunas({
+  blocos,
+  seuDia,
+  temPerfil,
+  abrirTarefas,
+}: {
+  blocos: readonly BlocoDoPainel[];
+  seuDia?: ReactNode;
+  temPerfil: boolean;
+  abrirTarefas?: ((acionador: HTMLButtonElement) => void) | undefined;
+}) {
+  // A área desativada não altera a posição guardada no perfil.
+  const { desativadas } = useAreas();
+  const ativos = blocosDeAreasAtivas(blocos, desativadas);
+  const larga = ativos
     .filter((bloco) => bloco.lugar.coluna === "larga")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
-  const estreita = blocos
+  const estreita = ativos
     .filter((bloco) => bloco.lugar.coluna === "estreita")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
+  const ordemDoSeuDia = Math.max(0, ...ativos.map((bloco) => bloco.lugar.ordem)) + 1;
   const classe =
-    larga.length && estreita.length
+    (larga.length || seuDia) && estreita.length
       ? "painel-blocos--duas"
       : estreita.length
         ? "painel-blocos--estreita"
         : "";
   return (
     <div className="painel">
+      {temPerfil && ativos.length === 0 && (
+        <p role="status">Nenhum bloco está visível neste perfil.</p>
+      )}
       <div className={`painel-blocos ${classe}`}>
         {[larga, estreita]
-          .filter((coluna) => coluna.length > 0)
-          .map((coluna) => (
-            <div className="painel-coluna" key={coluna[0]?.lugar.coluna}>
+          .map((coluna, indice) => ({ coluna, larga: indice === 0 }))
+          .filter(({ coluna, larga }) => coluna.length > 0 || (larga && seuDia))
+          .map(({ coluna, larga }) => (
+            <div className="painel-coluna" key={larga ? "larga" : "estreita"}>
               {coluna.map((registro) => (
                 <div
                   key={registro.id}
@@ -351,9 +904,17 @@ export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
                     "--coluna-do-bloco": registro.lugar.coluna === "estreita" ? 1 : 0,
                   }}
                 >
-                  <BlocoRegistrado registro={registro} />
+                  <BlocoRegistrado
+                    registro={registro}
+                    aoAbrir={registro.id === "tarefas" ? abrirTarefas : undefined}
+                  />
                 </div>
               ))}
+              {larga && seuDia && (
+                <div style={{ "--ordem-do-bloco": ordemDoSeuDia, "--coluna-do-bloco": 0 }}>
+                  {seuDia}
+                </div>
+              )}
             </div>
           ))}
       </div>
@@ -401,7 +962,9 @@ export function Estrutura({
   secoes,
   navegacao,
   primeiroAcesso,
+  blocosDosAjustes,
   semInternet = false,
+  busca,
 }: {
   telas: readonly TelaRegistrada[];
   nome: string;
@@ -414,7 +977,11 @@ export function Estrutura({
   secoes: readonly SecaoDeAjustes[];
   navegacao: { endereco: string; irPara(destino: string): void };
   primeiroAcesso?: ReactNode;
+  /** Os blocos do Painel, para Ajustes abrir os perfis. Sem eles, a tela não oferece a troca. */
+  blocosDosAjustes?: readonly BlocoDoPainel[];
   semInternet?: boolean;
+  /** A busca do aplicativo, no alto do menu. Quem monta o app entrega: o Painel não a conhece. */
+  busca?: ReactNode;
 }) {
   const { endereco } = navegacao;
   const conteudo = useRef<HTMLElement>(null);
@@ -442,16 +1009,45 @@ export function Estrutura({
       const item = nav.querySelector("a:focus") ?? nav.querySelector('a[aria-current="page"]');
       if (item) mostrarNoMenu(nav, item);
     };
+    // O ajuste continua enquanto o menu recebe conteúdo; só um gesto da pessoa o encerra.
+    let pessoaInteragiu = false;
+    const ajustar = () => {
+      if (!pessoaInteragiu) emVista();
+    };
+    const larguras = new ResizeObserver(ajustar);
+    const mudancas = new MutationObserver(() => {
+      if (pessoaInteragiu) return;
+      for (const item of nav.querySelectorAll("a")) larguras.observe(item);
+      ajustar();
+    });
+    const pararAjuste = () => {
+      pessoaInteragiu = true;
+      larguras.disconnect();
+      mudancas.disconnect();
+    };
+    emVista();
     nav.addEventListener("focusin", emVista);
-    // Avisa ao começar e quando um item muda de largura, como na chegada do contador.
-    const larguras = new ResizeObserver(emVista);
+    nav.addEventListener("wheel", pararAjuste, { passive: true });
+    nav.addEventListener("touchstart", pararAjuste, { passive: true });
+    nav.addEventListener("pointerdown", pararAjuste);
+    nav.addEventListener("keydown", pararAjuste);
     for (const alvo of [nav, ...nav.querySelectorAll("a")]) larguras.observe(alvo);
+    mudancas.observe(nav, { childList: true, subtree: true, characterData: true });
     return () => {
       nav.removeEventListener("focusin", emVista);
-      larguras.disconnect();
+      nav.removeEventListener("wheel", pararAjuste);
+      nav.removeEventListener("touchstart", pararAjuste);
+      nav.removeEventListener("pointerdown", pararAjuste);
+      nav.removeEventListener("keydown", pararAjuste);
+      pararAjuste();
     };
   }, [endereco]);
   const atual = telas.find((tela) => tela.endereco === endereco);
+  const { desativadas, foraDoMenu } = useAreas();
+  // Fora do menu, o endereço continua abrindo a tela: a lista completa serve ao conteúdo.
+  const noMenu = telas.filter((tela) => !foraDoMenu.has(tela.modulo ?? tela.id));
+  const areasDoMenu = new Set(telas.map((tela) => tela.modulo ?? tela.id));
+  const atualDesativada = atual && desativadas.has(atual.modulo ?? atual.id);
   const ajustes = endereco === "/ajustes" || idDaSecao !== undefined;
   const tituloDaAba =
     endereco === "/primeiro-acesso"
@@ -486,7 +1082,7 @@ export function Estrutura({
         <FronteiraDaParte
           reserva={
             <nav aria-label="Navegação principal">
-              {telas.map((tela) => (
+              {noMenu.map((tela) => (
                 <a
                   key={tela.id}
                   href={tela.endereco}
@@ -504,9 +1100,10 @@ export function Estrutura({
           <MenuLateral
             titulo={nome}
             marca={marca}
+            busca={busca && <FronteiraDaParte reserva={null}>{busca}</FronteiraDaParte>}
             rotuloNavegacao="Navegação principal"
             navegacao={LinkDoMenu}
-            itens={telas.map((tela) => ({
+            itens={noMenu.map((tela) => ({
               href: tela.endereco,
               rotulo: tela.titulo,
               icone: tela.icone,
@@ -541,10 +1138,22 @@ export function Estrutura({
           <Icone nome="aviso" tamanho={20} />
           <span>Esta janela é estreita. Você pode continuar.</span>
         </div>
+        <AvisosDeDesligamento />
+        {atualDesativada && !ajustes && (
+          <p className="aviso-desligado" role="status">
+            <Icone nome="aviso" tamanho={20} />
+            <span>Você desativou {atual.titulo}. Aqui dá para ler, mas não para mudar.</span>
+            <Botao variante="texto" onClick={() => navegacao.irPara("/ajustes/areas")}>
+              Reativar em Ajustes
+            </Botao>
+          </p>
+        )}
         {endereco === "/primeiro-acesso" && primeiroAcesso ? (
           primeiroAcesso
         ) : ajustes ? (
-          <Ajustes secoes={secoes} semInternet={semInternet} />
+          <AreasDoMenu.Provider value={areasDoMenu}>
+            <Ajustes secoes={secoes} semInternet={semInternet} blocos={blocosDosAjustes} />
+          </AreasDoMenu.Provider>
         ) : atual ? (
           <FronteiraDaTela
             key={atual.id}

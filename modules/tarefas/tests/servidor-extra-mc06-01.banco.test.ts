@@ -2,7 +2,7 @@ import type { Contexto } from "@app/servidor/modulo";
 import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { tarefasNoServidor } from "../servidor.ts";
-import { abrirTarefas, criar } from "./apoio.ts";
+import { abrirTarefas, criar, tarefasDaCopia } from "./apoio.ts";
 
 let ambiente: Ambiente;
 let pessoa: Pessoa;
@@ -41,7 +41,7 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
     due_time: "08:30",
   });
   await pessoa.comando("excluirTarefa", { entity_id: id, observed_version: 1 });
-  const comoPessoa = <T>(acao: "exportar" | "excluir") =>
+  const comoPessoa = <T>(acao: "exportar" | "excluirDoTitular") =>
     ambiente.banco.comoPessoa(
       pessoa.titular,
       async (banco) =>
@@ -52,10 +52,20 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
           agora: ambiente.relogio.agora(),
         } as Contexto)) as T,
     );
-  const exportado = await comoPessoa<{ tarefas: { id: string; deleted_at: Date | null }[] }>(
-    "exportar",
+  const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
+    ({ tipo }) => tipo === "tarefas",
   );
-  expect(exportado.tarefas).toEqual(
+  if (!parte) throw new Error("Falta a parte paginada de tarefas.");
+  const pagina = await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    parte.ler(
+      { banco, titular: pessoa.titular, fuso: "UTC", agora: ambiente.relogio.agora() } as Contexto,
+      null,
+      100,
+    ),
+  );
+  const exportado = await tarefasDaCopia(ambiente, pessoa);
+  expect(pagina.linhas).toEqual(exportado);
+  expect(exportado).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         id,
@@ -74,6 +84,7 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
   expect((await restaurar()).corpo.receipt).toMatchObject({ result: "applied", version: 3 });
   expect((await restaurar()).corpo.receipt).toMatchObject({ result: "applied", version: 4 });
   await pessoa.comando("excluirTarefa", { entity_id: id, observed_version: 4 });
-  await comoPessoa("excluir");
-  expect(await comoPessoa("exportar")).toEqual({ tarefas: [] });
+  await comoPessoa("excluirDoTitular");
+  expect(await tarefasDaCopia(ambiente, pessoa)).toEqual([]);
+  expect(await comoPessoa("exportar")).toEqual({ posicoes: [] });
 });

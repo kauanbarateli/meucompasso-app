@@ -11,6 +11,8 @@ export interface PedidoExterno {
    */
   chave: string;
   tipo: string;
+  /** A conta do aplicativo, para o conector buscar a credencial. Nunca vai à origem. */
+  titular: string;
   /** A conta conectada. */
   conta: string;
   /** O identificador na origem. */
@@ -18,6 +20,8 @@ export interface PedidoExterno {
   mudancas: readonly { campo: string; antes: string | null; depois: string | null }[];
   /** A versão que a pessoa viu. A origem que mudou desde então não é sobrescrita. */
   versaoObservada: string | null;
+  /** Quando a execução foi registrada, para comparar evidência posterior na origem. */
+  chamadoEm?: string | null;
 }
 
 /**
@@ -27,8 +31,11 @@ export interface PedidoExterno {
 export type RespostaExterna =
   | { situacao: "feito" }
   | { situacao: "versao_mudou"; versao: string; atual: Record<string, string | null> }
+  | { situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida" }
   | { situacao: "sem_permissao" }
-  | { situacao: "limite_de_uso"; esperarSegundos: number };
+  | { situacao: "recusado"; motivo: "list_changed" | "rejected" }
+  /** `semResposta`: a origem não respondeu antes do envio. Adia igual, mas ninguém pediu espera. */
+  | { situacao: "limite_de_uso"; esperarSegundos: number; semResposta?: true };
 
 export type Conferencia =
   { situacao: "encontrado" } | { situacao: "nada_mudou" } | { situacao: "nao_da_para_provar" };
@@ -42,11 +49,15 @@ export interface Conector {
    * conhecido, e a ausência nunca prova.
    */
   gravaAteMs: number | null;
+  /** A confirmação vinda de um app do Mac abaixo desta versão é recusada. Ausente: qualquer um. */
+  appMinimo?: string;
   /**
    * Chama a origem uma vez, sem nova tentativa por conta própria. Lançar, ou não voltar antes
    * de o sinal abortar, quer dizer que a resposta se perdeu.
    */
   executar(pedido: PedidoExterno, sinal: AbortSignal): Promise<RespostaExterna>;
+  /** Só lê a origem para renovar a proposta; nunca chama uma escrita. */
+  revalidar?(pedido: PedidoExterno, sinal: AbortSignal): Promise<RespostaExterna>;
   /** Só lê. */
   conferir(pedido: PedidoExterno, sinal: AbortSignal): Promise<Conferencia>;
 }

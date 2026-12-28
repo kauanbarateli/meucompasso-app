@@ -3,19 +3,13 @@
     import OSLog
     import WebKit
 
-    /// A janela do ensaio não toma o teclado de quem usa o Mac, e por isso o WebKit não desenharia o
-    /// foco. Só no ensaio, ela se diz ativa: o que se vê é o que a pessoa vê com o app à frente.
-    private final class JanelaComoAtiva: NSWindow {
-        override var isKeyWindow: Bool { true }
-        override var isMainWindow: Bool { true }
-    }
-
     /// Só existe na compilação de ensaio (`-DENSAIO`): um roteiro de fora conduz o app pela
     /// entrada e pela saída padrão, uma ordem em JSON por linha.
     @MainActor
     final class Ensaio {
         private var abertosFora: [String] = []
         private var morrer = false
+        private let provaDaJanela = EnsaioDaJanela()
 
         /// Entre receber a renovação e gravar: como o sistema encerrando o app naquele ponto.
         func antesDeGravar() {
@@ -27,6 +21,7 @@
         }
 
         func comecar(casca: Casca, janela: NSWindow, pastaDeDados: URL) {
+            janela.delegate = provaDaJanela
             let ordens = AsyncStream<String> { fila in
                 Thread.detachNewThread {
                     while let linha = readLine() { fila.yield(linha) }
@@ -50,6 +45,8 @@
         {
             let marca = pasta.appendingPathComponent("marca-de-ensaio.txt")
             switch ordem["acao"] {
+            case "janelaDeEnsaio":
+                return await provaDaJanela.cumprir(ordem["comando"], valor: ordem["valor"], janela: janela)
             case "estado":
                 let menus = NSApp.mainMenu?.items.map { item in
                     [item.submenu?.title ?? ""] + (item.submenu?.items.map(\.title).filter { !$0.isEmpty } ?? [])
@@ -72,6 +69,12 @@
                 for item in (NSApp.mainMenu?.items ?? []).flatMap({ $0.submenu?.items ?? [] })
                 where item.title == ordem["item"] {
                     if let acao = item.action {
+                        // Encerrar espera a resposta num laço próprio. Chamado de dentro desta tarefa,
+                        // ele prenderia a fila principal, e o ensaio pararia de atender.
+                        if acao == #selector(NSApplication.terminate(_:)) {
+                            NSApp.perform(acao, with: item, afterDelay: 0)
+                            return ["feito": true]
+                        }
                         return ["feito": NSApp.sendAction(acao, to: item.target, from: item)]
                     }
                 }
@@ -115,7 +118,7 @@
             // Onde um segredo poderia ter ficado: os arquivos do próprio app, que outro programa
             // não lê sem permissão, e o que este processo registrou.
             case "procurar":
-                return Self.procurar(ordem["valor"] ?? "")
+                return Self.procurar((ordem["valor"] ?? "").split(separator: "\n").map(String.init))
             case "morrerAntesDeGravar":
                 morrer = true
                 return ["feito": true]
@@ -125,7 +128,8 @@
                 janela.setContentSize(NSSize(width: largura, height: altura))
                 return ["feito": true]
             case "comoAtiva":
-                object_setClass(janela, JanelaComoAtiva.self)
+                guard let principal = janela as? JanelaPrincipal else { return ["feito": false] }
+                principal.comoAtivaNoEnsaio = true
                 janela.makeFirstResponder(casca.webView)
                 NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: janela)
                 return ["feito": true]
@@ -136,26 +140,38 @@
             }
         }
 
-        private static func procurar(_ valor: String) -> [String: Any] {
-            let alvo = Data(valor.utf8)
+        /// Vários valores numa leitura só: os arquivos e o registro são grandes, e relê-los a cada
+        /// segredo passava do prazo do caso.
+        private static func procurar(_ valores: [String]) -> [String: Any] {
+            let alvos = valores.map { Data($0.utf8) }
             let raiz = URL(fileURLWithPath: NSHomeDirectory())
-            var (achados, lidos) = ([String](), 0)
+            var (achados, lidos) = (valores.map { _ in [String]() }, 0)
             let arquivos = FileManager.default.enumerator(at: raiz, includingPropertiesForKeys: [.isRegularFileKey])
             while let arquivo = arquivos?.nextObject() as? URL {
                 guard (try? arquivo.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
                     let dados = try? Data(contentsOf: arquivo)
                 else { continue }
                 lidos += 1
-                if dados.range(of: alvo) != nil { achados.append(arquivo.lastPathComponent) }
+                for (i, alvo) in alvos.enumerated() where dados.range(of: alvo) != nil {
+                    achados[i].append(arquivo.lastPathComponent)
+                }
             }
-            var resposta: [String: Any] = ["arquivos": achados, "lidos": lidos]
+            var mensagens: [String]?
             if let registro = try? OSLogStore(scope: .currentProcessIdentifier),
                 let entradas = try? registro.getEntries(at: registro.position(timeIntervalSinceLatestBoot: 0))
             {
-                let mensagens = entradas.map(\.composedMessage)
-                resposta["registros"] = mensagens.filter { $0.contains(valor) }.count
-                resposta["entradas"] = mensagens.count
+                mensagens = entradas.map(\.composedMessage)
             }
+            var resposta: [String: Any] = [
+                "lidos": lidos,
+                "achados": valores.indices.map { i -> [String: Any] in
+                    // Sem a leitura do registro não há contagem: faltar não é o mesmo que zero.
+                    var achado: [String: Any] = ["arquivos": achados[i]]
+                    if let mensagens { achado["registros"] = mensagens.filter { $0.contains(valores[i]) }.count }
+                    return achado
+                },
+            ]
+            if let mensagens { resposta["entradas"] = mensagens.count }
             return resposta
         }
 

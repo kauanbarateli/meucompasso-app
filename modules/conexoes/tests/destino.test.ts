@@ -50,7 +50,11 @@ it("as únicas trocas e renovações passam pelo destino normal ou pela compensa
   expect(new Set(chamadas((x) => x === "destinarCredencial"))).toEqual(
     new Set([
       "autorizacao.ts:concluir",
+      // A chave que a pessoa colou entra em uso na conexão dela (ADR 0140).
+      "chave.ts:conectarPorChave",
       "ciclo.ts:aplicarRenovacao",
+      // A recusada antes da hora volta à mesma conexão, marcada para renovar.
+      "ciclo.ts:renovarCredencialRecusada",
       "revogacoes.ts:compensarCredencial",
     ]),
   );
@@ -60,11 +64,13 @@ it("as únicas trocas e renovações passam pelo destino normal ou pela compensa
   ]);
 });
 
-it("só o destino grava credencial no cofre, além da abertura que guarda o verificador", () => {
+it("só o destino grava credencial no cofre, além das aberturas que guardam o verificador", () => {
   expect(chamadas((x) => /\.segredos\.guardar$/.test(x))).toEqual([
     "autorizacao.ts:iniciar",
     "revogacoes.ts:destinarCredencial",
     "revogacoes.ts:guardarParaRevogar",
+    // Não é credencial: o verificador do seletor do Drive e a geração da conexão na abertura.
+    "seletor-drive.ts:abrirSeletorDrive",
   ]);
   expect(chamadas((x) => x === "guardarParaRevogar")).toEqual([
     "revogacoes.ts:destinarCredencial",

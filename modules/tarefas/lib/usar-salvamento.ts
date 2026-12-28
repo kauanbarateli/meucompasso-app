@@ -25,22 +25,26 @@ async function noPrazo<T>(promessa: Promise<T>): Promise<{ valor: T } | null> {
 
 /**
  * Sabida a tarefa do envio de antes, nada do que a pessoa escreveu é trocado sem aviso: campo
- * vazio ou o mesmo título confirmam a antiga; outro título avisa, e o salvar cria outra.
+ * vazio confirma a antiga; o mesmo título só confirma automaticamente fora da edição. Outro
+ * título ou edição em andamento avisam, e o salvar decide qual tarefa deve ser confirmada.
  */
 export function useSalvamento(
   /** Chamado quando o envio de antes de recarregar tinha chegado, sem outro texto escrito. */
   aoRecuperar: (tarefa: Tarefa) => void,
   /** O que está no campo agora. */
   escrito: () => string,
+  retomar = true,
+  /** A pessoa está editando o campo, mesmo se o texto ainda coincide com o envio antigo. */
+  estaEditando: () => boolean = () => false,
 ) {
   const { dados: porta, ids, relogio } = useCliente();
-  const [retomada] = useState(() => retomarEnvio(porta));
+  const [retomada] = useState(() => (retomar ? retomarEnvio(porta) : Promise.resolve(null)));
   const [aviso, setAviso] = useState<string | null>(null);
   const salvamento = useRef<ReturnType<typeof criarSalvamento> | null>(null);
   const avisado = useRef(false);
   const salvando = useRef(false);
-  const atual = useRef({ aoRecuperar, escrito });
-  atual.current = { aoRecuperar, escrito };
+  const atual = useRef({ aoRecuperar, escrito, estaEditando });
+  atual.current = { aoRecuperar, escrito, estaEditando };
 
   const avisar = useRef((tarefa: Tarefa) => {
     avisado.current = true;
@@ -53,7 +57,10 @@ export function useSalvamento(
       // Com o salvar em andamento, ou já passado, é ele que decide.
       if (!montada || !antiga?.tarefa || salvando.current || salvamento.current) return;
       const texto = atual.current.escrito();
-      if (!texto.trim() || mesmoTitulo(texto, antiga.tarefa.title)) {
+      if (
+        !texto.trim() ||
+        (!atual.current.estaEditando() && mesmoTitulo(texto, antiga.tarefa.title))
+      ) {
         atual.current.aoRecuperar(antiga.tarefa);
       } else {
         avisar.current(antiga.tarefa);

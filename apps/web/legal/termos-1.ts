@@ -21,7 +21,7 @@ export default {
       paragrafos: [
         "A conta é sua e de uma pessoa só. Não passe a sua senha para ninguém.",
         "Informe um e-mail que seja seu.",
-        "Ainda não há como recuperar a senha sozinho. Se precisar, fale pelo contato.",
+        "Para recuperar a senha, peça um link na tela de entrada. O link chega ao e-mail confirmado da conta.",
       ],
     },
     {
@@ -48,7 +48,7 @@ export default {
     {
       titulo: "Sair",
       paragrafos: [
-        "Você pode parar de usar quando quiser. Para excluir a conta, peça pelo contato: ainda não há botão para isso.",
+        "Você pode parar de usar quando quiser. Para excluir a conta, use Excluir minha conta em Ajustes, confirmando a senha: a conta fica suspensa por sete dias e, nesse prazo, você pode desistir. Se a opção não aparecer em Ajustes, peça pelo contato.",
       ],
     },
     {

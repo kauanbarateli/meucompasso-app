@@ -6,11 +6,13 @@
     "./contrato": "./contrato.ts",
     "./dominio": "./dominio.ts",
     "./interface": "./interface.tsx",
+    "./local": "./local.ts",
     "./servidor": "./servidor.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",
     "@app/cliente": "workspace:*",
+    "@app/painel": "workspace:*",
     "@app/servidor": "workspace:*",
     "@app/ui": "workspace:*",
     "kysely": "0.29.10",

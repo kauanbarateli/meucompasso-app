@@ -5,13 +5,17 @@ import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import { sql } from "kysely";
 import type { FontesDaApi } from "./api.ts";
 import type { Banco } from "./banco.ts";
+import { lerComSessao } from "./identidade.ts";
+import { exigirModuloLigado } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { finalizarArquivo } from "./lib/arquivos-finalizar.ts";
 import { pedirArquivo } from "./lib/arquivos-pedir.ts";
 import { type Diagnostico, descreverFalha } from "./lib/diagnostico.ts";
+import { donoDaFinalidade, finalidadesDosModulos } from "./lib/finalidades-de-arquivo.ts";
 import { LIMITES } from "./lib/limites.ts";
 import { Recusa } from "./lib/recusa.ts";
-import type { FinalidadeDeArquivo, Transacao } from "./modulo.ts";
+import { codigoPorVersao } from "./lib/versao.ts";
+import type { Transacao } from "./modulo.ts";
 
 async function lerCorpo(pedido: Request): Promise<Record<string, unknown> | null> {
   const pedacos: Uint8Array[] = [];
@@ -42,13 +46,7 @@ const [PEDIR, FINALIZAR] = CAMINHOS_DE_ARQUIVOS;
 export function criarApiDeArquivos(
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDeArquivos },
 ) {
-  const finalidades: Record<string, FinalidadeDeArquivo> = Object.create(null);
-  for (const modulo of fontes.modulos) {
-    for (const [nome, finalidade] of Object.entries(modulo.finalidadesDeArquivo ?? {})) {
-      if (Object.hasOwn(finalidades, nome)) throw new Error("Finalidade duplicada.");
-      finalidades[nome] = finalidade;
-    }
-  }
+  const finalidades = finalidadesDosModulos(fontes.modulos);
   return {
     async tratar(pedido: Request): Promise<Response> {
       const inicio = performance.now();
@@ -69,31 +67,45 @@ export function criarApiDeArquivos(
       };
       let status = 200;
       let resposta: object;
+      // A ordem é sessão, aceite e só depois corpo e formato: de quem não aceitou não se lê um
+      // byte. Quem grava confere de novo na própria transação, porque o aceite pode mudar no meio.
+      // A recusa que sai antes disso passa pela trava aqui, sem segunda leitura.
+      let titular: Id | null = null;
+      let leuConta = false;
+      const vigiadas: typeof fontes = {
+        ...fontes,
+        conta: {
+          ler: (banco, quem) => {
+            leuConta = true;
+            return fontes.conta.ler(banco, quem);
+          },
+        },
+      };
+      const conferirAceite = async () => {
+        const quem = titular;
+        if (quem && !leuConta)
+          await fontes.banco.lerComoPessoa(quem, (banco) => contaComAceite(vigiadas, banco, quem));
+      };
       try {
-        const sessao = await fontes.sessoes.sessaoDe(pedido, fontes.relogio.agora());
+        const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
+        if (antigo) throw new Recusa(antigo);
+        const inicioDaSessao = fontes.relogio.agora();
+        const sessao = await fontes.sessoes.sessaoDe(pedido, inicioDaSessao);
         if (!sessao) throw new Recusa("sem_sessao");
         if (!escrita && !leitura) throw new Recusa("nao_encontrado");
-        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? [])
-          cabecalhos.append("set-cookie", cookie);
         if (pedido.headers.has("cookie")) {
           const conta = pedido.headers.get("x-app-account");
           if (!conta) throw new Recusa("invalido");
           if (conta !== sessao.titular) throw new Recusa("sem_sessao");
         }
+        if (escrita || leitura) titular = sessao.titular;
         nota.canal = sessao.canal;
         if (escrita && sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
           throw new Recusa("sem_permissao");
         const capacidade = escrita ? "arquivos:escrever" : "arquivos:ler";
         if (sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade))
           throw new Recusa("sem_permissao");
-        // Recusa que sairia antes de qualquer transação também passa primeiro pela trava. É a
-        // única leitura do pedido: quem segue adiante lê a conta dentro da própria transação.
-        const travado = async <T>(recusa: T) => {
-          await fontes.banco.lerComoPessoa(sessao.titular, (banco) =>
-            contaComAceite(fontes, banco, sessao.titular),
-          );
-          return recusa;
-        };
+        await fontes.interruptores?.exigirModulo({ id: "arquivos" });
         if (leitura) {
           let id: Id;
           try {
@@ -102,7 +114,7 @@ export function criarApiDeArquivos(
             throw new Recusa("nao_encontrado");
           }
           const linha = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
-            await contaComAceite(fontes, banco, sessao.titular);
+            await contaComAceite(vigiadas, banco, sessao.titular);
             const linhas = await sql<{
               current_key: string;
               media_type: string;
@@ -146,32 +158,54 @@ export function criarApiDeArquivos(
             },
           };
         } else {
+          await conferirAceite();
           if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? ""))
             throw new Recusa("invalido");
-          const corpo = await lerCorpo(pedido);
+          const lido = await lerComSessao(
+            sessao,
+            fontes.relogio,
+            () => lerCorpo(pedido),
+            (agora) => fontes.sessoes.sessaoDe(pedido, agora, { renovar: false }),
+            inicioDaSessao,
+          );
+          const sessaoAposCorpo = lido.sessao;
+          if (
+            sessaoAposCorpo.capacidades !== "todas" &&
+            !sessaoAposCorpo.capacidades.has(capacidade)
+          )
+            throw new Recusa("sem_permissao");
+          const corpo = lido.corpo;
           if (!corpo) throw new Recusa("invalido");
           if (caminho.endsWith("/pedir")) {
             if (typeof corpo.purpose !== "string" || !Object.hasOwn(finalidades, corpo.purpose))
-              throw await travado(new Recusa("invalido"));
+              throw new Recusa("invalido");
             const finalidade = finalidades[corpo.purpose];
+            // Envio novo é escrita do módulo dono da finalidade; ler o que já existe continua.
+            const dono = donoDaFinalidade(fontes.modulos, corpo.purpose);
+            if (dono)
+              await fontes.banco.lerComoPessoa(sessaoAposCorpo.titular, (banco) =>
+                exigirModuloLigado(fontes.interruptores, dono, {
+                  banco,
+                  titular: sessaoAposCorpo.titular,
+                }),
+              );
             if (
               !finalidade ||
               !Number.isSafeInteger(finalidade.tamanhoMaximo) ||
               finalidade.tamanhoMaximo < 1
             )
-              throw await travado(new Recusa("indisponivel"));
+              throw new Recusa("indisponivel");
             if (
               typeof corpo.size !== "number" ||
               !Number.isSafeInteger(corpo.size) ||
               corpo.size < 1
             )
-              throw await travado(new Recusa("invalido"));
+              throw new Recusa("invalido");
             const teto = Math.min(
               finalidade.tamanhoMaximo,
               finalidade.imagem ? LIMITES.arquivos.imagemBytes : LIMITES.arquivos.arquivoBytes,
             );
             if (corpo.size > teto) {
-              await travado(null);
               nota.codigo = "limite_excedido";
               status = 400;
               const megabytes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(
@@ -185,14 +219,14 @@ export function criarApiDeArquivos(
                 },
               };
             } else {
-              if (!fontes.armazenamento) throw await travado(new Recusa("indisponivel"));
-              resposta = await pedirArquivo(fontes, sessao, corpo, fontes.armazenamento);
+              if (!fontes.armazenamento) throw new Recusa("indisponivel");
+              resposta = await pedirArquivo(vigiadas, sessaoAposCorpo, corpo, fontes.armazenamento);
             }
           } else {
-            if (!fontes.armazenamento) throw await travado(new Recusa("indisponivel"));
+            if (!fontes.armazenamento) throw new Recusa("indisponivel");
             resposta = await finalizarArquivo(
-              fontes,
-              sessao,
+              vigiadas,
+              sessaoAposCorpo,
               corpo,
               fontes.armazenamento,
               finalidades,
@@ -200,8 +234,13 @@ export function criarApiDeArquivos(
           }
         }
       } catch (erro) {
-        const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
+        let recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
         if (recusa !== erro) nota.falha = descreverFalha(erro);
+        // Sem permissão continua sem permissão: só o que fala do pedido ou do serviço cede.
+        if (["invalido", "nao_encontrado", "indisponivel"].includes(recusa.codigo))
+          await conferirAceite().catch((pendente: unknown) => {
+            if (pendente instanceof Recusa) recusa = pendente;
+          });
         nota.codigo = recusa.codigo;
         status = recusa.status;
         resposta = { error: { code: recusa.codigo, message: recusa.message } };
@@ -210,6 +249,49 @@ export function criarApiDeArquivos(
       fontes.registrar(nota);
       return Response.json(resposta, { status, headers: cabecalhos });
     },
+  };
+}
+
+export type ResultadoDaFinalizacao =
+  | { resultado: "publicada" }
+  /** Outro dono da conferência ainda está com ela: não é falha. */
+  | { resultado: "esperar" }
+  | { resultado: "recusada"; codigo: string };
+
+/**
+ * A mesma finalização da rota, pedida por um trabalho em nome de quem já escolheu o arquivo. Quem
+ * chama traz o número da operação, e repetir reencontra o recibo. A conta suspensa e o
+ * armazenamento fora do ar sobem como erro, para a fila tentar depois.
+ */
+export function criarFinalizadorDoServico(
+  fontes: FontesDaApi & { armazenamento: ArmazenamentoDeArquivos },
+) {
+  const finalidades = finalidadesDosModulos(fontes.modulos);
+  return async (
+    titular: Id,
+    pedido: { id: Id; version_id: Id; operation_id: Id },
+  ): Promise<ResultadoDaFinalizacao> => {
+    try {
+      await finalizarArquivo(
+        fontes,
+        {
+          titular,
+          canal: "trabalho",
+          cliente: "trabalho",
+          capacidades: "todas",
+          doAplicativo: true,
+        },
+        pedido,
+        fontes.armazenamento,
+        finalidades,
+      );
+      return { resultado: "publicada" };
+    } catch (erro) {
+      if (!(erro instanceof Recusa)) throw erro;
+      if (erro.codigo === "em_andamento") return { resultado: "esperar" };
+      if (erro.codigo === "conta_suspensa" || erro.codigo === "indisponivel") throw erro;
+      return { resultado: "recusada", codigo: erro.codigo };
+    }
   };
 }
 

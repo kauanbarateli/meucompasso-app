@@ -3,64 +3,187 @@
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowRight,
   ArrowUpRight,
+  Bell,
+  Bookmark,
   BookOpen,
   CalendarCheck,
   CalendarDays,
+  Camera,
+  Captions,
   ChartColumn,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleDashed,
   CircleDot,
   CircleHelp,
+  Clapperboard,
   ClipboardList,
   Clock3,
   CloudOff,
+  Copy,
+  CreditCard,
+  Crop,
   Ellipsis,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   Files,
   FileText,
+  Film,
   Flame,
   FolderClosed,
   Folders,
   Footprints,
+  Globe,
   GraduationCap,
   HardDrive,
+  House,
+  Image,
   LayoutDashboard,
   Link2,
   List,
   LoaderCircle,
   LockKeyhole,
+  LockKeyholeOpen,
   Mail,
   Minus,
+  NotebookPen,
+  PanelsTopLeft,
   Pause,
+  Pencil,
   Plug,
   Plus,
+  ReceiptText,
+  RefreshCw,
   Search,
   Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
   Sprout,
   SquareCheckBig,
   Target,
   Timer,
+  TvMinimal,
   UserRound,
+  Utensils,
+  Vault,
+  Wallet,
   X,
 } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode, RefObject } from "react";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { focarTitulo } from "./foco.ts";
+
+const ContextoDaAcaoDoCabecalho = createContext<ReactNode>(null);
+
+/** A casca fornece a ação sem ligar um módulo de produto a outro. */
+export function ProvedorDaAcaoDoCabecalho({
+  acao,
+  children,
+}: {
+  acao: ReactNode;
+  children: ReactNode;
+}) {
+  return <ContextoDaAcaoDoCabecalho value={acao}>{children}</ContextoDaAcaoDoCabecalho>;
+}
+
+export function AcaoDoCabecalho() {
+  const acao = useContext(ContextoDaAcaoDoCabecalho);
+  return acao ? <div className="acao-do-cabecalho">{acao}</div> : null;
+}
 
 declare module "react" {
   interface CSSProperties {
     [propriedade: `--${string}`]: string | number | undefined;
   }
+}
+
+const semInscricao = () => () => {};
+
+/** O HTML mantém desativado o envio até a hidratação. */
+export function useHidratado() {
+  return useSyncExternalStore(
+    semInscricao,
+    () => true,
+    () => false,
+  );
+}
+
+declare global {
+  interface Window {
+    /** Escritos pelo trecho que vai no HTML da página com conta. */
+    __appCliqueGuardado?: string | null;
+    __appMarcasGuardadas?: Record<string, boolean>;
+  }
+}
+
+/**
+ * Para o botão ou a caixa que o serviço desenha antes de o código dele chegar: sai marcado como em
+ * espera, e o clique dado nesse intervalo é repetido em `controle` quando ele liga. A caixa só é
+ * clicada se ainda não estiver como foi pedido. Devolve os atributos do controle, e de outro botão
+ * que faça o mesmo. Sem `chave`, não faz nada.
+ */
+export function useCliqueAntesDaCarga(
+  controle: RefObject<HTMLButtonElement | HTMLInputElement | null>,
+  chave: string | undefined,
+) {
+  const hidratado = useHidratado();
+  // A cada desenho: o controle pode aparecer depois de a tela ligar.
+  useEffect(() => {
+    const alvo = controle.current;
+    if (!hidratado || !alvo || chave === undefined) return;
+    if (alvo instanceof HTMLInputElement) {
+      const pedida = window.__appMarcasGuardadas?.[chave];
+      if (pedida === undefined) return;
+      delete window.__appMarcasGuardadas?.[chave];
+      alvo.removeAttribute("data-clique-guardado");
+      if (alvo.checked !== pedida) alvo.click();
+    } else if (window.__appCliqueGuardado === chave) {
+      window.__appCliqueGuardado = null;
+      alvo.click();
+    }
+  });
+  if (hidratado || chave === undefined) return {};
+  // A marca de espera da caixa é escrita no elemento antes de o React o assumir.
+  return { "data-antes-da-carga": chave, "aria-busy": true, suppressHydrationWarning: true };
+}
+
+/** Adota uma vez o valor que o navegador conservou antes da hidratação. */
+export function useAdotarCampo<T extends HTMLInputElement | HTMLSelectElement>(
+  campo: RefObject<T | null>,
+  adotar: (valor: T extends HTMLInputElement ? string | boolean : string) => void,
+) {
+  const atual = useRef(adotar);
+  atual.current = adotar;
+  const adotado = useRef(false);
+  useLayoutEffect(() => {
+    const elemento = campo.current;
+    if (adotado.current || !elemento) return;
+    adotado.current = true;
+    const valor =
+      elemento instanceof HTMLInputElement && elemento.type === "checkbox"
+        ? elemento.checked
+        : elemento.value;
+    atual.current(valor as T extends HTMLInputElement ? string | boolean : string);
+  }, [campo]);
 }
 
 const icones = {
@@ -73,24 +196,47 @@ const icones = {
   pasta: FolderClosed,
   pastas: Folders,
   ajustes: Settings2,
+  aparencia: SlidersHorizontal,
   alvo: Target,
   avancar: ChevronRight,
+  voltar: ChevronLeft,
   aviso: AlertTriangle,
   broto: Sprout,
   busca: Search,
   "calendar-days": CalendarDays,
   biblioteca: BookOpen,
+  clapperboard: Clapperboard,
+  serie: TvMinimal,
+  filme: Film,
   calendario: CalendarDays,
+  carteira: Wallet,
+  entrada: ArrowDownLeft,
+  recibo: ReceiptText,
+  talheres: Utensils,
+  transferencia: ArrowLeftRight,
+  camera: Camera,
+  legenda: Captions,
+  crop: Crop,
+  image: Image,
   "calendario-marcado": CalendarCheck,
   capelo: GraduationCap,
+  "chart-column": ChartColumn,
   chama: Flame,
   "circulo-ponto": CircleDot,
   "circulo-tracejado": CircleDashed,
   concluido: CheckCircle2,
+  copiar: Copy,
+  cofre: Vault,
   detalhe: ChevronDown,
+  "credit-card": CreditCard,
   erro: AlertCircle,
+  editar: Pencil,
+  eye: Eye,
+  "eye-off": EyeOff,
+  house: House,
   fechar: X,
   informacao: CircleHelp,
+  globo: Globe,
   lista: ClipboardList,
   mail: Mail,
   "lista-simples": List,
@@ -98,20 +244,28 @@ const icones = {
   mais: Plus,
   marcado: Check,
   menos: Minus,
+  nota: NotebookPen,
   offline: CloudOff,
   painel: LayoutDashboard,
+  perfis: PanelsTopLeft,
   pausa: Pause,
   pegadas: Footprints,
   perfil: UserRound,
   "relogio-leitura": Clock3,
   "ritmo-leitura": ChartColumn,
   permissao: LockKeyhole,
+  "permissao-aberta": LockKeyholeOpen,
+  protecao: ShieldCheck,
   plug: Plug,
+  repetir: RefreshCw,
   "seta-diagonal": ArrowUpRight,
   sincronizando: LoaderCircle,
+  sino: Bell,
   tarefas: SquareCheckBig,
   "tempo-leitura": Timer,
   vinculo: Link2,
+  marcador: Bookmark,
+  seta: ArrowRight,
 };
 export type NomeIcone = keyof typeof icones;
 export function Icone({
@@ -121,7 +275,7 @@ export function Icone({
 }: {
   nome: NomeIcone;
   className?: string;
-  tamanho?: 14 | 16 | 17 | 18 | 19 | 20;
+  tamanho?: 14 | 15 | 16 | 17 | 18 | 19 | 20;
 }) {
   const Desenho = icones[nome];
   return (
@@ -174,6 +328,7 @@ export function Campo({
   id,
   disabled,
   icone,
+  acao,
   rotuloOculto = false,
   "aria-describedby": descritoPor,
   ...props
@@ -182,6 +337,7 @@ export function Campo({
   erro?: string | undefined;
   id: string;
   icone?: NomeIcone;
+  acao?: ReactNode;
   rotuloOculto?: boolean;
 }) {
   const descricoes =
@@ -191,7 +347,9 @@ export function Campo({
       <label htmlFor={id} className={rotuloOculto ? "leitor" : undefined}>
         {rotulo}
       </label>
-      <div className={`campo-controle${icone ? " campo-controle--icone" : ""}`}>
+      <div
+        className={`campo-controle${icone ? " campo-controle--icone" : ""}${acao ? " campo-controle--acao" : ""}`}
+      >
         {icone && <Icone nome={icone} className="campo-icone" />}
         <input
           id={id}
@@ -200,7 +358,8 @@ export function Campo({
           aria-describedby={descricoes}
           {...props}
         />
-        {disabled && <Icone nome="permissao" className="campo-cadeado" />}
+        {acao}
+        {disabled && !acao && <Icone nome="permissao" className="campo-cadeado" />}
       </div>
       {erro && (
         <span id={`${id}-erro`} role="alert" className="erro">
@@ -208,6 +367,59 @@ export function Campo({
         </span>
       )}
     </div>
+  );
+}
+
+/** Campo para texto de mais de uma linha, com o mesmo rótulo e erro dos demais campos. */
+export function AreaDeTexto({
+  rotulo,
+  erro,
+  id,
+  "aria-describedby": descritoPor,
+  ...props
+}: ComponentProps<"textarea"> & { rotulo: string; erro?: string | undefined; id: string }) {
+  const descricoes =
+    [descritoPor, erro ? `${id}-erro` : undefined].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className="campo campo--area">
+      <label htmlFor={id}>{rotulo}</label>
+      <div className="campo-controle">
+        <textarea
+          id={id}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={descricoes}
+          {...props}
+        />
+      </div>
+      {erro && (
+        <span id={`${id}-erro`} role="alert" className="erro">
+          {erro}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function CampoSenha(props: Omit<ComponentProps<typeof Campo>, "type" | "acao">) {
+  const [visivel, mostrar] = useState(false);
+  return (
+    <Campo
+      {...props}
+      type={visivel ? "text" : "password"}
+      acao={
+        <Botao
+          type="button"
+          variante="texto"
+          className="campo-senha-revelar"
+          aria-label={visivel ? "Ocultar caracteres" : "Mostrar caracteres"}
+          aria-controls={props.id}
+          disabled={props.disabled}
+          onClick={() => mostrar(!visivel)}
+        >
+          <Icone nome={visivel ? "eye-off" : "eye"} tamanho={18} />
+        </Botao>
+      }
+    />
   );
 }
 
@@ -257,8 +469,21 @@ export function CampoEscolha({
   );
 }
 
+/** Barra nativa compartilhada, com a mesma semântica para valores e estados visíveis. */
+export function BarraDeProgresso({
+  valor,
+  total,
+  className = "",
+  ...props
+}: Omit<ComponentProps<"progress">, "value" | "max"> & { valor: number; total: number }) {
+  return (
+    <progress className={`barra-progresso ${className}`} value={valor} max={total} {...props} />
+  );
+}
+
 export function Selecao({
   rotulo,
+  conteudo,
   parcial,
   somenteCaixa = false,
   superficie = "painel",
@@ -268,6 +493,7 @@ export function Selecao({
   ...props
 }: ComponentProps<"input"> & {
   rotulo: string;
+  conteudo?: ReactNode;
   parcial?: boolean;
   somenteCaixa?: boolean;
   superficie?: "painel" | "janela";
@@ -296,9 +522,59 @@ export function Selecao({
           <Minus className="selecao-menos" strokeWidth={1.8} />
         </span>
       </span>
-      {!somenteCaixa && <span>{rotulo}</span>}
+      {!somenteCaixa && <span>{conteudo ?? rotulo}</span>}
       {disabled && <Icone nome="permissao" className="icone--pequeno" />}
     </label>
+  );
+}
+
+/** Uma escolha entre várias: o desenho da caixa de marcar, redondo. */
+export function Radio({
+  rotulo,
+  superficie = "painel",
+  disabled,
+  ...props
+}: Omit<ComponentProps<"input">, "type"> & {
+  rotulo: ReactNode;
+  superficie?: "painel" | "janela";
+}) {
+  return (
+    <label className={`selecao selecao--radio${superficie === "janela" ? " selecao--janela" : ""}`}>
+      <span className="selecao-caixa">
+        <input type="radio" disabled={disabled} {...props} />
+        <span className="selecao-marca" aria-hidden="true" />
+      </span>
+      <span>{rotulo}</span>
+      {disabled && <Icone nome="permissao" className="icone--pequeno" />}
+    </label>
+  );
+}
+
+/** Grupo nativo sem moldura, conservando legenda, foco e desativação dos campos. */
+export function Grupo({ className = "", ...props }: ComponentProps<"fieldset">) {
+  return <fieldset className={`grupo ${className}`} {...props} />;
+}
+
+function TituloDoBloco({
+  titulo,
+  aoAbrir,
+}: {
+  titulo: string;
+  aoAbrir: (acionador: HTMLButtonElement) => void;
+}) {
+  const botao = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const antesDaCarga = useCliqueAntesDaCarga(botao, `titulo-do-bloco:${id}`);
+  return (
+    <button
+      ref={botao}
+      {...antesDaCarga}
+      type="button"
+      className="bloco-titulo-botao"
+      onClick={(evento) => aoAbrir(evento.currentTarget)}
+    >
+      {titulo}
+    </button>
   );
 }
 
@@ -309,6 +585,7 @@ export function Bloco({
   contador,
   progresso,
   acao,
+  aoAbrirTitulo,
   className = "",
 }: {
   titulo: string;
@@ -317,13 +594,16 @@ export function Bloco({
   contador?: string;
   progresso?: { valor: number; total: number; rotulo: string };
   acao?: ReactNode;
+  aoAbrirTitulo?: ((acionador: HTMLButtonElement) => void) | undefined;
   className?: string;
 }) {
   return (
     <section className={`bloco${icone ? " bloco--cabecalho" : ""} ${className}`}>
       <header className="bloco-cabecalho">
         {icone && <Icone nome={icone} />}
-        <h3>{titulo}</h3>
+        <h3>
+          {aoAbrirTitulo ? <TituloDoBloco titulo={titulo} aoAbrir={aoAbrirTitulo} /> : titulo}
+        </h3>
         {contador && <span className="bloco-contador">{contador}</span>}
         {progresso && (
           <progress value={progresso.valor} max={progresso.total} aria-label={progresso.rotulo} />
@@ -333,6 +613,15 @@ export function Bloco({
       {children}
     </section>
   );
+}
+
+/** Uma região pode impedir que janelas externas conservem seus elementos após a desmontagem. */
+export function focoParaRetorno(alvo: EventTarget | null, alternativa: HTMLElement | null = null) {
+  const seguro = (elemento: EventTarget | null): elemento is HTMLElement =>
+    typeof HTMLElement !== "undefined" &&
+    elemento instanceof HTMLElement &&
+    !elemento.closest("[data-sem-retorno-de-foco]");
+  return seguro(alvo) ? alvo : seguro(alternativa) ? alternativa : null;
 }
 
 type NomeDialogo =
@@ -357,16 +646,41 @@ export function Dialogo({
   }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const origem = useRef<HTMLElement | null>(null);
+  const focoAntesDeAbrir = useRef<HTMLElement | null>(null);
   const ultimoAcionador = useRef<HTMLElement | null>(null);
   const acabouDeAbrir = useRef(true);
   useImperativeHandle(ref, () => dialogo.current as HTMLDialogElement, []);
+  useLayoutEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    const anterior = document.activeElement;
+    if (
+      anterior instanceof HTMLElement &&
+      anterior.closest("[data-sem-retorno-de-foco]") &&
+      !elemento.closest("[data-sem-retorno-de-foco]")
+    ) {
+      // O diálogo nativo também lembra o foco anterior: retire-o da região antes de abrir.
+      const seguro = focoParaRetorno(acionador ?? null);
+      if (seguro) seguro.focus();
+      else anterior.blur();
+    }
+    // O foco da abertura vem dentro de showModal(). Quando a página está coberta ele não vem, e
+    // o primeiro foco depois disso é escolha da pessoa: desviá-lo faria o texto dela se perder.
+    const observador = new MutationObserver(() => {
+      if (!elemento.open || !acabouDeAbrir.current) return;
+      acabouDeAbrir.current = false;
+      origem.current = ultimoAcionador.current;
+    });
+    observador.observe(elemento, { attributeFilter: ["open"] });
+    return () => observador.disconnect();
+  }, [acionador]);
   useEffect(() => {
     const registrar = (evento: Event) => {
       if (dialogo.current?.open || !(evento.target instanceof Element)) return;
       const alvo = evento.target.closest<HTMLElement>(
         "button, a[href], input, select, textarea, [tabindex]",
       );
-      if (alvo) ultimoAcionador.current = alvo;
+      if (alvo) ultimoAcionador.current = focoParaRetorno(alvo);
     };
     for (const tipo of ["pointerdown", "click", "keydown", "focusin"])
       document.addEventListener(tipo, registrar, true);
@@ -406,8 +720,8 @@ export function Dialogo({
         if (acabouDeAbrir.current && evento.currentTarget.open) {
           acabouDeAbrir.current = false;
           const anterior = evento.relatedTarget;
-          origem.current =
-            ultimoAcionador.current ?? (anterior instanceof HTMLElement ? anterior : null);
+          focoAntesDeAbrir.current = focoParaRetorno(anterior);
+          origem.current = ultimoAcionador.current ?? focoParaRetorno(anterior);
           const indicado = focoInicialRef?.current;
           const primeiro = [
             ...evento.currentTarget.querySelectorAll<HTMLElement>(
@@ -430,15 +744,55 @@ export function Dialogo({
         acabouDeAbrir.current = true;
         let voltou = false;
         const alvo = acionador === undefined ? origem.current : acionador;
-        if (podeFocar(alvo)) {
+        // O evento close pode chegar depois de a pessoa já ter mudado o foco.
+        const focoAtual = document.activeElement;
+        const mudouFoco =
+          focoAtual instanceof HTMLElement &&
+          !evento.currentTarget.contains(focoAtual) &&
+          focoAtual !== alvo &&
+          focoAtual !== focoAntesDeAbrir.current &&
+          podeFocar(focoAtual);
+        if (!mudouFoco && podeFocar(alvo)) {
           alvo.focus();
           voltou = document.activeElement === alvo;
         }
-        if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
+        if (!mudouFoco && !voltou && podeFocar(focoAlternativoRef?.current))
+          focoAlternativoRef.current.focus();
         onClose?.(evento);
       }}
       {...props}
     />
+  );
+}
+
+/** A pergunta não desmonta o formulário para quem escolhe continuar. */
+export function PerguntaDeDescarte({
+  continuarRef,
+  continuar,
+  descartar,
+  titulo = "Descartar alterações?",
+  rotuloContinuar = "Continuar editando",
+  rotuloDescartar = "Descartar alterações",
+}: {
+  continuarRef: RefObject<HTMLButtonElement | null>;
+  continuar: () => void;
+  descartar: () => void;
+  titulo?: string;
+  rotuloContinuar?: string;
+  rotuloDescartar?: string;
+}) {
+  return (
+    <section className="habito-descarte" aria-label={titulo}>
+      <h3>{titulo}</h3>
+      <div className="rascunho-acoes habito-acoes">
+        <Botao ref={continuarRef} variante="contorno" onClick={continuar}>
+          {rotuloContinuar}
+        </Botao>
+        <Botao variante="principal" onClick={descartar}>
+          {rotuloDescartar}
+        </Botao>
+      </div>
+    </section>
   );
 }
 
@@ -534,23 +888,33 @@ export function ItemLista({
   detalhe,
   concluida,
   onConcluir,
+  motivoIndisponivel,
   compacta = false,
   selecionada = false,
   externa = false,
   vinculo,
   onSelecionar,
+  comandoDaCaixa,
+  chaveAntesDaCarga,
 }: {
+  /** Guarda a marcação pedida antes de o código chegar; uma chave por item. */
+  chaveAntesDaCarga?: string | undefined;
+  /** O comando pelo teclado que a caixa de concluir atende. */
+  comandoDaCaixa?: string | undefined;
   titulo: string;
   origem: string;
   detalhe: string;
   concluida: boolean;
-  onConcluir: (valor: boolean) => void;
+  onConcluir?: (valor: boolean) => void;
+  motivoIndisponivel?: string | undefined;
   compacta?: boolean;
   selecionada?: boolean;
   externa?: boolean;
   vinculo?: ReactNode;
   onSelecionar?: () => void;
 }) {
+  const caixa = useRef<HTMLInputElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(caixa, chaveAntesDaCarga);
   const texto = (
     <>
       <span className="item-lista-titulo">{titulo}</span>
@@ -566,8 +930,13 @@ export function ItemLista({
       <Selecao
         rotulo={titulo}
         somenteCaixa
+        data-comando={comandoDaCaixa}
         checked={concluida}
-        onChange={(evento) => onConcluir(evento.currentTarget.checked)}
+        disabled={!onConcluir}
+        aria-describedby={!onConcluir ? motivoIndisponivel : undefined}
+        onChange={(evento) => onConcluir?.(evento.currentTarget.checked)}
+        ref={caixa}
+        {...antesDaCarga}
       />
       {onSelecionar ? (
         <button
@@ -725,7 +1094,31 @@ export function PilhaAvisos({
   );
 }
 
-export function Esqueleto({ rotulo, anunciar = true }: { rotulo: string; anunciar?: boolean }) {
+export function Esqueleto({
+  rotulo,
+  anunciar = true,
+  modelo,
+}: {
+  rotulo: string;
+  anunciar?: boolean;
+  modelo?: ReactNode;
+}) {
+  if (modelo)
+    return (
+      <div className="esqueleto-com-modelo">
+        <div className="esqueleto-modelo" aria-hidden="true" inert>
+          {modelo}
+        </div>
+        <div className="esqueleto-sobre-modelo">
+          {anunciar && (
+            <span className="leitor" role="status">
+              {rotulo}
+            </span>
+          )}
+          <div className="esqueleto" aria-hidden="true" />
+        </div>
+      </div>
+    );
   return (
     <div>
       {anunciar && (
@@ -759,3 +1152,14 @@ export function TelaEstado({
     </section>
   );
 }
+
+export {
+  avisoSemConcluir,
+  avisoSemServico,
+  COMO_LIGAR,
+  SERVICO_PARADO,
+  semResposta,
+  servicoDesteMac,
+  tituloSemServico,
+} from "./servico-parado.ts";
+export { focarTitulo };

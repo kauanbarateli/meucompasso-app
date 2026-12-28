@@ -15,13 +15,14 @@ import {
   obraDaLeituraAtual,
 } from "@app/biblioteca/dominio";
 import { FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
+import { type EstadoDosVideos, enviarVideo, videosDaEstante } from "./biblioteca-videos.ts";
 
 interface Registro extends RegistroLido {
   obra: string;
   criadoEm: string;
   deleted: boolean;
 }
-export interface EstadoDaBiblioteca {
+export interface EstadoDaBiblioteca extends EstadoDosVideos {
   livros: Omit<LivroLido, "progresso">[];
   registros: Registro[];
 }
@@ -52,6 +53,22 @@ export function consultaBiblioteca(
   parametros?: Record<string, string>,
 ): unknown {
   const ativos = estado.registros.filter((r) => !r.deleted);
+  // A casca em memória não liga notas: a lista vem vazia, e a janela manda escrever em Notas.
+  if (nome === "notasDasObras") return { ligacoes: [], disponiveis: [] };
+  if (nome === "estanteDaBiblioteca") {
+    return {
+      obras: videosDaEstante(estado),
+      livros: estado.livros.map((livro) => {
+        const { pagina, minutos, lido } = progresso(livro, ativos);
+        const situacao = lido
+          ? "concluido"
+          : pagina === null && minutos === 0
+            ? "quero_ver"
+            : "em_andamento";
+        return { id: livro.id, version: livro.version, status: null, situacao };
+      }),
+    };
+  }
   if (nome === "historicoDeLeitura") {
     const id = parametros?.id;
     if (!estado.livros.some((livro) => livro.id === id))
@@ -111,6 +128,8 @@ export function enviarBiblioteca(
       deleted: false,
     });
   };
+  const doVideo = enviarVideo(estado, operacao);
+  if (doVideo) return doVideo;
   if (command === "criarLivro") {
     const dados = novoLivro.safeParse(valores);
     if (!dados.success || estado.livros.some(({ id }) => id === entity_id)) return recusado();

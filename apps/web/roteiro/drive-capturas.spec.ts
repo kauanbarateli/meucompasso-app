@@ -1,13 +1,19 @@
-import { fileURLToPath } from "node:url";
+// capturas: COR-TB02-02
 import type { ConsultaDoDrive, ItemDoDrive } from "@app/arquivos/contrato";
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-const larguras = [1440, 420, 320] as const;
+test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
+
+const larguras = [1440, 768, 420, 320] as const;
 const temas = ["claro", "grafite"] as const;
 const armazenamento = "https://arquivos-drive.exemplo.invalid";
-const destino = new URL("../../../test-results/fidelidade/MC21-01/", import.meta.url);
 const data = "2026-03-16T12:40:00Z";
 const excluidoEm = "2026-03-16T13:00:00Z";
 const venceEm = "2026-04-15T13:00:00Z";
@@ -237,12 +243,25 @@ async function fotografar(page: Page, largura: number, tema: string, caminho: st
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, tema);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
-  await page.screenshot({
-    path: fileURLToPath(new URL(caminho, destino)),
-    animations: "disabled",
-    fullPage: true,
-    style: "nextjs-portal { display: none; }",
-  });
+  const transcricao = caminho.includes("COR-TB02-02");
+  const estado =
+    caminho
+      .replace(/^.*COR-TB02-02\//, "")
+      .replace(/\.png$/, "")
+      .replace(/(?:^|\/)(?:claro|grafite|\d+)(?=\/|$)/g, "")
+      .replace(/^\/+|\/+$/g, "") || "normal";
+  await capturarParaAprovacao(
+    page,
+    {
+      ticket: transcricao ? "TB02-02" : "MC21-01",
+      titulo: transcricao ? "Transcrição no Drive" : "Drive",
+      tela: transcricao ? "transcricao" : "drive",
+      estado,
+      tema: tema as "claro" | "grafite",
+      largura,
+    },
+    { fullPage: true, style: "nextjs-portal { display: none; }" },
+  );
 }
 
 test("a nova pasta segura Escape durante o envio e devolve o foco ao concluir", async ({
@@ -251,7 +270,7 @@ test("a nova pasta segura Escape durante o envio e devolve o foco ao concluir", 
   casca,
   browserName,
 }) => {
-  test.skip(process.env.MC21_CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium");
+  test.skip(process.env.CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium");
   await app.abrir();
   await instalarCenario(page);
   const recebido = Promise.withResolvers<void>();
@@ -300,7 +319,13 @@ for (const largura of larguras) {
     const acao = page.getByLabel("Ações de Plano de ensino.pdf");
     await acao.click();
     const menu = acao.locator("..");
-    await expect(menu.getByRole("button")).toHaveText(["Abrir", "Mover", "Renomear", "Excluir"]);
+    await expect(menu.getByRole("button")).toHaveText([
+      "Abrir",
+      "Projetos",
+      "Mover",
+      "Renomear",
+      "Excluir",
+    ]);
     const medidas = await menu.getByRole("button").evaluateAll((botoes) => {
       const painel = botoes[0]?.parentElement?.getBoundingClientRect();
       if (!painel) throw new Error("Não encontrou o painel de ações.");
@@ -429,7 +454,7 @@ test("recusas definitivas do envio só permitem cancelar", async ({ app, page, c
   await soCancelar(grande, limite);
   expect(await linha(grande).getByRole("alert").textContent()).toBe(limite);
   expect(pedidos).toBe(0);
-  if (process.env.MC21_CAPTURAS === "1") {
+  if (process.env.CAPTURAS === "1") {
     for (const largura of larguras) {
       for (const tema of temas) {
         await configurarTela(page, largura, tema);
@@ -521,9 +546,7 @@ for (const largura of larguras) {
       casca,
       browserName,
     }) => {
-      test.skip(
-        process.env.MC21_CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium",
-      );
+      test.skip(process.env.CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium");
       await configurarTela(page, largura, tema);
       await app.abrir();
       await instalarCenario(page);
@@ -597,7 +620,7 @@ for (const largura of larguras) {
       browserName,
     }) => {
       test.skip(
-        process.env.MC21_CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium",
+        process.env.CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium",
         "Capturas de revisão sob demanda no Chromium.",
       );
       test.setTimeout(90_000);
@@ -754,3 +777,44 @@ for (const largura of larguras) {
     });
   }
 }
+
+test("transcrição no Drive indica origem e permite abrir a leitura", async ({
+  app,
+  browserName,
+  casca,
+  page,
+}) => {
+  const capturar = casca === "next" && browserName === "chromium";
+  const combinacoes = capturar
+    ? ([1440, 320] as const).flatMap((largura) => temas.map((tema) => ({ largura, tema })))
+    : [{ largura: 1440, tema: "claro" }];
+  const transcricao: ItemDoDrive = {
+    ...item(21, "Alinhamento sintético", "file"),
+    origin: "timbro",
+    media_type: "application/json",
+  };
+  await app.abrir();
+  const dados = { ...dadosDoDrive(), items: [transcricao] };
+  if (casca === "memoria") {
+    await page.evaluate((drive) => {
+      window.memoria.drive = drive;
+    }, dados);
+  } else {
+    await page.route("**/api/v1/consultas/drive", (rota) =>
+      rota.fulfill({ json: { data: dados } }),
+    );
+  }
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  const linha = page.getByRole("row").filter({ hasText: transcricao.name });
+  await expect(linha.getByRole("cell", { name: "Timbro", exact: true })).toBeVisible();
+  await expect(linha.getByRole("button", { name: transcricao.name, exact: true })).toBeVisible();
+  await linha.getByLabel(`Ações de ${transcricao.name}`).click();
+  await expect(linha.getByRole("button", { name: "Abrir", exact: true })).toHaveCount(0);
+  await linha.getByLabel(`Ações de ${transcricao.name}`).click();
+  for (const { largura, tema } of combinacoes) {
+    await configurarTela(page, largura, tema);
+    if (capturar) {
+      await fotografar(page, largura, tema, `../COR-TB02-02/transcricao-${tema}-${largura}.png`);
+    }
+  }
+});

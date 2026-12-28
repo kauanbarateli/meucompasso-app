@@ -44,6 +44,11 @@ Vêm do ambiente de quem roda, nunca de arquivo do repositório.
 | `RECIBO_CHAVE` | resumo dos recibos. Trocar invalida reenvios | sim |
 | `CRON_SECRET` | o agendador da fila | sim |
 | `SAUDE_SEGREDO` | quem pode perguntar se o banco responde | sim |
+| `CONEXOES_CHAVES` | cifra o que as conexões guardam, como a chave do ClickUp. `número:base64`, a primeira cifra ([como trocar](../adr/0034-conexoes-de-servico.md)) | sim |
+| `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde pelos dados. Sem os dois, o cadastro não abre | sim, quando há |
+| `CADASTRO_ABERTO` | `sim` abre o cadastro, se o resto permitir | sim, quando há |
+| `CABECALHO_DE_REDE` | o cabeçalho com o endereço de quem chama (`x-forwarded-for` na Vercel). Sem ele, o cadastro não abre | sim, quando há |
+| `EMAIL_SEGREDO` | cifra a fila de e-mail. Só onde há [envio de verdade](email.md) | sim, quando exigido |
 
 Na Vercel, mais estas, também só do ambiente:
 

@@ -14,7 +14,7 @@ export interface VersoesMinimas {
 const APP = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 const CONTRATO = /^[1-9]\d{0,5}$/;
 
-function abaixo(versao: string, minima: string) {
+export function abaixo(versao: string, minima: string) {
   const [a, b] = [versao, minima].map((texto) => texto.split(".").map(Number));
   // Parte a parte: como texto, 0.10.0 viria antes de 0.9.0.
   const diferenca = a?.map((parte, i) => parte - (b?.[i] ?? 0)).find((parte) => parte !== 0);

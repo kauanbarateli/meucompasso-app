@@ -7,7 +7,7 @@
  *
  * Os segredos vêm do ambiente, nunca de arquivo. Ver docs/operacao.
  */
-import type { Alvo } from "./alvo.ts";
+import { type Alvo, CONFIGURACAO_DO_SERVICO } from "./alvo.ts";
 import { aprovar, passouEm, reconciliar } from "./lib/aprovar.ts";
 import { type Migrador, tomarPublicacao } from "./lib/banco-do-alvo.ts";
 import { executar, preparar } from "./lib/comando.ts";
@@ -57,8 +57,16 @@ function exigirSemSegredo(achados: Achado[]) {
 
 /** Os valores que não podem aparecer em arquivo, histórico nem no que vai ao navegador. */
 function valoresDe({ migrador, servico }: Alvo): string[] {
-  const { APP_ORIGEM: _publico, ...secretos } = servico;
-  return [migrador, ...Object.values(secretos)].flatMap((valor) =>
+  // O que aparece na tela do serviço ou é escrito no repositório não é segredo.
+  const publicas = new Set(["APP_ORIGEM", "EMAIL_REMETENTE", ...CONFIGURACAO_DO_SERVICO]);
+  const secretos = Object.fromEntries(
+    Object.entries(servico).filter(([nome]) => !publicas.has(nome)),
+  );
+  // Os segredos com versão levam o número na frente, e cada parte não pode aparecer só.
+  const versoes = [secretos.EMAIL_SEGREDO, secretos.CONEXOES_CHAVES].flatMap(
+    (valor) => valor?.split(",").map((v) => v.replace(/^\d+:/, "")) ?? [],
+  );
+  return [migrador, ...Object.values(secretos), ...versoes].flatMap((valor) =>
     URL.canParse(valor) ? [valor, decodeURIComponent(new URL(valor).password)] : [valor],
   );
 }

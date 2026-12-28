@@ -8,6 +8,11 @@
   color: var(--mc-texto-principal);
 }
 
+/* Fechada, a pesquisa é uma ação como as do cabeçalho, sem ocupar a linha. */
+.drive > .drive-gmail {
+  justify-self: start;
+}
+
 .drive h1 {
   margin: 0;
   font: var(--mc-type-pagina);
@@ -33,6 +38,11 @@
   margin: 0;
   color: var(--mc-texto-apoio);
   font: var(--mc-type-corpo);
+}
+
+/* Reserva a linha de uso até os totais chegarem, sem anunciar números inventados. */
+.drive-cabecalho .drive-reserva-de-uso {
+  visibility: hidden;
 }
 
 .drive-caminho span,
@@ -140,6 +150,15 @@
   display: none;
 }
 
+/*
+ * Com o menu aberto, o Drive fica acima do Capturar flutuante: no fim de uma tela baixa, a última
+ * opção caía embaixo dele, sem mais o que rolar.
+ */
+.drive:has(.drive-acoes[open]) {
+  position: relative;
+  z-index: 21;
+}
+
 .drive-acoes-opcoes {
   position: absolute;
   z-index: 2;
@@ -202,8 +221,15 @@
   font: var(--mc-type-corpo);
 }
 
+.drive-leitura-pendente {
+  display: block;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
 .drive-nome {
   display: flex;
+  gap: var(--mc-space-14);
   justify-content: start;
   min-width: 0;
   max-width: 100%;
@@ -252,10 +278,19 @@
 }
 
 .drive-destino {
+  min-inline-size: 0;
+  margin: 0;
   border: 0;
   padding: 0;
   max-block-size: 50vh;
   overflow: auto;
+}
+
+.drive-destino legend {
+  margin-block-end: var(--mc-space-8);
+  padding: 0;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
 }
 
 .drive-destino ul {
@@ -264,16 +299,13 @@
   list-style: none;
 }
 
-.drive-destino label {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  gap: var(--mc-space-8);
+.drive-destino .selecao {
   overflow-wrap: anywhere;
 }
 
-.drive-destino label:has(:disabled) {
-  color: var(--mc-texto-discreto);
+.drive-envios .barra-progresso {
+  flex: 1;
+  min-width: 0;
 }
 
 .drive-sr {
@@ -342,4 +374,14 @@
   .drive {
     margin: var(--mc-space-16) var(--mc-space-12);
   }
+}
+
+.gmail-corpo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* O invólucro conserva a composição original e oculta o formulário na confirmação. */
+.gmail-conteudo {
+  display: contents;
 }

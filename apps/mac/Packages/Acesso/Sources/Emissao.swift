@@ -1,4 +1,5 @@
 import Foundation
+import ShellKit
 
 /// O endereço de troca e renovação do serviço.
 struct Emissao: Sendable {
@@ -15,27 +16,57 @@ struct Emissao: Sendable {
         case tokens(Tokens)
         /// `invalid_grant`: a única resposta que encerra o acesso.
         case recusada
+        /// 410 `conta_excluida`: não há mais conta para entrar de novo.
+        case contaExcluida
+        /// 403 `conta_suspensa`: o acesso continua guardado e volta se a pessoa desistir.
+        case contaSuspensa
         case semInternet
         /// Sem resposta ou resposta que não serve: o serviço pode ter processado o pedido.
         case semResposta
     }
 
-    private static let naoAlcancou: Set<URLError.Code> = [
+    static let naoAlcancou: Set<URLError.Code> = [
         .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
         .dataNotAllowed, .internationalRoamingOff,
     ]
 
+    /// O que o serviço fez com o pedido de encerrar o aparelho.
+    enum Fim: Sendable { case encerrado, recusado, semResposta }
+
     private let endereco: URL
-    private let sessao: URLSession
+    private let encerramento: URL
+    let aplicativo: URL
+    let sessao: URLSession
 
     init(origem: URL, rede: URLSessionConfiguration) {
         self.endereco = origem.appendingPathComponent("oauth/oauth2/token")
+        self.encerramento = origem.appendingPathComponent("oauth/aparelho/encerrar")
+        self.aplicativo = origem.appendingPathComponent("api/aplicativo")
         rede.timeoutIntervalForRequest = 15
         rede.timeoutIntervalForResource = 15
         rede.waitsForConnectivity = false
+        // Nem cookie nem cópia de resposta: a senha e o par não deixam rastro na sessão.
         rede.httpShouldSetCookies = false
+        rede.httpCookieAcceptPolicy = .never
+        rede.httpCookieStorage = nil
         rede.urlCache = nil
+        rede.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.sessao = URLSession(configuration: rede, delegate: SemDesvio(), delegateQueue: nil)
+    }
+
+    /// Encerra no serviço o aparelho dono deste acesso.
+    func encerrarAparelho(_ acesso: String) async -> Fim {
+        var pedido = URLRequest(url: encerramento)
+        pedido.httpMethod = "POST"
+        pedido.setValue("Bearer \(acesso)", forHTTPHeaderField: "authorization")
+        // A saída espera por esta resposta: sem ela, segue.
+        pedido.timeoutInterval = 8
+        guard let (_, resposta) = try? await sessao.data(for: pedido) else { return .semResposta }
+        switch (resposta as? HTTPURLResponse)?.statusCode {
+        case 204: return .encerrado
+        case 401: return .recusado
+        default: return .semResposta
+        }
     }
 
     func pedir(_ campos: [String: String]) async -> Resposta {
@@ -58,6 +89,8 @@ struct Emissao: Sendable {
         guard let corpo = try? JSONSerialization.jsonObject(with: dados) as? [String: Any] else {
             return .semResposta
         }
+        if status == 410, corpo["error"] as? String == "conta_excluida" { return .contaExcluida }
+        if status == 403, corpo["error"] as? String == "conta_suspensa" { return .contaSuspensa }
         if status == 400, corpo["error"] as? String == "invalid_grant" { return .recusada }
         guard status == 200, let tokens = Self.ler(corpo) else { return .semResposta }
         return .tokens(tokens)
@@ -92,7 +125,7 @@ struct Emissao: Sendable {
 
     private static func texto(_ valor: Any?, como formato: String) -> String? {
         (valor as? String).flatMap { texto in
-            texto.range(of: "\\A\(formato)\\z", options: .regularExpression) != nil ? texto : nil
+            Expressao.casa(texto, formato) ? texto : nil
         }
     }
 
@@ -105,8 +138,8 @@ struct Emissao: Sendable {
     }
 }
 
-/// Um redirecionamento levaria o código ou o token a outro endereço.
-private final class SemDesvio: NSObject, URLSessionTaskDelegate {
+/// Um redirecionamento levaria a senha, o código ou o token a outro endereço.
+final class SemDesvio: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest

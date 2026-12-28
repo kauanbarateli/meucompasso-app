@@ -22,11 +22,13 @@ import { publicar } from "../publicar.ts";
 import { voltar } from "../voltar.ts";
 
 const admin = inject("banco");
+/** Criar e apagar bases é de fora do modelo, que não aceita conexões. */
+const manutencao = () => conectar(admin, admin.usuario, "postgres");
 const base = `pendencia_${randomBytes(6).toString("hex")}`;
 let copia: string;
 
 beforeAll(async () => {
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   await conexao.query(`CREATE DATABASE ${base} TEMPLATE ${admin.banco} OWNER app_migrator`);
   await conexao.end();
   // Sem migração nenhuma: o que se prova aqui é a troca de versão.
@@ -40,7 +42,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   rmSync(copia, { recursive: true, force: true });
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   await conexao.query(`DROP DATABASE IF EXISTS ${base} WITH (FORCE)`);
   await conexao.end();
 });

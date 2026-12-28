@@ -10,6 +10,8 @@ export const MOTIVOS = {
   "ciclo-no-mapa": "O mapa de módulos não tem ciclo.",
   "next-so-na-web": "next/* só em apps/web: a tela precisa rodar no pacote do Mac.",
   "interface-sem-servidor": "interface.tsx não alcança servidor.ts, banco nem conectores.",
+  "interface-sem-marca":
+    'interface.tsx de módulo começa com "use client" na primeira linha: sem isso o site não compila.',
   "dominio-puro": "dominio.ts não usa rede, banco, relógio nem gerador de identificador.",
   "base-impura": "packages/base é puro: sem relógio, fuso da máquina, rede, banco nem acaso.",
   "tabela-de-portas": "Cada porta só importa o que a tabela de portas permite (AGENTS.md).",
@@ -20,11 +22,17 @@ export const MOTIVOS = {
   "segredos-fora-do-lugar":
     "process e variável de ambiente só em apps/web, packages/servidor, config/, infra/, testes e raiz.",
   "nome-do-produto": "O nome do produto só aparece em produto.json e na documentação.",
+  "consulta-sem-leitura-local":
+    "Consulta disponível sem internet precisa de função exportada em local.ts.",
   "contrato-incompativel":
     "Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.",
   "tokens-visuais":
     "Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.",
   "import-nao-resolvido": "Import que não aponta para nada escapa das outras regras.",
+  "cofre-isolado":
+    "Só as cascas montam o Cofre, que não publica dados para busca, Painel, vínculos ou assistente.",
+  "porta-unica-da-ia":
+    "O Assistente é o único consumidor do transporte de inteligência artificial.",
 } as const;
 
 export type Regra = keyof typeof MOTIVOS;
@@ -44,6 +52,12 @@ function regra(
 
 /** As regras que se decidem só pelo grafo de imports. */
 export const REGRAS_DE_IMPORT: IForbiddenRuleType[] = [
+  regra(
+    "cofre-isolado",
+    { pathNot: "^(apps/|modules/cofre/)" },
+    { path: "^(modules/|@app/)cofre(/|$)" },
+  ),
+  regra("cofre-isolado", { path: "^modules/cofre/(?!tests/)" }, { path: "^modules/cofre/tests/" }),
   regra(
     "lib-privada",
     { pathNot: "^(modules|packages)/" },
@@ -104,6 +118,11 @@ export const REGRAS_DE_IMPORT: IForbiddenRuleType[] = [
     "base-impura",
     { path: "^packages/base/", pathNot: "^packages/base/tests/" },
     { pathNot: "^packages/base/|^produto\\.json$" },
+  ),
+  regra(
+    "porta-unica-da-ia",
+    { pathNot: "^(modules/assistente/|packages/conectores/simulador-ia\\.ts$)" },
+    { path: "^(packages/conectores/ia|@app/conectores/ia)" },
   ),
   regra("import-nao-resolvido", {}, { couldNotResolve: true }),
 ];

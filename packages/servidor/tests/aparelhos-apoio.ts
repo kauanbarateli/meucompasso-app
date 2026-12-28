@@ -16,7 +16,8 @@ export interface Entrada {
   aparelho: string;
 }
 
-export function mac(ambiente: Ambiente) {
+/** `consulta` é a que o app faz com o token: precisa existir nos módulos do ambiente. */
+export function mac(ambiente: Ambiente, consulta = "listaDeAnotacoes") {
   const parametros = (escopo = "openid offline_access") =>
     new URLSearchParams({
       response_type: "code",
@@ -100,7 +101,7 @@ export function mac(ambiente: Ambiente) {
   const consultar = async (acesso: string) =>
     (
       await ambiente.api.tratar(
-        new Request(`${ORIGEM}/api/v1/consultas/listaDeAnotacoes`, {
+        new Request(`${ORIGEM}/api/v1/consultas/${consulta}`, {
           headers: { authorization: `Bearer ${acesso}` },
         }),
       )

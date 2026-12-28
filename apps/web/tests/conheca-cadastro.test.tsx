@@ -9,7 +9,7 @@ vi.mock("../legal/textos.ts", async (original) => {
   const revisados = Object.fromEntries(
     Object.entries(real.TEXTOS).map(([documento, versoes]) => [
       documento,
-      versoes.map((versao) => ({ ...versao, rascunho: false })),
+      versoes.map((versao) => ({ ...versao, rascunho: false, pendenciasDePublicacao: [] })),
     ]),
   );
   return { ...real, TEXTOS: revisados };
@@ -17,9 +17,10 @@ vi.mock("../legal/textos.ts", async (original) => {
 
 afterEach(() => vi.unstubAllEnvs());
 
-const pagina = (origem: string, interruptor?: string) => {
+const pagina = (origem: string, interruptor?: string, cabecalho = "x-forwarded-for") => {
   vi.stubEnv("APP_ORIGEM", origem);
   vi.stubEnv("CADASTRO_ABERTO", interruptor);
+  vi.stubEnv("CABECALHO_DE_REDE", cabecalho);
   // Fora de casa, o cadastro só abre com quem responde pelos dados (LG-03).
   vi.stubEnv("RESPONSAVEL_PELOS_DADOS", "Organização de Teste");
   vi.stubEnv("CONTATO_PARA_DADOS", "dados@exemplo.test");
@@ -31,4 +32,8 @@ it("oferece Criar conta só com o cadastro aberto", () => {
   expect(pagina("https://exemplo.invalid", "sim")).toContain('href="/criar-conta"');
   expect(pagina("https://exemplo.invalid")).not.toContain("criar-conta");
   expect(pagina("http://localhost:3000", "nao")).not.toContain("criar-conta");
+});
+
+it("não oferece Criar conta fora de casa sem cabeçalho de rede, mesmo com cadastro aberto", () => {
+  expect(pagina("https://exemplo.invalid", "sim", "")).not.toContain("criar-conta");
 });

@@ -4,6 +4,7 @@
 }
 .tarefas-topo {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--mc-space-16);
@@ -12,6 +13,11 @@
 }
 .tarefas-topo h1 {
   margin: 0;
+}
+@media (min-width: 900px) {
+  .tarefas-lista .tarefas-topo > .botao {
+    width: 177px;
+  }
 }
 .tarefas-barra {
   display: flex;
@@ -24,6 +30,10 @@
 .tarefas-barra .campo {
   margin-inline-start: auto;
   width: 180px;
+}
+/* Com dois filtros, só o primeiro empurra: os dois ficam juntos, no fim da linha. */
+.tarefas-barra .campo ~ .campo {
+  margin-inline-start: 0;
 }
 .tarefas-barra .campo-controle {
   width: 100%;
@@ -187,6 +197,13 @@
   grid-column: 3 / -1;
   justify-self: end;
 }
+.tarefas-lote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+  margin-bottom: var(--mc-space-12);
+}
 .tarefas-adicionar {
   margin: var(--mc-space-10) var(--mc-space-14) var(--mc-space-12);
   min-height: 44px;
@@ -304,6 +321,26 @@
   display: block;
 }
 
+[data-coluna-extra] .tarefas-cabecalho,
+[data-coluna-extra] .tarefas-linha {
+  grid-template-columns: minmax(0, 1fr) 160px 140px 143px 17px;
+}
+.tarefas-procedencia {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+.tarefas-procedencia > .icone {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
+.tarefas-extra {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
 @media (max-width: 1100px) {
   .tarefas-lista {
     padding-inline: var(--mc-space-24);
@@ -311,6 +348,10 @@
   .tarefas-cabecalho,
   .tarefas-linha {
     grid-template-columns: minmax(0, 1fr) 122px 136px 16px;
+  }
+  [data-coluna-extra] .tarefas-cabecalho,
+  [data-coluna-extra] .tarefas-linha {
+    grid-template-columns: minmax(0, 1fr) 110px 122px 136px 16px;
   }
 }
 @media (max-width: 720px) {
@@ -337,6 +378,15 @@
   .tarefas-nome {
     grid-column: 1 / -1;
   }
+  [data-coluna-extra] .tarefas-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tarefas-extra {
+    grid-column: 1 / -1;
+  }
+  .tarefas-extra:empty {
+    display: none;
+  }
   .tarefas-restaurar {
     grid-column: 2;
   }
@@ -351,5 +401,89 @@
 @media (max-width: 380px) {
   .tarefa-prazos {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tarefas-envio {
+  display: block;
+}
+
+@media (min-width: 721px) {
+  .tarefas-painel[data-origens="sim"] .tarefas-cabecalho,
+  .tarefas-painel[data-origens="sim"] .tarefas-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 140px) minmax(80px, 130px) minmax(
+        120px,
+        143px
+      ) 17px;
+  }
+}
+
+@media (min-width: 721px) {
+  .tarefas-painel[data-origens="sim"][data-coluna-extra] .tarefas-cabecalho,
+  .tarefas-painel[data-origens="sim"][data-coluna-extra] .tarefas-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 160px) minmax(90px, 140px) minmax(
+        80px,
+        130px
+      ) minmax(120px, 143px) 17px;
+  }
+}
+
+.tarefas-nome > .menu-contexto {
+  flex: 1;
+}
+
+/* O Figma desenha uma caixa por linha, a de concluir. A de selecionar fica na margem e aparece com
+   o ponteiro, o foco ou uma seleção em curso. Em tela estreita, a seleção também fica no menu. */
+.tarefas-selecionar {
+  display: inline-flex;
+}
+.tarefas-nome > .tarefas-selecionar {
+  margin-inline-end: var(--mc-space-10);
+}
+@media (min-width: 721px) and (hover: hover) {
+  .tarefas-linha {
+    position: relative;
+  }
+  .tarefas-linha .tarefas-selecionar {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(-1 * (var(--mc-size-20) + var(--mc-space-2)));
+    display: grid;
+    align-content: center;
+    opacity: 0;
+  }
+  .tarefas-linha:is(:hover, :focus-within) .tarefas-selecionar,
+  .tarefas-painel:has(.tarefas-selecionar input:checked) .tarefas-selecionar {
+    opacity: 1;
+  }
+  /* Tarefa de fora não tem caixa de concluir: o título continua alinhado aos outros. */
+  .tarefas-linha .tarefas-nome:not(:has(> .selecao)) {
+    padding-inline-start: calc(var(--mc-space-25) + var(--mc-space-13));
+  }
+}
+
+/* No painel lateral os botões de texto encostam à esquerda, alinhados com os campos. */
+.tarefa-editor > .dialogo-corpo > .botao,
+.tarefa-editor > .dialogo-corpo .tarefa-edicao > .botao {
+  justify-self: start;
+}
+.tarefa-editor > .dialogo-corpo > .botao--texto,
+.tarefa-editor > .dialogo-corpo .tarefa-edicao > .botao--texto {
+  margin-inline-start: calc(-1 * var(--mc-space-12));
+}
+
+.tarefas-subtitulo,
+.tarefa-origem-projeto {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  margin: var(--mc-space-4) 0 0;
+}
+@media (max-width: 720px) {
+  .tarefas-nome:has(> .selecao) > .tarefas-selecionar:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

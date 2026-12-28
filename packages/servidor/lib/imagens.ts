@@ -396,6 +396,7 @@ export async function reprocessarImagem(
   bytes: Buffer,
   tipos: readonly string[],
   ladoMaximo?: number,
+  larguraMinima?: number,
 ) {
   if (bytes.length > LIMITES.arquivos.imagemBytes) throw new ImagemInvalida();
   const { tipo, limpos } = cabecalho(bytes);
@@ -403,7 +404,25 @@ export async function reprocessarImagem(
   if (ladoMaximo !== undefined && (!Number.isSafeInteger(ladoMaximo) || ladoMaximo < 1))
     throw new ImagemInvalida();
   const lado = Math.min(ladoMaximo ?? LIMITES.arquivos.imagemLado, LIMITES.arquivos.imagemLado);
+  if (larguraMinima !== undefined && (!Number.isSafeInteger(larguraMinima) || larguraMinima < 1))
+    throw new ImagemInvalida();
   try {
+    if (larguraMinima !== undefined) {
+      const meta = await sharp(limpos, {
+        limitInputPixels: LIMITES.arquivos.imagemPixels,
+        sequentialRead: true,
+        failOn: "warning",
+      }).metadata();
+      const orientacaoTrocada =
+        meta.orientation !== undefined && meta.orientation >= 5 && meta.orientation <= 8;
+      const largura = orientacaoTrocada ? meta.height : meta.width;
+      if (largura === undefined || largura < larguraMinima) throw new ImagemInvalida();
+    }
+    // A fila de avisos do libvips é do processo, e quem termina uma operação a esvazia. Uma
+    // imagem de um ponto leva o que outro uso tiver deixado, antes de ele recusar esta foto.
+    await sharp({ create: { width: 1, height: 1, channels: 3, background: "#000000" } })
+      .png()
+      .toBuffer();
     const imagem = sharp(limpos, {
       limitInputPixels: LIMITES.arquivos.imagemPixels,
       sequentialRead: true,

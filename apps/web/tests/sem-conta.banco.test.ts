@@ -81,7 +81,7 @@ async function cadastroPelaMetade() {
     .getSetCookie()
     .map((c) => c.split(";")[0])
     .join("; ");
-  return { email, titular, cookie: sessao };
+  return { email, senha, titular, cookie: sessao };
 }
 
 const formulario = (caminho: string, pessoa: { cookie: string }, campos: Record<string, string>) =>
@@ -117,6 +117,31 @@ describe("sessão sem conta", () => {
     const { email } = await cadastroPelaMetade();
 
     expect(await doEmail(email)).toMatchObject({ fuso: null, aceites: 0 });
+  });
+
+  it("repetir o cadastro completa a conta depois da recusa entre identidade e aceite", async () => {
+    const pessoa = await cadastroPelaMetade();
+    expect(await doEmail(pessoa.email)).toMatchObject({ fuso: null, aceites: 0 });
+    const { POST: criar } = await import("../app/api/conta/route.ts");
+    const resposta = await criar(
+      new Request(`${ORIGEM}/api/conta`, {
+        method: "POST",
+        headers: { origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({
+          nome: "Sintética",
+          email: pessoa.email,
+          senha: pessoa.senha,
+          fuso: "America/Manaus",
+          aceite: { privacidade: 1, termos: 1 },
+        }),
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    expect(await doEmail(pessoa.email)).toMatchObject({
+      id: pessoa.titular,
+      fuso: "America/Manaus",
+      aceites: 2,
+    });
   });
 
   it("não lê nem grava, e a primeira pintura leva ao aceite", async () => {

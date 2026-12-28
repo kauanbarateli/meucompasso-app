@@ -1,6 +1,7 @@
 /** Formato validado dos comandos e das consultas, com os limites do módulo. */
 import { diaCivil, fuso, instante } from "@app/base/tempo";
 import { z } from "zod";
+import { COLUNAS_DO_QUADRO } from "./dominio.ts";
 
 export const LIMITES = { titulo: 200, descricao: 10_000 } as const;
 
@@ -44,12 +45,32 @@ export const pausaDeTarefa = z.object({ status: z.literal("paused") });
 export const cancelamentoDeTarefa = z.object({ status: z.literal("cancelled") });
 export const exclusaoDeTarefa = z.strictObject({});
 export const restauracaoDeTarefa = z.object({ deleted: z.literal(false) });
+export const restauracaoComEdicao = z
+  .strictObject({
+    deleted: z.literal(false),
+    title: titulo,
+    due_on: prazo,
+    due_time: hora,
+  })
+  .refine((campos) => !campos.due_time || campos.due_on !== null);
 export const conclusaoDeTarefa = z.object({ status: z.literal("done") });
 export const reaberturaDeTarefa = z.object({ status: z.literal("open") });
+
+export const movimentoDaTarefa = z.strictObject({
+  board_move: z.strictObject({
+    source_column: z.enum(COLUNAS_DO_QUADRO),
+    column: z.enum(COLUNAS_DO_QUADRO),
+    before_id: z.uuid().toLowerCase().nullable(),
+  }),
+});
 
 export const semEntrada = z.object({});
 export const filtroDeTarefas = z.object({
   status: z.enum(["open", "in_progress", "paused", "done", "cancelled", "deleted"]).optional(),
+});
+/** O que um agente de fora pode pedir: a lixeira fica de fora. */
+export const filtroDeTarefasDoAgente = z.strictObject({
+  status: z.enum(["open", "in_progress", "paused", "done", "cancelled"]).optional(),
 });
 
 export const tarefaPedida = z.object({ id: z.uuid().toLowerCase() });
@@ -81,8 +102,35 @@ export const respostaTarefasDeHoje = z.object({
       status: z.enum(["open", "in_progress", "paused", "done", "cancelled"]),
       completed_at: instanteLido.nullable(),
       atrasada: z.boolean(),
+      source: z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          original_status: z.string(),
+          pending: z.boolean().optional(),
+          move_command: z.string().optional(),
+          space: z.string().optional(),
+          list: z.string().optional(),
+          url: z.string().nullable().optional(),
+        })
+        .optional(),
     }),
   ),
   abertas: z.number().int().nonnegative(),
   concluidas: z.number().int().nonnegative(),
+  /** Só quando uma origem de fora não respondeu; o Mac anterior ignora o campo. */
+  indisponiveis: z.array(z.string()).optional(),
+});
+
+/** Leitura limitada de tarefas abertas com prazo para Seu dia. */
+export const respostaTarefasDoSeuDia = z.object({
+  hoje: diaLido,
+  fuso: fusoLido,
+  tarefas: z
+    .array(
+      respostaTarefasDeHoje.shape.tarefas.element
+        .omit({ atrasada: true })
+        .extend({ due_time: hora }),
+    )
+    .max(6),
 });

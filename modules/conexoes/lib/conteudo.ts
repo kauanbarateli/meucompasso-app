@@ -10,9 +10,12 @@ export interface AlvoDoConteudo {
   permissao: string;
 }
 
-/** A situação, a permissão e a geração são da mesma leitura, sem trava no preparar. */
-export async function geracaoDoConteudo(
-  { banco, titular }: Contexto,
+/**
+ * A situação, a permissão e a geração são da mesma leitura, sem trava no preparar. Pede só o
+ * banco e o titular, que é o que o veto de publicação tem.
+ */
+export async function geracaoAtiva(
+  { banco, titular }: Pick<Contexto, "banco" | "titular">,
   { conexao, permissao }: AlvoDoConteudo,
 ) {
   const linha = await banco
@@ -25,9 +28,15 @@ export async function geracaoDoConteudo(
     .where("c.id", "=", conexao)
     .where("c.status", "=", "active")
     .where("p.permission", "=", permissao)
+    .where("p.disabled_at", "is", null)
+    .where("p.granted", "=", true)
     .executeTakeFirst();
   return (linha?.generation as number | undefined) ?? null;
 }
+
+/** A porta pública pede o contexto inteiro: quem a chama declara o tipo a partir dela. */
+export const geracaoDoConteudo = (contexto: Contexto, alvo: AlvoDoConteudo) =>
+  geracaoAtiva(contexto, alvo);
 
 /** O acesso passa só pela chamada que fala com o serviço. A porta devolve apenas se a chamou. */
 export async function comAcessoDoConector(
@@ -35,15 +44,22 @@ export async function comAcessoDoConector(
   ler: Ler,
   alvo: AlvoDoConteudo,
   chamar: (acesso: string, geracao: number) => Promise<void>,
+  /** Lança quando a operação desligou o serviço (ADR 0076). A credencial nem é usada. */
+  exigirConector?: (servico: string) => Promise<void>,
 ): Promise<boolean> {
   const reservado = await ler(async (contexto) => {
     const geracao = await geracaoDoConteudo(contexto, alvo);
     if (geracao === null) return null;
+    const servico = (await lerConexao(contexto, alvo.conexao))?.servico;
+    if (!servico) return null;
     const credencial = await lerCredencial(segredos, contexto, alvo.conexao);
     const conferida = await geracaoDoConteudo(contexto, alvo);
-    return credencial && conferida === geracao ? { acesso: credencial.acesso, geracao } : null;
+    return credencial && conferida === geracao
+      ? { acesso: credencial.acesso, geracao, servico }
+      : null;
   });
   if (!reservado) return false;
+  await exigirConector?.(reservado.servico);
   try {
     await chamar(reservado.acesso, reservado.geracao);
   } catch {

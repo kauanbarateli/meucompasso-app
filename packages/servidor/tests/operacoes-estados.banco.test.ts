@@ -7,7 +7,9 @@ import { abrirOperacoes, type Cena, propor } from "./operacoes-apoio.ts";
 const SETAS = [
   "proposed confirmed",
   "proposed canceled",
+  "proposed refused",
   "confirmed executing",
+  "confirmed canceled",
   "executing done",
   "executing proposed",
   "executing refused",
@@ -88,6 +90,36 @@ function porEstado(a: string, b: string) {
   const posicao = (seta: string) => ESTADOS.indexOf(seta.split(" ")[1] as string);
   return posicao(a) - posicao(b);
 }
+
+it("proposta só é recusada sem confirmação quando a origem deu o motivo", async () => {
+  const id = await em("proposed");
+  const recusar = (motivo: string | null) =>
+    cena.ambiente.comoAdmin(
+      `UPDATE external_operations SET status = 'refused', finished_at = now(), reason = $2
+       WHERE id = $1`,
+      [id, motivo],
+    );
+  await expect(recusar(null)).rejects.toMatchObject({
+    constraint: "external_operations_refusal_reason",
+  });
+  await expect(recusar("rate_limited")).rejects.toMatchObject({
+    constraint: "external_operations_confirmed",
+  });
+  await recusar("list_changed");
+  expect((await linha(id))?.status).toBe("refused");
+});
+
+it("confirmada com chamada iniciada não pode ser cancelada por desconexão", async () => {
+  const id = await em("confirmed");
+  await cena.ambiente.comoAdmin(
+    "UPDATE external_operations SET called_at = now(), effect_until = now() WHERE id = $1",
+    [id],
+  );
+  await expect(mover(id, "canceled")).rejects.toMatchObject({
+    constraint: "external_operations_transition",
+  });
+  expect((await linha(id))?.status).toBe("confirmed");
+});
 
 it("estado que não existe não entra", async () => {
   const id = await em("proposed");

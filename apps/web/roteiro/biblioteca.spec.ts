@@ -1,12 +1,16 @@
 import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
 import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, type OpcoesDoRoteiro, test } from "./casca.ts";
 
-const estreitas = process.env.MC16_CAPTURAS === "estreitas";
-const capturasPedidas = estreitas || process.env.MC16_CAPTURAS === "1";
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
+
+const capturasPedidas = process.env.CAPTURAS === "1";
 
 const cadastrar = async (page: Page, total = "240") => {
-  await page.getByRole("button", { name: "Adicionar livro", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar livro", exact: true }).first().click();
   const janela = page.getByRole("dialog", { name: "Adicionar livro" });
   await expect(janela.getByLabel("Título")).toBeFocused();
   await janela.getByLabel("Título").fill("Design para todos");
@@ -38,6 +42,50 @@ test("mostra 35%, guarda minutos sem mover a página e preserva a entrada invál
   await expect(janela).toBeHidden();
   await expect(page.getByText("Página 84 de 240", { exact: true })).toBeVisible();
   await expect(page.getByText("20 min de leitura", { exact: true })).toBeVisible();
+});
+
+for (const tema of ["claro", "grafite"] as const) {
+  test(`ações da leitura mantêm distância da barra em 1440, ${tema}`, async ({ page, app }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await app.abrir();
+    await page.evaluate(
+      (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
+      tema,
+    );
+    await cadastrar(page);
+    await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+    const leitura = page.locator(".biblioteca-atual");
+    const progresso = leitura.getByRole("progressbar", { name: "Progresso de leitura" });
+    const registrar = leitura.getByRole("button", { name: "Registrar leitura", exact: true });
+    const nota = leitura.getByRole("button", { name: "Nova nota", exact: true });
+    await expect(progresso).toBeVisible();
+    await expect(registrar).toBeVisible();
+    await expect(nota).toBeVisible();
+    const medidas = await leitura.evaluate((bloco) => {
+      const barra = bloco.querySelector(".biblioteca-medidas progress");
+      const botoes = [...bloco.querySelectorAll(".biblioteca-acoes-leitura button")];
+      if (!barra || botoes.length !== 2) throw new Error("Leitura atual incompleta.");
+      const fim = barra.getBoundingClientRect().bottom;
+      return botoes.map((botao) => botao.getBoundingClientRect().top - fim);
+    });
+    for (const distancia of medidas) expect(distancia).toBeGreaterThanOrEqual(12);
+  });
+}
+
+test("na largura estreita os dois campos de registrar leitura ficam alinhados", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await cadastrar(page);
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
+  const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  const pagina = await janela.getByLabel("Página em que parou").boundingBox();
+  const minutos = await janela.getByLabel("Minutos lidos").boundingBox();
+  if (!pagina || !minutos) throw new Error("Campos de leitura não estão visíveis.");
+  expect(Math.abs(pagina.y - minutos.y)).toBeLessThanOrEqual(1);
 });
 
 test("sem total mostra só a página e pode excluir e desfazer um registro", async ({
@@ -105,8 +153,8 @@ async function guardarLeitura(page: Page, botao: Locator, comando: string) {
 test.describe("leitura entre navegadores", () => {
   test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
   let navegador: Browser;
-  // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão vazio.
-  test.beforeAll(async ({}, { project }) => {
+  test.beforeAll(async () => {
+    const { project } = test.info();
     if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
     // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.
     navegador = await webkit.launch({ args: [] });
@@ -184,20 +232,26 @@ test("capturas da Biblioteca, Painel e correção nos dois temas", async ({ page
   await expect(page.getByRole("button", { name: "Corrigir", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: /^Dispensar:/ }).click();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const pasta = "../../test-results/capturas-mc16-01";
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.evaluate(
       (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
       tema,
     );
-    for (const width of estreitas ? [420, 320] : [1440, 1100, 420, 320]) {
+    for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
       const captura = (nome: string) =>
-        page.screenshot({
-          path: `${pasta}/${nome}-${width}-${tema}.png`,
-          fullPage: nome !== "corrigir",
-          animations: "disabled",
-        });
+        capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC16-01",
+            titulo: "Biblioteca",
+            tela: "biblioteca",
+            estado: nome,
+            tema,
+            largura: width,
+          },
+          { fullPage: nome !== "corrigir" },
+        );
       await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
       await expect(page.getByText("35%", { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -262,28 +316,35 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
   async function capturar(nome: string, janela = false) {
-    for (const tema of ["claro", "grafite"]) {
+    for (const tema of ["claro", "grafite"] as const) {
       await page.evaluate(
         (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
         tema,
       );
-      for (const width of estreitas ? [420] : [1440, 420]) {
+      for (const width of [1440, 768, 320]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        await page.screenshot({
-          path: `../../test-results/capturas-mc16-01/${nome}-${width}-${tema}.png`,
-          fullPage: !janela,
-          animations: "disabled",
-        });
+        await capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC16-01",
+            titulo: "Biblioteca",
+            tela: "biblioteca",
+            estado: nome,
+            tema,
+            largura: width,
+          },
+          { fullPage: !janela },
+        );
       }
     }
   }
 
   const ir = (nome: string) => page.getByRole("link", { name: nome, exact: true }).click();
   const adicionar = () =>
-    page.getByRole("button", { name: "Adicionar livro", exact: true }).click();
+    page.getByRole("button", { name: "Adicionar livro", exact: true }).first().click();
   const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
   const registrar = page.getByRole("dialog", { name: "Registrar leitura" });
   const dispensar = () => page.getByRole("button", { name: /^Dispensar:/ }).click();
@@ -296,9 +357,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
     await expect(registrar).toBeHidden();
   };
 
-  await expect(
-    page.getByText("Adicione um livro para acompanhar sua leitura.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Qual livro você está lendo?", { exact: true })).toBeVisible();
   await capturar("primeira-leitura-painel");
   await ir("Biblioteca");
   await expect(
@@ -328,6 +387,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   expect(capaNaJanela?.height).toBe(110);
   await capturar("registrar-leitura", true);
   await page.keyboard.press("Escape");
+  await registrar.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(registrar).toBeHidden();
 
   await adicionar();
@@ -397,24 +457,31 @@ test("capturas de um dia só com página e de hoje em destaque", async ({ page, 
     "font-weight",
     "700",
   );
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.evaluate(
       (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
       tema,
     );
-    for (const width of estreitas ? [420] : [1440, 420]) {
+    for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.screenshot({
-        path: `../../test-results/capturas-mc16-01/dia-so-de-pagina-${width}-${tema}.png`,
-        fullPage: true,
-        animations: "disabled",
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "MC16-01",
+          titulo: "Biblioteca",
+          tela: "biblioteca",
+          estado: "dia-so-de-pagina",
+          tema,
+          largura: width,
+        },
+        { fullPage: true },
+      );
     }
   }
 });
 
 test("capturas da composição do Painel com Hábitos em prova", async ({ page, app, casca }) => {
-  test.skip(casca !== "memoria" || process.env.MC16_CAPTURAS !== "1");
+  test.skip(casca !== "memoria" || process.env.CAPTURAS !== "1");
   await app.abrir();
   await cadastrar(page);
   await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
@@ -433,15 +500,110 @@ test("capturas da composição do Painel com Hábitos em prova", async ({ page, 
   const leitura = await page.locator(".biblioteca-painel").boundingBox();
   expect(vizinho?.x).toBe(leitura?.x);
   expect(vizinho?.y ?? 0).toBeGreaterThan(leitura?.y ?? 0);
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.evaluate(
       (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
       tema,
     );
-    await page.screenshot({
-      path: `../../test-results/capturas-mc16-01/painel-com-habitos-prova-1440-${tema}.png`,
-      fullPage: true,
-      animations: "disabled",
-    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC16-01",
+        titulo: "Biblioteca no Painel",
+        tela: "painel",
+        estado: "com-habitos",
+        tema,
+        largura: 1440,
+      },
+      { fullPage: true },
+    );
   }
+});
+
+const adicionarVideo = async (page: Page, preencher: (janela: Locator) => Promise<void>) => {
+  await page.getByRole("button", { name: "Adicionar filme ou série" }).click();
+  const janela = page.getByRole("dialog", { name: "Adicionar filme ou série" });
+  await preencher(janela);
+  await janela.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(janela).toBeHidden();
+};
+
+test("marca o episódio, desfaz e, no último, oferece a próxima temporada ou concluir", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await adicionarVideo(page, async (janela) => {
+    await janela.getByLabel("Título").fill("Entre margens");
+    await janela.getByLabel("1ª temporada (opcional)").fill("8");
+    await janela.getByLabel("Episódios já vistos dela").fill("6");
+  });
+  const series = page.getByRole("list", { name: "Filmes e séries" });
+  await expect(series.getByText("1ª temporada · Próximo episódio 7 de 8")).toBeVisible();
+
+  await series.getByRole("button", { name: "Marcar episódio 7 como visto" }).click();
+  await expect(series.getByText("1ª temporada · Próximo episódio 8 de 8")).toBeVisible();
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(series.getByText("1ª temporada · Próximo episódio 7 de 8")).toBeVisible();
+
+  await series.getByRole("button", { name: "Marcar episódio 7 como visto" }).click();
+  await series.getByRole("button", { name: "Marcar episódio 8 como visto" }).click();
+  const fim = page.getByRole("dialog", { name: "Fim da 1ª temporada" });
+  await expect(fim.getByRole("button", { name: "Cadastrar próxima temporada" })).toBeVisible();
+  await fim.getByRole("button", { name: "Concluir a série" }).click();
+  await expect(fim).toBeHidden();
+  await expect(series.getByText("Série · Concluído")).toBeVisible();
+});
+
+test("recusa o minuto acima da duração, mantém o escrito e exclui com desfazer", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await adicionarVideo(page, async (janela) => {
+    await janela.getByLabel("Tipo").selectOption("film");
+    await janela.getByLabel("Título").fill("Luz de julho");
+    await janela.getByLabel("Duração em minutos").fill("108");
+    await janela.getByLabel("Minuto atual (opcional)").fill("42");
+  });
+  const filmes = page.getByRole("list", { name: "Filmes e séries" });
+  await expect(filmes.getByText("42 de 108 minutos")).toBeVisible();
+
+  await filmes.getByRole("button", { name: "Atualizar progresso de Luz de julho" }).click();
+  const janela = page.getByRole("dialog", { name: "Atualizar progresso" });
+  await janela.getByLabel("Minuto atual").fill("120");
+  await janela.getByRole("button", { name: "Salvar progresso" }).click();
+  await expect(janela.getByRole("alert")).toContainText("não pode passar da duração");
+  await expect(janela.getByLabel("Minuto atual")).toHaveValue("120");
+  await janela.getByRole("button", { name: "Fechar" }).click();
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
+
+  await filmes.getByRole("button", { name: "Editar Luz de julho" }).click();
+  const edicao = page.getByRole("dialog", { name: "Editar obra" });
+  await edicao.getByRole("button", { name: "Excluir obra" }).click();
+  const exclusao = page.getByRole("dialog", { name: "Excluir obra" });
+  await exclusao.getByRole("button", { name: "Excluir obra" }).click();
+  await expect(filmes).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(filmes.getByText("42 de 108 minutos")).toBeVisible();
+});
+
+test("cria uma nota pela leitura e oferece ligá-la à mesma obra", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A criação usa a área real de Notas.");
+  await app.abrir();
+  await cadastrar(page);
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  const nova = page.getByRole("dialog", { name: "Nova nota" });
+  await nova.getByLabel("Anotação").fill("Anotação sintética para a leitura");
+  await nova.getByRole("button", { name: "Salvar", exact: true }).click();
+  const vinculo = page.getByRole("dialog", { name: "Notas de Design para todos" });
+  await expect(vinculo).toBeVisible();
+  await expect(vinculo.getByLabel("Nota", { exact: true })).not.toHaveValue("");
+  await vinculo.getByRole("button", { name: "Ligar nota" }).click();
+  await expect(vinculo).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Nota de leitura" })).toBeVisible();
 });

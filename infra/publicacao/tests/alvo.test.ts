@@ -17,6 +17,8 @@ const sortear = () =>
     (typeof NOMES)[number],
     string
   >;
+const chaveNova = () => randomBytes(32).toString("base64");
+const CHAVES = { ensaio: chaveNova(), producao: chaveNova() };
 const SEGREDOS = { ensaio: sortear(), producao: sortear() };
 const impressoesDe = (ambiente: string, valores: Record<string, string>) =>
   Object.fromEntries(
@@ -29,6 +31,7 @@ const impressoesDe = (ambiente: string, valores: Record<string, string>) =>
 const variaveisDe = (hospedeiro: string, segredos = SEGREDOS.producao) => ({
   BANCO_MIGRADOR_URL: url("dono", hospedeiro),
   BANCO_SERVICO_URL: url("app_service", hospedeiro),
+  CONEXOES_CHAVES: `1:${CHAVES.producao}`,
   ...segredos,
 });
 
@@ -38,7 +41,10 @@ const gravar = (
   impressao: string | null,
   {
     onde = pasta,
-    segredos = impressoesDe(nome, SEGREDOS[nome as "ensaio" | "producao"] ?? {}),
+    segredos = impressoesDe(nome, {
+      ...SEGREDOS[nome as "ensaio" | "producao"],
+      CONEXOES_CHAVES: CHAVES[nome as "ensaio" | "producao"],
+    }),
   }: { onde?: string; segredos?: Record<string, string> | null } = {},
 ) =>
   writeFileSync(
@@ -131,11 +137,94 @@ describe("trava de alvo", () => {
     expect(Object.keys(servico).sort()).toEqual([
       "APP_ORIGEM",
       "BANCO_SERVICO_URL",
+      "CONEXOES_CHAVES",
       "CRON_SECRET",
       "RECIBO_CHAVE",
       "SAUDE_SEGREDO",
       "SESSAO_SEGREDO",
     ]);
+  });
+
+  it("as chaves das conexões vão ao serviço, e a atual é conferida", () => {
+    const anterior = chaveNova();
+    const com = (CONEXOES_CHAVES: string) => () =>
+      pedir(producao, { ...variaveisDe(banco("producao")), CONEXOES_CHAVES });
+    const duas = `2:${CHAVES.producao},1:${anterior}`;
+
+    expect(com(duas)().servico.CONEXOES_CHAVES).toBe(duas);
+    expect(com("")).toThrow(/CONEXOES_CHAVES/);
+    expect(com(CHAVES.producao)).toThrow(/número:base64/);
+    expect(com(`1:${anterior}`)).toThrow(/impressão não bate/);
+    expect(com(`1:${CHAVES.ensaio}`)).toThrow(/é um segredo de ensaio/);
+  });
+
+  it("a configuração que não é sorteada só vai quando existe", () => {
+    const { servico } = pedir(producao, {
+      ...variaveisDe(banco("producao")),
+      CADASTRO_ABERTO: "sim",
+      CABECALHO_DE_REDE: "x-forwarded-for",
+      CONTATO_PARA_DADOS: "",
+    });
+
+    expect(servico.CADASTRO_ABERTO).toBe("sim");
+    expect(servico.CABECALHO_DE_REDE).toBe("x-forwarded-for");
+    expect(servico).not.toHaveProperty("CONTATO_PARA_DADOS");
+    expect(servico).not.toHaveProperty("RESPONSAVEL_PELOS_DADOS");
+  });
+
+  it("o remetente anotado no ambiente chega ao serviço", () => {
+    const onde = mkdtempSync(join(tmpdir(), "ambientes-"));
+    const impressao = impressaoDoBanco(url("x", banco("producao")));
+    gravar("producao", impressao, { onde });
+    const arquivo = join(onde, "producao.json");
+    const ficha = JSON.parse(readFileSync(arquivo, "utf8"));
+    writeFileSync(arquivo, JSON.stringify({ ...ficha, remetente: "a@exemplo.invalid" }));
+    try {
+      const { servico } = travar({
+        pedido: producao,
+        ambientes: carregarAmbientes(onde),
+        variaveis: variaveisDe(banco("producao")),
+      });
+
+      expect(servico.EMAIL_REMETENTE).toBe("a@exemplo.invalid");
+    } finally {
+      rmSync(onde, { recursive: true, force: true });
+    }
+  });
+
+  it("onde há envio de verdade, exige EMAIL_SEGREDO e confere o atual", () => {
+    const onde = mkdtempSync(join(tmpdir(), "ambientes-"));
+    const atual = randomBytes(32).toString("base64url");
+    gravar("producao", impressaoDoBanco(url("x", banco("producao"))), {
+      onde,
+      segredos: impressoesDe("producao", {
+        ...SEGREDOS.producao,
+        CONEXOES_CHAVES: CHAVES.producao,
+        EMAIL_SEGREDO: atual,
+      }),
+    });
+    const arquivo = join(onde, "producao.json");
+    const ficha = JSON.parse(readFileSync(arquivo, "utf8"));
+    writeFileSync(arquivo, JSON.stringify({ ...ficha, enviaEmail: true }));
+    const com = (EMAIL_SEGREDO?: string) =>
+      travar({
+        pedido: producao,
+        ambientes: carregarAmbientes(onde),
+        variaveis: {
+          ...variaveisDe(banco("producao")),
+          ...(EMAIL_SEGREDO && { EMAIL_SEGREDO }),
+        },
+      });
+    try {
+      const anterior = randomBytes(32).toString("base64url");
+
+      expect(com(`2:${atual},1:${anterior}`).servico.EMAIL_SEGREDO).toContain(atual);
+      expect(() => com()).toThrow(/EMAIL_SEGREDO/);
+      expect(() => com(atual)).toThrow(/número:segredo/);
+      expect(() => com(`1:${anterior}`)).toThrow(/impressão não bate/);
+    } finally {
+      rmSync(onde, { recursive: true, force: true });
+    }
   });
 
   it("recusa variável que falta, pelo nome", () => {
@@ -168,7 +257,9 @@ describe("trava de alvo", () => {
 
     expect([...doRepositorio.keys()].sort()).toEqual(["ensaio", "producao"]);
     for (const ambiente of doRepositorio.values()) {
-      expect(Object.keys(ambiente.impressoesDosSegredos ?? {}).sort()).toEqual([...NOMES].sort());
+      expect(Object.keys(ambiente.impressoesDosSegredos ?? {}).sort()).toEqual(
+        [...NOMES, "CONEXOES_CHAVES"].sort(),
+      );
     }
     expect(new Set(impressoes).size).toBe(2);
     for (const { origem } of doRepositorio.values()) expect(origem).toMatch(/exemplo\.invalid$/);
@@ -334,10 +425,28 @@ describe("o comando que sorteia os segredos", () => {
         readFileSync(arquivo, "utf8")
           .trim()
           .split("\n")
-          .map((linha) => linha.split("=") as [string, string]),
+          // O base64 das chaves das conexões termina em "=": corta só no primeiro.
+          .map((linha) => [
+            linha.slice(0, linha.indexOf("=")),
+            linha.slice(linha.indexOf("=") + 1),
+          ]),
       );
       expect(statSync(arquivo).mode & 0o777).toBe(0o600);
-      expect(Object.keys(valores).sort()).toEqual(NOMES.map((nome) => `ENSAIO_${nome}`).sort());
+      const gravados = [...NOMES, "EMAIL_SEGREDO", "CONEXOES_CHAVES"].map(
+        (nome) => `ENSAIO_${nome}`,
+      );
+      expect(Object.keys(valores).sort()).toEqual(gravados.sort());
+      const doEmail = (valores.ENSAIO_EMAIL_SEGREDO ?? "").replace(/^1:/, "");
+      expect(valores.ENSAIO_EMAIL_SEGREDO).toBe(`1:${doEmail}`);
+      expect(impressoesDosSegredos.EMAIL_SEGREDO).toBe(
+        impressaoDoSegredo("EMAIL_SEGREDO", "ensaio", doEmail),
+      );
+      const [, dasConexoes = ""] =
+        /^1:([A-Za-z0-9+/]{43}=)$/.exec(valores.ENSAIO_CONEXOES_CHAVES ?? "") ?? [];
+      expect(impressoesDosSegredos.CONEXOES_CHAVES).toBe(
+        impressaoDoSegredo("CONEXOES_CHAVES", "ensaio", dasConexoes),
+      );
+      expect(saida.stdout).not.toContain(dasConexoes);
       for (const nome of NOMES) {
         const valor = valores[`ENSAIO_${nome}`] as string;
         expect(Buffer.from(valor, "base64url")).toHaveLength(32);

@@ -124,6 +124,15 @@ button.conexoes-linha:hover {
   flex: none;
 }
 
+/* Uma linha por calendário atrasado, abaixo da situação da conta. */
+.conexoes-atraso {
+  grid-column: 2 / -1;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+  overflow-wrap: anywhere;
+}
+
 .conexoes-acao {
   margin-top: var(--mc-space-18);
 }
@@ -146,4 +155,221 @@ button.conexoes-linha:hover {
   .conexoes-permissao {
     text-align: left;
   }
+}
+
+/* O corpo rola; o título e o rodapé ficam sempre à vista. */
+.conexoes-dialogo[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - var(--mc-space-32));
+}
+
+/* A cópia concluída tem 524 de largura no quadro 21-6681. */
+.dialogo.conexoes-dialogo--pronta {
+  width: min(
+    calc(var(--mc-tamanho-dialogo) + var(--mc-space-40)),
+    calc(100vw - var(--mc-space-32))
+  );
+}
+
+.conexoes-dialogo > .dialogo-corpo {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-end: var(--mc-space-16);
+  overflow-wrap: anywhere;
+}
+
+.conexoes-dialogo > .dialogo-rodape {
+  flex-wrap: wrap;
+}
+
+.conexoes-dialogo .conexoes-situacao {
+  grid-area: auto;
+  margin: 0;
+}
+
+.conexoes-subtitulo {
+  margin: 0;
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+
+.conexoes-permissoes.lista {
+  gap: 0;
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+.conexoes-permissoes > li {
+  padding-block: var(--mc-space-8);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.conexoes-grupo {
+  display: grid;
+  gap: var(--mc-space-10);
+  justify-items: start;
+  padding-block-start: var(--mc-space-16);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.conexoes-interruptor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  justify-self: stretch;
+}
+
+/* "Google Drive", na tela do Drive. */
+.conexoes-drive,
+.conexoes-drive-busca {
+  display: grid;
+  gap: var(--mc-space-14);
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.conexoes-drive p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+
+.conexoes-drive .campo {
+  width: min(100%, var(--mc-tamanho-dialogo));
+}
+
+.conexoes-drive-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mc-space-12);
+  justify-self: stretch;
+}
+
+.conexoes-drive-arquivos.lista {
+  justify-self: stretch;
+  gap: 0;
+}
+
+.conexoes-drive-arquivos > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+  min-height: var(--mc-size-48);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.conexoes-drive-arquivos a {
+  margin-inline-end: auto;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+}
+
+.conexoes-formato {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-16);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+.conexoes-formato legend {
+  margin-block-end: var(--mc-space-8);
+  padding: 0;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+.conexoes-calendarios {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+
+.conexoes-calendarios h3 {
+  margin: 0;
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+
+.conexoes-calendarios .selecao {
+  width: 100%;
+  min-height: 54px;
+  font: var(--mc-type-linha-forte);
+}
+
+.conexoes-calendarios .selecao > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conexoes-calendarios .conexoes-falha-de-escolha {
+  margin-inline-start: calc(var(--mc-size-20) + var(--mc-space-14));
+  color: var(--mc-estado-erro);
+}
+
+.conexoes-calendarios li:has(> .conexoes-falha-de-escolha) {
+  scroll-margin-block: var(--mc-space-8);
+}
+
+.conexoes-calendarios .conexoes-falha-de-escolha:focus {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+  border-radius: var(--mc-radius-4);
+}
+
+.conexoes-convite-painel {
+  padding: 0 var(--mc-space-34);
+}
+@media (width < 900px) {
+  .conexoes-convite-painel {
+    padding-inline: var(--mc-space-16);
+  }
+}
+.conexoes-escolha.botao {
+  justify-content: flex-start;
+  width: 100%;
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  border-radius: 0;
+  text-align: start;
+}
+.conexoes-escolha > .icone:last-child {
+  margin-inline-start: auto;
+}
+
+/* A chave colada na janela da conexão. */
+.conexoes-chave,
+.conexoes-ajuda,
+.conexoes-escolhas {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+
+.conexoes-chave {
+  gap: var(--mc-space-16);
+}
+
+.conexoes-ajuda p {
+  margin: 0;
+}
+
+.conexoes-escolhas {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  justify-items: start;
+}
+
+.campo input.conexoes-chave-oculta {
+  -webkit-text-security: disc;
 }

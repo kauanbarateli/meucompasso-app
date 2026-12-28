@@ -13,6 +13,8 @@ import {
   BYTES_DO_SEGREDO,
   carregarAmbientes,
   impressaoDoSegredo,
+  SEGREDO_DAS_CONEXOES,
+  SEGREDO_DO_EMAIL,
   SEGREDOS_SORTEADOS,
 } from "./alvo.ts";
 import { executar } from "./lib/comando.ts";
@@ -43,11 +45,17 @@ function sortear(argumentos: string[]) {
     throw new Error("Recusado: o arquivo com os valores fica fora do repositório.");
   }
 
-  const valores = SEGREDOS_SORTEADOS.map(
-    (segredo) => [segredo, randomBytes(BYTES_DO_SEGREDO).toString("base64url")] as const,
-  );
+  const valores = [...SEGREDOS_SORTEADOS, SEGREDO_DO_EMAIL, SEGREDO_DAS_CONEXOES].map((segredo) => {
+    // As chaves das conexões são lidas em base64 comum; o resto, na escrita mais curta.
+    const escrita = segredo === SEGREDO_DAS_CONEXOES ? "base64" : "base64url";
+    return [segredo, randomBytes(BYTES_DO_SEGREDO).toString(escrita)] as const;
+  });
   // Com os nomes que o GitHub usa. `wx`: nunca por cima do que existe.
-  const linhas = valores.map(([segredo, valor]) => `${nome.toUpperCase()}_${segredo}=${valor}\n`);
+  // O que é trocado por versão nasce como a 1; a impressão é do segredo, sem o número.
+  const linhas = valores.map(([segredo, valor]) => {
+    const versionado = segredo === SEGREDO_DO_EMAIL || segredo === SEGREDO_DAS_CONEXOES;
+    return `${nome.toUpperCase()}_${segredo}=${versionado ? "1:" : ""}${valor}\n`;
+  });
   writeFileSync(saida, linhas.join(""), { flag: "wx", mode: 0o600 });
   const impressoesDosSegredos = Object.fromEntries(
     valores.map(([segredo, valor]) => [segredo, impressaoDoSegredo(segredo, nome, valor)]),
