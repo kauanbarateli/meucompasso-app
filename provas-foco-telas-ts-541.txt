@@ -1,0 +1,5 @@
+provas/foco-telas-ts-541 (1551e729c5c0db916fb7c2923ebd7376bfe9f589): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 142 s, 1296 passaram, 1 falharam, 182 pulados
+  1x a tela de criar conta com o cadastro fechado abre fora do computador com a chave ligada e o cabeçalho de rede configurado ⇒ AssertionError: expected '<link rel="preload" as="image" href="…' to contain 'Criar conta' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/pagina.test.tsx:129:30 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
