@@ -1,0 +1,32 @@
+provas/so-mac-swift-leva-545-v1 (dc3b4fceff24835f6072aefb7e7aa8e034e3621c): VERMELHO
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 195 s, 458 passaram, 0 falharam, 1 pulados
+  parou em AcessoTests.EntradaComSenhaTests › testARecusaChegaComAFraseDoServicoEOQueATelaPrecisa
+  caso do contrato nenhum: a volta terminou
+  Foundation/URLComponents.swift:1044: Fatal error: Attempting to set percentEncodedQuery with invalid characters
+  error: Process '/Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xctest dist/mac/swift/out/Products/Debug/AcessoTests.xctest' exited with unexpected signal code 5
+  relatórios de queda: ExcUserFault_nsattributedstringagent-2026-12-16-041605.ips, ExcUserFault_nsattributedstringagent-2026-12-16-125224.ips, SimLaunchHost.arm64-2026-12-16-130139.ips
+  queda: EXC_GUARD Application Triggered Fault {}
+    em os_fault_with_payload
+    em _os_log_impl_generate_crashlog
+    em _os_log_impl_flatten_and_send
+    em _os_log
+    em _os_log_fault_impl
+    em __22-[ISIconManager _init]_block_invoke.cold.1
+    em __22-[ISIconManager _init]_block_invoke
+    em __NSXPCCONNECTION_IS_CALLING_OUT_TO_ERROR_BLOCK__
+    em __88-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]_block_invoke_3
+    em -[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]
+    em -[NSXPCConnection _sendSelector:withProxy:arg1:]
+    em _NSXPCDistantObjectSimpleMessageSend1
+    em -[ISIconManager _init]
+    em __31+[ISIconManager sharedInstance]_block_invoke
+    em _dispatch_client_callout
+    em _dispatch_once_callout
+    em +[ISIconManager sharedInstance]
+    em -[ISIconFactory initWithBundleIdentifier:]
+    em SHK_IconImageIdentifierForExtensionIdentifier
+    em +[SHKSharingService descriptionForSharingServiceDict:bundle:attributeStore:]
+    em +[SHKSharingService addServicesFromPlugIn:legacyPlugInDict:compatibleWithUserDict:toServices:allowInactive:]
+    em +[SHKSharingService addServicesFromPlugIns:compatibleWithUserDict:toServices:allowInactive:]
