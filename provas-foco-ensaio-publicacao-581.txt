@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-581 (4ed3b07b6fd7221bcf6b78bad94f57c9480eb30d): VERMELHO
+minutos: 23
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 1365 s
+  (o ensaio não terminou; o fim da saída)
+    (node:108467) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:109515) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:111550) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+         ✓ alias com corpo vazio: não sei 1370ms
+         ✓ alias com página no lugar de JSON: não sei 1327ms
+         ✓ alias com campo ausente: não sei 1317ms
+         ✓ alias com campo nulo: não sei 2286ms
+         ✓ alias com tipo errado: não sei 2792ms
+         ✓ alias com erro do lado de lá: não sei 2818ms
+         ✓ alias com indisponível, sem corpo: não sei 2473ms
+         ✓ alias com 404 que não é o documentado: não sei 2257ms
+         ✓ alias com 404 com outro código: não sei 2517ms
+         ✓ alias com tempo esgotado: não sei 2740ms
+         ✓ a publicação apontada com corpo vazio: não sei 1324ms
+         ✓ a publicação apontada com sem identificador: não sei 1211ms
+         ✓ a publicação apontada com sem metadados: não sei 1218ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 1162ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 1195ms
+         ✓ a publicação apontada com o 404 documentado: não sei 1324ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1702ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 1083ms
+         ✓ no ar há uma publicação feita por fora: para e diz 402ms
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 558ms
+       ✓ semente 701264, 400 passos (motor: uma carga antiga entrava quando o cursor voltava a nulo) 339ms
+       ✓ semente 600446, 400 passos (motor: operação mais velha que o recibo do servidor era aplicada duas vezes) 382ms
+       ✓ semente 916024, 400 passos (motor: exclusão apoiada em edição de antes da restauração apagava o não visto) 384ms
+       ✓ semente 1103860, 400 passos (motor: o cartão mostrava como do servidor o que ainda não tinha saído) 394ms
+       ✓ semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) 370ms
+       ✓ semente 3101562, 400 passos (conferente: o mesmo da 3101434) 303ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 2798ms
+         ✓ não recusa nenhuma: só minúsculas 2269ms
+         ✓ não recusa nenhuma: letras e números 2124ms
+         ✓ não recusa nenhuma: três palavras 2611ms
+         ✓ não recusa nenhuma: quase toda de sinais 2187ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 1577ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1570ms
+    AssertionError: a cópia precisa terminar depois da retomada: {"quantidade":8000,"visita":7,"status":"failed","paradas":[{"entity_type":"montar","attempts":8,"error_type":"DatabaseError","error_code":"57014","duration_ms":25051}]}: expecte
+    Expected: "ready"
+    Received: "failed"
+        168|   expect(data?.status, `a cópia precisa terminar depois da retomada: $…
+    ✖ verificar (1337.6 s)
+    ensaio: 4ed3b07b6fd7 falhou em 1338.5 s
+    Falhou no passo verificar: publicação: verificar saiu com 1.
+  ### A no ensaio
+  ```
+  ✔ alvo (0.0 s)
+  ✔ versão 4ed3b07b6fd7 (0.9 s)
+  ✖ verificar (1337.6 s)
+  ensaio: 4ed3b07b6fd7 falhou em 1338.5 s
+  Falhou no passo verificar: publicação: verificar saiu com 1.
+  ```
+  FALHOU: a versão A foi publicada no ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: a versão A foi publicada no ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:434:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:940:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:969:42
+  Node.js v26.13.0
