@@ -1,0 +1,1 @@
+{"roteiros": ["comandos.spec.ts"], "projetos": ["next", "next-safari"], "casos": "a captura abre de Projetos", "vezes": 20, "testes": ["apps/web/tests/duracao-das-rotas.test.ts"]}
