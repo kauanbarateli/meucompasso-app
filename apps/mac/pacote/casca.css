@@ -1,0 +1,151 @@
+.casca-situacao {
+  max-width: 720px;
+  padding: 0 var(--mc-space-34);
+}
+
+.casca-situacao > * {
+  margin-top: var(--mc-space-34);
+}
+
+.casca-sem-sessao:not(.casca-entrar-de-novo) button {
+  margin: 0 var(--mc-space-8) var(--mc-space-8) 0;
+}
+
+/* Com os campos de entrar, a cobertura da sessão é uma coluna, na largura deles. */
+.casca-entrar-de-novo {
+  width: min(440px, 100% - var(--mc-space-34));
+}
+
+.casca-entrar-de-novo[open] {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+
+.casca-entrar-de-novo[open] > p {
+  margin: 0;
+}
+
+/*
+ * Sessão recusada: nada aparece, e o que está escrito continua ali. A janela modal entra na regra
+ * porque o navegador a declara visível por conta própria.
+ */
+.casca-conteudo[data-coberta],
+.casca-conteudo[data-coberta] dialog {
+  visibility: hidden;
+}
+
+.casca-situacao .tela-estado > .botao + .botao,
+.casca-aceite .tela-estado > .botao + .botao,
+.casca-descarte .tela-estado > .botao + .botao,
+.casca-saida .tela-estado > .botao + .botao {
+  margin-left: var(--mc-space-12);
+}
+
+.casca-situacao .tela-estado > h3:focus-visible,
+.casca-aceite .tela-estado > h3:focus-visible,
+.casca-descarte .tela-estado > h3:focus-visible,
+.casca-saida .tela-estado > h3:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+/* Sem tecla usada, o título com o foco não ganha contorno. Vem depois das regras que o desenham. */
+.tela-estado > h3[data-foco-quieto]:focus,
+.conflito > h3[data-foco-quieto]:focus,
+.casca-entrar-de-novo > p[data-foco-quieto]:focus,
+.envio-janela h2[data-foco-quieto]:focus {
+  outline: none;
+}
+
+.casca-sem-sessao {
+  margin: auto;
+}
+
+/* O envio fica logo acima da conta, e só aparece quando tem o que dizer. */
+.casca-rodape {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--mc-space-8);
+}
+
+.envio-indicador {
+  justify-content: flex-start;
+  gap: var(--mc-space-8);
+}
+
+.envio-janela {
+  width: min(560px, calc(100vw - 2 * var(--mc-space-16)));
+}
+
+.envio-detalhe dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mc-space-8);
+}
+
+.envio-detalhe dd {
+  margin: 0;
+}
+
+.envio-escolhas {
+  padding: 0;
+  list-style: none;
+}
+
+.envio-escolhas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-8);
+  padding: var(--mc-space-8) 0;
+  overflow-wrap: anywhere;
+}
+
+/* No menu em faixa, só o ícone: o texto continua para o leitor de tela. */
+@media (max-width: 719px) {
+  .casca-rodape {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .envio-indicador-texto {
+    position: absolute;
+    width: var(--mc-stroke-1);
+    height: var(--mc-stroke-1);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.casca-atualizacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-12) var(--mc-space-34);
+}
+
+.casca-atualizacao-acoes {
+  display: flex;
+  gap: var(--mc-space-8);
+}
+
+/* O mesmo aviso do ambiente de uso no navegador. */
+.aviso-do-cofre-de-teste {
+  margin: var(--mc-space-16) var(--mc-space-34) 0;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-texto-apoio);
+  border-radius: var(--mc-radius-18);
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-texto-principal);
+}
+
+@media (max-width: 720px) {
+  .aviso-do-cofre-de-teste {
+    margin-inline: var(--mc-space-16);
+  }
+}
