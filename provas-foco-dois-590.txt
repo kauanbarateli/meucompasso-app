@@ -1,0 +1,4 @@
+provas/foco-dois-590 (5d1c2d635f69e55445241257e6003b6cf4e46b90): VERDE
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 532 s, 60 passaram, 0 falharam, 28 pulados
