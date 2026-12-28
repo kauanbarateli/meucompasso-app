@@ -1,0 +1,54 @@
+provas/rodada-575 (68efab7e4f610545d00dc1d6d2686baf757f52a4): VERMELHO
+minutos: 101
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 39 s
+roteiro-1de4: success, 1671 s (preparo 76 s), 611 passaram, 0 falharam, 256 pulados
+roteiro-3de4: success, 1247 s (preparo 67 s), 426 passaram, 0 falharam, 463 pulados
+roteiro-4de4: success, 1615 s (preparo 75 s), 629 passaram, 0 falharam, 425 pulados
+testes-1de2: failure, 676 s (preparo 20 s), 3399 passaram, 12 falharam, 153 pulados
+  infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:76:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
+  infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.ref == 'refs/heads/main' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar inputs.confirmar == 'producao' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar vars.PUBLICACAO_LIGADA == 'sim' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows publicar só acontece depois de verificar ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio e produção nunca rodam juntos, e nada em curso é cancelado ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a produção exige o ensaio sem pendência, lido só com o segredo de lá ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:72:34) at /home/runner/work/meucompas
+testes-2de2: failure, 626 s (preparo 16 s), 4235 passaram, 2 falharam, 79 pulados
+  apps/web/tests/producao.test.ts › sem compilação de prova, bloqueia com a… ⇒ AssertionError: expected +0 to be 1 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/producao.test.ts:165:30 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
+  apps/web/tests/producao.test.ts › em compilação de prova, avisa das pendê… ⇒ AssertionError: expected '' to contain 'Compilação de prova' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/producao.test.ts:166:30 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
+tipos: success, 33 s
+sem relatório: roteiro-2de4 (não rodou: em geral, faltou máquina da Apple; mande de novo)
+não rodou: roteiro ajustes-ia.spec.ts
+não rodou: roteiro aparencia-capturas.spec.ts
+não rodou: roteiro aparencia.spec.ts
+não rodou: roteiro assistente.spec.ts
+não rodou: roteiro aviso-clickup.spec.ts
+não rodou: roteiro capa-contraste.spec.ts
+não rodou: roteiro cobertura.spec.ts
+não rodou: roteiro conta-e-painel.spec.ts
+não rodou: roteiro drive-mac-retomada.spec.ts
+não rodou: roteiro drive.spec.ts
+não rodou: roteiro duas-versoes.spec.ts
+não rodou: roteiro fidelidade-medidas.spec.ts
+não rodou: roteiro fidelidade.spec.ts
+não rodou: roteiro habitos-capturas.spec.ts
+não rodou: roteiro habitos-estreia.spec.ts
+não rodou: roteiro historico-de-janela.spec.ts
+não rodou: roteiro marca.spec.ts
+não rodou: roteiro onboarding.spec.ts
+não rodou: roteiro painel-inicial.spec.ts
+não rodou: roteiro painel.spec.ts
+não rodou: roteiro perfil-atalhos.spec.ts
+não rodou: roteiro primeiro-dia.spec.ts
+não rodou: roteiro rasc-assistente.spec.ts
+não rodou: roteiro regra-transcricao.spec.ts
+não rodou: roteiro sessao.spec.ts
+não rodou: roteiro tarefas-criacao-envio.spec.ts
+não rodou: roteiro tarefas.spec.ts
+não rodou: roteiro tela-estreita.spec.ts
+não rodou: roteiro volta-depois-de-entrar.spec.ts
