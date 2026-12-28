@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-leva-560-v3 (53c5ee5ab40b6d477b274141483386c494a3741a): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
