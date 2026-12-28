@@ -1,0 +1,1 @@
+{"roteiros": ["senha.spec.ts", "conta-e-painel.spec.ts", "aviso-email.spec.ts", "perfil-atalhos.spec.ts", "onboarding.spec.ts", "primeiro-dia.spec.ts"], "projetos": ["next", "next-safari"], "testes": ["apps/web/tests/uso-local.test.ts"], "vezes": 1}
