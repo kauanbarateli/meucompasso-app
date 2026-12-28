@@ -1,36 +1,38 @@
-provas/foco-ensaio-publicacao (1a39a22ed0e764cf80bc69fb13b6d3a3f15c2c09): VERMELHO
-minutos: 19
+provas/foco-ensaio-publicacao (d47b8acb3af1b127e20a0ed19d91e99e619ea718): VERMELHO
+minutos: 14
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-ensaio-publicacao: failure, 1118 s
+ensaio-publicacao: failure, 834 s
   (o ensaio não terminou; o fim da saída)
-         ✓ report-uri é endereço a resolver: relatos/csp fica na própria origem 0ms
-         ✓ report-uri é endereço a resolver: csp fica na própria origem 0ms
-         ✓ report-uri é endereço a resolver: ./relatos fica na própria origem 0ms
-         ✓ report-uri é endereço a resolver: relatos.php fica na própria origem 0ms
-         ✓ report-uri é endereço a resolver: relatos.php/coleta fica na própria origem 0ms
-    (node:97917) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
-    (node:99773) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
-       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 315ms
-       ✓ semente 1103860, 400 passos (motor: o cartão mostrava como do servidor o que ainda não tinha saído) 305ms
-         ✓ alias com corpo vazio: não sei 1175ms
-         ✓ alias com página no lugar de JSON: não sei 990ms
-         ✓ alias com campo ausente: não sei 1713ms
-         ✓ alias com campo nulo: não sei 2016ms
-         ✓ alias com tipo errado: não sei 1890ms
-         ✓ alias com erro do lado de lá: não sei 1762ms
-         ✓ alias com indisponível, sem corpo: não sei 1327ms
-         ✓ alias com 404 que não é o documentado: não sei 1775ms
-         ✓ alias com 404 com outro código: não sei 1876ms
-         ✓ alias com tempo esgotado: não sei 2518ms
-         ✓ a publicação apontada com corpo vazio: não sei 962ms
-         ✓ a publicação apontada com sem identificador: não sei 899ms
-         ✓ a publicação apontada com sem metadados: não sei 990ms
-         ✓ a publicação apontada com versão de tipo errado: não sei 957ms
-         ✓ a publicação apontada com versão que não é um commit: não sei 961ms
-         ✓ a publicação apontada com o 404 documentado: não sei 1061ms
-         ✓ a publicação apontada com tempo esgotado: não sei 1512ms
-         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 1051ms
-         ✓ no ar há uma publicação feita por fora: para e diz 319ms
+    C visita 9: pending 0 null
+    MEDIDA rajada de 40: rajada acerto=48% · seguinte acerto=52%
+    D demora (ms): 3020 | erro: 25P04
+       ✓ lê ou recusa arquivo CSV hostil sem travar: linhas em branco 355ms
+         ✓ --limpar não grava nada: não depende da pasta 2589ms
+         ✓ --so-listar não grava nada: não depende da pasta 2751ms
+         ✓ três vezes a mesma senha: nenhum aleatório se repete, nem o nonce 4184ms
+    (node:82480) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:83331) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:85121) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+         ✓ alias com corpo vazio: não sei 707ms
+         ✓ alias com página no lugar de JSON: não sei 722ms
+         ✓ alias com campo ausente: não sei 673ms
+         ✓ alias com campo nulo: não sei 745ms
+         ✓ alias com tipo errado: não sei 678ms
+         ✓ alias com erro do lado de lá: não sei 644ms
+         ✓ alias com indisponível, sem corpo: não sei 657ms
+         ✓ alias com 404 que não é o documentado: não sei 1224ms
+         ✓ alias com 404 com outro código: não sei 1827ms
+         ✓ alias com tempo esgotado: não sei 2747ms
+         ✓ a publicação apontada com corpo vazio: não sei 1554ms
+         ✓ a publicação apontada com sem identificador: não sei 1700ms
+         ✓ a publicação apontada com sem metadados: não sei 1712ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 1053ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 759ms
+         ✓ a publicação apontada com o 404 documentado: não sei 801ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1276ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 799ms
+         ✓ no ar há uma publicação feita por fora: para e diz 311ms
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 335ms
     Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
     Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
     Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
@@ -39,28 +41,26 @@ ensaio-publicacao: failure, 1118 s
     Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
     Quadros: 77 com percurso, 0 pendentes
     Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
-         ✓ não recusa nenhuma: qualquer tecla 2026ms
-         ✓ não recusa nenhuma: só minúsculas 1607ms
-         ✓ não recusa nenhuma: letras e números 1538ms
-         ✓ não recusa nenhuma: três palavras 1859ms
-         ✓ não recusa nenhuma: quase toda de sinais 1392ms
-         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 945ms
-         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1111ms
-    AssertionError: expected [ 'endereço vercel.com', …(3) ] to deeply equal []
-         39|     expect(semFornecedor({ conectores, textos: comPolitica }, FORNECED…
-    AssertionError: expected +0 to be 1 // Object.is equality
-    AssertionError: expected '' to contain 'Compilação de prova'
-    AssertionError: expected 3.864843321213639 to be less than or equal to 2.6
-    ✖ verificar (1082.5 s)
-    ensaio: 1a39a22ed0e7 falhou em 1083.3 s
-    Falhou no passo verificar: publicação: verificar saiu com 1.
+         ✓ não recusa nenhuma: qualquer tecla 1652ms
+         ✓ não recusa nenhuma: só minúsculas 1380ms
+         ✓ não recusa nenhuma: letras e números 1303ms
+         ✓ não recusa nenhuma: três palavras 1604ms
+         ✓ não recusa nenhuma: quase toda de sinais 1223ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 850ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 804ms
+    ✔ verificar (802.2 s)
+    ▶ segredos
+    ✖ segredos (0.6 s)
+    ensaio: d47b8acb3af1 falhou em 803.4 s
+    Falhou no passo segredos: Falta histórico: baixe o repositório inteiro antes de buscar segredos.
   ### A no ensaio
   ```
   ✔ alvo (0.0 s)
-  ✔ versão 1a39a22ed0e7 (0.7 s)
-  ✖ verificar (1082.5 s)
-  ensaio: 1a39a22ed0e7 falhou em 1083.3 s
-  Falhou no passo verificar: publicação: verificar saiu com 1.
+  ✔ versão d47b8acb3af1 (0.5 s)
+  ✔ verificar (802.2 s)
+  ✖ segredos (0.6 s)
+  ensaio: d47b8acb3af1 falhou em 803.4 s
+  Falhou no passo segredos: Falta histórico: baixe o repositório inteiro antes de buscar segredos.
   ```
   FALHOU: a versão A foi publicada no ensaio
   file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
