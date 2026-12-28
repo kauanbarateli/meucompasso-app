@@ -1,0 +1,4 @@
+provas/foco-onb-554 (29e0ed075dfdbfea9baacf0d46b9a7202ca10213): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 411 s, 80 passaram, 0 falharam, 0 pulados
