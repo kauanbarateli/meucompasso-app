@@ -1,0 +1,4 @@
+provas/foco-conta-539 (f16f10a3799f60e490628e6617ee4ebd79bac057): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 31 s, 5 passaram, 0 falharam, 0 pulados
