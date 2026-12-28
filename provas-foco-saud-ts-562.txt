@@ -1,0 +1,4 @@
+provas/foco-saud-ts-562 (0658dd2894e7bc918df5f620d232a50a43a0f4f4): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 84 s, 723 passaram, 0 falharam, 182 pulados
