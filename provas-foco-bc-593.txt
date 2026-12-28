@@ -1,0 +1,4 @@
+provas/foco-bc-593 (d39660c32d3cd96f2a65c801b6ac7bbbcc2c56b9): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 69 s, 215 passaram, 0 falharam, 0 pulados
