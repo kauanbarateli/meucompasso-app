@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-585 (79d518f63034ee0f2a7514e48b6e61cabd412ac1): VERMELHO
+minutos: 23
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 1343 s
+  (o ensaio não terminou; o fim da saída)
+         ✓ três vezes a mesma senha: nenhum aleatório se repete, nem o nonce 3781ms
+    (node:108408) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:109932) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:111596) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+         ✓ alias com corpo vazio: não sei 1104ms
+         ✓ alias com página no lugar de JSON: não sei 1298ms
+         ✓ alias com campo ausente: não sei 1243ms
+         ✓ alias com campo nulo: não sei 2372ms
+         ✓ alias com tipo errado: não sei 2218ms
+         ✓ alias com erro do lado de lá: não sei 2630ms
+         ✓ alias com indisponível, sem corpo: não sei 2515ms
+         ✓ alias com 404 que não é o documentado: não sei 2232ms
+         ✓ alias com 404 com outro código: não sei 2653ms
+         ✓ alias com tempo esgotado: não sei 2976ms
+         ✓ a publicação apontada com corpo vazio: não sei 1162ms
+         ✓ a publicação apontada com sem identificador: não sei 1125ms
+         ✓ a publicação apontada com sem metadados: não sei 1299ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 1097ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 1184ms
+         ✓ a publicação apontada com o 404 documentado: não sei 1003ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1758ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 1187ms
+         ✓ no ar há uma publicação feita por fora: para e diz 481ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 425ms
+       ✓ semente 600446, 400 passos (motor: operação mais velha que o recibo do servidor era aplicada duas vezes) 342ms
+       ✓ semente 1316647, 400 passos (motor: uma edição de tela antiga bifurcava a fila, e a exclusão pulava o meio) 331ms
+       ✓ semente 916024, 400 passos (motor: exclusão apoiada em edição de antes da restauração apagava o não visto) 377ms
+       ✓ semente 1103860, 400 passos (motor: o cartão mostrava como do servidor o que ainda não tinha saído) 376ms
+       ✓ semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) 312ms
+       ✓ semente 3101562, 400 passos (conferente: o mesmo da 3101434) 314ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 2557ms
+         ✓ não recusa nenhuma: só minúsculas 1910ms
+         ✓ não recusa nenhuma: letras e números 1945ms
+         ✓ não recusa nenhuma: três palavras 2422ms
+         ✓ não recusa nenhuma: quase toda de sinais 1977ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 1523ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1557ms
+    ✔ verificar (1304.4 s)
+    ▶ segredos
+    ✖ segredos (0.8 s)
+    ensaio: 79d518f63034 falhou em 1306.2 s
+    Falhou no passo segredos: Falta histórico: baixe o repositório inteiro antes de buscar segredos.
+  ### A no ensaio
+  ```
+  ✔ alvo (0.0 s)
+  ✔ versão 79d518f63034 (0.9 s)
+  ✔ verificar (1304.4 s)
+  ✖ segredos (0.8 s)
+  ensaio: 79d518f63034 falhou em 1306.2 s
+  Falhou no passo segredos: Falta histórico: baixe o repositório inteiro antes de buscar segredos.
+  ```
+  FALHOU: a versão A foi publicada no ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: a versão A foi publicada no ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:434:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:940:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:969:42
+  Node.js v26.13.0
