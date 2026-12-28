@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-589 (51de10b9cbb4e17a54388c45a359e858b3f1c34b): VERMELHO
+minutos: 28
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 1628 s
+  (o ensaio não terminou; o fim da saída)
+      ⚠ 202612271260_desafios_e_senhas.sql:164 função identity.finish_password_attempt: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271260_desafios_e_senhas.sql:206 função identity.count_unknown_login: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271260_desafios_e_senhas.sql:258 função identity.reserve_registration_day: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271260_desafios_e_senhas.sql:282 função identity.finish_registration_day: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271270_consumo_na_visita.sql:4 função operation_diagnostics.contar_visita: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271370_avisos_clickup.sql:61 função public.clickup_notice_owner: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271370_avisos_clickup.sql:69 função public.remover_segredo_do_canal_clickup: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271400_revogacao_sem_transacao.sql:7 função google_revogacao_em_curso: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271410_protecao_que_vence.sql:6 função google_concessao_protegida: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271410_protecao_que_vence.sql:34 função google_revogacao_em_curso: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271420_acerto_da_exclusao.sql:10 função public.tomar_exclusao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271420_acerto_da_exclusao.sql:22 função public.adiar_exclusao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271420_acerto_da_exclusao.sql:56 função public.pedir_exclusao_atual: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271420_acerto_da_exclusao.sql:73 função public.iniciar_exclusao_atual: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271420_acerto_da_exclusao.sql:97 função identity.separadas_vencidas: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271420_acerto_da_exclusao.sql:110 função public.conta_recuperavel: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271510_copia_google_drive.sql:2 função storage_private.conferir_entrada_do_drive: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271510_copia_google_drive.sql:17 função storage_private.agendar_chave_do_drive: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271510_copia_google_drive.sql:32 função storage_private.agendar_chave_substituida: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271510_copia_google_drive.sql:87 função storage_private.reservar_chegada_da_copia: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271510_copia_google_drive.sql:102 função storage_private.assumir_chegada_da_copia: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271530_prazo_pela_hora_do_banco.sql:4 função public.pedir_exclusao_atual: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271540_retirada_de_reuniao.sql:37 função public.retirar_reuniao_apagada: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271630_cobre_a_exclusao.sql:11 função public.cobrir_exclusao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271660_agentes.sql:33 função current_agent_capabilities: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271720_saida_em_cascata_no_diario.sql:10 função public.anotar_saida_em_cascata: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271790_exclui_temporarios_da_captura.sql:24 função recovery.install: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271810_confere_derivado_da_conta.sql:3 função public.confirmar_credencial_da_escrita: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271820_desfecho_e_geracao_das_propostas.sql:12 função public.current_device_generation: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271930_busca_limpa_preparos_orfaos.sql:2 função public.remover_indexacao_da_transcricao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612271990_fontes_lidas_da_conversa.sql:6 função public.retirar_conversas_da_transcricao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272010_omitir_nomes_ao_desconectar.sql:2 função public.omitir_nomes_da_operacao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272010_omitir_nomes_ao_desconectar.sql:16 função guard_external_operation: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272060_limpa_operacoes_da_conexao.sql:2 função public.limpar_operacao_da_conexao: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272060_limpa_operacoes_da_conexao.sql:10 função public.limpar_alteracao_clickup: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272060_limpa_operacoes_da_conexao.sql:25 função guard_external_operation: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272070_ordem_da_exclusao_e_email.sql:1 função delete_current_account: o corpo não foi lido e precisa de revisão de gente.
+      ⚠ 202612272310_onboarding.sql:27 função criar_onboarding_da_conta: o corpo não foi lido e precisa de revisão de gente.
+    ✔ prévia da migração (0.1 s)
+    ▶ o que está no ar
+    ✔ o que está no ar (0.0 s)
+    ▶ migrar
+    ✖ migrar (0.4 s)
+    ensaio: 51de10b9cbb4 falhou em 1588.4 s
+    Falhou no passo migrar: 202612271120_prazo_da_copia.sql: o banco recusou, com o código 42501. O arquivo foi desfeito.
+  ### A no ensaio
+  ```
+  ✔ alvo (0.0 s)
+  ✔ versão 51de10b9cbb4 (0.7 s)
+  ✔ verificar (1566.0 s)
+  ✔ segredos (1.5 s)
+  ✔ compilar (19.8 s)
+    a aplicar: 202612251900_papeis.sql, 202612251901_identidade.sql, 202612251902_conta.sql, 202612251903_comandos.sql, 202612251904_tarefas.sql, 202612252030_diario_por_registro.sql, 202612252101_recibo_partiu_do_visto.sql, 202612252110_auto
+  ✔ prévia da migração (0.1 s)
+  ✔ o que está no ar (0.0 s)
+  ✖ migrar (0.4 s)
+  ensaio: 51de10b9cbb4 falhou em 1588.4 s
+  Falhou no passo migrar: 202612271120_prazo_da_copia.sql: o banco recusou, com o código 42501. O arquivo foi desfeito.
+  ```
+  FALHOU: a versão A foi publicada no ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: a versão A foi publicada no ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:434:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:940:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:969:42
+  Node.js v26.13.0
