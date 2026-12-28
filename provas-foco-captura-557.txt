@@ -1,0 +1,4 @@
+provas/foco-captura-557 (18f1cca93924f89cc55848f7684fc33d685e5afc): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 128 s, 60 passaram, 0 falharam, 0 pulados
