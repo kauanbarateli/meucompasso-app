@@ -1,0 +1,4 @@
+provas/so-mac-casca-leva-566-v1 (ebabc49c41026023c91c216294a863b89efab2f8): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
