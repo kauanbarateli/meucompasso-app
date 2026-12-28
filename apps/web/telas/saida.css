@@ -1,0 +1,24 @@
+/*
+ * A regra da página com conta vai no próprio HTML (`cobertura.tsx`). Esta é a da tela do aceite,
+ * que não mostra dado e só se cobre ao sair.
+ */
+html[data-sessao-por-conferir] {
+  visibility: hidden;
+}
+.aviso-da-sessao button {
+  margin: 0 var(--mc-space-8) var(--mc-space-8) 0;
+}
+
+[data-aviso-de-inicio]:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: var(--mc-space-16);
+  background: var(--mc-superficie-janela);
+}
+
+[data-aviso-de-inicio] .bloco {
+  width: min(100%, 26rem);
+}
