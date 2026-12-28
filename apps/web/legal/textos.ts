@@ -57,5 +57,5 @@ export const dadoDoInventario = ({
 
 export const fraseDoFornecedor = ({ nome, papel, pais, dados, situacao }: Fornecedor) =>
   `${nome}: ${papel.toLowerCase()}. País do processamento: ${pais}. Recebe: ${dados}${
-    situacao === "previsto" ? " Previsto para a publicação." : ""
+    situacao === "previsto" ? " Previsto; ainda não está em uso." : ""
   }`;

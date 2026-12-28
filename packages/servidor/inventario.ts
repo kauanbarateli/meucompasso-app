@@ -83,7 +83,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
     para: "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
-    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. O histórico que a Neon guarda do banco pode conservar essa ligação por mais um tempo.`,
     recebe: RECEBE,
   },
   {
@@ -92,7 +92,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "As contagens diárias de consultas e comandos, associadas a uma referência trocada da conta, sem conteúdo ou código de pedido.",
     para: "Estimar o consumo de recursos e planejar as cotas do serviço.",
-    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. O histórico que a Neon guarda do banco pode conservar essa ligação por mais um tempo.`,
     recebe: RECEBE,
   },
   {
@@ -199,7 +199,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     colunas: colunas({ identificacao: "account_hash", tecnico: "id reserved_at completed_at" }),
     guarda: "Reserva do teto diário e resumo da conta criada.",
     para: "Conter a criação de contas em concorrência sem guardar o endereço.",
-    prazo: "Janela de 24 horas, mais até 24 horas para limpeza. As linhas ficam fora das cópias.",
+    prazo: "Janela de 24 horas, mais até 24 horas para limpeza.",
     recebe: RECEBE,
   },
   {
@@ -507,8 +507,9 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     }),
     guarda:
       "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
-    para: "Levar à cópia de segurança só o que mudou.",
-    prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+    para: "Marcar o que mudou, para uma futura cópia de segurança do serviço.",
+    prazo:
+      "Hoje não há cópia de segurança que use essas marcas: elas ficam guardadas, sem o conteúdo, inclusive depois de a conta ser excluída.",
     recebe: RECEBE,
   },
   {

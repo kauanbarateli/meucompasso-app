@@ -16,15 +16,22 @@ export interface Fornecedor {
   enderecos: readonly string[];
 }
 
+/**
+ * O país de cada um é o que a documentação oficial dele diz (lida em 28/12/2026). Onde ela não
+ * diz, o texto diz que não diz.
+ */
 export const FORNECEDORES: readonly Fornecedor[] = [
   {
     id: "hospedagem",
     nome: "Vercel",
     papel: "Hospedagem do site e do serviço",
-    pais: "Ainda será definido na publicação",
+    // Funções em `gru1`: https://vercel.com/docs/regions e `vercel.json`. "Primary processing
+    // facilities are in the United States": https://vercel.com/legal/dpa (cobre Pro e Enterprise).
+    // Aviso de privacidade: https://vercel.com/legal/privacy-policy
+    pais: "Brasil (São Paulo) para as funções do serviço. O restante da rede da Vercel fica em vários países, e ela informa que as instalações principais de processamento ficam nos Estados Unidos",
     dados:
-      "Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento.",
-    situacao: "previsto",
+      "Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede, que ela também usa para limitar tentativas de senha, e o navegador, e os registros de funcionamento.",
+    situacao: "em uso",
     conectores: [],
     enderecos: [],
   },
@@ -32,9 +39,11 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     id: "banco",
     nome: "Neon",
     papel: "Banco de dados",
-    pais: "Brasil (São Paulo)",
+    // A região é a escolhida ao criar o banco. A Neon usa a AWS:
+    // https://neon.com/docs/security/compliance (não diz de onde o suporte acessa).
+    pais: "Brasil (São Paulo), a região escolhida para o banco. A Neon não diz de quais países a equipe dela pode acessar",
     dados: "O que o serviço guarda, listado acima.",
-    situacao: "previsto",
+    situacao: "em uso",
     conectores: [],
     enderecos: [],
   },
@@ -42,7 +51,7 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     id: "armazenamento",
     nome: "Armazenamento privado de arquivos",
     papel: "Guardar e entregar os bytes dos arquivos enviados",
-    pais: "Ainda será definido na publicação",
+    pais: "nenhum por enquanto: o fornecedor ainda não foi escolhido",
     dados: "Os bytes enviados e os dados da conexão necessários para enviar ou baixar.",
     situacao: "previsto",
     conectores: [],
@@ -53,7 +62,8 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     nome: "Google",
     papel:
       "Autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher",
-    pais: "Ainda será definido na publicação",
+    // "We maintain servers around the world": https://policies.google.com/privacy/frameworks
+    pais: "o Google informa que mantém servidores no mundo todo, e não diz em quais países ficam os dados",
     dados:
       "Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados.",
     situacao: "previsto",
@@ -65,10 +75,12 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     nome: "ClickUp",
     papel:
       "Autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar",
-    pais: "Ainda será definido na publicação",
+    // "Stored at and processed [...] including, but not limited to the United States":
+    // https://clickup.com/terms/privacy
+    pais: "o ClickUp informa que pode guardar e processar nos Estados Unidos e em outros países, sem dizer quais guardam os seus dados",
     dados:
       "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário.",
-    situacao: "previsto",
+    situacao: "em uso",
     conectores: ["clickup"],
     enderecos: [],
   },

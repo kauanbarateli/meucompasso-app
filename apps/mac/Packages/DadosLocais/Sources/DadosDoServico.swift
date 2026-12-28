@@ -29,8 +29,17 @@ public struct DadosDoServico: Sendable, Equatable {
     /// O nome, no Chaveiro, das chaves da cópia. Sair de uma conta apaga todas as dela: com nomes
     /// separados, não apaga as que abrem a cópia guardada de outro serviço.
     public func servicoDasChaves(para identificador: String) -> String {
-        "\(identificador).dados" + (marca.isEmpty ? "" : ".\(marca)")
+        "\(identificador).dados" + sufixo
     }
+
+    /// O nome do acesso e do número deste Mac. O item que uma compilação criou não abre calado na
+    /// seguinte: com nome próprio, o app do publicado começa pela entrada, e o acesso do serviço
+    /// deste Mac fica guardado.
+    public func servicoDoAcesso(para identificador: String) -> String {
+        "\(identificador).sessao" + sufixo
+    }
+
+    private var sufixo: String { marca.isEmpty ? "" : ".\(marca)" }
 
     /// Verdadeiro na primeira abertura depois de o app passar a outro serviço: o que o sistema
     /// ainda tem agendado é do anterior.

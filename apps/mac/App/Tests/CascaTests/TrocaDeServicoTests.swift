@@ -1,4 +1,5 @@
 @testable import Casca
+import Acesso
 import DadosLocais
 import Foundation
 import ShellKit
@@ -10,6 +11,56 @@ final class TrocaDeServicoTests: XCTestCase {
     private let titular = "conta-a"
     private let local = "http://localhost:3227"
     private let publicado = "https://servico.exemplo.invalid"
+
+    /// No Chaveiro de verdade: um item que outro programa criou não abre calado, como o que a
+    /// compilação anterior do app deixa. O app publicado não pode dar com ele.
+    func testOPublicadoNaoAchaOAcessoTrancadoDoOutro() async throws {
+        let identificador = "br.organizacaopessoal.mac.testes-swift.\(UUID().uuidString)"
+        let raiz = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let anterior = "\(identificador).sessao"
+        for item in ["sessao", "instalacao"] {
+            XCTAssertEqual(
+                try Self.security("add-generic-password", "-s", anterior, "-a", item, "-w", "sintetico"), 0)
+        }
+        let doNovo = DadosDoServico(raiz: raiz, origem: URL(string: publicado))
+            .servicoDoAcesso(para: identificador)
+        addTeardownBlock {
+            for item in ["sessao", "instalacao"] {
+                _ = try? Self.security("delete-generic-password", "-s", anterior, "-a", item)
+            }
+            try? Chaveiro(servico: doNovo).apagar("instalacao")
+        }
+
+        func abrir(_ origem: String) async throws -> (SituacaoDoAcesso, String) {
+            let url = try XCTUnwrap(URL(string: origem))
+            let nome = DadosDoServico(raiz: raiz, origem: url).servicoDoAcesso(para: identificador)
+            let acesso = Acesso(
+                origem: url, aparelho: Aparelho(nome: "Mac de ensaio", versao: "0.1.0"),
+                cofre: Chaveiro(servico: nome), abrir: { _ in })
+            return (await acesso.situacao(), nome)
+        }
+        let (doLocal, nomeDoLocal) = try await abrir(local)
+        XCTAssertEqual(nomeDoLocal, anterior, "o serviço deste Mac mantém o nome de sempre")
+        XCTAssertEqual(doLocal, SituacaoDoAcesso(.trancado), "a premissa: o item não abre calado")
+
+        let (situacao, nome) = try await abrir(publicado)
+        XCTAssertEqual(situacao, SituacaoDoAcesso(.entrada), "a primeira tela do publicado é a de entrar")
+        // O número do aparelho nasce no item novo, e o acesso do local continua guardado.
+        try Chaveiro(servico: nome).guardar(Data("sintetico".utf8), em: "instalacao")
+        XCTAssertEqual(try Chaveiro(servico: nome).ler("instalacao"), Data("sintetico".utf8))
+        XCTAssertEqual(try Self.security("find-generic-password", "-s", anterior, "-a", "sessao"), 0)
+    }
+
+    private nonisolated static func security(_ argumentos: String...) throws -> Int32 {
+        let processo = Process()
+        processo.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        processo.arguments = argumentos
+        processo.standardOutput = FileHandle.nullDevice
+        processo.standardError = FileHandle.nullDevice
+        try processo.run()
+        processo.waitUntilExit()
+        return processo.terminationStatus
+    }
 
     @MainActor
     func testAFilaDeUmServicoNaoApareceNoOutroEmNenhumSentido() throws {

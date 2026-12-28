@@ -65,7 +65,7 @@ caminho_do_servico() {
 }
 
 # O app recusa resposta a que falta um campo que ele conhece: o serviço não pode ser mais antigo.
-# Só há recusa com certeza disso; sem poder conferir, avisa. Argumentos: origem, commit deste app.
+# Sem poder comparar, para: só a opção segue. Argumentos: origem, commit deste app, opção.
 exigir_servico_publicado() {
   local resposta no_ar
   resposta="$(curl -fsS -m 30 "$1/api/saude")" ||
@@ -81,7 +81,18 @@ exigir_servico_publicado() {
     ! git -C "$raiz" merge-base --is-ancestor "$no_ar" "$2" ||
       parar_com "O serviço publicado é de antes deste app (versão $no_ar). Publique primeiro e rode de novo."
   fi
-  echo "Aviso: não deu para conferir se o serviço (versão ${no_ar:-não dita}) é tão novo quanto este app."
+  [ "${3:-}" = --sem-conferir-versao ] ||
+    parar_com "Não dá para comparar o serviço (versão ${no_ar:-não dita}) com este app. Confira que o publicado está em dia e rode de novo com --sem-conferir-versao."
+  echo "Seguindo sem conferir a versão do serviço (${no_ar:-não dita}), a pedido."
+}
+
+# Há acesso guardado para o serviço publicado? Só os atributos do item: não lê o acesso nem faz o
+# macOS pedir senha. O nome é o que o DadosDoServico dá. Argumentos: origem, identificador do app.
+ja_entrou() {
+  local host marca
+  host="${1#https://}"
+  marca="$(printf 'servico\000%s' "${host%:443}" | shasum -a 256 | cut -c1-16)"
+  security find-generic-password -s "$2.sessao.$marca" -a sessao >/dev/null 2>&1
 }
 
 # A pasta do ambiente pode estar em dia e a compilação no ar, não: quem vale é o que o serviço

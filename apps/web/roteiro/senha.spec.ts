@@ -3,13 +3,15 @@ import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
-import { criarConta, emitirRecuperacao, entrar, expect, test } from "./casca.ts";
+import { comEnvio, criarConta, emitirRecuperacao, entrar, expect, test } from "./casca.ts";
 
 test.beforeEach(async ({ page }) => {
   if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
 });
 
 test.skip(({ casca }) => casca !== "next", "Entrada e saída usam a casca web.");
+// A recuperação por e-mail só existe onde há envio.
+test.use(comEnvio);
 
 async function reterScriptsDaPagina(page: Page) {
   const liberar = Promise.withResolvers<void>();

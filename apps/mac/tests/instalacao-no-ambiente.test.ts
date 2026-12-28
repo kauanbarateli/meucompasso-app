@@ -5,6 +5,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -221,6 +222,9 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
       "http://servico.exemplo.invalid",
       "https://localhost:3227",
       "https://127.0.0.1",
+      "https://LOCALHOST",
+      "https://app.localhost",
+      "https://0.0.0.0",
       "https://servico.exemplo.invalid/entrar",
     ]) {
       const recusa = rodar("instalar-publicado.sh", [endereco]);
@@ -233,7 +237,7 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
     expect(existsSync(em("dados"))).toBe(false);
   });
 
-  it("recusa o serviço publicado mais antigo que o app, e só avisa quando não dá para saber", async () => {
+  it("recusa o serviço publicado mais antigo que o app, e para quando não dá para comparar", async () => {
     mkdirSync(em("copia", "modules"), { recursive: true });
     const git = (...args: string[]) =>
       execFileSync(
@@ -255,9 +259,16 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
     const servico = createServer((_, resposta) => resposta.end(JSON.stringify(corpo)));
     await new Promise<void>((pronto) => servico.listen(0, "127.0.0.1", pronto));
     const { port } = servico.address() as { port: number };
-    const conferir = (commitDoApp: string) =>
+    // Uma publicação feita de uma fotografia sem histórico, com o serviço diferente.
+    const semHistorico = git(
+      "commit-tree",
+      git("rev-parse", `${velho}^{tree}`),
+      "-m",
+      "fotografia",
+    );
+    const conferir = (commitDoApp: string, opcao = "") =>
       new Promise<{ status: number | null; saida: string }>((pronto) => {
-        const chamada = `raiz="${em("copia")}"; exigir_servico_publicado http://127.0.0.1:${port} ${commitDoApp}`;
+        const chamada = `raiz="${em("copia")}"; exigir_servico_publicado http://127.0.0.1:${port} ${commitDoApp} ${opcao}`;
         const filho = spawn("bash", ["-c", `. "${SCRIPTS}comum-ambiente.sh"; ${chamada}`], {
           env: { ...process.env, ...ambiente },
         });
@@ -276,15 +287,137 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
       expect(await conferir(semMudarOServico)).toEqual({ status: 0, saida: "" });
       corpo = { servico: "ok", versao: doApp };
       expect(await conferir(doApp)).toEqual({ status: 0, saida: "" });
-      corpo = { servico: "ok", versao: "desconhecida" };
-      const semSaber = await conferir(doApp);
-      expect(semSaber.status).toBe(0);
-      expect(semSaber.saida).toContain("não deu para conferir");
+      for (const versao of ["desconhecida", semHistorico, "0123456789ab"]) {
+        corpo = { servico: "ok", versao };
+        const semSaber = await conferir(doApp);
+        expect(semSaber.status, versao).toBe(1);
+        expect(semSaber.saida).toContain("--sem-conferir-versao");
+        const aPedido = await conferir(doApp, "--sem-conferir-versao");
+        expect(aPedido.status, versao).toBe(0);
+        expect(aPedido.saida).toContain("Seguindo sem conferir a versão");
+      }
       corpo = { outra: "coisa" };
       expect((await conferir(doApp)).saida).toContain("não é este serviço");
     } finally {
       servico.close();
     }
+  });
+
+  /**
+   * Uma cópia só com os scripts, em que a montagem, o serviço, o Chaveiro e o pgrep são de
+   * mentira: o instalador roda inteiro sem montar nada.
+   */
+  function instaladorDeProva() {
+    const scripts = em("copia", "apps", "mac", "scripts");
+    mkdirSync(scripts, { recursive: true });
+    mkdirSync(em("copia", "node_modules"));
+    for (const nome of ["instalar-publicado.sh", "comum.sh", "comum-ambiente.sh"])
+      copyFileSync(join(SCRIPTS, nome), join(scripts, nome));
+    copyFileSync(join(SCRIPTS, "..", "identidade.json"), join(scripts, "..", "identidade.json"));
+    writeFileSync(
+      join(scripts, "construir.sh"),
+      `while [ $# -gt 1 ]; do case "$1" in
+  --destino) d="$2" ;; --recibo) r="$2" ;; --servico) s="$2" ;;
+esac; shift 2; done
+mkdir -p "$d/OrganizacaoPessoal.app/Contents/Resources"
+printf '%s' "$r" >"$d/OrganizacaoPessoal.app/Contents/Resources/recibo"
+printf '{"api":"%s"}' "$s" >"$d/OrganizacaoPessoal.app/Contents/Resources/servico.json"
+`,
+    );
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-C", em("copia"), "-c", "user.name=p", "-c", "user.email=p@p", ...args],
+        { encoding: "utf8" },
+      ).trim();
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "do app");
+    falso("falsos", "curl", `printf '{"servico":"ok","versao":"%s"}' "$NO_AR"`);
+    falso(
+      "falsos",
+      "mv",
+      'case "$1" in */.OrganizacaoPessoal.novo) [ -z "$FALHAR_A_TROCA" ] || exit 1 ;; esac\nexec /bin/mv "$@"',
+    );
+    // Aberto só a partir da conferência de número ABRIR_NA_VEZ.
+    falso(
+      "falsos",
+      "pgrep",
+      `n=$(($(cat "${em("vezes")}" 2>/dev/null) + 1)); echo "$n" >"${em("vezes")}"
+[ -n "$ABRIR_NA_VEZ" ] && [ "$n" -ge "$ABRIR_NA_VEZ" ]`,
+    );
+    falso("falsos", "security", '[ "$*" = "find-generic-password -s $ENTRADA -a sessao" ]');
+    return (args: string[], mais: Record<string, string> = {}) =>
+      spawnSync("bash", [join(scripts, "instalar-publicado.sh"), ...args], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          ...ambiente,
+          PATH: `${em("falsos")}:${process.env.PATH}`,
+          NO_AR: git("rev-parse", "HEAD"),
+          ...mais,
+        },
+      });
+  }
+  const servicoInstalado = (app: string) => join(app, "Contents/Resources/servico.json");
+  const doRecibo = (campo: string) =>
+    execFileSync("plutil", ["-extract", campo, "raw", "-o", "-", em("dados", "recibo.plist")], {
+      encoding: "utf8",
+    }).trim();
+
+  it("avisa antes de montar que nada passa entre serviços e escreve o endereço em minúsculas", () => {
+    const publicar = instaladorDeProva();
+    const saida = publicar(["https://SERVICO.Exemplo.invalid"]);
+    expect(saida.stderr).toBe("");
+    expect(saida.status).toBe(0);
+    const aviso = saida.stdout.indexOf("Nada passa de um serviço para o outro");
+    expect(aviso).toBeGreaterThanOrEqual(0);
+    expect(aviso).toBeLessThan(saida.stdout.indexOf("Passo: montar o app."));
+    const app = em("Aplicativos", "OrganizacaoPessoal.app");
+    expect(readFileSync(servicoInstalado(app), "utf8")).toContain(
+      "https://servico.exemplo.invalid",
+    );
+    expect(doRecibo("servico")).toBe("https://servico.exemplo.invalid");
+  });
+
+  it("se a troca falha ou o app é aberto no meio, fica o app anterior com o recibo dele", () => {
+    const publicar = instaladorDeProva();
+    const app = instalado();
+    for (const [caso, mensagem] of [
+      [{ FALHAR_A_TROCA: "1" }, "voltou o que havia antes"],
+      [{ ABRIR_NA_VEZ: "2" }, "Feche o app antes"],
+    ] as const) {
+      rmSync(em("vezes"), { force: true });
+      const saida = publicar(["https://servico.exemplo.invalid"], caso);
+      expect(saida.status, mensagem).not.toBe(0);
+      expect(saida.stderr).toContain(mensagem);
+      expect(existsSync(join(app, "Contents/Resources/recibo")), mensagem).toBe(true);
+      expect(existsSync(servicoInstalado(app)), mensagem).toBe(false);
+      expect(doRecibo("tipo"), mensagem).toBe("ambiente");
+      for (const resto of [".OrganizacaoPessoal.novo", ".OrganizacaoPessoal.anterior"])
+        expect(existsSync(em("Aplicativos", resto)), resto).toBe(false);
+    }
+  });
+
+  it("o atalho do serviço deste Mac fica até a primeira entrada no publicado", () => {
+    const publicar = instaladorDeProva();
+    instalado();
+    writeFileSync(em("dados", "ligar.sh"), "ligar sintético");
+    const atalho = em("Aplicativos", "Ligar o serviço.command");
+    const id = funcao("identificador_do_app").stdout.trim();
+    // O mesmo nome que o DadosDoServico dá ao acesso deste endereço.
+    const ENTRADA = `${id}.sessao.6c29eeae0a2aded2`;
+
+    expect(publicar(["https://servico.exemplo.invalid"]).status).toBe(0);
+    expect(existsSync(atalho)).toBe(true);
+    expect(existsSync(em("dados", "ligar.sh"))).toBe(true);
+    const cedo = publicar(["--entrei"]);
+    expect(cedo.status).toBe(1);
+    expect(cedo.stderr).toContain("Ainda não há entrada");
+    expect(existsSync(atalho)).toBe(true);
+
+    expect(publicar(["--entrei"], { ENTRADA }).status).toBe(0);
+    expect(existsSync(atalho)).toBe(false);
+    expect(existsSync(em("dados", "ligar.sh"))).toBe(false);
   });
 
   it("o app do publicado sai pelo mesmo remover, e não há o que ligar no início", () => {

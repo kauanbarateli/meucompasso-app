@@ -1145,8 +1145,8 @@ export function ExcluirConta({ pedir }: { pedir: (senha: string) => Promise<stri
         suspensa e você pode desistir.
       </p>
       <p>
-        Informações enviadas a outros serviços continuam nesses serviços. Cópias de recuperação
-        podem conservar os dados por até 30 dias.
+        Informações enviadas a outros serviços continuam nesses serviços. O fornecedor do banco de
+        dados pode manter, por um tempo, um histórico com o que foi apagado.
       </p>
       <form className="entrada-formulario" onSubmit={confirmar}>
         <CampoSenha

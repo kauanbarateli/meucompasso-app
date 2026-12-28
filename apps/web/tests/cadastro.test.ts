@@ -67,7 +67,11 @@ describe("o interruptor do cadastro", () => {
     const publicado = { CADASTRO_ABERTO: "sim", APP_ORIGEM: "https://exemplo.com", ...RESPONDE };
     const textos = {
       ...REVISADOS,
-      privacidade: TEXTOS.privacidade.map((versao) => ({ ...versao, rascunho: false })),
+      privacidade: TEXTOS.privacidade.map((versao) => ({
+        ...versao,
+        rascunho: false,
+        pendenciasDePublicacao: ["um campo por preencher"],
+      })),
     };
     expect(cadastroAberto(publicado, textos)).toBe(false);
   });

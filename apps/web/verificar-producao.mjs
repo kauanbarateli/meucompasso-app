@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { pendenciasDePublicacao } from "./legal/textos.ts";
 import { verificarArmazenamentoReal } from "./servidor/configuracao-do-armazenamento.ts";
 
-for (const nome of ["USO_LOCAL", "ARQUIVOS_SIMULADOS", "DESAFIO_SIMULADO"]) {
+for (const nome of ["USO_LOCAL", "ARQUIVOS_SIMULADOS", "EMAIL_SIMULADO", "DESAFIO_SIMULADO"]) {
   if (process.env[nome]) {
     throw new Error(`${nome} liga simuladores e é só desta máquina: tire-a da produção.`);
   }

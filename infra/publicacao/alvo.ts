@@ -61,6 +61,7 @@ export const CONFIGURACAO_DO_SERVICO = [
   "CADASTRO_ABERTO",
   "CADASTRO_SO_PARA",
   "CABECALHO_DE_REDE",
+  "AGENDADOR",
 ];
 /** 32 bytes sorteados, na escrita mais curta: base64url. */
 export const BYTES_DO_SEGREDO = 32;
@@ -174,6 +175,14 @@ export function travar({
     }
     return valor;
   };
+  // Produção aberta sem a lista seria cadastro para qualquer pessoa.
+  if (
+    ambiente.nome === "producao" &&
+    variaveis.CADASTRO_ABERTO === "sim" &&
+    !variaveis.CADASTRO_SO_PARA
+  ) {
+    throw new Error("Recusado: a produção não abre o cadastro sem CADASTRO_SO_PARA.");
+  }
   const migrador = exigir("BANCO_MIGRADOR_URL");
   const endereco = exigir("BANCO_SERVICO_URL");
   const segredos = Object.fromEntries(SEGREDOS_SORTEADOS.map((nome) => [nome, exigir(nome)]));

@@ -170,6 +170,7 @@ describe("trava de alvo", () => {
     const { servico } = pedir(producao, {
       ...variaveisDe(banco("producao")),
       CADASTRO_ABERTO: "sim",
+      CADASTRO_SO_PARA: "resumo-sintetico",
       CABECALHO_DE_REDE: "x-forwarded-for",
       CONTATO_PARA_DADOS: "",
     });
@@ -178,6 +179,12 @@ describe("trava de alvo", () => {
     expect(servico.CABECALHO_DE_REDE).toBe("x-forwarded-for");
     expect(servico).not.toHaveProperty("CONTATO_PARA_DADOS");
     expect(servico).not.toHaveProperty("RESPONSAVEL_PELOS_DADOS");
+  });
+
+  it("a produção não abre o cadastro sem a lista de quem pode", () => {
+    const variaveis = { ...variaveisDe(banco("producao")), CADASTRO_ABERTO: "sim" };
+
+    expect(() => pedir(producao, variaveis)).toThrow("CADASTRO_SO_PARA");
   });
 
   it("o remetente anotado no ambiente chega ao serviço", () => {

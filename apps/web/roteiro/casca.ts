@@ -56,6 +56,8 @@ export function acompanharPedidosDaApi(page: Page) {
 
 export interface OpcoesDoRoteiro {
   casca: "next" | "memoria";
+  /** A casca web ligada ao serviço que envia e-mail, quando o do projeto não envia. */
+  servidorComEnvio: string | undefined;
 }
 
 export interface Acesso {
@@ -377,6 +379,7 @@ export async function fixarHoraDasConsultas(contexto: BrowserContext) {
 
 export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
   casca: ["next", { option: true }],
+  servidorComEnvio: [undefined, { option: true }],
   page: async ({ page }, usar, info) => {
     if (process.env.CAPTURAS === "1") {
       info.setTimeout(info.timeout + 180_000);
@@ -396,6 +399,20 @@ export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
   },
 });
 export { expect };
+
+/**
+ * `test.use(comEnvio)` nos casos que dependem do e-mail: abre o serviço que o envia, de faz de
+ * conta. Sem `servidorComEnvio` no projeto, o servidor de sempre já serve.
+ */
+export const comEnvio = {
+  baseURL: async (
+    {
+      baseURL,
+      servidorComEnvio,
+    }: { baseURL: string | undefined; servidorComEnvio: string | undefined },
+    usar: (endereco: string | undefined) => Promise<void>,
+  ) => usar(servidorComEnvio ?? baseURL),
+};
 
 /** A pasta das capturas do motor em uso, para um não gravar por cima do outro. */
 export const capturasDoMotor = (pasta: string) =>

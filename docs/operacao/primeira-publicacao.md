@@ -7,20 +7,26 @@ Banco de produção: criado no Neon em 28/12/2026, com as 188 migrações. Nada 
 1. Uma conta gratuita na Vercel, com segundo fator.
 2. Um *token* dela, criado em **Account Settings → Tokens**.
 3. O nome de quem responde pelos dados, um e-mail de contato e o e-mail com que vai criar a própria conta.
-4. Aprovar a política de privacidade e os termos, hoje em rascunho, e a frase das cópias de segurança (abaixo). Sem isso a compilação para.
+4. Aprovar a política de privacidade e os termos, hoje em rascunho. Sem isso a compilação para.
 
 ## O resto é um comando
 
-Quem opera roda, do computador de desenvolvimento, `publicar-de-verdade` (fica fora do repositório), primeiro com `--so-conferir`. Ele:
+Quem opera roda, do computador de desenvolvimento, `publicar-de-verdade` (fica fora do repositório), primeiro com `--so-conferir`. Antes de criar ou guardar qualquer coisa, ele confere o token e os endereços do Neon, mostra a conta e o time da Vercel, o plano, os projetos, o commit e o e-mail do dono, e só segue com `sim` digitado. Depois:
 
-1. cria os dois projetos na Vercel, com `apps/web` como raiz, sem Git ligado, e liga a proteção padrão nos dois;
+1. cria os dois projetos na Vercel, com `apps/web` como raiz, sem Git ligado, e liga a proteção nos dois: no painel, **Vercel Authentication** → **(Legacy) Standard Protection**. A "Standard Protection" de hoje fecharia também o endereço `.vercel.app`, e o site ficaria trancado;
 2. cria a regra de limite do firewall nos dois (abaixo);
-3. põe senha em `app_migrator` e `app_service`, nas duas *branches* do Neon (`ensaio` e `production`, do mesmo projeto);
+3. troca a senha de `neondb_owner` na *branch* `ensaio`, que nasceu com a da produção, e põe senha em `app_migrator` e `app_service` nas duas;
 4. sorteia os segredos e guarda tudo no Chaveiro do Mac; rodar de novo reaproveita;
-5. anota endereços, projetos e impressões em `infra/ambientes`, em um commit;
-6. publica com o comando do projeto, no ensaio e depois na produção.
+5. anota endereços, projetos e impressões em `infra/ambientes`, em um commit. Enquanto o repositório for público, esse commit fica só na cópia limpa de onde se publica, fora das levas;
+6. publica no ensaio, confere o limite de tentativas lá (11 pedidos seguidos dão 429, também em `/api/%65ntrar`) e só então publica a produção.
 
-**Só o dono cria conta.** A produção sobe com o cadastro aberto e `CADASTRO_SO_PARA`, um resumo com chave do e-mail dele: qualquer outro recebe a resposta de cadastro fechado. No ensaio o cadastro fica fechado. A variável continua gravada na Vercel até alguém a apagar no painel.
+No ensaio o agendador fica desligado (`AGENDADOR=desligado`): cada visita acordaria o banco, na cota de horas que é da produção. A limpeza diária, por isso, não roda lá.
+
+**Nunca use "Reset from parent" na `ensaio`** (painel ou `neon branches reset`): ela voltaria a ser cópia da produção, com os dados e as senhas de lá.
+
+**O token** da Vercel tem validade curta e é revogado no fim; na rodada seguinte, `--trocar VERCEL_TOKEN`. Só se cola quando a pergunta aparece.
+
+**Só o dono cria conta.** A produção sobe com o cadastro aberto e `CADASTRO_SO_PARA`, um resumo com chave do e-mail dele: qualquer outro recebe a resposta de cadastro fechado. No ensaio o cadastro fica fechado. Criada a conta, rode com `--fechar-cadastro`: ele grava o fechamento, que vale nas rodadas seguintes, e publica. A variável `CADASTRO_SO_PARA` continua na Vercel até alguém a apagar no painel.
 
 **Limite de tentativas.** Uma regra no firewall da Vercel, por endereço de rede: passando de 10 pedidos em um minuto, somados, em `/api/entrar`, `/api/aplicativo/entrar`, `/oauth/entrada`, `/api/conta` e `/api/aplicativo/criar-conta`, a resposta é 429. O plano gratuito aceita [uma regra de limite](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting). Os contadores são por região. A soma entre os cinco caminhos não está dita na documentação e não foi medida.
 
@@ -31,7 +37,7 @@ Se a Vercel recusar a criação pela API, o comando para, e a regra é feita à 
 3. **Then**: **Rate Limit** (**Continue** no aviso de preço); *Fixed Window*; **Time Window** 60 s; **Request Limit** 10; chave *IP*; ação *Too Many Requests (429)*.
 4. **Save Rule** → **Review Changes** → **Publish**.
 
-**Guarde o Chaveiro.** `CONEXOES_CHAVES` perdida, as chaves do ClickUp gravadas não abrem mais.
+**Guarde o Chaveiro.** `CONEXOES_CHAVES` perdida, as chaves do ClickUp gravadas não abrem mais. Por isso o comando para, sem mudar nada, se um segredo, o projeto, o endereço ou o banco já publicados fossem mudar.
 
 ## Limites da Vercel no plano gratuito
 
@@ -60,11 +66,6 @@ No app do Mac, a recusa de "Esqueci a senha" aparece ao enviar.
 
 `ABUSO_LIMITES_ATIVOS` continua recusado na produção enquanto não houver um desafio de verdade ([ADR 0066](../adr/0066-origem-e-limites-de-abuso.md)). A regra do firewall segura a força bruta de um endereço; não segura quem troca de endereço. Abrir o cadastro para outras pessoas pede os limites do serviço.
 
-## Proposta para as cópias de segurança (não aplicada)
+## Antes de mudar os textos
 
-Para os dois campos pendentes da política, só com o que é verdade hoje:
-
-- **Fornecedor das cópias de segurança:** *Nenhum além da Neon, que guarda o banco. Ainda não fazemos cópia em outro serviço.*
-- **País do processamento das cópias de segurança:** *Brasil (São Paulo), o mesmo do banco.*
-
-Quanto tempo a Neon deixa voltar no tempo no plano gratuito não foi conferido: a frase não promete prazo. Há uma linha da política que também precisa de ajuste antes da aprovação: a das marcas de "um registro mudou" diz que são apagadas quando a cópia de segurança leva a mudança, e sem cópia elas ficam.
+A política descreve o serviço como sobe hoje. Ligar e-mail, Google, arquivos, inteligência artificial, Cofre ou cópia de segurança pede texto novo antes. Os fornecedores e a fonte de cada país estão em `apps/web/servidor/fornecedores.ts`.

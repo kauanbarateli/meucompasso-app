@@ -1,7 +1,7 @@
 /** A mínima que o serviço publica e as rotas fora de `/api/v1`. Sem banco e sem ambiente. */
 import { readFileSync } from "node:fs";
 import { recusarPorVersao } from "@app/servidor/api";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { criarContaPelaRota } from "../servidor/cadastro.ts";
 import { entrar } from "../servidor/entrada.ts";
 import { APP_DO_ENVIO_REAL, atenderAgendador, VERSOES_MINIMAS } from "../servidor/montagem.ts";
@@ -23,6 +23,15 @@ describe("versão mínima no serviço", () => {
     const resposta = await atender(antigo());
     expect(resposta.status).toBe(426);
     expect((await resposta.json()).error.code).toBe("app_desatualizado");
+  });
+
+  it("com o agendador desligado, a visita responde sem montar nada", async () => {
+    vi.stubEnv("AGENDADOR", "desligado");
+    const resposta = await atenderAgendador(
+      new Request("http://localhost:3000/api/trabalhos", { method: "POST" }),
+    );
+    vi.unstubAllEnvs();
+    expect(resposta.status).toBe(204);
   });
 
   it("aceita o app e o contrato que este repositório compila", () => {

@@ -344,9 +344,11 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         pacoteDoApp.url(forResource: "servico", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
     }
 
-    private var chaveiro: Chaveiro {
+    /// Onde ficam o acesso e o número deste Mac. Cada serviço publicado tem os seus.
+    private func chaveiro(para origem: URL?) -> Chaveiro {
         let identificador = pacoteDoApp.bundleIdentifier ?? Identidade.identificador
-        return Chaveiro(servico: Identidade.servicoDoChaveiro(para: identificador))
+        let doServico = DadosDoServico(raiz: pastaDeDados(), origem: origem)
+        return Chaveiro(servico: doServico.servicoDoAcesso(para: identificador))
     }
 
     private struct Ligacao {
@@ -384,7 +386,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             origem: endereco,
             aparelho: Aparelho(
                 nome: Host.current().localizedName ?? "Mac", versao: versao, contrato: versoes.contrato),
-            cofre: chaveiro, abrir: { url in await abrirExterno(url) },
+            cofre: chaveiro(para: endereco), abrir: { url in await abrirExterno(url) },
             voltou: { [weak self] in await self?.voltarParaAFrente() }, aoReceber: aoReceber,
             aoRetomarLeitura: { [weak self] in await self?.revalidarLeituras() })
         guard let cliente = ClienteDaAPI(origem: endereco, portador: acesso, versoes: versoes) else {
@@ -414,7 +416,8 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         if let identificador = pacoteDoApp.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: identificador)
         }
-        for item in Acesso.itensDoCofre { try? chaveiro.apagar(item) }
+        // Só o app de teste chega aqui, e ele usa o serviço deste Mac.
+        for item in Acesso.itensDoCofre { try? chaveiro(para: nil).apagar(item) }
         if let identificador = pacoteDoApp.bundleIdentifier {
             let chavesDosDados = Chaveiro(servico: identificador + ".dados")
             for item in (try? chavesDosDados.nomes()) ?? [] { try? chavesDosDados.apagar(item) }

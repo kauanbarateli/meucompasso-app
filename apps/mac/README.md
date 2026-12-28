@@ -81,7 +81,7 @@ Sem conta, a janela mostra o desenho de `/entrar`: a marca e um cartão no meio,
 
 - **Com senha, dentro do app** ([ADR 0141](../../docs/adr/0141-entrar-dentro-do-aplicativo.md)): a ponte leva `entradaDoApp`, `entrarComSenha`, `criarConta`, `recuperarSenha` e `abrirDocumento` (termos ou privacidade). A senha vai da página ao Swift e do Swift às rotas `/api/aplicativo`, sem cookie, cópia, redirecionamento nem registro; o que volta é um código, trocado pelo par como o do navegador, e o par só é guardado se a conta for a mesma que a rota disse. Aberta a conta, o app troca a janela web sozinho: vai ao Painel, ou ao primeiro acesso em conta nova. Recusa volta à página com um código de lista fechada. Com o acesso pausado e a mesma conta, a janela fica, com o que estava escrito; com o acesso guardado trancado, vale a conta digitada. Cancelar interrompe o pedido na rede, e a tentativa cancelada ou substituída volta como `entrada`, sem recusa.
 - **Entrar pelo navegador** abre o navegador do sistema, nunca uma janela do app. O navegador volta para `127.0.0.1`, numa porta que só fica aberta durante a tentativa: fecha no retorno, no cancelamento e aos 10 minutos. Estado e PKCE são de cada tentativa, e uma nova encerra a anterior. A página de retorno limpa o próprio endereço e não carrega nada de fora.
-- **No Chaveiro** ficam o acesso e a renovação, a conta, o identificador do aparelho e o valor de instalação, em itens do serviço `<identificador do app>.sessao`. A página nunca os recebe.
+- **No Chaveiro** ficam o acesso e a renovação, a conta, o identificador do aparelho e o valor de instalação, em itens do serviço `<identificador do app>.sessao` (num serviço publicado, com o resumo do endereço no fim). A página nunca os recebe.
 - **Renovação:** uma por vez, anotada no Chaveiro antes de pedir, e continuada por quem reabrir o app. Sem resposta, o app repete o pedido; só a segunda recusa da concessão encerra o acesso. Encerrado, o app fica **pausado até entrar de novo**, sem apagar nada. Sem rede é outra coisa, e a tela distingue.
 - **Aceite pendente** para o app e oferece abrir `{serviço}/aceite` no navegador.
 - **Ao abrir, o app nunca faz o macOS pedir senha.** Com assinatura local, uma versão nova não lê calada os itens que a anterior criou: a tela mostra **o acesso guardado não abriu**, com um botão. Só depois dele o macOS pode perguntar; sem licença, entra-se de novo pelo navegador, e o serviço vê um aparelho novo.
@@ -113,14 +113,18 @@ O mesmo app de verdade, no mesmo lugar, ligado a um endereço `https`. Não prec
 
 ```sh
 bash apps/mac/scripts/instalar-publicado.sh https://<endereço do serviço>   # instala ou atualiza
+bash apps/mac/scripts/instalar-publicado.sh --entrei                        # depois da primeira entrada
 bash apps/mac/scripts/remover-do-ambiente.sh --ja-sai                       # tira o app
 ```
 
-- **Publique antes.** O instalador pergunta `/api/saude` e recusa o endereço que não responde e o serviço que, com certeza, é mais antigo que o app. Sem poder conferir o commit, avisa e segue.
-- **Por cima do app ligado ao ambiente**, reaproveita o recibo e tira o atalho e o início automático do serviço local. O ambiente, o banco dele e o que está neles ficam: nada passa de um serviço para o outro. Antes de trocar, deixe o app enviar o que estiver por enviar.
-- **Dados por serviço.** A cópia, a fila, as chaves delas, a saída pendente e as transferências de um serviço publicado ficam em `servicos/<resumo do endereço>/`, na pasta de dados do app, e no Chaveiro em itens próprios. As do serviço deste Mac continuam onde sempre estiveram. O acesso guardado já era preso ao endereço: ao trocar, entra-se de novo pelo navegador. Os alertas agendados com o anterior são cancelados.
+- **Publique antes.** O instalador pergunta `/api/saude` e recusa o endereço que não responde e o serviço mais antigo que o app. Quando não dá para comparar as versões (publicação sem o histórico em comum, ou sem dizer a versão), para: confira a publicação e rode com `--sem-conferir-versao`.
+- **Endereço** é um nome de domínio, gravado em minúsculas. Número de IP e `localhost` são recusados.
+- **Nada passa de um serviço para o outro.** O instalador diz isso antes de montar. Antes de trocar, deixe o app enviar o que estiver por enviar.
+- **Dados por serviço.** A cópia, a fila, as chaves delas, a saída pendente, as transferências e o acesso de um serviço publicado ficam em `servicos/<resumo do endereço>/`, na pasta de dados do app, e no Chaveiro em itens próprios. Os do serviço deste Mac continuam onde sempre estiveram. Assim o app publicado começa pela entrada, sem tentar abrir o item que a compilação anterior criou. Os alertas agendados com o anterior são cancelados.
 - **Outro endereço é outro serviço.** Use o endereço definitivo: o que estiver por enviar a um endereço não sai para outro.
-- **Para voltar ao ambiente**, rode `instalar-no-ambiente.sh`: a cópia e a fila dele continuam lá.
+- **A troca se desfaz sozinha.** O app é conferido como fechado logo antes, e uma falha no meio devolve o app e o recibo anteriores.
+- **O atalho "Ligar o serviço" fica até a primeira entrada** no publicado; `--entrei` confere que ela aconteceu, sem ler o acesso, e o tira. O início automático do serviço local sai já na instalação. O ambiente e o banco ficam.
+- **Para voltar ao ambiente**, rode `instalar-no-ambiente.sh`: a cópia, a fila e o acesso dele continuam lá. Como a compilação é outra, o macOS pode pedir a senha para abrir o acesso.
 - Sem internet, abre com a cópia da última entrada, como abaixo. A primeira entrada precisa de internet.
 
 `PROVA_SEM_SERVICO=1`, com `DESTINO` e `DADOS` próprios, monta sem perguntar nada ao endereço; no destino de sempre é recusado.

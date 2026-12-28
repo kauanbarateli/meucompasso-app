@@ -3,6 +3,13 @@ import { capturarVariantes } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 const SEM_ENVIO = "O envio de e-mail ainda não está disponível.";
+// Meu perfil diz a mesma frase na mesma tela: aqui vale a do bloco de avisos.
+const semEnvio = (page: Page) =>
+  page
+    .locator("section, div")
+    .filter({ hasText: "Desligar cancela os próximos avisos do tipo" })
+    .last()
+    .getByText(SEM_ENVIO);
 
 test.beforeEach(async ({ page }) => {
   if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
@@ -60,7 +67,7 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   await page.unroute("**/api/v1/consultas/preferenciasDeAvisos**");
   await comCorreio(page, false);
   await page.reload();
-  await expect(page.getByText(SEM_ENVIO)).toBeVisible();
+  await expect(semEnvio(page)).toBeVisible();
   for (const marcar of [false, true]) {
     resposta = gravado();
     const depois = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
@@ -72,7 +79,7 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   await comCorreio(page, true);
   await page.reload();
   await expect(email).toBeChecked();
-  await expect(page.getByText(SEM_ENVIO)).toHaveCount(0);
+  await expect(semEnvio(page)).toHaveCount(0);
   resposta = gravado();
   const relido = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
   await email.uncheck();
@@ -94,7 +101,7 @@ test("sem correio configurado a opção de e-mail não aparece", async ({ page, 
   await expect(
     page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" }),
   ).toHaveCount(0);
-  await expect(page.getByText(SEM_ENVIO)).toBeVisible();
+  await expect(semEnvio(page)).toBeVisible();
 });
 
 test("mostra a confirmação de cancelamento por e-mail", async ({ page, casca }) => {

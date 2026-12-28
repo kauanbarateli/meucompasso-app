@@ -6,7 +6,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { criarArmazenamentoDaWeb } from "../servidor/armazenamento.ts";
-import { guardarEmail, lerCaixa, objetosNoDisco, usoLocal } from "../servidor/uso-local.ts";
+import {
+  enviaEmail,
+  guardarEmail,
+  lerCaixa,
+  objetosNoDisco,
+  usoLocal,
+} from "../servidor/uso-local.ts";
 
 const PUBLICADO = "https://app.exemplo.invalid";
 const BANCO = "postgresql://app_service@127.0.0.1:3228/app";
@@ -62,6 +68,23 @@ describe("uso local", () => {
     expect(usoLocal(ambiente)).toBe(false);
   });
 
+  it("o roteiro liga só o envio de mentira, sem o resto do modo de uso", () => {
+    const comum = { NODE_ENV: "production", BANCO_SERVICO_URL: BANCO };
+    const casa = { ...comum, APP_ORIGEM: "http://localhost:3227" };
+
+    expect(enviaEmail(casa)).toBe(false);
+    expect(enviaEmail({ ...casa, EMAIL_SIMULADO: "1" })).toBe(true);
+    expect(enviaEmail({ ...comum, APP_ORIGEM: PUBLICADO, EMAIL_SIMULADO: "1" })).toBe(false);
+    expect(
+      enviaEmail({
+        ...casa,
+        EMAIL_SIMULADO: "1",
+        BANCO_SERVICO_URL: "postgresql://app@banco.exemplo.invalid/app",
+      }),
+    ).toBe(false);
+    expect(usoLocal({ ...casa, EMAIL_SIMULADO: "1" })).toBe(false);
+  });
+
   it("uma compilação comum, sem a variável, não ganha armazenamento simulado", () => {
     const ambiente = { NODE_ENV: "production", BANCO_SERVICO_URL: BANCO };
     expect(criarArmazenamentoDaWeb(ambiente, "http://localhost:3227", agora)).toBeUndefined();
@@ -101,14 +124,17 @@ describe("uso local", () => {
     expect(statSync(join(pasta, "caixa.json")).mode & 0o777).toBe(0o600);
   });
 
-  it.each(["USO_LOCAL", "ARQUIVOS_SIMULADOS"])("a compilação de produção recusa %s", (nome) => {
-    const conferidor = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
-    const saida = spawnSync(process.execPath, [conferidor], {
-      env: { PATH: process.env.PATH ?? "", NODE_ENV: "production", [nome]: "1" },
-      encoding: "utf8",
-    });
+  it.each(["USO_LOCAL", "ARQUIVOS_SIMULADOS", "EMAIL_SIMULADO"])(
+    "a compilação de produção recusa %s",
+    (nome) => {
+      const conferidor = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+      const saida = spawnSync(process.execPath, [conferidor], {
+        env: { PATH: process.env.PATH ?? "", NODE_ENV: "production", [nome]: "1" },
+        encoding: "utf8",
+      });
 
-    expect(saida.status).not.toBe(0);
-    expect(saida.stderr).toContain(`${nome} liga simuladores`);
-  });
+      expect(saida.status).not.toBe(0);
+      expect(saida.stderr).toContain(`${nome} liga simuladores`);
+    },
+  );
 });

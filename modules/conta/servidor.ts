@@ -431,6 +431,23 @@ export function validarSenhaDaConta(senha: string, email: string) {
   return recusaDaSenha(senha, email, RECUSADAS);
 }
 
+/**
+ * O que se recusa sem olhar o banco nem o e-mail de ninguém. A rota o usa antes da lista de quem
+ * pode criar conta, para o e-mail da lista não responder diferente dos outros.
+ */
+export function recusaAntesDoAcesso(
+  textos: Readonly<Record<string, number>>,
+  { email, senha, aceite }: Pick<Cadastro, "email" | "senha" | "aceite">,
+) {
+  if (Object.keys(textos).some((documento) => !Object.hasOwn(aceite, documento))) {
+    return { situacao: "sem_aceite" } as const;
+  }
+  const outros = Object.entries(aceite).some(([documento, versao]) => textos[documento] !== versao);
+  if (outros) return { situacao: "texto_mudou" } as const;
+  const motivo = recusaDaSenha(senha, email, RECUSADAS);
+  return motivo ? ({ situacao: "senha_recusada", motivo } as const) : null;
+}
+
 export type ResultadoDoCadastro =
   | { situacao: "entrou"; conta: Id; cookies: string[]; aceitos: Aceite[] }
   | { situacao: "sem_aceite" }
@@ -463,16 +480,10 @@ export async function cadastrar(
   },
   { nome, email, senha, fuso: regiao, aceite }: Cadastro,
 ): Promise<ResultadoDoCadastro> {
-  // Antes de criar qualquer coisa: sem aceite não nasce nem o acesso.
-  if (Object.keys(textos).some((documento) => !Object.hasOwn(aceite, documento))) {
-    return { situacao: "sem_aceite" };
-  }
-  const outros = Object.entries(aceite).some(([documento, versao]) => textos[documento] !== versao);
-  if (outros) return { situacao: "texto_mudou" };
-
-  // Antes de olhar o e-mail: a recusa da senha não diz se ele existe.
-  const motivo = recusaDaSenha(senha, email, RECUSADAS);
-  if (motivo) return { situacao: "senha_recusada", motivo };
+  // Antes de criar qualquer coisa: sem aceite não nasce nem o acesso. E antes de olhar o
+  // e-mail: a recusa da senha não diz se ele existe.
+  const recusa = recusaAntesDoAcesso(textos, { email, senha, aceite });
+  if (recusa) return recusa;
 
   const titularEsperado = titularExistente ?? titularAcesso;
   const sessao = titularEsperado

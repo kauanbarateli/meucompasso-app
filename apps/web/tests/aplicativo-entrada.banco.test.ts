@@ -370,6 +370,13 @@ it("com CADASTRO_SO_PARA, só aquele e-mail cria conta, nas duas entradas", asyn
       await ambiente.comoAdmin('SELECT 1 FROM identity."user" WHERE email = $1', [fora.email]),
     ).toHaveLength(0);
 
+    // Com senha fraca, o e-mail da lista responde como qualquer outro.
+    const fraca = async (email?: string) => {
+      const resposta = await pedir(criar, { ...nova(pkce().desafio, email), senha: "12345678" });
+      return [resposta.status, await resposta.json()];
+    };
+    expect(await fraca(dono)).toEqual(await fraca());
+
     expect((await pedir(criar, nova(pkce().desafio, dono))).status).toBe(200);
   } finally {
     vi.stubEnv("CADASTRO_PAUSADO", "");

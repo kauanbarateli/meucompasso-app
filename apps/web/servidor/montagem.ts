@@ -1193,6 +1193,8 @@ export const api = (): Api => montagem().api;
 export async function atenderAgendador(pedido: Request) {
   const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antigo) return antigo;
+  // No ensaio: responde sem montar nada, para a visita não acordar o banco.
+  if (process.env.AGENDADOR === "desligado") return new Response(null, { status: 204 });
   const { executor, correio, despacharEmails } = montagem();
   // A reserva só abre o correio quando a própria tomada encontrou uma mensagem vencida.
   return executor.atender(pedido, process.env.CRON_SECRET, correio ? despacharEmails : undefined);

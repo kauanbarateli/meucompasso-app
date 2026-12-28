@@ -12,7 +12,7 @@ export default {
     {
       titulo: "O que é",
       paragrafos: [
-        "O {produto} é um aplicativo para organizar a sua vida pessoal. Hoje ele guarda as suas tarefas e mostra as do dia.",
+        "O {produto} é um aplicativo para organizar a sua vida pessoal. Hoje ele guarda o que você anota (tarefas, hábitos, notas, agenda, projetos, estudos, biblioteca e finanças) e mostra isso para você.",
         "Hoje usar é gratuito.",
       ],
     },
@@ -21,7 +21,7 @@ export default {
       paragrafos: [
         "A conta é sua e de uma pessoa só. Não passe a sua senha para ninguém.",
         "Informe um e-mail que seja seu.",
-        "Quando o serviço envia e-mail, você pode pedir na tela de entrada um link para trocar a senha, e ele chega ao e-mail confirmado da conta. Enquanto o serviço não envia e-mail, não há como recuperar a senha: guarde-a bem.",
+        "Por enquanto o serviço não envia e-mail, e não há como recuperar a senha: guarde-a bem.",
       ],
     },
     {
@@ -48,7 +48,7 @@ export default {
     {
       titulo: "Sair",
       paragrafos: [
-        "Você pode parar de usar quando quiser. Para excluir a conta, use Excluir minha conta em Ajustes, confirmando a senha: a conta fica suspensa por sete dias e, nesse prazo, você pode desistir. Se a opção não aparecer em Ajustes, peça pelo contato.",
+        "Você pode parar de usar quando quiser. A exclusão da conta pela tela ainda não funciona: peça pelo contato, escrevendo do e-mail da conta.",
       ],
     },
     {

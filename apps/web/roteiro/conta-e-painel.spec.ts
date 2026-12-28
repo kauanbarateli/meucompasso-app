@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { ENDERECOS } from "../telas/enderecos.ts";
 import { botaoDeCriar, preencherCadastro } from "./cadastro-pela-tela.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { criarConta, entrar, expect, passarPelaConfiguracao, test } from "./casca.ts";
+import { comEnvio, criarConta, entrar, expect, passarPelaConfiguracao, test } from "./casca.ts";
 
 test("contador mostra atrasadas e muda antes da confirmação", async ({ page, app }) => {
   await app.abrir();
@@ -439,16 +439,21 @@ test("o aviso de e-mail segue a margem dos blocos, com altura contida", async ({
   }
 });
 
-test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
-  await app.abrir();
-  await page.route("**/api/confirmar-email", async (rota) => {
-    expect(rota.request().postDataJSON()).toEqual({ codigo: "123456" });
-    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+test.describe(() => {
+  // O código só é pedido onde há envio.
+  test.use(comEnvio);
+
+  test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
+    await app.abrir();
+    await page.route("**/api/confirmar-email", async (rota) => {
+      expect(rota.request().postDataJSON()).toEqual({ codigo: "123456" });
+      await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+    });
+    const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+    await aviso.getByLabel("Código de confirmação").fill("123456");
+    await aviso.getByRole("button", { name: "Confirmar e-mail" }).click();
+    await expect(aviso.getByRole("status")).toHaveText("E-mail confirmado.");
   });
-  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
-  await aviso.getByLabel("Código de confirmação").fill("123456");
-  await aviso.getByRole("button", { name: "Confirmar e-mail" }).click();
-  await expect(aviso.getByRole("status")).toHaveText("E-mail confirmado.");
 });
 
 test("o link retira o segredo do endereço e espera confirmação explícita", async ({
