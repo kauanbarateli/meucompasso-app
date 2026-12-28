@@ -1,0 +1,36 @@
+provas/foco-tipos-leva-541 (a4f4895ed9457673f6892e761e15dc527795627a): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 40 s
+  $ tsc -b
+  apps/web/tests/rodape-legal.test.tsx(11,33): error TS2322: Type '{ nome: string; frase: null; criarConta: true; entrar: Mock<Procedure>; }' is not assignable to type 'IntrinsicAttributes & LadoDaEntrada & { criarConta?: boolean; entrar(dados: DadosDaEntrada): Promise<void | "desistiu">; ... 7 more .
+    Property 'nome' does not exist on type 'IntrinsicAttributes & LadoDaEntrada & { criarConta?: boolean; entrar(dados: DadosDaEntrada): Promise<void | "desistiu">; ... 7 more ...; apagarAoEnviar?: boolean; }'.
+  apps/web/tests/rodape-legal.test.tsx(14,23): error TS2322: Type '{ nome: string; frase: null; textos: {}; documentos: null; criar: Mock<Procedure>; }' is not assignable to type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, numbe
+    Property 'nome' does not exist on type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, number>; criar(dados: DadosDoCadastro): Promise<...>; nota?: ReactNode; apagarAoEnviar?: boolean; }'.
+  apps/web/tests/rodape-legal.test.tsx(25,19): error TS2322: Type '{ nome: string; frase: null; textos: {}; documentos: null; criar: Mock<Procedure>; }' is not assignable to type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, numbe
+    Property 'nome' does not exist on type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, number>; criar(dados: DadosDoCadastro): Promise<...>; nota?: ReactNode; apagarAoEnviar?: boolean; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2348 files in 3s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
