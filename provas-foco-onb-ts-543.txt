@@ -1,0 +1,20 @@
+provas/foco-onb-ts-543 (3c34bf36d9e6601fb04e8982544b51bf61fa7ebf): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 110 s, 1207 passaram, 6 falharam, 179 pulados
+  1x não acrescenta armazenamento do navegador fora dos usos conhecidos ⇒ AssertionError: expected [ …(16) ] to deeply equal [ …(11) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/armazenamento-do-navegador.test.ts:104:23 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_
+  1x o que cada casca passa às telas é igual no registro, fora as exceções ⇒ AssertionError: expected [ 'AvisoDeEmailNoMac()', …(3) ] to deeply equal [ 'AvisoDeEmailNoMac()', …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-das-cascas.test.ts:139:30 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
+  1x o que cada casca passa às telas é igual na moldura e nos provedores, fora as exceções ⇒ AssertionError: expected [ 'Assinatura(endereco,nome)', …(6) ] to deeply equal [ 'Assinatura(endereco,nome)', …(7) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-das-cascas.test.ts:159:30 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x recursos do navegador nas telas do app de Mac levar a janela a outro endereço: cada uso tem resposta no app ⇒ AssertionError: expected { …(4) } to deeply equal { Object (apps/mac/pacote/casca.tsx, modules/agenda/lib/alterar-google.tsx, ...) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/recursos-do-navegador.test.ts:150:26 at file:///home/runner/work/meucompasso-app/meucompasso-app/no
+  1x a tela de criar conta com o cadastro fechado abre fora do computador com a chave ligada e o cabeçalho de rede configurado ⇒ AssertionError: expected '<link rel="preload" as="image" href="…' to contain 'Criar conta' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/pagina.test.tsx:129:30 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
+  1x não acrescenta controles nativos nas telas ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/controles-crus.test.ts:113:22 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@2
+  diferença: +   "apps/web/telas/onboarding-etapas.tsx:sessionStorage",
+  diferença: +   "apps/web/telas/onboarding.tsx:sessionStorage",
+  diferença: +   "ConexoesNoMac()",
+  diferença: -   "Estrutura(Rodape,blocosDosAjustes,busca,marca,navegacao,nome,primeiroAcesso,secoes,telas)",
+  diferença: -   "apps/mac/pacote/casca.tsx": 4,
+  diferença: +   "apps/mac/pacote/casca.tsx": 5,
+  diferença: - []
+  diferença: + [
+  diferença: +   "apps/web/telas/onboarding-etapas.tsx:checkbox: 1",
+  diferença: + ]
