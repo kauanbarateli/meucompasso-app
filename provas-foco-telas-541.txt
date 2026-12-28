@@ -1,0 +1,13 @@
+provas/foco-telas-541 (8feffba318ce9d25e6d93ca79d639accc31eb649): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 85 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/rodape-legal.test.tsx(11,33): error TS2322: Type '{ nome: string; frase: null; criarConta: true; entrar: Mock<Procedure>; }' is not assignable to type 'IntrinsicAttributes & LadoDaEntrada & { criarConta?: boolean; entrar(dados: DadosDaEntrada): Promise<void | "desistiu">; ... 7 more ...; apaga
+  Property 'nome' does not exist on type 'IntrinsicAttributes & LadoDaEntrada & { criarConta?: boolean; entrar(dados: DadosDaEntrada): Promise<void | "desistiu">; ... 7 more ...; apagarAoEnviar?: boolean; }'.
+  tests/rodape-legal.test.tsx(14,23): error TS2322: Type '{ nome: string; frase: null; textos: {}; documentos: null; criar: Mock<Procedure>; }' is not assignable to type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, number>; criar
+  Property 'nome' does not exist on type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, number>; criar(dados: DadosDoCadastro): Promise<...>; nota?: ReactNode; apagarAoEnviar?: boolean; }'.
+  tests/rodape-legal.test.tsx(25,19): error TS2322: Type '{ nome: string; frase: null; textos: {}; documentos: null; criar: Mock<Procedure>; }' is not assignable to type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, number>; criar
+  Property 'nome' does not exist on type 'IntrinsicAttributes & LadoDaEntrada & { antesDoFormulario?: ReactNode; documentos: ReactNode; textos: Record<string, number>; criar(dados: DadosDoCadastro): Promise<...>; nota?: ReactNode; apagarAoEnviar?: boolean; }'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
