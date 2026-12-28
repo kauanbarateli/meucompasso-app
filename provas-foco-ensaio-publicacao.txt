@@ -1,75 +1,75 @@
-provas/foco-ensaio-publicacao (2e992768fc9c56780fa41856636a615afe390cd3): VERMELHO
-minutos: 6
+provas/foco-ensaio-publicacao (1a39a22ed0e764cf80bc69fb13b6d3a3f15c2c09): VERMELHO
+minutos: 19
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-ensaio-publicacao: failure, 317 s
+ensaio-publicacao: failure, 1118 s
   (o ensaio não terminou; o fim da saída)
-         ✓ se promover falha antes de a nova atender: falha sem dano 1489ms
-         ✓ se promover falha com a nova já atendendo: confere e segue 303ms
-         ✓ não se sabe o que atende na hora de aprovar: falha, sem aprovação e com pendência 995ms
-         ✓ sem saber o que a promoção deixou: indeterminada, sem aprovação, e a próxima recusa 4554ms
-         ✓ volta que falha: indeterminada, e a próxima recusa 2900ms
-         ✓ retorno recusado: o conserto não aprova a que mandaram tirar, nem o anterior a aceita 3329ms
-         ✓ retorno e revogação recusados: o anterior não entrega a que mandaram tirar 3014ms
-         ✓ menor: a reproposta continua esperando o prazo do envio 363ms
-         ✓ maior: não estica o que foi gravado 344ms
-       ✓ N3 · a posse da revogação vence e a exclusão retoma: um trabalho vivo só 800ms
-       ✓ N4 · reconectar uma conta ativa com o provedor fora: uma chamada por rodada 776ms
-       ✓ N9 · autorização da mesma conta que volta depois da desconexão: nada fica vivo na origem 543ms
-       ✓ N10 · reconectar troca a credencial: a anterior também morre ao desconectar 535ms
-         ✓ faz outra completa quando a origem voltou no tempo 3455ms
-         ✓ volta com a confirmação vencida: a pessoa confere de novo antes de qualquer envio 3212ms
-         ✓ no fim da soma ainda não; passada a soma, sem prova nenhuma, pode 458ms
-         ✓ sem prazo declarado pelo conector, não há hora: a soma nunca passa 331ms
-         ✓ --limpar não grava nada: não depende da pasta 2115ms
-         ✓ --so-listar não grava nada: não depende da pasta 2851ms
-         ✓ não recusa nenhuma: qualquer tecla 1868ms
-         ✓ não recusa nenhuma: só minúsculas 1444ms
-         ✓ não recusa nenhuma: letras e números 1489ms
-         ✓ não recusa nenhuma: três palavras 1627ms
-         ✓ não recusa nenhuma: quase toda de sinais 1152ms
-         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 638ms
-         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 611ms
-         ✓ alias com corpo vazio: não sei 1016ms
-         ✓ alias com página no lugar de JSON: não sei 1473ms
-         ✓ alias com campo ausente: não sei 1403ms
-         ✓ alias com campo nulo: não sei 1289ms
-         ✓ alias com tipo errado: não sei 962ms
-         ✓ alias com erro do lado de lá: não sei 794ms
-         ✓ alias com indisponível, sem corpo: não sei 702ms
-         ✓ alias com 404 que não é o documentado: não sei 883ms
-         ✓ alias com 404 com outro código: não sei 634ms
-         ✓ alias com tempo esgotado: não sei 1685ms
-         ✓ a publicação apontada com corpo vazio: não sei 697ms
-         ✓ a publicação apontada com sem identificador: não sei 712ms
-         ✓ a publicação apontada com sem metadados: não sei 656ms
-         ✓ a publicação apontada com versão de tipo errado: não sei 693ms
-         ✓ a publicação apontada com versão que não é um commit: não sei 798ms
-         ✓ a publicação apontada com o 404 documentado: não sei 706ms
-         ✓ a publicação apontada com tempo esgotado: não sei 1967ms
-         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 718ms
-    error: source database "modelo_8828fa609c50" is being accessed by other users
-        110|   const admin = new pg.Pool({ ...configuracao(modelo.usuario), max: 3 …
-    error: source database "modelo_8828fa609c50" is being accessed by other users
-         42|       if (opcoes.semear !== false) await semear({ ...modelo, banco: ba…
-    ✖ verificar (285.0 s)
-    ensaio: 2e992768fc9c falhou em 285.5 s
+         ✓ report-uri é endereço a resolver: relatos/csp fica na própria origem 0ms
+         ✓ report-uri é endereço a resolver: csp fica na própria origem 0ms
+         ✓ report-uri é endereço a resolver: ./relatos fica na própria origem 0ms
+         ✓ report-uri é endereço a resolver: relatos.php fica na própria origem 0ms
+         ✓ report-uri é endereço a resolver: relatos.php/coleta fica na própria origem 0ms
+    (node:97917) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:99773) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 315ms
+       ✓ semente 1103860, 400 passos (motor: o cartão mostrava como do servidor o que ainda não tinha saído) 305ms
+         ✓ alias com corpo vazio: não sei 1175ms
+         ✓ alias com página no lugar de JSON: não sei 990ms
+         ✓ alias com campo ausente: não sei 1713ms
+         ✓ alias com campo nulo: não sei 2016ms
+         ✓ alias com tipo errado: não sei 1890ms
+         ✓ alias com erro do lado de lá: não sei 1762ms
+         ✓ alias com indisponível, sem corpo: não sei 1327ms
+         ✓ alias com 404 que não é o documentado: não sei 1775ms
+         ✓ alias com 404 com outro código: não sei 1876ms
+         ✓ alias com tempo esgotado: não sei 2518ms
+         ✓ a publicação apontada com corpo vazio: não sei 962ms
+         ✓ a publicação apontada com sem identificador: não sei 899ms
+         ✓ a publicação apontada com sem metadados: não sei 990ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 957ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 961ms
+         ✓ a publicação apontada com o 404 documentado: não sei 1061ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1512ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 1051ms
+         ✓ no ar há uma publicação feita por fora: para e diz 319ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 2026ms
+         ✓ não recusa nenhuma: só minúsculas 1607ms
+         ✓ não recusa nenhuma: letras e números 1538ms
+         ✓ não recusa nenhuma: três palavras 1859ms
+         ✓ não recusa nenhuma: quase toda de sinais 1392ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 945ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1111ms
+    AssertionError: expected [ 'endereço vercel.com', …(3) ] to deeply equal []
+         39|     expect(semFornecedor({ conectores, textos: comPolitica }, FORNECED…
+    AssertionError: expected +0 to be 1 // Object.is equality
+    AssertionError: expected '' to contain 'Compilação de prova'
+    AssertionError: expected 3.864843321213639 to be less than or equal to 2.6
+    ✖ verificar (1082.5 s)
+    ensaio: 1a39a22ed0e7 falhou em 1083.3 s
     Falhou no passo verificar: publicação: verificar saiu com 1.
   ### A no ensaio
   ```
   ✔ alvo (0.0 s)
-  ✔ versão 2e992768fc9c (0.4 s)
-  ✖ verificar (285.0 s)
-  ensaio: 2e992768fc9c falhou em 285.5 s
+  ✔ versão 1a39a22ed0e7 (0.7 s)
+  ✖ verificar (1082.5 s)
+  ensaio: 1a39a22ed0e7 falhou em 1083.3 s
   Falhou no passo verificar: publicação: verificar saiu com 1.
   ```
   FALHOU: a versão A foi publicada no ensaio
-  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:131
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132
     if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
                          ^
   Error: Não se provou: a versão A foi publicada no ensaio
-      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:131:24)
-      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:423:3)
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:132:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:434:3)
       at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:929:5)
-      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:955:42
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:940:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:969:42
   Node.js v26.13.0
