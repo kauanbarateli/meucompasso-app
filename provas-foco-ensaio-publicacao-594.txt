@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-594 (da030a2b3507dc0924fcc127999f254c6a20b622): VERMELHO
+minutos: 35
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 2047 s
+  (o ensaio não terminou; o fim da saída)
+    (node:191990) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:193382) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+    (node:194908) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+         ✓ alias com corpo vazio: não sei 976ms
+         ✓ alias com página no lugar de JSON: não sei 1029ms
+         ✓ alias com campo ausente: não sei 1039ms
+         ✓ alias com campo nulo: não sei 1779ms
+         ✓ alias com tipo errado: não sei 2144ms
+         ✓ alias com erro do lado de lá: não sei 2049ms
+         ✓ alias com indisponível, sem corpo: não sei 1578ms
+         ✓ alias com 404 que não é o documentado: não sei 2021ms
+         ✓ alias com 404 com outro código: não sei 1991ms
+         ✓ alias com tempo esgotado: não sei 2545ms
+         ✓ a publicação apontada com corpo vazio: não sei 996ms
+         ✓ a publicação apontada com sem identificador: não sei 947ms
+         ✓ a publicação apontada com sem metadados: não sei 883ms
+         ✓ a publicação apontada com versão de tipo errado: não sei 962ms
+         ✓ a publicação apontada com versão que não é um commit: não sei 928ms
+         ✓ a publicação apontada com o 404 documentado: não sei 982ms
+         ✓ a publicação apontada com tempo esgotado: não sei 1412ms
+         ✓ não há nenhuma antes da primeira promoção, e há a terminada depois 919ms
+         ✓ no ar há uma publicação feita por fora: para e diz 318ms
+       ✓ semente 500009, 400 passos (conferente: o mesmo da 639, em sequência longa) 395ms
+       ✓ semente 916024, 400 passos (motor: exclusão apoiada em edição de antes da restauração apagava o não visto) 323ms
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 2).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 3).
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 4).
+    Quadros: 77 com percurso, 0 pendentes
+    Repetindo a migração 2_papel.sql: disputou um papel (tentativa 5).
+         ✓ não recusa nenhuma: qualquer tecla 1782ms
+         ✓ não recusa nenhuma: só minúsculas 1542ms
+         ✓ não recusa nenhuma: letras e números 1342ms
+         ✓ não recusa nenhuma: três palavras 1692ms
+         ✓ não recusa nenhuma: quase toda de sinais 1343ms
+         ✓ apontado para um arquivo que não existe, para na largada: no ensaio inteiro 962ms
+         ✓ apontado para um arquivo que não existe, para na largada: na etapa que o lê 1026ms
+    AssertionError: expected [ 200, 200, 200, 200, 200, 200, …(14) ] to have a length of 10 but got 20
+    AssertionError: expected [] to have a length of 10 but got +0
+    ✖ verificar (980.3 s)
+    ensaio: 5604da07296b falhou em 981.6 s
+    Falhou no passo verificar: publicação: verificar saiu com 1.
+  ### B no ensaio
+  ```
+  ✔ alvo (0.0 s)
+  ✔ versão 5604da07296b (0.4 s)
+  ✖ verificar (980.3 s)
+  ensaio: 5604da07296b falhou em 981.6 s
+  Falhou no passo verificar: publicação: verificar saiu com 1.
+  ```
+  ### A segunda publicação, pedida durante a primeira
+  ```
+  ✖ alvo (0.0 s)
+  ensaio: 5604da07296b falhou em 0.0 s
+  Falhou no passo alvo: Recusado: há outra publicação em curso neste banco.
+  ```
+  PROVADO: a segunda publicação ao mesmo tempo é recusada
+  FALHOU: B passou no ensaio, com os testes de A rodando no esquema novo
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:138
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: B passou no ensaio, com os testes de A rodando no esquema novo
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:138:24)
+      at Object.bNoEnsaio [as b-no-ensaio] (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:586:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:935:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:964:42
+  Node.js v26.13.0
