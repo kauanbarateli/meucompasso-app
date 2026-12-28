@@ -1,0 +1,4 @@
+provas/foco-rodape-542 (09a3e57b26b5ebe1946d4de178684f3160db9c6f): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 4 passaram, 0 falharam, 0 pulados
