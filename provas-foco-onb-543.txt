@@ -1,0 +1,13 @@
+provas/foco-onb-543 (bf311e081dfe8a9c3622509136d7695d88d92096): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 61 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  telas/estrutura.tsx(78,8): error TS2375: Type '{ voltarAoOnboarding: (() => void) | undefined; }' is not assignable to type '{ observarFoco?: (temCampo: boolean) => void; voltarAoOnboarding?: () => void; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the targ
+  Types of property 'voltarAoOnboarding' are incompatible.
+  Type '(() => void) | undefined' is not assignable to type '() => void'.
+  Type 'undefined' is not assignable to type '() => void'.
+  telas/onboarding.tsx(129,38): error TS2322: Type '48' is not assignable to type '14 | 15 | 16 | 17 | 18 | 19 | 20'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
