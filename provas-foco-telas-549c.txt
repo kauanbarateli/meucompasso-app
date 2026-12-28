@@ -1,0 +1,4 @@
+provas/foco-telas-549c (1398e6c6226cd61e779d1e35e5366e1d622a5f60): VERDE
+minutos: 16
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 956 s, 252 passaram, 0 falharam, 36 pulados
