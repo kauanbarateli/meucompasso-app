@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/textos.test.ts", "apps/web/tests/producao.test.ts", "apps/web/tests/cadastro.test.ts", "apps/web/tests/paginas-legais.test.tsx", "apps/web/tests/fornecedores.test.ts", "infra/publicacao/tests/alvo.test.ts"], "roteiros": ["cadastro.spec.ts", "aceite.spec.ts", "onboarding.spec.ts"], "projetos": ["next", "next-safari"], "vezes": 1}
