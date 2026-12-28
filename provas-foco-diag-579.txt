@@ -1,0 +1,4 @@
+provas/foco-diag-579 (0b7e4d0f7cd3ec20e3a09a8a068794fe98c96ce1): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 147 s, 2 passaram, 0 falharam, 0 pulados
