@@ -1,0 +1,15 @@
+provas/foco-conexoes-551 (fb724a4d1cd29b1721a28e9f48925da4007b2784): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 374 s, 37 passaram, 1 falharam, 0 pulados
+  1x [claro] clickup-chave.spec.ts › quem veio do app sem sessão entra e já encontra o campo da chave ⇒ linha 210: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog').getByLabel('Chave do ClickUp', { exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog').getByLabel('Chave do ClickUp', { exact: true }) with 
+  medida 1x caiu fim da mensagem: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog').getByLabel('Chave do ClickUp', { exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog').getByLabel('Chave do ClickUp', { exact: true }) with timeout 5000ms - waiting for getByRole('dialog').getByLabel('Chave do ClickUp', { exact: true }) - waiting for "http://localhost:23320/ajustes/conexoes?conectar=chave" navigation to finish... - navigated to "http://localhost:23320/ajustes/conexoes?conectar=chave" 208 | await page.getByRole("button", { name: "Entrar" }).click(); 209 | > 210 | await expect(campo(page)).toBeVisible(); | ^ 211 | await expect(page).toHaveURL(/\/ajustes\/conexoes$/); 212 | }); 213 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro-conexoes/clickup-chave.spec.ts:210:29
+  fase: [clickup] 13.3 s: tarefa trazida e aberta
+  fase: [clickup] 19.0 s: alteração descartada
+  fase: [clickup] 20.6 s: anotação guardada e comentário escrito
+  fase: [clickup] 23.6 s: comentário publicado
+  fase: [clickup] 24.9 s: envio que falhou e cancelamento
+  fase: [clickup] 28.8 s: duas versões da anotação
+  fase: [clickup] 30.3 s: leitura que falhou e pendência
+  fase: [clickup] 31.5 s: pessoas que mudaram
+  fase: [clickup] 32.7 s: criação revista, fim
