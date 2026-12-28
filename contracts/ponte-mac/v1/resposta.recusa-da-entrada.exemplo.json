@@ -1,0 +1,14 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": false,
+  "error": {
+    "code": "aceite",
+    "message": "Leia e aceite os termos e a política de privacidade.",
+    "textos": [
+      {
+        "documento": "termos",
+        "versao": 2
+      }
+    ]
+  }
+}
