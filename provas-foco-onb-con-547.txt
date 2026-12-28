@@ -1,0 +1,5 @@
+provas/foco-onb-con-547 (3d24eb237db546131a867fd2c1490d33910279c7): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 81 s, 0 passaram, 1 falharam, 0 pulados
+  1x (erro fora de qualquer teste) ⇒ Error: Aquecimento: /tarefas não respondeu com sucesso (500).
