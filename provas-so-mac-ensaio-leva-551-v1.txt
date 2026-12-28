@@ -1,0 +1,5 @@
+provas/so-mac-ensaio-leva-551-v1 (a70b54a72488c7a796e358ce1db5b76de5c4c4d9): VERMELHO
+minutos: 2
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: failure, 93 s
+  (o ensaio não chegou a começar) ⇒ Error: Publicação bloqueada por pendências nos textos: Fornecedor das cópias de segurança, País do processamento das cópias de segurança.
