@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-leva-571-v1 (66fdfd22d36405b83ee2ab974fadea29454770a5): VERDE
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 237 s, 19 passaram, 0 falharam, 1 pulados
