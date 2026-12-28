@@ -1,0 +1,5 @@
+provas/so-mac-swift-leva-532-v3 (bfc6fdaa96dcf8fe891217d1493e8ca000cf0677): VERMELHO
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 239 s, 456 passaram, 1 falharam, 1 pulados
+  CascaTests.CascaTests › testEntrarECriarContaTrocamAJanelaPeloDestino
