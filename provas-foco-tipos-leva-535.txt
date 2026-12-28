@@ -1,0 +1,38 @@
+provas/foco-tipos-leva-535 (ba53bd938786f333115c5fcf106c8f52f0bd0f3d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 40 s
+  $ tsc -b
+  modules/conta/lib/entrada/moldura.tsx(9,20): error TS2307: Cannot find module './personagem/atento.svg' or its corresponding type declarations.
+  modules/conta/lib/entrada/moldura.tsx(10,21): error TS2307: Cannot find module './personagem/curioso.svg' or its corresponding type declarations.
+  modules/conta/lib/entrada/moldura.tsx(11,22): error TS2307: Cannot find module './personagem/piscando.svg' or its corresponding type declarations.
+  modules/conta/lib/entrada/moldura.tsx(12,22): error TS2307: Cannot find module './personagem/radiante.svg' or its corresponding type declarations.
+  modules/conta/lib/entrada/moldura.tsx(13,22): error TS2307: Cannot find module './personagem/sorrindo.svg' or its corresponding type declarations.
+  modules/conta/lib/entrada/moldura.tsx(14,23): error TS2307: Cannot find module './personagem/tranquilo.svg' or its corresponding type declarations.
+  apps/web/tests/envio-gmail-sem-chamar.test.ts(87,43): error TS7024: Function implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions.
+  apps/web/tests/envio-gmail-sem-chamar.test.ts(110,49): error TS7024: Function implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2345 files in 3s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
