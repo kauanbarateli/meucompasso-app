@@ -1,0 +1,4 @@
+provas/foco-em-ts-566 (05b07d14af14c34f6f48e7b2e47f6e3568e448cc): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 94 s, 734 passaram, 0 falharam, 87 pulados
