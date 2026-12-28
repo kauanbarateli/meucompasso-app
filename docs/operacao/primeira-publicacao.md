@@ -1,0 +1,70 @@
+# A primeira publicação
+
+Banco de produção: criado no Neon em 28/12/2026, com as 188 migrações. Nada mais foi publicado, e nenhum passo abaixo foi rodado em conta de verdade.
+
+## O que depende do dono
+
+1. Uma conta gratuita na Vercel, com segundo fator.
+2. Um *token* dela, criado em **Account Settings → Tokens**.
+3. O nome de quem responde pelos dados, um e-mail de contato e o e-mail com que vai criar a própria conta.
+4. Aprovar a política de privacidade e os termos, hoje em rascunho, e a frase das cópias de segurança (abaixo). Sem isso a compilação para.
+
+## O resto é um comando
+
+Quem opera roda, do computador de desenvolvimento, `publicar-de-verdade` (fica fora do repositório), primeiro com `--so-conferir`. Ele:
+
+1. cria os dois projetos na Vercel, com `apps/web` como raiz, sem Git ligado, e liga a proteção padrão nos dois;
+2. cria a regra de limite do firewall nos dois (abaixo);
+3. põe senha em `app_migrator` e `app_service`, nas duas *branches* do Neon (`ensaio` e `production`, do mesmo projeto);
+4. sorteia os segredos e guarda tudo no Chaveiro do Mac; rodar de novo reaproveita;
+5. anota endereços, projetos e impressões em `infra/ambientes`, em um commit;
+6. publica com o comando do projeto, no ensaio e depois na produção.
+
+**Só o dono cria conta.** A produção sobe com o cadastro aberto e `CADASTRO_SO_PARA`, um resumo com chave do e-mail dele: qualquer outro recebe a resposta de cadastro fechado. No ensaio o cadastro fica fechado. A variável continua gravada na Vercel até alguém a apagar no painel.
+
+**Limite de tentativas.** Uma regra no firewall da Vercel, por endereço de rede: passando de 10 pedidos em um minuto, somados, em `/api/entrar`, `/api/aplicativo/entrar`, `/oauth/entrada`, `/api/conta` e `/api/aplicativo/criar-conta`, a resposta é 429. O plano gratuito aceita [uma regra de limite](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting). Os contadores são por região. A soma entre os cinco caminhos não está dita na documentação e não foi medida.
+
+Se a Vercel recusar a criação pela API, o comando para, e a regra é feita à mão em cada um dos dois projetos (depois, rodar o comando de novo, que a confere):
+
+1. **Firewall**, na barra lateral do projeto → **Configure** → **+ New Rule**; nome `limite-de-senha`.
+2. **If**: *Request Path* *Equals* `/api/entrar`; para cada um dos outros quatro caminhos, **OR** e a mesma condição.
+3. **Then**: **Rate Limit** (**Continue** no aviso de preço); *Fixed Window*; **Time Window** 60 s; **Request Limit** 10; chave *IP*; ação *Too Many Requests (429)*.
+4. **Save Rule** → **Review Changes** → **Publish**.
+
+**Guarde o Chaveiro.** `CONEXOES_CHAVES` perdida, as chaves do ClickUp gravadas não abrem mais.
+
+## Limites da Vercel no plano gratuito
+
+Conferidos na documentação oficial em 28/12/2026, sem publicar nada.
+
+| O que usamos | Vale? |
+|---|---|
+| `schedules` a cada 30 minutos | sim: o mínimo é [15 minutos](https://vercel.com/docs/schedules/limits), com até 15 de atraso. O recurso está em beta. (A chave antiga, `crons`, só aceitaria uma vez por dia.) |
+| o agendador manda `CRON_SECRET` | sim, para [rotas](https://vercel.com/docs/schedules/handle-runs) |
+| `maxDuration` 210 | sim: o máximo é [300 segundos](https://vercel.com/docs/functions/configuring-functions/duration) |
+| uso | [só pessoal ou não comercial](https://vercel.com/legal/terms); o retorno vai só à publicação anterior |
+
+## O que a publicação não liga
+
+| Parte | Sem a conta | O que a pessoa vê |
+|---|---|---|
+| E-mail | sem provedor | "Esqueci minha senha": *Ainda não enviamos e-mail, então não há como receber um link de nova senha.* Confirmação: o aviso diz o mesmo, sem pedir código. Trocar o e-mail é recusado |
+| Google | sem `GOOGLE_CLIENT_ID` | não aparece para conectar |
+| Arquivos | sem armazenamento | o envio é recusado |
+| IA | sem fornecedor | aparece como indisponível |
+| Excluir a conta pela tela | sem registro das exclusões fora do banco | recusa, e manda pedir pelo contato |
+
+No app do Mac, a recusa de "Esqueci a senha" aparece ao enviar.
+
+## Antes de abrir para mais gente
+
+`ABUSO_LIMITES_ATIVOS` continua recusado na produção enquanto não houver um desafio de verdade ([ADR 0066](../adr/0066-origem-e-limites-de-abuso.md)). A regra do firewall segura a força bruta de um endereço; não segura quem troca de endereço. Abrir o cadastro para outras pessoas pede os limites do serviço.
+
+## Proposta para as cópias de segurança (não aplicada)
+
+Para os dois campos pendentes da política, só com o que é verdade hoje:
+
+- **Fornecedor das cópias de segurança:** *Nenhum além da Neon, que guarda o banco. Ainda não fazemos cópia em outro serviço.*
+- **País do processamento das cópias de segurança:** *Brasil (São Paulo), o mesmo do banco.*
+
+Quanto tempo a Neon deixa voltar no tempo no plano gratuito não foi conferido: a frase não promete prazo. Há uma linha da política que também precisa de ajuste antes da aprovação: a das marcas de "um registro mudou" diz que são apagadas quando a cópia de segurança leva a mudança, e sem cópia elas ficam.
