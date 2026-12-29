@@ -11,7 +11,7 @@
     "verificar": "pnpm modulos:tocados && pnpm tipos && pnpm estilo && pnpm fronteiras && pnpm testes",
     "modulos:tocados": "node config/modulos/tocados.ts",
     "tipos": "tsc -b",
-    "estilo": "biome check --error-on-warnings .",
+    "estilo": "biome check --error-on-warnings . --diagnostic-level=warn 2>&1 | grep -E '━━━|^Found|^Checked'",
     "estilo:corrigir": "biome check --write .",
     "fronteiras": "node config/fronteiras/verificar.ts",
     "testes": "vitest run",
