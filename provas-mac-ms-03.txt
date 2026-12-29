@@ -1,12 +1,12 @@
 provas/mac-ms-03 (eab9d229b25c0a94d34d72d4677e24c5a738e7af): VERMELHO
-minutos: 144
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
+minutos: 173
 compilacao: success, 35 s
 roteiro-1de4: success, 1668 s (preparo 62 s), 635 passaram, 0 falharam, 241 pulados
 roteiro-2de4: success, 1465 s (preparo 77 s), 491 passaram, 0 falharam, 309 pulados
 roteiro-3de4: success, 1239 s (preparo 53 s), 661 passaram, 0 falharam, 518 pulados
 roteiro-4de4: success, 1415 s (preparo 66 s), 516 passaram, 0 falharam, 399 pulados
 roteiro-mac-chromium: success, 492 s, 470 passaram, 0 falharam, 606 pulados
+roteiro-mac-webkit: success, 1732 s, 469 passaram, 0 falharam, 607 pulados
 swift: success, 208 s, 483 passaram, 0 falharam, 1 pulados
 testes-1de2: success, 548 s (preparo 20 s), 3206 passaram, 0 falharam, 143 pulados
 testes-2de2: failure, 603 s (preparo 21 s), 4473 passaram, 14 falharam, 89 pulados
@@ -26,3 +26,4 @@ testes-2de2: failure, 603 s (preparo 21 s), 4473 passaram, 14 falharam, 89 pulad
   infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
 testes-mac: success, 546 s, 375 passaram, 0 falharam, 73 pulados
 tipos: success, 35 s
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
