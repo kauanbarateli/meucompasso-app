@@ -1,0 +1,16 @@
+provas/foco-muitas-ms-10-2 (9011c97a770e10588c50a084cf1a35eec2e8a23c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 144 s, 12 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"projeto":"memoria","width":1440,"abrir":164,"linhas":100,"concluir":196,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"memoria","width":1440,"abrir":136,"linhas":100,"concluir":185,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"memoria","width":1440,"abrir":145,"linhas":100,"concluir":181,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"safari","width":1440,"abrir":2899,"linhas":100,"concluir":358,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"safari","width":1440,"abrir":648,"linhas":100,"concluir":211,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"safari","width":1440,"abrir":347,"linhas":100,"concluir":231,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"memoria","width":390,"abrir":141,"linhas":100,"concluir":177,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"memoria","width":390,"abrir":134,"linhas":100,"concluir":157,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"memoria","width":390,"abrir":123,"linhas":100,"concluir":162,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"safari","width":390,"abrir":676,"linhas":100,"concluir":184,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"safari","width":390,"abrir":439,"linhas":100,"concluir":200,"temDesfazer":true,"sobra":0}
+  medida 1x passou {"projeto":"safari","width":390,"abrir":258,"linhas":100,"concluir":187,"temDesfazer":true,"sobra":0}
