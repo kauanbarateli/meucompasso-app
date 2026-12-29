@@ -1,0 +1,4 @@
+provas/foco-mac-tres-com (33202eb0e6c8c2bb029a860000db44d86e550342): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 141 s, 18 passaram, 0 falharam, 0 pulados
