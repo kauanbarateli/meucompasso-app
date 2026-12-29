@@ -1,0 +1,7 @@
+provas/foco-reabrir-g (e47c94ba3953f9e75abab243bf45df03e0d1b3ba): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 127 s, 0 passaram, 6 falharam, 0 pulados
+  2x [next] reabrir-revisao.spec.ts › reabrir a entrada mudando a largura ⇒ linha 27: Error: DIAGNOSTICO ok 83ms | ok 79ms | ok 103ms | ok 85ms | ok 86ms | ok 74ms 25 | await contexto.close(); 26 | } > 27 | throw new Error(`DIAGNOSTICO ${linhas.join(" | ")}`); | ^ 28 | }); 29 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/reabrir-revisao.spec.ts:27:
+  2x [next] reabrir-revisao.spec.ts › reabrir a entrada sem mudar nada ⇒ linha 27: Error: DIAGNOSTICO ok 82ms | ok 84ms | ok 76ms | ok 80ms | ok 77ms | ok 93ms 25 | await contexto.close(); 26 | } > 27 | throw new Error(`DIAGNOSTICO ${linhas.join(" | ")}`); | ^ 28 | }); 29 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/reabrir-revisao.spec.ts:27:1
+  2x [next] reabrir-revisao.spec.ts › reabrir a entrada recarregando ⇒ linha 27: Error: DIAGNOSTICO ok 76ms | ok 100ms | ok 84ms | ok 75ms | ok 75ms | ok 74ms 25 | await contexto.close(); 26 | } > 27 | throw new Error(`DIAGNOSTICO ${linhas.join(" | ")}`); | ^ 28 | }); 29 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/reabrir-revisao.spec.ts:27:
