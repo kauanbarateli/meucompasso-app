@@ -1,0 +1,69 @@
+capturas: 63 · 9.8 MB
+roteiro: 5 passaram, 2 falharam, 8 pulados
+vermelho: [next] marca-revisao.spec.ts › entrada e documentos claro
+Test timeout of 210000ms exceeded.
+vermelho: [next] marca-revisao.spec.ts › entrada e documentos escuro
+Test timeout of 210000ms exceeded.
+MARCA/memoria/menu-borda-claro-1440-aberto.png
+MARCA/memoria/menu-borda-claro-1440.png
+MARCA/memoria/menu-borda-claro-390-aberto.png
+MARCA/memoria/menu-borda-claro-390.png
+MARCA/memoria/menu-borda-escuro-1440-aberto.png
+MARCA/memoria/menu-borda-escuro-1440.png
+MARCA/memoria/menu-borda-escuro-390-aberto.png
+MARCA/memoria/menu-borda-escuro-390.png
+MARCA/memoria/menu-capsula-claro-1440-aberto.png
+MARCA/memoria/menu-capsula-claro-1440.png
+MARCA/memoria/menu-capsula-claro-390-aberto.png
+MARCA/memoria/menu-capsula-claro-390.png
+MARCA/memoria/menu-capsula-escuro-1440-aberto.png
+MARCA/memoria/menu-capsula-escuro-1440.png
+MARCA/memoria/menu-capsula-escuro-390-aberto.png
+MARCA/memoria/menu-capsula-escuro-390.png
+MARCA/memoria/menu-indice-claro-1440.png
+MARCA/memoria/menu-indice-claro-390-aberto.png
+MARCA/memoria/menu-indice-claro-390.png
+MARCA/memoria/menu-indice-escuro-1440.png
+MARCA/memoria/menu-indice-escuro-390-aberto.png
+MARCA/memoria/menu-indice-escuro-390.png
+MARCA/memoria/menu-veleiro-claro-1440-aberto.png
+MARCA/memoria/menu-veleiro-claro-1440.png
+MARCA/memoria/menu-veleiro-claro-390-aberto.png
+MARCA/memoria/menu-veleiro-claro-390.png
+MARCA/memoria/menu-veleiro-escuro-1440-aberto.png
+MARCA/memoria/menu-veleiro-escuro-1440.png
+MARCA/memoria/menu-veleiro-escuro-390-aberto.png
+MARCA/memoria/menu-veleiro-escuro-390.png
+MARCA/next/entrar-claro-1440.png
+MARCA/next/entrar-escuro-1440.png
+MARCA/next/icones.png
+MARCA/safari/menu-borda-claro-1440-aberto.png
+MARCA/safari/menu-borda-claro-1440.png
+MARCA/safari/menu-borda-claro-390-aberto.png
+MARCA/safari/menu-borda-claro-390.png
+MARCA/safari/menu-borda-escuro-1440-aberto.png
+MARCA/safari/menu-borda-escuro-1440.png
+MARCA/safari/menu-borda-escuro-390-aberto.png
+MARCA/safari/menu-borda-escuro-390.png
+MARCA/safari/menu-capsula-claro-1440-aberto.png
+MARCA/safari/menu-capsula-claro-1440.png
+MARCA/safari/menu-capsula-claro-390-aberto.png
+MARCA/safari/menu-capsula-claro-390.png
+MARCA/safari/menu-capsula-escuro-1440-aberto.png
+MARCA/safari/menu-capsula-escuro-1440.png
+MARCA/safari/menu-capsula-escuro-390-aberto.png
+MARCA/safari/menu-capsula-escuro-390.png
+MARCA/safari/menu-indice-claro-1440.png
+MARCA/safari/menu-indice-claro-390-aberto.png
+MARCA/safari/menu-indice-claro-390.png
+MARCA/safari/menu-indice-escuro-1440.png
+MARCA/safari/menu-indice-escuro-390-aberto.png
+MARCA/safari/menu-indice-escuro-390.png
+MARCA/safari/menu-veleiro-claro-1440-aberto.png
+MARCA/safari/menu-veleiro-claro-1440.png
+MARCA/safari/menu-veleiro-claro-390-aberto.png
+MARCA/safari/menu-veleiro-claro-390.png
+MARCA/safari/menu-veleiro-escuro-1440-aberto.png
+MARCA/safari/menu-veleiro-escuro-1440.png
+MARCA/safari/menu-veleiro-escuro-390-aberto.png
+MARCA/safari/menu-veleiro-escuro-390.png
