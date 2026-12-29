@@ -1,0 +1,4 @@
+provas/foco-base3-ms-01 (6350449e759207f69f98c0e000d0f7b6b61178f3): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 165 s, 20 passaram, 0 falharam, 8 pulados
