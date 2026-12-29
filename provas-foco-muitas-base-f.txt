@@ -1,0 +1,4 @@
+provas/foco-muitas-base-f (e95f94ee9ebb1260091bdf81976245689f6a80a6): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 186 s, 8 passaram, 0 falharam, 8 pulados
