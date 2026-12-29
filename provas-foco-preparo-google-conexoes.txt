@@ -1,0 +1,13 @@
+provas/foco-preparo-google-conexoes (85c33b1c09903511f3ccdb22c73c4fb3d49c98e8): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 321 s, 40 passaram, 0 falharam, 0 pulados
+  fase: [clickup] 12.0 s: tarefa trazida e aberta
+  fase: [clickup] 17.5 s: alteração descartada
+  fase: [clickup] 18.7 s: anotação guardada e comentário escrito
+  fase: [clickup] 21.5 s: comentário publicado
+  fase: [clickup] 22.7 s: envio que falhou e cancelamento
+  fase: [clickup] 25.7 s: duas versões da anotação
+  fase: [clickup] 26.9 s: leitura que falhou e pendência
+  fase: [clickup] 27.6 s: pessoas que mudaram
+  fase: [clickup] 28.6 s: criação revista, fim
