@@ -1,0 +1,7 @@
+{
+  "request_id": "01990000-0000-7000-8000-000000000002",
+  "error": {
+    "code": "operacao_anterior_desconhecida",
+    "message": "Envie antes a alteração anterior e tente de novo."
+  }
+}
