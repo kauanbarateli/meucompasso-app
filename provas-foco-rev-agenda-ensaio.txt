@@ -1,0 +1,6 @@
+provas/foco-rev-agenda-ensaio (84ae0207f5ed99167494e16c7f1bed2cd3905751): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 352 s, 40 passaram, 40 falharam, 0 pulados
+  40x [next-safari] agenda.spec.ts › navega nas semanas, mostra colisão e descrição, e registra os dois temas ⇒ linha 179: Error: expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 120 177 | await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible(); 178 | const caixaDaGrade = await grade.boundingBox(); > 179 | expect(Math.abs((caixaDaGrade?.x ?? 0) - 250)).toBeLessTha
+  medida 40x caiu fim da mensagem: Error: expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 120 177 | await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible(); 178 | const caixaDaGrade = await grade.boundingBox(); > 179 | expect(Math.abs((caixaDaGrade?.x ?? 0) - 250)).toBeLessThanOrEqual(1); | ^ 180 | expect(Math.abs((caixaDaGrade?.width ?? 0) - 1156)).toBeLessThanOrEqual(1); 181 | const novoEvento = await page 182 | .getByRole("button", { name: "Novo evento", exact: true }) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/agenda.spec.ts:179:50
