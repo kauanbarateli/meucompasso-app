@@ -1,0 +1,4 @@
+provas/foco-atrasado-g (c59797fe6d4d319fdb66865708663b737c304287): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 290 s, 60 passaram, 0 falharam, 0 pulados
