@@ -1,0 +1,1 @@
+{"roteiros": ["capa-contraste.spec.ts", "tela-estreita.spec.ts"], "projetos": ["next", "next-safari"], "vezes": 10, "casos": "contraste|fonte não move"}
