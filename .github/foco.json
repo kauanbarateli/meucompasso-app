@@ -1,0 +1,1 @@
+{"testes": ["modules/painel", "modules/habitos", "modules/conta", "modules/projetos", "modules/financas", "modules/biblioteca", "apps/web/tests/capa-painel.banco.test.ts", "apps/web/tests/lugares-do-painel.test.ts", "apps/web/tests/painel-custo.banco.test.ts", "apps/mac/tests", "config/fronteiras/tests/controles-crus.test.ts"]}
