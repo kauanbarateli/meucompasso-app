@@ -1,4 +1,4 @@
-provas/so-mac-swift-ms01 (98ad99a5779474ada0be84876ae11018ce93023a): VERMELHO
+provas/so-mac-swift-ms01 (61d8a5c8d27b73a9dba1472cf24487bdee418323): VERMELHO
 minutos: 0
 Só o Mac (swift): o Linux não rodou nesta rodada
 sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
