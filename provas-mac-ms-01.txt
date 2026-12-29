@@ -1,6 +1,5 @@
 provas/mac-ms-01 (eca0e468feb210bac9fb55a1db813f9cc997a4f7): VERMELHO
-minutos: 136
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
+minutos: 141
 compilacao: success, 26 s
 roteiro-1de4: failure, 1252 s (preparo 68 s), 542 passaram, 5 falharam, 206 pulados
   [next] dialogos-medidas.spec.ts › diálogos de tarefas e da biblioteca mantêm a altura e o display em 320px ⇒ Error: Detalhes da tarefa expect(received).toBeLessThanOrEqual(expected) Expected: <= 569 Received: 570.9334578514099 45 | expect(limites.direita, chave).toBeLessThanOrEqual(321); 46 | expect(limites.topo, chave).toBeGreaterThanOrEqual(-1); > 47 | expect(limites.base, chave).toBeLessThanOrEqual(569)
@@ -24,6 +23,7 @@ roteiro-4de4: failure, 1438 s (preparo 80 s), 642 passaram, 5 falharam, 365 pula
   [next-safari] letra-antes.spec.ts › a fonte chega perto do primeiro desenho e usa uma só cópia ⇒ Error: expect(received).toHaveLength(expected) Expected length: 1 Received length: 2 Received array: [{"tipo": "font", "url": "http://localhost:23320/_next/static/media/dm_sans.p.0tm8u-h63rec8.woff2"}, {"tipo": "font", "url": "http://localhost:23320/_next/static/media/ibm-plex-sans-condensed-700.020
   [memoria] navegacao.spec.ts › registra as seções de Ajustes em duas colunas e empilha na ordem de leitura ⇒ Error: expect(received).toMatchObject(expected) - Expected - 1 + Received + 1 Object { "width": 442, "x": 250, - "y": 113, + "y": 109, } 431 | page.locator("#ajustes-dados-de-prova").boundingBox(), 432 | ]); > 433 | expect(estreita).toMatchObject({ x: 250, y: 113, width: 442 }); | ^ 434 | expect(lar
   [safari] navegacao.spec.ts › registra as seções de Ajustes em duas colunas e empilha na ordem de leitura ⇒ Error: expect(received).toMatchObject(expected) - Expected - 1 + Received + 1 Object { "width": 442, "x": 250, - "y": 113, + "y": 109, } 431 | page.locator("#ajustes-dados-de-prova").boundingBox(), 432 | ]); > 433 | expect(estreita).toMatchObject({ x: 250, y: 113, width: 442 }); | ^ 434 | expect(lar
+roteiro-mac-casca: success, 284 s, 176 passaram, 0 falharam, 0 pulados
 roteiro-mac-chromium: failure, 642 s, 469 passaram, 2 falharam, 606 pulados
   [mac-chromium] navegacao.spec.ts › registra as seções de Ajustes em duas colunas e empilha na ordem de leitura ⇒ Error: expect(received).toMatchObject(expected) - Expected - 1 + Received + 1 Object { "width": 442, "x": 250, - "y": 113, + "y": 109, } 431 | page.locator("#ajustes-dados-de-prova").boundingBox(), 432 | ]); > 433 | expect(estreita).toMatchObject({ x: 250, y: 113, width: 442 }); | ^ 434 | expect(larga).toMatchObject({ x: 710, y: 113, width: 696 }); 435 | expect(inferior?.y).toBeCloseTo((larga?.y ?? 0) + (larga?.height ?? 0) + 18, 0); 436 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/navegacao.spec.ts:433:20
   [mac-chromium] painel.spec.ts › a ação da confirmação segue o quadro ⇒ Error: expect(received).toMatchObject(expected) - Expected - 1 + Received + 1 @@ -1,8 +1,8 @@ Object { "cor": "rgb(31, 104, 58)", - "fonte": "600 15px/20px", + "fonte": "600 14px/20px", "fundo": "rgba(0, 0, 0, 0)", "icones": Array [ Array [ 12, 19, 526 | }; 527 | }); > 528 | expect(medido).toMatchObject({ | ^ 529 | tamanho: [450, 54], 530 | icones: [ 531 | [12, 19, medido.confirmado], at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/painel.spec.ts:528:18
@@ -49,3 +49,5 @@ testes-1de2: failure, 570 s (preparo 19 s), 3507 passaram, 14 falharam, 82 pulad
   infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
 testes-2de2: success, 513 s (preparo 16 s), 4142 passaram, 0 falharam, 150 pulados
 tipos: success, 35 s
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
