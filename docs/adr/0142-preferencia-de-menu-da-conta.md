@@ -21,7 +21,7 @@
 - **Área oculta ou desativada** ([ADR 0095](0095-ocultar-atalho-e-desativar-modulo.md)) não muda a escolha. Quem desenha passa os destinos por `destinosVisiveis`, que pula a área e mantém a ordem.
 - **Primeira pintura na web, sem cookie novo.** A página já tem a sessão, então o servidor lê o menu e o entrega no primeiro desenho. No Painel a leitura vem junto de `minhaConta`, sem outra ida ao banco; na tela do Cofre é uma ida a mais. O cookie continua levando só a aparência ([ADR 0052](0052-aparencia-da-conta.md)).
 - **Mac.** A cópia leva a escolha, e a conta que nunca escolheu usa o padrão. Sem internet a mudança aparece na hora, fica na fila e sai depois. Recusada porque outro aparelho andou antes, vale a da conta, sem pergunta em Envio deste Mac.
-- **Primeira pintura no Mac.** O app guarda, cifrado na cópia da conta, o último menu que a tela mostrou (`menuGuardar` e `menuLer`) e desenha com ele antes da primeira resposta.
+- **Primeira pintura no Mac.** O app guarda, cifrado na cópia da conta, o último menu que a tela mostrou (`menuGuardar` e `menuLer`) e desenha com ele antes da primeira resposta. A leitura do menu no serviço vai fora do lote da abertura ([ADR 0134](0134-consultas-em-lote.md)): no lote, ela empurrava Tarefas de hoje para o segundo pedido, junto de Seu dia. Custa um pedido a mais na abertura.
 
 ## Privacidade versão 2
 

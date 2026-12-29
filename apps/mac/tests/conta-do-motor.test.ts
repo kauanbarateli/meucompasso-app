@@ -462,7 +462,7 @@ it("sem internet o menu muda na hora, fica guardado e sai depois", async () => {
   expect(enviados).toEqual([]);
 
   rede.fora = false;
-  await motor.retomar();
+  await motor.sincronizar();
   expect(enviados).toMatchObject([
     { command: "mudarPreferenciaDoMenu", entity_id: CONTA, observed_version: 1 },
   ]);
@@ -476,7 +476,7 @@ it("o menu recusado vale o da conta, sem pergunta em Envio deste Mac", async () 
     FalhaGuardadaNaFila,
   );
   rede.fora = false;
-  await motor.retomar();
+  await motor.sincronizar();
   expect((await motor.visao()).pendencias).toMatchObject([{ estado: "conflito" }]);
   expect(await dados.consultar("preferenciaDoMenu")).toEqual(daConta);
   expect((await motor.visao()).pendencias).toEqual([]);

@@ -69,6 +69,8 @@ it("o menu escolhido já sai na primeira pintura", async () => {
     situacao: "pronta",
     preferenciaDoMenu: { id: escolheu.titular, version: 2, format: "veleiro" },
   });
+  // O cofre só responde às contas liberadas no ambiente.
+  vi.stubEnv("COFRE_CONTAS_DE_TESTE", escolheu.titular);
   expect(await consultarNaPagina("situacaoDoCofre", escolheu.cookie)).toMatchObject({
     situacao: "pronta",
     preferenciaDoMenu: { format: "veleiro" },

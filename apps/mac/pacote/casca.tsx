@@ -909,8 +909,9 @@ function Aplicacao({
     };
     void abrirDadosDoMac({
       canal: canalComCopia(
-        // O que é do Cofre vai sozinho (ADR 0134).
-        canalEmLote(canalDoApp(), ["situacaoDoCofre"]),
+        // O que é do Cofre vai sozinho (ADR 0134). O menu também: no lote, ele empurrava Tarefas
+        // de hoje para o segundo pedido, que só responde junto com Seu dia (ADR 0142).
+        canalEmLote(canalDoApp(), ["situacaoDoCofre", "preferenciaDoMenu"]),
         () => new Date(relogio.agora()),
         () => !coberta.current && !versaoRecusada.current,
       ),
