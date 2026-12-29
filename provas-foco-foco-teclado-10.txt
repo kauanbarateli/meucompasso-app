@@ -1,0 +1,4 @@
+provas/foco-foco-teclado-10 (fb2aaa6d4bc7b08fd05b711fa6a409774d3cf38a): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 188 s, 20 passaram, 0 falharam, 0 pulados
