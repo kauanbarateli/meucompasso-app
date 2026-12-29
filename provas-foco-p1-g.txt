@@ -1,0 +1,6 @@
+provas/foco-p1-g (4ca2775ade27da4ebe48fc3f57728bf81b19764f): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 274 s, 160 passaram, 1 falharam, 0 pulados
+  1x OP-11 limita o tempo da leitura do adaptador ⇒ op11-controles.test.ts:29:1 'The validation function is expected to return "true". Received false' code: 'ERR_ASSERTION' name: 'AssertionError' stack: |-
+  medida 1x {"limpezaEm":[[1886,1566],[876,838],[1683,1659],[854,826],[1659,1633],[858,833],[1712,1686],[908,877],[794,763],[1772,1742],[901,875],[1765,1734],[873,843],[798,772],[759,717],[774,749],[773,749],[822,798],[810,786],[809,784],[804,779],[821,795],[819,794],[844,821],[796,773],[825,802],[835,811],[803,777],[789,765],[881,854],[836,813]]}
