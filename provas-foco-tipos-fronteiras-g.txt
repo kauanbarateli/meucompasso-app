@@ -1,11 +1,8 @@
-provas/foco-tipos-fronteiras-g (cc8136ad5bad0ddf57983097d91e017c37ea7397): VERMELHO
+provas/foco-tipos-fronteiras-g (f98ba19bd46fce370784c1d092f6d094e9b7693b): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 45 s
+tipos: failure, 41 s
   $ tsc -b
-  apps/web/roteiro/tela-estreita.spec.ts(70,11): error TS2451: Cannot redeclare block-scoped variable 'tarefas'.
-  apps/web/roteiro/tela-estreita.spec.ts(110,11): error TS2451: Cannot redeclare block-scoped variable 'tarefas'.
-  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
   apps/web/roteiro/perfis-do-painel.spec.ts:107:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━
     i Template literals are preferred over string concatenation.
@@ -48,3 +45,6 @@ tipos: failure, 45 s
       310 │       async ({ page, app, casca }) => {
       311 │         test.skip(casca !== "next", "A fonte está embutida no pacote local.");
     i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      307 307 │     for (const tema of ["light", "dark"] as const) {
+      308 308 │       test(
