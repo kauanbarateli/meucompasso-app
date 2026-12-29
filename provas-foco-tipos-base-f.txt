@@ -1,0 +1,50 @@
+provas/foco-tipos-base-f (6624a62a5e91e2b04380af72c0d341f0ec789db5): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 47 s
+  $ tsc -b
+  packages/cliente/tests/endereco.test.ts(3,80): error TS6142: Module '../interface.tsx' was resolved to '/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/interface.tsx', but '--jsx' is not set.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["config/fronteiras/tests/controles-crus.test.ts"]·}
+        │  +                                                            +
+  modules/painel/lib/gravura-1.svg:1:1 lint/a11y/noSvgWithoutTitle ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Alternative text title element cannot be empty
+     > 1 │ <svg xmlns="http://www.w3.org/2000/svg" width="1344" height="198" viewBox="0 0 1344 198" preserveAspectRatio="xMidYMid slice">
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     > 2 │ <!-- Gravura original do Painel. Desenho vetorial, sem recursos externos. -->
+     > 3 │ <defs>
+     > 4 │  <linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#96afd2"/><stop offset=".63" stop-color="#faf0dc"/><stop offset="1" stop-color="#829bb7"/></linearGradient>
+          ...
+    > 50 │ <use href="#palmeira" transform="translate(1080 183) scale(0.72) rotate(-5) translate(0 -140)"/>
+    > 51 │ <use href="#palmeira" transform="translate(1187 174) scale(0.59) rotate(6) translate(0 -140)"/>
+    > 52 │ <path d="M0 90Q160 94 638 191Q816 203 1110 133L1344 87V198H0z" fill="#192949"/></svg>
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      53 │
+    i For accessibility purposes, SVGs should have an alternative text, provided via title element. If the svg element has role="img", you should add the aria-label or aria-labelledby attribute.
+  modules/painel/lib/gravura-2.svg:1:1 lint/a11y/noSvgWithoutTitle ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Alternative text title element cannot be empty
+     > 1 │ <svg xmlns="http://www.w3.org/2000/svg" width="1344" height="198" viewBox="0 0 1344 198" preserveAspectRatio="xMidYMid slice">
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     > 2 │ <!-- Gravura original do Painel. Desenho vetorial, sem recursos externos. -->
+     > 3 │ <defs>
+     > 4 │  <linearGradient id="ceu" x2="0" y2="1"><stop stop-color="#a296ba"/><stop offset=".63" stop-color="#ffdfb0"/><stop offset="1" stop-color="#829bb7"/></linearGradient>
+          ...
+    > 80 │ <use href="#pinheiro" transform="translate(1213 174) scale(0.9)"/>
+    > 81 │ <use href="#pinheiro" transform="translate(1086 174) scale(1.1)"/>
+    > 82 │ <path d="M0 90Q160 94 638 191Q816 203 1110 133L1344 87V198H0z" fill="#342e55"/></svg>
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      83 │
+    i For accessibility purposes, SVGs should have an alternative text, provided via title element. If the svg element has role="img", you should add the aria-label or aria-labelledby attribute.
+  Checked 2404 files in 3s. No fixes applied.
+  Found 3 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
