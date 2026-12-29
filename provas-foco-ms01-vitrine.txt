@@ -1,0 +1,4 @@
+provas/foco-ms01-vitrine (e91923b84addba5d3859445ed90928e4f04355c5): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 208 s, 205 passaram, 0 falharam, 4 pulados
