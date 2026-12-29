@@ -1,0 +1,4 @@
+provas/foco-muitas-ms-10 (31ce56339b5f5509ccaee7f9f331504d8f2bd788): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 130 s, 8 passaram, 0 falharam, 8 pulados
