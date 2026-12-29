@@ -1,0 +1,4 @@
+provas/foco-atalho-vizinhos (0d0d14b5dcbea7fdcf99a95d0651012afe9cec44): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 423 s, 92 passaram, 0 falharam, 95 pulados
