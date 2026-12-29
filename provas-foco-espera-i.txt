@@ -1,0 +1,4 @@
+provas/foco-espera-i (bf979ba442ae68fb7d1214bd758e57e32fa473e4): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 425 s, 105 passaram, 0 falharam, 30 pulados
