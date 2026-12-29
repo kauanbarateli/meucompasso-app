@@ -532,7 +532,8 @@ test("a ação da confirmação segue o quadro", async ({ page, app }) => {
       [416, 17, medido.discreto],
     ],
     texto: 44,
-    fonte: "600 15px/20px",
+    // A ação mantém a caixa do quadro e usa a escala de controles de Papel e anil.
+    fonte: "600 14px/20px",
     fundo: "rgba(0, 0, 0, 0)",
     cor: medido.confirmado,
   });

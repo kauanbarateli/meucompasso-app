@@ -281,6 +281,8 @@
     padding-block-start: var(--mc-space-8);
   }
   .financas-cabecalho-acoes {
+    /* Reserva a linha das ações antes de conhecer a largura do mês. */
+    flex-basis: 100%;
     justify-content: flex-start;
   }
   .financas-criar-opcoes {

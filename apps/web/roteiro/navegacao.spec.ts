@@ -430,8 +430,9 @@ test("registra as seções de Ajustes em duas colunas e empilha na ordem de leit
     page.locator("#ajustes-defeituosa").boundingBox(),
     page.locator("#ajustes-dados-de-prova").boundingBox(),
   ]);
-  expect(estreita).toMatchObject({ x: 250, y: 113, width: 442 });
-  expect(larga).toMatchObject({ x: 710, y: 113, width: 696 });
+  // Topo 23 + título 36 + espaço 4 + descrição 20 + margem 26.
+  expect(estreita).toMatchObject({ x: 250, y: 109, width: 442 });
+  expect(larga).toMatchObject({ x: 710, y: 109, width: 696 });
   expect(inferior?.y).toBeCloseTo((larga?.y ?? 0) + (larga?.height ?? 0) + 18, 0);
 
   await page.setViewportSize({ width: 1099, height: 900 });

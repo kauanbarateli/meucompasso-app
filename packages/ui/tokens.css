@@ -124,6 +124,8 @@
   --mc-duracao-rapida: 120ms;
   --mc-duracao-retorno: 180ms;
   --mc-duracao-dialogo: 260ms;
+  /* Metade da folga vertical da janela. Uma folha de tela inteira já começa no lugar. */
+  --mc-deslocamento-dialogo: clamp(0px, 50dvh - 50%, var(--mc-space-4));
   /* Uma volta do indicador inclui quatro quartos de 260 ms. */
   --mc-duracao-andamento: calc(4 * var(--mc-duracao-dialogo));
   --mc-cor-0d192c52: #0d192c52;
@@ -575,6 +577,14 @@
   }
 }
 
+:root,
+[data-mc-theme] {
+  --mc-vidro-frente: linear-gradient(
+    var(--mc-vidro-topo),
+    var(--mc-vidro-centro) 18%,
+    var(--mc-vidro-base)
+  );
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     --mc-escala-pressionado: 1;
@@ -607,6 +617,7 @@
   --mc-vidro-topo: var(--mc-superficie-painel);
   --mc-vidro-centro: var(--mc-superficie-painel);
   --mc-vidro-base: var(--mc-superficie-painel);
+  --mc-vidro-frente: var(--mc-superficie-painel);
   --mc-desfoque-dialogo: 0px;
 }
 
@@ -615,6 +626,7 @@
     --mc-vidro-topo: var(--mc-superficie-painel);
     --mc-vidro-centro: var(--mc-superficie-painel);
     --mc-vidro-base: var(--mc-superficie-painel);
+    --mc-vidro-frente: var(--mc-superficie-painel);
     --mc-desfoque-dialogo: 0px;
   }
 }
@@ -624,6 +636,7 @@
     --mc-vidro-topo: var(--mc-superficie-painel);
     --mc-vidro-centro: var(--mc-superficie-painel);
     --mc-vidro-base: var(--mc-superficie-painel);
+    --mc-vidro-frente: var(--mc-superficie-painel);
     --mc-desfoque-dialogo: 0px;
   }
 }

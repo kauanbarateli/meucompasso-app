@@ -224,7 +224,9 @@
 }
 .painel-cabecalho h1 {
   margin: 0;
+  /* Na abertura, a saudação reutiliza a DM Sans já pedida para o texto do Painel. */
   font: var(--mc-type-painel);
+  font-family: var(--mc-font);
   letter-spacing: var(--mc-type-painel-tracking);
   width: fit-content;
   max-width: 100%;
@@ -514,6 +516,11 @@
   }
   .painel-cabecalho ~ :is(section, aside) {
     margin-inline: var(--mc-space-12);
+  }
+  /* Os avisos empilham texto e controles. Só a explicação usa a linha compacta. */
+  .painel-cabecalho ~ :is(section, aside) > p {
+    font: var(--mc-type-explicacao);
+    letter-spacing: var(--mc-type-explicacao-tracking);
   }
   .ajustes {
     padding: var(--mc-space-16) var(--mc-space-12);

@@ -822,7 +822,7 @@ button.item-lista-conteudo {
 
 @keyframes abrir-dialogo {
   from {
-    translate: 0 var(--mc-space-4);
+    translate: 0 var(--mc-deslocamento-dialogo);
   }
   to {
     translate: none;

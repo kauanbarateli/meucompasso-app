@@ -20,6 +20,7 @@ function pacote(nome: string, raiz: string) {
 describe("licenças das dependências da interface", () => {
   it("distribui os dois pesos locais da IBM Plex Sans Condensed com o aviso da IBM", () => {
     expect(registro).toContain("IBM Plex Sans Condensed (Medium 500, Bold 700)");
+    expect(registro).toContain('Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"');
     expect(registro).toContain("Copyright 2019 IBM Corp. All rights reserved.");
     const css = readFileSync(join(ui, "tokens.css"), "utf8");
     for (const peso of [500, 700]) {

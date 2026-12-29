@@ -230,10 +230,11 @@ test("auditoria acusa controles, contorno, opacidade e movimento inválidos", as
 test("Papel e anil carrega a Plex em dois pesos e alinha os algarismos", async ({ page }) => {
   await page.goto("");
   const contador = page.locator(".bloco-contador").first();
-  await expect(contador).toHaveCSS("font-family", /^"IBM Plex Sans Condensed"/);
+  await expect(contador).toHaveCSS("font-family", /^(["']?)IBM Plex Sans Condensed\1(?:,|$)/);
   await expect(contador).toHaveCSS("font-variant-numeric", "tabular-nums");
   const medidas = await contador.evaluate(async (elemento) => {
-    const familia = '"IBM Plex Sans Condensed"';
+    // WebKit pode serializar o primeiro nome da lista sem aspas.
+    const familia = getComputedStyle(elemento).fontFamily.split(",")[0]?.trim();
     const fontes = await Promise.all(
       [500, 700].map((peso) => document.fonts.load(`${peso} 48px ${familia}`)),
     );
@@ -274,7 +275,10 @@ test("Papel e anil respeita a redução de movimento e a versão sólida nos doi
         pressao: milissegundos(token("duracao-rapida")),
         escala: Number(token("escala-pressionado")),
         dialogo: milissegundos(token("duracao-dialogo")),
-        solido: ["topo", "centro", "base"].every(
+        degrade:
+          token("vidro-frente").startsWith("linear-gradient(") &&
+          token("vidro-frente").includes("18%"),
+        solido: ["topo", "centro", "base", "frente"].every(
           (faixa) => token(`vidro-${faixa}`) === token("superficie-painel"),
         ),
         desfoque: token("desfoque-dialogo"),
@@ -293,6 +297,7 @@ test("Papel e anil respeita a redução de movimento e a versão sólida nos doi
       pressao: 120,
       escala: 0.98,
       dialogo: 260,
+      degrade: true,
       solido: false,
       desfoque: "12px",
     });
@@ -301,6 +306,7 @@ test("Papel e anil respeita a redução de movimento e a versão sólida nos doi
       pressao: 0,
       escala: 1,
       dialogo: 0,
+      degrade: false,
       solido: true,
       desfoque: "0px",
     };

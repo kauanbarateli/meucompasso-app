@@ -763,18 +763,19 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
     nota: ".primeira-previa-nota",
   });
   expect(direita.icone).toEqual([23, 22, 20, 20]);
+  // As duas seções passam de 27 a 28 px por linha. A chamada da tarefa ganha mais 2 px.
   expect(posicao(direita)).toMatchObject({
     seuPainel: [53, 18],
-    iconeDeHoje: [27, 214],
-    tarefasDeHoje: [58, 209],
-    caixa: [26, 309],
-    titulo: [60, 307],
-    nota: [60, 337],
+    iconeDeHoje: [27, 215],
+    tarefasDeHoje: [58, 210],
+    caixa: [26, 311],
+    titulo: [60, 309],
+    nota: [60, 341],
   });
   // Os divisores têm 440; o de cima é a base do cabeçalho, e o de baixo, o topo do título.
-  expect(direita.primeiroDivisor).toEqual([23, 18, 440, 45]);
-  expect(direita.segundoDivisor?.slice(0, 3)).toEqual([23, 179, 440]);
-  expect(direita.semana).toEqual([20, 83, 446, 65]);
+  expect(direita.primeiroDivisor).toEqual([23, 18, 440, 46]);
+  expect(direita.segundoDivisor?.slice(0, 3)).toEqual([23, 180, 440]);
+  expect(direita.semana).toEqual([20, 84, 446, 65]);
   // Quadros 5-206 a 5-230: em cada célula, a caixa do dia começa em 24 e sobram 3.
   const dias = await page.locator(".primeira-semana li").evaluateAll((celulas) =>
     celulas.map((celula) => {
@@ -795,8 +796,9 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
         return `${estilo.fontWeight} ${estilo.fontSize}/${estilo.lineHeight}`;
       });
   expect(await letra(".primeira-semana-dia")).toBe("600 17px/38px");
-  expect(await letra(".primeira-previa h3")).toBe("700 20px/27px");
-  expect(await letra(".primeira-previa-nota")).toBe("500 14px/19px");
+  expect(await letra(".primeira-previa h3")).toBe("700 20px/28px");
+  expect(await letra(".primeira-previa-tarefa p")).toBe("600 16px/24px");
+  expect(await letra(".primeira-previa-nota")).toBe("500 14px/20px");
 });
 
 test("no cadastro, 8 da senha à ajuda e 16 da ajuda à confirmação", async ({ page }) => {

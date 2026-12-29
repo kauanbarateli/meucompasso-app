@@ -11,7 +11,7 @@ test("Tarefas herda a tipografia de página da base", async ({ page, app, casca 
   await app.abrir();
   await page.goto("/tarefas");
   const titulo = page.getByRole("heading", { level: 1, name: "Tarefas", exact: true });
-  await expect(titulo).toHaveCSS("font-family", /^"IBM Plex Sans Condensed"/);
+  await expect(titulo).toHaveCSS("font-family", /^(["']?)IBM Plex Sans Condensed\1(?:,|$)/);
   await expect(titulo).toHaveCSS("font-size", "30px");
   await expect(titulo).toHaveCSS("line-height", "36px");
 });
