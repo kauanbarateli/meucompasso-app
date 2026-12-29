@@ -1,0 +1,11 @@
+/* Conserva a altura do menu. A largura acompanha a proporção da nova arte. */
+.menu .menu-assinatura {
+  width: auto;
+}
+
+/* O próprio SVG segue o color-scheme da página. Sobre a foto continua valendo
+   o filtro branco da moldura, mais específico, em ambos os temas. */
+.menu-marca .menu-assinatura,
+.moldura .moldura-marca .menu-assinatura {
+  filter: none;
+}
