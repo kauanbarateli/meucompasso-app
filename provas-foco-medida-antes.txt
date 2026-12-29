@@ -1,0 +1,4 @@
+provas/foco-medida-antes (cf5bb7b4af1cb9cef71b1f67d725ef334cda1ac1): VERMELHO
+minutos: 0
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+sem relatório: foco (não rodou: em geral, faltou máquina da Apple; mande de novo)
