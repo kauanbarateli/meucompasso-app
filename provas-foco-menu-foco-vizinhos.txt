@@ -1,0 +1,4 @@
+provas/foco-menu-foco-vizinhos (ac7688865121088305436e2ff7efae9b70c4f5c2): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 345 s, 95 passaram, 0 falharam, 10 pulados
