@@ -107,9 +107,9 @@ for (const largura of [320, 390, 719]) {
     expect(dimensoes.conteudo).toBeLessThanOrEqual(dimensoes.largura);
     expect(dimensoes.alturaTexto).toBeLessThanOrEqual(dimensoes.linha * 2 + 1);
     // O panorama usa margens de 16 px e, a 719 px, duas colunas separadas por 20 px.
-    const tarefas = page.locator(".panorama .tarefas-de-hoje");
-    await expect(tarefas).toBeVisible();
-    const bloco = await tarefas.boundingBox();
+    const cartao = page.locator(".panorama .tarefas-de-hoje");
+    await expect(cartao).toBeVisible();
+    const bloco = await cartao.boundingBox();
     expect(bloco?.width).toBe(largura === 719 ? (largura - 32 - 20) / 2 : largura - 32);
     const adicionar = page.getByRole("button", { name: "Adicionar tarefa" }).first();
     await expect(adicionar).toBeVisible();
