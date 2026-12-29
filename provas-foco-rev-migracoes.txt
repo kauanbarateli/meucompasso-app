@@ -1,0 +1,4 @@
+provas/foco-rev-migracoes (6f37ee000ea02db7205837c4ed73cc987e26b130): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 33 s, 4 passaram, 0 falharam, 0 pulados
