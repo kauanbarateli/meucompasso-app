@@ -1,17 +1,15 @@
-provas/mac-ms-03 (fd1f7043466c80fc6e6befd90d8501b98455035b): VERMELHO
-minutos: 172
-compilacao: success, 36 s
-roteiro-1de4: success, 1553 s (preparo 71 s), 547 passaram, 0 falharam, 206 pulados
-roteiro-2de4: success, 1279 s (preparo 82 s), 616 passaram, 0 falharam, 388 pulados
-roteiro-3de4: success, 1667 s (preparo 81 s), 495 passaram, 0 falharam, 510 pulados
-roteiro-4de4: success, 1799 s (preparo 69 s), 645 passaram, 0 falharam, 363 pulados
-roteiro-mac-casca: success, 254 s, 176 passaram, 0 falharam, 0 pulados
-roteiro-mac-chromium: failure, 584 s, 469 passaram, 1 falharam, 606 pulados
-  [mac-chromium] seu-dia.spec.ts › a chegada de Seu dia não desloca Tarefas de hoje ⇒ Error: expect(locator).toBeVisible() failed Locator: locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Prioridade atrasada sintética' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Prioridade atrasada sintética' }) with timeout 5000ms - waiting for locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Prioridade atrasada sintética' }) 151 | ), 152 | ).toHaveCount(0); > 153 | await expect(hoje.getByRole("checkbox", { name: "Prioridade atrasada sintética" })).toBeVisible(); | ^ 154 | const antes = await hoje.boundingBox(); 155 | if (!antes) throw new Error("Tarefas de hoje sem posição antes da resposta."); 156 | await soltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/seu-dia.spec.ts:153:87
-roteiro-mac-webkit: failure, 1410 s, 468 passaram, 1 falharam, 607 pulados
-  [mac-webkit] seu-dia.spec.ts › a chegada de Seu dia não desloca Tarefas de hoje ⇒ Error: expect(locator).toBeVisible() failed Locator: locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Prioridade atrasada sintética' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Prioridade atrasada sintética' }) with timeout 5000ms - waiting for locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Prioridade atrasada sintética' }) 151 | ), 152 | ).toHaveCount(0); > 153 | await expect(hoje.getByRole("checkbox", { name: "Prioridade atrasada sintética" })).toBeVisible(); | ^ 154 | const antes = await hoje.boundingBox(); 155 | if (!antes) throw new Error("Tarefas de hoje sem posição antes da resposta."); 156 | await soltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/seu-dia.spec.ts:153:87
-swift: success, 260 s, 483 passaram, 0 falharam, 1 pulados
-testes-1de2: failure, 654 s (preparo 20 s), 3514 passaram, 15 falharam, 82 pulados
+provas/mac-ms-03 (eab9d229b25c0a94d34d72d4677e24c5a738e7af): VERMELHO
+minutos: 144
+Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
+compilacao: success, 35 s
+roteiro-1de4: success, 1668 s (preparo 62 s), 635 passaram, 0 falharam, 241 pulados
+roteiro-2de4: success, 1465 s (preparo 77 s), 491 passaram, 0 falharam, 309 pulados
+roteiro-3de4: success, 1239 s (preparo 53 s), 661 passaram, 0 falharam, 518 pulados
+roteiro-4de4: success, 1415 s (preparo 66 s), 516 passaram, 0 falharam, 399 pulados
+roteiro-mac-chromium: success, 492 s, 470 passaram, 0 falharam, 606 pulados
+swift: success, 208 s, 483 passaram, 0 falharam, 1 pulados
+testes-1de2: success, 548 s (preparo 20 s), 3206 passaram, 0 falharam, 143 pulados
+testes-2de2: failure, 603 s (preparo 21 s), 4473 passaram, 14 falharam, 89 pulados
   infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:77:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
   infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
   infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
@@ -26,37 +24,5 @@ testes-1de2: failure, 654 s (preparo 20 s), 3514 passaram, 15 falharam, 82 pulad
   infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
   infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
   infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
-  apps/web/tests/painel-custo.banco.test.ts › o menu escolhido já sai na primeira pintura ⇒ AssertionError: expected { situacao: 'pronta', …(4) } to match object { situacao: 'pronta', …(1) } (4 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
-testes-2de2: failure, 512 s (preparo 18 s), 4162 passaram, 2 falharam, 150 pulados
-  apps/mac/tests/conta-do-motor.test.ts › sem internet o menu muda na hora, fica guardado e sai depois ⇒ TypeError: motor.retomar is not a function at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/conta-do-motor.test.ts:465:15 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.
-  apps/mac/tests/conta-do-motor.test.ts › o menu recusado vale o da conta, sem pergunta em Envio deste Mac ⇒ TypeError: motor.retomar is not a function at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/conta-do-motor.test.ts:479:15 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.
-tipos: failure, 33 s
-  $ tsc -b
-  apps/mac/tests/conta-do-motor.test.ts(465,15): error TS2339: Property 'retomar' does not exist on type 'Motor'.
-  apps/mac/tests/conta-do-motor.test.ts(479,15): error TS2339: Property 'retomar' does not exist on type 'Motor'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 2371 files in 1992ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
-  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
-  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  Fronteiras: nenhuma violação.
-sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+testes-mac: success, 546 s, 375 passaram, 0 falharam, 73 pulados
+tipos: success, 35 s
