@@ -1,0 +1,242 @@
+capturas: 192 · 53.2 MB
+roteiro: 4 passaram, 4 falharam, 0 pulados
+vermelho: [memoria] visual-revisao.spec.ts › habitos light
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('img', { name: 'Personagem acenando' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('img', { name: 'Personagem acenando' }) with timeout 5000ms
+  - waiting for getByRole('img', { name: 'Personagem acenando' })
+
+vermelho: [safari] visual-revisao.spec.ts › habitos light
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('img', { name: 'Personagem acenando' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('img', { name: 'Personagem acenando' }) with timeout 5000ms
+  - waiting for getByRole('img', { name: 'Personagem acenando' })
+
+vermelho: [memoria] visual-revisao.spec.ts › habitos dark
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('img', { name: 'Personagem acenando' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('img', { name: 'Personagem acenando' }) with timeout 5000ms
+  - waiting for getByRole('img', { name: 'Personagem acenando' })
+
+vermelho: [safari] visual-revisao.spec.ts › habitos dark
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('img', { name: 'Personagem acenando' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('img', { name: 'Personagem acenando' }) with timeout 5000ms
+  - waiting for getByRole('img', { name: 'Personagem acenando' })
+
+VISUAL/memoria/dark-completo-1440.png
+VISUAL/memoria/dark-completo-320.png
+VISUAL/memoria/dark-completo-375.png
+VISUAL/memoria/dark-completo-390.png
+VISUAL/memoria/dark-editor-1440.png
+VISUAL/memoria/dark-editor-320.png
+VISUAL/memoria/dark-editor-375.png
+VISUAL/memoria/dark-editor-390.png
+VISUAL/memoria/dark-foto-1440.png
+VISUAL/memoria/dark-foto-320.png
+VISUAL/memoria/dark-foto-375.png
+VISUAL/memoria/dark-foto-390.png
+VISUAL/memoria/dark-gravura_2-1440.png
+VISUAL/memoria/dark-gravura_2-320.png
+VISUAL/memoria/dark-gravura_2-375.png
+VISUAL/memoria/dark-gravura_2-390.png
+VISUAL/memoria/dark-habitos-1440.png
+VISUAL/memoria/dark-habitos-320.png
+VISUAL/memoria/dark-habitos-375.png
+VISUAL/memoria/dark-habitos-390.png
+VISUAL/memoria/dark-personagem-1440.png
+VISUAL/memoria/dark-personagem-320.png
+VISUAL/memoria/dark-personagem-375.png
+VISUAL/memoria/dark-personagem-390.png
+VISUAL/memoria/dark-personagem-foco-1440.png
+VISUAL/memoria/dark-personagem-foco-320.png
+VISUAL/memoria/dark-personagem-foco-375.png
+VISUAL/memoria/dark-personagem-foco-390.png
+VISUAL/memoria/dark-postais-1440.png
+VISUAL/memoria/dark-postais-320.png
+VISUAL/memoria/dark-postais-375.png
+VISUAL/memoria/dark-postais-390.png
+VISUAL/memoria/dark-recorte-1440.png
+VISUAL/memoria/dark-recorte-320.png
+VISUAL/memoria/dark-recorte-375.png
+VISUAL/memoria/dark-recorte-390.png
+VISUAL/memoria/dark-sem_imagem-1440.png
+VISUAL/memoria/dark-sem_imagem-320.png
+VISUAL/memoria/dark-sem_imagem-375.png
+VISUAL/memoria/dark-sem_imagem-390.png
+VISUAL/memoria/dark-solido-1440.png
+VISUAL/memoria/dark-solido-320.png
+VISUAL/memoria/dark-solido-375.png
+VISUAL/memoria/dark-solido-390.png
+VISUAL/memoria/dark-vazio-como-abre-1440.png
+VISUAL/memoria/dark-vazio-como-abre-320.png
+VISUAL/memoria/dark-vazio-como-abre-375.png
+VISUAL/memoria/dark-vazio-como-abre-390.png
+VISUAL/memoria/light-completo-1440.png
+VISUAL/memoria/light-completo-320.png
+VISUAL/memoria/light-completo-375.png
+VISUAL/memoria/light-completo-390.png
+VISUAL/memoria/light-editor-1440.png
+VISUAL/memoria/light-editor-320.png
+VISUAL/memoria/light-editor-375.png
+VISUAL/memoria/light-editor-390.png
+VISUAL/memoria/light-foto-1440.png
+VISUAL/memoria/light-foto-320.png
+VISUAL/memoria/light-foto-375.png
+VISUAL/memoria/light-foto-390.png
+VISUAL/memoria/light-gravura_2-1440.png
+VISUAL/memoria/light-gravura_2-320.png
+VISUAL/memoria/light-gravura_2-375.png
+VISUAL/memoria/light-gravura_2-390.png
+VISUAL/memoria/light-habitos-1440.png
+VISUAL/memoria/light-habitos-320.png
+VISUAL/memoria/light-habitos-375.png
+VISUAL/memoria/light-habitos-390.png
+VISUAL/memoria/light-personagem-1440.png
+VISUAL/memoria/light-personagem-320.png
+VISUAL/memoria/light-personagem-375.png
+VISUAL/memoria/light-personagem-390.png
+VISUAL/memoria/light-personagem-foco-1440.png
+VISUAL/memoria/light-personagem-foco-320.png
+VISUAL/memoria/light-personagem-foco-375.png
+VISUAL/memoria/light-personagem-foco-390.png
+VISUAL/memoria/light-postais-1440.png
+VISUAL/memoria/light-postais-320.png
+VISUAL/memoria/light-postais-375.png
+VISUAL/memoria/light-postais-390.png
+VISUAL/memoria/light-recorte-1440.png
+VISUAL/memoria/light-recorte-320.png
+VISUAL/memoria/light-recorte-375.png
+VISUAL/memoria/light-recorte-390.png
+VISUAL/memoria/light-sem_imagem-1440.png
+VISUAL/memoria/light-sem_imagem-320.png
+VISUAL/memoria/light-sem_imagem-375.png
+VISUAL/memoria/light-sem_imagem-390.png
+VISUAL/memoria/light-solido-1440.png
+VISUAL/memoria/light-solido-320.png
+VISUAL/memoria/light-solido-375.png
+VISUAL/memoria/light-solido-390.png
+VISUAL/memoria/light-vazio-como-abre-1440.png
+VISUAL/memoria/light-vazio-como-abre-320.png
+VISUAL/memoria/light-vazio-como-abre-375.png
+VISUAL/memoria/light-vazio-como-abre-390.png
+VISUAL/safari/dark-completo-1440.png
+VISUAL/safari/dark-completo-320.png
+VISUAL/safari/dark-completo-375.png
+VISUAL/safari/dark-completo-390.png
+VISUAL/safari/dark-editor-1440.png
+VISUAL/safari/dark-editor-320.png
+VISUAL/safari/dark-editor-375.png
+VISUAL/safari/dark-editor-390.png
+VISUAL/safari/dark-foto-1440.png
+VISUAL/safari/dark-foto-320.png
+VISUAL/safari/dark-foto-375.png
+VISUAL/safari/dark-foto-390.png
+VISUAL/safari/dark-gravura_2-1440.png
+VISUAL/safari/dark-gravura_2-320.png
+VISUAL/safari/dark-gravura_2-375.png
+VISUAL/safari/dark-gravura_2-390.png
+VISUAL/safari/dark-habitos-1440.png
+VISUAL/safari/dark-habitos-320.png
+VISUAL/safari/dark-habitos-375.png
+VISUAL/safari/dark-habitos-390.png
+VISUAL/safari/dark-personagem-1440.png
+VISUAL/safari/dark-personagem-320.png
+VISUAL/safari/dark-personagem-375.png
+VISUAL/safari/dark-personagem-390.png
+VISUAL/safari/dark-personagem-foco-1440.png
+VISUAL/safari/dark-personagem-foco-320.png
+VISUAL/safari/dark-personagem-foco-375.png
+VISUAL/safari/dark-personagem-foco-390.png
+VISUAL/safari/dark-postais-1440.png
+VISUAL/safari/dark-postais-320.png
+VISUAL/safari/dark-postais-375.png
+VISUAL/safari/dark-postais-390.png
+VISUAL/safari/dark-recorte-1440.png
+VISUAL/safari/dark-recorte-320.png
+VISUAL/safari/dark-recorte-375.png
+VISUAL/safari/dark-recorte-390.png
+VISUAL/safari/dark-sem_imagem-1440.png
+VISUAL/safari/dark-sem_imagem-320.png
+VISUAL/safari/dark-sem_imagem-375.png
+VISUAL/safari/dark-sem_imagem-390.png
+VISUAL/safari/dark-solido-1440.png
+VISUAL/safari/dark-solido-320.png
+VISUAL/safari/dark-solido-375.png
+VISUAL/safari/dark-solido-390.png
+VISUAL/safari/dark-vazio-como-abre-1440.png
+VISUAL/safari/dark-vazio-como-abre-320.png
+VISUAL/safari/dark-vazio-como-abre-375.png
+VISUAL/safari/dark-vazio-como-abre-390.png
+VISUAL/safari/light-completo-1440.png
+VISUAL/safari/light-completo-320.png
+VISUAL/safari/light-completo-375.png
+VISUAL/safari/light-completo-390.png
+VISUAL/safari/light-editor-1440.png
+VISUAL/safari/light-editor-320.png
+VISUAL/safari/light-editor-375.png
+VISUAL/safari/light-editor-390.png
+VISUAL/safari/light-foto-1440.png
+VISUAL/safari/light-foto-320.png
+VISUAL/safari/light-foto-375.png
+VISUAL/safari/light-foto-390.png
+VISUAL/safari/light-gravura_2-1440.png
+VISUAL/safari/light-gravura_2-320.png
+VISUAL/safari/light-gravura_2-375.png
+VISUAL/safari/light-gravura_2-390.png
+VISUAL/safari/light-habitos-1440.png
+VISUAL/safari/light-habitos-320.png
+VISUAL/safari/light-habitos-375.png
+VISUAL/safari/light-habitos-390.png
+VISUAL/safari/light-personagem-1440.png
+VISUAL/safari/light-personagem-320.png
+VISUAL/safari/light-personagem-375.png
+VISUAL/safari/light-personagem-390.png
+VISUAL/safari/light-personagem-foco-1440.png
+VISUAL/safari/light-personagem-foco-320.png
+VISUAL/safari/light-personagem-foco-375.png
+VISUAL/safari/light-personagem-foco-390.png
+VISUAL/safari/light-postais-1440.png
+VISUAL/safari/light-postais-320.png
+VISUAL/safari/light-postais-375.png
+VISUAL/safari/light-postais-390.png
+VISUAL/safari/light-recorte-1440.png
+VISUAL/safari/light-recorte-320.png
+VISUAL/safari/light-recorte-375.png
+VISUAL/safari/light-recorte-390.png
+VISUAL/safari/light-sem_imagem-1440.png
+VISUAL/safari/light-sem_imagem-320.png
+VISUAL/safari/light-sem_imagem-375.png
+VISUAL/safari/light-sem_imagem-390.png
+VISUAL/safari/light-solido-1440.png
+VISUAL/safari/light-solido-320.png
+VISUAL/safari/light-solido-375.png
+VISUAL/safari/light-solido-390.png
+VISUAL/safari/light-vazio-como-abre-1440.png
+VISUAL/safari/light-vazio-como-abre-320.png
+VISUAL/safari/light-vazio-como-abre-375.png
+VISUAL/safari/light-vazio-como-abre-390.png
