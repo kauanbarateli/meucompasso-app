@@ -1,0 +1,5 @@
+provas/so-mac-casca-base-i2a (8de058e2762f5cd49fb4351c36128c7a0a9214b8): VERMELHO
+minutos: 5
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 289 s, 178 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/copia.spec.ts › o Mac lê a cópia e percebe a rede voltar sozinho com recarga recusada ⇒ Error: expect(locator).toBeEnabled() failed Locator: getByRole('button', { name: 'Adicionar tarefa' }).first() Expected: enabled Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeEnabled" getByRole('button', { name: 'Adicionar tarefa' }).first() with timeout 5000ms - waiting for getByRole('button', { name: 'Adicionar tarefa' }).first() 190 | 191 | await expect(page.getByText(caso.titulo, { exact: true })).toBeHidden(); > 192 | await expect(page.getByRole("button", { name: "Adicionar tarefa" }).first()).toBeEnabled(); | ^ 193 | const consultas = () => 194 | page.evaluate( 195 | () => window.ponteSimulada.pedidos.filter((tipo) => tipo === "consultar").length, at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:192:82
