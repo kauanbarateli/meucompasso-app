@@ -1,0 +1,27 @@
+capturas: 20 · 1.2 MB
+roteiro: 20 passaram, 1 falharam, 0 pulados
+vermelho: [next] entrada-revisao.spec.ts › diagnóstico de reabrir a entrada
+Error: DIAGNOSTICO 15 nav /entrar | 172 goto 1440 HTTP 200 | 176 nav /entrar | 607 rede quieta sim pendentes [] título Que bom ter você aqui | 637 nav /entrar | 754 nav /entrar | 20633 goto 390 ERRO TimeoutError: page.goto: Timeout 20000ms exceeded.
+Call log:
+  - navigating to "http://localhost:23320/entrar", waiting until "load"
+ | 35638 rede quieta não pendentes [GET /assinatura.svg] título Que bom ter você aqui | 35673 nav /entrar | 35702 goto 390 HTTP 200 | 35757 nav /entrar | 36202 rede quieta sim pendentes [] título Que bom ter você aqui
+ENTRADA/next/criar-conta-claro-1440.png
+ENTRADA/next/criar-conta-claro-390.png
+ENTRADA/next/criar-conta-escuro-1440.png
+ENTRADA/next/criar-conta-escuro-390.png
+ENTRADA/next/entrar-claro-1440.png
+ENTRADA/next/entrar-claro-390.png
+ENTRADA/next/entrar-escuro-1440.png
+ENTRADA/next/entrar-escuro-390.png
+ENTRADA/next/privacidade-claro-1440.png
+ENTRADA/next/privacidade-claro-390.png
+ENTRADA/next/privacidade-escuro-1440.png
+ENTRADA/next/privacidade-escuro-390.png
+ENTRADA/next/recuperar-senha-claro-1440.png
+ENTRADA/next/recuperar-senha-claro-390.png
+ENTRADA/next/recuperar-senha-escuro-1440.png
+ENTRADA/next/recuperar-senha-escuro-390.png
+ENTRADA/next/termos-claro-1440.png
+ENTRADA/next/termos-claro-390.png
+ENTRADA/next/termos-escuro-1440.png
+ENTRADA/next/termos-escuro-390.png
