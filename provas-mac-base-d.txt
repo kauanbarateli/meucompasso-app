@@ -1,6 +1,5 @@
 provas/mac-base-d (747459e342559a478a1e226606cef49d90ac7a2e): VERMELHO
 minutos: 201
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
 compilacao: success, 29 s
 roteiro-1de4: failure, 1567 s (preparo 74 s), 599 passaram, 17 falharam, 192 pulados
   [memoria] financas-extrato-memoria.spec.ts › identifica os cinco vínculos e explica a conta paga sem banco ⇒ Test timeout of 30000ms exceeded.
