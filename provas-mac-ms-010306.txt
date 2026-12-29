@@ -1,6 +1,5 @@
 provas/mac-ms-010306 (2c2b3f60dd4f91abc437a2686d2cbaf603e486ff): VERMELHO
 minutos: 161
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
 compilacao: success, 30 s
 roteiro-1de4: success, 1519 s (preparo 73 s), 637 passaram, 0 falharam, 243 pulados
 roteiro-2de4: failure, 1086 s (preparo 69 s), 500 passaram, 1 falharam, 317 pulados
