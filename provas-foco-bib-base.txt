@@ -1,0 +1,4 @@
+provas/foco-bib-base (0b0387fc5b0c55b754156ca1fb40a48bc4f94aee): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 179 s, 40 passaram, 0 falharam, 0 pulados
