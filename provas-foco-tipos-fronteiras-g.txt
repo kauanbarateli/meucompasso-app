@@ -1,50 +1,50 @@
-provas/foco-tipos-fronteiras-g (f98ba19bd46fce370784c1d092f6d094e9b7693b): VERMELHO
+provas/foco-tipos-fronteiras-g (7d70ae5dabf3293c562b3e78fa159696c28c7898): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 41 s
+tipos: failure, 31 s
   $ tsc -b
-  $ biome check --error-on-warnings .
-  apps/web/roteiro/perfis-do-painel.spec.ts:107:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━
-    i Template literals are preferred over string concatenation.
-      105 │ for (const caso of ["lenta", "com falha"] as const) {
-      106 │   test(
-    > 107 │     "a ordem salva aparece desde a abertura com a releitura " + caso,
-          │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-      108 │     async ({ page, app, casca }) => {
-      109 │       test.skip(casca !== "next", "A página vem do servidor e a releitura passa pela API.");
-    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
-    i Unsafe fix: Use a template literal.
-      105 105 │   for (const caso of ["lenta", "com falha"] as const) {
-      106 106 │     test(
-      107     │ - ····"a·ordem·salva·aparece·desde·a·abertura·com·a·releitura·"·+·caso,
-          107 │ + ····`a·ordem·salva·aparece·desde·a·abertura·com·a·releitura·${caso}`,
-      108 108 │       async ({ page, app, casca }) => {
-      109 109 │         test.skip(casca !== "next", "A página vem do servidor e a releitura passa pela API.");
-  apps/web/roteiro/seu-dia.spec.ts:172:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    i Template literals are preferred over string concatenation.
-      170 │ for (const largura of [320, 375, 1440]) {
-      171 │   test(
-    > 172 │     "Seu dia e Leitura mantêm a altura ao receber uma resposta vazia em " + largura + " px",
-          │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-      173 │     async ({ page, app, casca }) => {
-      174 │       test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
-    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
-    i Unsafe fix: Use a template literal.
-      170 170 │   for (const largura of [320, 375, 1440]) {
-      171 171 │     test(
-      172     │ - ····"Seu·dia·e·Leitura·mantêm·a·altura·ao·receber·uma·resposta·vazia·em·"·+·largura·+·"·px",
-          172 │ + ····`Seu·dia·e·Leitura·mantêm·a·altura·ao·receber·uma·resposta·vazia·em·${largura}·px`,
-      173 173 │       async ({ page, app, casca }) => {
-      174 174 │         test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
-  apps/web/roteiro/tela-estreita.spec.ts:309:7 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
-    i Template literals are preferred over string concatenation.
-      307 │   for (const tema of ["light", "dark"] as const) {
-      308 │     test(
-    > 309 │       "a fonte não move o aviso nem a página em " + largura + " px · " + tema,
-          │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-      310 │       async ({ page, app, casca }) => {
-      311 │         test.skip(casca !== "next", "A fonte está embutida no pacote local.");
-    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
-    i Unsafe fix: Use a template literal.
-      307 307 │     for (const tema of ["light", "dark"] as const) {
-      308 308 │       test(
+  $ biome check --error-on-warnings . --diagnostic-level=warn 2>&1 | grep -E '━━━|^Found|^Checked'
+  modules/habitos/lib/habitos.css:1019:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Checked 2405 files in 2s. No fixes applied.
+  Found 1 error.
+  Found 1 warning.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ total 114 em 4
+  ✖ 2x tokens-visuais modules/habitos/lib/bloco.tsx
+  ✖ 6x tokens-visuais modules/habitos/lib/habitos.css
+  ✖ 101x tokens-visuais modules/painel/lib/panorama.css
+  ✖ 5x tokens-visuais modules/painel/lib/topo.tsx
+  ✖ bloco.tsx svg.strokeWidth (2x);
+  ✖ habitos.css container: rotina / inline-size; container: semana / inline-size; -webkit-line-clamp: 2; animation: habito-acenar calc(2 * var(--mc-duracao-dialogo) + var(--mc-duracao-rapida) / 2) var(--mc-curva-padrao);
+  ✖ … container: data-habito / inline-size; mask-image: linear-gradient(to right, transparent, currentColor 14%);
+  ✖ panorama.css --altura-dia: 196px; container: panorama / inline-size; padding-inline: 32px; gap: 16px 30px; padding-top: 16px; border-top: 1px solid var(--mc-superficie-divisor) (2x); margin: 0 0 4px; gap: 8px (5x);
+  ✖ … gap: 4px (2x); margin: 6px 0 0; gap: 12px (4x); border-radius: 20px; padding: 20px (2x); gap: 16px (3x); padding: 8px 2px; gap: 10px (3x); letter-spacing: -0.03em; padding: 2px; gap: 0 8px; padding-inline-end: 28px;
+  ✖ … min-height: var(--altura-dia) (2x); padding-inline: 5px; border-radius: 22px; font-size: clamp(28px, 9cqi, 44px); letter-spacing: -0.035em; margin: 12px 0 4px; padding: 4px (2x); padding: 6px 0; gap: 18px;
+  ✖ … background: linear-gradient(90deg, transparent 4%, #0003 5%, #fff3 6%, transparent 8%), linear-gradient(155deg, #18243e, #3f547e); color: #fffef7; border-radius: 3px 7px 7px 3px; padding: 12% 9% 10% 13%;
+  ✖ … box-shadow: 2px 2px #f8f8f4, 3px 3px #a9aec2, 4px 4px #fafaf6, 5px 5px #354368, var(--mc-shadow-livro); border: 1px solid #fff6; border-radius: 50% 50% 1px 1px;
+  ✖ … background: linear-gradient(154deg, transparent 60%, #aebdd4 61% 65%, #778dab 66% 74%, #253656 75%), linear-gradient(215deg, transparent 54%, #657fa8 55% 74%, #384c6e 75%), radial-gradient(circle at 54% 33%, #ffebca 0 12%, transparent 13%), repeating-linear-gradient(#eee5d45c 0 1px, transparent 
+  ✖ … -webkit-line-clamp: 2; margin: 2px 0 0; margin-top: 16px; padding-inline: 8px; margin: 0 0 12px; padding: 5px 14px; border-radius: 18px;
+  ✖ … background: color-mix(in srgb, var(--mc-acao-horizonte) 10%, var(--mc-superficie-painel)); gap: 2px; gap: 20px; padding: 8px 4px; padding: 14px; padding-inline: 16px; --margem-topo: 32px;
+  ✖ … --nevoa-texto: color-mix(in srgb, var(--mc-superficie-janela) 86%, transparent); padding: 12px var(--margem-topo) 20px;
