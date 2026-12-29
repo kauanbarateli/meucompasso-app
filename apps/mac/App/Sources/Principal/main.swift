@@ -1,0 +1,3 @@
+import Casca
+
+Aplicativo.rodar()
