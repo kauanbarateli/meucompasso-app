@@ -1,0 +1,25 @@
+provas/foco-periodo-conserto (ce0265c521858c2f58de949728b53306106d23ef): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 396 s, 24 passaram, 12 falharam, 0 pulados
+  3x [next] tarefas-rev-hidrata.spec.ts › o período escolhido antes de hidratar é aplicado · 1440 ⇒ linha 63: Error: expect(locator).toBeVisible() failed Locator: locator('.tarefas-lista').locator('.tarefas-barra') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('.tarefas-lista').locator('.tarefas-barra') with timeout 5000ms - waiting for loca
+  3x [next-safari] tarefas-rev-hidrata.spec.ts › o período escolhido antes de hidratar é aplicado · 1440 ⇒ linha 63: Error: expect(locator).toBeVisible() failed Locator: locator('.tarefas-lista').locator('.tarefas-barra') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('.tarefas-lista').locator('.tarefas-barra') with timeout 5000ms - waiting for loca
+  3x [next] tarefas-rev-hidrata.spec.ts › o período escolhido antes de hidratar é aplicado · 390 ⇒ linha 63: Error: expect(locator).toBeVisible() failed Locator: locator('.tarefas-lista').locator('.tarefas-barra') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('.tarefas-lista').locator('.tarefas-barra') with timeout 5000ms - waiting for loca
+  3x [next-safari] tarefas-rev-hidrata.spec.ts › o período escolhido antes de hidratar é aplicado · 390 ⇒ linha 63: Error: expect(locator).toBeVisible() failed Locator: locator('.tarefas-lista').locator('.tarefas-barra') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('.tarefas-lista').locator('.tarefas-barra') with timeout 5000ms - waiting for loca
+  medida 12x caiu fim da mensagem: Error: expect(locator).toBeVisible() failed Locator: locator('.tarefas-lista').locator('.tarefas-barra') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" locator('.tarefas-lista').locator('.tarefas-barra') with timeout 5000ms - waiting for locator('.tarefas-lista').locator('.tarefas-barra') 61 | }); 62 | await page.goto("/tarefas", { waitUntil: "commit" }); > 63 | await expect(lista(page).locator(".tarefas-barra")).toBeVisible(); | ^ 64 | await escolher(page, "Próximas", "proximas"); 65 | await retrato(page, "segurado", width, "antes"); 66 | liberar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/tarefas-rev-hidrata.spec.ts:63:57
+  medida 3x passou {"caso":"voltar-0","projeto":"next","width":1440,"passo":"antes","campo":"proximas","botao":"Próximas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-0","projeto":"next","width":1440,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-0","projeto":"next-safari","width":1440,"passo":"antes","campo":"proximas","botao":"Todas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-0","projeto":"next-safari","width":1440,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next","width":1440,"passo":"antes","campo":"proximas","botao":"Próximas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next","width":1440,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next-safari","width":1440,"passo":"antes","campo":"proximas","botao":"Próximas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next-safari","width":1440,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-0","projeto":"next","width":390,"passo":"antes","campo":"proximas","botao":"Próximas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-0","projeto":"next","width":390,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-0","projeto":"next-safari","width":390,"passo":"antes","campo":"proximas","botao":"Todas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-0","projeto":"next-safari","width":390,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next","width":390,"passo":"antes","campo":"proximas","botao":"Próximas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next","width":390,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next-safari","width":390,"passo":"antes","campo":"proximas","botao":"Próximas","endereco":"?periodo=proximas","linhas":0}
+  medida 3x passou {"caso":"voltar-3000","projeto":"next-safari","width":390,"passo":"depois","campo":"","botao":"Todas","endereco":"","linhas":1}
