@@ -1,0 +1,50 @@
+provas/foco-tipos-i (b20175436d34464f9afcce742a695e0887ebdc0d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/perfis-do-painel.spec.ts:107:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      105 │ for (const caso of ["lenta", "com falha"] as const) {
+      106 │   test(
+    > 107 │     "a ordem salva aparece desde a abertura com a releitura " + caso,
+          │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      108 │     async ({ page, app, casca }) => {
+      109 │       test.skip(casca !== "next", "A página vem do servidor e a releitura passa pela API.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      105 105 │   for (const caso of ["lenta", "com falha"] as const) {
+      106 106 │     test(
+      107     │ - ····"a·ordem·salva·aparece·desde·a·abertura·com·a·releitura·"·+·caso,
+          107 │ + ····`a·ordem·salva·aparece·desde·a·abertura·com·a·releitura·${caso}`,
+      108 108 │       async ({ page, app, casca }) => {
+      109 109 │         test.skip(casca !== "next", "A página vem do servidor e a releitura passa pela API.");
+  apps/web/roteiro/seu-dia.spec.ts:172:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      170 │ for (const largura of [320, 375, 1440]) {
+      171 │   test(
+    > 172 │     "Seu dia e Leitura mantêm a altura ao receber uma resposta vazia em " + largura + " px",
+          │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      173 │     async ({ page, app, casca }) => {
+      174 │       test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      170 170 │   for (const largura of [320, 375, 1440]) {
+      171 171 │     test(
+      172     │ - ····"Seu·dia·e·Leitura·mantêm·a·altura·ao·receber·uma·resposta·vazia·em·"·+·largura·+·"·px",
+          172 │ + ····`Seu·dia·e·Leitura·mantêm·a·altura·ao·receber·uma·resposta·vazia·em·${largura}·px`,
+      173 173 │       async ({ page, app, casca }) => {
+      174 174 │         test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
+  apps/web/roteiro/tela-estreita.spec.ts:309:7 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      307 │   for (const tema of ["light", "dark"] as const) {
+      308 │     test(
+    > 309 │       "a fonte não move o aviso nem a página em " + largura + " px · " + tema,
+          │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      310 │       async ({ page: primeira, app, casca, browser }) => {
+      311 │         test.skip(casca !== "next", "A fonte está embutida no pacote local.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      307 307 │     for (const tema of ["light", "dark"] as const) {
+      308 308 │       test(
