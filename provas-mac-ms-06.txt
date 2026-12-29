@@ -1,6 +1,5 @@
 provas/mac-ms-06 (6287fcd6bc2315262eba424a32ca3a9825ab134e): VERMELHO
 minutos: 149
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
 compilacao: success, 30 s
 roteiro-1de4: failure, 1256 s (preparo 95 s), 552 passaram, 5 falharam, 214 pulados
   [next] dialogos-medidas.spec.ts › diálogos de tarefas e da biblioteca mantêm a altura e o display em 320px ⇒ Error: Detalhes da tarefa expect(received).toBeLessThanOrEqual(expected) Expected: <= 569 Received: 570.9376983642578 45 | expect(limites.direita, chave).toBeLessThanOrEqual(321); 46 | expect(limites.topo, chave).toBeGreaterThanOrEqual(-1); > 47 | expect(limites.base, chave).toBeLessThanOrEqual(569)
@@ -50,3 +49,4 @@ testes-1de2: failure, 499 s (preparo 22 s), 3507 passaram, 14 falharam, 82 pulad
 testes-2de2: success, 617 s (preparo 21 s), 4142 passaram, 0 falharam, 150 pulados
 testes-mac: success, 546 s, 373 passaram, 0 falharam, 73 pulados
 tipos: success, 27 s
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
