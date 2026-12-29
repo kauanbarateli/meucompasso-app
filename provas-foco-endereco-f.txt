@@ -1,0 +1,4 @@
+provas/foco-endereco-f (086a575ab78b480096d053e9317e0d1a24fb9d98): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 344 s, 60 passaram, 0 falharam, 20 pulados
