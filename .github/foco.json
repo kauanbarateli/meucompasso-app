@@ -1,0 +1,1 @@
+{"testes": ["infra/banco/tests/rev-quatro-migracoes.banco.test.ts", "infra/banco/tests/atualizacao-do-ambiente.banco.test.ts"]}
