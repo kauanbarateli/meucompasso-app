@@ -1,0 +1,4 @@
+provas/so-mac-casca-base-i2c (038d81740913ce670ef20090a172eaa57cc4a6a1): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
