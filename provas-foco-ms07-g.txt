@@ -1,11 +1,9 @@
-provas/foco-ms07-g (d4c7cfe19d33311adc9ee49f47d5812f3c8f9bbb): VERMELHO
-minutos: 2
+provas/foco-ms07-g (eb6f16f812191f2a8d4cca7b298829bd1328d407): VERMELHO
+minutos: 38
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 88 s, 0 passaram, 0 falharam, 0 pulados
-  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
-  roteiro/tela-estreita.spec.ts(70,11): error TS2451: Cannot redeclare block-scoped variable 'tarefas'.
-  roteiro/tela-estreita.spec.ts(110,11): error TS2451: Cannot redeclare block-scoped variable 'tarefas'.
-  Failed to type check.
-  [ELIFECYCLE] Command failed with exit code 1.
-  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
-  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
+foco: failure, 2263 s, 884 passaram, 8 falharam, 164 pulados
+  2x [next-safari] tela-estreita.spec.ts › a fonte não move o aviso nem a página em 320 px · light ⇒ linha 340: Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 338 | ).toBeVisible(); 339 | await expect(page.locator(".painel-cabecalho")).toBeVisible(); > 340 | await expect.poll(() => fontes).toBeGreaterTha
+  2x [next-safari] tela-estreita.spec.ts › a fonte não move o aviso nem a página em 320 px · dark ⇒ linha 340: Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 338 | ).toBeVisible(); 339 | await expect(page.locator(".painel-cabecalho")).toBeVisible(); > 340 | await expect.poll(() => fontes).toBeGreaterTha
+  2x [next-safari] tela-estreita.spec.ts › a fonte não move o aviso nem a página em 390 px · light ⇒ linha 340: Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 338 | ).toBeVisible(); 339 | await expect(page.locator(".painel-cabecalho")).toBeVisible(); > 340 | await expect.poll(() => fontes).toBeGreaterTha
+  2x [next-safari] tela-estreita.spec.ts › a fonte não move o aviso nem a página em 390 px · dark ⇒ linha 340: Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 338 | ).toBeVisible(); 339 | await expect(page.locator(".painel-cabecalho")).toBeVisible(); > 340 | await expect.poll(() => fontes).toBeGreaterTha
+  medida 8x caiu fim da mensagem: Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 338 | ).toBeVisible(); 339 | await expect(page.locator(".painel-cabecalho")).toBeVisible(); > 340 | await expect.poll(() => fontes).toBeGreaterThan(0); | ^ 341 | await page.waitForFunction(() => document.fonts.status === "loading"); 342 | const antes = await medir(); 343 | liberar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/tela-estreita.spec.ts:340:43
