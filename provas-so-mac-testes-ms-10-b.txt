@@ -1,0 +1,4 @@
+provas/so-mac-testes-ms-10-b (52e319db91e26959494bfadab50af0ac66aa11cc): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
