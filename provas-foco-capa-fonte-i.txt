@@ -1,0 +1,4 @@
+provas/foco-capa-fonte-i (7f4a8fc30de9596486cf7b6f8f48a855d3e33207): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 288 s, 100 passaram, 0 falharam, 0 pulados
