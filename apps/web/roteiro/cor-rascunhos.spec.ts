@@ -313,7 +313,15 @@ test("S3 compromisso salvo sem retomar não apaga a oferta anterior", async ({ p
   const primeira = janela(page, "Novo evento");
   await primeira.getByLabel("Título", { exact: true }).fill("Compromisso antigo sintético");
   await primeira.getByRole("button", { name: "Mais opções" }).click();
+  // O aviso do Título ainda pode estar na tela logo depois de escrever o Local: espera a gravação
+  // do Título e, depois do Local, uma gravação nova.
+  await expect(primeira.getByText(PROTEGIDO)).toBeVisible();
+  const soComTitulo = await page.evaluate(() => localStorage.getItem("rascunhos"));
+  expect(soComTitulo).not.toBeNull();
   await primeira.getByLabel("Local (opcional)").fill("Sala guardada");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("rascunhos")))
+    .not.toBe(soComTitulo);
   await expect(primeira.getByText(PROTEGIDO)).toBeVisible();
   await page.close({ runBeforeUnload: false });
   const segunda = await context.newPage();

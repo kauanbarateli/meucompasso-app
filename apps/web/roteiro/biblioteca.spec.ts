@@ -82,10 +82,25 @@ test("na largura estreita os dois campos de registrar leitura ficam alinhados", 
   await page.setViewportSize({ width: 320, height: 900 });
   await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
   const janela = page.getByRole("dialog", { name: "Registrar leitura" });
-  const pagina = await janela.getByLabel("Página em que parou").boundingBox();
-  const minutos = await janela.getByLabel("Minutos lidos").boundingBox();
-  if (!pagina || !minutos) throw new Error("Campos de leitura não estão visíveis.");
-  expect(Math.abs(pagina.y - minutos.y)).toBeLessThanOrEqual(1);
+  const pagina = janela.getByLabel("Página em que parou");
+  const minutos = janela.getByLabel("Minutos lidos");
+  await expect(pagina).toBeVisible();
+  await expect(minutos).toBeVisible();
+  // A janela entra com um deslocamento curto: as duas medidas saem no mesmo instante.
+  const outro = await minutos.elementHandle();
+  const diferenca = () =>
+    pagina.evaluate(
+      (campo, vizinho) =>
+        Math.abs(
+          campo.getBoundingClientRect().y - (vizinho as HTMLElement).getBoundingClientRect().y,
+        ),
+      outro,
+    );
+  expect(await diferenca()).toBeLessThanOrEqual(1);
+  await janela.evaluate((caixa) =>
+    Promise.all(caixa.getAnimations({ subtree: true }).map((animacao) => animacao.finished)),
+  );
+  expect(await diferenca()).toBeLessThanOrEqual(1);
 });
 
 test("sem total mostra só a página e pode excluir e desfazer um registro", async ({
