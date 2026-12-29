@@ -1,0 +1,4 @@
+provas/foco-icones-i2 (fcbde4eca9ed354348f2c5f40dce781afdc94eac): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 17 s, 58 passaram, 0 falharam, 0 pulados
