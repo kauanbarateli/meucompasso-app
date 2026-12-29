@@ -1,0 +1,4 @@
+provas/foco-roteiros-f-2 (54bceffb7905cadf463b3242884b71ba4748d2a9): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 348 s, 131 passaram, 0 falharam, 64 pulados
