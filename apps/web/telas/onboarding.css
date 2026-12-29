@@ -1,0 +1,203 @@
+/* O miolo das etapas, pelos quadros 102-26825 a 102-26861. A moldura é a da Conta. */
+.configuracao-promessas,
+.configuracao-lista,
+.configuracao-cartoes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.configuracao-promessas {
+  display: grid;
+  gap: var(--mc-space-16);
+  margin-block: var(--mc-space-8);
+  font: var(--mc-type-paragrafo);
+}
+
+.configuracao-promessas li {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+}
+
+.configuracao-promessas svg {
+  flex: none;
+  color: var(--mc-acao-horizonte);
+}
+
+.configuracao-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-16);
+}
+
+.configuracao-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: var(--mc-space-12);
+}
+
+/* O cartão inteiro marca; a caixa fica no canto, na linha do nome. */
+.configuracao-cartoes .selecao {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: var(--mc-space-8);
+  height: 100%;
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-16);
+  background: var(--mc-superficie-painel);
+  cursor: pointer;
+}
+
+.configuracao-cartoes .selecao > :where(span:not(.selecao-caixa)) {
+  flex: 1;
+  min-width: 0;
+}
+
+.configuracao-cartao {
+  display: grid;
+  gap: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+}
+
+.configuracao-cartao-nome {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+}
+
+.configuracao-cartao-nome .icone {
+  color: var(--mc-acao-horizonte);
+}
+
+.configuracao-liberado {
+  margin: 0;
+  padding-left: var(--mc-space-16);
+  font: var(--mc-type-explicacao);
+}
+
+.configuracao-lista {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+
+.configuracao-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-16);
+  width: 100%;
+  padding: var(--mc-space-12);
+  border: 0;
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-painel);
+  text-align: left;
+  cursor: pointer;
+}
+
+.configuracao-linha[data-feita] {
+  background: var(--mc-acao-suave);
+}
+
+.configuracao-linha:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.configuracao-linha > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.configuracao-linha strong {
+  font: var(--mc-type-linha-forte);
+}
+
+.configuracao-linha small {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+}
+
+.configuracao-linha > svg {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
+
+.configuracao-linha-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--mc-size-40);
+  height: var(--mc-size-40);
+  border-radius: var(--mc-radius-10);
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-superficie-janela);
+}
+
+.configuracao-conta {
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-16);
+  background: var(--mc-superficie-painel);
+}
+
+.configuracao-conta p {
+  display: grid;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.configuracao-conta small {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+}
+
+.configuracao-conta dl {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--mc-space-4);
+  margin: var(--mc-space-12) 0 0;
+  padding-top: var(--mc-space-12);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  text-align: center;
+}
+
+.configuracao-conta dt {
+  font: var(--mc-type-linha-forte);
+}
+
+.configuracao-conta dd {
+  margin: var(--mc-space-8) 0 0;
+  padding: var(--mc-space-4);
+  border-radius: var(--mc-radius-8);
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-acao-suave);
+  font: var(--mc-type-explicacao);
+}
+
+.configuracao-conta dd[data-sem] {
+  color: var(--mc-texto-apoio);
+  background: var(--mc-superficie-janela);
+}
+
+.configuracao-em-ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  margin-bottom: var(--mc-space-16);
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-acao-suave);
+}
+
+.configuracao-em-ajustes p {
+  margin: 0;
+}
