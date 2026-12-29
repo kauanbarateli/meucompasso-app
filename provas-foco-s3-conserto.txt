@@ -1,0 +1,4 @@
+provas/foco-s3-conserto (2cdc31c76615e0a27fb7a39d5bb99580b0419592): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 179 s, 25 passaram, 0 falharam, 0 pulados
