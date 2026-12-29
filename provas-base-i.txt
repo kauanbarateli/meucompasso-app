@@ -1,0 +1,73 @@
+provas/base-i (99d57fcd418a7ed771afeb05f4ea32fbd5ce0627): VERMELHO
+minutos: 124
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 34 s
+roteiro-1de4: failure, 1266 s (preparo 78 s), 570 passaram, 2 falharam, 215 pulados
+  [safari] menu-lateral.spec.ts › os quatro menus cabem de 320 a 1660 px em light ⇒ Error: expect(locator).toBeInViewport() failed Locator: locator('.navegador').getByRole('img', { name: 'MindSail', exact: true }) Expected: in viewport Received: viewport ratio 0.9755314588546753 Timeout: 5000ms Call log: - Expect "toBeInViewport" locator('.navegador').getByRole('img', { name: 'Mind
+  [safari] menu-lateral.spec.ts › os quatro menus cabem de 320 a 1660 px em dark ⇒ Error: expect(locator).toBeInViewport() failed Locator: locator('.navegador').getByRole('img', { name: 'MindSail', exact: true }) Expected: in viewport Received: viewport ratio 0.9755314588546753 Timeout: 5000ms Call log: - Expect "toBeInViewport" locator('.navegador').getByRole('img', { name: 'Mind
+roteiro-2de4: success, 1544 s (preparo 74 s), 620 passaram, 0 falharam, 574 pulados
+roteiro-3de4: success, 1397 s (preparo 78 s), 652 passaram, 0 falharam, 450 pulados
+roteiro-4de4: success, 1583 s (preparo 70 s), 582 passaram, 0 falharam, 294 pulados
+testes-1de2: failure, 657 s (preparo 20 s), 4159 passaram, 14 falharam, 144 pulados
+  infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:77:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
+  infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.ref == 'refs/heads/main' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar inputs.confirmar == 'producao' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar vars.PUBLICACAO_LIGADA == 'sim' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação comum não liga a folga de prazo, que é só do publicador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
+  infra/publicacao/tests/workflows.test.ts › workflows publicar só acontece depois de verificar ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio e produção nunca rodam juntos, e nada em curso é cancelado ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a produção exige o ensaio sem pendência, lido só com o segredo de lá ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
+  infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
+testes-2de2: success, 665 s (preparo 17 s), 3593 passaram, 0 falharam, 88 pulados
+tipos: failure, 28 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/perfis-do-painel.spec.ts:107:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      105 │ for (const caso of ["lenta", "com falha"] as const) {
+      106 │   test(
+    > 107 │     "a ordem salva aparece desde a abertura com a releitura " + caso,
+          │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      108 │     async ({ page, app, casca }) => {
+      109 │       test.skip(casca !== "next", "A página vem do servidor e a releitura passa pela API.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      105 105 │   for (const caso of ["lenta", "com falha"] as const) {
+      106 106 │     test(
+      107     │ - ····"a·ordem·salva·aparece·desde·a·abertura·com·a·releitura·"·+·caso,
+          107 │ + ····`a·ordem·salva·aparece·desde·a·abertura·com·a·releitura·${caso}`,
+      108 108 │       async ({ page, app, casca }) => {
+      109 109 │         test.skip(casca !== "next", "A página vem do servidor e a releitura passa pela API.");
+  apps/web/roteiro/seu-dia.spec.ts:172:5 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      170 │ for (const largura of [320, 375, 1440]) {
+      171 │   test(
+    > 172 │     "Seu dia e Leitura mantêm a altura ao receber uma resposta vazia em " + largura + " px",
+          │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      173 │     async ({ page, app, casca }) => {
+      174 │       test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      170 170 │   for (const largura of [320, 375, 1440]) {
+      171 171 │     test(
+      172     │ - ····"Seu·dia·e·Leitura·mantêm·a·altura·ao·receber·uma·resposta·vazia·em·"·+·largura·+·"·px",
+          172 │ + ····`Seu·dia·e·Leitura·mantêm·a·altura·ao·receber·uma·resposta·vazia·em·${largura}·px`,
+      173 173 │       async ({ page, app, casca }) => {
+      174 174 │         test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
+  apps/web/roteiro/tela-estreita.spec.ts:309:7 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      307 │   for (const tema of ["light", "dark"] as const) {
+      308 │     test(
+    > 309 │       "a fonte não move o aviso nem a página em " + largura + " px · " + tema,
+          │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      310 │       async ({ page: primeira, app, casca, browser }) => {
+      311 │         test.skip(casca !== "next", "A fonte está embutida no pacote local.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      307 307 │     for (const tema of ["light", "dark"] as const) {
+      308 308 │       test(
