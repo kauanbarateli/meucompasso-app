@@ -1,6 +1,5 @@
 provas/mac-ms-03 (fd1f7043466c80fc6e6befd90d8501b98455035b): VERMELHO
 minutos: 172
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
 compilacao: success, 36 s
 roteiro-1de4: success, 1553 s (preparo 71 s), 547 passaram, 0 falharam, 206 pulados
 roteiro-2de4: success, 1279 s (preparo 82 s), 616 passaram, 0 falharam, 388 pulados
@@ -60,3 +59,4 @@ tipos: failure, 33 s
   unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
   unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
   Fronteiras: nenhuma violação.
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
