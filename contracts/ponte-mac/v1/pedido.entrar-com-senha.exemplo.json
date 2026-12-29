@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "entrarComSenha",
+  "input": {
+    "email": "pessoa@exemplo.invalid",
+    "senha": "senha sintetica de ensaio"
+  }
+}
