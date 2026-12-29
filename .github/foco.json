@@ -1,0 +1,1 @@
+{"roteiros": ["letra-antes.spec.ts", "biblioteca.spec.ts", "conta-e-painel.spec.ts"], "projetos": ["next", "next-safari", "safari"], "casos": "usa uma só cópia|dois campos de registrar leitura|o aviso de e-mail segue a margem", "vezes": 4, "testes": []}
