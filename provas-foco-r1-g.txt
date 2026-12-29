@@ -1,0 +1,11 @@
+provas/foco-r1-g (ce15f80754c89bc3e66d4b1005aeeefb43ac6ea5): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 68 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/tela-estreita.spec.ts(70,11): error TS2451: Cannot redeclare block-scoped variable 'tarefas'.
+  roteiro/tela-estreita.spec.ts(110,11): error TS2451: Cannot redeclare block-scoped variable 'tarefas'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
