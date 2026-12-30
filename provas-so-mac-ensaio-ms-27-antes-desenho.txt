@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms-27-antes-desenho (0906e8154108d088499fe602bcb1856d9b0f249b): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
