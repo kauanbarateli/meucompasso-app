@@ -1,0 +1,4 @@
+provas/so-mac-testes-p2l (c1cc1d68297b4ff38b02f6b3c94b860c35915200): VERDE
+minutos: 10
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 581 s, 387 passaram, 0 falharam, 73 pulados
