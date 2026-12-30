@@ -1,0 +1,4 @@
+provas/foco-releitura-esquema-antigo (c651f23eec89874a3959c3d8eef6762d14d1fae3): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 193 s, 30 passaram, 0 falharam, 0 pulados
