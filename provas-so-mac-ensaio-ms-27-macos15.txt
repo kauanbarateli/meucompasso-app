@@ -1,7 +1,4 @@
-provas/so-mac-ensaio-ms-27-macos15 (b14d473c1af37a80e308dc8ba21c7d089c657d85): VERMELHO
-minutos: 4
+provas/so-mac-ensaio-ms-27-macos15 (5d54be86e2a7822ee197a1f61a9df28d8d823d3c): VERMELHO
+minutos: 0
 Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
-ensaio-mac: failure, 240 s, 0 passaram, 3 falharam, 0 pulados
-  apps/mac/tests/ensaio.test.ts › o app de Mac com janela sem conta, cria a conta, passa pelo primeiro acesso, sai e volta pela senha ⇒ Error: O app não respondeu em 20 s a: abrir at Timeout._onTimeout (/Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:172:22) at listOnTimeout (node:internal/timers:685:17) at process.processTimers (node:internal/timers:618:7)
-  apps/mac/tests/ensaio.test.ts › o app de Mac com janela diagnostico MS-27 KILL ⇒ Error: O app não respondeu em 20 s a: abrir at Timeout._onTimeout (/Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:172:22) at listOnTimeout (node:internal/timers:685:17) at process.processTimers (node:internal/timers:618:7)
-  apps/mac/tests/ensaio.test.ts › o app de Mac com janela diagnostico MS-27 FECHAR ⇒ Error: O app não respondeu em 20 s a: abrir at Timeout._onTimeout (/Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:172:22) at listOnTimeout (node:internal/timers:685:17) at process.processTimers (node:internal/timers:618:7)
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
