@@ -1,0 +1,11 @@
+provas/foco-ms34visual-mac-c (399326064e02d09df6075b0be07290197588a096): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 194 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"agenda-endereco","porProjeto":{"mac-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"agenda-visual","porProjeto":{"mac-chromium":{"ok":2,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":2,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"agenda","porProjeto":{"mac-chromium":{"ok":13,"falha":0,"pulado":8,"oscilou":0},"mac-webkit":{"ok":13,"falha":0,"pulado":8,"oscilou":0}}}
+  medida 1x passou {"nome":"ms34-telas","porProjeto":{"mac-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"reserva","porProjeto":{"mac-chromium":{"ok":6,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":6,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"agenda","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T22:31:33.319Z","duration":106108.84,"expected":48,"skipped":18,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
