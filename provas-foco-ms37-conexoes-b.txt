@@ -1,0 +1,15 @@
+provas/foco-ms37-conexoes-b (37145da5262b17d9971af11e29efa5c5879e1170): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 381 s, 41 passaram, 1 falharam, 0 pulados
+  1x [claro] ajustes.spec.ts › autoriza os dois serviços, retorna com foco e desconecta a conta escolhida ⇒ linha 76: Error: expect(received).toBe(expected) // Object.is equality Expected: 660 Received: 640 74 | const primeira = await agenda.boundingBox(); 75 | const segunda = await tarefas.boundingBox(); > 76 | expect(primeira?.width).toBe(660); | ^ 77 | expect(primeira?.height).toBe(102); 78 | expect((s
+  medida 1x caiu fim da mensagem: Error: expect(received).toBe(expected) // Object.is equality Expected: 660 Received: 640 74 | const primeira = await agenda.boundingBox(); 75 | const segunda = await tarefas.boundingBox(); > 76 | expect(primeira?.width).toBe(660); | ^ 77 | expect(primeira?.height).toBe(102); 78 | expect((segunda?.y ?? 0) - (primeira?.y ?? 0)).toBe(107); 79 | await capturar(page, "contas"); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro-conexoes/ajustes.spec.ts:76:27
+  fase: [clickup] 13.1 s: tarefa trazida e aberta
+  fase: [clickup] 19.9 s: alteração descartada
+  fase: [clickup] 22.1 s: anotação guardada e comentário escrito
+  fase: [clickup] 27.2 s: comentário publicado
+  fase: [clickup] 28.5 s: envio que falhou e cancelamento
+  fase: [clickup] 32.0 s: duas versões da anotação
+  fase: [clickup] 33.4 s: leitura que falhou e pendência
+  fase: [clickup] 34.4 s: pessoas que mudaram
+  fase: [clickup] 35.6 s: criação revista, fim
