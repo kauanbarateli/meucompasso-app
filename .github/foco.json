@@ -1,0 +1,1 @@
+{"roteiros": ["notas.spec.ts", "rascunho-da-nota.spec.ts"], "projetos": ["next", "safari"], "vezes": 1, "testes": ["modules/notas/tests/editor.test.ts", "modules/notas/tests/salvamento.test.ts", "modules/notas/tests/reenvio-da-versao.test.ts", "modules/notas/tests/versao-enquanto-se-digita.test.ts", "modules/notas/tests/dominio.test.ts", "modules/notas/tests/local.test.ts"]}
