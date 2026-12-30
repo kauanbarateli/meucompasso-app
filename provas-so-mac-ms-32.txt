@@ -1,10 +1,8 @@
-provas/so-mac-ms-32 (b44a59ebab6b5eaede1c36aeca45548ece27df58): VERMELHO
-minutos: 35
+provas/so-mac-ms-32 (f47490980c1dde1c77502f293c20b5882fedad41): VERDE
+minutos: 56
 Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-chromium: failure, 715 s, 524 passaram, 1 falharam, 678 pulados
-  [mac-chromium] habitos-medidas.spec.ts › Novo hábito reserva uma linha para a escolha do ícone, com as ações no rodapé ⇒ Error: altura: 510 e o quadro 425 expect(received).toBeLessThanOrEqual(expected) Expected: <= 2 Received: 85 63 | 64 | const perto = (achado: number, quadro: number, nome: string, folga = 2) => > 65 | expect(Math.abs(achado - quadro), `${nome}: ${achado} e o quadro ${quadro}`).toBeLessThanOrEqual( | ^ 66 | folga, 67 | ); 68 | at perto (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/habitos-medidas.spec.ts:65:80) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/habitos-medidas.spec.ts:192:3
-roteiro-mac-webkit: failure, 1056 s, 523 passaram, 1 falharam, 679 pulados
-  [mac-webkit] habitos-medidas.spec.ts › Novo hábito reserva uma linha para a escolha do ícone, com as ações no rodapé ⇒ Error: altura: 510 e o quadro 425 expect(received).toBeLessThanOrEqual(expected) Expected: <= 2 Received: 85 63 | 64 | const perto = (achado: number, quadro: number, nome: string, folga = 2) => > 65 | expect(Math.abs(achado - quadro), `${nome}: ${achado} e o quadro ${quadro}`).toBeLessThanOrEqual( | ^ 66 | folga, 67 | ); 68 | at perto (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/habitos-medidas.spec.ts:65:80) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/habitos-medidas.spec.ts:192:3
-swift: success, 275 s, 485 passaram, 0 falharam, 1 pulados
-sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
-sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
+roteiro-mac-casca: success, 319 s, 187 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 692 s, 525 passaram, 0 falharam, 678 pulados
+roteiro-mac-webkit: success, 1313 s, 524 passaram, 0 falharam, 679 pulados
+swift: success, 259 s, 485 passaram, 0 falharam, 1 pulados
+testes-mac: success, 603 s, 388 passaram, 0 falharam, 73 pulados
