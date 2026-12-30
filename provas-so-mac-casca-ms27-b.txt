@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms27-b (c6b540f00932f5517b35a92a0aef68cf93392d73): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
