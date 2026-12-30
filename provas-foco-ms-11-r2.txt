@@ -1,0 +1,4 @@
+provas/foco-ms-11-r2 (cc58b066864e5562ae54d3b7c83679598b471d6f): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 353 s, 177 passaram, 0 falharam, 59 pulados
