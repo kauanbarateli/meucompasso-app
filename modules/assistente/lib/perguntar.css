@@ -1,0 +1,227 @@
+.assistente-flutuante {
+  position: fixed;
+  right: var(--mc-space-18);
+  bottom: calc(var(--mc-space-18) + env(safe-area-inset-bottom));
+  width: var(--mc-size-56);
+  height: var(--mc-size-56);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-32);
+  display: grid;
+  place-items: center;
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-flutuante);
+  color: var(--mc-acao-horizonte);
+  z-index: 20;
+}
+body:has(.captura-flutuante) .assistente-flutuante {
+  bottom: calc(var(--mc-size-56) + var(--mc-space-24) + env(safe-area-inset-bottom));
+}
+/* A navegação até um campo também deixa o alvo acima dos botões fixos. */
+html:has(.assistente-flutuante) {
+  scroll-padding-block-end: calc(
+    2 *
+    var(--mc-size-56) +
+    2 *
+    var(--mc-space-24) +
+    env(safe-area-inset-bottom)
+  );
+}
+body:has(.assistente-flutuante) main {
+  padding-bottom: calc(var(--mc-size-56) + 2 * var(--mc-space-24) + env(safe-area-inset-bottom));
+}
+body:has(.assistente-flutuante):has(.captura-flutuante) main {
+  padding-bottom: calc(
+    2 *
+    var(--mc-size-56) +
+    2 *
+    var(--mc-space-24) +
+    env(safe-area-inset-bottom)
+  );
+}
+.dialogo.assistente-janela {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  border-radius: var(--mc-radius-21);
+}
+.assistente-janela h2 {
+  font: var(--mc-type-janela);
+  letter-spacing: var(--mc-type-janela-tracking);
+}
+.assistente-janela h3 {
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+}
+.assistente-introducao {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.assistente-sugestoes {
+  display: grid;
+  margin-block: var(--mc-space-24) var(--mc-space-16);
+}
+.assistente-sugestoes button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mc-space-12);
+  text-align: left;
+  min-height: var(--mc-size-48);
+  border: 0;
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  background: transparent;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+}
+.assistente-pergunta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: var(--mc-size-44);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  padding-inline: var(--mc-space-14);
+}
+.assistente-balao {
+  margin-left: auto;
+  width: fit-content;
+  background: var(--mc-superficie-selecao);
+  padding: var(--mc-space-10) var(--mc-space-12);
+  border-radius: var(--mc-radius-14);
+}
+.assistente-fontes {
+  max-height: var(--mc-size-216);
+  overflow: auto;
+  padding-inline-start: var(--mc-space-24);
+}
+.assistente-livre {
+  display: flex;
+  gap: var(--mc-space-10);
+  margin-block: var(--mc-space-16);
+}
+.assistente-livre input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--mc-size-44);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  padding-inline: var(--mc-space-14);
+}
+.assistente-resposta {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistente-conversas {
+  list-style: none;
+  padding: 0;
+  max-height: var(--mc-size-216);
+  overflow: auto;
+}
+.assistente-conversas button {
+  width: 100%;
+  min-height: var(--mc-size-48);
+  text-align: left;
+  border: 0;
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  background: transparent;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  overflow-wrap: anywhere;
+}
+.assistente-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+  margin-top: var(--mc-space-32);
+}
+
+/* Estreita, a ação de seguir desce inteira em vez de encostar na borda (26-2564). */
+.assistente-acoes > :last-child:nth-child(2) {
+  margin-inline-start: auto;
+}
+
+.assistente-marca {
+  width: var(--mc-size-44);
+  height: var(--mc-size-44);
+  display: grid;
+  place-items: center;
+  transform: rotate(-6deg);
+}
+
+/* A regra comum de formulário em janela empilha e dá a altura de uma janela: aqui é uma linha. */
+.assistente-janela .assistente-livre {
+  flex-direction: row;
+  min-height: 0;
+}
+
+.assistente-janela > .dialogo-corpo {
+  /* Sem isto a coluna cresce até o tamanho do campo somado ao botão, e a janela corta o resto. */
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: var(--mc-space-24);
+}
+
+.assistente-janela .assistente-sugestoes button {
+  padding-block: var(--mc-space-8);
+}
+
+.assistente-janela a {
+  color: var(--mc-acao-horizonte);
+  overflow-wrap: anywhere;
+}
+
+/* As fontes da resposta (26-2564): uma linha cada, sem marcador. */
+.assistente-janela .assistente-fontes {
+  display: grid;
+  gap: var(--mc-space-2);
+  padding-inline-start: 0;
+  list-style: none;
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+/* Resposta (26-2564): a pergunta à direita, a próxima tarefa e as duas ações. */
+.assistente-janela .assistente-balao {
+  margin-left: auto;
+  color: var(--mc-acao-grafite);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+.assistente-proxima {
+  display: grid;
+  gap: var(--mc-space-2);
+  overflow-wrap: anywhere;
+}
+
+.assistente-janela .assistente-proxima p {
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+.assistente-janela .assistente-acoes-da-resposta {
+  margin-top: var(--mc-space-48);
+}
+
+.assistente-janela .assistente-acoes-da-resposta .botao {
+  min-height: var(--mc-size-44);
+}
+
+.assistente-janela .assistente-acoes-da-resposta .botao:last-child:not(:only-child) {
+  min-width: 166px;
+}
+
+/* Janela estreita: o campo e a ação, um embaixo do outro (6-199). */
+@media (max-width: 480px) {
+  .assistente-janela .assistente-livre {
+    flex-direction: column;
+  }
+  .assistente-janela .assistente-livre input {
+    flex: none;
+  }
+}
