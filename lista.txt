@@ -1,0 +1,10 @@
+capturas: 8 · 0.5 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS-35/Mac/depois-claro-1280.png
+MS-35/Mac/depois-claro-900.png
+MS-35/Mac/depois-grafite-1280.png
+MS-35/Mac/depois-grafite-900.png
+MS-35/Site/depois-claro-1440.png
+MS-35/Site/depois-claro-390.png
+MS-35/Site/depois-grafite-1440.png
+MS-35/Site/depois-grafite-390.png
