@@ -1,0 +1,44 @@
+capturas: 30 · 2.8 MB
+roteiro: 1 passaram, 1 falharam, 0 pulados
+vermelho: [next] ms34-telas.spec.ts › Agenda com dados fictícios em abril
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('complementary', { name: 'Calendários' }).getByText('Planejamento', { exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('complementary', { name: 'Calendários' }).getByText('Planejamento', { exact: true }) with timeout 5000ms
+  - waiting for getByRole('complementary', { name: 'Calendários' }).getByText('Planejamento', { exact: true })
+
+MS-34/Mac/coluna-claro-900.png
+MS-34/Mac/coluna-grafite-900.png
+MS-34/Mac/detalhe-claro-1280.png
+MS-34/Mac/detalhe-claro-900.png
+MS-34/Mac/detalhe-grafite-1280.png
+MS-34/Mac/detalhe-grafite-900.png
+MS-34/Mac/dia-claro-1280.png
+MS-34/Mac/dia-claro-900.png
+MS-34/Mac/dia-grafite-1280.png
+MS-34/Mac/dia-grafite-900.png
+MS-34/Mac/mes-claro-1280.png
+MS-34/Mac/mes-claro-900.png
+MS-34/Mac/mes-grafite-1280.png
+MS-34/Mac/mes-grafite-900.png
+MS-34/Mac/semana-claro-1280.png
+MS-34/Mac/semana-claro-900.png
+MS-34/Mac/semana-grafite-1280.png
+MS-34/Mac/semana-grafite-900.png
+MS-34/Mac/vazia-claro-1280.png
+MS-34/Mac/vazia-claro-900.png
+MS-34/Mac/vazia-grafite-1280.png
+MS-34/Mac/vazia-grafite-900.png
+MS-34/Site/semana-claro-1440.png
+MS-34/Site/semana-claro-390.png
+MS-34/Site/semana-grafite-1440.png
+MS-34/Site/semana-grafite-390.png
+MS-34/Site/vazia-claro-1440.png
+MS-34/Site/vazia-claro-390.png
+MS-34/Site/vazia-grafite-1440.png
+MS-34/Site/vazia-grafite-390.png
