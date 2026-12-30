@@ -1,0 +1,59 @@
+provas/mac-ms-31 (2def39d359ec8273ac71a4c0b0804514c3223db7): VERMELHO
+minutos: 151
+Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
+compilacao: success, 34 s
+roteiro-1de4: success, 1539 s (preparo 91 s), 665 passaram, 0 falharam, 294 pulados
+roteiro-2de4: success, 1286 s (preparo 65 s), 679 passaram, 0 falharam, 415 pulados
+roteiro-3de4: success, 1489 s (preparo 94 s), 550 passaram, 0 falharam, 482 pulados
+roteiro-4de4: success, 1222 s (preparo 61 s), 608 passaram, 0 falharam, 488 pulados
+roteiro-mac-casca: success, 332 s, 190 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 741 s, 524 passaram, 0 falharam, 681 pulados
+roteiro-mac-webkit: success, 1032 s, 523 passaram, 0 falharam, 682 pulados
+testes-1de2: failure, 467 s (preparo 17 s), 3675 passaram, 15 falharam, 133 pulados
+  infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:77:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
+  infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.ref == 'refs/heads/main' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar inputs.confirmar == 'producao' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar vars.PUBLICACAO_LIGADA == 'sim' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação comum não liga a folga de prazo, que é só do publicador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
+  infra/publicacao/tests/workflows.test.ts › workflows publicar só acontece depois de verificar ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio e produção nunca rodam juntos, e nada em curso é cancelado ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a produção exige o ensaio sem pendência, lido só com o segredo de lá ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
+  infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
+  apps/web/tests/clickup-trazer.banco.test.ts › a chave que vem do aplicativo do Mac o acesso do aparelho conecta, e a mudança fica marcada como do Mac ⇒ AssertionError: expected [ { …(20) } ] to match object [ { changed_channel: 'mac' } ] (19 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
+testes-2de2: failure, 546 s (preparo 21 s), 4121 passaram, 2 falharam, 99 pulados
+  apps/mac/tests/conexoes-no-mac.test.ts › Conexões na página do Mac leva a conectar no navegador e diz onde se cola a chave ⇒ AssertionError: expected '<section class="bloco bloco--cabecalh…' to contain 'A conexão é feita no navegador, e a c…' at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/conexoes-no-mac.test.ts:31:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vites
+  apps/web/tests/clickup-trazer-aplicativo.banco.test.ts › com o acesso do aparelho, a chave conecta e as tarefas chegam sozinhas ⇒ AssertionError: expected [ { …(20) } ] to match object [ { service: 'clickup', …(1) } ] (18 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+tipos: failure, 38 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  Checked 2427 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ contrato-incompativel: contracts/ponte-mac/v1/pedido.conectar-por-chave.exemplo.json → falta no registro de publicados: b2d659e700b9974f2652b9a95ba72a686cb92d316754dfc818e620725d1f1d3e
+    Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.
+  1 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
