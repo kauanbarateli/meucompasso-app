@@ -1,0 +1,4 @@
+provas/foco-tipos-ms-15 (deeb728a47bf3ecdc256927af31f497867eb0e60): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
