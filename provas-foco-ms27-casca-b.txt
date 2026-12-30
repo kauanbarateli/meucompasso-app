@@ -1,0 +1,11 @@
+provas/foco-ms27-casca-b (10a0b21b6418efc201a000707b81cefa8cb63af7): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 259 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"casca","porProjeto":{"mac-casca-chromium":{"ok":11,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":68,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"copia","porProjeto":{"mac-casca-chromium":{"ok":14,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":14,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"consumo","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"panorama","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"perfis-do-painel","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T22:41:48.196Z","duration":169765.15600000002,"expected":114,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
