@@ -1,0 +1,4 @@
+provas/so-mac-swift-p3 (064bd42ced8e9e86d0017a253f71a69330293ec4): VERDE
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 282 s, 485 passaram, 0 falharam, 1 pulados
