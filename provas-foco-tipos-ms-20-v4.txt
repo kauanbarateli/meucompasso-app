@@ -1,0 +1,4 @@
+provas/foco-tipos-ms-20-v4 (8aa8d0c954d83686aff09305b819bfae2ac46ab8): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
