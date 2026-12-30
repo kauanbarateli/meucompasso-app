@@ -12,6 +12,8 @@ const QUARTA = new Date("2026-03-18T15:00:00Z");
 const temas = ["claro", "grafite"] as const;
 const larguras = [1440, 320] as const;
 const JANELA = "dialog[open]";
+// O trabalho de capturas do GitHub recolhe só esta pasta.
+const PASTA = new URL("../../../test-results/fidelidade/", import.meta.url).pathname;
 // Um bit por dia, de segunda (1) a domingo (64).
 const SEG_QUA_SEX = 1 + 4 + 16;
 const TER_QUI = 2 + 8;
@@ -71,7 +73,7 @@ async function registrar(page: Page, estado: string, inteira = false, raiz = "ht
       await capturarParaAprovacao(
         page,
         { ticket: "MS-32", titulo: "Hábitos", tela: "habitos", estado, tema, largura },
-        { fullPage: inteira, style: "nextjs-portal { display: none; }" },
+        { fullPage: inteira, style: "nextjs-portal { display: none; }", diretorio: PASTA },
       );
       // A auditoria mede :focus-visible, que o clique da preparação não liga.
       await page.keyboard.press("Tab");
