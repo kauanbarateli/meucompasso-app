@@ -1,0 +1,208 @@
+/* Quadros 5-162 e 5-195: margens de 34, vão de 18, blocos de 652 e 486. */
+.primeiro-acesso {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 652px) minmax(0, 486px);
+  gap: var(--mc-space-18);
+  position: relative;
+  z-index: 3;
+  margin-top: calc(-1 * var(--mc-sobreposicao-painel));
+  padding: 0 var(--mc-space-34) var(--mc-space-34);
+}
+
+@media (max-width: 900px) {
+  .primeiro-acesso {
+    grid-template-columns: minmax(0, 652px);
+    margin-top: 0;
+    padding: var(--mc-space-16);
+  }
+}
+
+.primeiro-registro,
+.primeira-previa {
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-18);
+  box-shadow: var(--mc-shadow-painel);
+  color: var(--mc-texto-principal);
+  min-height: var(--mc-altura-primeiro-acesso);
+}
+
+@media (max-width: 900px) {
+  .primeiro-registro,
+  .primeira-previa {
+    min-height: 0;
+  }
+}
+
+.primeiro-registro .primeiro-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  margin-bottom: var(--mc-space-34);
+}
+
+.primeiro-conexoes {
+  margin-top: var(--mc-space-32);
+  padding-top: var(--mc-space-20);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.primeiro-conexoes p {
+  margin: var(--mc-space-8) 0 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+/* As posições contam da borda de fora do bloco: o traço entra na conta. */
+.primeiro-registro {
+  padding: calc(var(--mc-space-28) - var(--mc-stroke-1))
+    calc(var(--mc-space-32) - var(--mc-stroke-1)) var(--mc-space-34);
+}
+
+.primeiro-registro h2 {
+  margin: 0;
+  font: var(--mc-type-destaque);
+  letter-spacing: var(--mc-type-destaque-tracking);
+}
+
+.primeiro-registro > p {
+  margin: calc(var(--mc-space-8) - var(--mc-stroke-1)) 0
+    calc(var(--mc-space-28) + var(--mc-space-2)) var(--mc-stroke-1);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-paragrafo);
+}
+
+/* Na janela estreita, a faixa acompanha o foco sem empurrar o formulário para baixo. */
+@media (max-width: 600px) {
+  .primeiro-registro {
+    padding: var(--mc-space-16);
+  }
+
+  .primeiro-registro > p {
+    margin-bottom: var(--mc-space-16);
+  }
+
+  .primeiro-registro .primeiro-tipos {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: var(--mc-space-8);
+    padding: var(--mc-space-4);
+    margin-bottom: var(--mc-space-16);
+    scroll-padding-inline: var(--mc-space-4);
+  }
+
+  .primeiro-tipos .botao {
+    flex: none;
+    min-width: var(--mc-size-40);
+    min-height: var(--mc-size-40);
+  }
+}
+
+/* Quadro 5-195. O bloco termina no conteúdo: o aviso de rascunho não existe aqui. */
+.primeira-previa {
+  padding: calc(var(--mc-space-16) + var(--mc-stroke-1)) var(--mc-space-22) var(--mc-space-22);
+}
+
+.primeira-previa h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-10);
+  margin: 0;
+  padding-bottom: calc(var(--mc-space-16) + var(--mc-stroke-1));
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  font: var(--mc-type-secao);
+}
+
+.primeira-previa h2 svg {
+  flex: none;
+  margin-top: var(--mc-space-4);
+  color: var(--mc-acao-horizonte);
+}
+
+/* A semana passa 3 de cada lado dos divisores. */
+.primeira-semana {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: var(--mc-space-20) calc(-1 * var(--mc-space-3)) 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.primeira-semana li {
+  display: grid;
+  justify-items: center;
+  gap: var(--mc-space-6);
+  padding-bottom: var(--mc-space-3);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+
+.primeira-semana-dia {
+  display: grid;
+  place-items: center;
+  width: var(--mc-size-38);
+  height: var(--mc-size-38);
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-chamada);
+  font-size: var(--mc-size-17);
+  line-height: var(--mc-size-38);
+}
+
+.primeira-semana li[aria-current="date"] .primeira-semana-dia {
+  background: var(--mc-acao-horizonte);
+  color: var(--mc-superficie-painel);
+}
+
+.primeira-previa h3 {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-12);
+  margin: calc(var(--mc-space-32) - var(--mc-stroke-1)) 0
+    calc(var(--mc-space-64) + var(--mc-space-8) - var(--mc-stroke-1));
+  padding: calc(var(--mc-space-28) + var(--mc-stroke-1)) 0 0 var(--mc-space-4);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  font: var(--mc-type-secao);
+  font-size: var(--mc-size-20);
+}
+
+.primeira-previa h3 svg {
+  flex: none;
+  margin-top: calc(var(--mc-space-4) + var(--mc-stroke-1));
+  color: var(--mc-acao-horizonte);
+}
+
+.primeira-previa-tarefa {
+  display: grid;
+  grid-template-columns: var(--mc-size-20) minmax(0, 1fr);
+  column-gap: var(--mc-space-14);
+  row-gap: var(--mc-space-8);
+  padding-left: var(--mc-space-3);
+}
+
+.primeira-previa-tarefa p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--mc-type-chamada);
+}
+
+.primeira-previa-caixa {
+  width: var(--mc-size-20);
+  height: var(--mc-size-20);
+  margin-top: var(--mc-space-2);
+  border: var(--mc-stroke-1) solid var(--mc-controle-caixa);
+  border-radius: var(--mc-radius-5);
+}
+
+.primeira-previa-tarefa p.primeira-previa-nota {
+  grid-column: 2;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.primeira-previa-vazia {
+  margin: 0;
+  font: var(--mc-type-chamada);
+}
