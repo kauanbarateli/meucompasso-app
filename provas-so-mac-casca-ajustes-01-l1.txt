@@ -1,0 +1,5 @@
+provas/so-mac-casca-ajustes-01-l1 (4eaa660067249035a21a3e0dd6e5f381e6c5f665): VERMELHO
+minutos: 5
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 297 s, 189 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › ClickUp no app: um campo e um botão ligam a conta, sem abrir o navegador ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: getByText(/é feita no navegador/) Expected: 0 Received: 2 Timeout: 5000ms Call log: - Expect "toHaveCount" getByText(/é feita no navegador/) with timeout 5000ms - waiting for getByText(/é feita no navegador/) 14 × locator resolved to 2 elements - unexpected value "2" 1564 | await page.goto("/ajustes/conexoes"); 1565 | await comClickUpNoServico(page); > 1566 | await expect(page.getByText(/é feita no navegador/)).toHaveCount(0); | ^ 1567 | 1568 | await abrirOCampoDaChave(page); 1569 | await campoDaChave(page).fill(CHAVE_SINTETICA); at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/casca.spec.ts:1566:56
