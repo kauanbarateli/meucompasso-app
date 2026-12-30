@@ -1,0 +1,20 @@
+capturas: 18 · 0.7 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS24/compartilhar.png.png
+MS24/habitos-estreito-claro.webp.png
+MS24/habitos-estreito-grafite.webp.png
+MS24/habitos-largo-claro.webp.png
+MS24/habitos-largo-grafite.webp.png
+MS24/painel-estreito-claro.webp.png
+MS24/painel-estreito-grafite.webp.png
+MS24/painel-largo-claro.webp.png
+MS24/painel-largo-grafite.webp.png
+MS24/projetos-estreito-claro.webp.png
+MS24/projetos-estreito-grafite.webp.png
+MS24/projetos-largo-claro.webp.png
+MS24/projetos-largo-grafite.webp.png
+MS24/registro.txt.png
+MS24/tarefas-estreito-claro.webp.png
+MS24/tarefas-estreito-grafite.webp.png
+MS24/tarefas-largo-claro.webp.png
+MS24/tarefas-largo-grafite.webp.png
