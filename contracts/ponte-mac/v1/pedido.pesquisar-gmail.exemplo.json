@@ -1,0 +1,10 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "consultar",
+  "name": "pesquisarGmail",
+  "params": {
+    "texto": "plano sintético",
+    "comAnexo": "true",
+    "contas": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21"
+  }
+}
