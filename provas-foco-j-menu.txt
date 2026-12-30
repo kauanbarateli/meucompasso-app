@@ -1,0 +1,4 @@
+provas/foco-j-menu (9ef7e88f6ff853f9377a02f7d29732e66677b394): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 203 s, 35 passaram, 0 falharam, 10 pulados
