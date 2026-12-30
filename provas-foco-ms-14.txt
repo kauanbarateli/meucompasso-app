@@ -1,0 +1,4 @@
+provas/foco-ms-14 (1cf81df2a4cbf797f2723c9f263dd9338529debc): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 387 s, 71 passaram, 0 falharam, 31 pulados
