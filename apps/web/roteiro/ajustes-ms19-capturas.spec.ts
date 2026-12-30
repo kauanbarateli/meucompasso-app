@@ -76,6 +76,8 @@ const variosEstados: Contas = {
 };
 const semConexao: Contas = { servicos: [google, clickup], conexoes: [], conectando: [] };
 
+/** O fluxo de capturas do GitHub junta só o que está nesta pasta. */
+const PASTA = new URL("../../../test-results/fidelidade/", import.meta.url).pathname;
 test.skip(
   ({ casca }) => process.env.CAPTURAS !== "1" || casca !== "memoria",
   "Só quando as capturas são pedidas, com dados inventados em memória.",
@@ -127,11 +129,14 @@ for (const [tema, esquema] of TEMAS) {
         await ir(page, "/ajustes");
         await expect(page.locator(".ajustes").first()).toBeVisible();
         await expect(page.locator(".ajustes .esqueleto")).toHaveCount(0);
-        await capturarParaAprovacao(page, dados("ajustes", "pagina-inteira"), { fullPage: true });
+        await capturarParaAprovacao(page, dados("ajustes", "pagina-inteira"), {
+          fullPage: true,
+          diretorio: PASTA,
+        });
 
         for (const [secao, tela] of SECOES) {
           const alvo = await abrirSecao(page, secao);
-          await capturarParaAprovacao(alvo, dados(tela, "secao"));
+          await capturarParaAprovacao(alvo, dados(tela, "secao"), { diretorio: PASTA });
         }
       });
 
@@ -141,12 +146,16 @@ for (const [tema, esquema] of TEMAS) {
 
         const lista = await abrirSecao(page, "conexoes");
         await expect(page.getByRole("button", { name: /Google · Conta 1/ })).toBeVisible();
-        await capturarParaAprovacao(lista, dados("conexoes", "varios-estados"));
+        await capturarParaAprovacao(lista, dados("conexoes", "varios-estados"), {
+          diretorio: PASTA,
+        });
 
         await page.getByRole("button", { name: /Google · Conta 3/ }).click();
         const janela = page.getByRole("dialog", { name: "Google" });
         await expect(janela.getByRole("button", { name: "Reconectar" })).toBeVisible();
-        await capturarParaAprovacao(page, dados("google", "precisa-autorizar"));
+        await capturarParaAprovacao(page, dados("google", "precisa-autorizar"), {
+          diretorio: PASTA,
+        });
         await page.keyboard.press("Escape");
         await expect(janela).toBeHidden();
 
@@ -154,7 +163,7 @@ for (const [tema, esquema] of TEMAS) {
         await responderContas(page, semConexao);
         await abrirSecao(page, "conexoes");
         await expect(page.getByText("Nenhum serviço conectado.")).toBeVisible();
-        await capturarParaAprovacao(lista, dados("conexoes", "vazio"));
+        await capturarParaAprovacao(lista, dados("conexoes", "vazio"), { diretorio: PASTA });
       });
     });
   }
