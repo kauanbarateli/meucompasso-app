@@ -115,7 +115,7 @@ button.conexoes-linha:hover {
 .conexoes-situacao {
   grid-area: situacao;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--mc-space-6);
   margin-top: var(--mc-space-3);
   color: var(--mc-texto-principal);
@@ -123,8 +123,10 @@ button.conexoes-linha:hover {
   letter-spacing: var(--mc-type-linha-forte-tracking);
 }
 
+/* O desenho fica na primeira linha quando o estado e a data quebram em tela estreita. */
 .conexoes-situacao .icone {
   flex: none;
+  margin-top: var(--mc-space-2);
 }
 
 .conexoes-situacao[data-tom="bom"] .icone {
