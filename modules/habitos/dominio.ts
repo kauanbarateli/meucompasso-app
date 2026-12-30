@@ -45,7 +45,7 @@ export interface Meta {
    * Os dias combinados, um bit por dia: segunda é 1, domingo é 64. Zero ou ausente é "vezes por
    * semana". Só valem quando são exatamente `vezes` dias (ADR 0146).
    */
-  escolhidos?: number;
+  escolhidos?: number | undefined;
 }
 
 /** Os sete bits de `escolhidos` ligados. */
