@@ -1,0 +1,30 @@
+capturas: 28 · 1.9 MB
+roteiro: 3 passaram, 0 falharam, 3 pulados
+MS-17/reuniao-ausente-claro-1440.png
+MS-17/reuniao-ausente-claro-390.png
+MS-17/reuniao-ausente-grafite-1440.png
+MS-17/reuniao-ausente-grafite-390.png
+MS-17/reuniao-pronta-claro-1440.png
+MS-17/reuniao-pronta-claro-390.png
+MS-17/reuniao-pronta-grafite-1440.png
+MS-17/reuniao-pronta-grafite-390.png
+MS-17/reuniao-vazia-claro-1440.png
+MS-17/reuniao-vazia-claro-390.png
+MS-17/reuniao-vazia-grafite-1440.png
+MS-17/reuniao-vazia-grafite-390.png
+MS-17/revisar-tarefas-uma-marcada-claro-1440.png
+MS-17/revisar-tarefas-uma-marcada-claro-390.png
+MS-17/revisar-tarefas-uma-marcada-grafite-1440.png
+MS-17/revisar-tarefas-uma-marcada-grafite-390.png
+MS-17/timbro-dispositivos-claro-1440.png
+MS-17/timbro-dispositivos-claro-390.png
+MS-17/timbro-dispositivos-grafite-1440.png
+MS-17/timbro-dispositivos-grafite-390.png
+MS-17/timbro-encerrar-conexao-claro-1440.png
+MS-17/timbro-encerrar-conexao-claro-390.png
+MS-17/timbro-encerrar-conexao-grafite-1440.png
+MS-17/timbro-encerrar-conexao-grafite-390.png
+MS-17/timbro-envios-claro-1440.png
+MS-17/timbro-envios-claro-390.png
+MS-17/timbro-envios-grafite-1440.png
+MS-17/timbro-envios-grafite-390.png
