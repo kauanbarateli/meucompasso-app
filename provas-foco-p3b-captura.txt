@@ -1,0 +1,4 @@
+provas/foco-p3b-captura (8db6f65aa0cc0dd3fbcce5c57189f40d45bac63d): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 217 s, 42 passaram, 0 falharam, 0 pulados
