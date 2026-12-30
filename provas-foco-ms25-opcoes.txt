@@ -1,0 +1,4 @@
+provas/foco-ms25-opcoes (20abc590a338b1cab31f3f4bbd6766b82f4210e8): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 150 s, 18 passaram, 0 falharam, 12 pulados
