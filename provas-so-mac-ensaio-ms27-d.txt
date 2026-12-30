@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms27-d (185e3d7321e00a2af4a6f9728472461d2669833b): VERDE
+minutos: 6
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 337 s, 19 passaram, 0 falharam, 1 pulados
