@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms28 (8bfb7421830cbc93870f84f1e45309f156068582): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
