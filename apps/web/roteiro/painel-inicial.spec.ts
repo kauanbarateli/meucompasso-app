@@ -1,0 +1,94 @@
+import { expect, test } from "./casca.ts";
+
+const bloco = (page: import("@playwright/test").Page, nome: string) =>
+  page.locator("section", { has: page.getByRole("heading", { name: nome, exact: true }) });
+
+for (const tema of ["light", "dark"] as const) {
+  for (const largura of [1440, 320]) {
+    test(`ordem inicial nos dois temas e larguras: ${tema}, ${largura}`, async ({ page, app }) => {
+      await page.emulateMedia({ colorScheme: tema });
+      await page.setViewportSize({ width: largura, height: 900 });
+      await app.abrir();
+      const nomes = [
+        "Tarefas de hoje",
+        "Agenda",
+        "Finanças",
+        "Leitura atual",
+        "Projetos",
+        "Hábitos",
+      ];
+      const posicoes = [];
+      for (const nome of nomes) {
+        const alvo = bloco(page, nome);
+        await expect(alvo).toBeVisible();
+        const posicao = await alvo.boundingBox();
+        if (!posicao) throw new Error(`Bloco ${nome} sem posição.`);
+        posicoes.push(posicao);
+      }
+      const [tarefas, agenda, financas, leitura, projetos, habitos] = posicoes;
+      if (!tarefas || !agenda || !financas || !leitura || !projetos || !habitos)
+        throw new Error("Falta posição de bloco.");
+      if (largura === 1440) {
+        expect(agenda.x).toBeGreaterThan(tarefas.x);
+        expect(financas.y).toBeGreaterThan(tarefas.y);
+        expect(leitura.y).toBeGreaterThan(agenda.y);
+        expect(projetos.y).toBeGreaterThan(financas.y);
+        expect(habitos.y).toBeGreaterThan(leitura.y);
+      } else {
+        for (let i = 1; i < posicoes.length; i++)
+          expect(posicoes[i]?.y).toBeGreaterThan(posicoes[i - 1]?.y ?? 0);
+      }
+    });
+  }
+}
+
+test("Agenda vazia abre a janela de novo compromisso", async ({ page, app }) => {
+  await app.abrir();
+  await bloco(page, "Agenda").getByRole("button", { name: "Adicionar compromisso" }).click();
+  await expect(page.getByRole("dialog", { name: "Novo evento" })).toBeVisible();
+});
+
+test("Finanças vazia convida e abre o cadastro de conta", async ({ page, app }) => {
+  await app.abrir();
+  const financas = bloco(page, "Finanças");
+  await expect(financas.getByText("Qual é a próxima conta?")).toBeVisible();
+  await financas.getByRole("button", { name: "Adicionar conta", exact: true }).last().click();
+  await expect(page.getByRole("dialog", { name: "Adicionar conta" })).toBeVisible();
+});
+
+test("Leitura vazia orienta sobre tempo e abre o cadastro de livro", async ({ page, app }) => {
+  await app.abrir();
+  const leitura = bloco(page, "Leitura atual");
+  await expect(leitura.getByText("Você pode registrar só o tempo.")).toBeVisible();
+  await leitura.getByRole("button", { name: "Adicionar livro", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Adicionar livro" })).toBeVisible();
+});
+
+test("a sugestão da tarefa abre a reserva existente", async ({ page, app }) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Tarefa sintética para reservar");
+  await page.reload();
+  const tarefas = bloco(page, "Tarefas de hoje");
+  await expect(tarefas).toContainText("0 de 1 concluídas");
+  await tarefas.getByRole("button", { name: "Reservar um horário", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Reservar tempo" })).toBeVisible();
+});
+
+test("o convite de conexões abre os Ajustes", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("button", { name: "Configurar conexões quando quiser" }).click();
+  await expect(page).toHaveURL(/\/ajustes\/conexoes/);
+});
+
+test("a ordem escolhida continua após recarregar", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("button", { name: "Personalizar painel" }).click();
+  let janela = page.getByRole("dialog", { name: "Personalizar painel" });
+  await janela.getByRole("button", { name: "Descer Tarefas de hoje" }).click();
+  await janela.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(janela).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Personalizar painel" }).click();
+  janela = page.getByRole("dialog", { name: "Personalizar painel" });
+  await expect(janela.getByRole("listitem").first()).toContainText("Agenda");
+});
