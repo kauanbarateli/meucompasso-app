@@ -1,0 +1,4 @@
+provas/foco-tipos-ms34visual-b (7bc44f1d5da727ee3f76670196b4a489d70be989): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
