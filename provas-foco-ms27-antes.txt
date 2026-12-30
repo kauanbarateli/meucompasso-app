@@ -1,0 +1,13 @@
+provas/foco-ms27-antes (30c4730357d15870e414fb2d7c834286ae6e3f39): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 66 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/ms27-mac.spec.ts(51,72): error TS2339: Property 'text' does not exist on type 'JSONReportSTDIOEntry'.
+  Property 'text' does not exist on type '{ buffer: string; }'.
+  roteiro/ms27-mac.spec.ts(51,95): error TS2339: Property 'text' does not exist on type 'JSONReportSTDIOEntry'.
+  Property 'text' does not exist on type '{ buffer: string; }'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
