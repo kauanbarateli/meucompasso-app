@@ -1,0 +1,22 @@
+capturas: 20 · 2.2 MB
+roteiro: 4 passaram, 0 falharam, 0 pulados
+MS-31/chave-vazia-claro-1440.png
+MS-31/chave-vazia-claro-390.png
+MS-31/chave-vazia-grafite-1440.png
+MS-31/chave-vazia-grafite-390.png
+MS-31/etapa-contas-conectada-claro-1440.png
+MS-31/etapa-contas-conectada-claro-390.png
+MS-31/etapa-contas-conectada-grafite-1440.png
+MS-31/etapa-contas-conectada-grafite-390.png
+MS-31/janela-com-tarefas-claro-1440.png
+MS-31/janela-com-tarefas-claro-390.png
+MS-31/janela-com-tarefas-grafite-1440.png
+MS-31/janela-com-tarefas-grafite-390.png
+MS-31/janela-filtro-aberto-claro-1440.png
+MS-31/janela-filtro-aberto-claro-390.png
+MS-31/janela-filtro-aberto-grafite-1440.png
+MS-31/janela-filtro-aberto-grafite-390.png
+MS-31/janela-sem-escolha-claro-1440.png
+MS-31/janela-sem-escolha-claro-390.png
+MS-31/janela-sem-escolha-grafite-1440.png
+MS-31/janela-sem-escolha-grafite-390.png
