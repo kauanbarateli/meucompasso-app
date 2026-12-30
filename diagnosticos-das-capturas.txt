@@ -1,0 +1,38 @@
+[
+  {
+    "theme": "claro",
+    "visibility": "visible",
+    "paper": {
+      "ink": "rgb(0, 0, 0)",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 48
+    },
+    "render": "sem raster",
+    "reader": "ToUnicode",
+    "bytes": 5328,
+    "pages": 1,
+    "onlySample": true,
+    "length": 44,
+    "expected": 44
+  },
+  {
+    "theme": "grafite",
+    "visibility": "visible",
+    "paper": {
+      "ink": "rgb(0, 0, 0)",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 48
+    },
+    "render": "sem raster",
+    "reader": "ToUnicode",
+    "bytes": 5328,
+    "pages": 1,
+    "onlySample": true,
+    "length": 44,
+    "expected": 44
+  }
+]
