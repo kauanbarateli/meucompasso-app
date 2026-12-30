@@ -1,0 +1,6 @@
+provas/foco-ms28-janelas-b (2b09ecf5f1c1647f46fd321eebc807e87088e758): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 217 s, 58 passaram, 0 falharam, 1 pulados
+  medida 1x passou {"nome":"ms28-base","porProjeto":{"mac-chromium":{"ok":6,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":6,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T19:08:39.463Z","duration":18531.060999999998,"expected":12,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
