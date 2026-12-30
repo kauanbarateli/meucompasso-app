@@ -1,0 +1,1 @@
+{"testes": ["infra/publicacao/tests/oficina.test.ts", "infra/publicacao/tests/folga.test.ts", "infra/publicacao/tests/publicar.banco.test.ts", "infra/publicacao/tests/pendencia.banco.test.ts"], "vezes": 2}
