@@ -1,6 +1,6 @@
 # Entrar e criar conta dentro do aplicativo
 
-**Aceito.** Muda uma decisão do [ADR 0029](0029-aparelho-com-vida-propria.md): o app de Mac passa a entrar na própria janela. O navegador continua como alternativa, para quem usa o gerenciador de senhas nele, e para o Google, a chave do ClickUp e a exclusão da conta.
+**Aceito.** Muda uma decisão do [ADR 0029](0029-aparelho-com-vida-propria.md): o app de Mac passa a entrar na própria janela. O navegador continua como alternativa, para quem usa o gerenciador de senhas nele, e para o Google e a exclusão da conta. A chave do ClickUp passou a ser colada no app pelo [ADR 0145](0145-chave-do-clickup-dentro-do-aplicativo.md).
 
 ## Decisão
 

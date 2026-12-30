@@ -31,7 +31,8 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `alertas` | `action`: `situacao`, `pedir`, `ligar`, `desligar`, `mostrarTitulo` ou `esconderTitulo`. A página não diz o que avisar nem quando | `data` com `permissao` (`indefinida`, `concedida` ou `negada`), `ligados` e `titulo`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 | `abrirConfirmacaoDeEmail` | nenhum: abre Meu perfil no serviço, onde o e-mail se confirma | `access` |
-| `abrirConexoes` | nenhum: abre Contas e conexões no serviço, onde a chave de um serviço é colada | `access` |
+| `abrirConexoes` | nenhum: abre Contas e conexões no serviço | `access` |
+| `conectarPorChave` | `input`: `servico`, `chave`, `permissoes` e, quando cabe, `reconectar` (a conexão que troca de chave) e `trazer` (só `true`). A página não diz conta nem endereço | `data` com `conexao`, ou `error` |
 
 O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.
 
@@ -42,6 +43,10 @@ O app não manda nada sem pedido. Link externo não é mensagem: a política de 
 ## Tema da janela
 
 A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJanela.postMessage`, sem resposta. O único argumento é uma string: `sistema`, `claro` ou `grafite` (ver [exemplos](tema.exemplos.json)). A mensagem só é ouvida no quadro principal de `pacote://app` e na página atual. Valor ou origem inválidos são ignorados. A primeira pintura segue o sistema, e a troca de página na mudança de conta devolve a janela ao sistema até a próxima mensagem. O canal de dados acima continua independente do tema.
+
+## Chave de um serviço
+
+`conectarPorChave` leva ao serviço a chave colada no app (ADR 0145). O app só a aceita do quadro principal da origem fechada, na janela da conta aberta, e a manda uma vez para `/api/conexoes/<servico>/chave` com o acesso dessa conta. A chave não entra em fila, cópia local, registro, diagnóstico nem resposta, e não há nova tentativa. Sem internet, nada é guardado: a pessoa cola de novo.
 
 ## Prévia de extrato
 

@@ -1466,16 +1466,30 @@ const CATALOGO = {
   falhou: false,
 };
 
-type JanelaDasContas = Window & { contasSinteticas: object[]; comandosSinteticos: string[] };
+type JanelaDasContas = Window & {
+  contasSinteticas: object[];
+  comandosSinteticos: string[];
+  mudancasSinteticas: unknown[];
+  chavesSinteticas: unknown[];
+  semInternetNaChave?: boolean;
+};
+const CHAVE_SINTETICA = "pk_0000000_SINTETICAFALSA0000000000";
+const CONECTAR = "Conectar e trazer minhas tarefas";
 
-/** O serviço deste caso: o ClickUp por chave, as contas que o teste puser e os comandos dele. */
-async function comClickUpNoServico(page: Page) {
+/** O serviço deste caso: o ClickUp por chave, as contas que o teste puser e o que foi pedido. */
+async function comClickUpNoServico(page: Page, catalogo: object = CATALOGO) {
   await page.evaluate(
-    ({ servico, catalogo }) => {
+    ({ servico, conta, catalogo }) => {
       type Mensagem = {
         type: string;
         name?: string;
-        operation?: { command: string; operation_id: string; entity_id: string };
+        input?: unknown;
+        operation?: {
+          command: string;
+          operation_id: string;
+          entity_id: string;
+          changes: unknown;
+        };
       };
       type Ponte = { postMessage(mensagem: Mensagem): Promise<unknown> };
       const janela = window as unknown as JanelaDasContas & {
@@ -1483,6 +1497,8 @@ async function comClickUpNoServico(page: Page) {
       };
       janela.contasSinteticas = [];
       janela.comandosSinteticos = [];
+      janela.mudancasSinteticas = [];
+      janela.chavesSinteticas = [];
       const { ponte } = janela.webkit.messageHandlers;
       const pedir = ponte.postMessage.bind(ponte);
       const feito = { contract: "ponte-mac/v1", ok: true };
@@ -1493,16 +1509,29 @@ async function comClickUpNoServico(page: Page) {
         }
         if (mensagem.type === "consultar" && mensagem.name === "catalogoClickUp")
           return { ...feito, data: catalogo };
+        if (mensagem.type === "conectarPorChave") {
+          if (janela.semInternetNaChave)
+            return {
+              contract: "ponte-mac/v1",
+              ok: false,
+              error: { code: "sem_internet", message: "Essa ação precisa de internet." },
+            };
+          janela.chavesSinteticas.push(mensagem.input);
+          janela.contasSinteticas = [conta];
+          const data = { situacao: "conectada", conexao: conta.id, rotulo: conta.rotulo };
+          return { ...feito, data };
+        }
         const operacao = mensagem.operation;
         if (mensagem.type !== "enviar" || !operacao) return pedir(mensagem);
         janela.comandosSinteticos.push(operacao.command);
+        janela.mudancasSinteticas.push(operacao.changes);
         const { operation_id, entity_id } = operacao;
         const receipt = { operation_id, entity_id, result: "applied", code: null, message: null };
         return { ...feito, receipt: { ...receipt, version: 2 } };
       };
       window.dispatchEvent(new Event("focus"));
     },
-    { servico: CLICKUP, catalogo: CATALOGO },
+    { servico: CLICKUP, conta: CONTA_DO_CLICKUP, catalogo },
   );
 }
 const vezesQueAbriuONavegador = (page: Page) =>
@@ -1511,54 +1540,114 @@ const vezesQueAbriuONavegador = (page: Page) =>
   );
 const comandos = (page: Page) =>
   page.evaluate(() => (window as unknown as JanelaDasContas).comandosSinteticos);
-
-test("ClickUp no app: conectar abre o navegador e diz onde a chave é colada", async ({ page }) => {
-  await page.goto("/ajustes/conexoes");
-  await comClickUpNoServico(page);
-  await expect(page.getByText("A chave do ClickUp é colada lá.")).toBeVisible();
-
-  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
-
-  await expect.poll(() => vezesQueAbriuONavegador(page)).toBe(1);
-  // Nada de janela nem de campo de chave dentro do app.
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByLabel("Chave do ClickUp")).toHaveCount(0);
-});
-
-test("ClickUp no app: a conta colada no navegador aparece ao voltar", async ({ page }) => {
-  await page.goto("/ajustes/conexoes");
-  await comClickUpNoServico(page);
-  const linha = page.getByRole("button", { name: /ClickUp · Conta sintética 1/ });
-  await expect(page.getByText("Nenhum serviço conectado.")).toBeVisible();
-
-  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
-  await page.evaluate((conta) => {
+const chavesEnviadas = (page: Page) =>
+  page.evaluate(() => (window as unknown as JanelaDasContas).chavesSinteticas);
+const ligarContaSintetica = (page: Page) =>
+  page.evaluate((conta) => {
     (window as unknown as JanelaDasContas).contasSinteticas = [conta];
     window.dispatchEvent(new Event("focus"));
   }, CONTA_DO_CLICKUP);
+const campoDaChave = (page: Page) =>
+  page.getByRole("dialog").getByLabel("Chave do ClickUp", { exact: true });
 
-  await expect(linha).toBeVisible();
-});
+async function abrirOCampoDaChave(page: Page) {
+  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "ClickUp", exact: true }).click();
+}
 
-test("ClickUp no app: a conta ligada é cuidada aqui, e só a chave nova vai ao navegador", async ({
+test("ClickUp no app: um campo e um botão ligam a conta, sem abrir o navegador", async ({
   page,
 }) => {
   await page.goto("/ajustes/conexoes");
   await comClickUpNoServico(page);
-  await page.evaluate((conta) => {
-    (window as unknown as JanelaDasContas).contasSinteticas = [conta];
-    window.dispatchEvent(new Event("focus"));
-  }, CONTA_DO_CLICKUP);
+  await expect(page.getByText(/é feita no navegador/)).toHaveCount(0);
+
+  await abrirOCampoDaChave(page);
+  await campoDaChave(page).fill(CHAVE_SINTETICA);
+  await page.getByRole("dialog").getByRole("button", { name: CONECTAR, exact: true }).click();
+
+  const janela = page.getByRole("dialog", { name: "ClickUp" });
+  await expect(janela.getByRole("button", { name: "Trocar chave" })).toBeVisible();
+  expect(await chavesEnviadas(page)).toEqual([
+    { servico: "clickup", chave: CHAVE_SINTETICA, permissoes: ["consultar_tarefas"], trazer: true },
+  ]);
+  expect(await vezesQueAbriuONavegador(page)).toBe(0);
+  // Depois de enviada, a chave não fica na página, no endereço nem no armazenamento dela.
+  expect(await page.content()).not.toContain("SINTETICAFALSA");
+  expect(page.url()).not.toContain("SINTETICAFALSA");
+  expect(
+    await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])),
+  ).not.toContain("SINTETICAFALSA");
+});
+
+test("ClickUp no app: sem internet, diz o que conferir e deixa o que foi colado", async ({
+  page,
+}) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  await page.evaluate(() => {
+    (window as unknown as JanelaDasContas).semInternetNaChave = true;
+  });
+
+  await abrirOCampoDaChave(page);
+  await campoDaChave(page).fill(CHAVE_SINTETICA);
+  await page.getByRole("dialog").getByRole("button", { name: CONECTAR, exact: true }).click();
+
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("internet");
+  await expect(campoDaChave(page)).toHaveValue(CHAVE_SINTETICA);
+  expect(await chavesEnviadas(page)).toEqual([]);
+});
+
+test("ClickUp no app: a primeira configuração leva direto ao campo da chave", async ({ page }) => {
+  await page.goto("/primeiro-acesso?configuracao=nova");
+  await comClickUpNoServico(page);
+  await page.getByRole("button", { name: "Vamos começar", exact: true }).click();
+  await page.getByRole("button", { name: "Usar só o nome", exact: true }).click();
+  await page.getByRole("button", { name: "Decidir depois", exact: true }).click();
+  await page.getByRole("button", { name: /^ClickUp/ }).click();
+
+  await expect(campoDaChave(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/ajustes\/conexoes$/);
+  expect(await vezesQueAbriuONavegador(page)).toBe(0);
+});
+
+test("ClickUp no app: a conta ligada no site aparece ao voltar", async ({ page }) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  await expect(page.getByText("Nenhum serviço conectado.")).toBeVisible();
+
+  await ligarContaSintetica(page);
+
+  await expect(page.getByRole("button", { name: /ClickUp · Conta sintética 1/ })).toBeVisible();
+});
+
+test("ClickUp no app: a conta ligada é cuidada aqui, até a chave nova", async ({ page }) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  await ligarContaSintetica(page);
   await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
   const janela = page.getByRole("dialog", { name: "ClickUp" });
 
-  await janela.getByRole("checkbox", { name: "Lista sintética" }).click();
-  await expect.poll(() => comandos(page)).toContain("escolherListaClickUp");
   await janela.getByRole("button", { name: "Atualizar agora" }).click();
   await expect.poll(() => comandos(page)).toContain("iniciarCargaClickUp");
+  await janela.getByText("Filtrar por espaço ou lista").click();
+  await janela.getByRole("checkbox", { name: "Lista sintética" }).click();
+  await expect.poll(() => comandos(page)).toContain("escolherListaClickUp");
   await janela.getByRole("button", { name: "Trocar chave" }).click();
-  await expect.poll(() => vezesQueAbriuONavegador(page)).toBe(1);
-  await expect(janela.getByLabel("Chave do ClickUp")).toHaveCount(0);
+  await campoDaChave(page).fill(CHAVE_SINTETICA);
+  await page.getByRole("dialog").getByRole("button", { name: "Trocar chave" }).click();
+  // Trocar a chave não refaz a escolha: vai sem o pedido de trazer tudo.
+  await expect
+    .poll(() => chavesEnviadas(page))
+    .toEqual([
+      {
+        servico: "clickup",
+        chave: CHAVE_SINTETICA,
+        permissoes: ["consultar_tarefas"],
+        reconectar: CONTA_DO_CLICKUP.id,
+      },
+    ]);
+  expect(await vezesQueAbriuONavegador(page)).toBe(0);
   await janela.getByRole("button", { name: "Desconectar", exact: true }).click();
   // A janela é a mesma, mas passa a se chamar pelo que pergunta.
   await page
@@ -1566,6 +1655,21 @@ test("ClickUp no app: a conta ligada é cuidada aqui, e só a chave nova vai ao 
     .getByRole("button", { name: "Confirmar desconexão" })
     .click();
   await expect.poll(() => comandos(page)).toContain("desconectarServico");
+});
+
+test("ClickUp no app: conta ligada sem escolha traz as tarefas com um botão", async ({ page }) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page, { ...CATALOGO, itens: [] });
+  await ligarContaSintetica(page);
+  await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
+  const janela = page.getByRole("dialog", { name: "ClickUp" });
+
+  await janela.getByRole("button", { name: "Trazer minhas tarefas" }).click();
+
+  await expect.poll(() => comandos(page)).toEqual(["descobrirClickUp"]);
+  expect(
+    await page.evaluate(() => (window as unknown as JanelaDasContas).mudancasSinteticas),
+  ).toEqual([{ connection_id: { next: CONTA_DO_CLICKUP.id }, trazer: { next: true } }]);
 });
 
 test("busca: com o Enter antes da resposta, o endereço de fora abre no Enter seguinte", async ({

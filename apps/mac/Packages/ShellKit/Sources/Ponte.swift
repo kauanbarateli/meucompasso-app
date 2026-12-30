@@ -130,6 +130,8 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case entrarComSenha(PedidoComSenha)
     case criarConta(PedidoComSenha)
     case recuperarSenha(email: String, desafio: DesafioRespondido?)
+    /// A chave colada no app (ADR 0145). Como a senha: em memória, sem cópia, fila ou registro.
+    case conectarPorChave(PedidoComChave)
     case abrirDocumento(DocumentoDoApp)
     case copia(PedidoDaCopiaNaPonte)
     case diagnostico(AvisoDeDiagnostico)
@@ -459,6 +461,35 @@ public enum Ponte {
             nome: nome, email: email, senha: senha, aceite: aceite, desafio: desafio, fuso: fuso))
     }
 
+    /// A forma da chave quem julga é o serviço: aqui só o tipo e o tamanho de cada campo.
+    private static func conferirChave(_ pedido: [String: Any]) throws -> PedidoComChave {
+        guard campos(pedido, ["contract", "type", "input"]), let dados = pedido["input"] as? [String: Any],
+            Set(dados.keys).subtracting(["reconectar", "trazer"]) == ["servico", "chave", "permissoes"],
+            let servico = dados["servico"] as? String, casa(servico, "[a-z]{1,32}"),
+            let chave = digitado(dados["chave"], ate: 400), !chave.unicodeScalars.contains("\0"),
+            let permissoes = dados["permissoes"] as? [String], (1...10).contains(permissoes.count),
+            permissoes.allSatisfy({ casa($0, "[a-z_]{1,100}") })
+        else { throw RecusaDaPonte.campoInvalido }
+        var reconectar: String?
+        if let valor = dados["reconectar"] {
+            guard let lido = valor as? String,
+                casa(lido, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+            else { throw RecusaDaPonte.campoInvalido }
+            reconectar = lido
+        }
+        var trazer = false
+        if let valor = dados["trazer"] {
+            // Um número 1 também vira `Bool` na leitura do JSON: só o tipo de sim ou não vale.
+            guard let numero = valor as? NSNumber, CFGetTypeID(numero) == CFBooleanGetTypeID(),
+                numero.boolValue
+            else { throw RecusaDaPonte.campoInvalido }
+            trazer = true
+        }
+        return PedidoComChave(
+            servico: servico, chave: chave, permissoes: permissoes, reconectar: reconectar,
+            trazer: trazer)
+    }
+
     /// Texto não vazio, contado como a página conta.
     private static func digitado(_ valor: Any?, ate maximo: Int) -> String? {
         (valor as? String).flatMap { !$0.isEmpty && $0.utf16.count <= maximo ? $0 : nil }
@@ -543,6 +574,7 @@ public enum Ponte {
         case "entrarComSenha": return try conferirEntrada("entrarComSenha", pedido)
         case "criarConta": return try conferirEntrada("criarConta", pedido)
         case "recuperarSenha": return try conferirEntrada("recuperarSenha", pedido)
+        case "conectarPorChave": return .conectarPorChave(try conferirChave(pedido))
         case "abrirDocumento":
             guard campos(pedido, ["contract", "type", "document"]),
                 let documento = (pedido["document"] as? String).flatMap(DocumentoDoApp.init(rawValue:))
@@ -882,6 +914,8 @@ public protocol Servico: Sendable {
     /// `operacao` é o envelope de `sync/v1` em JSON.
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
     func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico
+    /// Conecta um serviço pela chave colada. Pede rede: não há fila nem nova tentativa.
+    func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
 }
 
@@ -899,6 +933,9 @@ public extension Servico {
     }
     func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
         RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "A prévia não está disponível."))
+    }
+    func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico {
+        RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "Não foi possível concluir agora."))
     }
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
 }

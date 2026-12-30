@@ -16294,5 +16294,67 @@
         "indisponiveis": ["clickup"]
       }
     }
+  },
+  {
+    "caso": "a chave colada no app volta só como conexão",
+    "rota": "chave",
+    "status": 200,
+    "servico": {
+      "situacao": "conectada",
+      "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+      "rotulo": "Ensaio",
+      "chave": "pk_1_CHAVESINTETICA000"
+    },
+    "pagina": {
+      "dados": {
+        "situacao": "conectada",
+        "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+        "rotulo": "Ensaio"
+      }
+    }
+  },
+  {
+    "caso": "a chave recusada chega com a frase do app, sem o texto do serviço",
+    "rota": "chave",
+    "status": 422,
+    "servico": {
+      "error": {
+        "code": "chave_recusada",
+        "message": "pk_1_CHAVESINTETICA000"
+      }
+    },
+    "pagina": {
+      "codigo": "chave_recusada",
+      "mensagem": "O serviço não aceitou esta chave. Gere outra e tente de novo."
+    }
+  },
+  {
+    "caso": "o serviço de origem que não responde à conferência da chave",
+    "rota": "chave",
+    "status": 503,
+    "servico": {
+      "error": {
+        "code": "servico_indisponivel",
+        "message": "texto do serviço"
+      }
+    },
+    "pagina": {
+      "codigo": "servico_indisponivel",
+      "mensagem": "O serviço não respondeu. Tente de novo em instantes."
+    }
+  },
+  {
+    "caso": "uma situação desconhecida na conexão por chave não passa",
+    "rota": "chave",
+    "status": 200,
+    "servico": {
+      "situacao": "outra",
+      "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+      "rotulo": "Ensaio"
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
   }
 ]

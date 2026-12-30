@@ -245,6 +245,22 @@ final class PonteTests: XCTestCase {
         }
     }
 
+    func testAChaveColadaEhLidaENaoApareceQuandoImpressa() throws {
+        let exemplo = try json(pasta().appendingPathComponent("pedido.conectar-por-chave.exemplo.json"))
+        let pedido = try Ponte.ler(exemplo).get()
+        XCTAssertEqual(
+            pedido,
+            .conectarPorChave(PedidoComChave(
+                servico: "clickup", chave: "pk_1_CHAVESINTETICA000",
+                permissoes: ["consultar_tarefas", "alterar_tarefas"], trazer: true)))
+        for impresso in ["\(pedido)", String(reflecting: pedido)] {
+            XCTAssertFalse(impresso.contains("CHAVESINTETICA"), impresso)
+        }
+        var despejo = ""
+        dump(pedido, to: &despejo)
+        XCTAssertFalse(despejo.contains("CHAVESINTETICA"), despejo)
+    }
+
     func testAsOpcoesDaEntradaTemOFormatoDosExemplos() throws {
         for (arquivo, semEnvio) in [
             ("resposta.entrada-do-app.exemplo.json", false),

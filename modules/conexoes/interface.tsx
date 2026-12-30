@@ -123,6 +123,23 @@ function ultima(atualizadaEm: string | null, fuso: Fuso) {
   return `Última atualização: ${dataCurta(atualizadaEm, fuso)}`;
 }
 
+/** Serviços que a casca não conecta sozinha: sem a chave colada aqui, só o navegador autoriza. */
+function doNavegador(servicos: readonly Servico[], conectarPorChave: ConectarPorChave | undefined) {
+  return servicos.filter(({ entrada }) => entrada !== "chave" || !conectarPorChave);
+}
+
+function fraseDoNavegador(
+  servicos: readonly Servico[],
+  conectarPorChave: ConectarPorChave | undefined,
+) {
+  const fora = doNavegador(servicos, conectarPorChave);
+  if (!fora.length) return null;
+  const nomes = new Intl.ListFormat("pt-BR").format(fora.map(({ nome }) => nome));
+  // Com todos no navegador, nomear cada um não acrescenta nada.
+  const quais = fora.length < servicos.length ? ` com ${nomes}` : "";
+  return `A conexão${quais} é feita no navegador, e a conta aparece aqui depois.`;
+}
+
 export type ConteudoDeServico = ComponentType<{
   conexao: Item;
   revalidarConexao: () => Promise<unknown>;
@@ -140,7 +157,9 @@ interface Propriedades {
   conectarPorChave?: ConectarPorChave;
   /** Onde achar a chave de cada serviço, dito por quem conhece o serviço. */
   ajudaDaChave?: Readonly<Record<string, ReactNode>>;
-  /** No app não se conecta nem se cola chave: abre Contas e conexões no navegador. */
+  /** Serviços por chave em que conectar já traz o conteúdo, com o que o botão diz em cada um. */
+  conectarTrazendo?: Readonly<Record<string, string>>;
+  /** No app não se autoriza conta aqui: abre Contas e conexões no navegador. A chave fica. */
   abrirNoNavegador?: () => Promise<unknown>;
   /** Quem veio do app para colar a chave já encontra o campo aberto. */
   comecarPelaChave?: boolean;
@@ -178,6 +197,7 @@ interface PropriedadesDaJanela {
   autorizar: Propriedades["autorizar"];
   conectarPorChave: Propriedades["conectarPorChave"];
   ajudaDaChave: Propriedades["ajudaDaChave"];
+  conectarTrazendo: Propriedades["conectarTrazendo"];
   abrirNoNavegador: Propriedades["abrirNoNavegador"];
   comecarPor: Servico | undefined;
   fuso: Fuso;
@@ -196,6 +216,7 @@ function JanelaDeConexao({
   autorizar,
   conectarPorChave,
   ajudaDaChave,
+  conectarTrazendo,
   abrirNoNavegador,
   comecarPor,
   fuso,
@@ -335,6 +356,8 @@ function JanelaDeConexao({
         chave,
         permissoes,
         reconectar: item?.id,
+        // Trocar a chave não muda o que a pessoa já escolheu trazer.
+        ...(!item && conectarTrazendo?.[servico.servico] && { trazer: true as const }),
       });
       await revalidar();
       marcarAndamento(null);
@@ -573,45 +596,50 @@ function JanelaDeConexao({
             )
           ) : (
             <>
-              <p>{item.rotulo}</p>
-              {/* Na linha, a frase do estado ocupa o lugar desta: aqui ela continua à vista. */}
-              {fraseDoEstado(item) && <p>{item.descricao}</p>}
-              <p>
-                <EstadoDaConexao estado={estadoDaConexao(item)} />
-              </p>
-              {/* Os outros dois casos já têm a explicação própria logo abaixo. */}
-              {item.situacao !== "precisa_reconectar" &&
-                !(google && item.situacao === "conectado_em_parte") &&
-                fraseDoEstado(item) && <p>{fraseDoEstado(item)}</p>}
-              {item.situacao === "precisa_reconectar" &&
-                (porChave ? (
-                  <p>
-                    O {item.nome} não aceita mais esta chave. Troque a chave para voltar a ver o
-                    conteúdo.
-                  </p>
-                ) : (
-                  <p>
-                    {/* A consulta não manda o motivo do Google: vencido e retirado chegam iguais. */}
-                    {item.motivo ? `${MOTIVOS[item.motivo]} ` : "O acesso venceu ou foi retirado. "}
-                    Reconecte para voltar a ver o conteúdo.
-                    {abrirNoNavegador && " A reconexão é feita no navegador."}
-                  </p>
-                ))}
-              {porChave && abrirNoNavegador && <p>A chave nova é colada no navegador.</p>}
-              <p>{ultima(item.atualizadaEm, fuso)}</p>
-              <h3 className="conexoes-subtitulo">Permissões da conexão</h3>
-              <Lista className="conexoes-permissoes">
-                {item.permissoes.map((permissao) => (
-                  <li key={permissao.id}>
-                    {permissao.nome}:{" "}
-                    {permissao.desligada
-                      ? "Desligada no aplicativo"
-                      : permissao.concedida
-                        ? "Sim"
-                        : "Não"}
-                  </li>
-                ))}
-              </Lista>
+              <div className="conexoes-identidade">
+                <p>{item.rotulo}</p>
+                {/* Na linha, a frase do estado ocupa o lugar desta: aqui ela continua à vista. */}
+                {fraseDoEstado(item) && <p>{item.descricao}</p>}
+                <p>
+                  <EstadoDaConexao estado={estadoDaConexao(item)} />
+                </p>
+                {/* Os outros dois casos já têm a explicação própria logo abaixo. */}
+                {item.situacao !== "precisa_reconectar" &&
+                  !(google && item.situacao === "conectado_em_parte") &&
+                  fraseDoEstado(item) && <p>{fraseDoEstado(item)}</p>}
+                {item.situacao === "precisa_reconectar" &&
+                  (porChave ? (
+                    <p>
+                      O {item.nome} não aceita mais esta chave. Troque a chave para voltar a ver o
+                      conteúdo.
+                    </p>
+                  ) : (
+                    <p>
+                      {/* A consulta não manda o motivo do Google: vencido e retirado chegam iguais. */}
+                      {item.motivo
+                        ? `${MOTIVOS[item.motivo]} `
+                        : "O acesso venceu ou foi retirado. "}
+                      Reconecte para voltar a ver o conteúdo.
+                      {abrirNoNavegador && " A reconexão é feita no navegador."}
+                    </p>
+                  ))}
+                <p>{ultima(item.atualizadaEm, fuso)}</p>
+              </div>
+              <div className="conexoes-secao">
+                <h3 className="conexoes-subtitulo">Permissões da conexão</h3>
+                <Lista className="conexoes-permissoes">
+                  {item.permissoes.map((permissao) => (
+                    <li key={permissao.id}>
+                      {permissao.nome}:{" "}
+                      {permissao.desligada
+                        ? "Desligada no aplicativo"
+                        : permissao.concedida
+                          ? "Sim"
+                          : "Não"}
+                    </li>
+                  ))}
+                </Lista>
+              </div>
               {google && item.situacao === "conectado_em_parte" && (
                 <p>
                   {oQueFaltaNoGoogle(item.permissoes)} Reconecte e marque na tela do Google o que
@@ -789,28 +817,34 @@ function JanelaDeConexao({
             </>
           )
         ) : (
-          <Lista>
-            {servicos.map((servico) => {
-              const escolhido = autorizando?.servico === servico.servico;
-              return (
-                <li key={servico.servico}>
-                  <Botao
-                    variante="contorno"
-                    data-chave={servico.servico}
-                    carregando={escolhido}
-                    disabled={ocupado && !escolhido}
-                    onClick={() =>
-                      servico.entrada === "chave" && conectarPorChave
-                        ? abrirFormulario(servico)
-                        : void autorizarServico(servico)
-                    }
-                  >
-                    {servico.nome}
-                  </Botao>
-                </li>
-              );
-            })}
-          </Lista>
+          <>
+            <Lista>
+              {servicos.map((servico) => {
+                const escolhido = autorizando?.servico === servico.servico;
+                return (
+                  <li key={servico.servico}>
+                    <Botao
+                      variante="contorno"
+                      data-chave={servico.servico}
+                      carregando={escolhido}
+                      disabled={ocupado && !escolhido}
+                      onClick={() => {
+                        if (servico.entrada === "chave" && conectarPorChave)
+                          abrirFormulario(servico);
+                        else if (abrirNoNavegador) void irAoNavegador();
+                        else void autorizarServico(servico);
+                      }}
+                    >
+                      {servico.nome}
+                    </Botao>
+                  </li>
+                );
+              })}
+            </Lista>
+            {abrirNoNavegador && fraseDoNavegador(servicos, conectarPorChave) && (
+              <p>{fraseDoNavegador(servicos, conectarPorChave)}</p>
+            )}
+          </>
         )}
         {falha && <p role="alert">{falha}</p>}
         {/* Um só por janela, sempre na página: o leitor de tela só ouve o que muda dentro dele. */}
@@ -828,7 +862,7 @@ function JanelaDeConexao({
             {item ? "Cancelar" : "Voltar"}
           </Botao>
           <Botao type="submit" form={formularioId} carregando={ocupado}>
-            {item ? "Trocar chave" : "Conectar"}
+            {item ? "Trocar chave" : (conectarTrazendo?.[pedindoChave.servico] ?? "Conectar")}
           </Botao>
         </DialogoRodape>
       )}
@@ -902,7 +936,7 @@ export function ConviteDeConexoes() {
 export function ContasEConexoes(props: Propriedades) {
   const { autorizar, conectarPorChave, ajudaDaChave, voltar, fuso, conteudoDoServico, aviso } =
     props;
-  const { abrirNoNavegador, comecarPelaChave, chaveJaEscolhida } = props;
+  const { abrirNoNavegador, comecarPelaChave, chaveJaEscolhida, conectarTrazendo } = props;
   const consulta = useConsulta("contasConectadas", {
     validar: respostaContas.parse,
     mudaComDia: false,
@@ -1017,7 +1051,11 @@ export function ContasEConexoes(props: Propriedades) {
       abrirNoNavegador ? true : servico.entrada === "chave" ? conectarPorChave : autorizar,
     ),
   );
-  const comChave = servicosParaConectar?.filter(({ entrada }) => entrada === "chave") ?? [];
+  // No app, a janela abre quando há chave para colar; sem nenhuma, o botão vai ao navegador.
+  const pelaJanela =
+    !abrirNoNavegador ||
+    doNavegador(servicosParaConectar ?? [], conectarPorChave).length <
+      (servicosParaConectar?.length ?? 0);
   const temLinhas = Boolean(dados && (dados.conexoes.length || dados.conectando.length));
   const proibida =
     consulta.erro instanceof FalhaDeDados &&
@@ -1120,20 +1158,18 @@ export function ContasEConexoes(props: Propriedades) {
             )}
             {podeConectar && (
               <>
-                {abrirNoNavegador && (
-                  <p className="conexoes-estado">
-                    A conexão é feita no navegador, e a conta aparece aqui depois.
-                    {comChave.map(({ nome }) => ` A chave do ${nome} é colada lá.`).join("")}
-                  </p>
-                )}
+                {abrirNoNavegador &&
+                  fraseDoNavegador(servicosParaConectar ?? [], conectarPorChave) && (
+                    <p className="conexoes-estado">
+                      {fraseDoNavegador(servicosParaConectar ?? [], conectarPorChave)}
+                    </p>
+                  )}
                 <Botao
                   ref={botaoConectar}
                   className="conexoes-acao"
-                  aria-haspopup={abrirNoNavegador ? undefined : "dialog"}
+                  aria-haspopup={pelaJanela ? "dialog" : undefined}
                   onClick={(evento) =>
-                    abrirNoNavegador
-                      ? void irAoNavegador()
-                      : abrirJanela(null, evento.currentTarget)
+                    pelaJanela ? abrirJanela(null, evento.currentTarget) : void irAoNavegador()
                   }
                 >
                   Conectar serviço
@@ -1160,6 +1196,7 @@ export function ContasEConexoes(props: Propriedades) {
           autorizar={autorizar}
           conectarPorChave={conectarPorChave}
           ajudaDaChave={ajudaDaChave}
+          conectarTrazendo={conectarTrazendo}
           abrirNoNavegador={abrirNoNavegador}
           comecarPor={janela.comecarPor}
           fuso={fuso}

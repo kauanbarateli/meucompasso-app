@@ -12,7 +12,7 @@ import "./lib/conexao.css";
 const SEM_ACESSO =
   "A sua chave não alcança este espaço. Confira o acesso no ClickUp e busque de novo.";
 
-export { AjudaDaChaveDoClickUp } from "./lib/ajuda-da-chave.tsx";
+export { AjudaDaChaveDoClickUp, CONECTAR_E_TRAZER_DO_CLICKUP } from "./lib/ajuda-da-chave.tsx";
 export {
   AlterarNoClickUp,
   ConfirmarPropostaNoClickUp,
@@ -42,7 +42,8 @@ export function ConteudoClickUp({
   const [catalogo, definirCatalogo] = useState<Catalogo | null>(null);
   const [falha, definirFalha] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
-  const [pedindoEspacos, definirPedindoEspacos] = useState(false);
+  /** A busca pedida nesta tela e ainda sem resposta: só os espaços, ou também as tarefas. */
+  const [pedido, definirPedido] = useState<"espacos" | "tarefas" | null>(null);
   const [buscou, definirBuscou] = useState(false);
   const leituras = useRef({ pedida: 0, mostrada: 0 });
   const pendentes = useRef(new Map<string, Operacao>());
@@ -106,24 +107,33 @@ export function ConteudoClickUp({
       definirOcupado(false);
     }
   }
-  async function descobrir() {
+  /** Com `trazer`, o clique é a escolha de todos os espaços, e a carga começa sozinha. */
+  async function descobrir(trazer?: true) {
     if (ocupado) return;
-    definirPedindoEspacos(true);
-    await executar(async () => {
-      await enviar("descoberta", () =>
-        criarOperacao(
-          {
-            command: "descobrirClickUp",
-            entity_id: cliente.ids.novo(),
-            observed_version: null,
-            changes: { connection_id: { next: conexao.id } },
-          },
-          cliente,
-        ),
-      );
-      definirBuscou(true);
-    }, "Não foi possível buscar os espaços. Tente de novo.");
-    definirPedindoEspacos(false);
+    definirPedido(trazer ? "tarefas" : "espacos");
+    await executar(
+      async () => {
+        await enviar(trazer ? "trazer" : "descoberta", () =>
+          criarOperacao(
+            {
+              command: "descobrirClickUp",
+              entity_id: cliente.ids.novo(),
+              observed_version: null,
+              changes: {
+                connection_id: { next: conexao.id },
+                ...(trazer && { trazer: { next: true } }),
+              },
+            },
+            cliente,
+          ),
+        );
+        definirBuscou(true);
+      },
+      trazer
+        ? "Não foi possível trazer as tarefas. Tente de novo."
+        : "Não foi possível buscar os espaços. Tente de novo.",
+    );
+    definirPedido(null);
   }
   function escolher(item: Item, selected: boolean) {
     return executar(() =>
@@ -189,11 +199,16 @@ export function ConteudoClickUp({
   // A releitura marcada para daqui a pouco não prende os botões: pedir agora a substitui.
   const carregando = Boolean(catalogo?.descobrindo || catalogo?.cargas.some((c) => !c.adiada));
   // Vale desde o clique: até a resposta, a lista na tela ainda é a de antes.
-  const buscandoEspacos = pedindoEspacos || Boolean(catalogo?.descobrindo);
+  const buscando = pedido !== null || Boolean(catalogo?.descobrindo);
+  // Sem nada escolhido, a busca em andamento é a que também traz as tarefas.
+  const soEspacos = pedido === "espacos" || (pedido === null && algumaLista);
+  const atualizado = workspaces.some((item) => item.loaded_at);
+  // Aviso que pede ação fica no filtro: ele abre sozinho.
+  const atencao = Boolean(catalogo?.falhou || catalogo?.itens.some((item) => item.sem_acesso));
   return (
     <section className="conexoes-calendarios clickup-conexao" aria-labelledby={titulo}>
-      <h3 id={titulo}>Espaços e listas</h3>
-      <p>Escolha onde buscar suas tarefas. A tarefa original fica no ClickUp.</p>
+      <h3 id={titulo}>Suas tarefas</h3>
+      <p>Só as atribuídas a você. A tarefa original fica no ClickUp.</p>
       {falha && <p role="alert">{falha}</p>}
       {!catalogo && !falha && <Esqueleto rotulo="Buscando espaços…" />}
       {catalogo && (
@@ -210,122 +225,136 @@ export function ConteudoClickUp({
           {catalogo.semResposta && !catalogo.esperando && (
             <p role="status">O ClickUp não respondeu. Tenta de novo sozinho.</p>
           )}
-          {buscandoEspacos && !catalogo.esperando && !catalogo.semResposta && (
-            <p role="status">Buscando espaços e listas…</p>
+          {buscando && !catalogo.esperando && !catalogo.semResposta && (
+            <p role="status">
+              {soEspacos ? "Buscando espaços e listas…" : "Buscando suas tarefas…"}
+            </p>
           )}
-          {!workspaces.length &&
-            !buscandoEspacos &&
-            !falha &&
-            (buscou || catalogo.falhou ? (
-              <p role="alert">Não foi possível buscar os espaços. Tente de novo.</p>
-            ) : (
-              <p>Nenhum espaço carregado nesta conexão.</p>
-            ))}
+          {!workspaces.length && !buscando && !falha && (buscou || catalogo.falhou) && (
+            <p role="alert">Não foi possível buscar os espaços. Tente de novo.</p>
+          )}
           {catalogo.falhou && workspaces.length > 0 && (
             <p role="alert">A busca dos espaços parou no meio. Busque de novo para completar.</p>
           )}
-          {workspaces.map((workspace) => (
-            <div key={workspace.id} className="clickup-espaco">
-              <h4>{workspace.name}</h4>
-              {workspace.sem_acesso && <p role="status">{SEM_ACESSO}</p>}
-              <Lista>
-                {catalogo.itens
-                  .filter(
-                    (item) => item.kind === "space" && item.workspace_id === workspace.external_id,
-                  )
-                  .map((espaco) => (
-                    <li key={espaco.id} className="clickup-espaco">
-                      <Selecao
-                        rotulo={espaco.name}
-                        superficie="janela"
-                        checked={espaco.selected}
-                        disabled={ocupado}
-                        onChange={(e) => void escolher(espaco, e.currentTarget.checked)}
-                      />
-                      {espaco.sem_acesso && <p role="status">{SEM_ACESSO}</p>}
-                      <Lista>
-                        {catalogo.itens
-                          .filter(
-                            (item) =>
-                              item.kind === "list" &&
-                              item.workspace_id === workspace.external_id &&
-                              item.space_id === espaco.external_id,
-                          )
-                          .map((lista) => (
-                            <li key={lista.id}>
-                              <Selecao
-                                rotulo={lista.name}
-                                superficie="janela"
-                                checked={lista.selected}
-                                disabled={ocupado}
-                                onChange={(e) => void escolher(lista, e.currentTarget.checked)}
-                              />
-                            </li>
-                          ))}
-                      </Lista>
-                    </li>
-                  ))}
-              </Lista>
-              {catalogo.situacoes.some((item) => item.workspace_id === workspace.external_id) && (
-                <>
-                  <h5>Agrupar situações</h5>
-                  {catalogo.situacoes
-                    .filter((item) => item.workspace_id === workspace.external_id)
-                    .map((item) => (
-                      <CampoEscolha
-                        key={item.id}
-                        id={`${titulo}-${item.id}`}
-                        rotulo={item.original_status}
-                        value={item.local_group}
-                        disabled={ocupado}
-                        onChange={(evento) => void agrupar(item, evento.currentTarget.value)}
-                      >
-                        <option value="open">A fazer</option>
-                        <option value="in_progress">Em andamento</option>
-                        <option value="done">Concluídas</option>
-                      </CampoEscolha>
-                    ))}
-                </>
-              )}
-              {workspace.loaded_at && (
-                <p>
-                  Última atualização:{" "}
-                  {new Intl.DateTimeFormat("pt-BR", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                    timeZone: fuso,
-                  }).format(new Date(workspace.loaded_at))}
-                </p>
-              )}
-              {catalogo.cargas
-                .filter((c) => c.workspace_id === workspace.external_id)
-                .map((c) => (
-                  <p key={c.workspace_id} role="status">
-                    {c.adiada
-                      ? "As tarefas serão atualizadas em instantes."
-                      : `${c.quantidade} tarefas recebidas. A carga continua em segundo plano.`}
-                  </p>
-                ))}
-            </div>
+          {catalogo.cargas.map((c) => (
+            <p key={c.workspace_id} role="status">
+              {c.adiada
+                ? "As tarefas serão atualizadas em instantes."
+                : `${c.quantidade} tarefas recebidas. A carga continua em segundo plano.`}
+            </p>
           ))}
+          {atualizado && !carregando && !buscando && catalogo.tarefas === 0 && (
+            <p role="status">Nenhuma tarefa atribuída a você no que foi buscado.</p>
+          )}
           <div className="clickup-acoes">
-            <Botao
-              variante="contorno"
-              // Com o ClickUp sem responder, quem não quer esperar a fila pode pedir de novo.
-              disabled={ocupado || (carregando && !catalogo.semResposta)}
-              onClick={() => void descobrir()}
-            >
-              Atualizar espaços
-            </Botao>
-            <Botao
-              disabled={ocupado || carregando || !algumaLista}
-              onClick={() => void carregar(workspaces)}
-            >
-              {workspaces.some((item) => item.loaded_at)
-                ? "Atualizar agora"
-                : "Trazer minhas tarefas"}
-            </Botao>
+            {algumaLista ? (
+              <Botao disabled={ocupado || carregando} onClick={() => void carregar(workspaces)}>
+                {atualizado ? "Atualizar agora" : "Trazer minhas tarefas"}
+              </Botao>
+            ) : (
+              <Botao
+                // Com o ClickUp sem responder, quem não quer esperar a fila pode pedir de novo.
+                disabled={ocupado || (carregando && !catalogo.semResposta)}
+                onClick={() => void descobrir(true)}
+              >
+                Trazer minhas tarefas
+              </Botao>
+            )}
           </div>
+          {workspaces.length > 0 && (
+            <details className="clickup-filtro" open={atencao || undefined}>
+              <summary>Filtrar por espaço ou lista</summary>
+              <div className="clickup-filtro-corpo">
+                {workspaces.map((workspace) => (
+                  <div key={workspace.id} className="clickup-espaco">
+                    <h4>{workspace.name}</h4>
+                    {workspace.sem_acesso && <p role="status">{SEM_ACESSO}</p>}
+                    <Lista>
+                      {catalogo.itens
+                        .filter(
+                          (item) =>
+                            item.kind === "space" && item.workspace_id === workspace.external_id,
+                        )
+                        .map((espaco) => (
+                          <li key={espaco.id} className="clickup-espaco">
+                            <Selecao
+                              rotulo={espaco.name}
+                              superficie="janela"
+                              checked={espaco.selected}
+                              disabled={ocupado}
+                              onChange={(e) => void escolher(espaco, e.currentTarget.checked)}
+                            />
+                            {espaco.sem_acesso && <p role="status">{SEM_ACESSO}</p>}
+                            <Lista>
+                              {catalogo.itens
+                                .filter(
+                                  (item) =>
+                                    item.kind === "list" &&
+                                    item.workspace_id === workspace.external_id &&
+                                    item.space_id === espaco.external_id,
+                                )
+                                .map((lista) => (
+                                  <li key={lista.id}>
+                                    <Selecao
+                                      rotulo={lista.name}
+                                      superficie="janela"
+                                      checked={lista.selected}
+                                      disabled={ocupado}
+                                      onChange={(e) =>
+                                        void escolher(lista, e.currentTarget.checked)
+                                      }
+                                    />
+                                  </li>
+                                ))}
+                            </Lista>
+                          </li>
+                        ))}
+                    </Lista>
+                    {catalogo.situacoes.some(
+                      (item) => item.workspace_id === workspace.external_id,
+                    ) && (
+                      <>
+                        <h5>Agrupar situações</h5>
+                        {catalogo.situacoes
+                          .filter((item) => item.workspace_id === workspace.external_id)
+                          .map((item) => (
+                            <CampoEscolha
+                              key={item.id}
+                              id={`${titulo}-${item.id}`}
+                              rotulo={item.original_status}
+                              value={item.local_group}
+                              disabled={ocupado}
+                              onChange={(evento) => void agrupar(item, evento.currentTarget.value)}
+                            >
+                              <option value="open">A fazer</option>
+                              <option value="in_progress">Em andamento</option>
+                              <option value="done">Concluídas</option>
+                            </CampoEscolha>
+                          ))}
+                      </>
+                    )}
+                    {workspace.loaded_at && (
+                      <p>
+                        Última atualização:{" "}
+                        {new Intl.DateTimeFormat("pt-BR", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                          timeZone: fuso,
+                        }).format(new Date(workspace.loaded_at))}
+                      </p>
+                    )}
+                  </div>
+                ))}
+                <Botao
+                  variante="contorno"
+                  disabled={ocupado || (carregando && !catalogo.semResposta)}
+                  onClick={() => void descobrir()}
+                >
+                  Atualizar espaços
+                </Botao>
+              </div>
+            </details>
+          )}
         </>
       )}
       {falha && (
