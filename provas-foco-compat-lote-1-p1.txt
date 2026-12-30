@@ -1,0 +1,6 @@
+provas/foco-compat-lote-1-p1 (0382735a71d08fbbd2bbc830c21cb445d4b81012): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 175 s, 711 passaram, 0 falharam, 0 pulados
+  medida 1x {"medida":"mc20","linhas":5000,"vazia":{"confirmarMs":1329,"reverterMs":1128,"outroEsperouMs":1128,"pedidoBytes":265759,"reciboBytes":342},"com5000Anteriores":{"confirmarMs":1412,"reverterMs":1115,"outroEsperouMs":1212,"pedidoBytes":265759,"reciboBytes":346}}
+  medida 1x {"medida":"mc20-baixas","baixas":300,"confirmarMs":606,"reverterMs":188,"outroEsperouMs":405}
