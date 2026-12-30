@@ -1,0 +1,4 @@
+provas/foco-p2k-financas (518ae9e562c5fb19510755bc132b0d6a50010327): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 103 s, 14 passaram, 0 falharam, 14 pulados
