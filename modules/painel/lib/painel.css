@@ -1,0 +1,591 @@
+.estrutura {
+  display: flex;
+  min-height: 100dvh;
+}
+.estrutura .menu {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  width: 216px;
+  flex: 0 0 216px;
+  background: var(--mc-superficie-menu);
+  border-right: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.menu-marca {
+  margin: calc(var(--mc-space-21) + var(--mc-space-2)) var(--mc-space-21) var(--mc-space-25);
+  height: var(--mc-altura-marca);
+  font: var(--mc-type-secao);
+  white-space: nowrap;
+}
+.estrutura .menu-busca {
+  width: auto;
+  margin: 0 var(--mc-space-16) var(--mc-space-14);
+}
+.estrutura .menu nav {
+  margin-top: 0;
+  display: grid;
+  gap: var(--mc-space-3);
+  padding: 0 var(--mc-space-14);
+}
+.menu nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  height: 39px;
+  padding: 0 var(--mc-space-13);
+  border-radius: var(--mc-radius-10);
+  color: var(--mc-texto-menu);
+  font: var(--mc-type-linha);
+  text-decoration: none;
+}
+.estrutura .menu .menu-item {
+  gap: var(--mc-space-12);
+}
+
+.menu nav a[aria-current="page"] {
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-superficie-selecao);
+  font: var(--mc-type-menu-selecionado);
+}
+.pular-conteudo {
+  position: fixed;
+  z-index: 10;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-200%);
+  background: var(--mc-superficie-painel);
+}
+.menu a:focus-visible,
+.pular-conteudo:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.pular-conteudo:focus {
+  transform: none;
+}
+.conteudo {
+  flex: 1;
+  min-width: 0;
+}
+.painel {
+  padding: var(--mc-space-24) var(--mc-space-34) var(--mc-space-34);
+}
+.painel-blocos {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 652px);
+  gap: var(--mc-space-18);
+}
+
+.painel-blocos--duas {
+  grid-template-columns: minmax(0, 652px) minmax(0, 486px);
+}
+.painel-blocos--estreita {
+  grid-template-columns: minmax(0, 486px);
+}
+.painel-coluna > div {
+  order: calc(var(--ordem-do-bloco) * 2 + var(--coluna-do-bloco));
+}
+/* Bloco de área desligada não deixa buraco na coluna. */
+.painel-coluna > div:has(> .bloco-registrado[hidden]) {
+  display: none;
+}
+.painel-coluna {
+  display: grid;
+  gap: var(--mc-space-18);
+  min-width: 0;
+}
+@media (max-width: 999px) {
+  .painel-blocos--duas {
+    grid-template-columns: minmax(0, 652px);
+  }
+  .painel-coluna {
+    display: contents;
+  }
+}
+
+.aviso-estreito {
+  display: none;
+  align-items: center;
+  gap: var(--mc-space-12);
+  margin: var(--mc-space-12) var(--mc-space-34) 0;
+  padding: var(--mc-space-12);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-texto-principal);
+}
+.aviso-desligado {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  margin: var(--mc-space-12) var(--mc-space-34) 0;
+  padding: var(--mc-space-12);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-texto-principal);
+}
+.aviso-desligado .icone,
+.aviso-estreito .icone {
+  color: var(--mc-estado-prazo);
+}
+@media (max-width: 1023px) {
+  .aviso-estreito {
+    display: flex;
+  }
+}
+
+.estrutura .menu-conta {
+  padding: 0;
+  position: relative;
+  margin: auto calc(var(--mc-space-12) - var(--mc-stroke-1))
+    calc(var(--mc-space-16) + var(--mc-stroke-1)) var(--mc-space-12);
+  padding-top: var(--mc-space-14);
+  border: 0;
+}
+.estrutura .menu-conta::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--mc-space-8);
+  right: var(--mc-space-10);
+  height: var(--mc-stroke-1);
+  background: var(--mc-superficie-divisor);
+}
+
+.ajustes {
+  padding: calc(var(--mc-space-21) + var(--mc-space-2)) var(--mc-space-34);
+}
+.ajustes h1 {
+  margin: 0;
+  font: var(--mc-type-pagina);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+.ajustes-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  max-width: 1156px;
+}
+.ajustes-acoes {
+  /* 34 px do alto, como no quadro 20-854. */
+  margin-top: var(--mc-space-11);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mc-space-12);
+}
+.ajustes-cabecalho p {
+  margin: var(--mc-space-4) 0 calc(var(--mc-space-24) + var(--mc-space-2)) var(--mc-stroke-1);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha);
+}
+
+/* Na largura de referência, o conteúdo útil mede 1156 px. As duas colunas encolhem juntas. */
+.ajustes-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 442fr) minmax(0, 696fr);
+  align-items: start;
+  gap: var(--mc-space-18);
+  max-width: 1156px;
+}
+.ajustes-grade:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ajustes-coluna {
+  display: grid;
+  gap: var(--mc-space-18);
+  min-width: 0;
+}
+.ajustes-coluna :is(h2, h3):focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+@media (width < 1100px) {
+  .ajustes-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.painel-cabecalho {
+  overflow-x: clip;
+  padding: var(--mc-space-24) var(--mc-space-34) 0;
+  position: relative;
+  height: var(--mc-altura-faixa-painel);
+}
+/* O quadro com perfis reserva uma faixa mais alta para os controles e a saudação. */
+.painel-cabecalho:has(.perfis-controles) {
+  height: var(--mc-altura-faixa-com-perfis);
+}
+.painel-cabecalho h1 {
+  margin: 0;
+  font: var(--mc-type-painel);
+  letter-spacing: var(--mc-type-painel-tracking);
+  width: fit-content;
+  max-width: 100%;
+}
+.painel-cabecalho h1 span {
+  display: block;
+  /* Preserva a largura útil da reticência e deixa o excesso do último glifo visível. */
+  padding-inline-end: var(--mc-stroke-1);
+  margin-inline-end: calc(-1 * var(--mc-stroke-1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.painel-cabecalho h1::before,
+.painel-cabecalho p::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--mc-space-24));
+  bottom: calc(-1 * var(--mc-space-24));
+  background: var(--mc-nevoa-linha-painel);
+  mask-image: var(--mc-mascara-nevoa-linha);
+  pointer-events: none;
+}
+.painel-cabecalho h1::before {
+  left: var(--mc-inicio-nevoa-titulo);
+  width: var(--mc-largura-nevoa-titulo);
+}
+.painel-cabecalho p::before {
+  left: var(--mc-inicio-nevoa-data);
+  width: var(--mc-largura-nevoa-data);
+}
+.painel-cabecalho p {
+  margin: var(--mc-space-4) 0 0 var(--mc-space-2);
+  width: fit-content;
+  max-width: calc(100% - var(--mc-space-2));
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-introducao);
+}
+
+/* As ações do canto, acima da foto: o sino do quadro 3-185 e Capturar do 3-190. */
+.painel-acoes {
+  position: relative;
+  z-index: 2;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  display: flex;
+  gap: var(--mc-space-10);
+}
+
+/* As ações têm coluna própria: a saudação para onde elas começam, por mais que sejam. */
+.painel-cabecalho:has(.painel-acoes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: var(--mc-space-12);
+}
+.painel-cabecalho:has(.painel-acoes) > :is(h1, p, .painel-cabecalho-espera) {
+  grid-column: 1;
+}
+
+/* Sem largura para as duas colunas, as ações ficam abaixo da data. */
+@media (max-width: 999px) {
+  .painel-cabecalho:has(.painel-acoes) {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: var(--mc-altura-faixa-painel);
+  }
+
+  .painel-acoes {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    flex-wrap: wrap;
+    margin-top: var(--mc-space-12);
+  }
+}
+
+/* Com o menu ao lado, o primeiro bloco sobe sobre a faixa: as ações ficam acima dessa parte. */
+@media (min-width: 720px) and (max-width: 999px) {
+  .painel-cabecalho:has(.painel-acoes):has(+ .painel) {
+    padding-bottom: var(--mc-sobreposicao-painel);
+  }
+}
+
+.painel-foto {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: var(--mc-altura-foto-painel);
+  object-fit: cover;
+  object-position: calc(var(--foco-capa-x) * 1%) calc(var(--foco-capa-y) * 1%);
+  filter: var(--mc-filtro-foto-painel);
+  pointer-events: none;
+}
+
+.painel-cabecalho::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  height: var(--mc-altura-foto-painel);
+  background: var(--mc-nevoa-vertical-painel), var(--mc-nevoa-painel);
+  z-index: 1;
+  pointer-events: none;
+}
+.painel-cabecalho--capa .painel-foto {
+  height: var(--mc-altura-foto-capa);
+  background: var(--mc-capa-nevoa);
+  filter: none;
+}
+.painel-cabecalho--capa::before {
+  height: var(--mc-altura-foto-capa);
+  background: var(--mc-capa-nevoa);
+  opacity: calc(var(--opacidade-capa) * 1);
+}
+.painel-cabecalho:has(.perfis-controles):not(.painel-cabecalho--capa) .painel-foto {
+  height: var(--mc-altura-foto-com-perfis);
+}
+.painel-cabecalho:has(.perfis-controles)::before {
+  height: var(--mc-altura-faixa-com-perfis);
+}
+/* A névoa acompanha a altura da foto: mais curta, deixava uma faixa do céu sem véu. */
+.painel-cabecalho:has(.perfis-controles):not(.painel-cabecalho--capa)::before {
+  height: var(--mc-altura-foto-com-perfis);
+}
+.painel-cabecalho--capa h1,
+.painel-cabecalho--capa p {
+  color: var(--mc-capa-texto);
+}
+.painel-cabecalho--capa h1::before,
+.painel-cabecalho--capa p::before {
+  content: none;
+}
+.painel-cabecalho h1,
+.painel-cabecalho p {
+  position: relative;
+}
+.painel-cabecalho h1 span,
+.painel-cabecalho p span {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 1279px) {
+  .painel-cabecalho:not(.painel-cabecalho--capa)::before {
+    background:
+      var(--mc-nevoa-estreita-painel), var(--mc-nevoa-vertical-painel), var(--mc-nevoa-painel);
+  }
+  .painel-cabecalho h1::before,
+  .painel-cabecalho p::before {
+    content: none;
+  }
+}
+.painel-cabecalho + .painel {
+  position: relative;
+  z-index: 3;
+  margin-top: calc(-1 * var(--mc-sobreposicao-painel));
+  padding-top: 0;
+}
+/* Avisos entre o cabeçalho e os blocos: a mesma margem deles, e acima da foto que desce. */
+.painel-cabecalho ~ :is(section, aside) {
+  position: relative;
+  z-index: 3;
+  margin: var(--mc-space-12) var(--mc-space-34) 0;
+}
+.painel-cabecalho ~ :is(section, aside) ~ .painel {
+  padding-top: var(--mc-space-18);
+}
+.painel-cabecalho-espera {
+  height: calc(var(--mc-size-44) + var(--mc-size-24) + var(--mc-space-4));
+}
+
+.bloco-atualizacao {
+  margin: var(--mc-space-8) var(--mc-space-22) 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+
+.bloco-atualizacao--reserva {
+  visibility: hidden;
+}
+
+.estrutura .menu .menu-item .icone {
+  width: var(--mc-size-19);
+  height: var(--mc-size-19);
+}
+
+.conteudo h1:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+@media (max-width: 719px) {
+  .estrutura {
+    flex-direction: column;
+  }
+  .estrutura .menu {
+    position: static;
+    height: auto;
+    width: 100%;
+    min-height: var(--mc-size-56);
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--mc-space-8);
+    padding: 0 var(--mc-space-12);
+    border-right: 0;
+    border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  }
+  .estrutura .menu-marca {
+    display: none;
+  }
+  .estrutura .menu-busca {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+  /*
+   * Com mais telas do que cabem, o menu rola de lado por dentro, e a página nunca. A folga em
+   * volta, desfeita pela margem, é onde o anel de foco cabe sem ser cortado.
+   */
+  .estrutura .menu nav {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: var(--mc-space-4);
+    overflow-x: auto;
+    margin: calc(-1 * var(--mc-space-6));
+    padding: var(--mc-space-6);
+    scroll-padding-inline: var(--mc-space-6);
+    scrollbar-width: none;
+  }
+  /*
+   * Recuo curto: na borda aparece o começo do item seguinte, e se vê que há mais. A classe no
+   * seletor é o que vence a folga da tela larga; sem ela os dois últimos itens não cabem em 320.
+   */
+  .estrutura .menu nav .menu-item {
+    flex: 0 0 auto;
+    min-height: var(--mc-size-44);
+    height: var(--mc-size-44);
+    gap: var(--mc-space-8);
+    padding: 0 var(--mc-space-6);
+    white-space: nowrap;
+  }
+  /*
+   * A tela atual não sai de vista. O item preso já respeita o padding do menu, que é a folga do anel
+   * de foco: um recuo a mais aqui o empurraria para cima do vizinho.
+   */
+  .estrutura .menu nav a[aria-current="page"] {
+    position: sticky;
+    left: 0;
+    right: 0;
+    z-index: 1;
+  }
+  .estrutura .menu nav a:focus-visible:not([aria-current="page"]) {
+    position: relative;
+    z-index: 2;
+    background: var(--mc-superficie-menu);
+  }
+  .estrutura .menu-conta {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .estrutura .menu-conta::before {
+    display: none;
+  }
+  .painel {
+    padding: var(--mc-space-16) var(--mc-space-12);
+  }
+  .painel-blocos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .painel-cabecalho {
+    height: auto;
+    min-height: var(--mc-altura-faixa-painel);
+    padding: var(--mc-space-16) var(--mc-space-12) var(--mc-space-16);
+  }
+  .painel-cabecalho + .painel {
+    margin-top: 0;
+    padding-top: var(--mc-space-16);
+  }
+  .aviso-desligado,
+  .aviso-estreito {
+    margin: var(--mc-space-12);
+  }
+  .painel-cabecalho ~ :is(section, aside) {
+    margin-inline: var(--mc-space-12);
+  }
+  .ajustes {
+    padding: var(--mc-space-16) var(--mc-space-12);
+  }
+}
+
+.estrutura .menu .menu-item:not([aria-current]) .icone {
+  color: var(--mc-texto-apoio);
+}
+
+.menu-assinatura {
+  display: block;
+  width: var(--mc-tamanho-marca);
+  height: var(--mc-altura-assinatura);
+  color: var(--mc-texto-principal);
+  filter: var(--mc-filtro-assinatura);
+}
+
+.seu-dia-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.seu-dia-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-12);
+}
+.seu-dia-lista button {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+/* O botão não herda a letra da página: sem isto sai a do navegador. */
+.seu-dia-lista button strong {
+  font: var(--mc-type-linha-forte);
+}
+.seu-dia-lista button span {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.seu-dia-lista :focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.seu-dia-reservado {
+  display: grid;
+  min-height: calc(var(--altura-seu-dia, 0px) * 1);
+}
+.seu-dia-modelo,
+.seu-dia-conteudo {
+  grid-area: 1 / 1;
+}
+/* A mesma linha determina a reserva sem depender da fonte usada pelo navegador. */
+.seu-dia-modelo {
+  visibility: hidden;
+  pointer-events: none;
+}
+.seu-dia-lista button strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .seu-dia-lista li {
+    flex-wrap: wrap;
+  }
+  .seu-dia-lista li > span:last-child {
+    flex-basis: 100%;
+  }
+}

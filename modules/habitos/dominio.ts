@@ -1,0 +1,335 @@
+/** Regras puras de hábitos: a semana, a meta que vale nela, a sequência e o que a rotina mostra. */
+import type { ComandoDeTeclado } from "@app/base/comandos";
+import type { Id } from "@app/base/identificadores";
+import { type DiaCivil, type Fuso, somarDias } from "@app/base/tempo";
+
+/** A primeira é a de quem acabou de criar. As outras se escolhem na edição. */
+export const ICONES = ["target", "steps", "book", "graduation", "sprout", "flame"] as const;
+export type IconeDoHabito = (typeof ICONES)[number];
+
+/** A meta vale da segunda `desde` em diante, até a próxima. */
+export interface Meta {
+  desde: DiaCivil;
+  vezes: number;
+}
+
+/** Parado de `de` até a véspera de `ate`. Sem `ate`, segue parado. Arquivar para do mesmo jeito. */
+export interface Parada {
+  motivo: "pausa" | "arquivo";
+  de: DiaCivil;
+  ate: DiaCivil | null;
+}
+
+export interface Habito {
+  /** O dia em que foi criado, no fuso da conta. */
+  inicio: DiaCivil;
+  metas: readonly Meta[];
+  paradas: readonly Parada[];
+  marcas: ReadonlySet<DiaCivil>;
+}
+
+/** `antes`: anterior à semana em que o hábito nasceu. */
+export type Situacao = "marcado" | "livre" | "pausado" | "futuro" | "antes";
+
+/** De onde veio o dia marcado: a marca à mão, o estudo ou os dois. */
+export type OrigemDoDia = "manual" | "estudo" | "ambos";
+
+export interface Dia {
+  dia: DiaCivil;
+  situacao: Situacao;
+  /** Só no dia marcado. */
+  origem?: OrigemDoDia;
+}
+
+export type Resultado =
+  | "cumprida"
+  | "em_andamento"
+  | "nao_cumprida"
+  | "pausada"
+  /** Semana anterior à da estreia: nela nada conta. */
+  | "por_comecar";
+
+export interface Semana {
+  /** A segunda-feira que a identifica. */
+  segunda: DiaCivil;
+  meta: number;
+  feitas: number;
+  resultado: Resultado;
+  dias: Dia[];
+}
+
+export interface Sequencia {
+  primeiraSemana: boolean;
+  /** Semanas seguidas com a meta cumprida. */
+  semanas: number;
+}
+
+export function diaDaSemana(dia: DiaCivil): number {
+  const [ano = 0, mes = 0, diaDoMes = 0] = dia.split("-").map(Number);
+  // Dia civil não tem fuso: a conta em UTC só descobre o dia da semana. 0 é a segunda.
+  return (new Date(Date.UTC(ano, mes - 1, diaDoMes)).getUTCDay() + 6) % 7;
+}
+
+/** Segunda é o primeiro dia da semana, para todas as contas. */
+export function segundaDaSemana(dia: DiaCivil): DiaCivil {
+  return somarDias(dia, -diaDaSemana(dia));
+}
+
+export function diasDaSemana(segunda: DiaCivil): DiaCivil[] {
+  return Array.from({ length: 7 }, (_, posicao) => somarDias(segunda, posicao));
+}
+
+const parado = (habito: Habito, dia: DiaCivil) =>
+  habito.paradas.some(({ de, ate }) => dia >= de && (ate === null || dia < ate));
+
+const paradoPor = (habito: Habito, motivo: Parada["motivo"]) =>
+  habito.paradas.some((parada) => parada.motivo === motivo && parada.ate === null);
+
+/** A marca feita continua valendo, mesmo que o hábito pare depois, no mesmo dia. */
+export function situacaoDoDia(habito: Habito, dia: DiaCivil, hoje: DiaCivil): Situacao {
+  if (habito.marcas.has(dia)) return "marcado";
+  if (dia > hoje) return "futuro";
+  // Enquanto a estreia não chega no fuso da conta, nenhum dia recebe marca, nem os da semana dela.
+  if (hoje < habito.inicio || dia < segundaDaSemana(habito.inicio)) return "antes";
+  return parado(habito, dia) ? "pausado" : "livre";
+}
+
+/**
+ * A semana que vale para o hábito num dia: a do próprio dia, e nunca uma anterior à da estreia.
+ * A conta pode mudar de fuso e voltar à véspera de ter criado o hábito.
+ */
+export function semanaAplicavel(inicio: DiaCivil, dia: DiaCivil): DiaCivil {
+  // Os dois são textos "AAAA-MM-DD", que se comparam na ordem do calendário.
+  return segundaDaSemana(dia < inicio ? inicio : dia);
+}
+
+/** A meta em vigor num dia. Antes da estreia, é a dela. */
+export function metaEm({ inicio, metas }: Pick<Habito, "inicio" | "metas">, dia: DiaCivil): number {
+  return metaDaSemana(metas, semanaAplicavel(inicio, dia));
+}
+
+function metaDaSemana(metas: readonly Meta[], segunda: DiaCivil): number {
+  let vigente: Meta | undefined;
+  for (const meta of metas) {
+    if (meta.desde <= segunda && (!vigente || meta.desde > vigente.desde)) vigente = meta;
+  }
+  return vigente?.vezes ?? 0;
+}
+
+/**
+ * A pausa nunca tira a meta já cumprida e nunca deixa a semana virar falha: com um dia parado e a
+ * meta por cumprir, a semana é pausada. Só enquanto ela corre com o hábito de volta, segue aberta.
+ */
+export function montarSemana(habito: Habito, segunda: DiaCivil, hoje: DiaCivil): Semana {
+  const datas = diasDaSemana(segunda);
+  if (semanaAplicavel(habito.inicio, segunda) !== segunda) {
+    const dias = datas.map((dia) => ({ dia, situacao: "antes" as const }));
+    return { segunda, meta: 0, feitas: 0, resultado: "por_comecar", dias };
+  }
+  const dias = datas.map((dia) => ({ dia, situacao: situacaoDoDia(habito, dia, hoje) }));
+  const meta = metaDaSemana(habito.metas, segunda);
+  const feitas = datas.filter((dia) => habito.marcas.has(dia)).length;
+  const corre = somarDias(segunda, 6) >= hoje;
+  const resultado: Resultado =
+    feitas >= meta
+      ? "cumprida"
+      : corre && !parado(habito, hoje)
+        ? "em_andamento"
+        : datas.some((dia) => parado(habito, dia))
+          ? "pausada"
+          : corre
+            ? "em_andamento"
+            : "nao_cumprida";
+  return { segunda, meta, feitas, resultado, dias };
+}
+
+/** A semana que corre só soma quando cumpre; a pausada não soma nem quebra. */
+export function sequencia(habito: Habito, hoje: DiaCivil): Sequencia {
+  const primeira = segundaDaSemana(habito.inicio);
+  const atual = segundaDaSemana(hoje);
+  let semanas = 0;
+  for (let segunda = atual; segunda >= primeira; segunda = somarDias(segunda, -7)) {
+    const { resultado } = montarSemana(habito, segunda, hoje);
+    if (resultado === "cumprida") semanas++;
+    else if (resultado === "nao_cumprida") break;
+  }
+  return { primeiraSemana: atual === primeira, semanas };
+}
+
+export interface HabitoGuardado extends Omit<Habito, "marcas"> {
+  id: Id;
+  version: number;
+  nome: string;
+  icone: IconeDoHabito;
+  /** Só as marcas feitas à mão: é sobre elas que marcar e desfazer agem. */
+  marcas: readonly DiaCivil[];
+  /** Os dias que o estudo contou, à parte (ADR 0133). */
+  estudo?: readonly DiaCivil[];
+}
+
+/** O dia do hábito é a união das duas origens, uma vez por dia. */
+export function origemDoDia(
+  manual: ReadonlySet<DiaCivil>,
+  estudo: ReadonlySet<DiaCivil>,
+  dia: DiaCivil,
+): OrigemDoDia | undefined {
+  if (manual.has(dia)) return estudo.has(dia) ? "ambos" : "manual";
+  return estudo.has(dia) ? "estudo" : undefined;
+}
+
+/** O que este aparelho gravou num dia, com a versão do hábito que o serviço respondeu. */
+export interface DiaConfirmado {
+  id: string;
+  dia: DiaCivil;
+  marcado: boolean;
+  versao: number;
+}
+
+/**
+ * Os dias que este aparelho gravou e que outro mudou depois. Vale a última ação que o serviço
+ * recebeu, e isto só avisa. A leitura que não passou da versão confirmada é atrasada e não conta.
+ */
+export function mudadosEmOutroLugar(
+  confirmados: Iterable<DiaConfirmado>,
+  habitos: readonly Pick<HabitoGuardado, "id" | "version" | "marcas">[],
+): DiaConfirmado[] {
+  return [...confirmados].filter(({ id, dia, marcado, versao }) => {
+    const habito = habitos.find((outro) => outro.id === id);
+    return (
+      habito !== undefined && habito.version > versao && habito.marcas.includes(dia) !== marcado
+    );
+  });
+}
+
+export interface LinhasDaRotina {
+  /** O dia da conta no momento em que as linhas foram lidas. */
+  hoje: DiaCivil;
+  fuso: Fuso;
+  habitos: readonly HabitoGuardado[];
+}
+
+export interface HabitoNaRotina {
+  id: Id;
+  version: number;
+  nome: string;
+  icone: IconeDoHabito;
+  pausado: boolean;
+  /** O dia da estreia, enquanto ele não chega no fuso da conta. */
+  comecaEm: DiaCivil | null;
+  meta: number;
+  feitas: number;
+  resultado: Resultado;
+  dias: Dia[];
+  sequencia: Sequencia;
+}
+
+export interface Rotina {
+  hoje: DiaCivil;
+  fuso: Fuso;
+  segunda: DiaCivil;
+  habitos: HabitoNaRotina[];
+  arquivados: Pick<HabitoNaRotina, "id" | "version" | "nome" | "icone">[];
+  marcadosHoje: number;
+  /** Os que estão em andamento hoje: o parado só entra se foi marcado. */
+  habitosHoje: number;
+  /** A semana corrente, sem as pausadas. Passar da meta não infla. */
+  meta: { feitos: number; total: number; percentual: number | null };
+  /** O mês de hoje. Arquivar não apaga o que já foi registrado. */
+  mes: { registros: number; dias: { dia: DiaCivil; registros: number; futuro: boolean }[] };
+}
+
+function diasDoMes(hoje: DiaCivil): DiaCivil[] {
+  const primeiro = `${hoje.slice(0, 8)}01` as DiaCivil;
+  const dias: DiaCivil[] = [];
+  for (let dia = primeiro; dia.slice(0, 7) === hoje.slice(0, 7); dia = somarDias(dia, 1)) {
+    dias.push(dia);
+  }
+  return dias;
+}
+
+/** Uma fonte só para a rotina, o mês, a meta e o Painel. */
+export function montarRotina({ hoje, fuso, habitos }: LinhasDaRotina): Rotina {
+  const segunda = segundaDaSemana(hoje);
+  const comConjunto = habitos.map((guardado) => {
+    const manuais = new Set(guardado.marcas);
+    const estudados = new Set(guardado.estudo);
+    return {
+      ...guardado,
+      manuais,
+      estudados,
+      marcas: new Set([...manuais, ...estudados]),
+    };
+  });
+  const naRotina = comConjunto
+    .filter((habito) => !paradoPor(habito, "arquivo"))
+    .map((habito): HabitoNaRotina => {
+      const { feitas, resultado, dias } = montarSemana(habito, segunda, hoje);
+      const { id, version, nome, icone } = habito;
+      const pausado = paradoPor(habito, "pausa");
+      const seguidas = sequencia(habito, hoje);
+      return {
+        id,
+        version,
+        nome,
+        icone,
+        pausado,
+        comecaEm: hoje < habito.inicio ? habito.inicio : null,
+        meta: metaEm(habito, hoje),
+        feitas,
+        resultado,
+        dias: dias.map((item) => {
+          const origem = origemDoDia(habito.manuais, habito.estudados, item.dia);
+          return origem ? { ...item, origem } : item;
+        }),
+        sequencia: seguidas,
+      };
+    });
+
+  const marcado = ({ dias }: HabitoNaRotina) =>
+    dias.some(({ dia, situacao }) => dia === hoje && situacao === "marcado");
+  // O que ainda não começou fica fora da conta de hoje.
+  const comecados = naRotina.filter((habito) => !habito.comecaEm);
+  const marcadosHoje = comecados.filter(marcado).length;
+  const avaliados = naRotina.filter(
+    ({ resultado }) => resultado !== "pausada" && resultado !== "por_comecar",
+  );
+  const feitos = avaliados.reduce((soma, { feitas, meta }) => soma + Math.min(feitas, meta), 0);
+  const total = avaliados.reduce((soma, { meta }) => soma + meta, 0);
+
+  const dias = diasDoMes(hoje).map((dia) => ({
+    dia,
+    registros: comConjunto.filter((habito) => habito.marcas.has(dia)).length,
+    futuro: dia > hoje,
+  }));
+
+  return {
+    hoje,
+    fuso,
+    segunda,
+    habitos: naRotina,
+    arquivados: comConjunto
+      .filter((habito) => paradoPor(habito, "arquivo"))
+      .map(({ id, version, nome, icone }) => ({ id, version, nome, icone })),
+    marcadosHoje,
+    habitosHoje: comecados.filter((habito) => !habito.pausado || marcado(habito)).length,
+    meta: { feitos, total, percentual: total ? Math.round((feitos / total) * 100) : null },
+    mes: { registros: dias.reduce((soma, dia) => soma + dia.registros, 0), dias },
+  };
+}
+
+/** Recebe só os campos que o comando traz. O motivo nunca repete o que a pessoa escreveu. */
+export function recusaDoHabito(campos: { name?: string }): string | null {
+  if (campos.name !== undefined && !campos.name.trim()) return "O nome não pode ficar em branco.";
+  return null;
+}
+
+/** Os comandos pelo teclado desta área. Sem combinação de fábrica: a pessoa escolhe. */
+export const COMANDOS_DOS_HABITOS: readonly ComandoDeTeclado[] = [
+  {
+    id: "habitos.novo",
+    modulo: "habitos",
+    nome: "Novo hábito",
+    icone: "alvo",
+    tela: "/habitos",
+  },
+];
