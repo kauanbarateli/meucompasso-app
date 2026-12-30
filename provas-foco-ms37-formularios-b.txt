@@ -1,0 +1,4 @@
+provas/foco-ms37-formularios-b (f34c8e6e4af2b8561c2bbcf00e5b74a723044588): VERDE
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 521 s, 145 passaram, 0 falharam, 6 pulados
