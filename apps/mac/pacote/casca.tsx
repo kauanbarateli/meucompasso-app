@@ -135,6 +135,14 @@ import { TelaDeSaida } from "./saida.tsx";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
+/** Só no diagnóstico do MS-27: a ordem do que a página fez. Não vai para a construcao. */
+const anotarMs27 = (nota: string) => {
+  const global = globalThis as { __ms27?: string[] };
+  global.__ms27 ??= [];
+  if (global.__ms27.at(-1) !== nota) global.__ms27.push(nota);
+};
+const temMs27 = (valor: unknown) => (JSON.stringify(valor) ?? "").includes("Tarefa MS27");
+
 const relogio = relogioDoServico();
 /** Os comandos da tela vão para o menu do Mac. Sem app por baixo, não há menu a montar. */
 const publicarNoMenu = (commands: readonly ItemDoMenu[]) =>
@@ -1022,6 +1030,7 @@ function Aplicacao({
       () => semRede.current,
       () => (coberta.current || versaoRecusada.current ? ultimaFalhaQueCobre.current : null),
     );
+    anotarMs27("M1");
     const comCaptura = ligarCapturaAoMotor(
       ligacao.dados,
       ligacao.motor,
@@ -1171,6 +1180,13 @@ function Aplicacao({
   }
   const filaDisponivel = !somenteLeitura || estadoDaCopia.situacao === "dados_de";
   const escrita = filaDisponivel ? tarefasLocais?.escrita : undefined;
+  const retrato = `T(c=${Number(!!cliente)},sr=${Number(somenteLeitura)},${estadoDaCopia.situacao},E=${Number(!!escrita)})`;
+  // O desenho se repete: só a mudança entra na trilha.
+  const retratoMs27 = globalThis as { __ms27T?: string };
+  if (retratoMs27.__ms27T !== retrato) {
+    retratoMs27.__ms27T = retrato;
+    anotarMs27(retrato);
+  }
   // Depois de entrar de novo, uma leitura que passa descobre a tela, e as que falharam releem.
   const conferirSessao = useCallback(async () => {
     await cliente?.dados.consultar("minhaConta");

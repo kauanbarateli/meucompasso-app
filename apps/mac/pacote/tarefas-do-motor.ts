@@ -28,6 +28,14 @@ import {
 import { criarEnvioNaTela } from "./envio.ts";
 import { criarSincronizacaoDoMac } from "./sincronizacao.ts";
 
+/** Só no diagnóstico do MS-27: a ordem do que a página fez. Não vai para a construcao. */
+const anotarMs27 = (nota: string) => {
+  const global = globalThis as { __ms27?: string[] };
+  global.__ms27 ??= [];
+  if (global.__ms27.at(-1) !== nota) global.__ms27.push(nota);
+};
+const temMs27 = (valor: unknown) => (JSON.stringify(valor) ?? "").includes("Tarefa MS27");
+
 const CONSULTAS_LOCAIS = new Set([
   "tarefasDeHoje",
   "tarefasDoSeuDia",
@@ -270,6 +278,9 @@ export function ligarTarefasAoMotor(
       temAlteracaoLocal = visao.registros.some(
         (linha) => linha.type === "tarefa" && linha.situacao !== "em_dia",
       );
+      anotarMs27(
+        `V(t=${visao.registros.filter((linha) => linha.type === "tarefa").length},p=${visao.pendencias.length},alt=${Number(temAlteracaoLocal)})`,
+      );
       const primeiras = primeirasParadas(visao);
       estados = new Map(
         visao.registros
@@ -386,9 +397,16 @@ export function ligarTarefasAoMotor(
     },
     async consultar(nome, parametros, opcoes) {
       if (opcoes?.somenteServico) return base.consultar(nome, parametros, opcoes);
+      const ms27 = nome === "tarefasDeHoje";
+      if (ms27) anotarMs27("Mq?");
       await primeiraLeitura;
+      if (ms27)
+        anotarMs27(
+          `Mq(r=${Number(!semRede())},a=${Number(temAlteracaoLocal)},l=${Number(aceitaDadosLocais())})`,
+        );
       if (aceitaDadosLocais() && (semRede() || temAlteracaoLocal)) {
         const local = await lerSeDisponivel(nome, parametros);
+        if (ms27) anotarMs27(local === undefined ? "Mlocx" : `Mloc${temMs27(local) ? "+" : "-"}`);
         if (local !== undefined) {
           if (!semRede() && ["listaDeTarefas", "tarefasDeHoje", "tarefasDoSeuDia"].includes(nome)) {
             const chave = chaveDaLeitura(nome, parametros);

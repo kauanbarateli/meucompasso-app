@@ -23,6 +23,14 @@ import {
 import { avisoSemServico } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 
+/** Só no diagnóstico do MS-27: a ordem do que a página fez. Não vai para a construcao. */
+const anotarMs27 = (nota: string) => {
+  const global = globalThis as { __ms27?: string[] };
+  global.__ms27 ??= [];
+  if (global.__ms27.at(-1) !== nota) global.__ms27.push(nota);
+};
+const temMs27 = (valor: unknown) => (JSON.stringify(valor) ?? "").includes("Tarefa MS27");
+
 const CONTRATO = "ponte-mac/v1";
 
 const objeto = (valor: unknown): valor is Record<string, unknown> =>
@@ -171,7 +179,15 @@ export function canalComCopia(
       canal.preservarSemInternet?.(pedido) === true,
     async postMessage(pedido, opcoes) {
       // O sinal de quem deixou de olhar segue até a ponte.
+      const ms27 = objeto(pedido) && pedido.type === "consultar" && pedido.name === "tarefasDeHoje";
+      if (ms27) anotarMs27("C?");
       const resposta = await canal.postMessage(pedido, opcoes);
+      if (ms27 && objeto(resposta))
+        anotarMs27(
+          resposta.ok === true
+            ? `Csrv${temMs27(resposta.data) ? "+" : "-"}`
+            : `Cerr:${objeto(resposta.error) ? String(resposta.error.code) : "?"}`,
+        );
       if (objeto(pedido) && pedido.type === "conta") {
         contaAtual =
           objeto(resposta) && resposta.ok === true && typeof resposta.account === "string"
@@ -238,6 +254,7 @@ export function canalComCopia(
                   id: identificador(tarefaPedida.parse(pedido.params).id),
                 }));
         if (!podeLerCopia()) return resposta;
+        if (ms27) anotarMs27(`Ccop${temMs27(data) ? "+" : "-"}`);
         const local = { contract: CONTRATO, ok: true, data };
         respostasLocais.set(local, {
           codigo: "sem_internet",

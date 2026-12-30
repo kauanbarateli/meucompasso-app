@@ -550,13 +550,51 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       const titular = rows[0]?.id as Id;
       const adicionar = `(${MAIS_TAREFA} || ${botaoLigado("Adicionar tarefa")})`;
       const noServico = () =>
-        banco.comoPessoa(titular, async (base) =>
-          (await base.selectFrom("tasks").select("id").where("owner_id", "=", titular)
-            .where("title", "=", titulo).execute()).length,
+        banco.comoPessoa(
+          titular,
+          async (base) =>
+            (
+              await base
+                .selectFrom("tasks")
+                .select("id")
+                .where("owner_id", "=", titular)
+                .where("title", "=", titulo)
+                .execute()
+            ).length,
         );
       const notas: string[] = [];
       let app = await abrir(contaNova);
-      const viu = (cond: string) => app.ate(cond).then(() => "sim", () => "nao");
+      const viu = (cond: string) =>
+        app.ate(cond).then(
+          () => "sim",
+          () => "nao",
+        );
+      /** A fila como está no disco, lida pela ponte: as linhas são cifradas. */
+      const guardada = () =>
+        app
+          .js<string>(`
+          const ponte = window.webkit.messageHandlers.ponte;
+          let depois = null, revisao = null, naCopia = 0;
+          const fila = [];
+          do {
+            const r = await ponte.postMessage(
+              { contract: "ponte-mac/v1", type: "copia", action: "motorLer", depois, revisao });
+            if (!r?.ok) return "erro " + r?.error?.code;
+            for (const { id, valor } of r.data.linhas) {
+              const dela = JSON.stringify(valor).includes(${JSON.stringify(titulo)});
+              if (id.startsWith("fila.")) {
+                const p = valor.pendencia;
+                fila.push(p.comando.command + "/" + p.estado + "/env=" + Number(p.enviada) + (dela ? "/ESTA" : ""));
+              } else if (id.startsWith("copia.tarefa~") && dela) naCopia++;
+            }
+            revisao = r.data.revisao;
+            depois = r.data.proxima;
+          } while (depois !== null);
+          return "[" + fila.join(",") + "] copia=" + naCopia;
+        `)
+          .catch((erro) => `falhou ${String(erro).slice(0, 60)}`);
+      const trilha = () =>
+        app.js<string>(`return (globalThis.__ms27 ?? []).join(" ").slice(0, 520);`);
       try {
         await app.ate(adicionar);
         await copiaPublicada(pastaDaCopia(contaNova, titular));
@@ -575,10 +613,12 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
         await app.ate(comTexto("Tarefa salva neste Mac"));
         await app.js(clicar("Voltar ao painel"));
         await app.ate(caixa);
-        notas.push(`antes: servico=${await noServico()}`);
+        notas.push(`antes: servico=${await noServico()} fila=${await guardada()}`);
         await encerrar(app);
         app = await abrir(contaNova);
         notas.push(`reaberto: painel=${await viu(comTexto(titulo))}`);
+        notas.push(`fila=${await guardada()}`);
+        notas.push(`trilha=${await trilha()}`);
         await app.js('window.dispatchEvent(new Event("focus"));');
         await pausa(3_000);
         notas.push(`apos foco=${await viu(comTexto(titulo))}`);
@@ -589,14 +629,19 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
         await app.ate(comTexto("Tarefas de hoje"));
         notas.push(`volta ao painel=${await viu(comTexto(titulo))}`);
         const texto = (await app.texto()).replace(/\s+/g, " ");
-        notas.push(`tela=${texto.slice(0, 260)}`);
+        notas.push(
+          `tela=${texto.slice(texto.indexOf("Tarefas de hoje"), texto.indexOf("Tarefas de hoje") + 120)}`,
+        );
         rede.controle.fora = false;
         await app.js('window.dispatchEvent(new Event("focus"));');
-        await expect.poll(noServico, { timeout: 30_000 }).toBe(1).catch(() => {});
+        await expect
+          .poll(noServico, { timeout: 30_000 })
+          .toBe(1)
+          .catch(() => {});
         notas.push(`com rede: servico=${await noServico()} painel=${await viu(comTexto(titulo))}`);
         await app.fechar();
       } catch (erro) {
-        notas.push(`parou: ${String(erro).replace(/\s+/g, " ").slice(0, 500)}`);
+        notas.push(`parou: ${String(erro).replace(/\s+/g, " ").slice(0, 300)}`);
       } finally {
         rede.controle.fora = false;
         await banco.fechar();

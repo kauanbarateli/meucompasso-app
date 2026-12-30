@@ -61,6 +61,15 @@ export type {
   AcaoRegistradaDaTarefa,
   ColunaRegistradaDaTarefa,
 } from "./lib/acoes-registradas.tsx";
+
+/** Só no diagnóstico do MS-27: a ordem do que a página fez. Não vai para a construcao. */
+const anotarMs27 = (nota: string) => {
+  const global = globalThis as { __ms27?: string[] };
+  global.__ms27 ??= [];
+  if (global.__ms27.at(-1) !== nota) global.__ms27.push(nota);
+};
+const temMs27 = (valor: unknown) => (JSON.stringify(valor) ?? "").includes("Tarefa MS27");
+
 export { RascunhoRecuperado, ResolverConflito } from "./lib/conflito-de-sincronizacao.tsx";
 export type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
@@ -223,6 +232,10 @@ function useEstadoDeTarefas(
   });
   const guardadasDoSeuDia = useRef(new Map<string, TarefaDoDia>());
   useEffect(() => {
+    if (dados) anotarMs27(`P${temMs27(dados) ? "+" : "-"}`);
+  }, [dados]);
+  useEffect(() => {
+    anotarMs27(`Pe${Number(!!escrita)}`);
     if (!escrita) return;
     const parar = escrita.observar(() => {
       void revalidar();
