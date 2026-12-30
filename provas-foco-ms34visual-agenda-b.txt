@@ -1,0 +1,4 @@
+provas/foco-ms34visual-agenda-b (6d2e9b5bb048c9677af6e05c0d9f2abc47b9dba6): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 178 s, 34 passaram, 0 falharam, 8 pulados
