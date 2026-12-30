@@ -1,0 +1,4 @@
+provas/foco-p2h-telas (482b920b61993067cb860a523bb553436736bdf1): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 181 s, 50 passaram, 0 falharam, 24 pulados
