@@ -1,0 +1,248 @@
+import { expect, type Page, test } from "@playwright/test";
+
+test("O Mac lê a cópia de Hoje e da Lista durante a queda e volta ao serviço", async ({ page }) => {
+  await page.goto("/?semInternet=sim&hora=2026-03-16T14:00:00.000Z");
+  await expect(
+    page.locator(".tarefas-de-hoje").getByText("Tarefa guardada neste Mac"),
+  ).toBeVisible();
+  await expect(page.locator(".seu-dia").getByText("Tarefa guardada neste Mac")).toBeVisible();
+  await expect(
+    page.getByText(
+      /Dados de .*Você pode consultar as tarefas\. Para criar ou editar, conecte-se à internet/,
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Disponível sem internet", { exact: true })).toBeVisible();
+  const adicionar = page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first();
+  await expect(adicionar).toBeDisabled();
+  await expect(adicionar).toHaveAccessibleDescription("É preciso internet para salvar.");
+  await page.locator('#menu-destinos a[href="/tarefas"]').click();
+  await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
+  const nova = page.getByRole("button", { name: "Nova tarefa", exact: true });
+  await expect(nova).toBeDisabled();
+  await expect(nova).toHaveAccessibleDescription("É preciso internet para salvar.");
+  await page.getByRole("button", { name: "Tarefa guardada neste Mac", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Detalhes da tarefa", exact: true }),
+  ).toBeVisible();
+  const salvar = page.getByRole("button", { name: "Salvar", exact: true });
+  await expect(salvar).toBeDisabled();
+  await expect(salvar).toHaveAccessibleDescription("É preciso internet para salvar.");
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(page.getByText("Tarefa guardada neste Mac")).toHaveCount(0);
+  await expect(page.getByText(/Dados de /)).toHaveCount(0);
+});
+
+test("o Mac lê a cópia com a hora do serviço e retira o horário na volta da rede", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-03-16T23:50:00Z"));
+  await page.goto("/?semInternet=sim&hora=2026-03-16T21:00:00.000Z");
+  const bloco = page.locator(".bloco-registrado").filter({ hasText: "Tarefas de hoje" });
+  await expect(bloco.getByText("Dados de 18:00", { exact: true })).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
+
+  await page.clock.setFixedTime(new Date("2026-03-17T01:05:00Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(bloco.getByText("Dados de 18:00", { exact: true })).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.horaDoServico = "2026-03-16T22:10:00.000Z";
+    window.ponteSimulada.semInternet = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(bloco.getByText("Tarefa guardada neste Mac")).toHaveCount(0);
+  await expect(bloco.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
+  await expect(bloco.getByText(/Dados de /)).toHaveCount(0);
+});
+
+test("o Mac só lê a cópia depois de o serviço confirmar o aceite", async ({ page }) => {
+  await page.goto("/?acesso=conectado&aceite=pendente");
+  const aceite = page.getByRole("heading", { name: "Há um texto novo para aceitar" });
+  const conferir = page.getByRole("button", { name: "Já aceitei" });
+  await expect(aceite).toBeVisible();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = true;
+  });
+  await conferir.click();
+  await expect(page.getByText("É preciso internet para conferir o aceite.")).toBeVisible();
+  await expect(aceite).toBeVisible();
+  await expect(
+    page.locator(".tarefas-de-hoje").getByText("Tarefa guardada neste Mac"),
+  ).toBeHidden();
+  await expect(page.locator(".seu-dia").getByText("Tarefa guardada neste Mac")).toBeHidden();
+  await expect(page.getByText("Tarefa guardada neste Mac").filter({ visible: true })).toHaveCount(
+    0,
+  );
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = false;
+    window.ponteSimulada.aceitar();
+  });
+  await conferir.click();
+  await expect(aceite).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+});
+
+test("o Mac não lê a cópia nem descobre a sessão com recibo de envio anterior à recusa", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  await page.getByLabel("O que você precisa fazer?").fill("Tarefa com recibo atrasado");
+  await page.evaluate(() => window.ponteSimulada.segurarProximoEnvio());
+  await page.getByRole("button", { name: "Salvar tarefa" }).click();
+  await expect.poll(() => page.evaluate(() => window.ponteSimulada.temEnvioSegurado())).toBe(true);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  const sessao = page.getByText("A sessão acabou. Entre de novo para continuar.");
+  await expect(sessao).toBeVisible();
+  await page.evaluate(async () => {
+    window.ponteSimulada.entregarEnvio();
+    await new Promise<void>((passou) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => passou())),
+    );
+  });
+
+  await expect(sessao).toBeVisible();
+  await expect(
+    page.locator(".tarefas-de-hoje").getByText("Tarefa com recibo atrasado", { exact: true }),
+  ).toBeHidden();
+  await expect(
+    page.locator(".seu-dia").getByText("Tarefa com recibo atrasado", { exact: true }),
+  ).toBeHidden();
+  await expect(
+    page.getByText("Tarefa com recibo atrasado", { exact: true }).filter({ visible: true }),
+  ).toHaveCount(0);
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
+  await expect(sessao).toBeHidden();
+});
+
+for (const caso of [
+  { nome: "cópia pronta", situacao: null, titulo: "Disponível sem internet" },
+  {
+    nome: "recarga recusada",
+    situacao: { situacao: "carregando", aviso: "copia_perdida" },
+    titulo: "A cópia deste Mac foi perdida",
+  },
+  {
+    nome: "chave bloqueada",
+    situacao: { situacao: "chave_bloqueada" },
+    titulo: "O macOS bloqueou a chave da cópia",
+  },
+  {
+    nome: "disco cheio",
+    situacao: { situacao: "sem_espaco" },
+    titulo: "Sem espaço no Mac",
+  },
+]) {
+  async function abrirSemRede(page: Page, consumo = false) {
+    if (caso.situacao) {
+      await page.addInitScript((situacao) => {
+        let instalada: unknown;
+        Object.defineProperty(window, "webkit", {
+          configurable: true,
+          get: () => instalada,
+          set: (valor: {
+            messageHandlers: { ponte: { postMessage: (pedido: unknown) => Promise<unknown> } };
+          }) => {
+            instalada = valor;
+            const ponte = valor.messageHandlers.ponte;
+            const original = ponte.postMessage;
+            ponte.postMessage = (pedido: unknown) => {
+              const mensagem = pedido as { type: string; action: string };
+              if (mensagem.type === "copia" && window.ponteSimulada.semInternet) {
+                if (mensagem.action === "situacao") {
+                  return Promise.resolve({ contract: "ponte-mac/v1", ok: true, data: situacao });
+                }
+                return Promise.resolve({
+                  contract: "ponte-mac/v1",
+                  ok: false,
+                  error: { code: "sem_internet", message: "Sem internet." },
+                });
+              }
+              return original(pedido);
+            };
+          },
+        });
+      }, caso.situacao);
+    }
+    const parametros = consumo ? "&consumo=sim" : "";
+    await page.goto(`/?semInternet=sim&hora=2026-03-16T14:00:00.000Z${parametros}`);
+    await expect(page.getByText(caso.titulo, { exact: true })).toBeVisible();
+  }
+
+  test(`o Mac lê a cópia e percebe a rede voltar sozinho com ${caso.nome}`, async ({ page }) => {
+    await page.clock.install();
+    // A resposta boa pode chegar antes da sonda. Não espere os blocos aqui.
+    await abrirSemRede(page);
+    await page.evaluate(() => {
+      window.ponteSimulada.semInternet = false;
+    });
+
+    await page.clock.runFor(4_000);
+
+    await expect(page.getByText(caso.titulo, { exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Adicionar tarefa" }).first()).toBeEnabled();
+    const consultas = () =>
+      page.evaluate(
+        () =>
+          window.ponteSimulada.pedidos.filter(
+            (tipo) => tipo === "consultar" || tipo === "consultarLote",
+          ).length,
+      );
+    const aoVoltar = await consultas();
+    await page.clock.runFor(35_000);
+    expect(await consultas()).toBe(aoVoltar);
+  });
+
+  if (caso.situacao && caso.situacao.situacao !== "sem_espaco") continue;
+  for (const modo of ["sonda", "foco"]) {
+    test(`o Mac lê a cópia sem esconder o Painel na volta por ${modo} com ${caso.nome}`, async ({
+      page,
+    }) => {
+      if (modo === "sonda") await page.clock.install();
+      await abrirSemRede(page, true);
+      const painel = page.locator(".painel:not(.painel-espera)");
+      await expect(painel).toBeAttached();
+      const leitura = await painel.evaluateHandle((original) => {
+        let interrompida = false;
+        const observar = new MutationObserver(() => {
+          if (!original.isConnected || document.querySelector(".painel-espera"))
+            interrompida = true;
+        });
+        observar.observe(document, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+        window.ponteSimulada.semInternet = false;
+        return () => {
+          observar.disconnect();
+          return original.isConnected && !interrompida;
+        };
+      });
+      if (modo === "sonda") await page.clock.runFor(4_000);
+      else await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(page.getByText(caso.titulo, { exact: true })).toBeHidden();
+      await expect(painel.getByRole("button", { name: "Adicionar tarefa" }).first()).toBeEnabled();
+      await expect(painel).toHaveClass(/panorama/);
+      expect(await leitura.evaluate((continua) => continua())).toBe(true);
+    });
+  }
+}
