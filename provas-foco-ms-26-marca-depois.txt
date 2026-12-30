@@ -1,0 +1,6 @@
+provas/foco-ms-26-marca-depois (dc5911cf8fdef320fbc23ccf7955441b10c17a6d): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 113 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"cores-da-assinatura","porProjeto":{"mac-casca-chromium":{"ok":4,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T15:48:31.326Z","duration":18781.880999999998,"expected":8,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
