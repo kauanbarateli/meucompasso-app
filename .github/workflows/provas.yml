@@ -1,0 +1,1790 @@
+# Provas fora do Mac. Repositório público: tudo o que este fluxo imprime qualquer pessoa lê.
+# Saem só contagens e nomes de testes. Nenhum segredo entra aqui.
+# O arquivo se basta: roda em qualquer commit, sem depender de arquivo que o commit não tenha.
+name: provas
+
+on:
+  push:
+    branches: ["provas/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provas-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+# Só cinco trabalhos de macOS rodam ao mesmo tempo. O ramo diz o que roda:
+#   provas/<rótulo>-<commit>              só o Linux
+#   provas/mac-<rótulo>-<commit>          Linux e Mac
+#   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
+#   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-ensaio-<rótulo>         o app assinado, com tela, serviço e banco de verdade
+#   provas/so-mac-casca-<rótulo>          só a casca, numa máquina da Apple
+#   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
+#   provas/foco-<rótulo>                  prova curta: os poucos roteiros e testes de .github/foco.json
+#   provas/foco-tipos-<rótulo>            só tipos, estilo e fronteiras
+#   provas/uso-<rótulo>                   o ambiente de uso: tipos, o roteiro:uso, atualizar e subir de verdade
+#   provas/carga-<rótulo>                 25 pessoas com perfil completo e fornecedores mudos, uns 45 min
+#   provas/foco-ensaio-publicacao         o ensaio inteiro da publicação, com dois bancos e a hospedagem de mentira
+#   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
+#   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
+jobs:
+  # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
+  plano:
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: tempos
+        run: |
+          git init --quiet tempos
+          git -C tempos fetch --quiet --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" resultados &&
+            git -C tempos show FETCH_HEAD:tempos.json > tempos.json || echo '{}' > tempos.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plano
+          path: tempos.json
+          retention-days: 1
+
+  tipos:
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && (!startsWith(github.ref_name, 'provas/foco-') || startsWith(github.ref_name, 'provas/foco-tipos-'))) && !startsWith(github.ref_name, 'provas/carga-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: tipos
+        shell: bash
+        run: pnpm tipos 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: estilo
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: pnpm estilo 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: fronteiras
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: pnpm fronteiras 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const segundos = Math.round(Date.now() / 1000 - Number(INICIO));
+          const parte = { nome: "tipos", situacao: SITUACAO, segundos };
+          // O motivo vai para o ramo de resultados: ler o registro do trabalho exige entrar no GitHub.
+          const arquivo = join(RUNNER_TEMP, "saida.log");
+          if (SITUACAO !== "success" && existsSync(arquivo)) {
+            const linhas = readFileSync(arquivo, "utf8")
+              .replace(/\u001b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((linha) => linha.trimEnd().slice(0, 300))
+              .filter(Boolean);
+            const erro = /error|failed|falh|not found|can't resolve|✖/i;
+            const primeira = linhas.findIndex((linha) => erro.test(linha) && !/\b0 (errors|problems)/.test(linha));
+            parte.nomes = primeira < 0 ? linhas.slice(-40) : linhas.slice(Math.max(0, primeira - 2), primeira + 45);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-tipos
+          path: parte.json
+          retention-days: 1
+
+  # Os testes de apps/mac rodam no trabalho `testes-mac`, menos os que usam banco, que rodam aqui.
+  testes:
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
+    needs: plano
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plano
+          path: plano
+      # O registro de imagens às vezes recusa por excesso de pedidos: três tentativas, com espera.
+      - name: imagem do banco
+        run: |
+          imagem=$(sed -n 's/^ *image: *//p' infra/banco/compose.yaml)
+          for espera in 5 20 0; do
+            docker pull --quiet "$imagem" && exit 0
+            sleep "$espera"
+          done
+          echo "::error::A imagem do banco não baixou em três tentativas."
+          exit 1
+      - run: echo "PROVA=$(date +%s)" >> "$GITHUB_ENV"
+      # A saída da suíte não vai para a tela: a mensagem de um erro pode trazer conteúdo.
+      - name: suíte
+        env:
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { execFileSync, spawnSync } from "node:child_process";
+          import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
+          import { join, relative } from "node:path";
+          const { PARTE, TOTAL, RUNNER_TEMP } = process.env;
+
+          const tempos = existsSync("plano/tempos.json")
+            ? JSON.parse(readFileSync("plano/tempos.json", "utf8"))
+            : {};
+          // Os mais demorados primeiro, cada um na parte mais leve. Arquivo sem tempo conta como o do meio.
+          function minhaParte(todos, tipo) {
+            const conhecidos = todos.map((nome) => tempos[`${tipo}:${nome}`]).filter(Boolean).sort((a, b) => a - b);
+            const meio = conhecidos[Math.floor(conhecidos.length / 2)] ?? 1;
+            const peso = (nome) => tempos[`${tipo}:${nome}`] ?? meio;
+            const caixas = Array.from({ length: Number(TOTAL) }, () => ({ soma: 0, arquivos: [] }));
+            for (const nome of [...todos].sort((a, b) => peso(b) - peso(a) || (a < b ? -1 : 1))) {
+              const leve = caixas.reduce((menor, caixa) => (caixa.soma < menor.soma ? caixa : menor));
+              leve.arquivos.push(nome);
+              leve.soma += peso(nome);
+            }
+            const arquivos = caixas[Number(PARTE) - 1].arquivos;
+            // Sem arquivo, o executor rodaria tudo.
+            if (arquivos.length === 0) process.exit(1);
+            writeFileSync(join(RUNNER_TEMP, "divisao.json"), JSON.stringify({ todos, arquivos }));
+            return arquivos;
+          }
+
+          const lista = join(RUNNER_TEMP, "lista.json");
+          // workflows.test.ts lê os fluxos do projeto, que esta cópia pública não leva: roda antes, fora daqui.
+          // De apps/mac, só os testes com banco rodam aqui: a máquina da Apple não tem Docker.
+          const fora = ["--exclude", "apps/mac/**/!(*.banco).test.*", "--exclude", "infra/publicacao/tests/workflows.test.ts"];
+          execFileSync("pnpm", ["vitest", "list", "--filesOnly", `--json=${lista}`, ...fora], { stdio: "ignore" });
+          const todos = [
+            ...new Set(JSON.parse(readFileSync(lista, "utf8")).map(({ file }) => relative(process.cwd(), file))),
+          ];
+          const saida = `--outputFile=${join(RUNNER_TEMP, "vitest.json")}`;
+          const fim = spawnSync(
+            "pnpm",
+            ["vitest", "run", ...minhaParte(todos, "testes"), ...fora, "--reporter=json", saida],
+            { stdio: ["ignore", "ignore", openSync(join(RUNNER_TEMP, "vitest.erro"), "w")] },
+          );
+          process.exit(fim.status ?? 1);
+          FIM
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join, relative } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, PARTE, TOTAL, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 300);
+          // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
+          const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
+          const parte = {
+            nome: `testes-${PARTE}de${TOTAL}`,
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "vitest.json");
+          if (existsSync(arquivo)) {
+            Object.assign(parte, { passaram: 0, falharam: 0, pulados: 0, nomes: [] });
+            for (const um of JSON.parse(readFileSync(arquivo, "utf8")).testResults) {
+              const onde = relative(process.cwd(), um.name);
+              let caidos = 0;
+              for (const teste of um.assertionResults) {
+                if (teste.status === "passed") parte.passaram += 1;
+                else if (teste.status === "failed") {
+                  caidos += 1;
+                  parte.nomes.push(`${onde} › ${umaLinha(teste.fullName)}${porque(teste.failureMessages?.[0])}`);
+                } else parte.pulados += 1;
+              }
+              if (um.status === "failed" && caidos === 0) {
+                caidos = 1;
+                parte.nomes.push(`${onde} › (o arquivo não rodou)`);
+              }
+              parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              const erro = linhas.find((linha) => /Error|error:/.test(linha));
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(erro)}`);
+            }
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of parte.nomes) console.log(`  ${nome}`);
+            anotar(parte.nomes);
+          } else {
+            parte.situacao = "failure";
+            anotar([`${parte.nome}: A suíte não chegou a escrever o relatório.`]);
+          }
+          const divisao = join(RUNNER_TEMP, "divisao.json");
+          const { PROVA } = process.env;
+          if (PROVA) parte.preparo = Number(PROVA) - Number(INICIO);
+          if (existsSync(divisao)) Object.assign(parte, JSON.parse(readFileSync(divisao, "utf8")));
+          if (existsSync(arquivo)) {
+            parte.tempos = {};
+            parte.rodaram = [];
+            for (const um of JSON.parse(readFileSync(arquivo, "utf8")).testResults) {
+              const onde = relative(process.cwd(), um.name);
+              parte.rodaram.push(onde);
+              if (um.endTime > um.startTime) parte.tempos[`testes:${onde}`] = (um.endTime - um.startTime) / 1000;
+            }
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-testes-${{ matrix.parte }}
+          path: parte.json
+          retention-days: 1
+
+  # `build` é `next build` seguido de `verificar-producao`.
+  compilacao:
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `shell: bash` liga o pipefail: a compilação que falha continua reprovando o trabalho.
+      - name: compilar
+        shell: bash
+        env:
+          # Aqui só se prova que compila: a trava dos textos pendentes continua valendo para publicar.
+          COMPILACAO_DE_PROVA: "1"
+        run: pnpm --filter @app/web build 2>&1 | tee "$RUNNER_TEMP/saida.log"
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const segundos = Math.round(Date.now() / 1000 - Number(INICIO));
+          const parte = { nome: "compilacao", situacao: SITUACAO, segundos };
+          // O motivo vai para o ramo de resultados: ler o registro do trabalho exige entrar no GitHub.
+          const arquivo = join(RUNNER_TEMP, "saida.log");
+          if (SITUACAO !== "success" && existsSync(arquivo)) {
+            const linhas = readFileSync(arquivo, "utf8")
+              .replace(/\u001b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((linha) => linha.trimEnd().slice(0, 300))
+              .filter(Boolean);
+            const erro = /error|failed|falh|not found|can't resolve|✖/i;
+            const primeira = linhas.findIndex((linha) => erro.test(linha) && !/\b0 (errors|problems)/.test(linha));
+            parte.nomes = primeira < 0 ? linhas.slice(-40) : linhas.slice(Math.max(0, primeira - 2), primeira + 45);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-compilacao
+          path: parte.json
+          retention-days: 1
+
+  # Cada parte compila o seu: passar a compilação de um trabalho para os outros alongaria a espera.
+  roteiro:
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
+    needs: plano
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - run: pnpm --filter @app/web roteiro:compilar
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plano
+          path: plano
+      - run: echo "PROVA=$(date +%s)" >> "$GITHUB_ENV"
+      # A saída do roteiro não vai para a tela: a mensagem de um erro pode trazer conteúdo.
+      - name: roteiro
+        env:
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+          # Nos ramos `provas/w4-*`, um trabalhador por processador, para comparar os resultados.
+          TRABALHADORES: ${{ startsWith(github.ref_name, 'provas/w4-') && '4' || '1' }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: |
+          node --input-type=module <<'FIM'
+          import { execFileSync, spawnSync } from "node:child_process";
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { PARTE, TOTAL, RUNNER_TEMP, TRABALHADORES } = process.env;
+
+          const tempos = existsSync("plano/tempos.json")
+            ? JSON.parse(readFileSync("plano/tempos.json", "utf8"))
+            : {};
+          // Os mais demorados primeiro, cada um na parte mais leve. Arquivo sem tempo conta como o do meio.
+          function minhaParte(todos, tipo) {
+            const conhecidos = todos.map((nome) => tempos[`${tipo}:${nome}`]).filter(Boolean).sort((a, b) => a - b);
+            const meio = conhecidos[Math.floor(conhecidos.length / 2)] ?? 1;
+            const peso = (nome) => tempos[`${tipo}:${nome}`] ?? meio;
+            const caixas = Array.from({ length: Number(TOTAL) }, () => ({ soma: 0, arquivos: [] }));
+            for (const nome of [...todos].sort((a, b) => peso(b) - peso(a) || (a < b ? -1 : 1))) {
+              const leve = caixas.reduce((menor, caixa) => (caixa.soma < menor.soma ? caixa : menor));
+              leve.arquivos.push(nome);
+              leve.soma += peso(nome);
+            }
+            const arquivos = caixas[Number(PARTE) - 1].arquivos;
+            // Sem arquivo, o executor rodaria tudo.
+            if (arquivos.length === 0) process.exit(1);
+            writeFileSync(join(RUNNER_TEMP, "divisao.json"), JSON.stringify({ todos, arquivos }));
+            return arquivos;
+          }
+
+          const lista = join(RUNNER_TEMP, "lista.json");
+          const playwright = ["--filter", "@app/web", "exec", "playwright", "test"];
+          execFileSync(
+            "pnpm",
+            [...playwright, "--config", "playwright.roteiro.config.ts", "--list", "--reporter=json"],
+            { stdio: "ignore", env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: lista } },
+          );
+          const todos = JSON.parse(readFileSync(lista, "utf8")).suites.map(({ file }) => file);
+          // Ancorado na pasta: `painel.spec.ts` também é o fim de `conta-e-painel.spec.ts`.
+          const filtros = minhaParte(todos, "roteiro").map((nome) => `roteiro/${nome.replaceAll(".", "\\.")}$`);
+          const fim = spawnSync(
+            "pnpm",
+            ["--filter", "@app/web", "roteiro", ...filtros, `--workers=${TRABALHADORES}`, "--reporter=json"],
+            { stdio: "ignore" },
+          );
+          process.exit(fim.status ?? 1);
+          FIM
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, PARTE, TOTAL, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 300);
+          // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
+          const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
+          const parte = {
+            nome: `roteiro-${PARTE}de${TOTAL}`,
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "roteiro.json");
+          if (existsSync(arquivo)) {
+            const { stats, errors, suites } = JSON.parse(readFileSync(arquivo, "utf8"));
+            const nomes = [];
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) {
+                for (const teste of spec.tests) {
+                  if (teste.status !== "unexpected") continue;
+                  nomes.push(`[${teste.projectName}] ${umaLinha([...aqui, spec.title].join(" › "))}${porque((teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · "))}`);
+                }
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+            if (errors.length > 0) nomes.push("(erro fora de qualquer teste)");
+            Object.assign(parte, {
+              passaram: stats.expected + stats.flaky,
+              falharam: stats.unexpected + errors.length,
+              pulados: stats.skipped,
+              nomes,
+            });
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of nomes) console.log(`  ${nome}`);
+            anotar(nomes);
+          } else {
+            parte.situacao = "failure";
+            anotar([`${parte.nome}: O roteiro não chegou a escrever o relatório.`]);
+          }
+          const divisao = join(RUNNER_TEMP, "divisao.json");
+          const { PROVA } = process.env;
+          if (PROVA) parte.preparo = Number(PROVA) - Number(INICIO);
+          if (existsSync(divisao)) Object.assign(parte, JSON.parse(readFileSync(divisao, "utf8")));
+          if (existsSync(arquivo)) {
+            const { suites } = JSON.parse(readFileSync(arquivo, "utf8"));
+            const duracao = (grupo) =>
+              grupo.specs
+                .flatMap((spec) => spec.tests)
+                .flatMap((teste) => teste.results ?? [])
+                .reduce((soma, { duration }) => soma + duration / 1000, 0) +
+              (grupo.suites ?? []).reduce((soma, filho) => soma + duracao(filho), 0);
+            parte.rodaram = suites.map(({ file }) => file);
+            parte.tempos = Object.fromEntries(suites.map((um) => [`roteiro:${um.file}`, duracao(um)]));
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      # Só quando falha, e por três dias. O roteiro só usa dado sintético.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: falhas-roteiro-${{ matrix.parte }}
+          path: test-results/roteiro
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-roteiro-${{ matrix.parte }}
+          path: parte.json
+          retention-days: 1
+
+  # O ensaio inteiro da publicação. Contêineres e servidores ficam no ar entre as etapas: um trabalho só.
+  ensaio-publicacao:
+    if: ${{ startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A busca de segredos recusa histórico cortado, e o checkout corta até o de um commit só.
+      - run: git fetch --unshallow --no-tags origin "$GITHUB_REF"
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      # O ensaio repassa às cópias só PATH, HOME e TMPDIR, e elas instalam sem rede. Os pacotes
+      # têm de estar no lugar padrão, e não no que o action-setup aponta por PNPM_HOME.
+      - run: env -u PNPM_HOME -u XDG_DATA_HOME pnpm install --frozen-lockfile
+      - name: ensaiar
+        run: |
+          set -o pipefail
+          node infra/publicacao/ensaio.ts --registro "$RUNNER_TEMP/ensaio.md" --fluxo .github/publicar.yml 2>&1 | tee "$RUNNER_TEMP/ensaio.txt"
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const linhas = (nome) => existsSync(join(RUNNER_TEMP, nome))
+            ? readFileSync(join(RUNNER_TEMP, nome), "utf8").split("\n").map((linha) => linha.replace(/\u001b\[[0-9;]*m/g, "").trimEnd().slice(0, 240)).filter(Boolean)
+            : [];
+          const registro = linhas("ensaio.md");
+          // Inteiro, vale o registro. Interrompido, o fim da saída, onde está o motivo.
+          const nomes = registro.length > 0 && SITUACAO === "success" ? registro.slice(0, 100) : ["(o ensaio não terminou; o fim da saída)", ...linhas("ensaio.txt").slice(-70)];
+          writeFileSync("parte.json", JSON.stringify({ nome: "ensaio-publicacao", situacao: SITUACAO, segundos: Math.round(Date.now() / 1000 - Number(INICIO)), nomes }));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-ensaio-publicacao
+          path: parte.json
+          retention-days: 1
+
+  carga:
+    if: ${{ startsWith(github.ref_name, 'provas/carga-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O relatório só leva contagens; a saída crua não vai para a tela.
+      - name: carga
+        run: pnpm carga:completa > "$RUNNER_TEMP/carga.saida" 2>&1
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const parte = { nome: "carga", situacao: SITUACAO, segundos: Math.round(Date.now() / 1000 - Number(INICIO)), nomes: [] };
+          const linhas = (arquivo) => readFileSync(arquivo, "utf8").replace(/\u001b\[[0-9;]*m/g, "").split("\n").map((uma) => uma.trimEnd().slice(0, 300)).filter(Boolean);
+          const relatorio = "infra/carga/relatorio-completo.txt";
+          if (existsSync(relatorio)) parte.nomes = linhas(relatorio);
+          else {
+            parte.situacao = "failure";
+            const saida = join(RUNNER_TEMP, "carga.saida");
+            parte.nomes = ["(a carga não chegou ao relatório)", ...(existsSync(saida) ? linhas(saida).slice(-30) : [])];
+          }
+          console.log(parte.nomes.join("\n"));
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-carga
+          path: parte.json
+          retention-days: 1
+
+  # Prova curta: tira do computador do responsável a repetição de poucos cenários.
+  foco:
+    if: ${{ startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && !startsWith(github.ref_name, 'provas/foco-tipos-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Sem roteiro, não precisa de navegador nem de compilar o site.
+      - run: echo "ROTEIROS=$(node -p 'JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).roteiros?.length || 0')" >> "$GITHUB_ENV"
+      - run: |
+          echo "VITRINE=$(node -p 'Number(JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).vitrine === true)')" >> "$GITHUB_ENV"
+      - run: |
+          echo "SCRIPT=$(node -p 'JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).script || ""')" >> "$GITHUB_ENV"
+      - if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' || env.SCRIPT != '' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' || env.SCRIPT != '' }}
+        run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - name: compilar
+        if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' }}
+        run: |
+          set -o pipefail
+          # A vitrine sobe o pacote do Next dela, que ocupa o mesmo .next: um pedido usa um ou outro.
+          if [ "$VITRINE" = 1 ]; then
+            COMPILACAO_DE_PROVA=1 pnpm --filter @app/web vitrine:next:build 2>&1 | tee "$RUNNER_TEMP/compilacao.txt"
+            pnpm --filter @app/web vitrine:build 2>&1 | tee -a "$RUNNER_TEMP/compilacao.txt"
+          else
+            pnpm --filter @app/web roteiro:compilar 2>&1 | tee "$RUNNER_TEMP/compilacao.txt"
+          fi
+      - name: foco
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: |
+          node --input-type=module <<'FIM'
+          import { spawnSync } from "node:child_process";
+          import { openSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { roteiros = [], projetos = [], casos, vezes = 1, testes = [], node = [], vitrine = false, script = "" } = JSON.parse(readFileSync(".github/foco.json", "utf8"));
+          const { RUNNER_TEMP } = process.env;
+          let fim = 0;
+          if (roteiros.length > 0) {
+            const filtros = roteiros.map((nome) => `roteiro/${nome.replaceAll(".", "\\.")}$`);
+            fim = spawnSync(
+              "pnpm",
+              ["--filter", "@app/web", "roteiro", ...filtros, ...projetos.map((um) => `--project=${um}`),
+                ...(casos ? ["--grep", casos] : []), `--repeat-each=${vezes}`, "--workers=1", "--reporter=json"],
+              { stdio: ["ignore", openSync(join(RUNNER_TEMP, "roteiro.saida"), "a"), openSync(join(RUNNER_TEMP, "roteiro.saida"), "a")] },
+            ).status ?? 1;
+          }
+          if (vitrine) {
+            const saida = openSync(join(RUNNER_TEMP, "roteiro.saida"), "a");
+            fim = spawnSync(
+              "pnpm",
+              ["--filter", "@app/web", "vitrine:testar", ...projetos.map((um) => `--project=${um}`),
+                ...(casos ? ["--grep", casos] : []), `--repeat-each=${vezes}`, "--reporter=json"],
+              { stdio: ["ignore", saida, saida], env: { ...process.env, COMPILACAO_DE_PROVA: "1" } },
+            ).status ?? 1;
+          }
+          // Roteiros com configuração própria, que sobem o próprio servidor: conexões e Gmail.
+          // A regressão do Cofre é um pacote à parte, sem serviço: vira um relatório TAP por motor.
+          if (script === "cofre:regressao") {
+            const saida = join(RUNNER_TEMP, "cofre");
+            const pacote = spawnSync("node", ["modules/cofre/tests/empacotar-vetores.ts", saida, "--somente-empacotar"], { encoding: "utf8" });
+            const linhas = [];
+            let certos = 0;
+            let errados = 0;
+            const anotar = (nome, feito) => {
+              if (feito.status === 0) certos += 1;
+              else {
+                errados += 1;
+                const fala = `${feito.stderr}\n${feito.stdout}`.replace(/\u001b\[[0-9;]*m/g, "").split("\n").filter((um) => um.trim());
+                const onde = fala.findIndex((um) => /Error|erro|falh/i.test(um));
+                linhas.push(`not ok ${errados} - ${nome}`, `  error: |-`, ...fala.slice(Math.max(0, onde), Math.max(0, onde) + 6).map((um) => `    ${um.slice(0, 280)}`));
+              }
+            };
+            if (pacote.status !== 0) anotar("empacotar", pacote);
+            else for (const motor of ["chromium", "webkit"]) for (let vez = 1; vez <= vezes; vez += 1)
+              anotar(`cofre-regressao ${motor}`, spawnSync("node", ["apps/web/roteiro/cofre-regressao.ts", saida, motor], { encoding: "utf8", timeout: 600000 }));
+            writeFileSync(join(RUNNER_TEMP, "node-900.tap"), `${[...linhas, `# pass ${certos}`, `# fail ${errados}`, "# skipped 0"].join("\n")}\n`);
+            fim = errados > 0 ? 1 : 0;
+          } else if (script) {
+            const saida = openSync(join(RUNNER_TEMP, "roteiro.saida"), "a");
+            fim = spawnSync(
+              "pnpm",
+              ["--filter", "@app/web", script, ...(casos ? ["--grep", casos] : []), `--repeat-each=${vezes}`, "--reporter=json"],
+              { stdio: ["ignore", saida, saida] },
+            ).status ?? 1;
+          }
+          for (let vez = 1; testes.length > 0 && vez <= vezes; vez += 1) {
+            const saida = spawnSync(
+              "pnpm",
+              ["vitest", "run", ...testes, "--reporter=default", "--reporter=json", `--outputFile.json=${join(RUNNER_TEMP, `vitest-${vez}.json`)}`],
+              { stdio: ["ignore", openSync(join(RUNNER_TEMP, "vitest.saida"), "a"), openSync(join(RUNNER_TEMP, "vitest.erro"), "a")] },
+            ).status ?? 1;
+            fim ||= saida;
+          }
+          // Provas de docs/ usam o executor do próprio Node, um arquivo por vez.
+          for (let vez = 1; node.length > 0 && vez <= vezes; vez += 1) {
+            const saida = spawnSync("node", ["--test", "--test-concurrency=1", "--test-reporter=tap", ...node], {
+              stdio: ["ignore", openSync(join(RUNNER_TEMP, `node-${vez}.tap`), "w"), "ignore"],
+            }).status ?? 1;
+            fim ||= saida;
+          }
+          process.exit(fim);
+          FIM
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
+          const parte = { nome: "foco", situacao: SITUACAO, segundos: Math.round(Date.now() / 1000 - Number(INICIO)), passaram: 0, falharam: 0, pulados: 0 };
+          const quantas = new Map();
+          const caiu = (nome, motivo) => {
+            const antes = quantas.get(nome) ?? { vezes: 0, motivo };
+            quantas.set(nome, { vezes: antes.vezes + 1, motivo: antes.motivo });
+          };
+          const arquivo = join(RUNNER_TEMP, "roteiro.json");
+          let rodou = false;
+          const impressas = new Map();
+          const percurso = [];
+          if (existsSync(arquivo)) {
+            rodou = true;
+            const { stats, errors, suites } = JSON.parse(readFileSync(arquivo, "utf8"));
+            parte.passaram += stats.expected + stats.flaky;
+            parte.falharam += stats.unexpected + errors.length;
+            parte.pulados += stats.skipped;
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) for (const teste of spec.tests) {
+                // O percurso anexa a lista inteira do que falhou, uma linha por quadro.
+                for (const anexo of teste.results?.at(-1)?.attachments ?? []) {
+                  if (anexo.name !== "falhas-do-percurso.txt") continue;
+                  const texto = anexo.body ? Buffer.from(anexo.body, "base64").toString("utf8") : readFileSync(anexo.path, "utf8");
+                  for (const linha of texto.split("\n").filter(Boolean).slice(0, 200)) percurso.push(`percurso: ${umaLinha(linha)}`);
+                }
+                // Registro de diagnóstico que o próprio roteiro montou: inteiro, em pedaços.
+                for (const resultado of teste.results ?? []) for (const { message = "" } of resultado.errors ?? []) {
+                  const registro = /(?:Registro temporário do toque|Âncoras[^:]{0,40}|Medidas? (?:do Painel|por dentro)[^:]{0,40}|(?:Estado|Ponteiro) após falha[^:]{0,30}): (\{.*\})/.exec(message.replace(/\u001b\[[0-9;]*m/g, ""))?.[1] ?? "";
+                  for (let ponto = 0; ponto < Math.min(registro.length, 24000); ponto += 280) percurso.push(`registro ${String(ponto / 280).padStart(3, "0")}: ${registro.slice(ponto, ponto + 280)}`);
+                }
+                if (teste.status === "unexpected") caiu(`[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`, `linha ${(teste.results?.at(-1)?.errors ?? []).find((um) => um.location)?.location.line ?? "?"}: ${(teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · ")}`);
+                // Medidas que o roteiro imprime em JSON, juntas quando iguais e separadas por desfecho.
+                for (const resultado of teste.results ?? []) for (const { text = "" } of resultado.stdout ?? []) for (const linha of text.split("\n")) {
+                  // Fases que o próprio caso escreve, com o tempo: "[clickup] 12.3 s: tarefa aberta".
+                  if (/^\[[a-z-]{2,20}\] \d+\.\d s: /.test(linha)) percurso.push(`fase: ${umaLinha(linha)}`);
+                  if (!/^\{.*\}$|^\[diagnóstico /.test(linha.trim())) continue;
+                  const chave = `${resultado.status === "passed" ? "passou" : "caiu"} ${linha.trim().slice(0, 1200)}`;
+                  impressas.set(chave, (impressas.get(chave) ?? 0) + 1);
+                }
+                // Em que etapa nomeada um caso que caiu parou, e quanto cada uma levou.
+                for (const resultado of teste.results ?? []) {
+                  if (resultado.status === "passed" || resultado.status === "skipped") continue;
+                  const etapas = (resultado.steps ?? []).map((um) => `${umaLinha(um.title)} ${um.duration} ms${um.error ? " (parou aqui)" : ""}`).join(" | ");
+                  const chave = `caiu etapas de "${umaLinha(spec.title)}": ${etapas}`.slice(0, 1200);
+                  if (etapas) impressas.set(chave, (impressas.get(chave) ?? 0) + 1);
+                  // O fim da mensagem diz em que ponto do clique ou da espera ele ficou.
+                  const inteira = (resultado.errors ?? []).map((um) => um.message ?? "").join(" · ").replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim();
+                  if (inteira.length > 300) {
+                    const fim = `caiu fim da mensagem: ${inteira.slice(-900)}`;
+                    impressas.set(fim, (impressas.get(fim) ?? 0) + 1);
+                  }
+                }
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+            for (const erro of errors) caiu("(erro fora de qualquer teste)", erro.message ?? "");
+          }
+          for (const nome of readdirSync(RUNNER_TEMP).filter((um) => /^vitest-\d+\.json$/.test(um))) {
+            rodou = true;
+            const { numPassedTests, numFailedTests, numPendingTests, testResults } = JSON.parse(readFileSync(join(RUNNER_TEMP, nome), "utf8"));
+            parte.passaram += numPassedTests;
+            parte.falharam += numFailedTests;
+            parte.pulados += numPendingTests;
+            for (const um of testResults) {
+              for (const caso of um.assertionResults) if (caso.status === "failed") caiu(caso.fullName, caso.failureMessages?.[0] ?? "");
+              if (um.status === "failed" && !um.assertionResults.some((caso) => caso.status === "failed")) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
+            }
+          }
+          const medidas = [];
+          for (const nome of readdirSync(RUNNER_TEMP).filter((um) => /^node-\d+\.tap$/.test(um))) {
+            rodou = true;
+            const texto = readFileSync(join(RUNNER_TEMP, nome), "utf8");
+            const total = (qual) => Number(new RegExp(`^# ${qual} (\\d+)$`, "m").exec(texto)?.[1] ?? 0);
+            parte.passaram += total("pass");
+            parte.falharam += total("fail");
+            parte.pulados += total("skipped");
+            for (const achado of texto.matchAll(/^\s*not ok \d+ - (.*)$/gm)) {
+              const resto = texto.slice(achado.index, achado.index + 4000);
+              const motivo = /error: (?:\|-?\s*\n)?((?:[^\n]+\n){1,4})/.exec(resto)?.[1] ?? "";
+              caiu(achado[1], `${/location: '([^']+)'/.exec(resto)?.[1]?.split("/").slice(-1)[0] ?? ""} ${motivo}`);
+            }
+            // Medidas que o próprio teste publica, em JSON.
+            for (const [, medida] of texto.matchAll(/^\s*# (\{.*\})$/gm)) medidas.push(`medida: ${medida.slice(0, 600)}`);
+          }
+          parte.nomes = [...quantas].map(([nome, { vezes, motivo }]) => `${vezes}x ${umaLinha(nome)} ⇒ ${umaLinha(motivo)}`);
+          // Nada rodou é vermelho: um filtro errado não pode parecer aprovação.
+          if (!rodou || parte.passaram + parte.falharam === 0) {
+            parte.situacao = "failure";
+            // Diz por quê: a compilação que caiu, ou o que o executor reclamou.
+            const cauda = ["compilacao.txt", "roteiro.saida", "vitest.erro", "vitest.saida"].map((nome) => join(RUNNER_TEMP, nome)).filter((nome) => existsSync(nome))
+              .flatMap((nome) => {
+                const linhas = readFileSync(nome, "utf8").split("\n").map(umaLinha).filter(Boolean);
+                const erro = linhas.findIndex((linha) => /error|failed|erro|cannot find/i.test(linha));
+                return erro < 0 ? [] : linhas.slice(erro, erro + 8);
+              });
+            parte.nomes.push("(nenhum caso rodou: a compilação caiu ou o filtro não achou nada)", ...cauda.slice(0, 16));
+          }
+          for (const nome of parte.nomes.slice(0, 10)) console.log(`::error::${nome.replaceAll("%", "%25")}`);
+          // O que faltou ou sobrou numa comparação: o motivo sozinho só diz "expected [ …(2) ]".
+          const erroDoVitest = join(RUNNER_TEMP, "vitest.erro");
+          if (existsSync(erroDoVitest)) {
+            const difs = readFileSync(erroDoVitest, "utf8").replace(/\u001b\[[0-9;]*m/g, "").split("\n").filter((linha) => /^\s*[-+] +\S/.test(linha) && !/^\s*[-+] (Expected|Received)/.test(linha));
+            medidas.push(...[...new Set(difs)].slice(0, 24).map((linha) => `diferença: ${linha.trim().slice(0, 200)}`));
+          }
+          // Medidas impressas em JSON pelos testes do vitest.
+          const saidaDoVitest = join(RUNNER_TEMP, "vitest.saida");
+          if (existsSync(saidaDoVitest)) for (const linha of readFileSync(saidaDoVitest, "utf8").replace(/\u001b\[[0-9;]*m/g, "").split("\n")) {
+            if (/^\{.*\}$/.test(linha.trim()) && !linha.trim().startsWith('{"evento":')) impressas.set(linha.trim().slice(0, 1200), (impressas.get(linha.trim().slice(0, 1200)) ?? 0) + 1);
+          }
+          const porQuantidade = [...impressas].sort(([, uma], [, outra]) => outra - uma);
+          medidas.push(...porQuantidade.slice(0, 220).map(([chave, quantas]) => `medida ${quantas}x ${chave}`));
+          if (porQuantidade.length > 220) medidas.push(`(mais ${porQuantidade.length - 220} medidas diferentes)`);
+          parte.nomes.push(...medidas, ...percurso);
+          console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+          writeFileSync("parte.json", JSON.stringify(parte));
+          if (parte.situacao !== "success") process.exitCode = 1;
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-foco
+          path: parte.json
+          retention-days: 1
+
+  # O ambiente que o responsável usa, num commit só: as peças dele, o primeiro dia inteiro, e o
+  # subir de verdade, com atualização e uma conta vencida apagada pelo agendador.
+  uso:
+    if: ${{ startsWith(github.ref_name, 'provas/uso-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - name: compilar
+        run: |
+          set -o pipefail
+          pnpm --filter @app/web roteiro:uso:compilar 2>&1 | tee "$RUNNER_TEMP/compilacao.txt"
+      # A saída não vai para a tela: a mensagem de um erro pode trazer conteúdo.
+      - name: roteiro
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: pnpm --filter @app/web roteiro:uso --workers=1 --reporter=json > "$RUNNER_TEMP/roteiro.saida" 2>&1
+      - name: testes
+        if: ${{ !cancelled() }}
+        env:
+          USO_TESTE_COMPLETO: "1"
+        run: >
+          pnpm vitest run infra/uso/tests
+          apps/web/tests/uso-local.test.ts apps/web/tests/ambiente-de-uso.test.tsx
+          apps/web/tests/caixa-de-uso.test.ts apps/web/tests/producao.test.ts
+          apps/web/tests/pedido-de-exclusao.banco.test.ts
+          infra/banco/tests/atualizacao-do-ambiente.banco.test.ts
+          --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+          > "$RUNNER_TEMP/vitest.saida" 2>&1
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
+          const parte = { nome: "uso", situacao: SITUACAO, segundos: Math.round(Date.now() / 1000 - Number(INICIO)), passaram: 0, falharam: 0, pulados: 0, nomes: [] };
+          const caiu = (nome, motivo) => parte.nomes.push(`${umaLinha(nome)} ⇒ ${umaLinha(motivo)}`);
+          const roteiro = join(RUNNER_TEMP, "roteiro.json");
+          if (existsSync(roteiro)) {
+            const { stats, errors, suites } = JSON.parse(readFileSync(roteiro, "utf8"));
+            parte.passaram += stats.expected + stats.flaky;
+            parte.falharam += stats.unexpected + errors.length;
+            parte.pulados += stats.skipped;
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) for (const teste of spec.tests) {
+                if (teste.status !== "unexpected") continue;
+                caiu(`roteiro › ${[...aqui, spec.title].join(" › ")}`, `linha ${(teste.results?.at(-1)?.errors ?? []).find((um) => um.location)?.location.line ?? "?"}: ${(teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · ")}`);
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+            for (const erro of errors) caiu("(erro fora de qualquer teste)", erro.message ?? "");
+          }
+          const fora = join(RUNNER_TEMP, "tempo-fora.txt");
+          if (existsSync(fora)) parte.nomes.push(`medida fora do ar: ${umaLinha(readFileSync(fora, "utf8"))}`);
+          const testes = join(RUNNER_TEMP, "vitest.json");
+          if (existsSync(testes)) {
+            const { numPassedTests, numFailedTests, numPendingTests, testResults } = JSON.parse(readFileSync(testes, "utf8"));
+            parte.passaram += numPassedTests;
+            parte.falharam += numFailedTests;
+            parte.pulados += numPendingTests;
+            for (const um of testResults) {
+              for (const caso of um.assertionResults) if (caso.status === "failed") caiu(caso.fullName, caso.failureMessages?.[0] ?? "");
+              if (um.status === "failed" && !um.assertionResults.some((caso) => caso.status === "failed")) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
+            }
+          }
+          // Metade sem rodar é vermelho: não pode parecer aprovação.
+          if (!existsSync(roteiro) || !existsSync(testes)) {
+            parte.situacao = "failure";
+            const cauda = ["compilacao.txt", "roteiro.saida", "vitest.saida"].map((nome) => join(RUNNER_TEMP, nome)).filter((nome) => existsSync(nome))
+              .flatMap((nome) => {
+                const linhas = readFileSync(nome, "utf8").split("\n").map(umaLinha).filter(Boolean);
+                const erro = linhas.findIndex((linha) => /error|failed|erro|cannot find/i.test(linha));
+                return erro < 0 ? [] : linhas.slice(erro, erro + 8);
+              });
+            parte.nomes.push("(o roteiro ou os testes não chegaram a rodar)", ...cauda.slice(0, 16));
+          }
+          for (const nome of parte.nomes.slice(0, 10)) console.log(`::error::${nome.replaceAll("%", "%25")}`);
+          console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+          writeFileSync("parte.json", JSON.stringify(parte));
+          if (parte.situacao !== "success") process.exitCode = 1;
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-uso
+          path: parte.json
+          retention-days: 1
+
+  swift:
+    if: >-
+      ${{ startsWith(github.ref_name, 'provas/mac-') ||
+      (startsWith(github.ref_name, 'provas/so-mac-') &&
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-') && !startsWith(github.ref_name, 'provas/so-mac-ensaio-')) }}
+    runs-on: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') && 'macos-15' || 'xcode-27' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      # O macOS 15 vem com um Xcode antigo na frente: usa o mais novo que a máquina tiver.
+      - name: xcode do macOS 15
+        if: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') }}
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+      - run: swift --version
+      - name: testes do Swift
+        env:
+          # Sem isto, as últimas linhas se perdem quando o processo morre no meio.
+          NSUnbufferedIO: "YES"
+        run: swift test -Xswiftc -DENSAIO --package-path apps/mac --scratch-path dist/mac/swift > "$RUNNER_TEMP/swift.log" 2>&1
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const parte = {
+            nome: "swift",
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "swift.log");
+          const log = existsSync(arquivo) ? readFileSync(arquivo, "utf8") : "";
+          // Só o nome do caso sai do registro: a mensagem de uma falha pode trazer valores.
+          const casos = [...log.matchAll(/^Test Case '-\[([\w.]+) (\w+)\]' (passed|failed|skipped)/gm)];
+          const quantos = (fim) => casos.filter((caso) => caso[3] === fim).length;
+          if (casos.length > 0) {
+            Object.assign(parte, {
+              passaram: quantos("passed"),
+              falharam: quantos("failed"),
+              pulados: quantos("skipped"),
+              nomes: casos.filter((caso) => caso[3] === "failed").map((caso) => `${caso[1]} › ${caso[2]}`),
+            });
+            // Onde caiu e o que esperava. Os testes só têm dado sintético; o caminho da máquina sai.
+            if (parte.falharam > 0) parte.nomes.push(...new Set(log.split("\n").filter((linha) => /\.swift:\d+: error: /.test(linha)).map((linha) => linha.replaceAll(`${process.cwd()}/`, "").replace(/^.*\/(\w+\.swift:\d+: error: )/, "$1").trim().slice(0, 300)).slice(0, 12)));
+            // Valores sintéticos que o próprio teste escreve para explicar uma queda.
+            if (parte.falharam > 0) parte.nomes.push(...(log.match(/^reaberto: .*/gm) ?? []).slice(0, 5).map((linha) => linha.slice(0, 300)));
+            // Morreu no meio: diz em que caso estava e o motivo do processo.
+            if (SITUACAO !== "success" && parte.falharam === 0) {
+              const abertos = [...log.matchAll(/^Test Case '-\[([\w.]+) (\w+)\]' started/gm)].map((caso) => `${caso[1]} › ${caso[2]}`);
+              const fechados = new Set(casos.map((caso) => `${caso[1]} › ${caso[2]}`));
+              const motivos = log.split("\n").filter((linha) => /Fatal error|unexpected signal|Precondition|Assertion failed|terminated|crash|error:/i.test(linha)).map((linha) => linha.replaceAll(`${process.cwd()}/`, "").trim().slice(0, 300));
+              const ultimo = log.match(/^caso do contrato .*/gm)?.at(-1);
+              if (ultimo) motivos.unshift(ultimo.slice(0, 200));
+              // O macOS demora a gravar o relatório da queda.
+              const pasta = `${process.env.HOME}/Library/Logs/DiagnosticReports`;
+              for (let vez = 0; vez < 12 && !(existsSync(pasta) && readdirSync(pasta).some((nome) => nome.endsWith(".ips"))); vez += 1) await new Promise((pronto) => setTimeout(pronto, 5000));
+              motivos.push(`relatórios de queda: ${existsSync(pasta) ? readdirSync(pasta).join(", ").slice(0, 200) || "nenhum" : "sem pasta"}`);
+              const quedas = existsSync(pasta) ? readdirSync(pasta).filter((nome) => nome.endsWith(".ips")).sort((um, outro) => Number(/xctest|swiftpm/i.test(outro)) - Number(/xctest|swiftpm/i.test(um))).slice(0, 1) : [];
+              for (const nome of quedas) {
+                const bruto = readFileSync(join(pasta, nome), "utf8");
+                const queda = JSON.parse(bruto.slice(bruto.indexOf("\n") + 1));
+                const linha = (queda.threads ?? []).find((uma) => uma.triggered);
+                motivos.push(`queda: ${queda.exception?.type ?? "?"} ${queda.termination?.indicator ?? ""} ${JSON.stringify(queda.asi ?? {}).slice(0, 300)}`);
+                for (const quadro of (linha?.frames ?? []).slice(0, 22)) if (quadro.symbol) motivos.push(`  em ${quadro.symbol.slice(0, 200)}`);
+              }
+              parte.nomes.push(...abertos.filter((caso) => !fechados.has(caso)).map((caso) => `parou em ${caso}`), ...[...new Set(motivos)].slice(0, 32));
+            }
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of parte.nomes) console.log(`  ${nome}`);
+            anotar(parte.nomes);
+          } else {
+            parte.situacao = "failure";
+            // O código é público: o erro de compilação pode sair inteiro, sem o caminho da máquina.
+            const erros = log.split("\n").filter((linha) => /error:/.test(linha)).map((linha) => linha.replaceAll(`${process.cwd()}/`, "").trim().slice(0, 300));
+            parte.nomes = [...new Set(erros)].slice(0, 12);
+            if (parte.nomes.length === 0) parte.nomes = [`(sem erro de compilação) ${log.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`];
+            anotar(["swift: Os testes do Swift não chegaram a rodar.", ...parte.nomes]);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-swift
+          path: parte.json
+          retention-days: 1
+
+  # Os testes de instalação do app usam ferramentas que só o macOS tem.
+  testes-mac:
+    if: >-
+      ${{ startsWith(github.ref_name, 'provas/mac-') ||
+      (startsWith(github.ref_name, 'provas/so-mac-') &&
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-') && !startsWith(github.ref_name, 'provas/so-mac-ensaio-')) }}
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: suíte do app
+        run: |
+          pnpm vitest run apps/mac/tests --project unidade --reporter=json \
+            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join, relative } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, PARTE, TOTAL, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 300);
+          // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
+          const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
+          const parte = {
+            nome: "testes-mac",
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "vitest.json");
+          if (existsSync(arquivo)) {
+            Object.assign(parte, { passaram: 0, falharam: 0, pulados: 0, nomes: [] });
+            for (const um of JSON.parse(readFileSync(arquivo, "utf8")).testResults) {
+              const onde = relative(process.cwd(), um.name);
+              let caidos = 0;
+              for (const teste of um.assertionResults) {
+                if (teste.status === "passed") parte.passaram += 1;
+                else if (teste.status === "failed") {
+                  caidos += 1;
+                  parte.nomes.push(`${onde} › ${umaLinha(teste.fullName)}${porque(teste.failureMessages?.[0])}`);
+                } else parte.pulados += 1;
+              }
+              if (um.status === "failed" && caidos === 0) {
+                caidos = 1;
+                parte.nomes.push(`${onde} › (o arquivo não rodou)`);
+              }
+              parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
+            }
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of parte.nomes) console.log(`  ${nome}`);
+            anotar(parte.nomes);
+          } else {
+            parte.situacao = "failure";
+            anotar([`${parte.nome}: A suíte não chegou a escrever o relatório.`]);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-testes-mac
+          path: parte.json
+          retention-days: 1
+
+  # O app assinado de verdade, com tela, serviço e banco: só com provas/so-mac-ensaio-.
+  ensaio-mac:
+    if: ${{ startsWith(github.ref_name, 'provas/so-mac-ensaio-') }}
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O Mac do GitHub não tem Docker: o Postgres 18 sobe direto, e um `docker` de mentira
+      # responde ao que o repositório pergunta sobre o contêiner. O produto não muda.
+      - name: banco
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@18 > /dev/null
+          BIN="$(brew --prefix postgresql@18)/bin"
+          "$BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust --encoding=UTF8 --locale=en_US.UTF-8 > /dev/null
+          "$BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w -o "-p 5432 -h 127.0.0.1 -k ''" start > /dev/null
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/docker" <<'DOCKER'
+          #!/bin/sh
+          case " $* " in
+            *" port banco 5432 "*) echo 127.0.0.1:5432 ;;
+            *" compose "*" ps "*) echo banco ;;
+          esac
+          DOCKER
+          chmod +x "$RUNNER_TEMP/bin/docker"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: montar o app de ensaio
+        env:
+          # Compilação de prova: os textos com pendência não impedem o ensaio, só a publicação.
+          COMPILACAO_DE_PROVA: "1"
+        run: bash apps/mac/scripts/ensaiar.sh compilar > "$RUNNER_TEMP/montar.log" 2>&1
+      # O mesmo que `ensaiar.sh rodar`, com o relatório em arquivo.
+      - name: ensaiar
+        run: |
+          ENSAIO_DO_APP="$PWD/dist/mac/ensaio" APP_ORIGEM="http://127.0.0.1:3257" \
+            node infra/banco/com-base.ts pnpm exec vitest run --project unidade apps/mac/tests/ensaio \
+            --reporter=json --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join, relative } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, PARTE, TOTAL, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 1800);
+          // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
+          const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
+          const parte = {
+            nome: "ensaio-mac",
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "vitest.json");
+          if (existsSync(arquivo)) {
+            Object.assign(parte, { passaram: 0, falharam: 0, pulados: 0, nomes: [] });
+            for (const um of JSON.parse(readFileSync(arquivo, "utf8")).testResults) {
+              const onde = relative(process.cwd(), um.name);
+              let caidos = 0;
+              for (const teste of um.assertionResults) {
+                if (teste.status === "passed") parte.passaram += 1;
+                else if (teste.status === "failed") {
+                  caidos += 1;
+                  parte.nomes.push(`${onde} › ${umaLinha(teste.fullName)}${porque(teste.failureMessages?.[0])}`);
+                } else parte.pulados += 1;
+              }
+              if (um.status === "failed" && caidos === 0) {
+                caidos = 1;
+                parte.nomes.push(`${onde} › (o arquivo não rodou)`);
+              }
+              parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
+            }
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of parte.nomes) console.log(`  ${nome}`);
+            anotar(parte.nomes);
+          } else {
+            parte.situacao = "failure";
+            const montar = join(RUNNER_TEMP, "montar.log");
+            const linhas = existsSync(montar) ? readFileSync(montar, "utf8").split("\n").filter(Boolean) : [];
+            const motivo = linhas.find((linha) => /error:|Error:|ERR_/.test(linha)) ?? linhas.at(-1);
+            parte.nomes = [`(o ensaio não chegou a começar)${porque(motivo)}`];
+            anotar(parte.nomes);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-ensaio-mac
+          path: parte.json
+          retention-days: 1
+
+  roteiro-mac:
+    if: >-
+      ${{ startsWith(github.ref_name, 'provas/mac-') ||
+      (startsWith(github.ref_name, 'provas/so-mac-') &&
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-ensaio-')) }}
+    # Os dois navegadores abrem o pacote do app como página comum e rodam em Linux, onde não há espera.
+    # A casca precisa do Mac. Com provas/so-mac-roteiro-, os três vão para o Mac: é a prova final.
+    runs-on: ${{ (matrix.projeto == 'mac-casca' || startsWith(github.ref_name, 'provas/so-mac-roteiro-')) && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        projeto: ${{ fromJSON(startsWith(github.ref_name, 'provas/so-mac-casca-') && '["mac-casca"]' || '["mac-chromium","mac-webkit","mac-casca"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ms-playwright
+            ~/.cache/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: |
+          if [ "$RUNNER_OS" = Linux ]; then set -- --with-deps; fi
+          pnpm --filter @app/mac exec playwright install "$@" chromium webkit
+      - name: roteiro do app
+        env:
+          PROJETO: ${{ matrix.projeto }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: pnpm --filter @app/mac roteiro --project="$PROJETO" --reporter=json > /dev/null 2>&1
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+          PROJETO: ${{ matrix.projeto }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, PROJETO, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => { const t = texto.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim(); return t.length > 1500 ? `${t.slice(0, 500)} … ${t.slice(-1000)}` : t; };
+          // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
+          const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
+          const parte = {
+            nome: `roteiro-${PROJETO}`,
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "roteiro.json");
+          if (existsSync(arquivo)) {
+            const { stats, errors, suites } = JSON.parse(readFileSync(arquivo, "utf8"));
+            const nomes = [];
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) {
+                for (const teste of spec.tests) {
+                  if (teste.status !== "unexpected") continue;
+                  nomes.push(`[${teste.projectName}] ${umaLinha([...aqui, spec.title].join(" › "))}${porque((teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · "))}`);
+                }
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+            if (errors.length > 0) nomes.push("(erro fora de qualquer teste)");
+            Object.assign(parte, {
+              passaram: stats.expected + stats.flaky,
+              falharam: stats.unexpected + errors.length,
+              pulados: stats.skipped,
+              nomes,
+            });
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of nomes) console.log(`  ${nome}`);
+            anotar(nomes);
+          } else {
+            parte.situacao = "failure";
+            anotar([`${parte.nome}: O roteiro não chegou a escrever o relatório.`]);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      # Só quando falha, e por três dias. O roteiro só usa dado sintético.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: falhas-${{ matrix.projeto }}
+          path: test-results/roteiro-mac
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-${{ matrix.projeto }}
+          path: parte.json
+          retention-days: 1
+
+  # Capturas de tela nas máquinas da Apple, dos roteiros que começam com `// capturas: <ID>`
+  # (opcional, depois do ID: `--project=...`; sem ele, `next` e `memoria`).
+  capturas:
+    if: ${{ startsWith(github.ref_name, 'provas/capturas-') }}
+    # O percurso dos 77 quadros vai no Linux: a fila das máquinas da Apple passa de meia hora.
+    runs-on: ${{ startsWith(github.ref_name, 'provas/capturas-mc30-01') && 'ubuntu-latest' || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @app/web exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium webkit
+      # O Mac do GitHub não tem Docker: o Postgres 18 sobe direto, e um `docker` de mentira
+      # responde ao que o repositório pergunta sobre o contêiner. O produto não muda.
+      - name: banco
+        if: ${{ runner.os == 'macOS' }}
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@18 > /dev/null
+          BIN="$(brew --prefix postgresql@18)/bin"
+          "$BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust --encoding=UTF8 --locale=en_US.UTF-8 > /dev/null
+          "$BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w -o "-p 5432 -h 127.0.0.1 -k ''" start > /dev/null
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/docker" <<'DOCKER'
+          #!/bin/sh
+          case " $* " in
+            *" port banco 5432 "*) echo 127.0.0.1:5432 ;;
+            *" compose "*" ps "*) echo banco ;;
+          esac
+          DOCKER
+          chmod +x "$RUNNER_TEMP/bin/docker"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: capturar
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: |
+          node --input-type=module <<'FIM'
+          import { spawnSync } from "node:child_process";
+          import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { dirname, join } from "node:path";
+          const id = process.env.GITHUB_REF_NAME.replace(/^provas\/capturas-/, "").replace(/-[0-9a-f]{7}$/, "");
+          const pasta = "apps/web/roteiro";
+          // O Cofre tem roteiro próprio: um pacote à parte, sem serviço, com PNG na pasta de saída.
+          if (id === "cofre") {
+            const saida = join(process.env.RUNNER_TEMP, "cofre");
+            const rodar = (...argumentos) => spawnSync("node", argumentos, { stdio: "ignore" }).status ?? 1;
+            writeFileSync(join(process.env.RUNNER_TEMP, "id"), id);
+            let caiu = rodar("modules/cofre/tests/empacotar-vetores.ts", saida, "--somente-empacotar");
+            for (const motor of ["chromium", "webkit"]) {
+              const um = rodar(join(pasta, "cofre-local.ts"), saida, motor, "telas");
+              if (um !== 0) console.log(`::error::As telas do Cofre caíram em ${motor}`);
+              caiu ||= um;
+            }
+            for (const png of readdirSync(saida, { recursive: true }).filter((um) => um.endsWith(".png"))) {
+              const destino = join("test-results/fidelidade/MC27-01", png);
+              mkdirSync(dirname(destino), { recursive: true });
+              copyFileSync(join(saida, png), destino);
+            }
+            process.exit(caiu);
+          }
+          // O percurso dos 77 quadros tem configuração própria e grava em test-results/capturas.
+          if (id === "mc30-01") {
+            writeFileSync(join(process.env.RUNNER_TEMP, "id"), id);
+            const caiu = spawnSync("pnpm", ["--filter", "@app/web", "roteiro:percurso", "--reporter=json"], {
+              stdio: "ignore",
+              env: { ...process.env, CAPTURAS: "1" },
+            }).status ?? 1;
+            const saida = "test-results/capturas";
+            let nomes = [];
+            try {
+              nomes = readdirSync(saida, { recursive: true }).filter((um) => um.endsWith(".png"));
+            } catch {}
+            for (const nome of readdirSync("test-results", { recursive: true }).filter((um) => um.endsWith("falhas-do-percurso.txt"))) {
+              const texto = readFileSync(join("test-results", nome), "utf8");
+              mkdirSync("test-results/fidelidade", { recursive: true });
+              writeFileSync(join(process.env.RUNNER_TEMP, "falhas-do-percurso.txt"), texto);
+              console.log(texto.slice(0, 60000));
+            }
+            for (const png of nomes) {
+              const destino = join("test-results/fidelidade/MC30-01", png);
+              mkdirSync(dirname(destino), { recursive: true });
+              copyFileSync(join(saida, png), destino);
+            }
+            process.exit(caiu);
+          }
+          const escolhidos = [];
+          const projetos = new Set();
+          const variaveis = { CAPTURAS: "1" };
+          for (const nome of readdirSync(pasta).filter((um) => um.endsWith(".spec.ts"))) {
+            const texto = readFileSync(join(pasta, nome), "utf8");
+            const marca = /^\/\/ capturas: (\S+)(.*)$/m.exec(texto.split("\n").slice(0, 10).join("\n"));
+            if (!marca || marca[1].toLowerCase() !== id) continue;
+            escolhidos.push(nome);
+            const pedidos = marca[2].match(/--project=[\w-]+/g) ?? ["--project=next", "--project=memoria"];
+            for (const um of pedidos) projetos.add(um);
+            for (const [, variavel] of texto.matchAll(/process\.env\.([A-Z0-9]+_CAPTURAS)\b/g)) {
+              variaveis[variavel] = "1";
+            }
+          }
+          if (escolhidos.length === 0) {
+            console.log(`::error::Nenhum roteiro começa com // capturas: ${id}`);
+            process.exit(1);
+          }
+          writeFileSync(join(process.env.RUNNER_TEMP, "id"), id);
+          console.log(`Roteiros: ${escolhidos.join(", ")} · ${[...projetos].join(" ")}`);
+          const pnpm = (argumentos, saida) =>
+            spawnSync("pnpm", argumentos, { stdio: saida, env: { ...process.env, ...variaveis } }).status ?? 1;
+          if (pnpm(["--filter", "@app/web", "roteiro:compilar"], "ignore") !== 0) {
+            console.log("::error::A compilação do roteiro falhou.");
+            process.exit(1);
+          }
+          const filtros = escolhidos.map((nome) => `roteiro/${nome.replaceAll(".", "\\.")}$`);
+          process.exit(pnpm(["--filter", "@app/web", "roteiro", ...filtros, ...projetos, "--reporter=json"], "ignore"));
+          FIM
+      # Mesmo com teste vermelho: junta o que saiu.
+      - name: juntar
+        if: ${{ !cancelled() }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+          import { dirname, join } from "node:path";
+          const { RUNNER_TEMP } = process.env;
+          const origem = "test-results/fidelidade";
+          const pngs = existsSync(origem)
+            ? readdirSync(origem, { recursive: true }).filter((um) => um.endsWith(".png")).sort()
+            : [];
+          mkdirSync("saida", { recursive: true });
+          let bytes = 0;
+          for (const png of pngs) {
+            bytes += statSync(join(origem, png)).size;
+            mkdirSync(dirname(join("saida", png)), { recursive: true });
+            copyFileSync(join(origem, png), join("saida", png));
+          }
+          const linhas = [`capturas: ${pngs.length} · ${(bytes / 1e6).toFixed(1)} MB`];
+          const relatorio = join(RUNNER_TEMP, "roteiro.json");
+          if (existsSync(relatorio)) {
+            const { stats, suites } = JSON.parse(readFileSync(relatorio, "utf8"));
+            linhas.push(`roteiro: ${stats.expected} passaram, ${stats.unexpected} falharam, ${stats.skipped} pulados`);
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) {
+                for (const teste of spec.tests) {
+                  for (const anexo of teste.results?.at(-1)?.attachments ?? []) {
+                    if (!["falhas-do-percurso.txt", "diagnosticos-das-capturas.txt"].includes(anexo.name)) continue;
+                    const texto = anexo.body
+                      ? Buffer.from(anexo.body, "base64").toString("utf8")
+                      : readFileSync(anexo.path, "utf8");
+                    writeFileSync(join(RUNNER_TEMP, anexo.name), texto);
+                  }
+                  if (teste.status !== "unexpected") continue;
+                  const nome = `[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`.replace(/\s+/g, " ");
+                  linhas.push(`vermelho: ${nome}`);
+                  const motivo = teste.results?.at(-1)?.error?.message ?? "";
+                  // biome-ignore lint/suspicious/noControlCharactersInRegex: tira as cores do terminal
+                  linhas.push(motivo.replace(/\u001b\[[0-9;]*m/g, "").slice(0, 6000));
+                  console.log(`::error::${nome.replaceAll("%", "%25")}`);
+                }
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+          } else linhas.push("roteiro: sem relatório");
+          console.log(linhas.join("\n"));
+          writeFileSync("saida/lista.txt", `${[...linhas, ...pngs].join("\n")}\n`);
+          const falhas = join(RUNNER_TEMP, "falhas-do-percurso.txt");
+          if (existsSync(falhas)) copyFileSync(falhas, "saida/falhas-do-percurso.txt");
+          const diagnosticos = join(RUNNER_TEMP, "diagnosticos-das-capturas.txt");
+          if (existsSync(diagnosticos)) copyFileSync(diagnosticos, "saida/diagnosticos-das-capturas.txt");
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: capturas
+          path: saida
+          retention-days: 1
+
+  # Só este trabalho escreve, e não roda nada do repositório.
+  capturas-gravar:
+    needs: capturas
+    if: ${{ !cancelled() && startsWith(github.ref_name, 'provas/capturas-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: capturas
+          path: saida
+      - name: gravar
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          id="${GITHUB_REF_NAME#provas/capturas-}"
+          id="$(printf '%s' "$id" | sed -E 's/-[0-9a-f]{7}$//')"
+          [ "$(du -sk saida | cut -f1)" -le 92160 ] || { echo "::error::Capturas passam de 90 MB."; exit 1; }
+          cd saida
+          git init --quiet
+          git checkout --quiet --orphan capturas
+          git add --all
+          git -c user.name=provas -c user.email=provas@exemplo.invalid commit --quiet -m "Capturas de $id"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git push --quiet --force "https://github.com/$GITHUB_REPOSITORY.git" "capturas:refs/heads/capturas/$id"
+
+  resultado:
+    needs: [plano, tipos, testes, compilacao, roteiro, foco, ensaio-publicacao, uso, carga]
+    if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Só este trabalho escreve, e só o texto no ramo `resultados`.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: relatorio-*
+          path: relatorios
+      - name: gravar
+        env:
+          TOKEN: ${{ github.token }}
+          ESPERADAS: ${{ startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && 'ensaio-publicacao' || startsWith(github.ref_name, 'provas/carga-') && 'carga' || startsWith(github.ref_name, 'provas/foco-tipos-') && 'tipos' || startsWith(github.ref_name, 'provas/foco-') && 'foco' || startsWith(github.ref_name, 'provas/uso-') && 'tipos uso' || 'tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4' }}
+          DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
+          # `sim` só depois que os trabalhos do Mac acabam.
+          COM_O_MAC: nao
+          GERAL: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { execFileSync } from "node:child_process";
+          import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { tmpdir } from "node:os";
+          import { join } from "node:path";
+          const { TOKEN, ESPERADAS, DO_MAC, COM_O_MAC, GERAL, GITHUB_REF_NAME, GITHUB_SHA, GITHUB_REPOSITORY } = process.env;
+
+          const partes = existsSync("relatorios")
+            ? readdirSync("relatorios", { recursive: true })
+                .filter((nome) => nome.endsWith(".json"))
+                .map((nome) => JSON.parse(readFileSync(join("relatorios", nome), "utf8")))
+            : [];
+          // O que a listagem do commit tinha e nenhuma parte rodou.
+          const deve = new Set(partes.flatMap((uma) => (uma.todos ?? []).map((nome) => `${uma.nome.split("-")[0]} ${nome}`)));
+          for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
+          const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
+          const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca|ensaio)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha ? nome !== "ensaio-mac" : escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha));
+          const comMac = pedeMac && COM_O_MAC === "sim";
+          const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
+          const verde =
+            GERAL === "success" &&
+            faltam.length === 0 &&
+            deve.size === 0 &&
+            partes.every((uma) => uma.situacao === "success" && !uma.falharam);
+          const minutos = partes.reduce((soma, uma) => soma + Math.ceil(uma.segundos / 60), 0);
+          const linhas = [`${GITHUB_REF_NAME} (${GITHUB_SHA}): ${!verde ? "VERMELHO" : pedeMac && !comMac ? "VERDE ATÉ AQUI" : "VERDE"}`, `minutos: ${minutos}`];
+          if (soMac) linhas.push(`Só o Mac (${doMac.join(", ")}): o Linux não rodou nesta rodada`);
+          if (!pedeMac) linhas.push("Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac");
+          else if (!comMac) linhas.push("Mac: ainda por rodar; este texto é gravado de novo quando ele acabar");
+          for (const uma of partes.sort((a, b) => a.nome.localeCompare(b.nome))) {
+            const contagem =
+              uma.passaram === undefined
+                ? ""
+                : `, ${uma.passaram} passaram, ${uma.falharam} falharam, ${uma.pulados} pulados`;
+            linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
+            linhas.push(...(uma.nomes ?? []).slice(0, 260).map((nome) => `  ${nome}`));
+          }
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
+          for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
+          linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
+          const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
+          if (quatro) linhas.push("roteiro com 4 trabalhadores");
+          // Com 4 trabalhadores os tempos esticam: não entram na tabela.
+          const novos = Object.assign(
+            {},
+            ...partes.filter((uma) => !quatro || uma.nome.startsWith("testes-")).map((uma) => uma.tempos),
+          );
+          const texto = `${linhas.join("\n")}\n`;
+          console.log(texto);
+
+          const pasta = mkdtempSync(join(tmpdir(), "resultados-"));
+          const credencial = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
+          // A credencial vai pelo ambiente: não fica na linha de comando nem em arquivo.
+          const env = {
+            ...process.env,
+            GIT_CONFIG_COUNT: "1",
+            GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+            GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credencial}`,
+          };
+          const git = (...argumentos) =>
+            execFileSync("git", ["-C", pasta, ...argumentos], { env, stdio: "pipe" }).toString();
+          const remoto = `https://github.com/${GITHUB_REPOSITORY}.git`;
+          const arquivo = `${GITHUB_REF_NAME.replace(/[^\w.-]+/g, "-")}.txt`;
+          git("init", "--quiet");
+          // Outro ramo pode gravar no mesmo instante: relê e tenta de novo.
+          for (let vez = 1; ; vez += 1) {
+            try {
+              if (git("ls-remote", remoto, "refs/heads/resultados").trim()) {
+                git("fetch", "--quiet", "--depth=1", remoto, "resultados");
+                git("checkout", "--quiet", "--force", "-B", "resultados", "FETCH_HEAD");
+              } else git("checkout", "--quiet", "--orphan", "resultados");
+              writeFileSync(join(pasta, arquivo), texto);
+              const tabela = join(pasta, "tempos.json");
+              const antes = existsSync(tabela) ? JSON.parse(readFileSync(tabela, "utf8")) : {};
+              writeFileSync(tabela, JSON.stringify({ ...antes, ...novos }, null, 1));
+              git("add", arquivo, "tempos.json");
+              git("-c", "user.name=provas", "-c", "user.email=provas@localhost",
+                "commit", "--quiet", "--allow-empty", "-m", `Resultado de ${GITHUB_REF_NAME}`);
+              git("push", "--quiet", remoto, "resultados");
+              break;
+            } catch {
+              if (vez === 5) throw new Error("Não deu para gravar no ramo resultados.");
+            }
+          }
+          FIM
+
+  resultado-mac:
+    needs: [plano, tipos, testes, compilacao, roteiro, swift, testes-mac, roteiro-mac, ensaio-mac]
+    if: ${{ !cancelled() && (startsWith(github.ref_name, 'provas/mac-') || startsWith(github.ref_name, 'provas/so-mac-')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Só este trabalho escreve, e só o texto no ramo `resultados`.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: relatorio-*
+          path: relatorios
+      - name: gravar
+        env:
+          TOKEN: ${{ github.token }}
+          ESPERADAS: tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4
+          DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
+          # `sim` só depois que os trabalhos do Mac acabam.
+          COM_O_MAC: sim
+          GERAL: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { execFileSync } from "node:child_process";
+          import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { tmpdir } from "node:os";
+          import { join } from "node:path";
+          const { TOKEN, ESPERADAS, DO_MAC, COM_O_MAC, GERAL, GITHUB_REF_NAME, GITHUB_SHA, GITHUB_REPOSITORY } = process.env;
+
+          const partes = existsSync("relatorios")
+            ? readdirSync("relatorios", { recursive: true })
+                .filter((nome) => nome.endsWith(".json"))
+                .map((nome) => JSON.parse(readFileSync(join("relatorios", nome), "utf8")))
+            : [];
+          // O que a listagem do commit tinha e nenhuma parte rodou.
+          const deve = new Set(partes.flatMap((uma) => (uma.todos ?? []).map((nome) => `${uma.nome.split("-")[0]} ${nome}`)));
+          for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
+          const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
+          const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca|ensaio)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha ? nome !== "ensaio-mac" : escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha));
+          const comMac = pedeMac && COM_O_MAC === "sim";
+          const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
+          const verde =
+            GERAL === "success" &&
+            faltam.length === 0 &&
+            deve.size === 0 &&
+            partes.every((uma) => uma.situacao === "success" && !uma.falharam);
+          const minutos = partes.reduce((soma, uma) => soma + Math.ceil(uma.segundos / 60), 0);
+          const linhas = [`${GITHUB_REF_NAME} (${GITHUB_SHA}): ${!verde ? "VERMELHO" : pedeMac && !comMac ? "VERDE ATÉ AQUI" : "VERDE"}`, `minutos: ${minutos}`];
+          if (soMac) linhas.push(`Só o Mac (${doMac.join(", ")}): o Linux não rodou nesta rodada`);
+          if (!pedeMac) linhas.push("Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac");
+          else if (!comMac) linhas.push("Mac: ainda por rodar; este texto é gravado de novo quando ele acabar");
+          for (const uma of partes.sort((a, b) => a.nome.localeCompare(b.nome))) {
+            const contagem =
+              uma.passaram === undefined
+                ? ""
+                : `, ${uma.passaram} passaram, ${uma.falharam} falharam, ${uma.pulados} pulados`;
+            linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
+            linhas.push(...(uma.nomes ?? []).slice(0, 260).map((nome) => `  ${nome}`));
+          }
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
+          for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
+          linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
+          const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
+          if (quatro) linhas.push("roteiro com 4 trabalhadores");
+          // Com 4 trabalhadores os tempos esticam: não entram na tabela.
+          const novos = Object.assign(
+            {},
+            ...partes.filter((uma) => !quatro || uma.nome.startsWith("testes-")).map((uma) => uma.tempos),
+          );
+          const texto = `${linhas.join("\n")}\n`;
+          console.log(texto);
+
+          const pasta = mkdtempSync(join(tmpdir(), "resultados-"));
+          const credencial = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
+          // A credencial vai pelo ambiente: não fica na linha de comando nem em arquivo.
+          const env = {
+            ...process.env,
+            GIT_CONFIG_COUNT: "1",
+            GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+            GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credencial}`,
+          };
+          const git = (...argumentos) =>
+            execFileSync("git", ["-C", pasta, ...argumentos], { env, stdio: "pipe" }).toString();
+          const remoto = `https://github.com/${GITHUB_REPOSITORY}.git`;
+          const arquivo = `${GITHUB_REF_NAME.replace(/[^\w.-]+/g, "-")}.txt`;
+          git("init", "--quiet");
+          // Outro ramo pode gravar no mesmo instante: relê e tenta de novo.
+          for (let vez = 1; ; vez += 1) {
+            try {
+              if (git("ls-remote", remoto, "refs/heads/resultados").trim()) {
+                git("fetch", "--quiet", "--depth=1", remoto, "resultados");
+                git("checkout", "--quiet", "--force", "-B", "resultados", "FETCH_HEAD");
+              } else git("checkout", "--quiet", "--orphan", "resultados");
+              writeFileSync(join(pasta, arquivo), texto);
+              const tabela = join(pasta, "tempos.json");
+              const antes = existsSync(tabela) ? JSON.parse(readFileSync(tabela, "utf8")) : {};
+              writeFileSync(tabela, JSON.stringify({ ...antes, ...novos }, null, 1));
+              git("add", arquivo, "tempos.json");
+              git("-c", "user.name=provas", "-c", "user.email=provas@localhost",
+                "commit", "--quiet", "--allow-empty", "-m", `Resultado de ${GITHUB_REF_NAME}`);
+              git("push", "--quiet", remoto, "resultados");
+              break;
+            } catch {
+              if (vez === 5) throw new Error("Não deu para gravar no ramo resultados.");
+            }
+          }
+          FIM
