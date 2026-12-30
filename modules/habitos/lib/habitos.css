@@ -521,6 +521,10 @@ button.habito-caixa:focus-visible,
     min-width: 0;
     flex: 1;
   }
+  /* Sete em uma linha ficam com 28 cada e o nome do dia encosta na borda. */
+  .habito-janela .habito-dias {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 /* A cena ocupa o topo inteiro. A grade só depende do espaço que sobrou depois do menu. */
 .habitos {
