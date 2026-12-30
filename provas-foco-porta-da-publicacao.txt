@@ -1,0 +1,4 @@
+provas/foco-porta-da-publicacao (e40ac5a1d59c58b7d5fbe50e027e82f12ba2e0ba): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 454 s, 1134 passaram, 0 falharam, 0 pulados
