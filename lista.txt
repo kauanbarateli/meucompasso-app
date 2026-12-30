@@ -1,0 +1,26 @@
+capturas: 24 · 1.5 MB
+roteiro: 3 passaram, 0 falharam, 0 pulados
+MS-25/avisos-detalhe-claro-1440.png
+MS-25/avisos-detalhe-claro-390.png
+MS-25/avisos-detalhe-grafite-1440.png
+MS-25/avisos-detalhe-grafite-390.png
+MS-25/avisos-preferencias-claro-1440.png
+MS-25/avisos-preferencias-claro-390.png
+MS-25/avisos-preferencias-grafite-1440.png
+MS-25/avisos-preferencias-grafite-390.png
+MS-25/avisos-proximos-claro-1440.png
+MS-25/avisos-proximos-claro-390.png
+MS-25/avisos-proximos-grafite-1440.png
+MS-25/avisos-proximos-grafite-390.png
+MS-25/busca-resultados-claro-1440.png
+MS-25/busca-resultados-claro-390.png
+MS-25/busca-resultados-grafite-1440.png
+MS-25/busca-resultados-grafite-390.png
+MS-25/capturas-destinos-claro-1440.png
+MS-25/capturas-destinos-claro-390.png
+MS-25/capturas-destinos-grafite-1440.png
+MS-25/capturas-destinos-grafite-390.png
+MS-25/capturas-pendentes-claro-1440.png
+MS-25/capturas-pendentes-claro-390.png
+MS-25/capturas-pendentes-grafite-1440.png
+MS-25/capturas-pendentes-grafite-390.png
