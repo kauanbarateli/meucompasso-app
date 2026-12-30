@@ -1,0 +1,4 @@
+provas/foco-tipos-ms37-final (ff2828f6acc2c27f0a7ca881c23fd9196d56d8b5): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 34 s
