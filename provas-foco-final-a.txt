@@ -1,0 +1,4 @@
+provas/foco-final-a (4f3e9aa58f554aef1c1492aa8ce827fdae965b64): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 254 s, 53 passaram, 0 falharam, 22 pulados
