@@ -1,0 +1,5 @@
+provas/foco-ms37-menu-base (c03775c8626d63032b56399a06a66b4d02198823): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 105 s, 3 passaram, 0 falharam, 0 pulados
+  medida 3x passou {"cliqueAnteriorAbriu":false,"cliqueAposAtivacaoAbriu":true}
