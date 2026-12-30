@@ -5,6 +5,7 @@ import WebKit
 final class MolduraDaJanela {
     private let raiz = NSView()
     private let faixa = NSView()
+    private let fundo = NSVisualEffectView()
     private let aparencia: AparenciaDaJanela
     private let ponte: PonteDeAparencia
     private let guia: NSLayoutGuide
@@ -25,6 +26,10 @@ final class MolduraDaJanela {
         self.guia = guia
         faixa.translatesAutoresizingMaskIntoConstraints = false
         raiz.addSubview(faixa)
+        fundo.translatesAutoresizingMaskIntoConstraints = false
+        fundo.material = .underWindowBackground
+        fundo.blendingMode = .behindWindow
+        raiz.addSubview(fundo)
         let minimo = JanelaPrincipal.tamanhoMinimo
         let alturaDaBarra = janela.frame.height - janela.contentLayoutRect.height
         // Com a moldura, o conteúdo do AppKit inclui o título, e o da página começa abaixo dele.
@@ -37,6 +42,10 @@ final class MolduraDaJanela {
             faixa.trailingAnchor.constraint(equalTo: raiz.trailingAnchor),
             faixa.topAnchor.constraint(equalTo: raiz.topAnchor),
             faixa.bottomAnchor.constraint(equalTo: guia.topAnchor),
+            fundo.topAnchor.constraint(equalTo: guia.topAnchor),
+            fundo.leadingAnchor.constraint(equalTo: raiz.leadingAnchor),
+            fundo.trailingAnchor.constraint(equalTo: raiz.trailingAnchor),
+            fundo.bottomAnchor.constraint(equalTo: raiz.bottomAnchor),
         ])
         aparencia = AparenciaDaJanela(janela: janela, faixa: faixa)
         ponte = PonteDeAparencia(aparencia: aparencia)
@@ -49,6 +58,7 @@ final class MolduraDaJanela {
     }
 
     private func instalar(_ nova: WKWebView) {
+        aparencia.acompanhar(pagina: nova, fundo: fundo)
         ponte.preparar(nova)
         pagina?.removeFromSuperview()
         pagina = nova

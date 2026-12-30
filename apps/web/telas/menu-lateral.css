@@ -638,9 +638,9 @@
 }
 
 .estrutura .navegador button:focus-visible,
-.navegador-filtro:focus-within,
+:where(:root:not([data-mc-ponteiro])) .navegador-filtro:focus-within,
 .menu-ajustes :is(button, input):focus-visible,
-.menu-opcoes label:has(:focus-visible) {
+:where(:root:not([data-mc-ponteiro])) .menu-opcoes label:has(:focus-visible) {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
   outline-offset: var(--mc-foco-distancia);
 }

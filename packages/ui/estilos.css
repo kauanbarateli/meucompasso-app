@@ -365,6 +365,19 @@ body {
   outline-offset: var(--mc-foco-distancia);
 }
 
+/* O navegador pode desenhar um anel até em um campo clicado.
+   Sem eventos de ponteiro, preserva o foco nativo e o de teclado. */
+:root[data-mc-ponteiro]
+  :is(button, input, select, textarea, a, summary, [role="button"], [contenteditable]):focus:not(
+    [data-exemplo="foco"]
+  ) {
+  outline: none;
+}
+
+:root[data-mc-ponteiro] .campo :is(input, select, textarea):focus:not([aria-invalid="true"]) {
+  border-color: var(--mc-texto-apoio);
+}
+
 .campo {
   color: var(--mc-texto-principal);
   font: var(--mc-type-paragrafo);
@@ -837,6 +850,12 @@ button.item-lista-conteudo {
 .dialogo form {
   display: flex;
   flex-direction: column;
+  align-content: start;
+}
+
+/* A altura de referência inclui o cabeçalho e o rodapé. Formulários
+   internos não reservam uma segunda janela de espaço. */
+.dialogo form:where(:has(> .dialogo-cabecalho)) {
   min-height: var(--mc-altura-dialogo);
 }
 
@@ -869,8 +888,15 @@ button.item-lista-conteudo {
 
 .dialogo-corpo {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--mc-space-16);
   padding: 0 var(--mc-space-28);
+}
+
+/* Um intervalo só. A confirmação já separa o rodapé pelo recado de estado. */
+.dialogo-corpo:where(:has(+ .dialogo-rodape)) {
+  padding-bottom: var(--mc-space-16);
 }
 
 .dialogo-corpo p {
@@ -894,6 +920,7 @@ button.item-lista-conteudo {
 
 .dialogo-rodape > * {
   max-width: 100%;
+  align-self: center;
 }
 
 /* Quando as duas ações não cabem na linha, empilham; a de seguir continua à direita. */

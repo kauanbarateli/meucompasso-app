@@ -10479,7 +10479,8 @@
         "descobrindo": false,
         "esperando": false,
         "semResposta": false,
-        "falhou": false
+        "falhou": false,
+        "tarefas": 12
       }
     },
     "pagina": {
@@ -10517,7 +10518,8 @@
         "descobrindo": false,
         "esperando": false,
         "semResposta": false,
-        "falhou": false
+        "falhou": false,
+        "tarefas": 12
       }
     }
   },

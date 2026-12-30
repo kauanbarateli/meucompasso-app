@@ -125,6 +125,7 @@ export function FormularioDaEntrada({
         autoComplete="current-password"
         required
       />
+      {esqueci}
       {desafio && (
         <Campo
           id={`${prefixo}resposta-desafio`}
@@ -165,7 +166,6 @@ export function FormularioDaEntrada({
           Cancelar
         </Botao>
       )}
-      {esqueci}
     </form>
   );
 }
@@ -180,7 +180,6 @@ export function Entrada({
   explicacao = "Entre com o e-mail e a senha usados no cadastro.",
   aviso,
   voltar,
-  nota,
   alternativa,
   documentos,
   apagarAoEnviar = false,
@@ -202,9 +201,7 @@ export function Entrada({
   aviso?: string | undefined;
   /** Para onde o "Voltar" leva. Sem isto, não há de onde voltar. */
   voltar?: string | undefined;
-  /** O que só o app diz sobre guardar o acesso. */
-  nota?: ReactNode;
-  /** No app, entrar pelo navegador. */
+  /** No app, volta à tela de desbloqueio. */
   alternativa?: ReactNode;
   /** Onde ler os textos quando eles mudaram e é preciso aceitar de novo. */
   documentos?: ReactNode;
@@ -248,7 +245,6 @@ export function Entrada({
         </p>
       )}
       {alternativa && <div className="entrada-outra">{alternativa}</div>}
-      {nota && <p className="moldura-nota">{nota}</p>}
     </MolduraDaEntrada>
   );
 }

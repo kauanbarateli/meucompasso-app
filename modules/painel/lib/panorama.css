@@ -359,6 +359,10 @@
   .panorama [data-bloco="dia"] {
     order: -1;
   }
+  /* As ações à direita continuam clicáveis ao passar pela altura do Timbro. */
+  body:has(.assistente-flutuante) .panorama .bloco-acao {
+    margin-inline-end: var(--mc-space-64);
+  }
   .panorama .projetos-cartoes--painel {
     display: grid;
     grid-auto-flow: column;

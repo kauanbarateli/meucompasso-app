@@ -827,7 +827,7 @@ enum RespostaDoContrato {
             ], opcionais: ["adiada": .logico])),
             "perdas": .inteiro, "descobrindo": .logico, "esperando": .logico, "semResposta": .logico,
             "falhou": .logico,
-        ]),
+        ], opcionais: ["tarefas": .inteiro]),
         "pessoasComentarioClickUp": .nulavel(.objeto(["conta": .texto, "responsaveis": .nulavel(.lista(.texto)), "acompanhantes": .nulavel(.lista(.texto))])),
         "pendentePublicacaoClickUp": .objeto(["operacao": .nulavel(identificador)]),
         "anotacaoClickUp": .nulavel(.objeto(["id": identificador, "version": .positivo, "text": .texto, "fuso": fuso])),

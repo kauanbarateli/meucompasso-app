@@ -258,13 +258,6 @@
   vertical-align: baseline;
 }
 
-.moldura-nota {
-  margin: 0;
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-explicacao);
-  text-align: center;
-}
-
 /* Duas colunas só quando cabem a foto e os 514 da coluna: a janela mínima do app fica estreita. */
 @media (width >= 1000px) {
   #raiz .moldura {
@@ -627,9 +620,11 @@
   margin: 0;
 }
 
-.moldura:not(:where(#raiz *)) .entrada-recuperar {
-  justify-self: center;
-  margin-block: 0;
+.moldura .entrada-formulario a.entrada-recuperar {
+  justify-self: end;
+  margin-block: calc(-1 * var(--mc-space-8));
+  text-decoration: underline;
+  text-underline-offset: var(--mc-space-3);
 }
 
 .moldura:not(:where(#raiz *)) :is(.entrada-outra, .moldura-acoes) > a {

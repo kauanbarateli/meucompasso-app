@@ -105,7 +105,14 @@ import {
 } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
-import { avisoDe, Entrada, noPainel, recusar, TextosParaLer } from "./entrada.tsx";
+import {
+  avisoDe,
+  BotaoDoNavegador,
+  Entrada,
+  noPainel,
+  recusar,
+  TextosParaLer,
+} from "./entrada.tsx";
 import type { EnvioNaTela } from "./envio.ts";
 import { ligarEstudosAoMotor } from "./estudos-do-motor.ts";
 import { useDevolverFoco, useFocoNoTitulo } from "./foco.ts";
@@ -351,6 +358,7 @@ function AvisoDaSessao({
         <Botao onClick={cancelar}>Cancelar</Botao>
       ) : (
         <>
+          <BotaoDoNavegador onClick={entrarPeloNavegador} />
           <FormularioDaEntrada
             prefixo="sessao-"
             entrar={entrarComSenha}
@@ -360,9 +368,6 @@ function AvisoDaSessao({
             apagarAoEnviar
             cancelar={cancelarEnvio}
           />
-          <Botao variante="texto" onClick={entrarPeloNavegador}>
-            Entrar pelo navegador
-          </Botao>
         </>
       )}
       <Botao variante="contorno" onClick={sair}>

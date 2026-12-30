@@ -37,7 +37,7 @@ test("O Mac lê a cópia de Hoje e da Lista durante a queda e volta ao serviço"
   await expect(page.getByText(/Dados de /)).toHaveCount(0);
 });
 
-test("o Mac lê a cópia com a hora do serviço e só marca atualização na volta da rede", async ({
+test("o Mac lê a cópia com a hora do serviço e retira o horário na volta da rede", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-03-16T23:50:00Z"));
@@ -56,7 +56,9 @@ test("o Mac lê a cópia com a hora do serviço e só marca atualização na vol
     window.ponteSimulada.semInternet = false;
     window.dispatchEvent(new Event("focus"));
   });
-  await expect(bloco.getByText("Atualizado às 19:10", { exact: true })).toBeVisible();
+  await expect(bloco.getByText("Tarefa guardada neste Mac")).toHaveCount(0);
+  await expect(bloco.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
   await expect(bloco.getByText(/Dados de /)).toHaveCount(0);
 });
 
