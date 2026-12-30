@@ -1,0 +1,131 @@
+# Publica no ensaio a cada mudança na principal, e na produção quando alguém escreve o nome.
+# Desligado até existirem as contas: ver docs/operacao.
+name: publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: Escreva producao para publicar na produção
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Um de cada vez, ensaio e produção: o ensaio não muda enquanto a produção publica.
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    uses: ./.github/workflows/verificar.yml
+
+  ensaio:
+    needs: verificar
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.PUBLICACAO_LIGADA == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O programa da hospedagem, em versão fixa. Não passa pelo arquivo de trava do projeto.
+      - run: npm install --global vercel@69.10.0
+      # Os segredos existem só neste passo. Verificar e compilar, lá dentro, rodam sem eles.
+      - run: node infra/publicacao/publicar.ts --alvo ensaio --confirmar ensaio --hospedagem vercel
+        env:
+          BANCO_MIGRADOR_URL: ${{ secrets.ENSAIO_BANCO_MIGRADOR_URL }}
+          BANCO_SERVICO_URL: ${{ secrets.ENSAIO_BANCO_SERVICO_URL }}
+          SESSAO_SEGREDO: ${{ secrets.ENSAIO_SESSAO_SEGREDO }}
+          RECIBO_CHAVE: ${{ secrets.ENSAIO_RECIBO_CHAVE }}
+          CRON_SECRET: ${{ secrets.ENSAIO_CRON_SECRET }}
+          SAUDE_SEGREDO: ${{ secrets.ENSAIO_SAUDE_SEGREDO }}
+          CONEXOES_CHAVES: ${{ secrets.ENSAIO_CONEXOES_CHAVES }}
+          RESPONSAVEL_PELOS_DADOS: ${{ secrets.ENSAIO_RESPONSAVEL_PELOS_DADOS }}
+          CONTATO_PARA_DADOS: ${{ secrets.ENSAIO_CONTATO_PARA_DADOS }}
+          CADASTRO_ABERTO: ${{ secrets.ENSAIO_CADASTRO_ABERTO }}
+          CADASTRO_SO_PARA: ${{ secrets.ENSAIO_CADASTRO_SO_PARA }}
+          CABECALHO_DE_REDE: ${{ secrets.ENSAIO_CABECALHO_DE_REDE }}
+          AGENDADOR: ${{ secrets.ENSAIO_AGENDADOR }}
+          EMAIL_SEGREDO: ${{ secrets.ENSAIO_EMAIL_SEGREDO }}
+          VERCEL_TOKEN: ${{ secrets.ENSAIO_VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.ENSAIO_VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.ENSAIO_VERCEL_PROJECT_ID }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.ENSAIO_VERCEL_AUTOMATION_BYPASS_SECRET }}
+
+  # Roda com os segredos do ensaio, e só lê. A produção nunca alcança o banco dele.
+  ensaio-sem-pendencia:
+    needs: verificar
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.confirmar == 'producao' && vars.PUBLICACAO_LIGADA == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node infra/publicacao/conferir-pendencia.ts --alvo ensaio --confirmar ensaio
+        env:
+          BANCO_MIGRADOR_URL: ${{ secrets.ENSAIO_BANCO_MIGRADOR_URL }}
+
+  producao:
+    needs: [verificar, ensaio-sem-pendencia]
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.confirmar == 'producao' && vars.PUBLICACAO_LIGADA == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O programa da hospedagem, em versão fixa. Não passa pelo arquivo de trava do projeto.
+      - run: npm install --global vercel@69.10.0
+      # Os segredos existem só neste passo. Verificar e compilar, lá dentro, rodam sem eles.
+      - run: node infra/publicacao/publicar.ts --alvo producao --confirmar producao --hospedagem vercel
+        env:
+          BANCO_MIGRADOR_URL: ${{ secrets.PRODUCAO_BANCO_MIGRADOR_URL }}
+          BANCO_SERVICO_URL: ${{ secrets.PRODUCAO_BANCO_SERVICO_URL }}
+          SESSAO_SEGREDO: ${{ secrets.PRODUCAO_SESSAO_SEGREDO }}
+          RECIBO_CHAVE: ${{ secrets.PRODUCAO_RECIBO_CHAVE }}
+          CRON_SECRET: ${{ secrets.PRODUCAO_CRON_SECRET }}
+          SAUDE_SEGREDO: ${{ secrets.PRODUCAO_SAUDE_SEGREDO }}
+          CONEXOES_CHAVES: ${{ secrets.PRODUCAO_CONEXOES_CHAVES }}
+          RESPONSAVEL_PELOS_DADOS: ${{ secrets.PRODUCAO_RESPONSAVEL_PELOS_DADOS }}
+          CONTATO_PARA_DADOS: ${{ secrets.PRODUCAO_CONTATO_PARA_DADOS }}
+          CADASTRO_ABERTO: ${{ secrets.PRODUCAO_CADASTRO_ABERTO }}
+          CADASTRO_SO_PARA: ${{ secrets.PRODUCAO_CADASTRO_SO_PARA }}
+          CABECALHO_DE_REDE: ${{ secrets.PRODUCAO_CABECALHO_DE_REDE }}
+          AGENDADOR: ${{ secrets.PRODUCAO_AGENDADOR }}
+          EMAIL_SEGREDO: ${{ secrets.PRODUCAO_EMAIL_SEGREDO }}
+          VERCEL_TOKEN: ${{ secrets.PRODUCAO_VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.PRODUCAO_VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.PRODUCAO_VERCEL_PROJECT_ID }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.PRODUCAO_VERCEL_AUTOMATION_BYPASS_SECRET }}
