@@ -1,0 +1,4 @@
+provas/foco-compat-lote-1-p4 (8d7e64d5667751e0704ce8a13351d7967de5566a): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 194 s, 623 passaram, 0 falharam, 7 pulados
