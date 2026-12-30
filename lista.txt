@@ -1,0 +1,10 @@
+capturas: 8 · 0.5 MB
+roteiro: 2 passaram, 0 falharam, 1 pulados
+MS-11/agenda-semana-claro-1440.png
+MS-11/agenda-semana-claro-390.png
+MS-11/agenda-semana-grafite-1440.png
+MS-11/agenda-semana-grafite-390.png
+MS-11/agenda-vazia-claro-1440.png
+MS-11/agenda-vazia-claro-390.png
+MS-11/agenda-vazia-grafite-1440.png
+MS-11/agenda-vazia-grafite-390.png
