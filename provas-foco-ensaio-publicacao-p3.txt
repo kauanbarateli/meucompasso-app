@@ -1,0 +1,104 @@
+provas/foco-ensaio-publicacao-p3 (db28d4bb451b10f6df417b92f9c85ed632303620): VERDE
+minutos: 75
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: success, 4476 s
+  ## Preparo
+  PROVADO: o comando não mostrou o ENSAIO_SESSAO_SEGREDO
+  PROVADO: o comando não mostrou o ENSAIO_RECIBO_CHAVE
+  PROVADO: o comando não mostrou o ENSAIO_CRON_SECRET
+  PROVADO: o comando não mostrou o ENSAIO_SAUDE_SEGREDO
+  PROVADO: o comando não mostrou o ENSAIO_EMAIL_SEGREDO
+  PROVADO: o comando não mostrou o ENSAIO_CONEXOES_CHAVES
+  PROVADO: o comando não mostrou o PRODUCAO_SESSAO_SEGREDO
+  PROVADO: o comando não mostrou o PRODUCAO_RECIBO_CHAVE
+  PROVADO: o comando não mostrou o PRODUCAO_CRON_SECRET
+  PROVADO: o comando não mostrou o PRODUCAO_SAUDE_SEGREDO
+  PROVADO: o comando não mostrou o PRODUCAO_EMAIL_SEGREDO
+  PROVADO: o comando não mostrou o PRODUCAO_CONEXOES_CHAVES
+  Dois contêineres (ensaio e producao), com senhas sorteadas e diferentes.
+  Versões: A db28d4bb451b (a atual), B 9cc166519326 (coluna nova), C 3693f56d51db (migração com defeito).
+  ## Publicação da versão A
+  ### A no ensaio
+  ```
+  ✔ variáveis do Google (0.0 s)
+  ✔ alvo (0.0 s)
+  ✔ versão db28d4bb451b (0.5 s)
+  ✔ verificar (1013.4 s)
+  ✔ segredos (1.3 s)
+  ✔ compilar (15.5 s)
+    a aplicar: 202612251900_papeis.sql, 202612251901_identidade.sql, 202612251902_conta.sql, 202612251903_comandos.sql, 202612251904_tarefas.sql, 202612252030_diario_por_registro.sql, 202612252101_recibo_partiu_do_visto.sql, 202612252110_auto
+  ✔ prévia da migração (0.0 s)
+  ✔ o que está no ar (0.0 s)
+  ✔ migrar (0.6 s)
+  ✔ publicar (0.7 s)
+  ✔ conferir a candidata (0.1 s)
+  ✔ promover (0.1 s)
+  ✔ saúde (0.0 s)
+  ✔ aprovar (0.0 s)
+  ensaio: db28d4bb451b publicada em 1032.1 s
+  ```
+  PROVADO: a versão A foi publicada no ensaio
+  ### A na produção
+  ```
+  ✔ variáveis do Google (0.0 s)
+  ✔ alvo (0.0 s)
+  ✔ versão db28d4bb451b (0.0 s)
+  ✔ verificar (0.0 s)
+  ✔ segredos (1.2 s)
+  ✔ compilar (3.4 s)
+    a aplicar: 202612251900_papeis.sql, 202612251901_identidade.sql, 202612251902_conta.sql, 202612251903_comandos.sql, 202612251904_tarefas.sql, 202612252030_diario_por_registro.sql, 202612252101_recibo_partiu_do_visto.sql, 202612252110_auto
+  ✔ prévia da migração (0.0 s)
+  ✔ o que está no ar (0.0 s)
+  ✔ migrar (0.6 s)
+  ✔ publicar (0.7 s)
+  ✔ conferir a candidata (0.1 s)
+  ✔ promover (0.1 s)
+  ✔ saúde (0.0 s)
+  ✔ aprovar (0.0 s)
+  producao: db28d4bb451b publicada em 6.1 s
+  ```
+  PROVADO: a versão A foi publicada na produção
+  Endereço do ensaio: http://127.0.0.1:33003 (só nesta máquina).
+  ## A credencial de um ambiente não abre o outro
+  PROVADO: a senha do serviço do ensaio não entra na produção (erro 28P01)
+  PROVADO: a mesma senha do serviço entra no ensaio
+  PROVADO: a senha de quem migra do ensaio não entra na produção (erro 28P01)
+  PROVADO: a mesma senha de quem migra entra no ensaio
+  PROVADO: a senha de administração do ensaio não entra na produção (erro 28P01)
+  PROVADO: a mesma senha de administração entra no ensaio
+  ## Os comandos de voltar e de consertar, com uma versão só no ar
+  ### Voltar sem versão anterior
+  ```
+  ✖ voltar (0.8 s)
+  producao: retorno para  falhou em 850 ms
+  Falhou no passo voltar: Não há versão anterior para voltar.
+  ```
+  PROVADO: voltar é recusado, sem nada no ar antes desta
+  ### Consertar depois do retorno recusado
+  ```
+  ✔ saúde (0.1 s)
+  ✔ saúde (0.0 s)
+  producao: pendência falhou
+  ```
+  PROVADO: quem mandou tirar a versão A tem de dizer que a quer: consertar sozinho não aprova
+  ### Consertar confirmando a versão A pelo nome
+  ```
+  ✔ saúde (0.0 s)
+  ✔ saúde (0.0 s)
+  producao: pendência resolvida
+  ```
+  PROVADO: com o nome exato, a versão A volta a valer e a próxima publicação fica liberada
+  ### Comando de produção com as variáveis do ensaio
+  ```
+  Recusado: alvo producao, impressão não bate em BANCO_MIGRADOR_URL.
+  ```
+  PROVADO: o comando de produção recusa o endereço do ensaio
+  ### Endereço da produção com a senha do ensaio
+  ```
+  ✔ variáveis do Google (0.0 s)
+  ✖ alvo (0.0 s)
+  producao: db28d4bb451b falhou em 0.0 s
+  Falhou no passo alvo: password authentication failed for user "▒"
+  ```
+  PROVADO: com a senha do ensaio no endereço da produção, nada acontece
+  ### Produção com o segredo de saúde do ensaio
