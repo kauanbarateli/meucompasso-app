@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms-27-perfil-depois (5f95542c3a09d3a20f34cb3138d0f1e2786360ae): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
