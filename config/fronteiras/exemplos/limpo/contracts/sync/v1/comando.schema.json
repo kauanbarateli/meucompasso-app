@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["command"],
+  "properties": {
+    "command": { "type": "string" },
+    "added_later": { "enum": ["um", "dois"] }
+  }
+}
