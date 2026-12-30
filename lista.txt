@@ -1,0 +1,90 @@
+capturas: 14 · 1.7 MB
+roteiro: 0 passaram, 7 falharam, 0 pulados
+vermelho: [next] ms28-base.spec.ts › MS-28 · Novo curso
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms28-base.spec.ts › MS-28 · Novo projeto
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms28-base.spec.ts › MS-28 · Novo hábito
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms28-base.spec.ts › MS-28 · Novo evento
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms28-base.spec.ts › MS-28 · Nova tarefa
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms28-base.spec.ts › MS-28 · editar sem caixa em Notas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms28-mac.spec.ts › MS-28 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"ms28-base","projeto":"mac-chromium","caso":"MS-28 · editar sem caixa em Notas","detalhe":"Test timeout of 210000ms exceeded. Error: locator.click: Test timeout of 210000ms exceeded. Browser logs: <launching> /home/runner/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverl"},"stats":{"startTime":"2026-12-30T19:00:43.031Z","duration":217527.35,"expected":5,"skipped":0,"unexpected":1,"flaky":0}}
+MS-28/mac-curso-390-claro.png
+MS-28/mac-curso-390-grafite.png
+MS-28/mac-curso-claro.png
+MS-28/mac-curso-grafite.png
+MS-28/mac-curso-tab-claro.png
+MS-28/mac-curso-tab-grafite.png
+MS-28/mac-evento-claro.png
+MS-28/mac-evento-grafite.png
+MS-28/mac-habito-claro.png
+MS-28/mac-habito-grafite.png
+MS-28/mac-projeto-claro.png
+MS-28/mac-projeto-grafite.png
+MS-28/mac-tarefa-claro.png
+MS-28/mac-tarefa-grafite.png
