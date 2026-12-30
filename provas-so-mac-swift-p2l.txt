@@ -1,0 +1,4 @@
+provas/so-mac-swift-p2l (f1933f985fd76b35a50f7ad50f52f0eea20a2d50): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
