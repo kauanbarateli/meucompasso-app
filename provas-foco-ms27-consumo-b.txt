@@ -1,0 +1,6 @@
+provas/foco-ms27-consumo-b (eb0493c1a5046e540084c7829b8460f17b666057): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 102 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"consumo","porProjeto":{"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T22:41:39.777Z","duration":18694.138,"expected":4,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
