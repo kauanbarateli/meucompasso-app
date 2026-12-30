@@ -1,6 +1,5 @@
 provas/mac-ms-31 (2def39d359ec8273ac71a4c0b0804514c3223db7): VERMELHO
 minutos: 151
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
 compilacao: success, 34 s
 roteiro-1de4: success, 1539 s (preparo 91 s), 665 passaram, 0 falharam, 294 pulados
 roteiro-2de4: success, 1286 s (preparo 65 s), 679 passaram, 0 falharam, 415 pulados
@@ -57,3 +56,5 @@ tipos: failure, 38 s
     Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.
   1 violação(ões) de fronteira.
   [ELIFECYCLE] Command failed with exit code 1.
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
