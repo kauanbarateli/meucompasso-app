@@ -1,4 +1,4 @@
-// capturas: MS-16
+// capturas: MS-16 --project=next --project=memoria
 // Drive, Gmail e ClickUp no visual novo, com dados inventados e sem contato com os provedores.
 import type { ConsultaDoDrive, ItemDoDrive } from "@app/arquivos/contrato";
 import type { Page } from "@playwright/test";
@@ -156,6 +156,45 @@ async function responderGmail(page: Page) {
     }),
   );
 }
+
+/** Na casca em memória: o relógio fixo do serviço de capturas impede a entrada na casca web. */
+async function abrirDriveEmMemoria(page: Page, dados: ConsultaDoDrive) {
+  await page.evaluate(
+    ({ drive, destino }) => {
+      window.memoria.drive = drive;
+      history.pushState(null, "", destino);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    },
+    { drive: dados, destino: ENDERECOS.drive },
+  );
+}
+
+test("o Drive em memória com pastas, arquivos e a Lixeira", async ({ app, page, casca }) => {
+  test.skip(casca !== "memoria");
+  await app.abrir();
+  await abrirDriveEmMemoria(page, dadosDoDrive());
+  await expect(page.getByRole("link", { name: "Aurora" })).toBeVisible();
+  await fotografar(page, "drive", "pastas-e-arquivos");
+  await page.getByRole("link", { name: "Lixeira", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Restaurar Rascunhos" })).toBeVisible();
+  await fotografar(page, "lixeira", "com-itens");
+});
+
+test("o Drive em memória vazio e a Lixeira vazia", async ({ app, page, casca }) => {
+  test.skip(casca !== "memoria");
+  await app.abrir();
+  await abrirDriveEmMemoria(page, {
+    items: [],
+    total_bytes: 0,
+    trash_bytes: 0,
+    uploads_available: true,
+  });
+  await expect(page.getByText("Esta pasta está vazia.")).toBeVisible();
+  await fotografar(page, "drive", "vazio");
+  await page.getByRole("link", { name: "Lixeira", exact: true }).click();
+  await expect(page.getByText("A lixeira está vazia.")).toBeVisible();
+  await fotografar(page, "lixeira", "vazia");
+});
 
 test("o Drive com pastas, arquivos, transferências e a Lixeira", async ({
   app,
