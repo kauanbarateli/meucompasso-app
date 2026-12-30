@@ -4,7 +4,7 @@ Mostra os blocos que as cascas registram, com perfis de apresentação por conta
 
 | Porta | Promete |
 |---|---|
-| `dominio.ts` | saudação e data no fuso, sem ler o relógio |
+| `dominio.ts` | saudação e data no fuso, perfis, ordem e visibilidade dos blocos |
 | `contrato.ts` | formato validado do estado dos perfis |
 | `servidor.ts` | leitura, comando, cópia, exportação e exclusão dos perfis |
 | `local.ts` | catálogo e leitura dos perfis na cópia do Mac |
@@ -12,7 +12,13 @@ Mostra os blocos que as cascas registram, com perfis de apresentação por conta
 
 As regras puras de perfis preservam a ordem e as escolhas de blocos ausentes; blocos novos entram como opção oculta. A seleção e as alterações seguem o comando e o diário; no Mac, a fila cifrada conserva o pedido sem rede.
 
-Testar: o roteiro de navegador de `@app/web`.
+Sem seleção salva, o Painel abre no desenho novo. Reordenar ou ocultar blocos mantém esse desenho. A largura é automática. A escolha de largura e os perfis com nome próprio continuam em colunas.
+
+Em **Personalizar**, **Usar o desenho novo** mostra a ordem dos blocos, sem montá-los. Cancelar não grava. Confirmar copia a arrumação atual para o perfil reservado `01990000-0000-7000-8000-000000000003`, inclusive os blocos ocultos. A cópia ocupa uma das 50 vagas e fica fora da lista. Uma nova confirmação substitui apenas essa cópia. **Voltar à minha arrumação** seleciona o perfil anterior ou abre a lista se ele sumiu.
+
+O estado continua com `selected` e `profiles`. Só os padrões da cópia recebem a referência oculta `voltar:<id>`. A versão anterior lê a cópia como um perfil em colunas. A versão nova reconhece o identificador mesmo se a anterior mudar seu nome ou restaurar os padrões.
+
+Testar com os roteiros de perfis, abertura e espera de `@app/web`.
 
 Um bloco, seção de Ajustes ou tela que falha ao desenhar não derruba os demais; a nova tentativa de um bloco ou seção relê somente as consultas que ele usou. O registro informa obrigatoriamente o acompanhamento de sua leitura: o Painel mostra a espera longa e o horário de atualização sem conhecer o módulo.
 

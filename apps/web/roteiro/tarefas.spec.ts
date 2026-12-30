@@ -193,7 +193,7 @@ test("Lista e Painel viram o dia juntos sem rede", async ({ page, app, casca }) 
   });
   await page.clock.runFor(6 * 60_000);
   await expect(page.getByRole("progressbar", { name: "0 de 1 concluídas" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Atrasadas · 1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atrasadas 1 tarefa" })).toBeVisible();
   await page.locator(`nav a[href="${ENDERECOS.painel}"]`).first().click();
   await expect(page.getByRole("progressbar", { name: "0 de 1 concluídas" })).toBeVisible();
 });

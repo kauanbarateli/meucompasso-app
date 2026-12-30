@@ -308,22 +308,24 @@ test("capturas da Biblioteca, Painel e correção nos dois temas", async ({ page
         page.getByRole("list", { name: "Registros de leitura" }).getByRole("listitem"),
       ).toHaveCount(2);
       if (width === 1440) {
-        const [atual, ritmo, historico, registrar] = await Promise.all([
+        const [estante, capa, atual, ritmo, historico, registrar] = await Promise.all([
+          page.locator(".biblioteca-prateleira").boundingBox(),
+          page.locator(".biblioteca-impressao").boundingBox(),
           page.locator(".biblioteca-atual").boundingBox(),
           page.locator(".biblioteca-ritmo").boundingBox(),
-          page
-            .getByRole("heading", { name: "Histórico de leitura" })
-            .locator("..")
-            .locator("..")
-            .boundingBox(),
+          page.locator(".biblioteca-historico").boundingBox(),
           page.getByRole("button", { name: "Registrar leitura", exact: true }).boundingBox(),
         ]);
-        expect(atual?.height).toBe(330);
-        expect(ritmo?.height).toBe(330);
-        expect(historico?.y).toBe(461);
-        expect(registrar?.y).toBe(374);
-        expect(registrar?.height).toBe(40);
-        await expect(page.locator(".biblioteca-capa > span")).toHaveCSS("-webkit-line-clamp", "2");
+        if (!estante || !capa || !atual || !ritmo || !historico || !registrar) {
+          throw new Error("A Biblioteca não exibiu todos os blocos.");
+        }
+        expect(atual.x).toBeGreaterThan(estante.x + estante.width);
+        expect(ritmo.y).toBeGreaterThan(atual.y + atual.height);
+        expect(historico.y).toBeGreaterThan(estante.y + estante.height);
+        expect(registrar.y).toBeGreaterThan(atual.y);
+        expect(registrar.height).toBe(40);
+        expect(capa.height / capa.width).toBeCloseTo(20 / 13, 2);
+        await expect(page.locator(".biblioteca-capa-nome")).toHaveCSS("-webkit-line-clamp", "2");
       }
       await captura("biblioteca");
       await page.getByRole("button", { name: "Corrigir", exact: true }).first().click();
@@ -429,7 +431,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
   await registrar.getByLabel("Página em que parou").fill("96");
   await registrar.getByLabel("Minutos lidos").fill("20");
-  const capaNaJanela = await registrar.locator(".biblioteca-capa").boundingBox();
+  const capaNaJanela = await registrar.locator(".biblioteca-impressao").boundingBox();
   expect(capaNaJanela?.width).toBe(77);
   expect(capaNaJanela?.height).toBe(110);
   await capturar("registrar-leitura", true);
@@ -441,12 +443,14 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   await cadastro.getByLabel("Título").fill("Livro sem total");
   await cadastro.getByLabel("Página atual").fill("84");
   await salvarCadastro();
+  await page.getByRole("button", { name: "Livro sem total", exact: true }).click();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Registrar leitura de Livro sem total" }),
   ).toBeVisible();
   await dispensar();
   await capturar("sem-total");
+  await page.getByRole("button", { name: "Biblioteca", exact: true }).click();
 
   await adicionar();
   await cadastro.getByLabel("Título").fill("Livro concluído");
@@ -457,7 +461,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   await expect(page.getByText("Lido", { exact: true })).toBeVisible();
   await dispensar();
   await capturar("livro-lido");
-  const lista = page.getByRole("list", { name: "Livros", exact: true });
+  const lista = page.locator(".biblioteca-prateleira");
   await expect(lista.getByRole("listitem")).toHaveCount(3);
   await lista.getByRole("button", { name: "Design para todos", exact: true }).click();
   await expect(page.getByText("35%", { exact: true })).toBeVisible();

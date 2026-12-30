@@ -13,6 +13,7 @@ import { GOOGLE_SEM_INTERNET, useAgendaNoMac } from "./no-mac.tsx";
 type Estado = z.infer<typeof estadoGoogleDaAgenda>;
 
 export function FiltroGoogle({
+  aberto,
   estado,
   fuso,
   reler,
@@ -20,6 +21,7 @@ export function FiltroGoogle({
   aoConfirmar,
   aoCancelar,
 }: {
+  aberto: boolean;
   estado: Estado;
   fuso: Fuso;
   reler: () => void;
@@ -29,7 +31,6 @@ export function FiltroGoogle({
 }) {
   const cliente = useCliente();
   const revalidar = useRevalidar();
-  const [aberto, abrir] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [escolha, setEscolha] = useState<Estado["filter"] | null>(null);
   useEffect(() => {
@@ -121,9 +122,6 @@ export function FiltroGoogle({
 
   return (
     <div className="agenda-filtro-google">
-      <Botao variante="contorno" aria-expanded={aberto} onClick={() => abrir(!aberto)}>
-        Contas
-      </Botao>
       {maisAntiga && <span>Atualizado às {formato.format(new Date(maisAntiga))}</span>}
       {estado.accounts.map((conta) =>
         conta.status === "needs_reconnect" ? (

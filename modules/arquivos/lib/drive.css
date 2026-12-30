@@ -1,16 +1,12 @@
 .drive {
   display: grid;
-  gap: var(--mc-space-18);
+  gap: var(--mc-space-24);
   max-width: 1156px;
   container-type: inline-size;
+  container-name: drive;
   min-width: 0;
   margin: var(--mc-space-24) var(--mc-space-34) var(--mc-space-34);
   color: var(--mc-texto-principal);
-}
-
-/* Fechada, a pesquisa é uma ação como as do cabeçalho, sem ocupar a linha. */
-.drive > .drive-gmail {
-  justify-self: start;
 }
 
 .drive h1 {
@@ -22,6 +18,7 @@
 .drive-cabecalho,
 .drive-caminho,
 .drive-botoes,
+.drive-secoes,
 .drive-recado {
   display: flex;
   align-items: center;
@@ -31,7 +28,12 @@
 
 .drive-cabecalho {
   justify-content: space-between;
-  margin-block-end: var(--mc-space-12);
+  padding-block-end: var(--mc-space-24);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+}
+
+.drive-cabecalho > :first-child {
+  min-width: 0;
 }
 
 .drive-cabecalho p {
@@ -40,19 +42,20 @@
   font: var(--mc-type-corpo);
 }
 
-/* Reserva a linha de uso até os totais chegarem, sem anunciar números inventados. */
-.drive-cabecalho .drive-reserva-de-uso {
-  visibility: hidden;
+.drive-secoes > .botao,
+.drive-gmail-painel .botao--contorno,
+.drive :is(.drive-cabecalho, .drive-estado, .drive-lixeira) .botao:where(:not(.avisos-sino)) {
+  border-radius: var(--mc-radius-pilula);
 }
 
-.drive-caminho span,
-.drive-pasta > span {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-8);
+.drive a {
+  color: inherit;
 }
 
 .drive-caminho span {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
   max-width: 100%;
 }
 
@@ -61,8 +64,177 @@
   overflow-wrap: anywhere;
 }
 
-.drive a {
-  color: inherit;
+.drive .drive-voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-4);
+  min-height: 32px;
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+  text-decoration: none;
+}
+
+.drive-secoes > .drive-gmail-painel {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+/* As seções dividem uma pílula; a atual ganha fundo e contorno, não só cor. */
+.drive-abas {
+  display: inline-flex;
+  gap: var(--mc-space-4);
+  padding: var(--mc-space-4);
+  background: var(--mc-superficie-menu);
+  border-radius: var(--mc-radius-pilula);
+}
+
+.drive .drive-abas a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--mc-space-16);
+  border: var(--mc-stroke-1) solid transparent;
+  border-radius: var(--mc-radius-pilula);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+  text-decoration: none;
+}
+
+.drive .drive-abas a[aria-current] {
+  background: var(--mc-superficie-painel);
+  border-color: var(--mc-superficie-borda);
+  box-shadow: var(--mc-shadow-painel);
+  color: var(--mc-texto-principal);
+}
+
+.drive-recado {
+  margin: 0;
+  padding: var(--mc-space-8) var(--mc-space-16);
+  background: var(--mc-superficie-menu);
+  border-radius: var(--mc-radius-12);
+  font: var(--mc-type-corpo);
+}
+
+.drive-recado--erro {
+  color: var(--mc-estado-erro);
+}
+
+.drive-estado {
+  display: grid;
+  justify-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-48) var(--mc-space-24);
+  background: var(--mc-superficie-menu);
+  border-radius: var(--mc-radius-16);
+  color: var(--mc-texto-apoio);
+  text-align: center;
+}
+
+.drive-estado p {
+  margin: 0;
+  font: var(--mc-type-chamada);
+}
+
+.drive-estado--erro {
+  color: var(--mc-estado-erro);
+}
+
+.drive .drive-estado-acao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--mc-space-16);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-pilula);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+  text-decoration: none;
+}
+
+/* Barras paradas: ocupam o lugar da lista sem movimento. */
+.drive-carregando {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+
+.drive-carregando p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.drive-carregando span {
+  display: block;
+  height: 56px;
+  background: var(--mc-superficie-trilha);
+  border-radius: var(--mc-radius-12);
+}
+
+.drive-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: var(--mc-space-32);
+  align-items: start;
+}
+
+.drive-principal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-24);
+  min-width: 0;
+  container-type: inline-size;
+  container-name: drive-principal;
+}
+
+.drive-espaco {
+  display: grid;
+  gap: var(--mc-space-8);
+  min-width: 0;
+  padding: var(--mc-space-24);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-24);
+  box-shadow: var(--mc-shadow-painel);
+}
+
+.drive-espaco h2 {
+  margin: 0;
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+
+.drive-espaco p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.drive-espaco .drive-espaco-valor {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-pagina);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+
+/* Pastas, arquivos e transferências ficam direto na página, como na prévia. */
+.drive .drive-secao {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.drive .drive-secao .bloco-cabecalho {
+  flex-wrap: wrap;
+}
+
+.drive .drive-secao h3 {
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
 }
 
 .drive .bloco--cabecalho {
@@ -84,48 +256,40 @@
 
 .drive-pastas > li {
   position: relative;
+  display: grid;
   min-width: 0;
-}
-
-.drive-pasta,
-.drive-tipo-icone {
-  background: var(--mc-acao-suave);
-  border-radius: var(--mc-radius-12);
 }
 
 .drive-pasta {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: var(--mc-space-8);
-  min-height: 84px;
-  padding: var(--mc-space-14) var(--mc-space-16);
+  min-width: 0;
+  padding: var(--mc-space-12);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-14);
+  box-shadow: var(--mc-shadow-painel);
   text-decoration: none;
 }
 
-.drive-pasta > span {
-  justify-content: space-between;
+.drive .drive-forma-de-pasta {
+  width: 48px;
+  height: 48px;
+  color: var(--mc-acao-horizonte);
+  fill: var(--mc-acao-suave);
+  stroke-width: var(--mc-stroke-1);
 }
 
 .drive-pasta strong {
   display: -webkit-box;
-  margin-inline-end: var(--mc-space-34);
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: calc(2);
   max-block-size: var(--mc-size-44);
-  font: var(--mc-type-chamada);
-}
-
-.drive [data-cor="1"] .drive-pasta,
-.drive-tipo-icone[data-cor="1"] {
-  background: var(--mc-superficie-confirmada);
-}
-
-.drive [data-cor="2"] .drive-pasta,
-.drive-tipo-icone[data-cor="2"] {
-  background: var(--mc-superficie-alerta);
+  font: var(--mc-type-linha-forte);
 }
 
 .drive-acoes {
@@ -134,7 +298,7 @@
 
 .drive-pastas .drive-acoes {
   position: absolute;
-  inset: auto 5px 5px auto;
+  inset: 4px 4px auto auto;
 }
 
 .drive-acoes summary {
@@ -241,18 +405,20 @@
   color: var(--mc-texto-principal);
 }
 
-.drive-tipo-icone {
-  flex: 0 0 39px;
-  height: 39px;
-  display: grid;
-  place-items: center;
+.drive-arquivos span.drive-nome {
+  align-items: center;
 }
 
 .drive-lixeira,
 .drive-envios {
   display: grid;
-  gap: var(--mc-space-8);
+  gap: 0;
   margin: 0;
+  padding: 0 var(--mc-space-16);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-16);
+  box-shadow: var(--mc-shadow-painel);
 }
 
 .drive-lixeira li,
@@ -261,13 +427,32 @@
   align-items: center;
   gap: var(--mc-space-12);
   flex-wrap: wrap;
-  padding-block: var(--mc-space-8);
-  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding-block: var(--mc-space-12);
   overflow-wrap: anywhere;
 }
 
-.drive-lixeira li {
-  justify-content: space-between;
+.drive-lixeira li + li,
+.drive-envios li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.drive-lixeira li > div,
+.drive-envios li > div {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.drive-lixeira li > svg,
+.drive-envios li > svg,
+.drive-arquivos :is(.drive-nome, th) > svg {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
+
+.drive-lixeira strong,
+.drive-envios strong {
+  display: block;
+  font: var(--mc-type-linha-forte);
 }
 
 .drive-lixeira li span,
@@ -275,6 +460,11 @@
   display: block;
   color: var(--mc-texto-apoio);
   font: var(--mc-type-corpo);
+}
+
+/* A falha tem ícone e frase próprios; a cor só reforça. */
+.drive-envios li:has([role="alert"]) :is(svg, [role="alert"]) {
+  color: var(--mc-estado-erro);
 }
 
 .drive-destino {
@@ -304,7 +494,7 @@
 }
 
 .drive-envios .barra-progresso {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
@@ -316,27 +506,24 @@
   clip-path: inset(50%);
 }
 
-@container (max-width: 950px) {
-  .drive-pastas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@container drive (width < 900px) {
+  .drive-colunas {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@container (width < 720px) {
-  .drive-pastas {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+@container drive (width < 720px) {
   .drive .bloco--cabecalho .bloco-cabecalho {
     flex-wrap: wrap;
     height: auto;
     min-height: var(--mc-size-61);
     padding-block: var(--mc-space-8);
   }
+}
 
+@container drive-principal (width < 620px) {
   .drive-arquivos,
-  .drive-arquivos tbody,
-  .drive-arquivos tbody tr {
+  .drive-arquivos tbody {
     display: block;
   }
 
@@ -349,9 +536,17 @@
   }
 
   .drive-arquivos tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--mc-space-12);
     position: relative;
     height: auto;
     padding: var(--mc-space-8) calc(var(--mc-space-40) + var(--mc-space-4)) var(--mc-space-8) 0;
+  }
+
+  .drive-arquivos tbody th {
+    flex: 0 0 100%;
   }
 
   .drive-arquivos tbody td {
@@ -362,6 +557,12 @@
   .drive-arquivos tbody td:last-child {
     position: absolute;
     inset: 8px 0 auto auto;
+  }
+}
+
+@container drive-principal (width < 320px) {
+  .drive-pastas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

@@ -11,7 +11,6 @@ import {
 import type { TransporteDoGmail } from "@app/conectores/google/gmail";
 import type { ProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { type Provedor, provedorDoClickUp, provedorDoGoogle } from "@app/conexoes/servidor";
-import { usoLocal } from "./uso-local.ts";
 
 export type ProvedorDeDesenvolvimento = Provedor & {
   autorizador: ProvedorSimulado;
@@ -86,11 +85,10 @@ export function provedoresConfigurados(
   transportar: (pedido: Request) => Promise<Response>,
   agora: () => number,
 ): readonly (Provedor & { transportarClickUp?: TransporteClickUp })[] {
-  // Em desenvolvimento e nos testes quem responde pelo ClickUp é o simulador.
+  // Em desenvolvimento e nos testes quem responde pelo ClickUp é o simulador, também com o
+  // ambiente de uso ligado. O uso de verdade nesta máquina é a versão de produção.
   const doClickUp =
-    ambiente.NODE_ENV === "production" || usoLocal(ambiente)
-      ? [clickUpDeVerdade(transportar, agora)]
-      : [];
+    ambiente.NODE_ENV === "production" ? [clickUpDeVerdade(transportar, agora)] : [];
   const cliente = ambiente.GOOGLE_CLIENT_ID;
   const segredo = ambiente.GOOGLE_CLIENT_SECRET;
   if (!cliente || !segredo) return doClickUp;

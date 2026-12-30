@@ -9,12 +9,22 @@ import {
   Icone,
   PerguntaDeDescarte,
 } from "@app/ui";
-import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { useCamposDoRascunho } from "./campos-do-rascunho.ts";
 import { Coberto } from "./quantia.tsx";
+import { ProtecaoDaJanela } from "./valores.tsx";
 
 export function Moldura({
   titulo,
+  tituloCoberto,
   acionador,
   noAr,
   aoFechar,
@@ -25,6 +35,7 @@ export function Moldura({
   children,
 }: {
   titulo: string;
+  tituloCoberto?: string;
   acionador: HTMLElement;
   noAr: RefObject<boolean>;
   aoFechar: () => void;
@@ -34,6 +45,8 @@ export function Moldura({
   ignorarRascunho?: () => boolean;
   children: ReactNode;
 }) {
+  const protecaoDosValores = useContext(ProtecaoDaJanela);
+  const cobrir = coberto || Boolean(protecaoDosValores);
   const nome = useId();
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const formulario = useRef<HTMLFormElement>(null);
@@ -67,11 +80,11 @@ export function Moldura({
         noValidate
         onSubmit={(evento: FormEvent) => {
           evento.preventDefault();
-          aoEnviar();
+          if (!cobrir) aoEnviar();
         }}
       >
         <DialogoCabecalho>
-          <h2 id={nome}>{titulo}</h2>
+          <h2 id={nome}>{cobrir ? (tituloCoberto ?? titulo) : titulo}</h2>
           <Botao
             variante="texto"
             className="botao-icone dialogo-fechar"
@@ -90,13 +103,19 @@ export function Moldura({
             />
           </DialogoCorpo>
         )}
-        {coberto && !perguntando && (
-          <DialogoCorpo>
-            <Coberto />
-          </DialogoCorpo>
-        )}
-        <DialogoCorpo hidden={perguntando || coberto}>{children}</DialogoCorpo>
-        <DialogoRodape hidden={perguntando || coberto}>{rodape(fechar, salvo)}</DialogoRodape>
+        <DialogoCorpo hidden={perguntando}>{cobrir ? <Coberto /> : children}</DialogoCorpo>
+        <DialogoRodape hidden={perguntando}>
+          {cobrir ? (
+            <>
+              <Botao variante="texto" onClick={fechar}>
+                Cancelar
+              </Botao>
+              {protecaoDosValores}
+            </>
+          ) : (
+            rodape(fechar, salvo)
+          )}
+        </DialogoRodape>
       </form>
     </Dialogo>
   );

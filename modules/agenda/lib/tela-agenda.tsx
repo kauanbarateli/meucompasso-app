@@ -1,3 +1,4 @@
+import { lerProduto } from "@app/base/produto";
 import { type DiaCivil, diaCivilDe, type Fuso, fuso, instante, somarDias } from "@app/base/tempo";
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useJanelaAberta } from "@app/cliente/interface";
@@ -46,6 +47,20 @@ export function solicitarAberturaDoPainel(conta: string, ocorrencia: HorarioDaSe
 
 const fusoDoAparelho = () => fuso(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
+function intervaloDaSemana(inicio: DiaCivil, fimExclusivo: DiaCivil) {
+  const fim = somarDias(fimExclusivo, -1);
+  const formato = new Intl.DateTimeFormat("pt-BR", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+  const de =
+    inicio.slice(0, 7) === fim.slice(0, 7)
+      ? Number(inicio.slice(8))
+      : formato.format(new Date(inicio));
+  return `${de} a ${formato.format(new Date(fim))}`;
+}
+
 function TelaAgenda({
   noEvento,
   fusoInicial,
@@ -55,8 +70,11 @@ function TelaAgenda({
 }) {
   const cliente = useCliente();
   const { semInternet } = useAgendaNoMac();
+  const [calendarios, mostrarCalendarios] = useState(false);
+  const [escolhendoDestino, escolherDestino] = useState(false);
   const [criandoNoGoogle, setCriandoNoGoogle] = useState(false);
   const { dados, erro, reler, irPara } = useSemanaDaAgenda();
+  const semAcesso = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
   const [agora, setAgora] = useState(() => cliente.relogio.agora());
   const [escolha, escolherDia] = useState<DiaCivil | null>(null);
   const mascara = useMascaraDoFiltro(cliente.dados.conta);
@@ -83,11 +101,11 @@ function TelaAgenda({
       aberturaDoPainel = null;
       return;
     }
-    if (!dados || !acaoNova.current) return;
+    if (semAcesso || !dados || !acaoNova.current) return;
     const { ocorrencia } = aberturaDoPainel;
     aberturaDoPainel = null;
     abrirJanela({ modo: "editar", ocorrencia, acionador: acaoNova.current });
-  }, [dados, cliente.dados.conta, abrirJanela]);
+  }, [dados, cliente.dados.conta, abrirJanela, semAcesso]);
 
   useEffect(() => {
     const atualizar = () => setAgora(cliente.relogio.agora());
@@ -125,15 +143,16 @@ function TelaAgenda({
     }
   }
 
-  const codigo = erro instanceof FalhaDeDados ? erro.codigo : null;
   const semConexao = faltaRespostaDaAgenda(erro);
-  const avisoDaSemana = erro
-    ? semConexao
-      ? avisoSemServico(
-          "Não foi possível atualizar a semana. A Agenda precisa de internet para atualizar.",
-        )
-      : "Não foi possível atualizar a semana."
-    : null;
+  const avisoDaSemana = semAcesso
+    ? "Seu acesso atual não permite ler a Agenda."
+    : erro
+      ? semConexao
+        ? avisoSemServico(
+            "Não foi possível atualizar a semana. A Agenda precisa de internet para atualizar.",
+          )
+        : "Não foi possível atualizar a semana."
+      : null;
   const hoje = dados ? diaCivilDe(agora, dados.time_zone) : undefined;
   const dentroDaSemana = (dia?: DiaCivil | null): dia is DiaCivil =>
     Boolean(dados && dia && dia >= dados.starts_on && dia < dados.ends_before);
@@ -158,6 +177,15 @@ function TelaAgenda({
     dadosExibidos && dia
       ? ocorrenciasNoDia(dadosExibidos.occurrences, dia, dadosExibidos.time_zone).length
       : 0;
+  const podeEscolher = Boolean(
+    !semAcesso && !semInternet && dados?.google_write_available && dados.google?.accounts.length,
+  );
+
+  function novoEvento(acionador: HTMLButtonElement) {
+    if (!dia) return;
+    escolherDestino(false);
+    abrirJanela({ modo: "nova", posicao: { dia, minuto: 480 }, acionador });
+  }
   const quantidade =
     compromissosDoDia === 1 ? "1 compromisso" : `${compromissosDoDia} compromissos`;
 
@@ -167,34 +195,59 @@ function TelaAgenda({
         <div>
           <h1 id="agenda-titulo">Agenda</h1>
           <p className={dia ? undefined : "agenda-data-reservada"} aria-hidden={!dia}>
-            {diaPorExtenso(dia ?? diaCivilDe(agora, fusoInicial ?? fuso("UTC")))}
+            {mesDaSemana(dia ?? diaCivilDe(agora, fusoInicial ?? fuso("UTC")))}
+            <span> · Semana</span>
           </p>
         </div>
         <AcaoDoCabecalho />
-        <div className="agenda-cabecalho-acoes">
+        <Botao
+          ref={acaoNova}
+          className="agenda-novo-evento"
+          variante="principal"
+          disabled={!dia || semAcesso}
+          aria-expanded={podeEscolher ? escolhendoDestino : undefined}
+          onClick={(evento) => {
+            if (podeEscolher) escolherDestino(!escolhendoDestino);
+            else novoEvento(evento.currentTarget);
+          }}
+        >
+          <Icone nome="mais" /> Novo evento
+        </Botao>
+      </header>
+      {podeEscolher && escolhendoDestino && (
+        <fieldset
+          className="agenda-destino"
+          onKeyDown={(evento) => {
+            if (evento.key !== "Escape") return;
+            evento.preventDefault();
+            escolherDestino(false);
+            acaoNova.current?.focus();
+          }}
+        >
+          <legend>Em qual calendário?</legend>
           <Botao
-            ref={acaoNova}
-            className="agenda-novo-evento"
-            variante="principal"
-            disabled={!dia}
-            onClick={(evento) => {
-              if (!dia) return;
-              abrirJanela({
-                modo: "nova",
-                posicao: { dia, minuto: 480 },
-                acionador: evento.currentTarget,
-              });
+            variante="contorno"
+            onClick={() => {
+              const botao = acaoNova.current;
+              if (!botao) return;
+              botao.focus();
+              novoEvento(botao);
             }}
           >
-            <Icone nome="mais" /> Novo evento
+            {lerProduto().nome}
           </Botao>
-          {dia && dados?.google_write_available && dados.google?.accounts.length ? (
-            <Botao disabled={semInternet} onClick={() => setCriandoNoGoogle(true)}>
-              Novo evento no Google
-            </Botao>
-          ) : null}
-        </div>
-      </header>
+          <Botao
+            variante="contorno"
+            onClick={() => {
+              acaoNova.current?.focus();
+              escolherDestino(false);
+              setCriandoNoGoogle(true);
+            }}
+          >
+            Google Agenda
+          </Botao>
+        </fieldset>
+      )}
       {criandoNoGoogle && dia && dados && (
         <CriarGoogle
           dia={dia}
@@ -204,7 +257,7 @@ function TelaAgenda({
           aoMudar={reler}
         />
       )}
-      {aviso && (
+      {aviso && !semAcesso && (
         <div className="agenda-aviso">
           <p role="status">{aviso.texto}</p>
           {aviso.desfazer && (
@@ -215,11 +268,10 @@ function TelaAgenda({
           {aviso.erro && <p role="alert">{aviso.erro}</p>}
         </div>
       )}
-      {dados && dia ? (
+      {dados && dia && !semAcesso ? (
         <>
           <div className="agenda-barra">
             <div className="agenda-navegacao">
-              <h2>{mesDaSemana(dia)}</h2>
               <Botao
                 variante="texto"
                 className="agenda-anterior"
@@ -230,13 +282,6 @@ function TelaAgenda({
               </Botao>
               <Botao
                 variante="texto"
-                aria-label="Próxima semana"
-                onClick={() => irPara(somarDias(dados.starts_on, 7))}
-              >
-                <Icone nome="avancar" />
-              </Botao>
-              <Botao
-                variante="contorno"
                 onClick={() => {
                   const atual = hoje ?? dados.today;
                   escolherDia(atual);
@@ -245,25 +290,63 @@ function TelaAgenda({
               >
                 Hoje
               </Botao>
-              {dados.google && (
-                <FiltroGoogle
-                  // A caixa mostra a escolha na hora, e a próxima parte dela, não da leitura velha.
-                  estado={mascara ? { ...dados.google, filter: mascara } : dados.google}
-                  fuso={dados.time_zone}
-                  reler={reler}
-                  aoFiltrar={(filtro) => mascararFiltro(cliente.dados.conta, filtro)}
-                  aoConfirmar={(filtro, versao) =>
-                    confirmarEnvioDoFiltro(cliente.dados.conta, filtro, versao)
-                  }
-                  aoCancelar={() => mascararFiltro(cliente.dados.conta, null)}
-                />
-              )}
-              <p className="agenda-resumo-do-dia">
+              <Botao
+                variante="texto"
+                aria-label="Próxima semana"
+                onClick={() => irPara(somarDias(dados.starts_on, 7))}
+              >
+                <Icone nome="avancar" />
+              </Botao>
+              <h2 aria-live="polite">{intervaloDaSemana(dados.starts_on, dados.ends_before)}</h2>
+            </div>
+            <Botao
+              variante="texto"
+              aria-expanded={calendarios}
+              onClick={() => mostrarCalendarios(!calendarios)}
+            >
+              <Icone nome="ajustes" /> Calendários
+            </Botao>
+          </div>
+          {calendarios && (
+            <fieldset className="agenda-seletor-do-dia">
+              <legend>Dia para novo evento · {dados.time_zone}</legend>
+              <div>
+                {Array.from({ length: 7 }, (_, indice) => {
+                  const data = somarDias(dados.starts_on, indice);
+                  return (
+                    <Botao
+                      key={data}
+                      variante="texto"
+                      aria-label={diaPorExtenso(data)}
+                      aria-current={data === hoje ? "date" : undefined}
+                      aria-pressed={data === dia}
+                      onClick={() => escolherDia(data)}
+                    >
+                      <span>{diaCurto(data).slice(0, 3)}</span>
+                      <strong>{Number(data.slice(8))}</strong>
+                    </Botao>
+                  );
+                })}
+              </div>
+              <p role="status">
                 {diaCurto(dia)} · {quantidade}
               </p>
-            </div>
-            <LegendaDaAgenda />
-          </div>
+            </fieldset>
+          )}
+          {dados.google && (
+            <FiltroGoogle
+              aberto={calendarios}
+              // A caixa mostra a escolha na hora, e a próxima parte dela, não da leitura velha.
+              estado={mascara ? { ...dados.google, filter: mascara } : dados.google}
+              fuso={dados.time_zone}
+              reler={reler}
+              aoFiltrar={(filtro) => mascararFiltro(cliente.dados.conta, filtro)}
+              aoConfirmar={(filtro, versao) =>
+                confirmarEnvioDoFiltro(cliente.dados.conta, filtro, versao)
+              }
+              aoCancelar={() => mascararFiltro(cliente.dados.conta, null)}
+            />
+          )}
           <AvisoDaAgendaNoMac fuso={dados.time_zone} />
           {avisoDaSemana && !janela && (
             <div className="agenda-aviso">
@@ -300,8 +383,6 @@ function TelaAgenda({
           <GradeDaSemana
             dados={dadosExibidos ?? dados}
             agora={agora}
-            diaSelecionado={dia}
-            escolherDia={escolherDia}
             criar={(posicao, acionador) => abrirJanela({ modo: "nova", posicao, acionador })}
             abrir={(ocorrencia, acionador) => {
               if (ocorrencia.external) externa.abrir({ ocorrencia, acionador });
@@ -312,6 +393,44 @@ function TelaAgenda({
                 abrirJanela({ modo: "mover", ocorrencia, posicao, acionador });
             }}
           />
+          <LegendaDaAgenda />
+        </>
+      ) : erro ? (
+        <TelaEstado
+          titulo={
+            semAcesso
+              ? "Sem acesso à Agenda"
+              : semConexao
+                ? tituloSemServico("Agenda sem internet")
+                : "Não foi possível carregar a Agenda"
+          }
+          descricao={
+            semAcesso
+              ? "Seu acesso atual não permite ler a Agenda."
+              : semConexao
+                ? avisoSemServico("A Agenda precisa de internet para carregar a semana.")
+                : "Tente carregar a semana novamente."
+          }
+          icone={semAcesso ? "permissao" : "offline"}
+        >
+          {!semAcesso && (
+            <Botao variante="horizonte" onClick={reler}>
+              Tentar novamente
+            </Botao>
+          )}
+          {/* De uma semana que a cópia não tem, o caminho de volta não depende da rede. */}
+          {semConexao && (
+            <Botao variante="texto" onClick={() => irPara(diaCivilDe(agora, fusoDoAparelho()))}>
+              Voltar para esta semana
+            </Botao>
+          )}
+        </TelaEstado>
+      ) : (
+        <Esqueleto rotulo="Carregando a semana…" />
+      )}
+      {/* Se o acesso mudar, a semana sai da tela sem desmontar o texto em edição. */}
+      {dados && (
+        <>
           {externa.montar(({ ocorrencia, acionador }, fechar) => (
             <DetalheExterno
               ocorrencia={ocorrencia}
@@ -330,6 +449,7 @@ function TelaAgenda({
               key={janela.numero}
               noEvento={noEvento}
               janela={janela.dados}
+              semana={dados}
               fuso={dados.time_zone}
               focoAlternativo={acaoNova}
               avisoDaSemana={avisoDaSemana}
@@ -346,38 +466,6 @@ function TelaAgenda({
             />
           )}
         </>
-      ) : erro ? (
-        <TelaEstado
-          titulo={
-            codigo === "sem_permissao"
-              ? "Sem acesso à Agenda"
-              : semConexao
-                ? tituloSemServico("Agenda sem internet")
-                : "Não foi possível carregar a Agenda"
-          }
-          descricao={
-            codigo === "sem_permissao"
-              ? "Seu acesso atual não permite ler a Agenda."
-              : semConexao
-                ? avisoSemServico("A Agenda precisa de internet para carregar a semana.")
-                : "Tente carregar a semana novamente."
-          }
-          icone={codigo === "sem_permissao" ? "permissao" : "offline"}
-        >
-          {codigo !== "sem_permissao" && (
-            <Botao variante="horizonte" onClick={reler}>
-              Tentar novamente
-            </Botao>
-          )}
-          {/* De uma semana que a cópia não tem, o caminho de volta não depende da rede. */}
-          {semConexao && (
-            <Botao variante="texto" onClick={() => irPara(diaCivilDe(agora, fusoDoAparelho()))}>
-              Voltar para esta semana
-            </Botao>
-          )}
-        </TelaEstado>
-      ) : (
-        <Esqueleto rotulo="Carregando a semana…" />
       )}
     </section>
   );

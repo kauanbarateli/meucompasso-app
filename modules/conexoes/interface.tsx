@@ -15,7 +15,6 @@ import {
   Esqueleto,
   Icone,
   Lista,
-  type NomeIcone,
   PilhaAvisos,
   Selecao,
 } from "@app/ui";
@@ -30,6 +29,13 @@ import {
 } from "react";
 import { type Contas, type Resultado, respostaContas } from "./contrato.ts";
 import { CalendariosVisiveis } from "./lib/calendarios-visiveis.tsx";
+import {
+  aguardaPrimeiraLeitura,
+  EstadoDaConexao,
+  estadoDaConexao,
+  fraseDoEstado,
+  oQueFaltaNoGoogle,
+} from "./lib/estado-da-conexao.tsx";
 import {
   type ConectarPorChave,
   FormularioDeChave,
@@ -50,15 +56,6 @@ function limparFotosDaConexao(conta: string, conexao: string) {
 
 type Item = Contas["conexoes"][number];
 type Servico = Contas["servicos"][number];
-
-const SITUACOES = {
-  conectando: ["Conectando", "sincronizando"],
-  conectado: ["Conectado", "concluido"],
-  conectado_em_parte: ["Conectado em parte", "informacao"],
-  atualizacao_atrasada: ["Atualização atrasada", "aviso"],
-  precisa_reconectar: ["Precisa reconectar", "permissao"],
-  desconectando: ["Desconectando", "sincronizando"],
-} as const satisfies Record<Item["situacao"], [string, NomeIcone]>;
 
 const ALCANCES = {
   consultar: "Consultar",
@@ -577,10 +574,15 @@ function JanelaDeConexao({
           ) : (
             <>
               <p>{item.rotulo}</p>
-              <p className="conexoes-situacao">
-                <Icone nome={SITUACOES[item.situacao][1]} tamanho={16} />{" "}
-                {SITUACOES[item.situacao][0]}
+              {/* Na linha, a frase do estado ocupa o lugar desta: aqui ela continua à vista. */}
+              {fraseDoEstado(item) && <p>{item.descricao}</p>}
+              <p>
+                <EstadoDaConexao estado={estadoDaConexao(item)} />
               </p>
+              {/* Os outros dois casos já têm a explicação própria logo abaixo. */}
+              {item.situacao !== "precisa_reconectar" &&
+                !(google && item.situacao === "conectado_em_parte") &&
+                fraseDoEstado(item) && <p>{fraseDoEstado(item)}</p>}
               {item.situacao === "precisa_reconectar" &&
                 (porChave ? (
                   <p>
@@ -612,18 +614,8 @@ function JanelaDeConexao({
               </Lista>
               {google && item.situacao === "conectado_em_parte" && (
                 <p>
-                  {item.permissoes.some(
-                    ({ id, concedida, desligada }) =>
-                      id === "consultar_calendarios" && !concedida && !desligada,
-                  )
-                    ? "Falta permitir a consulta da agenda."
-                    : item.permissoes.some(
-                          ({ id, concedida, desligada }) =>
-                            id === "consultar_eventos" && !concedida && !desligada,
-                        )
-                      ? "Falta permitir a consulta dos eventos."
-                      : "Falta permitir as fotos dos participantes."}{" "}
-                  Reconecte e marque na tela do Google o que falta.
+                  {oQueFaltaNoGoogle(item.permissoes)} Reconecte e marque na tela do Google o que
+                  falta.
                   {abrirNoNavegador && " A reconexão é feita no navegador."}
                 </p>
               )}
@@ -917,15 +909,7 @@ export function ContasEConexoes(props: Propriedades) {
   });
   const { dados, revalidar } = consulta;
   const desconectando = dados?.conexoes.some(({ situacao }) => situacao === "desconectando");
-  const buscandoCalendarios = dados?.conexoes.some(
-    (conexao) =>
-      conexao.servico === "google" &&
-      (conexao.situacao === "conectado" || conexao.situacao === "conectado_em_parte") &&
-      conexao.permissoes.some(
-        ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
-      ) &&
-      !conexao.atualizadaEm,
-  );
+  const buscandoCalendarios = dados?.conexoes.some(aguardaPrimeiraLeitura);
   const [janela, abrir] = useState<Abertura | null>(null);
   const proximoNumero = useRef(0);
   const [avisos, avisar] = useState<Aviso[]>([]);
@@ -1046,6 +1030,7 @@ export function ContasEConexoes(props: Propriedades) {
         {aviso}
         {consulta.erro ? (
           <div className="conexoes-estado">
+            <Icone nome={proibida ? "permissao" : semRede ? "offline" : "erro"} />
             <p role="status">
               {proibida
                 ? "Você não tem acesso às conexões nesta sessão."
@@ -1083,13 +1068,16 @@ export function ContasEConexoes(props: Propriedades) {
                       <span className="conexoes-nome">
                         {conexao.nome} · {conexao.rotulo}
                       </span>
-                      <span className="conexoes-descricao">{conexao.descricao}</span>
+                      <EstadoDaConexao
+                        estado={estadoDaConexao(conexao)}
+                        complemento={ultima(conexao.atualizadaEm, fuso)}
+                      />
+                      {/* Quando algo pede atenção, a frase toma o lugar do que o serviço oferece. */}
+                      <span className="conexoes-descricao">
+                        {fraseDoEstado(conexao) ?? conexao.descricao}
+                      </span>
                       <span className="conexoes-permissao">
                         {conexao.acesso ? ALCANCES[conexao.acesso] : "Sem permissões"}
-                      </span>
-                      <span className="conexoes-situacao">
-                        <Icone nome={SITUACOES[conexao.situacao][1]} tamanho={16} />
-                        {SITUACOES[conexao.situacao][0]} · {ultima(conexao.atualizadaEm, fuso)}
                       </span>
                       {conexao.calendariosAtrasados?.map(({ nome, desde }) => (
                         <span className="conexoes-atraso" key={`${nome}:${desde}`}>
@@ -1106,18 +1094,29 @@ export function ContasEConexoes(props: Propriedades) {
                       <Icone nome={servico.icone ?? "plug"} />
                     </span>
                     <span className="conexoes-nome">{servico.nome}</span>
-                    <span className="conexoes-descricao">{servico.descricao}</span>
-                    <span className="conexoes-situacao">
-                      <Icone nome="sincronizando" tamanho={16} />
-                      Conectando
+                    <EstadoDaConexao estado="conectando" />
+                    <span className="conexoes-descricao">
+                      {servico.descricao}
+                      <br />
+                      Falta concluir a autorização na página do serviço.
                     </span>
                   </li>
                 ))}
               </Lista>
             ) : (
-              <p className="conexoes-estado">
-                {podeConectar ? "Nenhum serviço conectado." : "Ainda não há serviço para conectar."}
-              </p>
+              <div className="conexoes-vazio">
+                {podeConectar && <EstadoDaConexao estado="nao_conectado" />}
+                <p className="conexoes-estado">
+                  {podeConectar
+                    ? "Nenhum serviço conectado."
+                    : "Ainda não há serviço para conectar."}
+                </p>
+                {podeConectar && (
+                  <p className="conexoes-estado">
+                    Depois de conectar, o conteúdo da conta aparece no aplicativo.
+                  </p>
+                )}
+              </div>
             )}
             {podeConectar && (
               <>
@@ -1129,7 +1128,6 @@ export function ContasEConexoes(props: Propriedades) {
                 )}
                 <Botao
                   ref={botaoConectar}
-                  variante="horizonte"
                   className="conexoes-acao"
                   aria-haspopup={abrirNoNavegador ? undefined : "dialog"}
                   onClick={(evento) =>

@@ -59,7 +59,9 @@ for (const [tema, cor] of [
         { times: 1 },
       );
       await abrirLista();
-      await expect(page.getByText("Carregando tarefas…", { exact: true })).toBeAttached();
+      await expect(
+        page.getByRole("status").filter({ hasText: "Carregando tarefas…" }),
+      ).toBeAttached();
       await capturar("lista-carregando");
       negar();
       await expect(page.locator(".tarefas-lista").getByRole("alert")).toContainText(
@@ -107,7 +109,11 @@ for (const [tema, cor] of [
       await expect(detalhe).toBeHidden();
       await expect(page.getByRole("button", { name: "Desfazer" })).toBeVisible();
       await capturar("exclusao-desfazer");
+      // Em telas estreitas, o período e as duas visões ficam à vista. Situação está em Filtros.
+      const filtros = page.getByRole("button", { name: /^Filtros,/ });
+      if (await filtros.isVisible()) await filtros.click();
       await page.getByLabel("Situação", { exact: true }).selectOption("deleted");
+      if (await filtros.isVisible()) await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "Restaurar" })).toBeVisible();
       await capturar("lista-excluidas");
       await page.getByRole("button", { name: "Restaurar" }).click();

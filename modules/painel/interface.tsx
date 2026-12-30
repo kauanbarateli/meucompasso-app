@@ -41,6 +41,7 @@ import {
   escolherCapa,
   type ItemDoDia,
   montarCabecalho,
+  ordemDoPanorama,
   selecionarPrioridadesDoDia,
 } from "./dominio.ts";
 import { AreasDoMenu, useAreas } from "./lib/areas.tsx";
@@ -841,25 +842,26 @@ function Colunas({
   }
   const ativos = blocosDeAreasAtivas(blocos, desativadas);
   if (panorama) {
-    // A sequência de tabulação acompanha as seções. Os demais registros continuam acessíveis.
-    const principais = ["projetos", "financas", "leitura-atual", "habitos", "agenda"];
-    function montar(registro: BlocoDoPainel) {
-      return (
-        <div key={registro.id} data-bloco={registro.id}>
-          <BlocoRegistrado
-            registro={registro}
-            aoAbrir={registro.id === "tarefas" ? abrirTarefas : undefined}
-          />
-        </div>
-      );
-    }
     return (
       <div className="painel panorama">
+        {ativos.length === 0 && <p role="status">Nenhum bloco está visível neste perfil.</p>}
         <div className="painel-blocos">
-          {ativos.filter((b) => b.id === "projetos").map(montar)}
-          {seuDia && <div data-bloco="dia">{seuDia}</div>}
-          {principais.slice(1).flatMap((id) => ativos.filter((b) => b.id === id).map(montar))}
-          {ativos.filter((b) => !principais.includes(b.id)).map(montar)}
+          {ordemDoPanorama(ativos).map((registro) =>
+            registro ? (
+              <div key={registro.id} data-bloco={registro.id}>
+                <BlocoRegistrado
+                  registro={registro}
+                  aoAbrir={registro.id === "tarefas" ? abrirTarefas : undefined}
+                />
+              </div>
+            ) : (
+              seuDia && (
+                <div key="dia" data-bloco="dia">
+                  {seuDia}
+                </div>
+              )
+            ),
+          )}
         </div>
       </div>
     );

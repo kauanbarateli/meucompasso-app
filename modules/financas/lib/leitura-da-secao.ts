@@ -11,12 +11,12 @@ export function useLeituraDaSecao<Lida>(
   nome: string,
   mes: string | null,
   ler: (resposta: unknown) => Lida,
-  extrato: ExtratoLido,
+  extrato: ExtratoLido | undefined,
 ) {
   const { dados: porta } = useCliente();
   const [estado, setEstado] = useState<{ lido?: Lida; falhou?: boolean }>({});
   const [volta, setVolta] = useState(0);
-  const { oculto } = extrato;
+  const oculto = extrato?.oculto ?? true;
   // biome-ignore lint/correctness/useExhaustiveDependencies: o extrato e a volta pedem de novo.
   useEffect(() => {
     if (oculto) {

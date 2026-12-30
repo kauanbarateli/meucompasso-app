@@ -35,7 +35,7 @@ export function VoltaDaNota({ aoFechar }: { aoFechar: () => void }) {
   const fechar = useHistoricoDaJanela({ aoFechar });
   return (
     <Botao variante="texto" className="nota-voltar" onClick={fechar}>
-      Voltar às notas
+      <Icone nome="voltar" tamanho={16} /> Voltar às notas
     </Botao>
   );
 }
@@ -54,6 +54,7 @@ export function NotaAberta({
   agora,
   fuso,
   extras,
+  aoVoltar,
   aoMudarDeCaderno,
   aoExcluir,
   aoArquivar,
@@ -70,6 +71,7 @@ export function NotaAberta({
   agora: () => string;
   fuso: string | undefined;
   extras: readonly ExtraDaNota[];
+  aoVoltar?: (() => void) | undefined;
   aoMudarDeCaderno: (destino: string | null) => void;
   aoExcluir: () => void;
   aoArquivar: () => void;
@@ -83,6 +85,7 @@ export function NotaAberta({
   rascunhoOcupado?: boolean;
 }) {
   const base = useId();
+  const data = alteradaEm && quando(alteradaEm, agora(), fuso);
   const { salvamento } = edicao;
   const rascunho = salvamento.rascunho();
   const situacao = salvamento.situacao();
@@ -172,6 +175,7 @@ export function NotaAberta({
 
   useEffect(() => {
     if (salvamento.versao() === null) tituloRef.current?.focus();
+    else tituloRef.current?.closest<HTMLElement>(".notas-painel")?.focus();
   }, [salvamento]);
 
   async function copiar() {
@@ -185,108 +189,6 @@ export function NotaAberta({
 
   return (
     <div className="nota-aberta">
-      <div className="nota-cabecalho">
-        <Icone nome="biblioteca" />
-        <CampoEscolha
-          id={`${base}-caderno`}
-          rotulo={`Caderno da nota, agora ${nome}`}
-          variante="linha"
-          value={salvamento.caderno() ?? ""}
-          onChange={(evento) => aoMudarDeCaderno(evento.currentTarget.value || null)}
-        >
-          <option value="">Notas rápidas</option>
-          {cadernos.map((caderno) => (
-            <option key={caderno.id} value={caderno.id}>
-              {caderno.name}
-            </option>
-          ))}
-        </CampoEscolha>
-        {!nova && (
-          <Botao variante="texto" onClick={aoArquivar}>
-            {edicao.arquivada ? "Desarquivar" : "Arquivar"}
-          </Botao>
-        )}
-        <Botao variante="texto" onClick={aoExcluir}>
-          Excluir nota
-        </Botao>
-      </div>
-      {!nova &&
-        extras
-          .filter(({ id }) => id !== "projetos")
-          .map(({ id, Acao }) => <Acao key={id} nota={{ id: salvamento.id }} />)}
-      <Campo
-        rotulo="Título"
-        rotuloOculto
-        id={`${base}-titulo`}
-        ref={tituloRef}
-        className="nota-titulo"
-        placeholder="Nota sem título"
-        autoComplete="off"
-        maxLength={LIMITES.titulo}
-        readOnly={conferindo}
-        value={rascunho.title}
-        onChange={(evento) =>
-          salvamento.digitar({
-            ...salvamento.rascunho(),
-            title: emUmaLinha(evento.currentTarget.value),
-          })
-        }
-      />
-      <p className="nota-situacao">
-        {alteradaEm && <span>{quando(alteradaEm, agora(), fuso)}</span>}
-        {comSituacao && <span>{SITUACOES[situacao]}</span>}
-        <span role="status" className="leitor">
-          {anunciado}
-        </span>
-      </p>
-      {problema && (
-        <div className="nota-problema" role="alert">
-          <p>{problema.mensagem}</p>
-          {["sem_resposta", "recusado", "mudou"].includes(problema.tipo) && (
-            <Botao variante="contorno" onClick={() => void salvamento.salvarJa()}>
-              Tentar de novo
-            </Botao>
-          )}
-          <Botao variante="contorno" onClick={() => void copiar()}>
-            Copiar tudo
-          </Botao>
-          {problema.tipo === "mudou" && (
-            <Botao variante="texto" onClick={aoVerAtual}>
-              Descartar o meu e ver a atual
-            </Botao>
-          )}
-          <p role="status">{copiado}</p>
-        </div>
-      )}
-      {aoComparar && !problema && (
-        <div className="nota-problema" role="status">
-          <p>Esta nota tem duas versões.</p>
-          <Botao variante="contorno" onClick={aoComparar}>
-            Comparar
-          </Botao>
-        </div>
-      )}
-      {protegido.estado.porta && protegido.grande && (
-        <p className="nota-problema" role="status">
-          Esta nota é grande demais para o rascunho protegido. O texto depende desta aba aberta até
-          ser salvo.
-        </p>
-      )}
-      {protegido.estado.porta &&
-        !protegido.grande &&
-        (protegido.estado.oferta || salvamento.pendente()) && (
-          <AvisoDeRascunho estado={protegido.estado} Botao={Botao} />
-        )}
-      {conferindo && (
-        <p className="nota-problema" role="status">
-          Conferindo o rascunho guardado…
-        </p>
-      )}
-      {!problema && pertoDoLimite(rascunho.content) && (
-        <p className="nota-problema" role="status">
-          Esta nota está perto do limite de tamanho. Continue em outra para não perder o salvamento.
-        </p>
-      )}
       <Editor
         key={partida.numero}
         enderecoDoLink={enderecoDoLink}
@@ -294,7 +196,106 @@ export function NotaAberta({
         rotulo="Texto da nota"
         parado={conferindo}
         aoMudar={(content) => salvamento.digitar({ ...salvamento.rascunho(), content })}
-      />
+      >
+        <div className="nota-cabecalho">
+          <CampoEscolha
+            id={`${base}-caderno`}
+            rotulo={`Caderno da nota, agora ${nome}`}
+            variante="linha"
+            value={salvamento.caderno() ?? ""}
+            onChange={(evento) => aoMudarDeCaderno(evento.currentTarget.value || null)}
+          >
+            <option value="">Notas rápidas</option>
+            {cadernos.map((caderno) => (
+              <option key={caderno.id} value={caderno.id}>
+                {caderno.name}
+              </option>
+            ))}
+          </CampoEscolha>
+          <p className="nota-situacao">
+            {data && alteradaEm && (
+              <time dateTime={alteradaEm} title={data}>
+                · {data.split(",")[0]}
+              </time>
+            )}
+            {comSituacao && <span>{SITUACOES[situacao]}</span>}
+            <span role="status" className="leitor">
+              {anunciado}
+            </span>
+          </p>
+        </div>
+        {!nova &&
+          extras
+            .filter(({ id }) => id !== "projetos")
+            .map(({ id, Acao }) => <Acao key={id} nota={{ id: salvamento.id }} />)}
+        <Campo
+          rotulo="Título"
+          rotuloOculto
+          id={`${base}-titulo`}
+          ref={tituloRef}
+          className="nota-titulo"
+          placeholder="Nota sem título"
+          autoComplete="off"
+          maxLength={LIMITES.titulo}
+          readOnly={conferindo}
+          value={rascunho.title}
+          onChange={(evento) =>
+            salvamento.digitar({
+              ...salvamento.rascunho(),
+              title: emUmaLinha(evento.currentTarget.value),
+            })
+          }
+        />
+        {problema && (
+          <div className="nota-problema" role="alert">
+            <p>{problema.mensagem}</p>
+            {["sem_resposta", "recusado", "mudou"].includes(problema.tipo) && (
+              <Botao variante="contorno" onClick={() => void salvamento.salvarJa()}>
+                Tentar de novo
+              </Botao>
+            )}
+            <Botao variante="contorno" onClick={() => void copiar()}>
+              Copiar tudo
+            </Botao>
+            {problema.tipo === "mudou" && (
+              <Botao variante="texto" onClick={aoVerAtual}>
+                Descartar o meu e ver a atual
+              </Botao>
+            )}
+            <p role="status">{copiado}</p>
+          </div>
+        )}
+        {aoComparar && !problema && (
+          <div className="nota-problema" role="status">
+            <p>Esta nota tem duas versões.</p>
+            <Botao variante="contorno" onClick={aoComparar}>
+              Comparar
+            </Botao>
+          </div>
+        )}
+        {protegido.estado.porta && protegido.grande && (
+          <p className="nota-problema" role="status">
+            Esta nota é grande demais para o rascunho protegido. O texto depende desta aba aberta
+            até ser salvo.
+          </p>
+        )}
+        {protegido.estado.porta &&
+          !protegido.grande &&
+          (protegido.estado.oferta || salvamento.pendente()) && (
+            <AvisoDeRascunho estado={protegido.estado} Botao={Botao} />
+          )}
+        {conferindo && (
+          <p className="nota-problema" role="status">
+            Conferindo o rascunho guardado…
+          </p>
+        )}
+        {!problema && pertoDoLimite(rascunho.content) && (
+          <p className="nota-problema" role="status">
+            Esta nota está perto do limite de tamanho. Continue em outra para não perder o
+            salvamento.
+          </p>
+        )}
+      </Editor>
       {!nova && (
         <div className="nota-relacoes">
           {extras
@@ -304,6 +305,17 @@ export function NotaAberta({
             ))}
         </div>
       )}
+      <div className="nota-rodape">
+        {aoVoltar && <VoltaDaNota aoFechar={aoVoltar} />}
+        {!nova && (
+          <Botao variante="texto" onClick={aoArquivar}>
+            {edicao.arquivada ? "Desarquivar" : "Arquivar"}
+          </Botao>
+        )}
+        <Botao variante="texto" onClick={aoExcluir}>
+          Excluir nota
+        </Botao>
+      </div>
     </div>
   );
 }

@@ -58,8 +58,6 @@ export interface DaEtapa {
   registros: readonly BlocoDoPainel[];
   contas: PortaDasContas;
   ocupado: boolean;
-  /** Gravando o que foi escrito para sair. */
-  saindo: boolean;
   /** O recorte da foto está aberto. */
   recortando: boolean;
   mudarRecortando(aberto: boolean): void;
@@ -71,7 +69,12 @@ export interface DaEtapa {
   sair(): void;
   abrirCofre(): void;
   terminar(): void;
-  moldura(tela: { titulo: string; explicacao?: ReactNode; conteudo: ReactNode }): ReactNode;
+  moldura(tela: {
+    titulo: string;
+    explicacao?: ReactNode;
+    conteudo: ReactNode;
+    salvando?: boolean;
+  }): ReactNode;
 }
 
 const lerCofre = (valor: unknown) => situacaoDoCofre.parse(valor);
@@ -98,33 +101,17 @@ export function EtapaDaTela(props: DaEtapa) {
   }
 }
 
-function BoasVindas({ etapas, ocupado, saindo, avancar, sair, moldura }: DaEtapa) {
-  const itens: [NomeIcone, string][] = [["aparencia", "Escolha o que aparece no Painel."]];
-  if (etapas.includes("cofre")) itens.push(["permissao", "Proteja o seu Cofre."]);
-  if (etapas.includes("contas")) itens.push(["calendario", "Conecte as suas contas."]);
+function BoasVindas({ etapas, ocupado, avancar, moldura }: DaEtapa) {
+  const quantidade = etapas.length === 5 ? "cinco" : etapas.length === 4 ? "quatro" : "três";
   return moldura({
     titulo: `Boas-vindas ao ${lerProduto().nome}`,
-    explicacao: "Em poucos passos, a sua primeira tela fica pronta.",
+    explicacao: `Prepare seu espaço em ${quantidade} etapas. Você pode continuar depois.`,
     conteudo: (
-      <>
-        <ul className="configuracao-promessas">
-          {itens.map(([icone, texto]) => (
-            <li key={texto}>
-              <Icone nome={icone} tamanho={18} />
-              {texto}
-            </li>
-          ))}
-        </ul>
-        <div className="moldura-acoes">
-          <Botao variante="horizonte" carregando={ocupado} onClick={avancar}>
-            <Icone nome="seta" tamanho={16} />
-            Vamos começar
-          </Botao>
-          <Botao variante="texto" carregando={saindo} onClick={sair}>
-            {saindo ? "Guardando…" : "Prefiro explorar primeiro"}
-          </Botao>
-        </div>
-      </>
+      <div className="moldura-acoes">
+        <Botao variante="horizonte" carregando={ocupado} onClick={avancar}>
+          Vamos começar
+        </Botao>
+      </div>
     ),
   });
 }
@@ -206,6 +193,7 @@ function Perfil(props: DaEtapa) {
 
   return moldura({
     titulo: "Seu perfil",
+    salvando,
     explicacao: "Escolha o nome que aparece na saudação. A foto fica visível só na sua conta.",
     conteudo: !atual ? (
       perfil.erro ? (
@@ -373,6 +361,7 @@ function Blocos(props: DaEtapa) {
 
   return moldura({
     titulo: "O que você quer ver?",
+    salvando,
     explicacao: "A Visão geral já vem pronta. Escolha os primeiros blocos ou personalize depois.",
     conteudo: (
       <>
@@ -456,7 +445,7 @@ function Cofre(props: DaEtapa) {
     conteudo: (
       <>
         {!pronto && (
-          <p className="moldura-aviso">
+          <p className="moldura-aviso configuracao-cuidado">
             <Icone nome="permissao" tamanho={18} />
             Sem a senha do Cofre e a chave de recuperação, os itens guardados não voltam.
           </p>
@@ -588,7 +577,7 @@ function Contas({ ocupado, contas, avancar, pular, moldura }: DaEtapa) {
         )}
         {semNavegador && <p role="alert">{SEM_NAVEGADOR}</p>}
         <div className="moldura-acoes">
-          <Botao variante="texto" carregando={ocupado} onClick={pular}>
+          <Botao variante="horizonte" carregando={ocupado} onClick={pular}>
             {dados.servicos.length === 0 ? "Continuar" : "Agora não"}
           </Botao>
         </div>

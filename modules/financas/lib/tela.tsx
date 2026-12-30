@@ -33,20 +33,46 @@ import { JanelaDaMeta, JanelaDoAporte } from "./janela-de-meta.tsx";
 import { JanelaDeLimites } from "./janela-de-orcamento.tsx";
 import { JanelaDaCompra, JanelaDoCartao } from "./janelas-do-cartao.tsx";
 import { ContasBancarias, Lancamentos, Resumo } from "./lancamentos.tsx";
-import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
+import { motivoDaFalha } from "./leitura-da-tela.ts";
 import { useCartoes } from "./leitura-de-cartao.ts";
 import { Linhas } from "./linha.tsx";
 import { type AbertaDaMeta, Metas } from "./metas.tsx";
-import { type AbertaDoOrcamento, Orcamento } from "./orcamento.tsx";
+import { type AbertaDoOrcamento, Orcamento, PorCategoria, useOrcamento } from "./orcamento.tsx";
 import { Coberto, Quantia } from "./quantia.tsx";
 import { Previsao } from "./receber.tsx";
 import { contaEmOutroMes, mesComAno, nomeDoMes } from "./textos.ts";
-import { cobrirExtrato, cobrirMes, cobrirPrevisao } from "./valores.tsx";
+import {
+  BotaoDeValores,
+  cobrirExtrato,
+  cobrirMes,
+  cobrirPrevisao,
+  ProtecaoDaJanela,
+} from "./valores.tsx";
 
 interface Lido {
   mes: MesLido;
   extrato: ExtratoLido;
   previsao: PrevisaoLida;
+}
+
+// As três leituras podem cruzar uma mudança de preferência. Se uma já veio
+// oculta, a tela inteira fica coberta com a versão observada nessa leitura.
+function conjunto({ mes, extrato, previsao }: Lido, anterior?: ExtratoLido): Lido {
+  const respostas = [mes, extrato, previsao];
+  const ocultos = respostas.filter((item) => item.oculto);
+  if (
+    anterior?.oculto &&
+    respostas.some((item) => item.versaoDaPreferencia <= anterior.versaoDaPreferencia)
+  ) {
+    ocultos.push(anterior);
+  }
+  if (!ocultos.length) return { mes, extrato, previsao };
+  const versaoDaPreferencia = Math.max(...ocultos.map((item) => item.versaoDaPreferencia));
+  return {
+    mes: { ...cobrirMes(mes), versaoDaPreferencia },
+    extrato: { ...cobrirExtrato(extrato), versaoDaPreferencia },
+    previsao: { ...cobrirPrevisao(previsao), versaoDaPreferencia },
+  };
 }
 
 /** Nulo: o mês de hoje, que quem sabe é o serviço, pelo fuso da conta. */
@@ -66,13 +92,12 @@ function useMes(mes: string | null) {
     ])
       .then(([contas, extrato, previsao]) => {
         if (!vale) return;
-        setEstado({
-          dados: {
-            mes: respostaDoMes.parse(contas),
-            extrato: respostaDoExtrato.parse(extrato),
-            previsao: respostaDaPrevisao.parse(previsao),
-          },
-        });
+        const lido = {
+          mes: respostaDoMes.parse(contas),
+          extrato: respostaDoExtrato.parse(extrato),
+          previsao: respostaDaPrevisao.parse(previsao),
+        };
+        setEstado(({ dados }) => ({ dados: conjunto(lido, dados?.extrato) }));
       })
       .catch((erro: unknown) => {
         if (vale) setEstado(({ dados }) => ({ ...(dados && { dados }), erro }));
@@ -160,7 +185,7 @@ function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
     >
       <summary
         ref={acionador}
-        className="botao botao--principal botao-icone"
+        className="botao botao--texto botao-icone"
         aria-label="Outras opções de criação"
       >
         <Icone nome="detalhe" tamanho={16} />
@@ -182,7 +207,13 @@ function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
   );
 }
 
+const SECOES = ["Visão geral", "Orçamento", "Contas"] as const;
 export function TelaFinancas() {
+  const [secao, mudarSecao] = useState<(typeof SECOES)[number]>("Visão geral");
+  const orcando = secao === "Orçamento";
+  const geral = secao === "Visão geral";
+  const novoLancamento = useRef<HTMLButtonElement>(null);
+  const antesDeLancar = useCliqueAntesDaCarga(novoLancamento, "financas-novo-lancamento");
   const novaConta = useRef<HTMLButtonElement>(null);
   const antesDaCarga = useCliqueAntesDaCarga(novaConta, "financas-nova-conta");
   const [mes, setMes] = useState<string | null>(null);
@@ -192,7 +223,6 @@ export function TelaFinancas() {
   const janela = useJanelaAberta<Janela>();
   const janelaDoOrcamento = useJanelaAberta<AbertaDoOrcamento>();
   const janelaDaMeta = useJanelaAberta<AbertaDaMeta>();
-  const [orcamentoCoberto, definirOrcamentoCoberto] = useState(false);
   const [metasCobertas, definirMetasCobertas] = useState(false);
   const abrirJanela = janela.abrir;
   const [buscado, definirBuscado] = useState<{ id: string; mes: string } | null>(null);
@@ -260,225 +290,360 @@ export function TelaFinancas() {
     recarregar();
   }
 
-  // Sem internet, nenhum valor guardado aparece.
-  const mostrar = dados && !semInternet(erro) ? dados : null;
+  // Uma falha posterior de outro tipo também não devolve números guardados à tela.
+  const impedido = Boolean(erro);
+  const mostrar = dados && !impedido ? dados : null;
+  const leitura = useOrcamento(mostrar?.extrato);
+  function abrirLimites(copiar: boolean, acionador: HTMLElement) {
+    if (!mostrar || !leitura.orcamento) return;
+    janelaDoOrcamento.abrir({
+      orcamento: leitura.orcamento,
+      mes: mostrar.mes.mes,
+      copiar,
+      acionador,
+    });
+  }
+  const oculto = dados?.extrato.oculto === true;
+  const protecao = impedido ? (
+    <Botao variante="contorno" onClick={recarregar}>
+      Tentar de novo
+    </Botao>
+  ) : oculto && dados ? (
+    <BotaoDeValores
+      oculto
+      versao={dados.extrato.versaoDaPreferencia}
+      aoMudar={mudouOculto}
+      naJanela
+    />
+  ) : null;
+  const olho = mostrar && (
+    <BotaoDeValores
+      oculto={oculto}
+      versao={mostrar.extrato.versaoDaPreferencia}
+      aoMudar={mudouOculto}
+    />
+  );
+  function escolher(destino: (typeof SECOES)[number]) {
+    mudarSecao(destino);
+    titulo.current?.focus();
+  }
   // Uma releitura que falha não fecha a janela que está aberta, nem leva o que se escreveu.
   const contas = dados?.extrato.contasBancarias ?? [];
 
   return (
-    <section className="financas">
-      <header className="financas-cabecalho">
-        <div>
-          <h1 ref={titulo} tabIndex={-1}>
-            Finanças
-          </h1>
-          <p aria-hidden={!mostrar || undefined}>
-            {mostrar ? mesComAno(mostrar.mes.mes) : "\u00a0"}
-          </p>
-        </div>
-        <div className="financas-cabecalho-acoes">
-          <AcaoDoCabecalho />
-          <Botao
-            ref={novaConta}
-            {...antesDaCarga}
-            variante="principal"
-            onClick={(e) => abrirConta(null, e.currentTarget)}
-          >
-            <Icone nome="mais" tamanho={16} /> Nova conta
-          </Botao>
-          <Criar escolher={abrirJanela} />
-        </div>
-      </header>
-      {aviso}
-      {contaSalva && (
-        <div role="status">
-          {contaSalva.texto}{" "}
-          <Botao
-            variante="texto"
-            onClick={() => {
-              setMes(contaSalva.mes);
-              setContaSalva(null);
-            }}
-          >
-            Ver mês
-          </Botao>
-        </div>
-      )}
-      {mostrar ? (
-        <>
-          {erro ? (
-            <p role="status">Não foi possível atualizar. O que está aqui pode ter mudado.</p>
-          ) : null}
-          <Resumo
-            extrato={mostrar.extrato}
-            aPagar={mostrar.mes.aPagar}
-            cartoes={cartoes.lido}
-            cartoesFalharam={cartoes.falhou}
-            aoMudar={mudouOculto}
-          />
-          <div className="financas-acompanhamento">
-            <div className="financas-coluna">
-              <Gastos extrato={mostrar.extrato} />
-              <Lancamentos
-                extrato={mostrar.extrato}
-                importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
-                novo={(acionador) =>
-                  abrirJanela({ de: "lancamento", id: null, transferencia: false, acionador })
-                }
-                abrir={(lancamento, acionador) =>
-                  abrirJanela({
-                    de: "lancamento",
-                    id: lancamento.id,
-                    transferencia: lancamento.tipo === "transferencia",
-                    acionador,
-                  })
-                }
-              />
+    <ProtecaoDaJanela value={protecao}>
+      <section className="financas">
+        <header className="financas-cabecalho">
+          <div>
+            {!geral && (
+              <Botao
+                variante="texto"
+                className="financas-voltar"
+                onClick={() => escolher("Visão geral")}
+              >
+                <Icone nome="avancar" className="financas-mes-anterior" tamanho={16} /> Finanças
+              </Botao>
+            )}
+            <h1 ref={titulo} tabIndex={-1}>
+              {geral ? "Finanças" : secao}
+            </h1>
+            <p aria-hidden={!mostrar || undefined}>
+              {mostrar ? mesComAno(mostrar.mes.mes) : "\u00a0"}
+            </p>
+          </div>
+          <div className="financas-cabecalho-acoes">
+            <AcaoDoCabecalho />
+            {orcando ? (
+              <Botao
+                variante="principal"
+                disabled={!leitura.orcamento}
+                onClick={(e) => abrirLimites(false, e.currentTarget)}
+              >
+                <Icone nome="mais" tamanho={16} />
+                {leitura.orcamento?.limite ? "Editar limites" : "Definir limite"}
+              </Botao>
+            ) : (
+              <>
+                {geral && (
+                  <Botao
+                    ref={novoLancamento}
+                    {...antesDeLancar}
+                    variante="principal"
+                    disabled={impedido}
+                    onClick={(e) =>
+                      abrirJanela({
+                        de: "lancamento",
+                        id: null,
+                        transferencia: false,
+                        acionador: e.currentTarget,
+                      })
+                    }
+                  >
+                    <Icone nome="mais" tamanho={16} /> Novo lançamento
+                  </Botao>
+                )}
+                <Botao
+                  ref={novaConta}
+                  {...antesDaCarga}
+                  variante={geral ? "texto" : "principal"}
+                  className={geral ? "botao-icone" : ""}
+                  aria-label="Nova conta"
+                  title="Nova conta"
+                  onClick={(e) => abrirConta(null, e.currentTarget)}
+                >
+                  <Icone nome={geral ? "recibo" : "mais"} tamanho={18} /> {!geral && "Nova conta"}
+                </Botao>
+                <Criar escolher={abrirJanela} />
+              </>
+            )}
+          </div>
+        </header>
+        <fieldset className="financas-secoes">
+          <legend className="leitor">Seções de Finanças</legend>
+          {SECOES.map((nome) => (
+            <Botao
+              key={nome}
+              variante="texto"
+              aria-pressed={secao === nome}
+              onClick={() => mudarSecao(nome)}
+            >
+              {nome}
+            </Botao>
+          ))}
+        </fieldset>
+        {!impedido && !oculto && aviso}
+        {contaSalva && (
+          <div role="status">
+            {contaSalva.texto}{" "}
+            <Botao
+              variante="texto"
+              onClick={() => {
+                setMes(contaSalva.mes);
+                setContaSalva(null);
+              }}
+            >
+              Ver mês
+            </Botao>
+          </div>
+        )}
+        {mostrar ? (
+          <>
+            <div className="financas-acompanhamento">
+              <div className="financas-coluna">
+                {geral && (
+                  <Resumo
+                    extrato={mostrar.extrato}
+                    cartoes={cartoes.lido}
+                    cartoesFalharam={cartoes.falhou}
+                    aoMudar={mudouOculto}
+                  />
+                )}
+                {orcando && (
+                  <div>
+                    <div className="financas-resumo-titulo">
+                      <h2>Limites de {nomeDoMes(mostrar.mes.mes)}</h2>
+                      {olho}
+                    </div>
+                    <Orcamento leitura={leitura} abrir={abrirLimites} detalhado />
+                  </div>
+                )}
+                {secao === "Contas" ? (
+                  <>
+                    <div className="bloco financas-resumo">
+                      <div className="financas-resumo-titulo">
+                        <h2>Total a pagar com as vencidas</h2>
+                        {olho}
+                      </div>
+                      <p className="financas-grande">
+                        <Quantia valor={oculto ? null : mostrar.previsao.aPagar} />
+                      </p>
+                    </div>
+                    <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
+                  </>
+                ) : (
+                  <Lancamentos
+                    extrato={mostrar.extrato}
+                    importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
+                    abrir={(lancamento, acionador) =>
+                      abrirJanela({
+                        de: "lancamento",
+                        id: lancamento.id,
+                        transferencia: lancamento.tipo === "transferencia",
+                        acionador,
+                      })
+                    }
+                  />
+                )}
+              </div>
+              <div className="financas-coluna">
+                {geral && (
+                  <>
+                    <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
+                    <div>
+                      <div className="financas-resumo-titulo">
+                        <h2>Orçamento</h2>
+                        <Botao
+                          variante="texto"
+                          className="botao-icone"
+                          aria-label="Abrir orçamento"
+                          onClick={() => escolher("Orçamento")}
+                        >
+                          <Icone nome="abrir" tamanho={16} />
+                        </Botao>
+                      </div>
+                      <Orcamento leitura={leitura} abrir={abrirLimites} detalhado={false} />
+                    </div>
+                  </>
+                )}
+                {orcando && leitura.orcamento && <PorCategoria orcamento={leitura.orcamento} />}
+                {secao === "Contas" && <Previsao dados={mostrar.previsao} abrir={abrirConta} />}
+              </div>
             </div>
-            <div className="financas-coluna">
-              <Orcamento
-                mes={mostrar.mes.mes}
-                extrato={mostrar.extrato}
-                abrirJanela={janelaDoOrcamento.abrir}
-                aoCobrir={definirOrcamentoCoberto}
-              />
+            {/* Manter os blocos montados preserva o período e evita consultas ao trocar de seção. */}
+            <div className="financas-acompanhamento" hidden={!geral}>
+              <Gastos extrato={mostrar.extrato} />
               <Metas
                 extrato={mostrar.extrato}
                 abrirJanela={janelaDaMeta.abrir}
                 aoCobrir={definirMetasCobertas}
               />
-              <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
             </div>
-          </div>
-          <Previsao dados={mostrar.previsao} abrir={abrirConta} />
-          <Cartoes
-            {...cartoes}
-            abrir={(aberta, acionador) => abrirJanela({ ...aberta, acionador })}
-          />
-          <ContasBancarias
-            extrato={mostrar.extrato}
-            adicionarBanco={(acionador) => abrirJanela({ de: "banco", id: null, acionador })}
-            editarBanco={(id, acionador) => abrirJanela({ de: "banco", id, acionador })}
-          />
-        </>
-      ) : erro ? (
-        <TelaEstado titulo="Finanças" descricao={motivoDaFalha(erro)} icone="erro">
-          <Botao variante="contorno" onClick={recarregar}>
-            Tentar de novo
-          </Botao>
-        </TelaEstado>
-      ) : (
-        <Esqueleto rotulo="Carregando as finanças…" />
-      )}
-      {janelaDoOrcamento.montar((aberta, fechar) => (
-        <JanelaDeLimites
-          mes={aberta.mes}
-          orcamento={aberta.orcamento}
-          copiar={aberta.copiar}
-          coberto={!mostrar || Boolean(dados?.extrato.oculto) || orcamentoCoberto}
-          acionador={aberta.acionador}
-          aoFechar={fechar}
-          aoMudar={mudouOsPlanos}
-        />
-      ))}
-      {janelaDaMeta.montar((aberta, fechar) =>
-        aberta.de === "meta" ? (
-          <JanelaDaMeta
-            meta={aberta.meta}
-            coberto={!mostrar || Boolean(dados?.extrato.oculto) || metasCobertas}
-            acionador={aberta.acionador}
-            aoFechar={fechar}
-            aoMudar={mudouOsPlanos}
-          />
+            {geral && <Previsao dados={mostrar.previsao} abrir={abrirConta} />}
+            {!orcando && (
+              <>
+                {!oculto && (
+                  <Cartoes
+                    {...cartoes}
+                    abrir={(aberta, acionador) => abrirJanela({ ...aberta, acionador })}
+                  />
+                )}
+                <ContasBancarias
+                  extrato={mostrar.extrato}
+                  adicionarBanco={(acionador) => abrirJanela({ de: "banco", id: null, acionador })}
+                  editarBanco={(id, acionador) => abrirJanela({ de: "banco", id, acionador })}
+                />
+              </>
+            )}
+          </>
+        ) : erro ? (
+          <TelaEstado titulo="Finanças" descricao={motivoDaFalha(erro)} icone="erro">
+            <Botao variante="contorno" onClick={recarregar}>
+              Tentar de novo
+            </Botao>
+          </TelaEstado>
         ) : (
-          <JanelaDoAporte
-            meta={aberta.meta}
-            hoje={aberta.hoje}
-            coberto={!mostrar || Boolean(dados?.extrato.oculto) || metasCobertas}
+          <Esqueleto rotulo="Carregando as finanças…" />
+        )}
+        {janelaDoOrcamento.montar((aberta, fechar) => (
+          <JanelaDeLimites
+            mes={aberta.mes}
+            orcamento={aberta.orcamento}
+            copiar={aberta.copiar}
+            coberto={leitura.coberto}
             acionador={aberta.acionador}
             aoFechar={fechar}
             aoMudar={mudouOsPlanos}
           />
-        ),
-      )}
-      {janela.montar((aberta, fechar) => (
-        <>
-          {aberta.de === "conta" && (
-            <JanelaDaConta
-              id={aberta.id}
-              mesDeReferencia={dados?.mes.mes}
-              aoSalvarConta={(vencimento) =>
-                setContaSalva(contaEmOutroMes(vencimento, dados?.mes.mes))
-              }
-              {...(aberta.sentido && { sentido: aberta.sentido })}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              reler={recarregar}
-              aoMudar={(desfazivel) => {
-                guardar(desfazivel ?? null);
-                recarregar();
-              }}
-            />
-          )}
-          {aberta.de === "lancamento" && dados && (
-            <JanelaDeLancamento
-              lancamento={dados.extrato.lancamentos.find(({ id }) => id === aberta.id) ?? null}
-              transferencia={aberta.transferencia}
-              contas={contas}
-              hoje={hoje ?? dados.extrato.hoje}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              aoMudar={(desfazivel) => {
-                guardar(desfazivel ?? null);
-                recarregar();
-              }}
-            />
-          )}
-          {aberta.de === "extrato" && dados && (
-            <JanelaDeExtrato
-              mes={dados.mes.mes}
-              contas={contas}
-              oculto={dados.extrato.oculto}
-              aoMudar={recarregar}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-            />
-          )}
-          {aberta.de === "banco" && (
-            <JanelaDeBanco
-              conta={contas.find(({ id }) => id === aberta.id) ?? null}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              aoMudar={recarregar}
-            />
-          )}
-          {aberta.de === "cartao" && (
-            <JanelaDoCartao
-              cartao={aberta.cartao}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              aoMudar={recarregar}
-            />
-          )}
-          {aberta.de === "compra" && (
-            <JanelaDaCompra
-              cartao={aberta.cartao}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              aoMudar={recarregar}
-            />
-          )}
-          {aberta.de === "faturas" && (
-            <JanelaDaFatura
-              cartao={aberta.cartao}
+        ))}
+        {janelaDaMeta.montar((aberta, fechar) =>
+          aberta.de === "meta" ? (
+            <JanelaDaMeta
+              meta={aberta.meta}
+              coberto={!mostrar || Boolean(dados?.extrato.oculto) || metasCobertas}
               acionador={aberta.acionador}
               aoFechar={fechar}
               aoMudar={mudouOsPlanos}
             />
-          )}
-        </>
-      ))}
-    </section>
+          ) : (
+            <JanelaDoAporte
+              meta={aberta.meta}
+              hoje={aberta.hoje}
+              coberto={!mostrar || Boolean(dados?.extrato.oculto) || metasCobertas}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={mudouOsPlanos}
+            />
+          ),
+        )}
+        {janela.montar((aberta, fechar) => (
+          <>
+            {aberta.de === "conta" && (
+              <JanelaDaConta
+                id={aberta.id}
+                mesDeReferencia={dados?.mes.mes}
+                aoSalvarConta={(vencimento) =>
+                  setContaSalva(contaEmOutroMes(vencimento, dados?.mes.mes))
+                }
+                {...(aberta.sentido && { sentido: aberta.sentido })}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+                reler={recarregar}
+                aoMudar={(desfazivel) => {
+                  guardar(desfazivel ?? null);
+                  recarregar();
+                }}
+              />
+            )}
+            {aberta.de === "lancamento" && dados && (
+              <JanelaDeLancamento
+                lancamento={dados.extrato.lancamentos.find(({ id }) => id === aberta.id) ?? null}
+                transferencia={aberta.transferencia}
+                contas={contas}
+                hoje={hoje ?? dados.extrato.hoje}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+                aoMudar={(desfazivel) => {
+                  guardar(desfazivel ?? null);
+                  recarregar();
+                }}
+              />
+            )}
+            {aberta.de === "extrato" && dados && (
+              <JanelaDeExtrato
+                mes={dados.mes.mes}
+                contas={contas}
+                oculto={dados.extrato.oculto}
+                aoMudar={recarregar}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+              />
+            )}
+            {aberta.de === "banco" && (
+              <JanelaDeBanco
+                conta={contas.find(({ id }) => id === aberta.id) ?? null}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+                aoMudar={recarregar}
+              />
+            )}
+            {aberta.de === "cartao" && (
+              <JanelaDoCartao
+                cartao={aberta.cartao}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+                aoMudar={recarregar}
+              />
+            )}
+            {aberta.de === "compra" && (
+              <JanelaDaCompra
+                cartao={aberta.cartao}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+                aoMudar={recarregar}
+              />
+            )}
+            {aberta.de === "faturas" && (
+              <JanelaDaFatura
+                cartao={aberta.cartao}
+                acionador={aberta.acionador}
+                aoFechar={fechar}
+                aoMudar={mudouOsPlanos}
+              />
+            )}
+          </>
+        ))}
+      </section>
+    </ProtecaoDaJanela>
   );
 }
 
@@ -494,8 +659,7 @@ function ContasDoMes({
   const rotulo = `Contas de ${nomeDoMes(dados.mes)}`;
   return (
     <Bloco
-      titulo={rotulo}
-      icone="calendar-days"
+      titulo={`A pagar em ${nomeDoMes(dados.mes)}`}
       className="financas-do-mes"
       acao={
         <>

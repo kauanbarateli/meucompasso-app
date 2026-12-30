@@ -19,11 +19,80 @@
   gap: var(--mc-space-12);
 }
 .perfis-comecar,
+.perfis-desenho,
 .perfis-rodape {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--mc-space-9);
+}
+.perfis-desenho {
+  margin-block: var(--mc-space-16);
+}
+.perfis-previa {
+  margin: var(--mc-space-16) 0 var(--mc-space-20);
+  font: var(--mc-type-linha);
+}
+.perfis-mapa {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--mc-space-8);
+  padding: 0;
+  list-style: none;
+  margin-block: var(--mc-space-20);
+  font: var(--mc-type-legenda-forte);
+}
+.perfis-mapa li {
+  grid-column: span 3;
+  overflow-wrap: anywhere;
+  padding: var(--mc-space-12) var(--mc-space-8);
+  border-top: var(--mc-stroke-1) solid var(--mc-acao-horizonte);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+}
+.perfis-mapa [data-resumo="projetos"] {
+  grid-column: span 4;
+}
+.perfis-mapa
+  :is(
+    [data-resumo="dia"],
+    [data-resumo="financas"],
+    [data-resumo="leitura-atual"],
+    [data-resumo="habitos"]
+  ) {
+  grid-column: span 2;
+}
+.perfis-mapa [data-resumo="agenda"] {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1199px) {
+  .perfis-mapa {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .perfis-mapa [data-resumo] {
+    grid-column: span 1;
+  }
+  .perfis-mapa :is([data-resumo="projetos"], [data-resumo="agenda"]) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 799px) {
+  .perfis-mapa [data-resumo] {
+    grid-column: 1 / -1;
+    padding-block: var(--mc-space-8);
+  }
+  .perfis-mapa [data-resumo="dia"] {
+    order: -1;
+  }
+}
+@media (max-width: 480px) {
+  .perfis-janela {
+    padding: var(--mc-space-16);
+  }
+  .perfis-desenho .botao,
+  .perfis-rodape .botao {
+    width: 100%;
+  }
 }
 .perfis-lista,
 .perfis-blocos {
@@ -80,6 +149,7 @@
 .perfis-nome {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .perfis-conflito {

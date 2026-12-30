@@ -1040,7 +1040,7 @@ export function MeuPerfil({
               <strong>{dados.name}</strong>
               <Botao
                 type="button"
-                variante="texto"
+                variante="contorno"
                 onClick={(evento) =>
                   doPerfil.abrir({ acionador: evento.currentTarget, perfil: dados })
                 }
@@ -1051,15 +1051,24 @@ export function MeuPerfil({
           </div>
           <dl className="conta-perfil-dados">
             <div>
-              <dt>E-mail</dt>
+              <dt>
+                <Icone nome="mail" tamanho={18} />
+                E-mail
+              </dt>
               <dd>{dados.email ?? "Endereço não informado"}</dd>
             </div>
             <div>
-              <dt>Idioma</dt>
+              <dt>
+                <Icone nome="globo" tamanho={18} />
+                Idioma
+              </dt>
               <dd>Português do Brasil</dd>
             </div>
             <div>
-              <dt>Fuso horário</dt>
+              <dt>
+                <Icone nome="relogio-leitura" tamanho={18} />
+                Fuso horário
+              </dt>
               <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
             </div>
           </dl>
@@ -1118,7 +1127,10 @@ export function MeuPerfil({
           {emailDaPintura && (
             <dl className="conta-perfil-dados">
               <div>
-                <dt>E-mail</dt>
+                <dt>
+                  <Icone nome="mail" tamanho={18} />
+                  E-mail
+                </dt>
                 <dd>{emailDaPintura}</dd>
               </div>
             </dl>
@@ -1160,7 +1172,7 @@ export function ExcluirConta({ pedir }: { pedir: (senha: string) => Promise<stri
     }
   }
   return (
-    <Bloco titulo="Excluir minha conta" icone="lista">
+    <Bloco titulo="Excluir minha conta" icone="lista" className="conta-excluir">
       <p>
         Seus dados e arquivos serão apagados após sete dias. Durante esse prazo, sua conta fica
         suspensa e você pode desistir.
@@ -1178,7 +1190,7 @@ export function ExcluirConta({ pedir }: { pedir: (senha: string) => Promise<stri
           required
         />
         {falha && <p role="alert">{falha}</p>}
-        <Botao type="submit" disabled={enviando}>
+        <Botao type="submit" variante="contorno" disabled={enviando}>
           {enviando ? "Enviando…" : "Pedir exclusão"}
         </Botao>
       </form>

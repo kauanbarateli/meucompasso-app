@@ -1,5 +1,12 @@
-import { type DiaCivil, type Fuso, type Instante, paredeDe, somarDias } from "@app/base/tempo";
-import { Botao, Icone, type NomeIcone } from "@app/ui";
+import {
+  type DiaCivil,
+  type Fuso,
+  type Instante,
+  intervaloDoDia,
+  paredeDe,
+  somarDias,
+} from "@app/base/tempo";
+import { Icone, type NomeIcone } from "@app/ui";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { type Categoria, distribuirHorarios, ocorrenciasNoDia } from "../dominio.ts";
 import { Participantes } from "./participantes.tsx";
@@ -22,8 +29,8 @@ const icones: Record<Categoria, NomeIcone> = {
   personal: "pegadas",
 };
 const diasCurtos = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
-const diasLongos = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" });
-const escala = 56 / 60;
+const mesesCurtos = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
+const escala = 48 / 60;
 const fimDoDia = 24 * 60;
 const meiasHoras = Array.from({ length: 48 }, (_, indice) => indice * 30);
 type Trecho = ReturnType<typeof ocorrenciasNoDia<HorarioDaSemana>>[number];
@@ -56,6 +63,7 @@ export function LegendaDaAgenda() {
 }
 
 function Compromisso({
+  lista = false,
   ocorrencia,
   fuso,
   compacto,
@@ -66,6 +74,7 @@ function Compromisso({
 }: {
   ocorrencia: HorarioDaSemana;
   fuso: Fuso;
+  lista?: boolean;
   compacto?: boolean;
   estilo?: { topo: string; altura: string; faixa: number; faixas: number };
   abrir: Abrir["abrir"];
@@ -82,7 +91,14 @@ function Compromisso({
   const local = paredeDe(ocorrencia.starts_at, fuso);
   const dia = local.slice(0, 10) as DiaCivil;
   const diaInteiro = ocorrencia.schedule.time === null;
-  const horarioVisivel = compacto && !diaInteiro ? horario.slice(0, 5) : horario;
+  const horarioVisivel = (compacto || lista) && !diaInteiro ? horario.slice(0, 5) : horario;
+
+  const dataVisivel = lista ? (
+    <time dateTime={dia}>
+      {diasCurtos.format(new Date(dia)).replace(".", "")} · {Number(dia.slice(8))}{" "}
+      {mesesCurtos.format(new Date(dia)).replace(".", "")}
+    </time>
+  ) : null;
 
   function moverPeloTeclado(evento: KeyboardEvent<HTMLButtonElement>) {
     const tecla = evento.key;
@@ -148,9 +164,9 @@ function Compromisso({
           "--agenda-faixas": estilo?.faixas,
         }}
       >
-        <strong>
-          <Icone nome="permissao" /> Ocupado
-        </strong>
+        {lista && <Icone nome="permissao" />}
+        <strong>{!lista && <Icone nome="permissao" />} Ocupado</strong>
+        {dataVisivel}
         <span className="agenda-hora-evento">{horarioVisivel}</span>
       </div>
     );
@@ -172,7 +188,7 @@ function Compromisso({
         "--agenda-faixas": estilo?.faixas,
       }}
       data-movendo={Boolean(movimento) || undefined}
-      aria-label={`${ocorrencia.title}, ${horario}, ${categoria}${descricao}${ocorrencia.external ? `, ${ocorrencia.external.response === "sem_resposta" ? "Sem resposta" : ocorrencia.external.response}, ${ocorrencia.external.sources.map((origem) => origem.connection_label).join(", ")}` : ""}`}
+      aria-label={`${ocorrencia.title}, ${horario}, ${lista ? `${diaPorExtenso(dia)}, ` : ""}${categoria}${descricao}${ocorrencia.external ? `, ${ocorrencia.external.response === "sem_resposta" ? "Sem resposta" : ocorrencia.external.response}, ${ocorrencia.external.sources.map((origem) => origem.connection_label).join(", ")}` : ""}`}
       title={`${ocorrencia.title} · ${horario} · ${categoria}${descricao}`}
       aria-keyshortcuts={
         ocorrencia.external ? undefined : "Space ArrowLeft ArrowRight ArrowUp ArrowDown Escape"
@@ -181,17 +197,22 @@ function Compromisso({
       onKeyDown={moverPeloTeclado}
       onBlur={() => setMovimento(null)}
     >
+      {lista && <Icone nome="calendario" />}
       <strong>
-        {!simultaneo && (
+        {!simultaneo && !lista && (
           <Icone nome={ocorrencia.task_id ? "calendario-marcado" : icones[ocorrencia.category]} />
         )}
         {ocorrencia.title}
         {ocorrencia.external?.response === "recusado" && " · Recusado"}
       </strong>
       <span className="agenda-hora-evento">{horarioVisivel}</span>
-      {ocorrencia.external && !compacto && <Participantes ocorrencia={ocorrencia} limite={4} />}
-      {!compacto && (
-        <span>
+      {dataVisivel}
+      {lista && <Icone nome="avancar" />}
+      {ocorrencia.external && !lista && !compacto && (
+        <Participantes ocorrencia={ocorrencia} limite={4} />
+      )}
+      {!compacto && !lista && (
+        <span className="agenda-detalhes">
           {categoria}
           {ocorrencia.external &&
             ` · ${ocorrencia.external.response === "sem_resposta" ? "Sem resposta" : ocorrencia.external.response} · ${ocorrencia.external.sources.map((origem) => origem.connection_label).join(", ")}`}
@@ -263,7 +284,7 @@ function HorariosDoDia({
             key={chave(ocorrencia)}
             ocorrencia={ocorrencia}
             fuso={fuso}
-            compacto={altura < 48}
+            compacto={altura < 42}
             estilo={{
               topo: `${comeco * escala}px`,
               altura: `${altura}px`,
@@ -293,13 +314,9 @@ export function GradeDaSemana({
   criar,
   abrir,
   mover,
-  diaSelecionado,
-  escolherDia,
 }: Abrir & {
   dados: Semana;
   agora: Instante;
-  diaSelecionado: DiaCivil;
-  escolherDia: (dia: DiaCivil) => void;
 }) {
   const rolagem = useRef<HTMLDivElement>(null);
   const grade = useRef<HTMLDivElement>(null);
@@ -314,7 +331,10 @@ export function GradeDaSemana({
   const hoje = paredeAtual.slice(0, 10);
   const primeiro = trechos.flatMap((dia, indice) =>
     dia
-      .filter(({ ocorrencia }) => ocorrencia.schedule.time !== null)
+      .filter(
+        ({ ocorrencia, inicio }) =>
+          ocorrencia.schedule.time !== null && ocorrencia.starts_at === inicio,
+      )
       .map(({ inicio }) =>
         horaDoTrecho(inicio, somarDias(dados.starts_on, indice), dados.time_zone),
       ),
@@ -323,21 +343,39 @@ export function GradeDaSemana({
   const semana = dados.starts_on;
   const ultimaSemana = useRef<DiaCivil | null>(null);
   useLayoutEffect(() => {
-    if (!rolagem.current || ultimaSemana.current === semana) return;
-    ultimaSemana.current = semana;
-    rolagem.current.scrollTop = inicioDaRolagem * escala;
+    const elemento = rolagem.current;
+    if (!elemento) return;
+    const aoMostrar = () => {
+      if (!elemento.clientHeight) {
+        ultimaSemana.current = null;
+      } else if (ultimaSemana.current !== semana) {
+        ultimaSemana.current = semana;
+        elemento.scrollTop = inicioDaRolagem * escala;
+      }
+    };
+    aoMostrar();
+    const tamanho = new ResizeObserver(aoMostrar);
+    tamanho.observe(elemento);
+    return () => tamanho.disconnect();
   }, [semana, inicioDaRolagem]);
 
   const props = { fuso: dados.time_zone, abrir, mover, anunciar };
-  const linha = (dia: DiaCivil, curto: boolean) => {
-    const data = new Date(`${dia}T00:00:00Z`);
-    return (
-      <>
-        <strong>{Number(dia.slice(8))}</strong>
-        <span>{(curto ? diasCurtos : diasLongos).format(data).split("-feira")[0]}</span>
-      </>
-    );
-  };
+  // Nem toda semana mantém o mesmo deslocamento em relação a UTC.
+  const formatoFuso = new Intl.DateTimeFormat("en", {
+    timeZone: dados.time_zone,
+    timeZoneName: "shortOffset",
+  });
+  const fusoEm = (instante: number) =>
+    formatoFuso
+      .formatToParts(instante)
+      .find(({ type }) => type === "timeZoneName")
+      ?.value.replace("GMT", "UTC");
+  const primeiroFuso = fusoEm(Date.parse(intervaloDoDia(semana, dados.time_zone).inicio));
+  const ultimoFuso = fusoEm(
+    Date.parse(intervaloDoDia(dados.ends_before, dados.time_zone).inicio) - 1,
+  );
+  const deslocamento =
+    primeiroFuso === ultimoFuso ? primeiroFuso : `${primeiroFuso} → ${ultimoFuso}`;
 
   function andarPelosHorarios(
     evento: KeyboardEvent<HTMLButtonElement>,
@@ -371,12 +409,13 @@ export function GradeDaSemana({
       >
         <div className="agenda-grade-cabecalho">
           <span className="agenda-grade-relogio">
-            <Icone nome="circulo-ponto" />
-            <span className="leitor">Horários</span>
+            <span className="leitor">Horários em {dados.time_zone}. </span>
+            {deslocamento}
           </span>
           {dias.map((dia) => (
             <time key={dia} dateTime={dia} aria-current={dia === hoje ? "date" : undefined}>
-              {linha(dia, false)}
+              <span>{diasCurtos.format(new Date(dia)).replace(".", "")}</span>
+              <strong>{Number(dia.slice(8))}</strong>
             </time>
           ))}
         </div>
@@ -438,33 +477,9 @@ export function GradeDaSemana({
         </div>
       </section>
       <section className="agenda-dia" aria-label="Compromissos por dia" data-eventos-visiveis>
-        <div className="agenda-seletor-do-dia">
-          {dias.map((dia) => (
-            <Botao
-              key={dia}
-              variante="texto"
-              aria-label={diaPorExtenso(dia)}
-              aria-pressed={dia === diaSelecionado}
-              aria-current={dia === hoje ? "date" : undefined}
-              onClick={() => escolherDia(dia)}
-            >
-              {linha(dia, true)}
-            </Botao>
-          ))}
-        </div>
-        <h2>{diaPorExtenso(diaSelecionado)}</h2>
-        {(trechos[dias.indexOf(diaSelecionado)] ?? [])
-          .sort(
-            (a, b) =>
-              Number(b.ocorrencia.schedule.time === null) -
-              Number(a.ocorrencia.schedule.time === null),
-          )
-          .map(({ ocorrencia }) => (
-            <Compromisso key={chave(ocorrencia)} ocorrencia={ocorrencia} {...props} />
-          ))}
-        {trechos[dias.indexOf(diaSelecionado)]?.length === 0 && (
-          <p>Nenhum compromisso neste dia.</p>
-        )}
+        {dados.occurrences.map((ocorrencia) => (
+          <Compromisso key={chave(ocorrencia)} lista ocorrencia={ocorrencia} {...props} />
+        ))}
       </section>
     </>
   );

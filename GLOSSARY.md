@@ -34,7 +34,7 @@ O registro de que a **Conta do Meu Compasso** marcou que leu uma versão dos ter
 _Evitar_: consentimento
 
 **Perfil do Painel**:
-A seleção e a posição dos resumos na Home, como Visão geral, Trabalho ou Faculdade. Trocar de perfil preserva os registros e seus vínculos.
+A seleção e a posição dos resumos na Home, como Visão geral, Trabalho ou Faculdade. Trocar de perfil preserva os registros e seus vínculos. O desenho novo usa uma cópia reservada para manter intacta a arrumação em colunas.
 _Evitar_: perfil
 
 **Bloco do Painel**:

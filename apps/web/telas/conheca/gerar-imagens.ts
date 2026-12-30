@@ -1,213 +1,196 @@
 /**
- * Refaz as imagens da página pública a partir da casca em memória do próprio produto, com os
- * dados de demonstracao.ts: `pnpm --filter @app/web conheca:imagens`, pela fila da máquina.
+ * No GitHub, antes da compilação: pnpm --filter @app/web conheca:imagens.
+ * Só a casca em memória. Sem serviço do app, sessão real ou dados de produção.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { lerProduto } from "@app/base/produto";
 import { diaCivil, fuso } from "@app/base/tempo";
 import { type Browser, chromium, type Page } from "@playwright/test";
 import { build, type InlineConfig, preview } from "vite";
-import { linhasDeDemonstracao, resumo, tituloAnotado, tituloReaberto } from "./demonstracao.ts";
+import { ENDERECOS } from "../enderecos.ts";
+import {
+  agora,
+  linhasDeDemonstracao,
+  rotinaDeDemonstracao,
+  tituloAtrasado,
+} from "./demonstracao.ts";
 
 const DESTINO = import.meta.dirname;
 const CASCA = join(DESTINO, "../../../..");
-/** Um dia fixo, para duas execuções darem as mesmas imagens. */
-const AGORA = "2026-03-10T12:00:00Z";
-const HOJE = diaCivil("2026-03-10");
 const FUSO = fuso("America/Sao_Paulo");
+const exemplo = JSON.stringify({
+  fuso: FUSO,
+  tarefas: linhasDeDemonstracao(diaCivil(agora.slice(0, 10))),
+  habitos: rotinaDeDemonstracao(),
+  recibos: {},
+});
 
 const TEMAS = [
   { nome: "claro", esquema: "light" },
   { nome: "grafite", esquema: "dark" },
 ] as const;
 
-/** A segunda e última ampliação: a janela de 484 enche a coluna de produto, de 652. */
-const AMPLIADA = 652 / 484;
-
-/**
- * A largura é a que a página mostra, em pontos da interface; a ampliação, o tamanho em que
- * ela aparece. O arquivo sai com o dobro disso, e a página declara a metade.
- */
+// A altura dos detalhes é a da peça inteira, inclusive se uma linha quebrar no celular.
 const FORMATOS = [
-  {
-    nome: "largo",
-    tela: 1440,
-    bloco: { largura: 652, ampliacao: 1 },
-    atraso: { largura: 484, ampliacao: AMPLIADA },
-    janela: { ampliacao: AMPLIADA },
-    linha: { largura: 408, ampliacao: AMPLIADA },
-  },
-  {
-    nome: "estreito",
-    tela: 390,
-    bloco: { largura: 324, ampliacao: 1 },
-    atraso: { largura: 358, ampliacao: 1 },
-    janela: { ampliacao: 1 },
-    linha: { largura: 324, ampliacao: 1 },
-  },
+  { nome: "largo", painel: { width: 1440, height: 900 }, tela: 960, capa: 1600, detalhe: 1448 },
+  { nome: "estreito", painel: { width: 390, height: 600 }, tela: 390, capa: 716, detalhe: 716 },
 ] as const;
-type Tema = (typeof TEMAS)[number];
 
-async function abrir(
-  navegador: Browser,
-  endereco: string,
-  tema: Tema,
-  tela: number,
-  ampliacao: number,
-  largura?: number,
-) {
-  const contexto = await navegador.newContext({
-    viewport: { width: tela, height: 900 },
-    deviceScaleFactor: 2 * ampliacao,
-    colorScheme: tema.esquema,
-    reducedMotion: "reduce",
-    locale: "pt-BR",
-    timezoneId: FUSO,
+async function estabilizar(pagina: Page) {
+  const aviso = pagina.getByRole("button", { name: "Dispensar aviso" }).first();
+  if (await aviso.isVisible()) await aviso.click();
+  await pagina.mouse.move(0, 0);
+  await pagina.evaluate(async () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+    await document.fonts.ready;
+    await Promise.all(
+      Array.from(document.images)
+        .filter((img) => img.getClientRects().length > 0)
+        .map((img) => img.decode()),
+    );
   });
-  const pagina = await contexto.newPage();
-  await pagina.clock.setFixedTime(AGORA);
-  await pagina.addInitScript(
-    (estado) => sessionStorage.setItem("roteiro", estado),
-    JSON.stringify({ fuso: FUSO, tarefas: linhasDeDemonstracao(HOJE), recibos: {} }),
-  );
-  await pagina.goto(endereco);
-  if (largura) {
-    await pagina.addStyleTag({
-      content: `.painel{padding:0}.painel-blocos{grid-template-columns:minmax(0,${largura}px)}`,
-    });
-  }
-  await pagina.getByRole("heading", { name: "Tarefas de hoje" }).waitFor();
-  await pagina.evaluate(() => document.fonts.ready);
-  return { pagina, contexto };
 }
 
-/**
- * Linhas inteiras do bloco, sem o cabeçalho, do começo da caixa de marcar ao fim do detalhe:
- * assim as bordas da imagem caem nas margens da página. `largura` é a desse recorte.
- */
-async function recortarLinhas(pagina: Page, primeira: number, quantas: number, largura: number) {
-  // Só o risco entre as linhas do recorte fica; os das vizinhas sairiam pela metade.
-  await pagina.addStyleTag({
-    content:
-      `.tarefas-de-hoje li:nth-child(${primeira + 1})::before,` +
-      `.tarefas-de-hoje li:nth-child(${primeira + quantas + 1})::before{display:none !important}` +
-      ".tarefas-de-hoje .bloco-cabecalho{border-bottom-color:transparent}",
-  });
-  const linhas = pagina.locator(".tarefas-de-hoje li");
-  const medir = async () => {
-    const caixa = await linhas.nth(primeira).locator(".selecao-caixa").boundingBox();
-    const detalhe = await linhas.nth(primeira).locator(".item-lista-detalhe").boundingBox();
-    const inicio = await linhas.nth(primeira).boundingBox();
-    const fim = await linhas.nth(primeira + quantas - 1).boundingBox();
-    if (!caixa || !detalhe || !inicio || !fim) throw new Error("A linha não apareceu.");
-    return {
-      x: caixa.x,
-      y: inicio.y + 1,
-      width: detalhe.x + detalhe.width - caixa.x,
-      height: fim.y + fim.height - inicio.y - 1,
-    };
-  };
-  // O bloco é alargado até o recorte ter a largura pedida: o que sobra é margem da interface.
-  const bloco = await pagina.locator(".tarefas-de-hoje").boundingBox();
-  if (!bloco) throw new Error("O bloco de tarefas não apareceu.");
-  const margens = bloco.width - (await medir()).width;
-  await pagina.addStyleTag({
-    content: `.painel-blocos{grid-template-columns:minmax(0,${largura + margens}px)}`,
-  });
-  return pagina.screenshot({ clip: await medir() });
+async function webp(pagina: Page, fonte: Buffer, largura: number, nome: string) {
+  const { base64, altura } = await pagina.evaluate(
+    async ({ png, largura, qualidade }) => {
+      const imagem = new Image();
+      imagem.src = `data:image/png;base64,${png}`;
+      await imagem.decode();
+      const tela = document.createElement("canvas");
+      tela.width = largura;
+      tela.height = 2 * Math.round((imagem.naturalHeight * largura) / imagem.naturalWidth / 2);
+      const contexto = tela.getContext("2d");
+      if (!contexto) throw new Error("Sem tela de desenho.");
+      contexto.imageSmoothingQuality = "high";
+      contexto.drawImage(imagem, 0, 0, tela.width, tela.height);
+      // O Painel é o único WebP que disputa a rede com a fonte e o código na abertura.
+      const url = tela.toDataURL("image/webp", qualidade);
+      if (!url.startsWith("data:image/webp;base64,")) throw new Error("Sem suporte a WebP.");
+      return { base64: url.slice(url.indexOf(",") + 1), altura: tela.height };
+    },
+    { png: fonte.toString("base64"), largura, qualidade: nome.startsWith("painel-") ? 0.5 : 0.8 },
+  );
+  const arquivo = Buffer.from(base64, "base64");
+  console.log(`${nome}: ${largura} × ${altura} · ${arquivo.length} bytes`);
+  return arquivo;
+}
+
+/** Assinatura original e o mesmo Painel da abertura. Só a imagem de compartilhamento é PNG. */
+async function compartilhamento(pagina: Page, painel: Buffer) {
+  const assinatura = lerProduto().marca.assinatura;
+  if (!assinatura) throw new Error("Falta a assinatura do produto.");
+  const base64 = await pagina.evaluate(
+    async ({ assinatura, painel }) => {
+      const logo = new Image();
+      logo.src = assinatura;
+      const imagem = new Image();
+      imagem.src = `data:image/png;base64,${painel}`;
+      await Promise.all([logo.decode(), imagem.decode()]);
+      const tela = document.createElement("canvas");
+      tela.width = 1200;
+      tela.height = 630;
+      const contexto = tela.getContext("2d");
+      if (!contexto) throw new Error("Sem tela de desenho.");
+      contexto.fillStyle = getComputedStyle(document.body).backgroundColor;
+      contexto.fillRect(0, 0, tela.width, tela.height);
+      contexto.imageSmoothingQuality = "high";
+      contexto.drawImage(logo, 460, 24, 280, (280 * logo.naturalHeight) / logo.naturalWidth);
+      contexto.drawImage(imagem, 200, 108, 800, 500);
+      return tela.toDataURL("image/png").split(",")[1] ?? "";
+    },
+    { assinatura, painel: painel.toString("base64") },
+  );
+  if (!base64) throw new Error("Imagem de compartilhamento vazia.");
+  return Buffer.from(base64, "base64");
 }
 
 async function capturar(navegador: Browser, endereco: string) {
-  const png = new Map<string, Buffer>();
+  const arquivos = new Map<string, Buffer>();
   for (const formato of FORMATOS) {
     for (const tema of TEMAS) {
-      const sufixo = `${formato.nome}-${tema.nome}`;
-      const abrirEm = (ampliacao: number, largura?: number) =>
-        abrir(navegador, endereco, tema, formato.tela, ampliacao, largura);
-
-      {
-        const { ampliacao, largura } = formato.bloco;
-        const { pagina, contexto } = await abrirEm(ampliacao, largura);
-        if (formato.nome === "largo") {
-          await pagina.addStyleTag({
-            content: ".tarefas-de-hoje{box-shadow:none}html,body{background:transparent}",
-          });
-          png.set(
-            `bloco-${sufixo}`,
-            await pagina.locator(".tarefas-de-hoje").screenshot({ omitBackground: true }),
-          );
-        } else {
-          // No celular o cabeçalho não cabe: entram só as linhas, como o produto as desenha.
-          png.set(`bloco-${sufixo}`, await recortarLinhas(pagina, 0, resumo.total, largura));
-        }
-        await contexto.close();
-      }
-      {
-        const { ampliacao, largura } = formato.atraso;
-        const { pagina, contexto } = await abrirEm(ampliacao, largura);
-        png.set(`atraso-${sufixo}`, await recortarLinhas(pagina, 0, 2, largura));
-        await contexto.close();
-      }
-      {
-        const { pagina, contexto } = await abrirEm(formato.janela.ampliacao);
-        await pagina.getByRole("button", { name: "Adicionar tarefa" }).click();
-        await pagina.getByLabel("O que você precisa fazer?").fill(tituloAnotado);
-        await pagina.addStyleTag({
-          content:
-            "html,body{background:transparent}.painel{visibility:hidden}" +
-            ".dialogo{visibility:visible;box-shadow:none}" +
-            ".dialogo::backdrop{background:transparent;backdrop-filter:none}",
-        });
-        png.set(
-          `janela-${sufixo}`,
-          await pagina.locator("dialog").screenshot({ omitBackground: true }),
+      const contexto = await navegador.newContext({
+        viewport: formato.painel,
+        deviceScaleFactor: 2,
+        colorScheme: tema.esquema,
+        reducedMotion: "reduce",
+        locale: "pt-BR",
+        timezoneId: FUSO,
+        serviceWorkers: "block",
+      });
+      try {
+        const pagina = await contexto.newPage();
+        await pagina.route("**/*", (rota) =>
+          new URL(rota.request().url()).origin === new URL(endereco).origin
+            ? rota.continue()
+            : rota.abort(),
         );
-        await contexto.close();
-      }
-      {
-        const { ampliacao, largura } = formato.linha;
-        const { pagina, contexto } = await abrirEm(ampliacao, largura);
-        const linhas = pagina.locator(".tarefas-de-hoje li");
-        const feita = linhas.filter({ hasText: tituloReaberto });
-        const textos = await linhas.allTextContents();
-        const indice = textos.findIndex((texto) => texto.includes(tituloReaberto));
-        png.set(`feita-${sufixo}`, await recortarLinhas(pagina, indice, 1, largura));
-        await feita.getByRole("checkbox").click();
-        await feita.getByText("Hoje", { exact: true }).waitFor();
-        await pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-        await pagina.mouse.move(0, 0);
-        png.set(`reaberta-${sufixo}`, await recortarLinhas(pagina, indice, 1, largura));
+        await pagina.clock.setFixedTime(new Date(agora));
+        await pagina.addInitScript((dados) => sessionStorage.setItem("roteiro", dados), exemplo);
+        const salvar = async (area: string, png: Buffer, largura: number = formato.detalhe) => {
+          const nome = `${area}-${formato.nome}-${tema.nome}.webp`;
+          arquivos.set(nome, await webp(pagina, png, largura, nome));
+        };
+
+        await pagina.goto(new URL("/?panorama=completo", endereco).href);
+        await pagina.locator(".painel-topo p").waitFor();
+        await pagina.locator(".painel-topo .painel-foto").waitFor();
+        await pagina.locator(".panorama .habitos-andamento").waitFor();
+        await pagina.getByText("O jardim dos ventos").first().waitFor();
+        const projetos = pagina.locator(".panorama .projetos-do-painel");
+        await projetos.locator(".projetos-cartao").nth(2).waitFor();
+        await pagina
+          .locator('[data-bloco="financas"]')
+          .getByText(/3\.456,78/)
+          .first()
+          .waitFor();
+        // A linha de medida em .seu-dia-modelo fica invisível mesmo depois da carga.
+        await pagina
+          .locator('[data-bloco="dia"] .seu-dia-conteudo .seu-dia-lista button')
+          .first()
+          .waitFor();
+        await estabilizar(pagina);
+        // No celular, a foto começa abaixo do aviso de janela estreita e guarda a mesma altura.
+        const aviso = await pagina.locator(".aviso-estreito").boundingBox();
+        const { width, height } = formato.painel;
+        const y = aviso ? Math.ceil(aviso.y + aviso.height) : 0;
+        if (y) await pagina.setViewportSize({ width, height: height + y });
+        const painel = await pagina.screenshot({
+          animations: "disabled",
+          clip: { x: 0, y, width, height },
+        });
+        await salvar("painel", painel, formato.capa);
+        if (tema.nome === "claro" && formato.nome === "largo") {
+          arquivos.set("compartilhar.png", await compartilhamento(pagina, painel));
+        }
+        // A paisagem do topo desce até a borda de cima do recorte.
+        await pagina.locator(".painel-topo").evaluate((el: HTMLElement) => {
+          el.style.visibility = "hidden";
+        });
+        await salvar("projetos", await projetos.screenshot({ animations: "disabled" }));
+
+        await pagina.setViewportSize({ width: formato.tela, height: 1080 });
+        await pagina.goto(new URL(ENDERECOS.tarefas, endereco).href);
+        const tarefas = pagina.locator(".tarefas-painel");
+        await tarefas.getByText(tituloAtrasado, { exact: true }).first().waitFor();
+        await estabilizar(pagina);
+        await salvar("tarefas", await tarefas.screenshot({ animations: "disabled" }));
+
+        await pagina.goto(new URL(ENDERECOS.habitos, endereco).href);
+        const meta = pagina.getByRole("region", { name: "Meta semanal" });
+        await meta.getByRole("img", { name: /Personagem/ }).waitFor();
+        await meta.getByRole("progressbar").waitFor();
+        await estabilizar(pagina);
+        await salvar("habitos", await meta.screenshot({ animations: "disabled" }));
+      } finally {
         await contexto.close();
       }
     }
   }
-  return png;
-}
-
-/**
- * WebP pelo próprio navegador: nenhuma dependência nova para converter. Com perda pesa menos
- * que sem, e em dobro de pontos o texto continua nítido com 0,8.
- */
-async function gravar(navegador: Browser, imagens: Map<string, Buffer>) {
-  const pagina = await navegador.newPage();
-  let total = 0;
-  for (const [nome, png] of imagens) {
-    const dados = await pagina.evaluate(async (base64) => {
-      const imagem = new Image();
-      imagem.src = `data:image/png;base64,${base64}`;
-      await imagem.decode();
-      const tela = document.createElement("canvas");
-      tela.width = imagem.naturalWidth;
-      tela.height = imagem.naturalHeight;
-      tela.getContext("2d")?.drawImage(imagem, 0, 0);
-      return tela.toDataURL("image/webp", 0.8).split(",")[1] ?? "";
-    }, png.toString("base64"));
-    const webp = Buffer.from(dados, "base64");
-    writeFileSync(join(DESTINO, `${nome}.webp`), webp);
-    total += webp.length;
-  }
-  console.log(`${imagens.size} imagens, ${total} bytes`);
+  return arquivos;
 }
 
 const temporaria = mkdtempSync(join(tmpdir(), "conheca-"));
@@ -216,21 +199,28 @@ const configuracao: InlineConfig = {
   envDir: false,
   logLevel: "warn",
   root: join(CASCA, "apps/web/roteiro/memoria"),
+  publicDir: join(CASCA, "apps/web/public"),
   cacheDir: join(temporaria, "cache"),
   build: { outDir: join(temporaria, "casca"), emptyOutDir: true },
   preview: { host: "127.0.0.1", port: 5118, strictPort: false },
 };
 try {
   await build(configuracao);
-  const servidor = await preview(configuracao);
   const navegador = await chromium.launch();
   try {
-    const endereco = servidor.resolvedUrls?.local[0];
-    if (!endereco) throw new Error("A casca em memória não abriu.");
-    await gravar(navegador, await capturar(navegador, endereco));
+    const servidor = await preview(configuracao);
+    try {
+      const endereco = servidor.resolvedUrls?.local[0];
+      if (!endereco) throw new Error("A casca em memória não abriu.");
+      const arquivos = await capturar(navegador, endereco);
+      // Nenhuma captura substitui a anterior se um dos estados não abriu.
+      for (const [nome, arquivo] of arquivos) writeFileSync(join(DESTINO, nome), arquivo);
+      console.log(`${arquivos.size} imagens gravadas.`);
+    } finally {
+      await servidor.close();
+    }
   } finally {
     await navegador.close();
-    await servidor.close();
   }
 } finally {
   rmSync(temporaria, { recursive: true, force: true });

@@ -1,6 +1,10 @@
 import { diaCivil } from "@app/base/tempo";
 import { describe, expect, it } from "vitest";
-import { linhasDeDemonstracao } from "../telas/conheca/demonstracao.ts";
+import {
+  agora,
+  linhasDeDemonstracao,
+  rotinaDeDemonstracao,
+} from "../telas/conheca/demonstracao.ts";
 
 describe("dados fictícios da demonstração", () => {
   it("enchem o bloco de hoje com uma atrasada, duas feitas e o resto em aberto", () => {
@@ -10,10 +14,18 @@ describe("dados fictícios da demonstração", () => {
     const atrasadas = linhas.filter((t) => t.due_on < "2026-03-10" && t.status === "open");
     expect(atrasadas).toHaveLength(1);
     expect(linhas.filter((t) => t.status === "done" && t.completed_at)).toHaveLength(2);
-    // O recorte do atraso é a atrasada e a vizinha em aberto, nesta ordem.
+    // A primeira tarefa e a vizinha no começo da demonstração.
     expect(linhas.slice(0, 2).map((t) => [t.due_on, t.status])).toEqual([
       ["2026-03-09", "open"],
       ["2026-03-10", "open"],
     ]);
+  });
+
+  it("as marcas alimentam a meta da semana do Painel sem dias futuros", () => {
+    const habitos = rotinaDeDemonstracao();
+    const dias = habitos.flatMap((habito) => habito.marcas);
+    expect(new Set(habitos.map((habito) => habito.id)).size).toBe(habitos.length);
+    expect(dias.every((dia) => dia <= agora.slice(0, 10))).toBe(true);
+    expect(dias.filter((dia) => dia >= "2026-03-16")).toHaveLength(7);
   });
 });

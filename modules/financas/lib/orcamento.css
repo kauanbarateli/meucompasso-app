@@ -1,15 +1,15 @@
 /* Orçamento do mês, metas e o bloco do Painel: quadros 21-2738, 21-6053 e 3-359. */
-.financas-acompanhamento {
+.financas-acompanhamento:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 652fr) minmax(0, 486fr);
+  grid-template-columns: minmax(0, 702fr) minmax(0, 408fr);
   align-items: start;
-  gap: var(--mc-space-18);
+  gap: var(--mc-space-40) var(--mc-space-56);
 }
 .financas-coluna {
   display: grid;
   align-content: start;
   min-inline-size: 0;
-  gap: var(--mc-space-18);
+  gap: var(--mc-space-40) var(--mc-space-56);
 }
 .orcamento p,
 .metas p,
@@ -24,8 +24,8 @@
   gap: var(--mc-space-8);
 }
 .orcamento-usado {
-  color: var(--mc-estado-confirmado);
-  font: var(--mc-type-acao);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-corpo);
 }
 .orcamento-apoio {
   color: var(--mc-texto-apoio);
@@ -57,6 +57,15 @@
   background: var(--mc-estado-prazo);
   mask-image: var(--mc-mascara-hachura);
 }
+.orcamento .orcamento-barra,
+.orcamento-categorias .orcamento-barra {
+  background: var(--mc-superficie-trilha);
+  height: 6px;
+}
+.orcamento .orcamento-barra > .orcamento-feito,
+.orcamento-categorias .orcamento-barra > .orcamento-feito {
+  background: var(--mc-acao-horizonte);
+}
 .orcamento-linhas {
   margin: var(--mc-space-12) 0;
   padding: 0;
@@ -86,22 +95,10 @@
 .metas-linhas li {
   grid-template-columns: minmax(0, 1fr);
 }
-li.orcamento-linha--horizonte > .orcamento-barra {
-  background: var(--mc-acao-suave);
-}
-li.orcamento-linha--horizonte > .orcamento-barra > .orcamento-feito {
-  background: var(--mc-acao-horizonte);
-}
-li.orcamento-linha--estudo > .orcamento-barra {
-  background: var(--mc-superficie-estudo);
-}
-li.orcamento-linha--estudo > .orcamento-barra > .orcamento-feito {
-  background: var(--mc-origem-clickup);
-}
-.orcamento-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mc-space-8);
+.orcamento .orcamento-apoio,
+.orcamento-categorias .orcamento-apoio {
+  display: block;
+  font: var(--mc-type-metadado);
 }
 .metas-aportes {
   margin: 0;
@@ -114,11 +111,51 @@ li.orcamento-linha--estudo > .orcamento-barra > .orcamento-feito {
   justify-content: space-between;
   gap: var(--mc-space-8);
 }
+.orcamento .orcamento-linhas li,
+.orcamento-categorias .orcamento-linhas li {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(0, auto);
+  min-height: 60px;
+  font: var(--mc-type-corpo);
+}
+.orcamento .orcamento-linhas li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.orcamento-valor {
+  text-align: right;
+  font: var(--mc-type-linha-forte);
+  font-variant-numeric: tabular-nums;
+}
+.orcamento-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
 @media (max-width: 1199px) {
-  .financas-acompanhamento {
+  .financas-acompanhamento:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .financas-coluna {
-    display: contents;
+  .financas-coluna:empty {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .orcamento .orcamento-linhas li,
+  .orcamento-categorias .orcamento-linhas li {
+    column-gap: var(--mc-space-6);
+    font: var(--mc-type-legenda);
+  }
+  .orcamento-valor {
+    font: var(--mc-type-legenda-forte);
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (max-width: 359px) {
+  .orcamento .orcamento-linhas li {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .orcamento .orcamento-valor {
+    grid-column: 2;
+    text-align: left;
   }
 }

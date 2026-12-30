@@ -475,6 +475,50 @@ test("confirmar e fechar a alteração não leva o detalhe no descarte seguinte"
   await expect(abrir).toBeFocused();
 });
 
+test("a cópia trocada com a janela aberta pede outra revisão sem perder a escolha", async ({
+  page,
+}) => {
+  test.skip(process.env.CAPTURAS === "1", "Não há o que capturar.");
+  test.setTimeout(120_000);
+  const tarefa = await abrirTarefaDoClickUp(page);
+  await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+  const alteracao = page.getByRole("dialog", { name: "Alterar no ClickUp" });
+  const descricao = alteracao.getByLabel("Descrição");
+  await descricao.fill("Descrição sintética que fica");
+  // O serviço recusa uma vez, como faz quando a carga periódica passa depois da conferência.
+  let recusadas = 0;
+  let conferidas = 0;
+  await page.route("**/api/v1/comandos", (rota) => {
+    const corpo = rota.request().postData() ?? "";
+    if (corpo.includes("conferirTarefaClickUp")) conferidas++;
+    if (recusadas > 0 || !corpo.includes("proporAlteracaoClickUp")) return rota.continue();
+    recusadas++;
+    return rota.fulfill({
+      json: {
+        receipt: {
+          result: "rejected",
+          code: "conferir_antes",
+          message: "Confira a tarefa no ClickUp antes de propor a mudança.",
+        },
+      },
+    });
+  });
+  const revisar = alteracao.getByRole("button", { name: "Revisar mudança" });
+  await revisar.click();
+  await expect(alteracao.getByRole("alert")).toHaveText(
+    "A tarefa acabou de ser atualizada. Confira e revise a mudança de novo.",
+  );
+  await expect(revisar).toBeVisible({ timeout: 20_000 });
+  expect([recusadas, conferidas]).toEqual([1, 1]);
+  await expect(descricao).toHaveValue("Descrição sintética que fica");
+  await revisar.click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Tarefa do ClickUp" })
+      .getByRole("button", { name: "Salvar no ClickUp" }),
+  ).toBeVisible({ timeout: 20_000 });
+});
+
 test("depois de concluir, a janela diz o desfecho e de que tarefa", async ({ page }) => {
   test.skip(process.env.CAPTURAS === "1", "Não há o que capturar.");
   test.setTimeout(120_000);

@@ -1,52 +1,82 @@
-/* O miolo das etapas, pelos quadros 102-26825 a 102-26861. A moldura é a da Conta. */
-.configuracao-promessas,
+/* As etapas usam a mesma largura da entrada. O formulário e a saída
+   continuam separados, inclusive quando Enter envia o nome do perfil. */
+.configuracao-etapa,
+.configuracao-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-16);
+  min-width: 0;
+}
+
+.configuracao-etapa p:where([role="alert"], [role="status"]) {
+  margin: 0;
+}
+
+.configuracao-carga {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  color: var(--mc-texto-apoio);
+}
+
+.configuracao-alerta {
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-janela);
+}
+
+.configuracao-alerta > p {
+  margin: 0 0 var(--mc-space-12);
+}
+
+.moldura .configuracao-depois:enabled {
+  color: var(--mc-texto-principal);
+}
+
+.moldura .configuracao-cuidado {
+  color: var(--mc-estado-prazo);
+  background: var(--mc-superficie-encontro);
+  align-items: center;
+}
+
+.configuracao-formulario .conta-fuso-configuracao > .conta-fuso {
+  padding-inline: var(--mc-space-12);
+  border-color: var(--mc-controle-contorno);
+  min-height: 46px;
+  background: var(--mc-superficie-painel);
+}
+
+.configuracao-etapa .conta-foto-configuracao .conta-perfil-identidade {
+  gap: var(--mc-space-12);
+  flex-wrap: wrap;
+}
+
+.configuracao-etapa .conta-perfil-identidade .botao {
+  min-height: var(--mc-size-44);
+  border-radius: var(--mc-radius-pilula);
+}
+
 .configuracao-lista,
 .configuracao-cartoes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.configuracao-promessas {
-  display: grid;
-  gap: var(--mc-space-16);
-  margin-block: var(--mc-space-8);
-  font: var(--mc-type-paragrafo);
+.configuracao-lista li + li,
+.configuracao-cartoes li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
 }
 
-.configuracao-promessas li {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-12);
-}
-
-.configuracao-promessas svg {
-  flex: none;
-  color: var(--mc-acao-horizonte);
-}
-
-.configuracao-formulario {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mc-space-16);
-}
-
-.configuracao-cartoes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: var(--mc-space-12);
-}
-
-/* O cartão inteiro marca; a caixa fica no canto, na linha do nome. */
 .configuracao-cartoes .selecao {
   display: flex;
   flex-direction: row-reverse;
-  align-items: flex-start;
-  gap: var(--mc-space-8);
-  height: 100%;
-  padding: var(--mc-space-16);
-  border-radius: var(--mc-radius-16);
-  background: var(--mc-superficie-painel);
+  align-items: center;
+  gap: var(--mc-space-12);
+  min-height: var(--mc-size-56);
+  padding: var(--mc-space-8) var(--mc-space-4);
   cursor: pointer;
 }
 
@@ -57,20 +87,35 @@
 
 .configuracao-cartao {
   display: grid;
-  gap: var(--mc-space-8);
+  gap: var(--mc-space-2);
   color: var(--mc-texto-apoio);
-  font: var(--mc-type-explicacao);
+  font: var(--mc-type-legenda);
+}
+
+.configuracao-cartao > span + span {
+  padding-left: var(--mc-space-28);
 }
 
 .configuracao-cartao-nome {
   display: flex;
   align-items: center;
-  gap: var(--mc-space-8);
+  gap: var(--mc-space-10);
   color: var(--mc-texto-principal);
+}
+
+.configuracao-cartao-nome strong,
+.configuracao-linha strong,
+.configuracao-conta strong {
   font: var(--mc-type-linha-forte);
 }
 
-.configuracao-cartao-nome .icone {
+.configuracao-cartao-nome .icone,
+.configuracao-linha .icone {
+  color: var(--mc-texto-apoio);
+}
+
+.configuracao-linha[data-feita] > .icone,
+.configuracao-cartoes .selecao:has(input:checked) .icone {
   color: var(--mc-acao-horizonte);
 }
 
@@ -80,110 +125,85 @@
   font: var(--mc-type-explicacao);
 }
 
-.configuracao-lista {
-  display: grid;
-  gap: var(--mc-space-8);
-}
-
 .configuracao-linha {
   display: flex;
   align-items: center;
-  gap: var(--mc-space-16);
+  gap: var(--mc-space-12);
   width: 100%;
-  padding: var(--mc-space-12);
+  min-height: var(--mc-size-56);
+  padding: var(--mc-space-12) var(--mc-space-4);
   border: 0;
-  border-radius: var(--mc-radius-12);
+  background: transparent;
   color: var(--mc-texto-principal);
-  background: var(--mc-superficie-painel);
   text-align: left;
   cursor: pointer;
 }
 
-.configuracao-linha[data-feita] {
-  background: var(--mc-acao-suave);
+@media (hover: hover) {
+  .configuracao-linha:hover,
+  .configuracao-cartoes .selecao:hover,
+  .configuracao-formulario .conta-fuso-configuracao > .conta-fuso:hover {
+    background: var(--mc-superficie-botao);
+  }
 }
 
-.configuracao-linha:focus-visible {
-  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
-  outline-offset: var(--mc-foco-distancia);
+.configuracao-linha:active,
+.configuracao-cartoes .selecao:active {
+  background: var(--mc-acao-suave);
 }
 
 .configuracao-linha > span:nth-child(2) {
   display: grid;
   flex: 1;
   min-width: 0;
+  gap: var(--mc-space-2);
   overflow-wrap: anywhere;
 }
 
-.configuracao-linha strong {
-  font: var(--mc-type-linha-forte);
-}
-
-.configuracao-linha small {
+.configuracao-linha small,
+.configuracao-conta small {
   color: var(--mc-texto-apoio);
-  font: var(--mc-type-explicacao);
-}
-
-.configuracao-linha > svg {
-  flex: none;
-  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
 }
 
 .configuracao-linha-icone {
-  display: grid;
+  display: inline-flex;
   flex: none;
-  place-items: center;
-  width: var(--mc-size-40);
-  height: var(--mc-size-40);
-  border-radius: var(--mc-radius-10);
-  color: var(--mc-acao-horizonte);
-  background: var(--mc-superficie-janela);
 }
 
 .configuracao-conta {
-  padding: var(--mc-space-16);
-  border-radius: var(--mc-radius-16);
-  background: var(--mc-superficie-painel);
+  padding-block: var(--mc-space-12);
 }
 
 .configuracao-conta p {
   display: grid;
+  gap: var(--mc-space-2);
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.configuracao-conta small {
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-explicacao);
-}
-
 .configuracao-conta dl {
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: var(--mc-space-4);
+  gap: var(--mc-space-8);
   margin: var(--mc-space-12) 0 0;
-  padding-top: var(--mc-space-12);
-  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
-  text-align: center;
 }
 
-.configuracao-conta dt {
-  font: var(--mc-type-linha-forte);
+.configuracao-conta dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--mc-space-8);
+  font: var(--mc-type-corpo);
 }
 
 .configuracao-conta dd {
-  margin: var(--mc-space-8) 0 0;
-  padding: var(--mc-space-4);
-  border-radius: var(--mc-radius-8);
+  margin: 0;
   color: var(--mc-acao-horizonte);
-  background: var(--mc-acao-suave);
-  font: var(--mc-type-explicacao);
 }
 
 .configuracao-conta dd[data-sem] {
   color: var(--mc-texto-apoio);
-  background: var(--mc-superficie-janela);
 }
 
 .configuracao-em-ajustes {

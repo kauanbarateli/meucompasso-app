@@ -4,7 +4,8 @@ import { FalhaDeDados } from "@app/cliente/dados";
 import { avisoSemServico } from "@app/ui";
 
 export const semInternet = (erro: unknown) =>
-  erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
+  erro instanceof FalhaDeDados &&
+  (erro.codigo === "sem_resposta" || erro.codigo === "sem_internet");
 
 export function motivoDaFalha(erro: unknown): string {
   if (semInternet(erro)) return avisoSemServico("Finanças precisa de internet.");

@@ -13,8 +13,7 @@ async function irAoPainel(page: Page) {
   await page.locator("nav").getByRole("link", { name: "Painel", exact: true }).first().click();
 }
 
-test("a troca de tela lê cada bloco uma vez", async ({ page, app, casca }) => {
-  await app.abrir();
+async function conferirLeituraUnica(page: Page, casca: "memoria" | "next") {
   await abrirTarefas(page);
   const pedidos: Record<string, number> = {};
   page.on("request", (p) => {
@@ -50,6 +49,27 @@ test("a troca de tela lê cada bloco uma vez", async ({ page, app, casca }) => {
     orcamentoDoMes: 1,
   });
   expect(Object.entries(lidas).filter(([, v]) => v > 1)).toEqual([]);
+}
+
+test("a troca de tela lê cada bloco uma vez", async ({ page, app, casca }) => {
+  await app.abrir();
+  await conferirLeituraUnica(page, casca);
+});
+
+test("o desenho novo salvo também espera o perfil e lê cada bloco uma vez", async ({
+  page,
+  app,
+  casca,
+}) => {
+  await app.abrir();
+  await page.getByRole("button", { name: "Personalizar painel" }).click();
+  const janela = page.getByRole("dialog", { name: "Personalizar painel" });
+  await janela.getByRole("button", { name: "Descer Projetos" }).click();
+  await janela.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(janela).toHaveCount(0);
+  await conferirLeituraUnica(page, casca);
+  const ordem = page.locator('.panorama [data-bloco]:not([data-bloco="dia"])');
+  await expect(ordem.first()).toHaveAttribute("data-bloco", "financas");
 });
 
 test("a espera fica visível até chegar a ordem salva, sem mostrar a padrão", async ({
@@ -60,6 +80,10 @@ test("a espera fica visível até chegar a ordem salva, sem mostrar a padrão", 
   await app.abrir();
   await page.getByRole("button", { name: "Personalizar painel" }).click();
   const janela = page.getByRole("dialog", { name: "Personalizar painel" });
+  // A simples reordenação no panorama agora preserva o desenho novo. Parta das colunas.
+  await janela.getByRole("button", { name: "Novo perfil" }).click();
+  await janela.getByRole("button", { name: "Trabalho", exact: true }).click();
+  await expect(janela.getByLabel("Nome do perfil")).toHaveValue("Trabalho");
   await janela.getByRole("button", { name: "Descer Tarefas de hoje" }).click();
   await janela.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(janela).toHaveCount(0);

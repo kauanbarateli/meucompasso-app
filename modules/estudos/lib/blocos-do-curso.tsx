@@ -207,72 +207,7 @@ export function BlocosDoCurso({
   };
   return (
     <>
-      <section className="bloco estudos-meta" aria-labelledby="estudos-meta-titulo">
-        <header>
-          <h2 id="estudos-meta-titulo">
-            <Icone nome="alvo" /> Meta semanal
-          </h2>
-          {habito && (
-            <Botao
-              variante="texto"
-              aria-label="Ver hábito de estudo"
-              onClick={() => cliente.navegacao.irPara("/habitos")}
-            >
-              <Icone nome="abrir" />
-            </Botao>
-          )}
-        </header>
-        {carregando && <p role="status">Carregando meta semanal…</p>}
-        {erro && (
-          <p role="alert">
-            {avisoDeErro}{" "}
-            <Botao variante="texto" onClick={tentar}>
-              Tentar novamente
-            </Botao>
-          </p>
-        )}
-        {!carregando && !erro && detalhes?.planos.length === 0 && (
-          <p>Crie um plano em uma matéria para acompanhar a meta semanal.</p>
-        )}
-        {!carregando && !erro && !!detalhes?.planos.length && realizado && inicio && fim && (
-          <>
-            <div className="estudos-meta-linha">
-              <strong>
-                {realizado.dias} de {diasDoAlvo} dias
-              </strong>
-              <span>
-                {escreverDia(inicio)} a {escreverDia(somarDias(fim, -1))}
-              </span>
-            </div>
-            <p>
-              {realizado.minutos} de {minutosDoAlvo} minutos estudados
-            </p>
-            {diasDoAlvo > 0 ? (
-              <div className="bloco-cabecalho estudos-meta-progresso">
-                <progress
-                  aria-label="Dias estudados na semana"
-                  max={diasDoAlvo}
-                  value={Math.min(realizado.dias, diasDoAlvo)}
-                />
-              </div>
-            ) : (
-              <p>Nenhuma sessão planejada nesta semana.</p>
-            )}
-          </>
-        )}
-        <div className="estudos-prova">
-          <h3>Próxima prova</h3>
-          {prova?.data && fuso ? (
-            <p>
-              {prova.nome} · {dataLonga.format(new Date(`${prova.data}T12:00:00Z`))} ·{" "}
-              {fraseDaProva(prova.data, cliente.relogio.agora(), fuso)}
-            </p>
-          ) : (
-            <p>Nenhuma prova próxima.</p>
-          )}
-        </div>
-      </section>
-      <section className="bloco estudos-proximas" aria-labelledby="estudos-proximas-titulo">
+      <section className="estudos-proximas" aria-labelledby="estudos-proximas-titulo">
         <header>
           <h2 id="estudos-proximas-titulo">
             <Icone nome="calendario" /> Aulas e revisões
@@ -352,6 +287,71 @@ export function BlocosDoCurso({
             ))}
           </ul>
         )}
+      </section>
+      <section className="estudos-meta" aria-labelledby="estudos-meta-titulo">
+        <header>
+          <h2 id="estudos-meta-titulo">
+            <Icone nome="alvo" /> Meta semanal
+          </h2>
+          {habito && (
+            <Botao
+              variante="texto"
+              aria-label="Ver hábito de estudo"
+              onClick={() => cliente.navegacao.irPara("/habitos")}
+            >
+              <Icone nome="abrir" />
+            </Botao>
+          )}
+        </header>
+        {carregando && <p role="status">Carregando meta semanal…</p>}
+        {erro && (
+          <p role="alert">
+            {avisoDeErro}{" "}
+            <Botao variante="texto" onClick={tentar}>
+              Tentar novamente
+            </Botao>
+          </p>
+        )}
+        {!carregando && !erro && detalhes?.planos.length === 0 && (
+          <p>Crie um plano em uma matéria para acompanhar a meta semanal.</p>
+        )}
+        {!carregando && !erro && !!detalhes?.planos.length && realizado && inicio && fim && (
+          <>
+            <div className="estudos-meta-linha">
+              <strong>
+                {realizado.dias} de {diasDoAlvo} dias
+              </strong>
+              <span>
+                {escreverDia(inicio)} a {escreverDia(somarDias(fim, -1))}
+              </span>
+            </div>
+            <p>
+              {realizado.minutos} de {minutosDoAlvo} minutos estudados
+            </p>
+            {diasDoAlvo > 0 ? (
+              <div className="bloco-cabecalho estudos-meta-progresso">
+                <progress
+                  aria-label="Dias estudados na semana"
+                  max={diasDoAlvo}
+                  value={Math.min(realizado.dias, diasDoAlvo)}
+                />
+              </div>
+            ) : (
+              <p>Nenhuma sessão planejada nesta semana.</p>
+            )}
+          </>
+        )}
+        <div className="estudos-prova">
+          <h3>Próxima prova</h3>
+          {prova?.data && fuso ? (
+            <p>
+              {prova.nome} · {dataLonga.format(new Date(`${prova.data}T12:00:00Z`))} ·{" "}
+              {fraseDaProva(prova.data, cliente.relogio.agora(), fuso)}
+            </p>
+          ) : (
+            <p>Nenhuma prova próxima.</p>
+          )}
+        </div>
       </section>
       {janela.montar((item, fechar) => (
         <JanelaDaSessao

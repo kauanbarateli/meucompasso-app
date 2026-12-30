@@ -249,7 +249,7 @@ export function AjustesDeAvisos() {
     );
   }
   return (
-    <Bloco titulo="Avisos" icone="sino">
+    <Bloco titulo="Avisos" icone="sino" className="avisos-preferencias">
       {dados ? (
         <>
           {dados.tipos

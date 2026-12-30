@@ -9,6 +9,11 @@
   background: var(--mc-superficie-painel);
   color: var(--mc-texto-principal);
 }
+/* Uma escolha por linha: lado a lado, os rótulos encostavam um no outro. */
+.avisos-preferencias .selecao {
+  display: flex;
+  width: fit-content;
+}
 .avisos-numero {
   position: absolute;
   top: -4px;

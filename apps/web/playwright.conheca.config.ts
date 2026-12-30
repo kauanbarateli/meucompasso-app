@@ -11,14 +11,19 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: "conheca.spec.ts",
   workers: 1,
-  use: { baseURL: ENDERECO },
+  use: {
+    baseURL: ENDERECO,
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    trace: "retain-on-failure",
+  },
   webServer: {
-    // Sempre a compilação de produção: é a que se mede, e o next dev bloqueia 127.0.0.1.
+    // Capturas já geradas por conheca:imagens. Medir a compilação que vai para o site.
     command: `pnpm build && pnpm exec next start -H 127.0.0.1 -p ${pagina}`,
     timeout: 300_000,
     url: ENDERECO,
     reuseExistingServer: false,
     // Diferente do endereço do teste, para o canônico só poder ter vindo daqui.
-    env: { APP_ORIGEM: "https://exemplo.test" },
+    env: { APP_ORIGEM: "https://exemplo.test", CADASTRO_ABERTO: "nao" },
   },
 });

@@ -1,8 +1,6 @@
 /** Como os perfis do Painel vão para a conta e voltam dela. */
 import { mudancaDoPainel } from "../contrato.ts";
-import type { BlocoNoPerfil, PerfilDoPainel } from "../dominio.ts";
-
-export type EstadoDosPerfis = { selecionado: string; perfis: PerfilDoPainel[] };
+import { type BlocoNoPerfil, type EstadoDosPerfis, ID_DO_DESENHO_NOVO } from "../dominio.ts";
 
 export function escreverPerfis(estado: EstadoDosPerfis): string {
   const blocos = (items: readonly BlocoNoPerfil[]) =>
@@ -36,8 +34,14 @@ export function lerPerfis(texto: string): EstadoDosPerfis {
     selecionado: lido.selected,
     perfis: lido.profiles.map((perfil) => ({
       id: perfil.id,
-      nome: perfil.name,
-      blocos: blocos(perfil.blocks),
+      nome: perfil.id === ID_DO_DESENHO_NOVO ? "Desenho novo" : perfil.name,
+      // Uma versão antiga pode ter restaurado os padrões, inclusive a referência de volta.
+      blocos: blocos(perfil.blocks).filter(
+        (bloco) =>
+          perfil.id !== ID_DO_DESENHO_NOVO ||
+          !bloco.id.startsWith("voltar:") ||
+          bloco.id !== perfil.defaults.at(-1)?.id,
+      ),
       padrao: blocos(perfil.defaults),
     })),
   };

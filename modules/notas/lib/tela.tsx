@@ -1,6 +1,6 @@
 /** A tela de Notas: cadernos e notas à esquerda, a nota aberta à direita. */
 
-import { FalhaGuardadaNaFila } from "@app/cliente/dados";
+import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
 import {
   substituirEndereco,
   useCliente,
@@ -510,19 +510,27 @@ export function TelaNotas({
   }
 
   if (!cadernos.dados || !todas.dados) {
+    const semPermissao = [cadernos.erro, todas.erro].some(
+      (erro) => erro instanceof FalhaDeDados && erro.codigo === "sem_permissao",
+    );
     return (
       <div className="notas">
         <header className="notas-topo">
           <div>
             <h1>Notas</h1>
-            <p>Conhecimento e cadernos</p>
           </div>
           <AcaoDoCabecalho />
           <Botao data-comando="notas.nova" disabled>
             <Icone nome="mais" /> Nova nota
           </Botao>
         </header>
-        {cadernos.erro || todas.erro ? (
+        {semPermissao ? (
+          <TelaEstado
+            titulo="Sem permissão"
+            descricao="Você não tem permissão para ver estas notas."
+            icone="permissao"
+          />
+        ) : cadernos.erro || todas.erro ? (
           <TelaEstado titulo="Notas" descricao="Não foi possível carregar as notas." icone="erro">
             <Botao
               variante="contorno"
@@ -542,6 +550,10 @@ export function TelaNotas({
   }
 
   const edicao = aberta && edicoes.notas.get(aberta);
+  const total = cadernos.dados.total;
+  const alteracoes = [...edicoes.notas.values()].some(
+    ({ salvamento }) => salvamento.pendente() || salvamento.situacao() === "neste_mac",
+  );
   const emComparacao = comparando !== null && comparando === aberta;
   const versoesDaAberta = lidas.find(({ id }) => id === aberta)?.versoes ?? 0;
   const escolher = (novo: Filtro) => () => setFiltro(novo);
@@ -567,7 +579,7 @@ export function TelaNotas({
     naoSalva: boolean,
     versoes = 0,
   ) => (
-    <li key={id}>
+    <li key={id} className="notas-linha">
       {doFiltro.some((nota) => nota.id === id) && (
         <Selecao
           somenteCaixa
@@ -608,10 +620,15 @@ export function TelaNotas({
             } else void abrir(id);
           }}
         >
-          <Icone nome="arquivo" />
+          <Icone nome="nota" className="notas-simbolo" />
           <span className="notas-cartao-titulo">{titulo}</span>
-          <span className="notas-cartao-caderno">{caderno}</span>
-          <span className="notas-cartao-data">{naoSalva ? "Não foi salvo" : detalhe}</span>
+          <span className="notas-cartao-caderno">
+            {caderno} ·{" "}
+            <span title={naoSalva ? undefined : detalhe}>
+              {naoSalva ? "Não foi salvo" : detalhe.split(",")[0]}
+            </span>
+          </span>
+          <Icone nome="avancar" tamanho={14} className="notas-seta" />
           {versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
         </button>
       </MenuDeContexto>
@@ -623,13 +640,23 @@ export function TelaNotas({
       <header className="notas-topo">
         <div>
           <h1 tabIndex={-1}>Notas</h1>
-          <p>Conhecimento e cadernos</p>
+          <p>
+            {total} {total === 1 ? "nota" : "notas"}
+            {alteracoes && " · Alterações locais"}
+            {semInternet && " · Sem internet"}
+          </p>
         </div>
         <AcaoDoCabecalho />
         <Botao data-comando="notas.nova" onClick={criar}>
           <Icone nome="mais" /> Nova nota
         </Botao>
       </header>
+
+      {falha && (
+        <p role="alert" className="nota-problema">
+          {falha}
+        </p>
+      )}
 
       <p className="notas-aviso" role="status">
         {aviso?.texto}
@@ -641,7 +668,7 @@ export function TelaNotas({
       </p>
 
       {selecao.escolhidos.size > 0 && (
-        <div role="status">
+        <div className="notas-lote" role="status">
           {selecao.escolhidos.size} notas selecionadas.
           <Botao
             disabled={loteEmCurso}
@@ -702,7 +729,7 @@ export function TelaNotas({
         />
       ))}
       {resultadoDoLote && (
-        <div role="status">
+        <div className="notas-lote" role="status">
           {resultadoDoLote.texto}
           {resultadoDoLote.inversos.length > 0 && (
             <Botao disabled={loteEmCurso} onClick={() => void desfazerNotas()}>
@@ -723,40 +750,16 @@ export function TelaNotas({
       )}
       <div className="notas-colunas">
         <div className="notas-indice">
-          <section className="bloco" aria-labelledby="notas-cadernos">
-            <h2 id="notas-cadernos">
-              <Icone nome="livro" /> Cadernos
+          <section aria-labelledby="notas-recentes">
+            <h2 id="notas-recentes">
+              {filtro === "excluidas"
+                ? "Excluídas"
+                : filtro === "arquivadas"
+                  ? "Arquivadas"
+                  : filtro === "todas"
+                    ? "Recentes"
+                    : nomeDoCaderno(filtro === "quick" ? null : filtro)}
             </h2>
-            <ul className="notas-cadernos">
-              {cadernos.dados.items.map((caderno) =>
-                linhaDeCaderno(caderno.id, caderno.name, caderno.total, "livro"),
-              )}
-              {linhaDeCaderno("quick", "Notas rápidas", cadernos.dados.quick_total, "lista")}
-              {linhaDeCaderno("todas", "Todas as notas", cadernos.dados.total, "lista")}
-              {linhaDeCaderno("arquivadas", "Arquivadas", null, "arquivo")}
-              {linhaDeCaderno("excluidas", "Excluídas", null, "arquivo")}
-            </ul>
-            <div className="notas-acoes-do-caderno">
-              <Botao variante="texto" onClick={() => janela.abrir({ tipo: "novo" })}>
-                Novo caderno
-              </Botao>
-              {cadernoAberto && (
-                <>
-                  <Botao
-                    variante="texto"
-                    onClick={() => janela.abrir({ tipo: "renomear", caderno: cadernoAberto })}
-                  >
-                    Renomear caderno
-                  </Botao>
-                  <Botao
-                    variante="texto"
-                    onClick={() => janela.abrir({ tipo: "excluir", caderno: cadernoAberto })}
-                  >
-                    Excluir caderno
-                  </Botao>
-                </>
-              )}
-            </div>
             {filtro === "excluidas" ? (
               <Excluidas agora={agora} fuso={fuso} aoRestaurar={(texto) => setAviso({ texto })} />
             ) : filtro === "arquivadas" ? (
@@ -808,13 +811,50 @@ export function TelaNotas({
                 )}
               </>
             )}
-            <Botao variante="suave" onClick={() => janela.abrir({ tipo: "rapida" })}>
+            <Botao
+              variante="texto"
+              className="notas-rapida"
+              onClick={() => janela.abrir({ tipo: "rapida" })}
+            >
               <Icone nome="mais" /> Nova nota rápida
             </Botao>
           </section>
+          <section aria-labelledby="notas-cadernos">
+            <h2 id="notas-cadernos">Cadernos</h2>
+            <ul className="notas-cadernos">
+              {cadernos.dados.items.map((caderno) =>
+                linhaDeCaderno(caderno.id, caderno.name, caderno.total, "livro"),
+              )}
+              {linhaDeCaderno("quick", "Notas rápidas", cadernos.dados.quick_total, "lista")}
+              {linhaDeCaderno("todas", "Todas as notas", cadernos.dados.total, "lista")}
+              {linhaDeCaderno("arquivadas", "Arquivadas", null, "arquivo")}
+              {linhaDeCaderno("excluidas", "Excluídas", null, "arquivo")}
+            </ul>
+            <div className="notas-acoes-do-caderno">
+              <Botao variante="texto" onClick={() => janela.abrir({ tipo: "novo" })}>
+                Novo caderno
+              </Botao>
+              {cadernoAberto && (
+                <>
+                  <Botao
+                    variante="texto"
+                    onClick={() => janela.abrir({ tipo: "renomear", caderno: cadernoAberto })}
+                  >
+                    Renomear caderno
+                  </Botao>
+                  <Botao
+                    variante="texto"
+                    onClick={() => janela.abrir({ tipo: "excluir", caderno: cadernoAberto })}
+                  >
+                    Excluir caderno
+                  </Botao>
+                </>
+              )}
+            </div>
+          </section>
         </div>
 
-        <section className="bloco notas-painel" aria-label="Nota aberta">
+        <section className="notas-painel" tabIndex={-1} aria-label="Nota aberta">
           {emComparacao ? (
             <>
               {estreita && <VoltaDaNota aoFechar={fecharSeEstreita} />}
@@ -832,50 +872,48 @@ export function TelaNotas({
               />
             </>
           ) : edicao ? (
-            <>
-              {estreita && <VoltaDaNota aoFechar={fecharSeEstreita} />}
-              <NotaAberta
-                key={edicao.numero}
-                edicao={edicao}
-                rascunhoOcupado={
-                  edicao.salvamento.versao() === null &&
-                  [...edicoes.notas.values()].some(
-                    (outra) =>
-                      outra !== edicao &&
-                      outra.salvamento.versao() === null &&
-                      outra.salvamento.pendente() &&
-                      outra.noRascunho.guardadas.has("nova-nota"),
-                  )
-                }
-                nome={nomeDoCaderno(edicao.salvamento.caderno())}
-                cadernos={lista}
-                alteradaEm={lidas.find(({ id }) => id === aberta)?.changed_at ?? edicao.alteradaEm}
-                agora={agora}
-                fuso={fuso}
-                extras={extras}
-                aoMudarDeCaderno={(destino) => void mover(destino)}
-                aoExcluir={() => void excluir()}
-                aoArquivar={() => void arquivar()}
-                aoVerAtual={() => {
-                  if (!aberta) return;
-                  edicoes.descartar(aberta);
-                  setAberta(null);
-                  void abrir(aberta);
-                }}
-                aoGuardarAParte={() => {
-                  if (!aberta) return;
-                  edicoes.descartar(aberta);
-                  setComparando(aberta);
-                  revalidar(["notas"]);
-                }}
-                aoComparar={versoesDaAberta > 0 ? () => aberta && setComparando(aberta) : undefined}
-              />
-            </>
+            <NotaAberta
+              aoVoltar={estreita ? fecharSeEstreita : undefined}
+              key={edicao.numero}
+              edicao={edicao}
+              rascunhoOcupado={
+                edicao.salvamento.versao() === null &&
+                [...edicoes.notas.values()].some(
+                  (outra) =>
+                    outra !== edicao &&
+                    outra.salvamento.versao() === null &&
+                    outra.salvamento.pendente() &&
+                    outra.noRascunho.guardadas.has("nova-nota"),
+                )
+              }
+              nome={nomeDoCaderno(edicao.salvamento.caderno())}
+              cadernos={lista}
+              alteradaEm={lidas.find(({ id }) => id === aberta)?.changed_at ?? edicao.alteradaEm}
+              agora={agora}
+              fuso={fuso}
+              extras={extras}
+              aoMudarDeCaderno={(destino) => void mover(destino)}
+              aoExcluir={() => void excluir()}
+              aoArquivar={() => void arquivar()}
+              aoVerAtual={() => {
+                if (!aberta) return;
+                edicoes.descartar(aberta);
+                setAberta(null);
+                void abrir(aberta);
+              }}
+              aoGuardarAParte={() => {
+                if (!aberta) return;
+                edicoes.descartar(aberta);
+                setComparando(aberta);
+                revalidar(["notas"]);
+              }}
+              aoComparar={versoesDaAberta > 0 ? () => aberta && setComparando(aberta) : undefined}
+            />
           ) : (
             <TelaEstado
               titulo="Nenhuma nota aberta"
-              descricao={falha ?? "Escolha uma nota na lista ou comece outra."}
-              icone="arquivo"
+              descricao="Escolha uma nota na lista ou comece outra."
+              icone="nota"
             />
           )}
         </section>

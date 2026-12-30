@@ -1,4 +1,4 @@
-/** Criar conta em dois passos (quadros 102-26815, 102-26817 e 102-26823). */
+/** Criar conta em dois passos sem desmontar os campos já preenchidos. */
 import { type Fuso, instante, opcoesDeFuso, fuso as regiaoValida } from "@app/base/tempo";
 import {
   Botao,
@@ -216,6 +216,12 @@ export function CriarConta({
     </p>
   );
 
+  const jaTenhoConta = (
+    <Caminho para="entrar" irPara={irPara}>
+      Já tenho conta <Icone nome="seta" tamanho={16} />
+    </Caminho>
+  );
+
   return (
     <MolduraDaEntrada
       marca={marca}
@@ -223,12 +229,7 @@ export function CriarConta({
       topo={{
         voltar: passo === 1 ? voltarPara("entrar", irPara) : () => mudarDePasso(1),
         rotulo: "Sua conta",
-        acao: (
-          <Caminho para="entrar" irPara={irPara}>
-            <Icone nome="seta" tamanho={16} />
-            Já tenho conta
-          </Caminho>
-        ),
+        acao: irPara && jaTenhoConta,
       }}
       chave={String(passo)}
       titulo={
@@ -398,6 +399,7 @@ export function CriarConta({
           </div>
         )}
       </form>
+      {!irPara && <div className="moldura-acao">{jaTenhoConta}</div>}
       {passo === 1 && (
         <p className="moldura-aviso">
           <Icone nome="mail" tamanho={16} />

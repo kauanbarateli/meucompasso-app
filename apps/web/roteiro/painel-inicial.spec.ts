@@ -85,15 +85,29 @@ test("o convite de conexões abre os Ajustes", async ({ page, app }) => {
   await expect(page).toHaveURL(/\/ajustes\/conexoes/);
 });
 
-test("a ordem escolhida continua após recarregar", async ({ page, app }) => {
+test("mover e ocultar no primeiro acesso conserva o panorama após recarregar", async ({
+  page,
+  app,
+}) => {
   await app.abrir();
   await page.getByRole("button", { name: "Personalizar painel" }).click();
   let janela = page.getByRole("dialog", { name: "Personalizar painel" });
-  await janela.getByRole("button", { name: "Descer Tarefas de hoje" }).click();
+  await janela.getByRole("button", { name: "Descer Projetos" }).click();
+  await janela
+    .getByRole("listitem")
+    .filter({ hasText: "Tarefas de hoje" })
+    .getByRole("checkbox")
+    .uncheck();
   await janela.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(janela).toHaveCount(0);
   await page.reload();
+  const ordem = page.locator('.painel.panorama [data-bloco]:not([data-bloco="dia"])');
+  await expect(ordem.first()).toHaveAttribute("data-bloco", "financas");
+  await expect(ordem.nth(1)).toHaveAttribute("data-bloco", "projetos");
+  await expect(page.locator('[data-bloco="tarefas"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Personalizar painel" }).click();
   janela = page.getByRole("dialog", { name: "Personalizar painel" });
-  await expect(janela.getByRole("listitem").first()).toContainText("Agenda");
+  await expect(janela.getByRole("listitem").first()).toContainText("Finanças");
+  await janela.getByRole("button", { name: "Voltar à minha arrumação" }).click();
+  await expect(page.locator('.painel-coluna [data-bloco="tarefas"]')).toBeVisible();
 });

@@ -1,7 +1,32 @@
 .conta-capa-ajuste {
-  padding: var(--mc-space-12);
+  margin-top: var(--mc-space-8);
+  padding-top: var(--mc-space-16);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
   display: grid;
   gap: var(--mc-space-8);
+}
+
+.conta-capa-ajuste h3 {
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+
+.conta-capa-ajuste > p {
+  color: var(--mc-texto-apoio);
+}
+
+.conta-capa-ajuste > p[role="alert"] {
+  color: var(--mc-texto-principal);
+}
+
+.conta-capa-ajuste .conta-recorte-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+
+.conta-capa-ajuste .conta-recorte-acoes .botao {
+  border-radius: var(--mc-radius-pilula);
 }
 .conta-capa-ajuste h3,
 .conta-capa-ajuste p,

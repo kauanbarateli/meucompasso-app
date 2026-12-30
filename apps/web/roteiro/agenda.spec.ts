@@ -176,12 +176,12 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
 
   await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible();
   const caixaDaGrade = await grade.boundingBox();
-  expect(Math.abs((caixaDaGrade?.x ?? 0) - (96 + 34))).toBeLessThanOrEqual(1);
-  expect(Math.abs((caixaDaGrade?.width ?? 0) - (1440 - 96 - 2 * 34))).toBeLessThanOrEqual(1);
+  expect(Math.abs((caixaDaGrade?.x ?? 0) - (96 + 32))).toBeLessThanOrEqual(1);
+  expect(Math.abs((caixaDaGrade?.width ?? 0) - (1440 - 96 - 2 * 32))).toBeLessThanOrEqual(1);
   const novoEvento = await page
     .getByRole("button", { name: "Novo evento", exact: true })
     .boundingBox();
-  expect(novoEvento?.width).toBe(177);
+  expect(novoEvento?.width).toBe(142);
   await capturar("semana-vazia");
   const compromissos = [
     { titulo: "Planejamento", hora: "09:00", categoria: "meetings" },
@@ -249,7 +249,14 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
     await expect(grade).toBeHidden();
     const dias = page.getByRole("region", { name: "Compromissos por dia" });
     await expect(dias).toBeVisible();
-    await dias.getByRole("button", { name: /^Segunda-feira/ }).click();
+    await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
+    await expect(dias.getByRole("button", { name: /Oficina tipográfica/ })).toHaveCount(2);
+    const calendarios = page.getByRole("button", { name: "Calendários" });
+    await calendarios.click();
+    const segunda = page.getByRole("button", { name: /^Segunda-feira/ });
+    await segunda.click();
+    await expect(segunda).toHaveAttribute("aria-pressed", "true");
+    await calendarios.click();
     await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       largura,
@@ -465,6 +472,9 @@ test("após conflito, a semana relê o horário antes de a pessoa reabrir o comp
   );
   await editar.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(editar.getByRole("alert")).toContainText("mudou em outro aparelho");
+  const comparar = editar.getByRole("region", { name: "Comparar alterações" });
+  await expect(comparar.locator("dd")).toHaveText([/10:00/, /15:00/, /11:00/]);
+  await expect(editar.getByLabel("Horário", { exact: true })).toHaveValue("11:00");
   await esperarBotoesLivres(editar);
   await capturarVariantes(
     page,
@@ -591,6 +601,8 @@ test("mover pela grade antiga preserva o horário do outro aparelho e mostra o h
   await mover.getByRole("button", { name: "Mover compromisso" }).click();
   await expect(mover.getByRole("alert")).toContainText("O horário mudou");
   await expect(horario).toHaveValue("15:00");
+  const comparar = mover.getByRole("region", { name: "Comparar alterações" });
+  await expect(comparar.locator("dd")).toHaveText([/10:00/, /15:00/, /10:15/]);
   await mover.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Ronda compartilhada, 15:00/ })).toBeVisible();
   await expect(antigo).toHaveCount(0);
@@ -721,6 +733,7 @@ test("após conflito e falha ao reler o detalhe, Escape fecha a janela", async (
   await page.route("**/api/v1/consultas/detalheDoEvento*", (rota) => rota.abort());
   await mover.getByRole("button", { name: "Mover compromisso" }).click();
   await expect(mover.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+  await expect(mover.getByRole("region", { name: "Comparar alterações" })).toContainText("11:30");
   await page.keyboard.press("Escape");
   await expect(mover).toBeHidden();
 });
