@@ -1,0 +1,4 @@
+provas/foco-ms-16 (b88623558f25878ef17707713af61c75c8ed37bb): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 435 s, 139 passaram, 0 falharam, 200 pulados
