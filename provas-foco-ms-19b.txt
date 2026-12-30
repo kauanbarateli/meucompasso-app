@@ -1,0 +1,4 @@
+provas/foco-ms-19b (76cce10256396c01064f2ad9a51d82cd96fe162b): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 284 s, 159 passaram, 0 falharam, 51 pulados
