@@ -1,0 +1,103 @@
+saída 1
+
+[2mRunning [22m29[2m tests using [22m1[2m worker[22m
+
+  [32m✓[39m  [2m 1 [22me2e/conheca.spec.ts:25:3 › apresenta o Painel e o acesso sem cadastro nem pacote em /[2m (683ms)[22m
+  [32m✓[39m  [2m 2 [22me2e/conheca.spec.ts:25:3 › apresenta o Painel e o acesso sem cadastro nem pacote em /conheca[2m (503ms)[22m
+  [32m✓[39m  [2m 3 [22me2e/conheca.spec.ts:51:1 › mostra as telas ativas, o personagem e o limite de privacidade[2m (460ms)[22m
+  [32m✓[39m  [2m 4 [22me2e/conheca.spec.ts:83:1 › título, frase e produto cabem na primeira tela em 1440 por 900[2m (316ms)[22m
+  [32m✓[39m  [2m 5 [22me2e/conheca.spec.ts:99:1 › põe o título em duas linhas e alinha as seções à margem[2m (682ms)[22m
+  [32m✓[39m  [2m 6 [22me2e/conheca.spec.ts:126:1 › o que se vê na primeira tela não espera o load; o resto, sim[2m (947ms)[22m
+  [32m✓[39m  [2m 7 [22me2e/conheca.spec.ts:145:3 › o endereço canônico de / é a raiz de APP_ORIGEM[2m (120ms)[22m
+  [32m✓[39m  [2m 8 [22me2e/conheca.spec.ts:153:3 › título, descrição e imagem de compartilhamento em /[2m (633ms)[22m
+  [32m✓[39m  [2m 9 [22me2e/conheca.spec.ts:145:3 › o endereço canônico de /conheca é a raiz de APP_ORIGEM[2m (16ms)[22m
+  [32m✓[39m  [2m10 [22me2e/conheca.spec.ts:153:3 › título, descrição e imagem de compartilhamento em /conheca[2m (462ms)[22m
+OP-10 legenda 1440 light contraste=6.06
+  [32m✓[39m  [2m11 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 1440, light[2m (1.1s)[22m
+OP-10 legenda 1024 light contraste=6.06
+  [32m✓[39m  [2m12 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 1024, light[2m (998ms)[22m
+OP-10 legenda 768 light contraste=6.06
+  [32m✓[39m  [2m13 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 768, light[2m (1.1s)[22m
+OP-10 legenda 390 light contraste=6.12
+  [32m✓[39m  [2m14 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 390, light[2m (1.1s)[22m
+OP-10 legenda 1440 dark contraste=9.67
+  [32m✓[39m  [2m15 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 1440, dark[2m (1.0s)[22m
+OP-10 legenda 1024 dark contraste=9.67
+  [32m✓[39m  [2m16 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 1024, dark[2m (921ms)[22m
+OP-10 legenda 768 dark contraste=9.67
+  [32m✓[39m  [2m17 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 768, dark[2m (960ms)[22m
+OP-10 legenda 390 dark contraste=9.67
+  [32m✓[39m  [2m18 [22me2e/conheca.spec.ts:185:5 › a legenda se lê sobre a sombra em 390, dark[2m (1.2s)[22m
+  [32m✓[39m  [2m19 [22me2e/conheca.spec.ts:234:1 › quem não entrou não recebe o JavaScript do Painel[2m (901ms)[22m
+  [32m✓[39m  [2m20 [22me2e/conheca.spec.ts:248:3 › topo fixo, atalhos pelo teclado e entrada a 1440 px[2m (814ms)[22m
+  [32m✓[39m  [2m21 [22me2e/conheca.spec.ts:248:3 › topo fixo, atalhos pelo teclado e entrada a 1024 px[2m (945ms)[22m
+  [32m✓[39m  [2m22 [22me2e/conheca.spec.ts:248:3 › topo fixo, atalhos pelo teclado e entrada a 768 px[2m (749ms)[22m
+  [32m✓[39m  [2m23 [22me2e/conheca.spec.ts:248:3 › topo fixo, atalhos pelo teclado e entrada a 390 px[2m (867ms)[22m
+  [32m✓[39m  [2m24 [22me2e/conheca.spec.ts:277:1 › no celular explica o acesso ao Mac e permite entrar no navegador[2m (541ms)[22m
+  [32m✓[39m  [2m25 [22me2e/conheca.spec.ts:288:1 › mostra cada imagem em tamanho natural, com o dobro de pontos[2m (1.7s)[22m
+  [32m✓[39m  [2m26 [22me2e/conheca.spec.ts:313:1 › as imagens seguem o tema da conta quando o sistema usa o outro[2m (1.2s)[22m
+  [32m✓[39m  [2m27 [22me2e/conheca.spec.ts:339:1 › examina a página nos dois temas e larguras[2m (8.2s)[22m
+OP-10 / load=2270ms primeira-tela=2303ms transferidos=404309B js=235165B origens=http://127.0.0.1:36765
+  [31m✘[39m  [2m28 [22m[31me2e/conheca.spec.ts:408:3 › mede a abertura de / com rede limitada[39m[2m (3.4s)[22m
+OP-10 /conheca load=2284ms primeira-tela=2254ms transferidos=401927B js=233347B origens=http://127.0.0.1:36765
+  [31m✘[39m  [2m29 [22m[31me2e/conheca.spec.ts:408:3 › mede a abertura de /conheca com rede limitada[39m[2m (3.3s)[22m
+
+
+[31m  1) e2e/conheca.spec.ts:408:3 › mede a abertura de / com rede limitada [2m────────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeLessThanOrEqual[2m([22m[32mexpected[39m[2m)[22m
+
+    Expected: <= [32m2000[39m
+    Received:    [31m2269.5999999999767[39m
+
+     [90m 449 |[39m     expect([[33m...[39morigens])[33m.[39mtoEqual([baseURL])[33m;[39m
+     [90m 450 |[39m     [90m// O critério do ticket: 2 segundos.[39m
+    [31m[1m>[22m[39m[90m 451 |[39m     expect(abertura)[33m.[39mtoBeLessThanOrEqual([35m2000[39m)[33m;[39m
+     [90m     |[39m                      [31m[1m^[22m[39m
+     [90m 452 |[39m     expect(primeiraTela)[33m.[39mtoBeLessThanOrEqual([35m2000[39m)[33m;[39m
+     [90m 453 |[39m   })[33m;[39m
+     [90m 454 |[39m }
+    [2m    at /Users/runner/work/meucompasso-app/meucompasso-app/apps/web/e2e/conheca.spec.ts:451:22[22m
+
+[2m    Error Context: test-results/conheca-mede-a-abertura-de-com-rede-limitada/error-context.md[22m
+
+[2m    attachment #2: [1mtrace[2m (application/zip) [2m─────────────────────────────────────────────────────────[2m[22m
+[2m    test-results/conheca-mede-a-abertura-de-com-rede-limitada/trace.zip[22m
+[2m    Usage:[22m
+
+[2m        pnpm exec playwright show-trace test-results/conheca-mede-a-abertura-de-com-rede-limitada/trace.zip[22m
+
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[31m  2) e2e/conheca.spec.ts:408:3 › mede a abertura de /conheca com rede limitada [2m─────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeLessThanOrEqual[2m([22m[32mexpected[39m[2m)[22m
+
+    Expected: <= [32m2000[39m
+    Received:    [31m2284.2000000000116[39m
+
+     [90m 449 |[39m     expect([[33m...[39morigens])[33m.[39mtoEqual([baseURL])[33m;[39m
+     [90m 450 |[39m     [90m// O critério do ticket: 2 segundos.[39m
+    [31m[1m>[22m[39m[90m 451 |[39m     expect(abertura)[33m.[39mtoBeLessThanOrEqual([35m2000[39m)[33m;[39m
+     [90m     |[39m                      [31m[1m^[22m[39m
+     [90m 452 |[39m     expect(primeiraTela)[33m.[39mtoBeLessThanOrEqual([35m2000[39m)[33m;[39m
+     [90m 453 |[39m   })[33m;[39m
+     [90m 454 |[39m }
+    [2m    at /Users/runner/work/meucompasso-app/meucompasso-app/apps/web/e2e/conheca.spec.ts:451:22[22m
+
+[2m    Error Context: test-results/conheca-mede-a-abertura-de-conheca-com-rede-limitada/error-context.md[22m
+
+[2m    attachment #2: [1mtrace[2m (application/zip) [2m─────────────────────────────────────────────────────────[2m[22m
+[2m    test-results/conheca-mede-a-abertura-de-conheca-com-rede-limitada/trace.zip[22m
+[2m    Usage:[22m
+
+[2m        pnpm exec playwright show-trace test-results/conheca-mede-a-abertura-de-conheca-com-rede-limitada/trace.zip[22m
+
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[31m  2 failed[39m
+[31m    e2e/conheca.spec.ts:408:3 › mede a abertura de / com rede limitada [2m─────────────────────────────[22m[39m
+[31m    e2e/conheca.spec.ts:408:3 › mede a abertura de /conheca com rede limitada [2m──────────────────────[22m[39m
+[32m  27 passed[39m[2m (47.8s)[22m
+
+[2m[WebServer] [22m$ next build && node verificar-producao.mjs
