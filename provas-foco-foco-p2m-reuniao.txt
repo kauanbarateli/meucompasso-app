@@ -1,0 +1,4 @@
+provas/foco-foco-p2m-reuniao (ce3a6893731ff84b2eb592b9d4698a043bff2e84): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 192 s, 124 passaram, 0 falharam, 4 pulados
