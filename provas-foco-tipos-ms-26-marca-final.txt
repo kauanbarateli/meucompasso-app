@@ -1,0 +1,4 @@
+provas/foco-tipos-ms-26-marca-final (af61e7e9294faed63fc7f0107f40aa7e0c7d3d0d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 34 s
