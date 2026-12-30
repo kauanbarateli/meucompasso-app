@@ -1,0 +1,9 @@
+<!-- biome-ignore lint/a11y/noSvgWithoutTitle: ícone; o nome vem do sistema e do título da aba. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<rect width="64" height="64" rx="15" fill="#304BC6"/>
+<g transform="translate(1.6 1.6) scale(.95)">
+<path d="M29.5 9C17 12.5 11 21 11 30C11 35 12.5 39 15 42.5H29.5Z" fill="#B6C6FF"/>
+<path d="M32.5 9C43 11.5 48.5 19 48.5 27.5L52.3 34C53.2 35.6 52.4 37 50.7 37H48.5V38.5C48.5 41 47 42.5 44.5 42.5H32.5Z" fill="#FAFAF5"/>
+<path d="M9 46H55C52.5 52 48.5 55 43 55H21C15.5 55 11.5 52 9 46Z" fill="#FAFAF5"/>
+</g>
+</svg>
