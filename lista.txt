@@ -1,0 +1,10 @@
+capturas: 8 · 0.6 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS-34/Mac/antes-claro-1280.png
+MS-34/Mac/antes-claro-900.png
+MS-34/Mac/antes-grafite-1280.png
+MS-34/Mac/antes-grafite-900.png
+MS-34/Site/antes-claro-1440.png
+MS-34/Site/antes-claro-390.png
+MS-34/Site/antes-grafite-1440.png
+MS-34/Site/antes-grafite-390.png
