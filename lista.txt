@@ -1,0 +1,14 @@
+capturas: 12 · 0.9 MB
+roteiro: 1 passaram, 0 falharam, 10 pulados
+MS-15/notas-aberta-claro-1440.png
+MS-15/notas-aberta-claro-390.png
+MS-15/notas-aberta-grafite-1440.png
+MS-15/notas-aberta-grafite-390.png
+MS-15/notas-nova-claro-1440.png
+MS-15/notas-nova-claro-390.png
+MS-15/notas-nova-grafite-1440.png
+MS-15/notas-nova-grafite-390.png
+MS-15/notas-vazio-claro-1440.png
+MS-15/notas-vazio-claro-390.png
+MS-15/notas-vazio-grafite-1440.png
+MS-15/notas-vazio-grafite-390.png
