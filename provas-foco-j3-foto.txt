@@ -1,0 +1,4 @@
+provas/foco-j3-foto (08dabbb1eeacc857e37ab2d7e28afa7b5118c64c): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 183 s, 40 passaram, 0 falharam, 0 pulados
