@@ -1,0 +1,13 @@
+provas/foco-ms37-conexoes-c (8ca1b8839a83272db2c988c7a4a11862af5259b3): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 323 s, 42 passaram, 0 falharam, 0 pulados
+  fase: [clickup] 10.0 s: tarefa trazida e aberta
+  fase: [clickup] 15.4 s: alteração descartada
+  fase: [clickup] 17.6 s: anotação guardada e comentário escrito
+  fase: [clickup] 20.5 s: comentário publicado
+  fase: [clickup] 21.5 s: envio que falhou e cancelamento
+  fase: [clickup] 24.3 s: duas versões da anotação
+  fase: [clickup] 25.4 s: leitura que falhou e pendência
+  fase: [clickup] 26.2 s: pessoas que mudaram
+  fase: [clickup] 27.1 s: criação revista, fim
