@@ -1,0 +1,4 @@
+provas/foco-corr-i (9d398ff4f9311d1e6b44acfa491db01f2fcfe035): VERMELHO
+minutos: 0
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+sem relatório: foco (não rodou: em geral, faltou máquina da Apple; mande de novo)
