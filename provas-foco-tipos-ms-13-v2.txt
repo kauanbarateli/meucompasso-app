@@ -1,0 +1,4 @@
+provas/foco-tipos-ms-13-v2 (2c8d919024a5175f6784849aaee103bb1e1f2299): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 42 s
