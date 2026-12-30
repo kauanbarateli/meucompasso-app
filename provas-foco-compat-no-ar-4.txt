@@ -1,0 +1,4 @@
+provas/foco-compat-no-ar-4 (ea7b9e8c8d8ff25d8acb954700ef04a037884a2d): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 182 s, 402 passaram, 0 falharam, 3 pulados
