@@ -6,9 +6,10 @@ import {
   paredeDe,
   somarDias,
 } from "@app/base/tempo";
-import { Icone, type NomeIcone } from "@app/ui";
+import { Botao, Icone, type NomeIcone } from "@app/ui";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { type Categoria, distribuirHorarios, ocorrenciasNoDia } from "../dominio.ts";
+import { feriadoNacional } from "./calendario.ts";
 import { Participantes } from "./participantes.tsx";
 import {
   categoriaDoHorario,
@@ -21,6 +22,7 @@ import {
   type PosicaoNaSemana,
   type Semana,
 } from "./semana.ts";
+import type { Vista } from "./visoes.tsx";
 
 const icones: Record<Categoria, NomeIcone> = {
   meetings: "perfil",
@@ -30,7 +32,7 @@ const icones: Record<Categoria, NomeIcone> = {
 };
 const diasCurtos = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
 const mesesCurtos = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
-const escala = 48 / 60;
+const escala = 64 / 60;
 const fimDoDia = 24 * 60;
 const meiasHoras = Array.from({ length: 48 }, (_, indice) => indice * 30);
 type Trecho = ReturnType<typeof ocorrenciasNoDia<HorarioDaSemana>>[number];
@@ -177,6 +179,8 @@ function Compromisso({
     <button
       type="button"
       className="agenda-evento"
+      // Os blocos coloridos usam a paleta de fundo forte com texto branco nos dois temas.
+      data-mc-theme={!lista && ocorrencia.external?.response !== "recusado" ? "claro" : undefined}
       data-categoria={ocorrencia.category}
       data-recusado={ocorrencia.external?.response === "recusado" || undefined}
       data-curto={compacto || undefined}
@@ -311,18 +315,34 @@ function HorariosDoDia({
 export function GradeDaSemana({
   dados,
   agora,
+  vista,
+  selecionado,
+  abrirDia,
+  semContas,
+  selecionar,
+  feriados,
   criar,
   abrir,
   mover,
 }: Abrir & {
   dados: Semana;
   agora: Instante;
+  vista: Vista;
+  selecionado: DiaCivil;
+  abrirDia: () => void;
+  semContas: boolean;
+  selecionar: (dia: DiaCivil) => void;
+  feriados: boolean;
 }) {
   const rolagem = useRef<HTMLDivElement>(null);
   const grade = useRef<HTMLDivElement>(null);
   const [aviso, anunciar] = useState("");
   const [foco, setFoco] = useState({ coluna: 0, linha: 16 });
-  const dias = Array.from({ length: 7 }, (_, indice) => somarDias(dados.starts_on, indice));
+  const semanal = vista === "Semana";
+  const dias = semanal
+    ? Array.from({ length: 7 }, (_, indice) => somarDias(dados.starts_on, indice))
+    : [selecionado];
+  const festas = dias.map((data) => (feriados ? feriadoNacional(data) : undefined));
   const trechos = dias.map((dia) => ocorrenciasNoDia(dados.occurrences, dia, dados.time_zone));
   const trechosInteiros = trechos.map((dia) =>
     dia.filter(({ ocorrencia }) => ocorrencia.schedule.time === null),
@@ -335,12 +355,10 @@ export function GradeDaSemana({
         ({ ocorrencia, inicio }) =>
           ocorrencia.schedule.time !== null && ocorrencia.starts_at === inicio,
       )
-      .map(({ inicio }) =>
-        horaDoTrecho(inicio, somarDias(dados.starts_on, indice), dados.time_zone),
-      ),
+      .map(({ inicio }) => horaDoTrecho(inicio, dias[indice] ?? selecionado, dados.time_zone)),
   );
   const inicioDaRolagem = Math.min(480, ...primeiro);
-  const semana = dados.starts_on;
+  const semana = semanal ? dados.starts_on : selecionado;
   const ultimaSemana = useRef<DiaCivil | null>(null);
   useLayoutEffect(() => {
     const elemento = rolagem.current;
@@ -372,7 +390,10 @@ export function GradeDaSemana({
       ?.value.replace("GMT", "UTC");
   const primeiroFuso = fusoEm(Date.parse(intervaloDoDia(semana, dados.time_zone).inicio));
   const ultimoFuso = fusoEm(
-    Date.parse(intervaloDoDia(dados.ends_before, dados.time_zone).inicio) - 1,
+    Date.parse(
+      intervaloDoDia(semanal ? dados.ends_before : somarDias(selecionado, 1), dados.time_zone)
+        .inicio,
+    ) - 1,
   );
   const deslocamento =
     primeiroFuso === ultimoFuso ? primeiroFuso : `${primeiroFuso} → ${ultimoFuso}`;
@@ -386,7 +407,7 @@ export function GradeDaSemana({
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(tecla)) return;
     evento.preventDefault();
     const dia = Math.min(
-      6,
+      dias.length - 1,
       Math.max(0, coluna + (tecla === "ArrowLeft" ? -1 : tecla === "ArrowRight" ? 1 : 0)),
     );
     const hora = Math.min(
@@ -396,14 +417,63 @@ export function GradeDaSemana({
     grade.current?.querySelector<HTMLButtonElement>(`[data-horario="${dia}-${hora}"]`)?.focus();
   }
 
+  const lista = semanal
+    ? dados.occurrences
+    : (trechos[0] ?? []).map(({ ocorrencia }) => ocorrencia);
+  const porDia = (
+    <section className="agenda-dia" aria-label="Compromissos por dia" data-eventos-visiveis>
+      {lista.map((ocorrencia) => (
+        <Compromisso key={chave(ocorrencia)} lista ocorrencia={ocorrencia} {...props} />
+      ))}
+    </section>
+  );
+  const anuncio = (
+    <p className="leitor" aria-live="polite">
+      {aviso}
+    </p>
+  );
+  if (vista === "Mês")
+    return (
+      <div className="agenda-resumo-do-mes">
+        {anuncio}
+        <div className="agenda-mini-topo">
+          <h3>{diaPorExtenso(selecionado)}</h3>
+          <Botao variante="texto" onClick={abrirDia}>
+            Abrir dia <Icone nome="avancar" tamanho={14} />
+          </Botao>
+        </div>
+        {festas[0] ? (
+          <p>{festas[0]}</p>
+        ) : (
+          !semContas && lista.length === 0 && <p>Nenhum compromisso neste dia.</p>
+        )}
+        {porDia}
+      </div>
+    );
+  const cabecalho = dias.map((dia, indice) => (
+    <button
+      type="button"
+      key={dia}
+      aria-label={[`Selecionar ${diaPorExtenso(dia)}`, festas[indice]].filter(Boolean).join(", ")}
+      title={festas[indice]}
+      aria-pressed={dia === selecionado}
+      aria-current={dia === hoje ? "date" : undefined}
+      onClick={() => selecionar(dia)}
+    >
+      <time dateTime={dia}>
+        <span>{diasCurtos.format(new Date(dia)).replace(".", "")}</span>
+        <strong>{Number(dia.slice(8))}</strong>
+      </time>
+      {festas[indice] && <span className="agenda-dia-feriado">{festas[indice]}</span>}
+    </button>
+  ));
   return (
     <>
-      <p className="leitor" aria-live="polite">
-        {aviso}
-      </p>
+      {anuncio}
       <section
         className="agenda-grade"
-        aria-label="Grade semanal"
+        data-diaria={!semanal || undefined}
+        aria-label={semanal ? "Grade semanal" : "Grade diária"}
         ref={grade}
         data-eventos-visiveis
       >
@@ -412,12 +482,7 @@ export function GradeDaSemana({
             <span className="leitor">Horários em {dados.time_zone}. </span>
             {deslocamento}
           </span>
-          {dias.map((dia) => (
-            <time key={dia} dateTime={dia} aria-current={dia === hoje ? "date" : undefined}>
-              <span>{diasCurtos.format(new Date(dia)).replace(".", "")}</span>
-              <strong>{Number(dia.slice(8))}</strong>
-            </time>
-          ))}
+          {cabecalho}
         </div>
         {trechosInteiros.some((lista) => lista.length > 0) && (
           <div className="agenda-faixa-inteira">
@@ -457,7 +522,9 @@ export function GradeDaSemana({
                     className="agenda-horario-livre"
                     data-horario={`${coluna}-${indice}`}
                     aria-label={`Criar evento às ${escreverHora(minuto)}, ${diaPorExtenso(dia)}`}
-                    tabIndex={foco.coluna === coluna && foco.linha === indice ? 0 : -1}
+                    tabIndex={
+                      (!semanal || foco.coluna === coluna) && foco.linha === indice ? 0 : -1
+                    }
                     onFocus={() => setFoco({ coluna, linha: indice })}
                     onKeyDown={(evento) => andarPelosHorarios(evento, coluna, indice)}
                     onClick={(evento) => criar({ dia, minuto }, evento.currentTarget)}
@@ -476,11 +543,20 @@ export function GradeDaSemana({
           </div>
         </div>
       </section>
-      <section className="agenda-dia" aria-label="Compromissos por dia" data-eventos-visiveis>
-        {dados.occurrences.map((ocorrencia) => (
-          <Compromisso key={chave(ocorrencia)} lista ocorrencia={ocorrencia} {...props} />
-        ))}
-      </section>
+      {semanal && (
+        <div className="agenda-lista-estreita">
+          <div className="agenda-grade-cabecalho">{cabecalho}</div>
+          {festas.map(
+            (nome, i) =>
+              nome && (
+                <p key={nome}>
+                  {diasCurtos.format(new Date(dias[i] ?? selecionado))} · {nome}
+                </p>
+              ),
+          )}
+          {porDia}
+        </div>
+      )}
     </>
   );
 }
