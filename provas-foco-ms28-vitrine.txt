@@ -1,0 +1,7 @@
+provas/foco-ms28-vitrine (f2fd619f8c2ac4291b90bd38a6410c940e85fafa): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 141 s, 203 passaram, 2 falharam, 4 pulados
+  1x [next] confirmacao.spec.ts › 6-53 · as medidas do quadro, com as quatro linhas ⇒ linha 66: Error: a de {"x":0,"y":0,"l":484,"a":474} expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 16 64 | Math.abs((achada?.[lado] ?? -99) - valor), 65 | `${lado} de ${JSON.stringify(achada)}`, > 66 | ).toBeLessThanOrEqual(1); | ^ 67 | }; 68 | 69 | test("6-53 · as medidas d
+  1x [vite] confirmacao.spec.ts › 6-53 · as medidas do quadro, com as quatro linhas ⇒ linha 66: Error: a de {"x":0,"y":0,"l":484,"a":474} expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 16 64 | Math.abs((achada?.[lado] ?? -99) - valor), 65 | `${lado} de ${JSON.stringify(achada)}`, > 66 | ).toBeLessThanOrEqual(1); | ^ 67 | }; 68 | 69 | test("6-53 · as medidas d
+  medida 2x caiu fim da mensagem: Error: a de {"x":0,"y":0,"l":484,"a":474} expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 16 64 | Math.abs((achada?.[lado] ?? -99) - valor), 65 | `${lado} de ${JSON.stringify(achada)}`, > 66 | ).toBeLessThanOrEqual(1); | ^ 67 | }; 68 | 69 | test("6-53 · as medidas do quadro, com as quatro linhas", async ({ page }) => { at perto (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/e2e/confirmacao.spec.ts:66:7) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/e2e/confirmacao.spec.ts:76:3
