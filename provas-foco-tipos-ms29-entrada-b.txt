@@ -1,0 +1,4 @@
+provas/foco-tipos-ms29-entrada-b (25184c10461974869262284ca04b7fc029f5bf4c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 39 s
