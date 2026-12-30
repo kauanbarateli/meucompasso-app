@@ -1,0 +1,10 @@
+provas/foco-ms28-janelas (7516d218f587a674fc36f320f624a4cfbd81c49c): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 305 s, 57 passaram, 1 falharam, 1 pulados
+  1x [next] ms28-mac.spec.ts › MS-28 · pacote do Mac com a ponte simulada ⇒ linha 85: Error: {"faltam":[],"primeira":{"nome":"ms28-base","projeto":"mac-chromium","caso":"MS-28 · editar sem caixa em Notas","detalhe":"Test timeout of 30000ms exceeded."},"stats":{"startTime":"2026-12-30T19:02:07.500Z","duration":83271.474,"expected":10,"skipped":0,"unexpected":2,"flaky":0}} 83
+  medida 1x caiu {"nome":"ms28-base","projeto":"mac-chromium","caso":"MS-28 · editar sem caixa em Notas","detalhe":"Test timeout of 30000ms exceeded."}
+  medida 1x caiu {"nome":"ms28-base","projeto":"mac-webkit","caso":"MS-28 · editar sem caixa em Notas","detalhe":"Test timeout of 30000ms exceeded."}
+  medida 1x caiu {"nome":"ms28-base","porProjeto":{"mac-chromium":{"ok":5,"falha":1,"pulado":0,"oscilou":0},"mac-webkit":{"ok":5,"falha":1,"pulado":0,"oscilou":0}}}
+  medida 1x caiu {"stats":{"startTime":"2026-12-30T19:02:07.500Z","duration":83271.474,"expected":10,"skipped":0,"unexpected":2,"flaky":0},"fora":0,"faltam":[]}
+  medida 1x caiu fim da mensagem: Error: {"faltam":[],"primeira":{"nome":"ms28-base","projeto":"mac-chromium","caso":"MS-28 · editar sem caixa em Notas","detalhe":"Test timeout of 30000ms exceeded."},"stats":{"startTime":"2026-12-30T19:02:07.500Z","duration":83271.474,"expected":10,"skipped":0,"unexpected":2,"flaky":0}} 83 | console.log(JSON.stringify({ stats, fora: errors.length, faltam: [...faltam] })); 84 | if (rodada.status !== 0 || errors.length || faltam.size || falhas.length) > 85 | throw new Error( | ^ 86 | JSON.stringify({ faltam: [...faltam], erro: errors[0]?.message, primeira: falhas[0], stats }), 87 | ); 88 | }); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/ms28-mac.spec.ts:85:11
