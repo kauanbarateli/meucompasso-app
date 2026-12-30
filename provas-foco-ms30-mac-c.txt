@@ -1,0 +1,14 @@
+provas/foco-ms30-mac-c (7ffdbf9ae1341f8f34dafcab7db3ea7ec8a40b54): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 212 s, 5 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"acompanhamento","porProjeto":{"mac-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"aparencia","porProjeto":{"mac-chromium":{"ok":3,"falha":0,"pulado":2,"oscilou":0},"mac-webkit":{"ok":3,"falha":0,"pulado":2,"oscilou":0}}}
+  medida 1x passou {"nome":"fidelidade-medidas","porProjeto":{"mac-chromium":{"ok":9,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":9,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"ms30-telas","porProjeto":{"mac-chromium":{"ok":4,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"navegacao","porProjeto":{"mac-chromium":{"ok":28,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":28,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"perfil-atalhos","porProjeto":{"mac-chromium":{"ok":4,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":4,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"perfis-do-painel","porProjeto":{"mac-chromium":{"ok":7,"falha":0,"pulado":4,"oscilou":0},"mac-webkit":{"ok":7,"falha":0,"pulado":4,"oscilou":0}}}
+  medida 1x passou {"nome":"copia","porProjeto":{"mac-casca-chromium":{"ok":12,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":12,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"perfis-do-painel","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T19:56:54.876Z","duration":133421.551,"expected":137,"skipped":18,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
