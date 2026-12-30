@@ -1,0 +1,34 @@
+provas/foco-ms27-webkit-final (cca2cbfc41091ea39ed306b97ead4bc8ef3c903c): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 450 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"agenda","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"capas-de-projeto","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"casca","porProjeto":{"mac-casca":{"ok":68,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"cofre","porProjeto":{"mac-casca":{"ok":3,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"consumo","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"copia","porProjeto":{"mac-casca":{"ok":14,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"cor-mc06-02-mac","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"cor6-salvamento","porProjeto":{"mac-casca":{"ok":10,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"cor7-salvamento","porProjeto":{"mac-casca":{"ok":6,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"cores-da-assinatura","porProjeto":{"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"delegacao","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"entrada","porProjeto":{"mac-casca":{"ok":19,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"estudos","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"financas-e-avisos","porProjeto":{"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"foco","porProjeto":{"mac-casca":{"ok":14,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"google-drive","porProjeto":{"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"habitos","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"imagens-da-conta","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"mc06-03-local","porProjeto":{"mac-casca":{"ok":8,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"menu-lateral","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"notas-visual","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"onboarding","porProjeto":{"mac-casca":{"ok":15,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"panorama","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"perfis-do-painel","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"regra-transcricao","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"situacoes","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"transcricao","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"ux-02","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T23:05:17.890Z","duration":348772.756,"expected":192,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
