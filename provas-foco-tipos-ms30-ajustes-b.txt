@@ -1,0 +1,4 @@
+provas/foco-tipos-ms30-ajustes-b (f782362ad7d8c206310b16a88ee89f473350aae7): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
