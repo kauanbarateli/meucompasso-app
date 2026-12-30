@@ -1,0 +1,4 @@
+provas/foco-p3b-isolados (6d1e1124defa4a8b6a6f56f065edc4c5cedb9473): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 318 s, 50 passaram, 0 falharam, 0 pulados
