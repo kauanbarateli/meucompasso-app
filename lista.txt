@@ -1,0 +1,22 @@
+capturas: 20 · 2.3 MB
+roteiro: 1 passaram, 0 falharam, 6 pulados
+MS-12/financas-contas-claro-1440.png
+MS-12/financas-contas-claro-390.png
+MS-12/financas-contas-grafite-1440.png
+MS-12/financas-contas-grafite-390.png
+MS-12/financas-geral-claro-1440.png
+MS-12/financas-geral-claro-390.png
+MS-12/financas-geral-grafite-1440.png
+MS-12/financas-geral-grafite-390.png
+MS-12/financas-valores-ocultos-claro-1440.png
+MS-12/financas-valores-ocultos-claro-390.png
+MS-12/financas-valores-ocultos-grafite-1440.png
+MS-12/financas-valores-ocultos-grafite-390.png
+MS-12/financas-vazio-claro-1440.png
+MS-12/financas-vazio-claro-390.png
+MS-12/financas-vazio-grafite-1440.png
+MS-12/financas-vazio-grafite-390.png
+MS-12/orcamento-orcamento-claro-1440.png
+MS-12/orcamento-orcamento-claro-390.png
+MS-12/orcamento-orcamento-grafite-1440.png
+MS-12/orcamento-orcamento-grafite-390.png
