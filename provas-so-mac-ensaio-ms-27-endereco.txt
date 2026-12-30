@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms-27-endereco (eb0aaf25dee54910f34eeb1200e4fe4df84ee8b5): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
