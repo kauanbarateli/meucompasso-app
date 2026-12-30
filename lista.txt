@@ -1,0 +1,10 @@
+capturas: 8 · 1.4 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-26/entrada-automatico-claro-1440.png
+MS-26/entrada-automatico-grafite-1440.png
+MS-26/entrada-escolhido-claro-1440.png
+MS-26/entrada-escolhido-grafite-1440.png
+MS-26/menu-automatico-claro-1440.png
+MS-26/menu-automatico-grafite-1440.png
+MS-26/menu-escolhido-claro-1440.png
+MS-26/menu-escolhido-grafite-1440.png
