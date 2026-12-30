@@ -1,50 +1,37 @@
-provas/foco-tipos-ms-32 (a1097ed7012c28021746768418633365b4e48626): VERMELHO
+provas/foco-tipos-ms-32 (1ae6355ef6b7f50ee3b618f94ab03e207bbcf1a1): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 33 s
+tipos: failure, 29 s
   $ tsc -b
-  apps/web/telas/menu-resumos.tsx(60,54): error TS2345: Argument of type '{ hoje: DiaCivil; fuso: Fuso; habitos: { id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: ...; paradas: ...; marcas: ...; estudo: ...; }[]; }
-    Types of property 'habitos' are incompatible.
-      Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }[]' is not assignable to type 'readonly
-        Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }' is not assignable to type 'HabitoGu
-          Types of property 'metas' are incompatible.
-            Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]' is not assignable to type 'readonly Meta[]'.
-              Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }' is not assignable to type 'Meta' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
-                Types of property 'escolhidos' are incompatible.
-                  Type 'number | undefined' is not assignable to type 'number'.
-                    Type 'undefined' is not assignable to type 'number'.
-  modules/habitos/lib/usar-rotina.ts(24,3): error TS2322: Type '{ hoje: DiaCivil; fuso: Fuso; habitos: { id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: ...; paradas: ...; marcas: ...; estudo: ...; }[]; }' is not a
-    Types of property 'habitos' are incompatible.
-      Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }[]' is not assignable to type 'readonly
-        Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }' is not assignable to type 'HabitoGu
-          Types of property 'metas' are incompatible.
-            Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]' is not assignable to type 'readonly Meta[]'.
-              Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }' is not assignable to type 'Meta' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
-                Types of property 'escolhidos' are incompatible.
-                  Type 'number | undefined' is not assignable to type 'number'.
-                    Type 'undefined' is not assignable to type 'number'.
-  modules/habitos/tests/habitos.banco.test.ts(28,16): error TS2345: Argument of type '{ hoje: DiaCivil; fuso: Fuso; habitos: { id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: ...; paradas: ...; marcas: ...; estudo:
-    Types of property 'habitos' are incompatible.
-      Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }[]' is not assignable to type 'readonly
-        Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }' is not assignable to type 'HabitoGu
-          Types of property 'metas' are incompatible.
-            Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]' is not assignable to type 'readonly Meta[]'.
-              Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }' is not assignable to type 'Meta' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
-                Types of property 'escolhidos' are incompatible.
-                  Type 'number | undefined' is not assignable to type 'number'.
-                    Type 'undefined' is not assignable to type 'number'.
-  modules/habitos/tests/personagem.banco.test.ts(58,16): error TS2345: Argument of type '{ hoje: DiaCivil; fuso: Fuso; habitos: { id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: ...; paradas: ...; marcas: ...; estu
-    Types of property 'habitos' are incompatible.
-      Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }[]' is not assignable to type 'readonly
-        Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }' is not assignable to type 'HabitoGu
-          Types of property 'metas' are incompatible.
-            Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]' is not assignable to type 'readonly Meta[]'.
-              Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }' is not assignable to type 'Meta' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
-                Types of property 'escolhidos' are incompatible.
-                  Type 'number | undefined' is not assignable to type 'number'.
-                    Type 'undefined' is not assignable to type 'number'.
-  apps/web/telas/menu-resumos.tsx(60,54): error TS2345: Argument of type '{ hoje: DiaCivil; fuso: Fuso; habitos: { id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: ...; paradas: ...; marcas: ...; estudo: ...; }[]; }
-    Types of property 'habitos' are incompatible.
-      Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }[]' is not assignable to type 'readonly
-        Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }' is not assignable to type 'HabitoGu
-          Types of property 'metas' are incompatible.
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["packages/cliente/tests/mac.test.ts"]·}
+        │  +                                                +
+  Checked 2426 files in 1901ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
