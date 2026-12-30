@@ -1,0 +1,4 @@
+provas/foco-ms-12-final (5558b836816d36a6d132ce9481558d2c14e04d96): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 296 s, 236 passaram, 0 falharam, 66 pulados
