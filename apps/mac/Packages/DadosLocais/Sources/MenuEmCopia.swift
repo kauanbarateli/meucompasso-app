@@ -22,6 +22,9 @@ public final class MenuEmCopia {
         guard let dados = try banco.procurar(id: Self.chave),
               let menu = try? JSONDecoder().decode(PreferenciaDoMenuEmCopia.self, from: dados), menu.valido
         else { return nil }
-        return try JSONEncoder().encode(menu)
+        // Em ordem fixa: o mesmo menu sai sempre com os mesmos bytes.
+        let gravador = JSONEncoder()
+        gravador.outputFormatting = .sortedKeys
+        return try gravador.encode(menu)
     }
 }

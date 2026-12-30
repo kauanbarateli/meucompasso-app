@@ -1478,6 +1478,9 @@ const CONECTAR = "Conectar e trazer minhas tarefas";
 
 /** O serviço deste caso: o ClickUp por chave, as contas que o teste puser e o que foi pedido. */
 async function comClickUpNoServico(page: Page, catalogo: object = CATALOGO) {
+  // A troca só vale depois da primeira leitura: com ela em voo, a releitura pega carona na antiga.
+  if (new URL(page.url()).pathname === "/ajustes/conexoes")
+    await expect(page.getByText(/é feita no navegador/).first()).toBeVisible();
   await page.evaluate(
     ({ servico, conta, catalogo }) => {
       type Mensagem = {
