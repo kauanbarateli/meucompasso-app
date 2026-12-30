@@ -1,0 +1,1 @@
+{"roteiros": ["cofre.spec.ts", "cofre-busca-assistente.spec.ts", "cofre-visual.spec.ts"], "projetos": ["next", "safari"], "vezes": 1, "testes": ["modules/cofre/tests/tela.test.tsx", "modules/cofre/tests/cota.test.ts"]}
