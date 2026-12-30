@@ -1,0 +1,4 @@
+provas/foco-ms34-vistas-c (a5ec06a6e8d9947aaf963b5891719bfc9004e0cf): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 162 s, 35 passaram, 0 falharam, 0 pulados
