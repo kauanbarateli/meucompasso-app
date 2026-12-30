@@ -1,0 +1,4 @@
+capturas: 2 · 0.1 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-25/capturas-fim-claro-390.png
+MS-25/capturas-fim-grafite-390.png
