@@ -1,0 +1,4 @@
+provas/so-mac-testes-ms27-a (314deb93fc598c505ceda3a6c18a40924d17c5f9): VERDE
+minutos: 11
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 628 s, 389 passaram, 0 falharam, 73 pulados
