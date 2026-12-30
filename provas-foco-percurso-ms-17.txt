@@ -1,0 +1,66 @@
+provas/foco-percurso-ms-17 (cda8d032d00ec5a4b7627481d53f601ce97fe211): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 393 s, 0 passaram, 1 falharam, 0 pulados
+  1x [next] percurso-dos-77.spec.ts › percorre os 77 quadros preparados ⇒ linha 1361: Error: Falhas do percurso: preparação · conexões · expect(locator).toBeVisible() failed Locator: getByRole('button', { name: 'Trocar chave', exact: true }) Expected: visible Error: element(s) not found preparação · conexões · resposta · response.text: Protocol error (Network.getResponseB
+  medida 1x caiu etapas de "percorre os 77 quadros preparados": Preparar conta 3146 ms | Preparar primeira tarefa 650 ms | Preparar tarefas 3406 ms | Preparar projetos 5772 ms | Preparar hábitos 1396 ms | Preparar agenda 1912 ms | Preparar biblioteca 2797 ms | Preparar notas 7094 ms | Preparar finanças 4541 ms | Preparar estudos 2254 ms | Preparar vínculo com nota 2071 ms | Preparar vínculo com curso 2136 ms | Preparar fonte de tarefas para IA 3931 ms | Preparar conexões 13440 ms (parou aqui) | Diagnóstico HTTP conexões 3 ms (parou aqui) | Diagnóstico HTTP conexões 2 ms | Diagnóstico HTTP conexões 1 ms | Diagnóstico HTTP conexões 1 ms | Diagnóstico HTTP conexões 1 ms | Limpar página após falha 271 ms | Preparar pareamento e transcrição 1486 ms | Preparar comparação dos titulares 1380 ms | Preparar aparelho em Ajustes 2652 ms | Preparar reunião e busca 8287 ms | Preparar Cofre 6144 ms | Abrir página 3-34 · Painel 92 ms | 3-34 · Painel 804 ms | Medir o pé em 320 3-34 · Painel 66 ms | Conferir ação 3-34 · Painel 1 ms | Limpar 3-34 · Painel 55 ms | Abrir página 21-6860 · Perfis 41 ms | 21-6860 · Perfis 1487 ms | Medir o pé em 320 21-6860 · Perfis 69 ms | Conferir ação 21-6860 · Perfis 0 ms | Limpa
+  medida 1x caiu fim da mensagem: name: 'Trocar chave', exact: true }) + Expected: visible + Error: element(s) not found", + "21-6579 · Google trabalho · preparação conexões: expect(locator).toBeVisible() failed + Locator: getByRole('button', { name: 'Trocar chave', exact: true }) + Expected: visible + Error: element(s) not found", + "21-6593 · ClickUp · preparação conexões: expect(locator).toBeVisible() failed + Locator: getByRole('button', { name: 'Trocar chave', exact: true }) + Expected: visible + Error: element(s) not found", + "21-6593 · ClickUp · locator.click: Timeout 10000ms exceeded. · - waiting for getByRole('button', { name: /ClickUp · Conta sintética 1/ })", + ] 1359 | contentType: "text/plain", 1360 | }); > 1361 | expect(falhas, `Falhas do percurso:\n${falhas.join("\n")}`).toEqual([]); | ^ 1362 | }); 1363 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/percurso-dos-77.spec.ts:1361:63
+  percurso: preparação · conexões · expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: preparação · conexões · resposta · response.text: Protocol error (Network.getResponseBody): No resource with given identifier found
+  percurso: preparação · conexões · resposta · HTTP 200 /api/v1/consultas/conexoesDeTranscricao · corpo: {"request_id":"01a2c4f1-f56f-7338-85a3-0d2f93ba37de","data":{"devices":[]}}
+  percurso: preparação · conexões · resposta · HTTP 200 /api/v1/consultas/fusoDaConta · corpo: {"request_id":"01a2c4f1-f6b7-7c8f-85fa-7f7834a223bb","data":{"id":"3fda0268-3d04-44c1-a87e-327b4dae522e","version":1,"fuso":"America/Sao_Paulo","reconhe
+  percurso: preparação · conexões · resposta · HTTP 200 /api/v1/consultas/tarefasDoSeuDia · corpo: {"request_id":"01a2c4f1-f68e-7b20-9506-4b38ce0783bf","data":{"hoje":"2026-12-30","fuso":"America/Sao_Paulo","tarefas":[{"id":"01a2c4f1-4462-7913-910
+  percurso: preparação · conexões · resposta · HTTP 422 /api/conexoes/clickup/chave · corpo: {"error":{"code":"[oculto]","message":"O serviço não aceitou esta chave. Gere outra e tente de novo."}}
+  percurso: 6-53 · ClickUp A · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 6-53 · ClickUp A · locator.click: Timeout 10000ms exceeded. · - waiting for getByText('Tarefa de exemplo', { exact: true }).first()
+  percurso: 6-229 · ClickUp B · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 6-229 · ClickUp B · locator.click: Timeout 10000ms exceeded. · - waiting for getByText('Tarefa de exemplo', { exact: true }).first()
+  percurso: 12-32 · Importada · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 12-32 · Importada · locator.click: Timeout 10000ms exceeded. · - waiting for getByText('Tarefa de exemplo', { exact: true }).first()
+  percurso: 6-165 · Importar · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 6-165 · Importar · locator.click: Timeout 10000ms exceeded. · - waiting for getByRole('button', { name: /ClickUp · Conta sintética 1/ })
+  percurso: 22-2528 · Conectar tarefas · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 22-2528 · Conectar tarefas · locator.click: Timeout 10000ms exceeded. · - waiting for getByRole('button', { name: /ClickUp · Conta sintética 1/ })
+  percurso: 21-6501 · Contas · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6681 · Arquivo · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6965 · Importar arquivo · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6565 · Google pessoal · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6579 · Google trabalho · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6593 · ClickUp · preparação conexões: expect(locator).toBeVisible() failed
+  percurso: Locator: getByRole('button', { name: 'Trocar chave', exact: true })
+  percurso: Expected: visible
+  percurso: Error: element(s) not found
+  percurso: 21-6593 · ClickUp · locator.click: Timeout 10000ms exceeded. · - waiting for getByRole('button', { name: /ClickUp · Conta sintética 1/ })
