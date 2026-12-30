@@ -1,0 +1,5 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "widget",
+  "action": "situacao"
+}
