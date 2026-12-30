@@ -1,0 +1,18 @@
+capturas: 16 · 2.1 MB
+roteiro: 12 passaram, 0 falharam, 0 pulados
+MS-29/Site/criar-claro-1440.png
+MS-29/Site/criar-claro-390.png
+MS-29/Site/criar-grafite-1440.png
+MS-29/Site/criar-grafite-390.png
+MS-29/Site/definir-senha-claro-1440.png
+MS-29/Site/definir-senha-claro-390.png
+MS-29/Site/definir-senha-grafite-1440.png
+MS-29/Site/definir-senha-grafite-390.png
+MS-29/Site/entrar-claro-1440.png
+MS-29/Site/entrar-claro-390.png
+MS-29/Site/entrar-grafite-1440.png
+MS-29/Site/entrar-grafite-390.png
+MS-29/Site/recuperar-claro-1440.png
+MS-29/Site/recuperar-claro-390.png
+MS-29/Site/recuperar-grafite-1440.png
+MS-29/Site/recuperar-grafite-390.png
