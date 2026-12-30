@@ -1,0 +1,169 @@
+capturas: 14 · 0.5 MB
+roteiro: 1 passaram, 2 falharam, 3 pulados
+vermelho: [memoria] reunioes-ms17-capturas.spec.ts › capturas da reunião e da revisão de tarefas
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  -  1
++ Received  + 87
+
+- Array []
++ Array [
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(255, 255, 255)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(28, 29, 33)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "fora da navegação por teclado",
++     "elemento": "div",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(28, 29, 33)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(28, 29, 33)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(28, 29, 33)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "fora da navegação por teclado",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000001",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "1.282",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000001",
++     "tipo": "contorno",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "fora da navegação por teclado",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000002",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "1.282",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000002",
++     "tipo": "contorno",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++ ]
+vermelho: [memoria] reunioes-ms17-capturas.spec.ts › capturas da reunião sem resumo e da reunião ausente
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  -  1
++ Received  + 52
+
+- Array []
++ Array [
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "fora da navegação por teclado",
++     "elemento": "div",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(28, 29, 33)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "fora da navegação por teclado",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000001",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "1.282",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000001",
++     "tipo": "contorno",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "fora da navegação por teclado",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000002",
++     "tipo": "foco",
++   },
++   Object {
++     "detalhe": "1.282",
++     "elemento": "li#fala-00000000-0000-4000-8000-000000000002",
++     "tipo": "contorno",
++   },
++   Object {
++     "detalhe": "3px/0px/rgb(48, 75, 198)",
++     "elemento": "button",
++     "tipo": "foco",
++   },
++ ]
+MS-17/reuniao-pronta-claro-1440.png
+MS-17/reuniao-vazia-claro-1440.png
+MS-17/timbro-dispositivos-claro-1440.png
+MS-17/timbro-dispositivos-claro-390.png
+MS-17/timbro-dispositivos-grafite-1440.png
+MS-17/timbro-dispositivos-grafite-390.png
+MS-17/timbro-encerrar-conexao-claro-1440.png
+MS-17/timbro-encerrar-conexao-claro-390.png
+MS-17/timbro-encerrar-conexao-grafite-1440.png
+MS-17/timbro-encerrar-conexao-grafite-390.png
+MS-17/timbro-envios-claro-1440.png
+MS-17/timbro-envios-claro-390.png
+MS-17/timbro-envios-grafite-1440.png
+MS-17/timbro-envios-grafite-390.png
