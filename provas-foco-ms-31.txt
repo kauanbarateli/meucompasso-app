@@ -1,13 +1,13 @@
-provas/foco-ms-31 (aef3b267c30c58b1aaff2d195945670e38b25452): VERDE
-minutos: 6
+provas/foco-ms-31 (5feb8700272371f722cff0c0616b601daa4191c4): VERDE
+minutos: 7
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 344 s, 42 passaram, 0 falharam, 0 pulados
-  fase: [clickup] 9.9 s: tarefa trazida e aberta
-  fase: [clickup] 15.6 s: alteração descartada
-  fase: [clickup] 16.9 s: anotação guardada e comentário escrito
-  fase: [clickup] 19.8 s: comentário publicado
-  fase: [clickup] 20.8 s: envio que falhou e cancelamento
-  fase: [clickup] 23.8 s: duas versões da anotação
-  fase: [clickup] 24.8 s: leitura que falhou e pendência
-  fase: [clickup] 25.6 s: pessoas que mudaram
-  fase: [clickup] 26.4 s: criação revista, fim
+foco: success, 367 s, 42 passaram, 0 falharam, 0 pulados
+  fase: [clickup] 12.7 s: tarefa trazida e aberta
+  fase: [clickup] 18.4 s: alteração descartada
+  fase: [clickup] 20.9 s: anotação guardada e comentário escrito
+  fase: [clickup] 23.9 s: comentário publicado
+  fase: [clickup] 25.3 s: envio que falhou e cancelamento
+  fase: [clickup] 29.3 s: duas versões da anotação
+  fase: [clickup] 30.9 s: leitura que falhou e pendência
+  fase: [clickup] 32.0 s: pessoas que mudaram
+  fase: [clickup] 33.2 s: criação revista, fim
