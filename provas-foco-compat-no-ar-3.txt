@@ -1,0 +1,12 @@
+provas/foco-compat-no-ar-3 (f38bb97ce2b97d69ba862bf9cb5d14a938ae1481): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 143 s, 523 passaram, 2 falharam, 4 pulados
+  1x declara no inventário cada tabela do banco com titular ⇒ AssertionError: expected [ 'public.habit_characters', …(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario-exclusao.banco.test.ts:27:91 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work
+  1x [defeito] a leitura que não responde antes do envio não vira dúvida ⇒ AssertionError: expected 'uncertain' to be 'proposed' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-releitura-clickup.banco.test.ts:260:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.habit_characters",
+  diferença: +   "public.menu_preferences",
+  diferença: + ]
+  medida 1x {"bytes":736436,"duracao_ms":136,"reuniao_ms":14400000}
