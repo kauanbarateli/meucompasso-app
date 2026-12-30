@@ -1,0 +1,97 @@
+/* Medidas do quadro "Próximos avisos" (6-98): janela de 484, linhas de 450×54 com passo 56. */
+.botao.avisos-sino {
+  position: relative;
+  min-height: var(--mc-size-40);
+  width: var(--mc-size-40);
+  height: var(--mc-size-40);
+  padding: 0;
+  border-radius: var(--mc-radius-9);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+}
+/* Uma escolha por linha: lado a lado, os rótulos encostavam um no outro. */
+.avisos-preferencias .selecao {
+  display: flex;
+  width: fit-content;
+}
+.avisos-numero {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 var(--mc-space-4);
+  border-radius: var(--mc-radius-9);
+  background: var(--mc-texto-principal);
+  color: var(--mc-superficie-painel);
+  font: var(--mc-type-mini);
+  line-height: var(--mc-size-18);
+}
+.avisos-janela.dialogo {
+  width: min(484px, calc(100vw - var(--mc-space-32)));
+}
+.avisos-janela .dialogo-corpo {
+  padding-bottom: var(--mc-space-28);
+}
+.avisos-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+/* As linhas passam 11 além do corpo, como no quadro: x17 na janela de 484. */
+.avisos-lista {
+  margin: 0 calc(-1 * var(--mc-space-11));
+  padding: 0;
+  list-style: none;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.avisos-lista li + li {
+  margin-top: var(--mc-space-2);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+.avisos-linha {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) 17px;
+  align-items: center;
+  gap: var(--mc-space-12);
+  width: 100%;
+  min-height: 54px;
+  padding: var(--mc-space-8) var(--mc-space-12);
+  border: 0;
+  border-radius: var(--mc-radius-8);
+  background: none;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+  text-align: left;
+  cursor: pointer;
+}
+.avisos-linha:hover {
+  background: var(--mc-superficie-botao);
+}
+.avisos-linha:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: calc(-1 * var(--mc-foco-largura));
+}
+.avisos-linha svg {
+  width: 100%;
+  height: auto;
+}
+/* Nome longo quebra, e a data vai para a segunda linha. */
+.avisos-texto {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mc-space-8);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.avisos-aberto h3 {
+  margin: 0 0 var(--mc-space-8);
+  font: var(--mc-type-chamada);
+  overflow-wrap: anywhere;
+}
+.avisos-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  margin-top: var(--mc-space-16);
+}
