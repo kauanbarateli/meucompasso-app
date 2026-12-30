@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms-26-marca (eba3a7177c2e20016eebcb2764373ebd76eea2ef): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
