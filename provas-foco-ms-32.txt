@@ -1,0 +1,13 @@
+provas/foco-ms-32 (77aff2ac47472e740c4f3c75051edaef427244ad): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 72 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  telas/menu-resumos.tsx(60,54): error TS2345: Argument of type '{ hoje: DiaCivil; fuso: Fuso; habitos: { id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: ...; paradas: ...; marcas: ...; estudo: ...; }[]; }' is not 
+  Types of property 'habitos' are incompatible.
+  Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }[]' is not assignable to type 'readonly Hab
+  Type '{ id: Id; version: number; nome: string; icone: "book" | "flame" | "graduation" | "sprout" | "steps" | "target"; inicio: DiaCivil; metas: { desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]; paradas: ...; marcas: ...; estudo: ...; }' is not assignable to type 'HabitoGuardado
+  Types of property 'metas' are incompatible.
+  Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }[]' is not assignable to type 'readonly Meta[]'.
+  Type '{ desde: DiaCivil; vezes: number; escolhidos?: number | undefined; }' is not assignable to type 'Meta' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'escolhidos' are incompatible.
