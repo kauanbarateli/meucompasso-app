@@ -1,0 +1,12 @@
+capturas: 10 · 0.5 MB
+roteiro: 5 passaram, 0 falharam, 0 pulados
+MS-30/Mac/horario-claro-1280.png
+MS-30/Mac/horario-grafite-1280.png
+MS-30/Mac/links-claro-900.png
+MS-30/Mac/links-grafite-900.png
+MS-30/Mac/tema-claro-900.png
+MS-30/Mac/tema-grafite-900.png
+MS-30/Site/links-claro-390.png
+MS-30/Site/links-grafite-390.png
+MS-30/Site/tema-claro-390.png
+MS-30/Site/tema-grafite-390.png
