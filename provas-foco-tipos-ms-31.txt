@@ -1,14 +1,14 @@
-provas/foco-tipos-ms-31 (2187656f14b94bde73ed4761bab418cc63b71448): VERMELHO
+provas/foco-tipos-ms-31 (a69cabae715abb7a7b86ef928b43e05742597e1b): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 34 s
+tipos: failure, 41 s
   $ tsc -b
   $ biome check --error-on-warnings .
   .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      1 │ {·"testes":·["apps/mac/tests/conexoes-no-mac.test.ts"]·}
-        │  +                                                    +
-  Checked 2428 files in 2s. No fixes applied.
+      1 │ {·"testes":·["packages/cliente/tests/mac.test.ts"]·}
+        │  +                                                +
+  Checked 2428 files in 3s. No fixes applied.
   Found 1 error.
   check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Some errors were emitted while running checks.
