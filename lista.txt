@@ -1,0 +1,74 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 6 falharam, 0 pulados
+vermelho: [next] captura-visao.spec.ts › a captura mantém o rascunho e escolhe o destino na mesma janela
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] captura-visao.spec.ts › o valor no nome de uma conta fica fora da lista, do detalhe e do leitor de tela
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] captura-visao.spec.ts › a busca conserva o foco, a seleção pelo teclado e uma única janela
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] captura-visao.spec.ts › a recusa de acesso esconde os avisos e os destinos das capturas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] captura-visao.spec.ts › a busca preserva a consulta na falha e ao perder acesso
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] captura-visao.spec.ts › Ver mais conserva o foco e aponta o primeiro item novo mesmo no segundo grupo
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
