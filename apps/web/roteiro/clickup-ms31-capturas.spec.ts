@@ -1,10 +1,11 @@
 // capturas: MS-31 --project=next
 // ClickUp dentro do app: o campo da chave, a janela da conta e a etapa das contas, com dados
 // inventados e sem contato com o ClickUp.
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { ENDERECOS_DAS_SECOES } from "../telas/enderecos.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { criarConta, entrar, expect, test } from "./casca.ts";
+import { type Acesso, criarConta, expect, test } from "./casca.ts";
+import { subirComCofre } from "./servico-com-cofre.ts";
 
 test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
 
@@ -67,6 +68,38 @@ const COM_TAREFAS = {
   ],
 };
 
+// O serviço comum das capturas tem a data parada, e a sessão aberta nele já nasce vencida para o
+// navegador. Este sobe a mesma compilação com o relógio de verdade.
+let servico: Awaited<ReturnType<typeof subirComCofre>> | undefined;
+test.beforeAll(async () => {
+  servico = await subirComCofre("start", crypto.randomUUID());
+});
+test.afterAll(async () => {
+  await servico?.parar();
+});
+
+/** Abre uma página já com a sessão da conta, sem passar pelo Painel. */
+async function comSessao(browser: Browser, acesso: Acesso, fazer: (page: Page) => Promise<void>) {
+  const origem = servico?.origem ?? "";
+  const contexto = await browser.newContext({
+    baseURL: origem,
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await contexto.newPage();
+    const sessao = await page.request.post("/api/entrar", {
+      headers: { origin: origem },
+      data: { email: acesso.email, senha: acesso.senha },
+    });
+    expect(sessao.ok()).toBe(true);
+    await fazer(page);
+  } finally {
+    await contexto.close();
+  }
+}
+
 async function responder(page: Page, conexoes: object[], catalogo: object = SEM_ESCOLHA) {
   await page.route("**/api/v1/consultas/contasConectadas", (rota) =>
     rota.fulfill({ json: { data: { servicos: [CLICKUP], conectando: [], conexoes } } }),
@@ -101,50 +134,53 @@ async function fotografar(page: Page, tela: string, estado: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-test("o campo da chave", async ({ app, page, casca, browserName }) => {
+test("o campo da chave", async ({ browser, casca, browserName }) => {
   test.skip(casca !== "next" || browserName !== "chromium");
-  await app.abrir();
-  await responder(page, []);
-  await page.goto(ENDERECOS_DAS_SECOES.conexoes);
-  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "ClickUp", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Conectar e trazer minhas tarefas" }),
-  ).toBeVisible();
-  await fotografar(page, "chave", "vazia");
+  await comSessao(browser, await criarConta(), async (page) => {
+    await responder(page, []);
+    await page.goto(ENDERECOS_DAS_SECOES.conexoes);
+    await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "ClickUp", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Conectar e trazer minhas tarefas" }),
+    ).toBeVisible();
+    await fotografar(page, "chave", "vazia");
+  });
 });
 
 for (const [estado, catalogo, botao] of [
   ["sem-escolha", SEM_ESCOLHA, "Trazer minhas tarefas"],
   ["com-tarefas", COM_TAREFAS, "Atualizar agora"],
 ] as const) {
-  test(`a janela do ClickUp ${estado}`, async ({ app, page, casca, browserName }) => {
+  test(`a janela do ClickUp ${estado}`, async ({ browser, casca, browserName }) => {
     test.skip(casca !== "next" || browserName !== "chromium");
-    await app.abrir();
-    await responder(page, [CONTA], catalogo);
-    await page.goto(ENDERECOS_DAS_SECOES.conexoes);
-    await page.getByRole("button", { name: /ClickUp · Conta sintética/ }).click();
-    await expect(page.getByRole("button", { name: botao, exact: true })).toBeVisible();
-    await fotografar(page, "janela", estado);
-    if (estado !== "com-tarefas") return;
-    await page.getByText("Filtrar por espaço ou lista").click();
-    await expect(page.getByRole("checkbox", { name: "Entregas" })).toBeChecked();
-    await fotografar(page, "janela", "filtro-aberto");
+    await comSessao(browser, await criarConta(), async (page) => {
+      await responder(page, [CONTA], catalogo);
+      await page.goto(ENDERECOS_DAS_SECOES.conexoes);
+      await page.getByRole("button", { name: /ClickUp · Conta sintética/ }).click();
+      await expect(page.getByRole("button", { name: botao, exact: true })).toBeVisible();
+      await fotografar(page, "janela", estado);
+      if (estado !== "com-tarefas") return;
+      await page.getByText("Filtrar por espaço ou lista").click();
+      await expect(page.getByRole("checkbox", { name: "Entregas" })).toBeChecked();
+      await fotografar(page, "janela", "filtro-aberto");
+    });
   });
 }
 
-test("a etapa das contas com o ClickUp conectado", async ({ page, casca, browserName }) => {
+test("a etapa das contas com o ClickUp conectado", async ({ browser, casca, browserName }) => {
   test.skip(casca !== "next" || browserName !== "chromium");
   const acesso = await criarConta("America/Sao_Paulo", { comConfiguracao: true });
-  await entrar(page, acesso);
-  await responder(page, [CONTA]);
-  await page.goto("/primeiro-acesso");
-  await page.getByRole("button", { name: "Vamos começar", exact: true }).click();
-  await page.getByRole("button", { name: "Usar só o nome", exact: true }).click();
-  await expect(page.getByText("Etapa 2 de 4")).toBeVisible();
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Conta conectada", exact: true }),
-  ).toBeVisible();
-  await fotografar(page, "etapa-contas", "conectada");
+  await comSessao(browser, acesso, async (page) => {
+    await responder(page, [CONTA]);
+    await page.goto("/primeiro-acesso");
+    await page.getByRole("button", { name: "Vamos começar", exact: true }).click();
+    await page.getByRole("button", { name: "Usar só o nome", exact: true }).click();
+    await expect(page.getByText("Etapa 2 de 4")).toBeVisible();
+    await page.getByRole("button", { name: "Continuar", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Conta conectada", exact: true }),
+    ).toBeVisible();
+    await fotografar(page, "etapa-contas", "conectada");
+  });
 });
