@@ -1,0 +1,21 @@
+{
+  "name": "@app/testes",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ambiente": "./ambiente.ts",
+    "./modulo": "./modulo.ts",
+    "./banco-local": "./banco-local.ts",
+    "./portas": "./portas.ts"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/conectores": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "kysely": "0.29.10",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}
