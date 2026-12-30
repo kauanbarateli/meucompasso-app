@@ -1560,7 +1560,8 @@ test("ClickUp no app: um campo e um botão ligam a conta, sem abrir o navegador"
 }) => {
   await page.goto("/ajustes/conexoes");
   await comClickUpNoServico(page);
-  await expect(page.getByText(/é feita no navegador/)).toHaveCount(0);
+  // Ajustes mostra outras frases do navegador, a da exclusão e a do e-mail: aqui conta a da conexão.
+  await expect(page.getByText(/A conexão.* é feita no navegador/)).toHaveCount(0);
 
   await abrirOCampoDaChave(page);
   await campoDaChave(page).fill(CHAVE_SINTETICA);
