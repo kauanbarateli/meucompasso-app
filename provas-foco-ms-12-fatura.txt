@@ -1,0 +1,4 @@
+provas/foco-ms-12-fatura (bb2bb10e704c2cba593867f6c0e18d684f5b856e): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 165 s, 12 passaram, 0 falharam, 0 pulados
