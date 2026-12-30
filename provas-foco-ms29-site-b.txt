@@ -1,0 +1,4 @@
+provas/foco-ms29-site-b (a4d6c6025ead7789e1f7172ccc8b332b2ba6fdee): VERDE
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 495 s, 140 passaram, 0 falharam, 12 pulados
