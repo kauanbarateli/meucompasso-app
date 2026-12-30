@@ -1,0 +1,4 @@
+provas/foco-tipos-ms35 (52e8cc59132070f06d1fe2e6e43c36f4c9e3a9fd): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 37 s
