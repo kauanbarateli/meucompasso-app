@@ -1,0 +1,4 @@
+provas/foco-ms30-painel-c (bb12830a9b59ecf2414494ad56ba4d9d155e3d66): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 190 s, 141 passaram, 0 falharam, 4 pulados
