@@ -1,0 +1,4 @@
+provas/foco-p2d-telas (2184e7a701dfbadf2564536d7651461f2a9caf3a): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 422 s, 163 passaram, 0 falharam, 64 pulados
