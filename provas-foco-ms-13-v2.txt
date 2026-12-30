@@ -1,0 +1,4 @@
+provas/foco-ms-13-v2 (99ea43da356753d156aa87df3b7232d8f0e58027): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 276 s, 58 passaram, 0 falharam, 16 pulados
