@@ -1,0 +1,3 @@
+# Fila de trabalhos dentro do próprio banco
+
+**Proposta.** O trabalho pendente é gravado na mesma transação da mudança que o originou, então não existe mudança sem trabalho nem trabalho sem mudança. Quem dispara a fila é o próprio uso, logo depois de cada resposta, com uma reserva a cada 30 minutos pelo agendamento da hospedagem. Um relógio dentro do banco dispararia com mais precisão, mas só funciona com o banco acordado, e isso gastaria a franquia do mês ([ADR 0023](0023-neon-como-banco.md)). O preço é que um trabalho com hora marcada pode atrasar até 45 minutos quando ninguém está usando o produto. Uma fila gerenciada escalaria melhor, mas traria outro fornecedor e a chance de gravar em um lado e falhar no outro.
