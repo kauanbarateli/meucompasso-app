@@ -1,0 +1,4 @@
+provas/foco-ms34-regras-a (e9a348fb93bd716aa2637192c5c8d92a09658d2e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 40 s, 125 passaram, 0 falharam, 0 pulados
