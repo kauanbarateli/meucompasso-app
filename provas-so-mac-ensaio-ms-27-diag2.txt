@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms-27-diag2 (7680240c2ecce723d23961c888fecab57b877636): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
