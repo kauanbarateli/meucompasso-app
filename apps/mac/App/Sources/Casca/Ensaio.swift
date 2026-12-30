@@ -29,6 +29,7 @@
                 }
             }
             Task {
+                marcaMs27("responder")
                 responder(["pronto": true, "janela": janela.windowNumber])
                 for await linha in ordens {
                     guard let ordem = try? JSONSerialization.jsonObject(with: Data(linha.utf8)) as? [String: String]

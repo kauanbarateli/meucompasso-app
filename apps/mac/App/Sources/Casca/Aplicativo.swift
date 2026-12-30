@@ -6,6 +6,13 @@ import ShellKit
 import ResumoWidget
 import WebKit
 
+/// Só no commit de prova do MS-27: diz até onde a abertura chegou.
+func marcaMs27(_ passo: String) {
+    #if ENSAIO
+        try? FileHandle.standardOutput.write(contentsOf: Data("ms27: \(passo)\n".utf8))
+    #endif
+}
+
 /// O app: uma janela com o pacote, os menus e de onde vêm os dados.
 @MainActor
 public final class Aplicativo: NSObject, NSApplicationDelegate {
@@ -31,6 +38,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         let app = NSApplication.shared
         let delegado = Aplicativo()
         app.delegate = delegado
+        marcaMs27("rodar")
         app.setActivationPolicy(.regular)
         // `NSApplication.delegate` é fraco.
         withExtendedLifetime(delegado) { app.run() }
@@ -51,6 +59,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             print("\(pasta.path)\n\(criada?.timeIntervalSince1970 ?? 0)")
             exit(0)
         }
+        marcaMs27("lancou")
         NSWindow.allowsAutomaticWindowTabbing = false
         guard let recursos = pacoteDoApp.resourceURL else { return NSApp.terminate(nil) }
         _ = try? FileManager.default.createDirectory(at: pastaDeDados(), withIntermediateDirectories: true)
@@ -69,7 +78,9 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             abrirExterno = { ensaio.anotar($0) }
         #endif
 
+        marcaMs27("ligar")
         let ligacao = ligar(abrirExterno: abrirExterno)
+        marcaMs27("ligou")
         // Tudo o que é de conta fica separado por serviço: trocar o app de um para outro não leva
         // cópia, fila nem saída pendente.
         let doServico = DadosDoServico(raiz: pastaDeDados(), origem: ligacao.origem)
@@ -89,6 +100,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             casca.drive = DriveNoMac(cliente: cliente, origem: origem, bucket: bucket,
                 raiz: doServico.pasta.appendingPathComponent("transferencias", isDirectory: true))
         }
+        marcaMs27("casca")
         casca.marcaDaSaida = SaidaEmAndamento(pasta: doServico.pasta)
         casca.atualizacao = atualizacao()
         // O ensaio não toca na central de notificações: o relatório dele não pede permissão a ninguém.
@@ -114,6 +126,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             status?.atualizar(resumo)
             if resumo != nil { self?.abrirTarefaDoWidgetSePermitida() }
         }
+        marcaMs27("barra")
         self.statusDaBarra = status
         let captura = JanelaDeCaptura(casca: casca)
         self.janelaDeCaptura = captura
@@ -123,6 +136,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         }
         casca.abrirEntradaDaCaptura = { [weak self] in self?.voltarParaAFrente() }
         let atalho = AtalhoDeCaptura { [weak captura] in captura?.abrir() }
+        marcaMs27("atalho")
         self.atalhoDeCaptura = atalho
         casca.abrirAjustesDaCaptura = { [weak atalho] in atalho?.ajustes() }
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
@@ -131,6 +145,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MenuPrincipal.montar(
             nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia,
             canalDeTeste: casca.atualizacao?.canalDeTeste, temWidget: casca.widget != nil)
+        marcaMs27("janela")
         self.janela = janela
         if casca.temSaidaPorTerminar {
             Task {
@@ -145,6 +160,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         if atalho.ocupado { atalho.ajustes() }
         #if ENSAIO
             janela.orderFront(nil)
+            marcaMs27("comecar")
             ensaio.comecar(casca: casca, janela: janela, pastaDeDados: pastaDeDados())
         #else
             janela.makeKeyAndOrderFront(nil)

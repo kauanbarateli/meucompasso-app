@@ -4,7 +4,7 @@
  */
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { cp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import { homedir } from "node:os";
@@ -164,14 +164,66 @@ async function abrir(pasta: string, { semRede = false } = {}): Promise<App> {
     if (proximo) proximo(resposta);
     else respostas.push(resposta);
   });
+  // Commit de prova do MS-27: a abertura que não responde conta onde parou.
+  const porque = () => {
+    const partes = [`saiu=${processo.exitCode}/${processo.signalCode}`];
+    partes.push(`saida=${escrito.replaceAll("\n", " | ").slice(-500)}`);
+    try {
+      const pasta = `${homedir()}/Library/Logs/DiagnosticReports`;
+      const quedas = readdirSync(pasta).filter((nome) => nome.endsWith(".ips"));
+      partes.push(`quedas=${quedas.length}:${quedas.join(",").slice(0, 120)}`);
+      const nome = quedas.find((um) => um.startsWith(arquivo));
+      if (nome) {
+        const bruto = readFileSync(join(pasta, nome), "utf8");
+        const queda = JSON.parse(bruto.slice(bruto.indexOf("\n") + 1));
+        const linha = (queda.threads ?? []).find((uma: { triggered?: boolean }) => uma.triggered);
+        const quadros = (linha?.frames ?? [])
+          .map((quadro: { symbol?: string }) => quadro.symbol)
+          .filter(Boolean)
+          .slice(0, 8);
+        partes.push(
+          `queda=${queda.exception?.type} ${queda.termination?.indicator ?? ""} ${JSON.stringify(queda.asi ?? {}).slice(0, 200)} em ${quadros.join(" < ").slice(0, 400)}`,
+        );
+      }
+    } catch (erro) {
+      partes.push(`quedas: ${String(erro).slice(0, 100)}`);
+    }
+    try {
+      const registro = execFileSync(
+        "/usr/bin/log",
+        [
+          "show",
+          "--last",
+          "1m",
+          "--style",
+          "compact",
+          "--predicate",
+          `eventMessage CONTAINS "${arquivo}" AND (eventMessage CONTAINS "deny" OR eventMessage CONTAINS "rror" OR eventMessage CONTAINS "crash")`,
+        ],
+        { encoding: "utf8", timeout: 8_000, maxBuffer: 20_000_000 },
+      );
+      partes.push(
+        `registro=${registro
+          .split("\n")
+          .slice(1, 5)
+          .map((l) => l.slice(24, 200))
+          .join(" | ")}`,
+      );
+    } catch (erro) {
+      partes.push(`registro: ${String(erro).slice(0, 80)}`);
+    }
+    return partes.join(" ;; ").slice(0, 1400);
+  };
   const ler = (pedido = "abrir") =>
     new Promise<Record<string, unknown>>((pronto, falhou) => {
       const pronta = respostas.shift();
       if (pronta) return pronto(pronta);
-      const prazo = setTimeout(
-        () => falhou(new Error(`O app não respondeu em 20 s a: ${pedido}`)),
-        20_000,
-      );
+      // O primeiro lançamento num Mac novo pode demorar: a abertura espera mais.
+      const limite = pedido === "abrir" ? 45_000 : 20_000;
+      const prazo = setTimeout(() => {
+        const detalhe = pedido === "abrir" ? ` :: ${porque()}` : "";
+        falhou(new Error(`O app não respondeu em ${limite / 1000} s a: ${pedido}${detalhe}`));
+      }, limite);
       espera.push((resposta) => {
         clearTimeout(prazo);
         pronto(resposta);
