@@ -404,10 +404,11 @@ describe("a chave que vem do aplicativo do Mac", () => {
       { trazer: true },
       { rotas: comSessao(doMac(p.titular)), cabecalhos: cabecalhos(p) },
     );
+    expect(fim.status).toBe(200);
+    // Antes da fila: depois da carga, quem marca a conexão é o trabalho.
+    expect(await linhas("connections", p)).toMatchObject([{ changed_channel: "mac" }]);
     await executarFila();
 
-    expect(fim.status).toBe(200);
-    expect(await linhas("connections", p)).toMatchObject([{ changed_channel: "mac" }]);
     expect(await recebidas(p)).toHaveLength(6);
   });
 

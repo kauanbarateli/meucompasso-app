@@ -65,6 +65,8 @@ async function atualizarEspacos(page: Page, detalhe: Locator) {
   const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
   const buscando = detalhe.getByText("Buscando espaços e listas…");
   try {
+    // Os espaços moram no filtro opcional, que abre fechado.
+    await detalhe.getByText("Filtrar por espaço ou lista").click();
     await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
     await expect(buscando.or(espaco).first()).toBeVisible();
     // Demora não derruba. Se a fila falhar, o aviso de busca some e a falha diz o que a janela mostra.
@@ -81,9 +83,8 @@ async function atualizarEspacos(page: Page, detalhe: Locator) {
 async function abrirTarefaDoClickUp(page: Page) {
   const { linha, detalhe } = await abrirJanelaDoClickUp(page);
   await esperarAsTarefas(page, detalhe);
-  // Escolher espaços é um filtro opcional: já vem tudo marcado.
-  await detalhe.getByText("Filtrar por espaço ou lista").click();
   const espaco = await atualizarEspacos(page, detalhe);
+  // Escolher espaços é um filtro opcional: já vem tudo marcado.
   await expect(espaco).toBeChecked();
   await expect(detalhe.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
   const agrupamento = detalhe.getByRole("combobox", { name: "Aberta" });

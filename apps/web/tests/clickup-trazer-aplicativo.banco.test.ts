@@ -112,13 +112,14 @@ it("com o acesso do aparelho, a chave conecta e as tarefas chegam sozinhas", asy
   );
   expect(resposta.status).toBe(200);
   expect(await resposta.json()).toMatchObject({ situacao: "conectada" });
-  for (let volta = 0; volta < 3; volta++) await app.executor.executar();
-
   const linhas = (tabela: string) =>
     ambiente.comoAdmin(`SELECT * FROM ${tabela} WHERE owner_id = $1`, [titular]);
+  // Antes da fila: depois da carga, quem marca a conexão é o trabalho.
   expect(await linhas("connections")).toMatchObject([
     { service: "clickup", changed_channel: "mac" },
   ]);
+  for (let volta = 0; volta < 3; volta++) await app.executor.executar();
+
   expect(await linhas("clickup_task_access")).toHaveLength(1);
   expect(semRede).not.toHaveBeenCalled();
 });
