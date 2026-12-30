@@ -1,0 +1,4 @@
+provas/foco-gmail-ms-16 (6d26df563b257c1930874c90377c12e5e9cc9440): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 193 s, 9 passaram, 0 falharam, 0 pulados
