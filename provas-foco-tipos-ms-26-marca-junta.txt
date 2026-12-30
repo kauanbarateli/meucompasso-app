@@ -1,0 +1,4 @@
+provas/foco-tipos-ms-26-marca-junta (5c65a3d58781d7dbda989feae850375604ab5c2e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 28 s
