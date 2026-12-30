@@ -1,0 +1,4 @@
+provas/foco-j-perfis (f240854ffddd95169a83697026f85a05d5065dd6): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 110 s, 15 passaram, 0 falharam, 6 pulados
