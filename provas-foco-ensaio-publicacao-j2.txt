@@ -1,0 +1,75 @@
+provas/foco-ensaio-publicacao-j2 (bf693692fd396ec6c55ec1eabf92364c1ce12ac2): VERMELHO
+minutos: 112
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 6668 s
+  (o ensaio não terminou; o fim da saída)
+       ✓ N4 · reconectar uma conta ativa com o provedor fora: uma chamada por rodada 1407ms
+       ✓ N9 · autorização da mesma conta que volta depois da desconexão: nada fica vivo na origem 1030ms
+       ✓ N10 · reconectar troca a credencial: a anterior também morre ao desconectar 753ms
+       ✓ desligar durante a gravação de uma página não dá impasse, e nenhuma tarefa sobra 2030ms
+       ✓ uma reunião sem combinado não mostra sugestão nenhuma 640ms
+       ✓ sessão sem conta não vira Painel: vai ao aceite, onde a conta nasce 459ms
+       ✓ dois aparelhos: o mesmo campo entra em conflito, outro campo grava 336ms
+         ✓ menor: a reproposta continua esperando o prazo do envio 600ms
+         ✓ maior: não estica o que foi gravado 652ms
+         ✓ menor: 'nada mudou' também espera o prazo do envio 395ms
+         ✓ passa a declarar um: o que saiu sem limite continua sem limite 572ms
+         ✓ encurta: 'nada mudou' não vale antes do fim gravado 407ms
+         ✓ alonga: o que saiu com prazo curto prova no prazo curto 457ms
+       ✓ desligar durante a primeira autorização de fotos vale: o retorno não as liga 1303ms
+       ✓ desligar o Drive com outra autorização aberta vale: o retorno não o liga de novo 1113ms
+    (node:495372) DeprecationWarning: Client.activeQuery is deprecated and will be removed in pg@9.0
+    (node:495372) DeprecationWarning: Client.queryQueue is deprecated and will be removed in pg@9.0.
+         ✓ o papel da pessoa não alcança nenhuma tabela de identity 472ms
+         ✓ o mês tem um orçamento só: o segundo é recusado e nada muda 382ms
+         ✓ aporte é registro: não vira gasto, lançamento nem muda saldo 488ms
+       ✓ pedirPasseDoCofre: B, com a própria prova, não recebe passe do Cofre de A 1131ms
+       ✓ abrirCofrePorRecuperacao: B não recebe o envelope de recuperação de A 911ms
+       ✓ bloquearCofre: B não bloqueia o Cofre de A, nem com o passe de A na mão 1204ms
+       ✓ os metadados públicos são iguais para duas sessões: ../app/.well-known/oauth-authorization-server/oauth/route.ts 720ms
+       ✓ navegador e Mac pagam a mesma conta: há uma baixa e um lançamento 842ms
+       ✓ dois Macs na mesma revisão ao mesmo tempo: uma entra, a outra é antiga 994ms
+    stdout | apps/web/tests/aviso-email.banco.test.ts > a reserva não entrega quando o estado muda: nao_confirmado
+    stdout | apps/web/tests/aviso-email.banco.test.ts > a reserva não entrega quando o estado muda: pago
+    stdout | apps/web/tests/aviso-email.banco.test.ts > a reserva não entrega quando o estado muda: desligado
+       ✓ a reserva não entrega quando o estado muda: nao_confirmado 458ms
+       ✓ a reserva não entrega quando o estado muda: pago 448ms
+       ✓ a reserva não entrega quando o estado muda: desligado 516ms
+       ✓ a limpeza que larga a operação avisa a proposta: confirmada não fica enviando 538ms
+       ✓ semente 1: saldos, resultado e linhas do mês são os de antes 670ms
+       ✓ semente 2: saldos, resultado e linhas do mês são os de antes 542ms
+       ✓ semente 3: saldos, resultado e linhas do mês são os de antes 711ms
+       ✓ S4 trinta dias sem autorização: saem nomes, ficam escolhas, voltam ao reconectar 1733ms
+       ✓ guarda a descrição nova em operação aberta, mas não grava a anterior em nenhuma tabela 1380ms
+       ✓ nenhuma tabela fora dos módulos referencia a de um módulo 381ms
+    error: terminating connection due to administrator command
+    Serialized Error: { length: 116, severity: 'FATAL', code: '57P01', detail: undefined, hint: undefined, position: undefined, internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, data
+    ✖ compatibilidade com 1835d0fa263d (763.1 s)
+    ensaio: 34a52fd5477e falhou em 2128.7 s
+    Falhou no passo compatibilidade com 1835d0fa263d: publicação: compatibilidade saiu com 1.
+  ### C no ensaio
+  ```
+  ✔ variáveis do Google (0.0 s)
+  ✔ alvo (0.1 s)
+  ✔ versão 34a52fd5477e (0.7 s)
+  ✔ verificar (1337.4 s)
+  ✔ segredos (2.0 s)
+  ✔ compilar (24.1 s)
+    a aplicar: 202701020000_posicao_da_tarefa.sql
+  ✔ prévia da migração (0.0 s)
+  ✔ o que está no ar (0.0 s)
+  ✖ compatibilidade com 1835d0fa263d (763.1 s)
+  ensaio: 34a52fd5477e falhou em 2128.7 s
+  Falhou no passo compatibilidade com 1835d0fa263d: publicação: compatibilidade saiu com 1.
+  ```
+  FALHOU: C parou no passo de migrar do ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:138
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: C parou no passo de migrar do ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:138:24)
+      at Object.defeito (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:674:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:935:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:964:42
+  Node.js v26.13.0
