@@ -1,0 +1,4 @@
+provas/foco-ms-26-marca-pacote (ea70e2d55827b73a5fb35dd34a857a0e4b208ba6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 14 passaram, 0 falharam, 0 pulados
