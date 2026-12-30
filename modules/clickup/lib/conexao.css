@@ -9,6 +9,11 @@
   gap: var(--mc-space-16);
 }
 
+/* O espaço e as listas dele andam juntos. */
+li.clickup-espaco {
+  gap: 0;
+}
+
 /* Separada das permissões da conta, que vêm acima. */
 .conexoes-calendarios.clickup-conexao {
   padding-block-start: var(--mc-space-16);
@@ -65,8 +70,8 @@
   gap: 0;
 }
 
+/* A linha já tem a altura da caixa de marcar: sem folga a mais, como na lista de calendários. */
 .clickup-conexao .lista > li {
-  padding-block: var(--mc-space-8);
   overflow-wrap: anywhere;
 }
 
