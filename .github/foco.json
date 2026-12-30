@@ -1,0 +1,1 @@
+{"roteiros": ["financas-extrato-memoria.spec.ts", "financas-extrato.spec.ts", "financas-figma.spec.ts", "financas-rascunho.spec.ts", "financas-releitura.spec.ts", "financas-repeticao.spec.ts", "financas-resposta-perdida.spec.ts", "financas-visao.spec.ts"], "projetos": ["next", "safari", "memoria", "next-safari"], "vezes": 1, "testes": ["modules/financas/tests"]}

@@ -1,0 +1,113 @@
+.assistente-ajustes {
+  min-width: 0;
+}
+
+.assistente-ajustes p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistente-politica {
+  display: grid;
+  gap: var(--mc-space-12);
+  margin: var(--mc-space-16) 0;
+}
+
+.assistente-politica dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistente-politica dt,
+.assistente-fonte-nome {
+  font: var(--mc-type-chamada);
+}
+
+.assistente-fontes.lista {
+  margin: var(--mc-space-16) 0;
+}
+
+.assistente-fonte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-12) 0;
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.assistente-fonte > div {
+  min-width: 0;
+}
+
+.assistente-fonte-acoes,
+.assistente-estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-12);
+}
+
+.assistente-propostas {
+  display: grid;
+  gap: var(--mc-space-16);
+  margin: var(--mc-space-16) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistente-propostas li {
+  display: grid;
+  gap: var(--mc-space-8);
+  padding-top: var(--mc-space-12);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistente-proposta-campos {
+  display: grid;
+  gap: var(--mc-space-8);
+  margin: 0;
+}
+
+.assistente-proposta-campos dt {
+  font: var(--mc-type-chamada);
+}
+
+.assistente-proposta-campos dd {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.assistente-proposta-origem {
+  color: var(--mc-texto-apoio);
+}
+
+.assistente-regras {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistente-regra {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding: var(--mc-space-12) 0;
+}
+
+.assistente-regra > .assistente-fonte {
+  border-top: 0;
+}
+
+.assistente-regra summary {
+  cursor: pointer;
+  font: var(--mc-type-chamada);
+}
+
+.assistente-nova-regra {
+  display: grid;
+  gap: var(--mc-space-12);
+  margin-top: var(--mc-space-16);
+  padding-top: var(--mc-space-16);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
