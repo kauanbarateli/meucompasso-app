@@ -1,0 +1,30 @@
+capturas: 28 · 1.5 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS-34/Mac/sem-rede-claro-1280.png
+MS-34/Mac/sem-rede-claro-900.png
+MS-34/Mac/sem-rede-grafite-1280.png
+MS-34/Mac/sem-rede-grafite-900.png
+MS-34/Site/carregando-claro-1440.png
+MS-34/Site/carregando-claro-390.png
+MS-34/Site/carregando-grafite-1440.png
+MS-34/Site/carregando-grafite-390.png
+MS-34/Site/contas-claro-1440.png
+MS-34/Site/contas-claro-390.png
+MS-34/Site/contas-grafite-1440.png
+MS-34/Site/contas-grafite-390.png
+MS-34/Site/erro-claro-1440.png
+MS-34/Site/erro-claro-390.png
+MS-34/Site/erro-grafite-1440.png
+MS-34/Site/erro-grafite-390.png
+MS-34/Site/filtro-claro-1440.png
+MS-34/Site/filtro-claro-390.png
+MS-34/Site/filtro-grafite-1440.png
+MS-34/Site/filtro-grafite-390.png
+MS-34/Site/sem-acesso-claro-1440.png
+MS-34/Site/sem-acesso-claro-390.png
+MS-34/Site/sem-acesso-grafite-1440.png
+MS-34/Site/sem-acesso-grafite-390.png
+MS-34/Site/sem-rede-claro-1440.png
+MS-34/Site/sem-rede-claro-390.png
+MS-34/Site/sem-rede-grafite-1440.png
+MS-34/Site/sem-rede-grafite-390.png
