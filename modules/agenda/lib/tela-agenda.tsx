@@ -9,12 +9,13 @@ import {
   Esqueleto,
   Grupo,
   Icone,
+  Selecao,
   TelaEstado,
   tituloSemServico,
 } from "@app/ui";
-import { useEffect, useRef, useState } from "react";
-import { ocorrenciasNoDia } from "../dominio.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAbertura } from "./abertura.ts";
+import { resumoDaAgenda } from "./calendario.ts";
 import { CriarGoogle } from "./criar-google.tsx";
 import { DetalheExterno } from "./detalhe-externo.tsx";
 import type { JanelaAberta } from "./edicao.ts";
@@ -30,14 +31,8 @@ import {
   useMascaraDoFiltro,
 } from "./mascara-filtro.ts";
 import { AvisoDaAgendaNoMac, useAgendaNoMac } from "./no-mac.tsx";
-import {
-  diaCurto,
-  diaPorExtenso,
-  faltaRespostaDaAgenda,
-  type HorarioDaSemana,
-  mesDaSemana,
-  useSemanaDaAgenda,
-} from "./semana.ts";
+import { faltaRespostaDaAgenda, type HorarioDaSemana, useSemanaDaAgenda } from "./semana.ts";
+import { Calendario, Hoje, NavegacaoDaAgenda, type Vista } from "./visoes.tsx";
 
 const ENDERECO = "/agenda";
 
@@ -62,16 +57,14 @@ function intervaloDaSemana(inicio: DiaCivil, fimExclusivo: DiaCivil) {
   return `${de} a ${formato.format(new Date(fim))}`;
 }
 
-function TelaAgenda({
-  noEvento,
-  fusoInicial,
-}: {
-  noEvento?: NoEvento;
-  fusoInicial?: Fuso | null | undefined;
-}) {
+function TelaAgenda({ noEvento }: { noEvento?: NoEvento; fusoInicial?: Fuso | null | undefined }) {
   const cliente = useCliente();
   const { semInternet } = useAgendaNoMac();
   const [calendarios, mostrarCalendarios] = useState(false);
+  const [vista, mudarVista] = useState<Vista>("Semana");
+  const [feriados, mostrarFeriados] = useState(true);
+  const [atualizacoes, mostrarAtualizacoes] = useState(false);
+  const foco = useRef<string | null>(null);
   const [escolhendoDestino, escolherDestino] = useState(false);
   const [criandoNoGoogle, setCriandoNoGoogle] = useState(false);
   const { dados, erro, reler, irPara } = useSemanaDaAgenda();
@@ -174,10 +167,14 @@ function TelaAgenda({
           }),
         }
       : dados;
-  const compromissosDoDia =
-    dadosExibidos && dia
-      ? ocorrenciasNoDia(dadosExibidos.occurrences, dia, dadosExibidos.time_zone).length
-      : 0;
+  const resumo = dadosExibidos && !semAcesso ? resumoDaAgenda(dadosExibidos, agora) : undefined;
+  const vazio =
+    vista === "Semana" ? !dadosExibidos?.occurrences.length : dia && resumo?.quantidade(dia) === 0;
+  const filtro = mascara ?? dados?.google?.filter;
+  const semContas =
+    filtro &&
+    !filtro.own_visible &&
+    dados?.google?.accounts.every((conta) => filtro.hidden_connections.includes(conta.id));
   const podeEscolher = Boolean(
     !semAcesso && !semInternet && dados?.google_write_available && dados.google?.accounts.length,
   );
@@ -187,18 +184,43 @@ function TelaAgenda({
     escolherDestino(false);
     abrirJanela({ modo: "nova", posicao: { dia, minuto: 480 }, acionador });
   }
-  const quantidade =
-    compromissosDoDia === 1 ? "1 compromisso" : `${compromissosDoDia} compromissos`;
+  function selecionar(data: DiaCivil, alvo: string) {
+    // A leitura da semana desmonta a grade. Retomar o controle sem roubar o foco de uma janela.
+    foco.current = data !== dia || alvo === "Dia" ? alvo : null;
+    escolherDia(data);
+    if (!dentroDaSemana(data)) irPara(data);
+  }
+  useLayoutEffect(() => {
+    const alvo = foco.current;
+    if (!alvo || !dados) return;
+    foco.current = null;
+    if (semAcesso || janela) return;
+    const ativo = document.activeElement;
+    if (
+      ativo &&
+      ativo !== document.body &&
+      !ativo.closest(
+        ".agenda-tela [data-foco-agenda],.agenda-datas,.agenda-hoje,.agenda-resumo-do-mes",
+      )
+    )
+      return;
+    document.querySelector<HTMLElement>(`.agenda-tela [data-foco-agenda="${alvo}"]`)?.focus();
+  });
+  const recursos = dadosExibidos;
+  const atual = resumo?.hoje;
+
+  function voltarHoje() {
+    if (!atual) return;
+    mudarVista("Dia");
+    mostrarCalendarios(false);
+    selecionar(atual, "Dia");
+  }
 
   return (
     <section className="agenda-tela" aria-labelledby="agenda-titulo">
       <header className="agenda-cabecalho">
         <div>
           <h1 id="agenda-titulo">Agenda</h1>
-          <p className={dia ? undefined : "agenda-data-reservada"} aria-hidden={!dia}>
-            {mesDaSemana(dia ?? diaCivilDe(agora, fusoInicial ?? fuso("UTC")))}
-            <span> · Semana</span>
-          </p>
         </div>
         <AcaoDoCabecalho />
         <Botao
@@ -269,132 +291,153 @@ function TelaAgenda({
           {aviso.erro && <p role="alert">{aviso.erro}</p>}
         </div>
       )}
-      {dados && dia && !semAcesso ? (
+      {dados && recursos && dia && atual && resumo && !semAcesso ? (
         <>
-          <div className="agenda-barra">
-            <div className="agenda-navegacao">
-              <Botao
-                variante="texto"
-                className="agenda-anterior"
-                aria-label="Semana anterior"
-                onClick={() => irPara(somarDias(dados.starts_on, -7))}
-              >
-                <Icone nome="avancar" />
-              </Botao>
-              <Botao
-                variante="texto"
-                onClick={() => {
-                  const atual = hoje ?? dados.today;
-                  escolherDia(atual);
-                  irPara(atual);
-                }}
-              >
-                Hoje
-              </Botao>
-              <Botao
-                variante="texto"
-                aria-label="Próxima semana"
-                onClick={() => irPara(somarDias(dados.starts_on, 7))}
-              >
-                <Icone nome="avancar" />
-              </Botao>
-              <h2 aria-live="polite">{intervaloDaSemana(dados.starts_on, dados.ends_before)}</h2>
-            </div>
-            <Botao
-              variante="texto"
-              aria-expanded={calendarios}
-              onClick={() => mostrarCalendarios(!calendarios)}
+          <Botao
+            className="agenda-mostrar-calendarios"
+            variante="suave"
+            aria-controls="agenda-lateral"
+            aria-expanded={calendarios}
+            onClick={() => mostrarCalendarios(!calendarios)}
+          >
+            <Icone nome="ajustes" />
+            Calendários
+          </Botao>
+          <div className="agenda-conjunto">
+            <aside
+              id="agenda-lateral"
+              className="agenda-lateral"
+              data-aberto={calendarios}
+              aria-label="Calendários"
             >
-              <Icone nome="ajustes" /> Calendários
-            </Botao>
-          </div>
-          {calendarios && (
-            <Grupo className="agenda-seletor-do-dia">
-              <legend>Dia para novo evento · {dados.time_zone}</legend>
-              <div>
-                {Array.from({ length: 7 }, (_, indice) => {
-                  const data = somarDias(dados.starts_on, indice);
-                  return (
+              <Calendario
+                mini
+                voltarHoje={voltarHoje}
+                resumo={resumo}
+                dia={dia}
+                selecionar={selecionar}
+                feriados={feriados}
+              />
+              <Hoje resumo={resumo} ver={voltarHoje} />
+              <section className="agenda-fontes" aria-label="Calendários visíveis">
+                {dados.google && dados.google.accounts.length > 0 ? (
+                  <>
                     <Botao
-                      key={data}
+                      className="agenda-configurar"
+                      aria-label={calendarios ? "Atualizações dos calendários" : "Calendários"}
                       variante="texto"
-                      aria-label={diaPorExtenso(data)}
-                      aria-current={data === hoje ? "date" : undefined}
-                      aria-pressed={data === dia}
-                      onClick={() => escolherDia(data)}
+                      aria-expanded={atualizacoes}
+                      onClick={() => mostrarAtualizacoes(!atualizacoes)}
                     >
-                      <span>{diaCurto(data).slice(0, 3)}</span>
-                      <strong>{Number(data.slice(8))}</strong>
+                      <Icone nome="ajustes" tamanho={16} />{" "}
+                      {calendarios ? "Atualizações dos calendários" : "Calendários"}
                     </Botao>
-                  );
-                })}
-              </div>
-              <p role="status">
-                {diaCurto(dia)} · {quantidade}
-              </p>
-            </Grupo>
-          )}
-          {dados.google && (
-            <FiltroGoogle
-              aberto={calendarios}
-              // A caixa mostra a escolha na hora, e a próxima parte dela, não da leitura velha.
-              estado={mascara ? { ...dados.google, filter: mascara } : dados.google}
-              fuso={dados.time_zone}
-              reler={reler}
-              aoFiltrar={(filtro) => mascararFiltro(cliente.dados.conta, filtro)}
-              aoConfirmar={(filtro, versao) =>
-                confirmarEnvioDoFiltro(cliente.dados.conta, filtro, versao)
-              }
-              aoCancelar={() => mascararFiltro(cliente.dados.conta, null)}
-            />
-          )}
-          <AvisoDaAgendaNoMac fuso={dados.time_zone} />
-          {avisoDaSemana && !janela && (
-            <div className="agenda-aviso">
-              <p role="status">{avisoDaSemana}</p>
-              <Botao variante="texto" onClick={reler}>
-                Tentar novamente
-              </Botao>
-            </div>
-          )}
-          {dados.limited && <p role="status">A semana mostra os primeiros 500 compromissos.</p>}
-          {dados.google &&
-            dados.google.accounts.length > 0 &&
-            dados.starts_on <
-              diaCivilDe(instante(dados.google.retention_start), dados.time_zone) && (
-              <p role="status">Não há dados do Google anteriores aos últimos 12 meses.</p>
-            )}
-          {dados.google_series_pending && (
-            <p role="status">Alguns compromissos conectados podem não estar completos.</p>
-          )}
-          {dados.unsupported_time_zone && (
-            <p role="status">Um ou mais compromissos não aparecem por terem fuso incompatível.</p>
-          )}
-          {!dadosExibidos?.occurrences.length && (
-            <p className="agenda-semana-vazia">
+                    <FiltroGoogle
+                      aberto={atualizacoes}
+                      // A caixa mostra a escolha na hora, e a próxima parte dela, não da leitura velha.
+                      estado={mascara ? { ...dados.google, filter: mascara } : dados.google}
+                      fuso={dados.time_zone}
+                      reler={reler}
+                      aoFiltrar={(filtro) => mascararFiltro(cliente.dados.conta, filtro)}
+                      aoConfirmar={(filtro, versao) =>
+                        confirmarEnvioDoFiltro(cliente.dados.conta, filtro, versao)
+                      }
+                      aoCancelar={() => mascararFiltro(cliente.dados.conta, null)}
+                    />
+                  </>
+                ) : (
+                  <Botao
+                    className="agenda-conectar"
+                    variante="texto"
+                    onClick={() => cliente.navegacao.irPara("/ajustes/conexoes")}
+                  >
+                    Google · Ajustes <Icone nome="avancar" tamanho={14} /> Conexões
+                  </Botao>
+                )}
+                <Selecao
+                  rotulo="Feriados nacionais"
+                  checked={feriados}
+                  onChange={(e) => mostrarFeriados(e.currentTarget.checked)}
+                />
+              </section>
+            </aside>
+            <div className="agenda-principal">
+              <NavegacaoDaAgenda
+                dia={dia}
+                hoje={atual}
+                vista={vista}
+                selecionar={selecionar}
+                mudarVista={mudarVista}
+                intervalo={intervaloDaSemana(dados.starts_on, dados.ends_before)}
+              />
+              {vista === "Mês" && (
+                <Calendario
+                  resumo={resumo}
+                  dia={dia}
+                  selecionar={selecionar}
+                  feriados={feriados}
+                  intervalo={intervaloDaSemana(dados.starts_on, dados.ends_before)}
+                />
+              )}
+              <AvisoDaAgendaNoMac fuso={dados.time_zone} />
+              {avisoDaSemana && !janela && (
+                <div className="agenda-aviso">
+                  <p role="status">{avisoDaSemana}</p>
+                  <Botao variante="texto" onClick={reler}>
+                    Tentar novamente
+                  </Botao>
+                </div>
+              )}
+              {dados.limited && <p role="status">A semana mostra os primeiros 500 compromissos.</p>}
               {dados.google &&
-              !(mascara ?? dados.google.filter).own_visible &&
-              dados.google.accounts.every((conta) =>
-                (mascara ?? dados.google?.filter)?.hidden_connections.includes(conta.id),
-              )
-                ? "Nenhuma conta selecionada. Escolha uma conta para ver compromissos."
-                : "Nenhum compromisso nesta semana."}
-            </p>
-          )}
-          <GradeDaSemana
-            dados={dadosExibidos ?? dados}
-            agora={agora}
-            criar={(posicao, acionador) => abrirJanela({ modo: "nova", posicao, acionador })}
-            abrir={(ocorrencia, acionador) => {
-              if (ocorrencia.external) externa.abrir({ ocorrencia, acionador });
-              else abrirJanela({ modo: "editar", ocorrencia, acionador });
-            }}
-            mover={(ocorrencia, posicao, acionador) => {
-              if (!ocorrencia.external)
-                abrirJanela({ modo: "mover", ocorrencia, posicao, acionador });
-            }}
-          />
-          <LegendaDaAgenda />
+                dados.google.accounts.length > 0 &&
+                dados.starts_on <
+                  diaCivilDe(instante(dados.google.retention_start), dados.time_zone) && (
+                  <p role="status">Não há dados do Google anteriores aos últimos 12 meses.</p>
+                )}
+              {dados.google_series_pending && (
+                <p role="status">Alguns compromissos conectados podem não estar completos.</p>
+              )}
+              {dados.unsupported_time_zone && (
+                <p role="status">
+                  Um ou mais compromissos não aparecem por terem fuso incompatível.
+                </p>
+              )}
+              {vazio && (semContas || vista !== "Mês") && (
+                <p className="agenda-semana-vazia">
+                  {semContas
+                    ? "Nenhuma conta selecionada. Escolha uma conta para ver compromissos."
+                    : vista === "Semana"
+                      ? "Nenhum compromisso nesta semana."
+                      : "Nenhum compromisso neste dia."}
+                </p>
+              )}
+              <GradeDaSemana
+                key={vista}
+                dados={recursos}
+                vista={vista}
+                selecionado={dia}
+                abrirDia={() => {
+                  mudarVista("Dia");
+                  selecionar(dia, "Dia");
+                }}
+                semContas={Boolean(semContas)}
+                feriados={feriados}
+                selecionar={escolherDia}
+                agora={agora}
+                criar={(posicao, acionador) => abrirJanela({ modo: "nova", posicao, acionador })}
+                abrir={(ocorrencia, acionador) => {
+                  if (ocorrencia.external) externa.abrir({ ocorrencia, acionador });
+                  else abrirJanela({ modo: "editar", ocorrencia, acionador });
+                }}
+                mover={(ocorrencia, posicao, acionador) => {
+                  if (!ocorrencia.external)
+                    abrirJanela({ modo: "mover", ocorrencia, posicao, acionador });
+                }}
+              />
+              {vista !== "Mês" && <LegendaDaAgenda />}
+            </div>
+          </div>
         </>
       ) : erro ? (
         <TelaEstado
