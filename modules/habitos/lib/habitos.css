@@ -1,0 +1,893 @@
+/* Medidas dos quadros "Hábitos", "Novo hábito" e do bloco "Hábitos" do Painel. */
+.habitos-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  margin-bottom: calc(var(--mc-space-24) + var(--mc-stroke-1));
+}
+.habitos-cabecalho h1 {
+  margin: 0;
+  font: var(--mc-type-pagina);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+.habitos-cabecalho p {
+  margin: var(--mc-space-4) 0 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha);
+}
+
+.habitos-blocos {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 652fr) minmax(0, 486fr);
+  max-width: 1156px;
+  gap: var(--mc-space-18);
+  /* A rotina se ajusta pela largura do bloco, e não pela da janela. */
+  container-name: habitos;
+  container-type: inline-size;
+}
+.habitos-rotina {
+  grid-column: 1 / -1;
+}
+.bloco--cabecalho.habitos-rotina {
+  padding-bottom: var(--mc-space-15);
+}
+/* Mês e meta têm 344 de altura; só o mês de seis semanas os faz crescer. */
+.bloco--cabecalho.habitos-mes {
+  padding-bottom: calc(var(--mc-space-18) + var(--mc-stroke-1));
+}
+.bloco--cabecalho.habitos-mes .bloco-cabecalho {
+  margin-bottom: 0;
+}
+.habitos-mes .bloco-cabecalho .bloco-contador {
+  flex: 0 1 215px;
+}
+.bloco--cabecalho.habitos-meta {
+  padding: 0 calc(var(--mc-space-22) + var(--mc-stroke-1)) var(--mc-space-18);
+}
+.bloco--cabecalho.habitos-meta .bloco-cabecalho {
+  margin: 0;
+}
+.habitos-arquivados {
+  max-width: 1156px;
+  margin-top: var(--mc-space-18);
+}
+@media (max-width: 1199px) {
+  .habitos-blocos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* O período fica ao lado do título; o que houver à direita é a ação. */
+.habitos-rotina .bloco-cabecalho .bloco-contador,
+.habitos-mes .bloco-cabecalho .bloco-contador {
+  margin-left: 0;
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+.habitos-rotina .bloco-cabecalho .bloco-acao {
+  margin-left: auto;
+}
+.habitos-mes .bloco-cabecalho .bloco-contador {
+  margin-left: auto;
+  margin-right: var(--mc-space-2);
+}
+.habitos-hoje {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-14);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+.habitos progress {
+  appearance: none;
+  border: 0;
+  border-radius: var(--mc-radius-4);
+  overflow: hidden;
+  background: var(--mc-superficie-confirmada);
+  height: 8px;
+  width: 100%;
+}
+.habitos progress::-webkit-progress-bar {
+  background: var(--mc-superficie-confirmada);
+}
+.habitos progress::-webkit-progress-value {
+  background: var(--mc-estado-confirmado);
+}
+.habitos progress::-moz-progress-bar {
+  background: var(--mc-estado-confirmado);
+}
+.habitos .habitos-hoje progress {
+  width: 104px;
+  height: 7px;
+  margin: 0;
+  background: var(--mc-superficie-confirmada);
+}
+.habitos .habitos-hoje progress::-webkit-progress-bar {
+  background: var(--mc-superficie-confirmada);
+}
+.habitos .habitos-hoje progress::-webkit-progress-value {
+  background: var(--mc-estado-confirmado);
+}
+
+/* Na meta, cada barra tem a cor do ícone do hábito, sobre o fundo dele. */
+.habitos progress.habito-barra--target,
+.habitos progress.habito-barra--book,
+.habitos progress.habito-barra--target::-webkit-progress-bar,
+.habitos progress.habito-barra--book::-webkit-progress-bar {
+  background: var(--mc-acao-suave);
+}
+.habitos progress.habito-barra--target::-webkit-progress-value,
+.habitos progress.habito-barra--book::-webkit-progress-value {
+  background: var(--mc-acao-horizonte);
+}
+.habitos progress.habito-barra--target::-moz-progress-bar,
+.habitos progress.habito-barra--book::-moz-progress-bar {
+  background: var(--mc-acao-horizonte);
+}
+.habitos progress.habito-barra--steps,
+.habitos progress.habito-barra--steps::-webkit-progress-bar {
+  background: var(--mc-superficie-confirmada);
+}
+.habitos progress.habito-barra--steps::-webkit-progress-value {
+  background: var(--mc-estado-confirmado);
+}
+.habitos progress.habito-barra--steps::-moz-progress-bar {
+  background: var(--mc-estado-confirmado);
+}
+.habitos progress.habito-barra--graduation,
+.habitos progress.habito-barra--graduation::-webkit-progress-bar {
+  background: var(--mc-superficie-estudo);
+}
+.habitos progress.habito-barra--graduation::-webkit-progress-value {
+  background: var(--mc-origem-clickup);
+}
+.habitos progress.habito-barra--graduation::-moz-progress-bar {
+  background: var(--mc-origem-clickup);
+}
+.habitos progress.habito-barra--sprout,
+.habitos progress.habito-barra--sprout::-webkit-progress-bar {
+  background: var(--mc-superficie-encontro);
+}
+.habitos progress.habito-barra--sprout::-webkit-progress-value {
+  background: var(--mc-texto-encontro);
+}
+.habitos progress.habito-barra--sprout::-moz-progress-bar {
+  background: var(--mc-texto-encontro);
+}
+.habitos progress.habito-barra--flame,
+.habitos progress.habito-barra--flame::-webkit-progress-bar {
+  background: var(--mc-superficie-alerta);
+}
+.habitos progress.habito-barra--flame::-webkit-progress-value {
+  background: var(--mc-estado-prazo);
+}
+.habitos progress.habito-barra--flame::-moz-progress-bar {
+  background: var(--mc-estado-prazo);
+}
+
+/* Na largura do quadro: nome com 280, dias com 85 e Sequência em 957. Menor, os três encolhem. */
+.habitos-tabela {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.habitos-tabela th,
+.habitos-tabela td {
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+.habitos-tabela thead tr {
+  height: 56px;
+}
+.habitos-tabela thead th {
+  width: clamp(48px, calc((100cqw - 477px) / 7), 85px);
+  padding-top: var(--mc-space-2);
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-metadado);
+  letter-spacing: var(--mc-type-metadado-tracking);
+  vertical-align: top;
+}
+.habitos-dia {
+  display: block;
+}
+.habitos-tabela thead .habitos-coluna-nome,
+.habitos-tabela thead .habitos-coluna-sequencia {
+  color: var(--mc-texto-apoio);
+  padding-top: var(--mc-space-18);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+  text-align: left;
+}
+.habitos-tabela thead .habitos-coluna-nome {
+  width: clamp(180px, calc(100cqw - 523px), 280px);
+}
+.habitos-tabela thead .habitos-coluna-sequencia {
+  width: auto;
+}
+/* A Sequência fica a 184 da borda direita, ou ocupa a coluna inteira quando ela é menor. */
+.habitos-tabela .habito-sequencia-conteudo {
+  display: inline-block;
+  width: min(184px, 100%);
+  text-align: left;
+}
+.habitos-tabela thead th.habitos-coluna--hoje {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-controle);
+}
+.habitos-numero {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  margin: var(--mc-space-3) auto var(--mc-space-6);
+  border-radius: var(--mc-radius-10);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-acao);
+}
+.habitos-coluna--hoje .habitos-numero {
+  color: var(--mc-superficie-painel);
+  background: var(--mc-acao-horizonte);
+}
+.habitos-tabela tbody tr {
+  height: 54px;
+}
+.habitos-tabela tbody th,
+.habitos-tabela tbody td {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.habitos-tabela tbody th {
+  text-align: left;
+}
+
+.habito-nome {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-14);
+}
+.habito-titulo {
+  min-width: 0;
+}
+.habito-editar {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.habito-editar:hover {
+  text-decoration: underline;
+}
+.habito-editar:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+.habito-frequencia {
+  display: block;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+}
+
+.habito-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--mc-radius-11);
+}
+.habito-icone--target,
+.habito-icone--book {
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-acao-suave);
+}
+.habito-icone--steps {
+  color: var(--mc-estado-confirmado);
+  background: var(--mc-superficie-confirmada);
+}
+.habito-icone--graduation {
+  color: var(--mc-origem-clickup);
+  background: var(--mc-superficie-estudo);
+}
+.habito-icone--sprout {
+  color: var(--mc-texto-encontro);
+  background: var(--mc-superficie-encontro);
+}
+.habito-icone--flame {
+  color: var(--mc-estado-prazo);
+  background: var(--mc-superficie-alerta);
+}
+
+.habito-caixa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mc-radius-10);
+  background: transparent;
+  position: relative;
+}
+button.habito-caixa {
+  cursor: pointer;
+}
+.habito-circulo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  color: var(--mc-texto-discreto);
+  background: var(--mc-superficie-botao);
+}
+.habito-circulo--marcado {
+  color: var(--mc-superficie-painel);
+  background: var(--mc-estado-confirmado);
+}
+/* O selo das duas origens fica no canto, fora do check. */
+.habito-selo {
+  position: absolute;
+  right: var(--mc-space-6);
+  bottom: var(--mc-space-6);
+  display: inline-flex;
+  border-radius: 50%;
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-painel);
+}
+.habitos-legenda {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-6);
+  margin: 0;
+  padding: var(--mc-space-8) var(--mc-space-16);
+  color: var(--mc-texto-discreto);
+}
+.habito-circulo--hoje {
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1-5) solid var(--mc-controle-contorno);
+}
+
+.habito-sequencia {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+  white-space: nowrap;
+}
+.habitos-tabela .habito-sequencia,
+.habitos-tabela thead .habitos-coluna-sequencia {
+  text-align: right;
+}
+.habito-sequencia .icone {
+  margin-right: var(--mc-space-9);
+  vertical-align: middle;
+  color: var(--mc-estado-prazo);
+}
+
+.habito-mes {
+  width: 100%;
+  margin: calc(var(--mc-space-3) - var(--mc-space-8)) 0 0 calc(-1 * var(--mc-space-3));
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: var(--mc-space-6);
+}
+.habito-mes-dia {
+  height: 22px;
+  vertical-align: top;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+}
+.habito-dia-do-mes {
+  position: relative;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--mc-radius-9);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-corpo);
+  text-align: center;
+}
+.habito-passo--futuro {
+  color: var(--mc-texto-discreto);
+  background: var(--mc-superficie-campo);
+}
+.habito-dia-do-mes[aria-current="date"] {
+  outline: var(--mc-stroke-2) solid var(--mc-acao-horizonte);
+  font: var(--mc-type-menu-selecionado);
+}
+.habito-fundo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.habito-numero {
+  position: relative;
+}
+.habito-quantos {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  font: var(--mc-type-metadado);
+  letter-spacing: var(--mc-type-metadado-tracking);
+}
+/* Nos dois passos mais cheios o texto não passa de 4,5:1: o número vai sobre o Painel. */
+.habito-passo--3 .habito-numero,
+.habito-passo--4 .habito-numero,
+.habito-passo--3 .habito-quantos,
+.habito-passo--4 .habito-quantos {
+  padding: 0 var(--mc-space-4);
+  border-radius: var(--mc-radius-4);
+  background: var(--mc-superficie-painel);
+}
+
+.habito-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-16);
+  min-height: 24px;
+  margin: var(--mc-space-9) 0 0 var(--mc-space-3);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+}
+.habito-amostra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-6);
+}
+.habito-quadrado {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: var(--mc-radius-4);
+}
+.habito-quadrado--hoje {
+  box-sizing: border-box;
+  border: var(--mc-stroke-2) solid var(--mc-acao-horizonte);
+}
+
+.habitos-total,
+.habitos-percentual {
+  font: var(--mc-type-janela);
+  letter-spacing: var(--mc-type-janela-tracking);
+}
+.habitos-percentual {
+  color: var(--mc-estado-confirmado);
+}
+.habitos-meta p.habitos-total {
+  margin: calc(-1 * var(--mc-stroke-1)) 0 var(--mc-space-14);
+}
+.habitos .habitos-meta-barra {
+  display: block;
+  margin-bottom: var(--mc-space-25);
+}
+.habitos-meta ul,
+.habitos-arquivados ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habitos-meta ul {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding-top: var(--mc-space-11);
+}
+.habitos-meta li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 144px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mc-space-12);
+  min-height: 43.5px;
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+}
+.habito-meta-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.habitos .habito-barra {
+  height: 7px;
+}
+.habito-contagem {
+  min-width: 72px;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+  text-align: right;
+}
+
+.habitos-arquivados li {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-14);
+  padding: var(--mc-space-8) 0;
+}
+.habito-arquivado-nome {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Vazia, sai do fluxo para não abrir vão, e continua podendo receber o foco. */
+.habitos-pendencias:empty {
+  position: absolute;
+}
+
+.habitos-pendencias ul {
+  display: grid;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.habitos-pendencias li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+.habitos-pendencias p {
+  margin: 0;
+}
+
+.habitos-desatualizados,
+.habitos-vazio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+/* Bloco do Painel: sete dias em colunas de 31, linhas de 36, sem alvos sobrepostos. */
+/* Com quatro hábitos mede 486 por 240: o cabeçalho dele é mais baixo que o dos outros blocos. */
+.bloco--cabecalho.habitos-do-painel {
+  padding: 0 calc(var(--mc-space-22) + var(--mc-stroke-1)) var(--mc-space-16);
+}
+.bloco--cabecalho.habitos-do-painel .bloco-cabecalho {
+  height: var(--mc-size-56);
+  margin: 0 calc(-1 * var(--mc-space-3)) 0 0;
+}
+.bloco.habitos-do-painel {
+  container-name: habitos-bloco;
+  container-type: inline-size;
+}
+.habitos-lista thead tr {
+  height: 22px;
+}
+.habitos-lista {
+  width: 100%;
+  border-collapse: collapse;
+}
+.habitos-lista-linha {
+  height: 36px;
+}
+.habitos-lista-dia {
+  width: 31px;
+  padding: 0;
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-metadado);
+  letter-spacing: var(--mc-type-metadado-tracking);
+  text-align: center;
+}
+.habitos-lista-dia.habitos-coluna--hoje {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-controle);
+}
+.habitos-lista-celula {
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+.habitos-lista-habito {
+  max-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+.habitos-lista-habito .habito-frequencia {
+  display: inline;
+  margin-left: var(--mc-space-6);
+}
+.habitos-lista .habito-caixa {
+  width: 31px;
+  height: 36px;
+}
+.habitos-lista .habito-circulo {
+  width: 20px;
+  height: 20px;
+}
+.habitos-lista .habito-selo {
+  right: 0;
+  bottom: 0;
+}
+.habitos-lista .habito-circulo .icone {
+  width: var(--mc-size-14);
+  height: var(--mc-size-14);
+}
+/* No bloco, só o check e a pausa desenham: o resto é o círculo vazio, com o anel em hoje. */
+.habitos-lista .habito-circulo--hoje .icone,
+.habitos-lista .habito-circulo--passado .icone {
+  display: none;
+}
+
+.dialogo-corpo .habito-icones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.habito-icones legend {
+  margin-bottom: var(--mc-space-9);
+  padding: 0;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.habito-opcao {
+  position: relative;
+  display: inline-flex;
+}
+.habito-opcao input {
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-11);
+  cursor: pointer;
+}
+/* A escolha se vê pela borda mais grossa e escura, não só pela cor. */
+.habito-opcao input:checked {
+  border: var(--mc-stroke-2) solid var(--mc-texto-principal);
+  outline: var(--mc-stroke-1) solid var(--mc-texto-principal);
+}
+.habito-opcao input:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.habito-desenho {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.habito-icone--target + .habito-desenho,
+.habito-icone--book + .habito-desenho {
+  color: var(--mc-acao-horizonte);
+}
+.habito-icone--steps + .habito-desenho {
+  color: var(--mc-estado-confirmado);
+}
+.habito-icone--graduation + .habito-desenho {
+  color: var(--mc-origem-clickup);
+}
+.habito-icone--sprout + .habito-desenho {
+  color: var(--mc-texto-encontro);
+}
+.habito-icone--flame + .habito-desenho {
+  color: var(--mc-estado-prazo);
+}
+.habito-acoes {
+  display: flex;
+  gap: var(--mc-space-12);
+}
+.dialogo.habito-janela form {
+  min-height: 374px;
+}
+.habito-janela .dialogo-cabecalho {
+  padding-bottom: var(--mc-space-25);
+}
+.habito-janela .dialogo-corpo {
+  padding-bottom: var(--mc-space-24);
+}
+.habito-cancelar {
+  min-width: var(--mc-largura-cancelar);
+}
+
+button.habito-caixa:hover .habito-circulo {
+  outline: var(--mc-stroke-2) solid var(--mc-controle-contorno);
+}
+.habito-editar:focus-visible,
+button.habito-caixa:focus-visible,
+.habito-dia-do-mes:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+@media (forced-colors: active) {
+  .habito-circulo--marcado,
+  .habito-circulo--hoje {
+    border: var(--mc-stroke-2) solid CanvasText;
+  }
+}
+
+/* Bloco estreito: cada hábito é um grupo, e os sete dias ocupam uma linha inteira. */
+@container habitos (max-width: 699px) {
+  .bloco--cabecalho.habitos-rotina {
+    padding: 0 0 var(--mc-space-6);
+  }
+  .bloco--cabecalho.habitos-rotina .bloco-cabecalho {
+    flex-wrap: wrap;
+    height: auto;
+    margin: 0;
+    padding: var(--mc-space-12);
+  }
+  .habitos-tabela,
+  .habitos-tabela thead,
+  .habitos-tabela tbody {
+    display: block;
+  }
+  .habitos-tabela thead tr,
+  .habitos-tabela tbody tr {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    height: auto;
+  }
+  .habitos-tabela thead th {
+    width: auto;
+  }
+  .habitos-tabela thead .habitos-coluna-nome,
+  .habitos-tabela thead .habitos-coluna-sequencia {
+    position: absolute;
+    width: var(--mc-stroke-1);
+    height: var(--mc-stroke-1);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .habitos-tabela tbody tr {
+    row-gap: var(--mc-space-4);
+    padding: var(--mc-space-8) 0 var(--mc-space-4);
+    border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  }
+  .habitos-tabela tbody th,
+  .habitos-tabela tbody td {
+    border: 0;
+  }
+  .habitos-tabela tbody th {
+    grid-column: 1 / -1;
+    padding: 0 var(--mc-space-12);
+  }
+  /* A sequência vai logo abaixo do nome, alinhada com ele. */
+  .habitos-tabela tbody .habito-sequencia {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding: 0 var(--mc-space-12) 0
+      calc(var(--mc-space-12) + var(--mc-size-40) + var(--mc-space-14));
+    text-align: left;
+  }
+  .habitos-tabela .habito-sequencia-conteudo {
+    width: auto;
+  }
+  .habitos-tabela tbody td:not(.habito-sequencia) {
+    grid-row: 3;
+  }
+  .habitos-tabela .habito-caixa {
+    width: 100%;
+  }
+}
+/* Havendo lugar, ela fica à direita do nome. */
+@container habitos (min-width: 480px) and (max-width: 699px) {
+  .habitos-tabela tbody th {
+    grid-column: 1 / span 5;
+  }
+  .habitos-tabela tbody .habito-sequencia {
+    grid-row: 1;
+    grid-column: 6 / -1;
+    padding: 0 var(--mc-space-12) 0 0;
+    align-self: center;
+    text-align: right;
+  }
+  /* Em duas colunas, "Começa em" com o dia quebra em vez de passar da borda. */
+  .habitos-tabela tbody .habito-sequencia--estreia {
+    white-space: normal;
+  }
+  .habitos-tabela tbody td:not(.habito-sequencia) {
+    grid-row: 2;
+  }
+}
+
+/* Com o bloco muito estreito, o total do mês desce e as barras da meta continuam à vista. */
+@container habitos (max-width: 479px) {
+  .bloco--cabecalho.habitos-mes .bloco-cabecalho {
+    flex-wrap: wrap;
+    height: auto;
+    padding: var(--mc-space-12) 0;
+  }
+  .habitos-mes .bloco-cabecalho .bloco-contador {
+    flex: 1 0 100%;
+  }
+  .habitos-meta li {
+    grid-template-columns: 18px minmax(0, 144px) minmax(40px, 1fr) auto;
+    gap: var(--mc-space-8);
+  }
+  .habito-contagem {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 719px) {
+  /* Na célula estreita, o número sobe para não encostar na contagem. */
+  .habito-mes .habito-dia-do-mes {
+    height: 44px;
+    padding-top: var(--mc-space-4);
+    vertical-align: top;
+  }
+}
+
+/* Abaixo de 1280 a coluna do nome aperta, e a letra muda de largura entre sistemas: quebra. */
+@media (max-width: 1279px) {
+  .habitos-lista .habitos-lista-habito {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* Bloco estreito: ao lado dos sete dias não cabe o nome. Ele passa para cima deles, inteiro. */
+@container habitos-bloco (max-width: 399px) {
+  .habitos-lista,
+  .habitos-lista thead,
+  .habitos-lista tbody {
+    display: block;
+  }
+  .habitos-lista thead tr,
+  .habitos-lista tbody tr {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    height: auto;
+  }
+  /* O título da coluna do nome já é só para quem ouve: sai da grade dos dias. */
+  .habitos-lista thead th:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .habitos-lista .habitos-lista-habito {
+    grid-column: 1 / -1;
+    max-width: none;
+    padding-top: var(--mc-space-8);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* Em 320, os mínimos dos dois botões somados passam da janela: Salvar fica com o que sobra. */
+@media (max-width: 359px) {
+  .habito-janela .habito-cancelar {
+    min-width: 0;
+  }
+  .habito-janela .dialogo-salvar {
+    min-width: 0;
+    flex: 1;
+  }
+}

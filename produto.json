@@ -1,0 +1,9 @@
+{
+  "name": "Meu Compasso",
+  "short_name": "Compasso",
+  "tagline": "Seu dia, seus projetos e seu dinheiro em um painel só.",
+  "brand": {
+    "icon": "./icone.svg",
+    "wordmark": "./assinatura.svg"
+  }
+}
