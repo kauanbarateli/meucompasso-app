@@ -1,0 +1,4 @@
+provas/foco-p2c-comuns (13aeca0eb122126316285ce0cff8ea1440b969b1): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 295 s, 138 passaram, 0 falharam, 81 pulados
