@@ -1,0 +1,1 @@
+{"testes": ["modules/painel/tests/dominio.test.ts", "modules/painel/tests/local.test.ts", "modules/painel/tests/perfis.test.ts", "modules/tarefas/tests/quadro.test.ts", "modules/tarefas/tests/dominio.test.ts", "apps/web/tests/conheca.test.ts", "apps/web/tests/conheca-interface.test.tsx", "apps/web/tests/conheca-demonstracao.test.ts"], "vezes": 1}
