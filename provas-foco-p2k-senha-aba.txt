@@ -1,0 +1,6 @@
+provas/foco-p2k-senha-aba (046880540965a52d9b6a4348455c600c08f45a5f): VERMELHO
+minutos: 13
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 741 s, 159 passaram, 1 falharam, 0 pulados
+  1x [next] cor-rascunhos.spec.ts › S4 confirmar tarefa após resposta perdida remove só seu rascunho ⇒ linha 191: Error: expect(received).toBeNull() Received: {"descricao": "", "hora": null, "prazo": "hoje", "registro": null, "tela": "nova-tarefa", "titulo": "Tarefa com resposta perdida", "versao": null} Call Log: - Timeout 5000ms exceeded while waiting on the predicate 189 | await expect(salva).toBe
+  medida 1x caiu fim da mensagem: Error: expect(received).toBeNull() Received: {"descricao": "", "hora": null, "prazo": "hoje", "registro": null, "tela": "nova-tarefa", "titulo": "Tarefa com resposta perdida", "versao": null} Call Log: - Timeout 5000ms exceeded while waiting on the predicate 189 | await expect(salva).toBeVisible(); 190 | await salva.getByRole("button", { name: "Voltar ao painel" }).click(); > 191 | await expect.poll(() => rascunhoDeNovaTarefa(page, pessoa)).toBeNull(); | ^ 192 | await expect((await novaTarefa(page)).getByText("Há um rascunho para retomar.")).toHaveCount(0); 193 | }); 194 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/cor-rascunhos.spec.ts:191:63
