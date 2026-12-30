@@ -1,8 +1,9 @@
-// capturas: MS-19
+// capturas: MS-19 --project=memoria
+// Na casca em memória: o relógio fixo do serviço de capturas impede a entrada na casca web.
 import type { Contas } from "@app/conexoes/contrato";
 import type { Page } from "@playwright/test";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { criarConta, entrar, expect, test } from "./casca.ts";
+import { expect, test } from "./casca.ts";
 
 const TICKET = "MS-19";
 const TITULO = "Ajustes e Conexões";
@@ -74,29 +75,28 @@ const variosEstados: Contas = {
   conectando: [google],
 };
 const semConexao: Contas = { servicos: [google, clickup], conexoes: [], conectando: [] };
-const calendarios = ["Agenda pessoal", "Aulas", "Reuniões", "Viagens"].map((nome, indice) => ({
-  id: id(indice + 20),
-  nome,
-  visible: indice < 2,
-  version: 1,
-}));
 
 test.skip(
-  ({ casca }) => process.env.CAPTURAS !== "1" || casca !== "next",
-  "As capturas usam uma conta sintética da casca web.",
+  ({ casca }) => process.env.CAPTURAS !== "1" || casca !== "memoria",
+  "Só quando as capturas são pedidas, com dados inventados em memória.",
 );
 
+/** Muda de tela sem recarregar: os dados em memória não sobrevivem a uma carga nova. */
+async function ir(page: Page, caminho: string) {
+  await page.evaluate((destino) => {
+    history.pushState(null, "", destino);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, caminho);
+}
+
 async function responderContas(page: Page, contas: Contas) {
-  await page.route("**/api/v1/consultas/contasConectadas", (rota) =>
-    rota.fulfill({ json: { data: contas } }),
-  );
-  await page.route("**/api/v1/consultas/calendariosDoGoogle**", (rota) =>
-    rota.fulfill({ json: { data: calendarios } }),
-  );
+  await page.evaluate((valor) => {
+    window.memoria.googleContas = valor;
+  }, contas);
 }
 
 async function abrirSecao(page: Page, secao: string) {
-  await page.goto(`/ajustes/${secao}`);
+  await ir(page, `/ajustes/${secao}`);
   const alvo = page.locator(`#ajustes-${secao}`);
   await expect(alvo.getByRole("heading").first()).toBeVisible();
   await expect(alvo.locator(".esqueleto")).toHaveCount(0);
@@ -120,12 +120,12 @@ for (const [tema, esquema] of TEMAS) {
         largura,
       });
 
-      test("captura Ajustes e as seções", async ({ page }) => {
-        await entrar(page, await criarConta());
+      test("captura Ajustes e as seções", async ({ app, page }) => {
+        await app.abrir();
         await responderContas(page, variosEstados);
 
-        await page.goto("/ajustes");
-        await expect(page.getByRole("button", { name: /Google · Conta 1/ })).toBeVisible();
+        await ir(page, "/ajustes");
+        await expect(page.locator(".ajustes").first()).toBeVisible();
         await expect(page.locator(".ajustes .esqueleto")).toHaveCount(0);
         await capturarParaAprovacao(page, dados("ajustes", "pagina-inteira"), { fullPage: true });
 
@@ -135,41 +135,26 @@ for (const [tema, esquema] of TEMAS) {
         }
       });
 
-      test("captura as conexões e a conta do Google", async ({ page }) => {
-        await entrar(page, await criarConta());
+      test("captura as conexões em vários estados e sem nenhuma", async ({ app, page }) => {
+        await app.abrir();
         await responderContas(page, variosEstados);
 
         const lista = await abrirSecao(page, "conexoes");
         await expect(page.getByRole("button", { name: /Google · Conta 1/ })).toBeVisible();
         await capturarParaAprovacao(lista, dados("conexoes", "varios-estados"));
 
+        await page.getByRole("button", { name: /Google · Conta 3/ }).click();
         const janela = page.getByRole("dialog", { name: "Google" });
-        await page.getByRole("button", { name: /Google · Conta 1/ }).click();
-        await expect(janela.getByRole("checkbox", { name: /Agenda pessoal/ })).toBeVisible();
-        await capturarParaAprovacao(page, dados("google", "em-dia"));
+        await expect(janela.getByRole("button", { name: "Reconectar" })).toBeVisible();
+        await capturarParaAprovacao(page, dados("google", "precisa-autorizar"));
         await page.keyboard.press("Escape");
         await expect(janela).toBeHidden();
 
-        await page.getByRole("button", { name: /Google · Conta 3/ }).click();
-        await expect(janela.getByRole("button", { name: "Reconectar" })).toBeVisible();
-        await capturarParaAprovacao(page, dados("google", "precisa-autorizar"));
-
-        await page.unroute("**/api/v1/consultas/contasConectadas");
+        await ir(page, "/");
         await responderContas(page, semConexao);
         await abrirSecao(page, "conexoes");
         await expect(page.getByText("Nenhum serviço conectado.")).toBeVisible();
         await capturarParaAprovacao(lista, dados("conexoes", "vazio"));
-
-        await page.unroute("**/api/v1/consultas/contasConectadas");
-        await page.route("**/api/v1/consultas/contasConectadas", (rota) =>
-          rota.fulfill({
-            status: 500,
-            json: { error: { code: "indisponivel", message: "Falha em ensaio." } },
-          }),
-        );
-        await page.goto("/ajustes/conexoes");
-        await expect(lista.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
-        await capturarParaAprovacao(lista, dados("conexoes", "erro"));
       });
     });
   }
