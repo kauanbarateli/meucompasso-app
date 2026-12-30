@@ -1,0 +1,1 @@
+{ "compilerOptions": { "paths": { "@app/tarefas/*": ["./modules/tarefas/lib/*"] } } }

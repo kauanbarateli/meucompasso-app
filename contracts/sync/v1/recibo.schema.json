@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Recibo de um comando",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "operation_id",
+    "entity_id",
+    "result",
+    "code",
+    "message",
+    "version",
+    "change_number",
+    "recorded_at",
+    "conflicts",
+    "last_change"
+  ],
+  "properties": {
+    "contract": { "const": "sync/v1" },
+    "operation_id": { "type": "string" },
+    "entity_id": { "type": "string" },
+    "result": { "enum": ["applied", "conflict", "rejected"] },
+    "code": {
+      "enum": [
+        null,
+        "invalido",
+        "nao_encontrado",
+        "versao_antiga",
+        "operacao_anterior_sem_efeito",
+        "ainda_pode_concluir"
+      ]
+    },
+    "message": { "type": ["string", "null"] },
+    "version": { "type": ["integer", "null"], "minimum": 1 },
+    "change_number": { "type": ["integer", "null"], "minimum": 1 },
+    "recorded_at": { "type": "string" },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field"],
+        "properties": { "field": { "type": "string" }, "current": true }
+      }
+    },
+    "last_change": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["channel", "at"],
+          "properties": {
+            "channel": {
+              "enum": ["web", "mac", "timbro", "assistente", "agente", "trabalho"]
+            },
+            "at": { "type": "string" }
+          }
+        }
+      ]
+    }
+  }
+}
