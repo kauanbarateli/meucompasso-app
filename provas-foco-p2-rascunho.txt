@@ -1,0 +1,6 @@
+provas/foco-p2-rascunho (32c1e416cf90356a4866356ae67b0cb6d1c37f75): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 104 s, 0 passaram, 2 falharam, 0 pulados
+  2x [next] rascunho-revisao.spec.ts › rascunho com o perfil em falha ⇒ linha 31: Error: DIAGNOSTICO antes: janela 1 campo 1 visivel true texto Texto que não pode sumir espera 0 | durante: janela 1 campo 1 visivel true texto Texto que não pode sumir espera 0 | depois: janela 1 campo 1 visivel true texto Texto que não pode sumir espera 0 29 | liberar.resolve(); 30 | awai
+  medida 2x caiu fim da mensagem: Error: DIAGNOSTICO antes: janela 1 campo 1 visivel true texto Texto que não pode sumir espera 0 | durante: janela 1 campo 1 visivel true texto Texto que não pode sumir espera 0 | depois: janela 1 campo 1 visivel true texto Texto que não pode sumir espera 0 29 | liberar.resolve(); 30 | await page.waitForTimeout(3_000); > 31 | throw new Error(`DIAGNOSTICO antes: ${antes} | durante: ${durante} | depois: ${await ver()}`); | ^ 32 | }); 33 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/rascunho-revisao.spec.ts:31:9
