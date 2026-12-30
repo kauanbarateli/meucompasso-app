@@ -1,0 +1,13 @@
+provas/foco-ms35-mac (1412d82f895b8c48cad846c748453a6a1c262615): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 66 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/ms35-telas.spec.ts(42,162): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ materiaisRecentes: { materiais: { id: string; titulo: string; projeto: string; origem: string; icone: string; destino: string; }[]; }; cadernos: { it
+  roteiro/ms35-telas.spec.ts(72,34): error TS2322: Type 'number | undefined' is not assignable to type 'number'.
+  Type 'undefined' is not assignable to type 'number'.
+  roteiro/ms35-telas.spec.ts(72,40): error TS2322: Type 'number | undefined' is not assignable to type 'number'.
+  Type 'undefined' is not assignable to type 'number'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
