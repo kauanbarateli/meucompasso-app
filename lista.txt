@@ -1,0 +1,43 @@
+capturas: 36 · 1.7 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [next] cofre-visual.spec.ts › o Cofre mantém superfícies sólidas da criação ao bloqueio, à troca e à perda de acesso
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+MS-18/cofre-aberto-claro-1440.png
+MS-18/cofre-aberto-claro-390.png
+MS-18/cofre-aberto-grafite-1440.png
+MS-18/cofre-aberto-grafite-390.png
+MS-18/cofre-acesso-claro-1440.png
+MS-18/cofre-acesso-claro-390.png
+MS-18/cofre-acesso-grafite-1440.png
+MS-18/cofre-acesso-grafite-390.png
+MS-18/cofre-bloqueado-claro-1440.png
+MS-18/cofre-bloqueado-claro-390.png
+MS-18/cofre-bloqueado-grafite-1440.png
+MS-18/cofre-bloqueado-grafite-390.png
+MS-18/cofre-chave-ocultada-claro-1440.png
+MS-18/cofre-chave-ocultada-claro-390.png
+MS-18/cofre-chave-ocultada-grafite-1440.png
+MS-18/cofre-chave-ocultada-grafite-390.png
+MS-18/cofre-criar-claro-1440.png
+MS-18/cofre-criar-claro-390.png
+MS-18/cofre-criar-grafite-1440.png
+MS-18/cofre-criar-grafite-390.png
+MS-18/cofre-item-claro-1440.png
+MS-18/cofre-item-claro-390.png
+MS-18/cofre-item-grafite-1440.png
+MS-18/cofre-item-grafite-390.png
+MS-18/cofre-perda-claro-1440.png
+MS-18/cofre-perda-claro-390.png
+MS-18/cofre-perda-grafite-1440.png
+MS-18/cofre-perda-grafite-390.png
+MS-18/cofre-recuperar-claro-1440.png
+MS-18/cofre-recuperar-claro-390.png
+MS-18/cofre-recuperar-grafite-1440.png
+MS-18/cofre-recuperar-grafite-390.png
+MS-18/cofre-troca-claro-1440.png
+MS-18/cofre-troca-claro-390.png
+MS-18/cofre-troca-grafite-1440.png
+MS-18/cofre-troca-grafite-390.png
