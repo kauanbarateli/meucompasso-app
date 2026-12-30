@@ -1,0 +1,98 @@
+capturas: 88 · 10.9 MB
+roteiro: 1 passaram, 4 falharam, 0 pulados
+vermelho: [next] ms29-site.spec.ts › MS-29 · entrada claro 1440
+Test timeout of 90000ms exceeded.
+vermelho: [next] ms29-site.spec.ts › MS-29 · entrada claro 390
+Test timeout of 90000ms exceeded.
+vermelho: [next] ms29-site.spec.ts › MS-29 · entrada grafite 1440
+Test timeout of 90000ms exceeded.
+vermelho: [next] ms29-site.spec.ts › MS-29 · entrada grafite 390
+Test timeout of 90000ms exceeded.
+MS-29/Mac/entrada-do-mac-acesso-guardado-nao-abriu-claro-1280.png
+MS-29/Mac/entrada-do-mac-acesso-guardado-nao-abriu-claro-900.png
+MS-29/Mac/entrada-do-mac-acesso-guardado-nao-abriu-grafite-1280.png
+MS-29/Mac/entrada-do-mac-acesso-guardado-nao-abriu-grafite-900.png
+MS-29/Mac/entrada-do-mac-acesso-recusado-claro-1280.png
+MS-29/Mac/entrada-do-mac-acesso-recusado-claro-900.png
+MS-29/Mac/entrada-do-mac-acesso-recusado-grafite-1280.png
+MS-29/Mac/entrada-do-mac-acesso-recusado-grafite-900.png
+MS-29/Mac/entrada-do-mac-acesso-recusado-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-acesso-recusado-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-acesso-trancado-com-a-senha-claro-1280.png
+MS-29/Mac/entrada-do-mac-acesso-trancado-com-a-senha-claro-900.png
+MS-29/Mac/entrada-do-mac-acesso-trancado-com-a-senha-grafite-1280.png
+MS-29/Mac/entrada-do-mac-acesso-trancado-com-a-senha-grafite-900.png
+MS-29/Mac/entrada-do-mac-acesso-trancado-com-a-senha-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-acesso-trancado-com-a-senha-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-confira-seu-e-mail-claro-1280.png
+MS-29/Mac/entrada-do-mac-confira-seu-e-mail-claro-900.png
+MS-29/Mac/entrada-do-mac-confira-seu-e-mail-grafite-1280.png
+MS-29/Mac/entrada-do-mac-confira-seu-e-mail-grafite-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-claro-1280.png
+MS-29/Mac/entrada-do-mac-criar-conta-claro-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-grafite-1280.png
+MS-29/Mac/entrada-do-mac-criar-conta-grafite-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-sem-envio-claro-1280.png
+MS-29/Mac/entrada-do-mac-criar-conta-sem-envio-claro-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-sem-envio-grafite-1280.png
+MS-29/Mac/entrada-do-mac-criar-conta-sem-envio-grafite-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-sem-envio-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-criar-conta-sem-envio-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-definir-senha-claro-1280.png
+MS-29/Mac/entrada-do-mac-definir-senha-claro-900.png
+MS-29/Mac/entrada-do-mac-definir-senha-grafite-1280.png
+MS-29/Mac/entrada-do-mac-definir-senha-grafite-900.png
+MS-29/Mac/entrada-do-mac-definir-senha-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-definir-senha-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-esperando-com-o-servico-parado-claro-1280.png
+MS-29/Mac/entrada-do-mac-esperando-com-o-servico-parado-claro-900.png
+MS-29/Mac/entrada-do-mac-esperando-com-o-servico-parado-grafite-1280.png
+MS-29/Mac/entrada-do-mac-esperando-com-o-servico-parado-grafite-900.png
+MS-29/Mac/entrada-do-mac-esperando-o-navegador-claro-1280.png
+MS-29/Mac/entrada-do-mac-esperando-o-navegador-claro-900.png
+MS-29/Mac/entrada-do-mac-esperando-o-navegador-grafite-1280.png
+MS-29/Mac/entrada-do-mac-esperando-o-navegador-grafite-900.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-claro-1280.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-claro-900.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-grafite-1280.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-grafite-900.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-sem-envio-claro-1280.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-sem-envio-claro-900.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-sem-envio-grafite-1280.png
+MS-29/Mac/entrada-do-mac-recuperar-acesso-sem-envio-grafite-900.png
+MS-29/Mac/entrada-do-mac-sem-conta-claro-1280.png
+MS-29/Mac/entrada-do-mac-sem-conta-claro-900.png
+MS-29/Mac/entrada-do-mac-sem-conta-grafite-1280.png
+MS-29/Mac/entrada-do-mac-sem-conta-grafite-900.png
+MS-29/Mac/entrada-do-mac-sem-conta-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-sem-conta-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-sem-servico-publicado-claro-1280.png
+MS-29/Mac/entrada-do-mac-sem-servico-publicado-claro-900.png
+MS-29/Mac/entrada-do-mac-sem-servico-publicado-grafite-1280.png
+MS-29/Mac/entrada-do-mac-sem-servico-publicado-grafite-900.png
+MS-29/Mac/entrada-do-mac-senha-recusada-claro-1280.png
+MS-29/Mac/entrada-do-mac-senha-recusada-claro-900.png
+MS-29/Mac/entrada-do-mac-senha-recusada-grafite-1280.png
+MS-29/Mac/entrada-do-mac-senha-recusada-grafite-900.png
+MS-29/Mac/entrada-do-mac-senha-recusada-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-senha-recusada-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-servico-parado-claro-1280.png
+MS-29/Mac/entrada-do-mac-servico-parado-claro-900.png
+MS-29/Mac/entrada-do-mac-servico-parado-grafite-1280.png
+MS-29/Mac/entrada-do-mac-servico-parado-grafite-900.png
+MS-29/Mac/entrada-do-mac-servico-parado-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-servico-parado-janela-grafite-900.png
+MS-29/Mac/entrada-do-mac-sessao-encerrada-claro-1280.png
+MS-29/Mac/entrada-do-mac-sessao-encerrada-claro-900.png
+MS-29/Mac/entrada-do-mac-sessao-encerrada-grafite-1280.png
+MS-29/Mac/entrada-do-mac-sessao-encerrada-grafite-900.png
+MS-29/Mac/entrada-do-mac-sessao-encerrada-janela-claro-900.png
+MS-29/Mac/entrada-do-mac-sessao-encerrada-janela-grafite-900.png
+MS-29/Site/entrar-claro-1440.png
+MS-29/Site/entrar-claro-390.png
+MS-29/Site/entrar-grafite-1440.png
+MS-29/Site/entrar-grafite-390.png
