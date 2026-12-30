@@ -1,0 +1,4 @@
+provas/foco-ms30-espera-c (028e5481f8b2441482aae94cbd818781fc22a5a0): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 118 s, 10 passaram, 0 falharam, 0 pulados
