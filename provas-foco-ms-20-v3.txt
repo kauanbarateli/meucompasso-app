@@ -1,0 +1,4 @@
+provas/foco-ms-20-v3 (b2973f0b0d43d60a2b3d43cde88bebf73ebff7a7): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 134 s, 18 passaram, 0 falharam, 27 pulados
