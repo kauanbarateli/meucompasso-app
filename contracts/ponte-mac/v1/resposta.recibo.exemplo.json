@@ -1,0 +1,12 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": true,
+  "receipt": {
+    "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+    "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+    "result": "applied",
+    "code": null,
+    "message": null,
+    "version": 1
+  }
+}
