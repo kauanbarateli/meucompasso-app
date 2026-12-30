@@ -1,0 +1,55 @@
+capturas: 51 · 6.5 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] ms-26-adaptador.spec.ts › MS-26 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"entrada","projeto":"mac-casca-chromium","caso":"estado sem conta: entrar com a senha, pelo teclado","linha":52,"detalhe":"Error: senha recusada expect(received).toBeLessThanOrEqual(expected) Expected: <= 848 Received: 857 at ../../mac/roteiro/cartao-da-entrada.ts:52 50 | await page.evaluate(() => document.documentElement.scrollHeight), 51 | estado, > 52 | ).toBeLessThanOrEqual(janela.height); | ^ 53 | } 54 | // Em janela baixa o documento rola até a última ação e volta à gravura. 55 | await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); at conferirDesenho (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/cartao-da-entrada.ts:52:11) at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/entrada.spec.ts:55:3"},"stats":{"startTime":"2026-12-30T14:09:35.943Z","duration":13570.871,"expected":6,"skipped":0,"unexpected":3,"flaky":0}}
+MS-26/entrada-do-mac-acesso-guardado-nao-abriu-claro-1280.png
+MS-26/entrada-do-mac-acesso-guardado-nao-abriu-claro-900.png
+MS-26/entrada-do-mac-acesso-guardado-nao-abriu-grafite-1280.png
+MS-26/entrada-do-mac-acesso-guardado-nao-abriu-grafite-900.png
+MS-26/entrada-do-mac-acesso-recusado-claro-900.png
+MS-26/entrada-do-mac-confira-seu-e-mail-claro-1280.png
+MS-26/entrada-do-mac-confira-seu-e-mail-claro-900.png
+MS-26/entrada-do-mac-confira-seu-e-mail-grafite-1280.png
+MS-26/entrada-do-mac-confira-seu-e-mail-grafite-900.png
+MS-26/entrada-do-mac-criar-conta-claro-1280.png
+MS-26/entrada-do-mac-criar-conta-claro-900.png
+MS-26/entrada-do-mac-criar-conta-grafite-1280.png
+MS-26/entrada-do-mac-criar-conta-grafite-900.png
+MS-26/entrada-do-mac-definir-senha-claro-1280.png
+MS-26/entrada-do-mac-definir-senha-claro-900.png
+MS-26/entrada-do-mac-definir-senha-grafite-1280.png
+MS-26/entrada-do-mac-definir-senha-grafite-900.png
+MS-26/entrada-do-mac-esperando-o-navegador-claro-1280.png
+MS-26/entrada-do-mac-esperando-o-navegador-claro-900.png
+MS-26/entrada-do-mac-esperando-o-navegador-grafite-1280.png
+MS-26/entrada-do-mac-esperando-o-navegador-grafite-900.png
+MS-26/entrada-do-mac-perfil-claro-1280.png
+MS-26/entrada-do-mac-perfil-claro-900.png
+MS-26/entrada-do-mac-perfil-grafite-1280.png
+MS-26/entrada-do-mac-perfil-grafite-900.png
+MS-26/entrada-do-mac-primeiro-acesso-claro-1280.png
+MS-26/entrada-do-mac-primeiro-acesso-claro-900.png
+MS-26/entrada-do-mac-primeiro-acesso-grafite-1280.png
+MS-26/entrada-do-mac-primeiro-acesso-grafite-900.png
+MS-26/entrada-do-mac-recuperar-acesso-claro-1280.png
+MS-26/entrada-do-mac-recuperar-acesso-claro-900.png
+MS-26/entrada-do-mac-recuperar-acesso-grafite-1280.png
+MS-26/entrada-do-mac-recuperar-acesso-grafite-900.png
+MS-26/entrada-do-mac-recuperar-acesso-sem-envio-claro-1280.png
+MS-26/entrada-do-mac-recuperar-acesso-sem-envio-claro-900.png
+MS-26/entrada-do-mac-recuperar-acesso-sem-envio-grafite-1280.png
+MS-26/entrada-do-mac-recuperar-acesso-sem-envio-grafite-900.png
+MS-26/entrada-do-mac-sem-conta-claro-1280.png
+MS-26/entrada-do-mac-sem-conta-claro-900.png
+MS-26/entrada-do-mac-sem-conta-grafite-1280.png
+MS-26/entrada-do-mac-sem-conta-grafite-900.png
+MS-26/entrada-do-mac-sem-servico-publicado-claro-1280.png
+MS-26/entrada-do-mac-sem-servico-publicado-claro-900.png
+MS-26/entrada-do-mac-sem-servico-publicado-grafite-1280.png
+MS-26/entrada-do-mac-sem-servico-publicado-grafite-900.png
+MS-26/entrada-do-mac-senha-recusada-claro-900.png
+MS-26/entrada-do-mac-servico-parado-claro-900.png
+MS-26/entrada-do-mac-sessao-encerrada-claro-1280.png
+MS-26/entrada-do-mac-sessao-encerrada-claro-900.png
+MS-26/entrada-do-mac-sessao-encerrada-grafite-1280.png
+MS-26/entrada-do-mac-sessao-encerrada-grafite-900.png
