@@ -1,0 +1,1 @@
+{"roteiros": ["agenda-endereco.spec.ts", "agenda-estados-capturas.spec.ts", "agenda-google.spec.ts", "agenda-visual.spec.ts", "agenda.spec.ts"], "projetos": ["next", "safari", "memoria", "next-safari"], "vezes": 1, "testes": ["modules/agenda/tests"]}
