@@ -1,0 +1,1 @@
+{"roteiros": ["projetos-endereco.spec.ts", "pasta-de-projeto.spec.ts", "tarefa-ver-projeto.spec.ts", "rasc-projetos.spec.ts"], "projetos": ["next", "next-safari"], "testes": ["modules/projetos/tests", "apps/mac/tests/projetos-no-mac.test.ts", "apps/web/tests/vinculos.banco.test.ts"]}
