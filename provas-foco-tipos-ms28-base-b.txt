@@ -1,0 +1,4 @@
+provas/foco-tipos-ms28-base-b (27fe28a57851f0db71c583887a06bfb22e2c2799): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 38 s
