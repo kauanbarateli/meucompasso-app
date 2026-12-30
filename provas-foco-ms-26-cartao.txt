@@ -1,0 +1,11 @@
+provas/foco-ms-26-cartao (b50b44d175c5da757b97c2a3984a28ae89ed18fb): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 265 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"casca","porProjeto":{"mac-casca-chromium":{"ok":11,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":65,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"entrada","porProjeto":{"mac-casca-chromium":{"ok":9,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":19,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"onboarding","porProjeto":{"mac-casca-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":15,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"foco","porProjeto":{"mac-casca":{"ok":14,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"panorama","porProjeto":{"mac-casca":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"situacoes","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T14:13:44.211Z","duration":186160.75999999998,"expected":137,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
