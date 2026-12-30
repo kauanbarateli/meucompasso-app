@@ -1,0 +1,10 @@
+provas/foco-compat-lote-1-p3 (db2b20ad2c7e851e560832b03cbf57be32476f82): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 248 s, 1018 passaram, 0 falharam, 0 pulados
+  medida 1x {"quantidade":4000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":50}]}
+  medida 1x {"quantidade":4000,"visita":1,"status":"ready","paradas":[]}
+  medida 1x {"arquivos":4000,"tempo_ms":40449.365742,"memoria_rss_pico_bytes":328822784,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":409,"maior_ms":1873,"total_ms":"37827"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
+  medida 1x {"quantidade":8000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":25}]}
+  medida 1x {"quantidade":8000,"visita":1,"status":"ready","paradas":[]}
+  medida 1x {"arquivos":8000,"tempo_ms":54298.582836999994,"memoria_rss_pico_bytes":395702272,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":809,"maior_ms":3944,"total_ms":"50900"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
