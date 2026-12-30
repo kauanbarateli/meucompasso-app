@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms-27-com-panorama (298e46ed9b2935763709e8c22a34d0b36706ba55): VERDE
+minutos: 5
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 298 s, 19 passaram, 0 falharam, 1 pulados
