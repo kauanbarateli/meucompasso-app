@@ -1,0 +1,10 @@
+capturas: 8 · 1.1 MB
+roteiro: 2 passaram, 0 falharam, 1 pulados
+MS-13/biblioteca-estante-claro-1440.png
+MS-13/biblioteca-estante-claro-390.png
+MS-13/biblioteca-estante-grafite-1440.png
+MS-13/biblioteca-estante-grafite-390.png
+MS-13/livro-detalhes-claro-1440.png
+MS-13/livro-detalhes-claro-390.png
+MS-13/livro-detalhes-grafite-1440.png
+MS-13/livro-detalhes-grafite-390.png
