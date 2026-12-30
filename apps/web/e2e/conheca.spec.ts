@@ -446,7 +446,6 @@ for (const rota of ROTAS) {
     console.log(
       `OP-10 ${rota} load=${Math.round(abertura)}ms primeira-tela=${Math.round(primeiraTela)}ms transferidos=${bytes}B js=${js}B origens=${[...origens].join(",")}`,
     );
-    console.log("RECURSOS " + JSON.stringify(await page.evaluate(() => performance.getEntriesByType("resource").map((r) => { const x = r as PerformanceResourceTiming; return [new URL(x.name).pathname.slice(-45), x.transferSize, Math.round(x.startTime), Math.round(x.responseEnd)]; }))));
     expect([...origens]).toEqual([baseURL]);
     // O critério do ticket: 2 segundos.
     expect(abertura).toBeLessThanOrEqual(2000);

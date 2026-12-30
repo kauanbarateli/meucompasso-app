@@ -1,4 +1,4 @@
-/** Entrar (quadros 102-26811 e 102-26812). */
+/** A entrada do site e a do aplicativo, inclusive com acesso pausado. */
 import { Botao, Campo, CampoSenha, Selecao, useHidratado } from "@app/ui";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { MolduraDaEntrada } from "./moldura.tsx";
@@ -144,7 +144,6 @@ export function FormularioDaEntrada({
           <p className="entrada-textos">{documentos}</p>
         </div>
       )}
-      {esqueci}
       {falha && (
         <span role="alert" className="erro">
           {falha}
@@ -166,6 +165,7 @@ export function FormularioDaEntrada({
           Cancelar
         </Botao>
       )}
+      {esqueci}
     </form>
   );
 }
@@ -176,7 +176,7 @@ export function Entrada({
   irPara,
   entrar,
   criarConta = false,
-  titulo = "Que bom ter você aqui",
+  titulo = irPara ? "Que bom ter você aqui" : "Entrar",
   explicacao = "Entre com o e-mail e a senha usados no cadastro.",
   aviso,
   voltar,

@@ -1,11 +1,19 @@
+// capturas: MS-20 --project=next
+
 import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
 import { comEnvio, criarConta, emitirRecuperacao, entrar, expect, test } from "./casca.ts";
+import { subirComCofre } from "./servico-com-cofre.ts";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
+  test.skip(
+    (process.env.MS20_CAPTURAS === "1") !== info.tags.includes("@ms20-capturas"),
+    "Rodada exclusiva de capturas do primeiro acesso.",
+  );
   if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
 });
 
@@ -384,4 +392,166 @@ test("entrada solicita desafio sem perder os campos e envia a resposta", async (
     senha: "senha sintética",
     desafio: { token: "prova-sintetica", resposta: "8" },
   });
+});
+
+// A rodada da marca só usa contas sintéticas. Os testes normais de envio,
+// hidratação e recuperação acima continuam usando os projetos habituais.
+async function registrarEntrada(page: Page, estado: string) {
+  const diretorio = fileURLToPath(new URL("../../../test-results/fidelidade/", import.meta.url));
+  for (const tema of ["claro", "grafite"] as const) {
+    await page.emulateMedia({
+      colorScheme: tema === "claro" ? "light" : "dark",
+      reducedMotion: "reduce",
+    });
+    await page.evaluate((cor) => document.documentElement.setAttribute("data-mc-theme", cor), tema);
+    for (const largura of [1440, 390]) {
+      await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+      const excesso = await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 0);
+        await Promise.all(
+          [...document.images]
+            .filter((imagem) => imagem.getClientRects().length)
+            .map((imagem) => imagem.decode()),
+        );
+        await new Promise<void>((pronto) => requestAnimationFrame(() => pronto()));
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      });
+      expect.soft(excesso, `${estado} · ${tema} · ${largura} px`).toBeLessThanOrEqual(1);
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "MS-20",
+          titulo: "Entrada e primeiro acesso",
+          tela: "entrada",
+          estado,
+          tema,
+          largura,
+        },
+        { diretorio, fullPage: estado !== "privacidade" },
+      );
+    }
+  }
+}
+
+test("MS-20 · entrada, cadastro e política", { tag: "@ms20-capturas" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/entrar");
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeEnabled();
+  await registrarEntrada(page, "entrar");
+  await page.goto("/criar-conta");
+  await expect(page.getByLabel("Nome", { exact: true })).toBeVisible();
+  await registrarEntrada(page, "criar");
+  await page.getByLabel("Nome", { exact: true }).fill("Iara");
+  await page.getByLabel("E-mail", { exact: true }).fill("iara@exemplo.invalid");
+  await page.getByRole("checkbox", { name: /li e aceito/i }).check();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByLabel("Confirme a senha", { exact: true })).toBeVisible();
+  await registrarEntrada(page, "criar-senha");
+  await page.goto("/privacidade");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await registrarEntrada(page, "privacidade");
+});
+
+test("MS-20 · confirmação e link usado", { tag: "@ms20-capturas" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  let tentativas = 0;
+  await page.route("**/api/confirmar-email", (rota) => {
+    tentativas++;
+    return rota.fulfill({ status: tentativas === 1 ? 400 : 200, json: {} });
+  });
+  await page.goto("/confirmar-email#exemplo");
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  const confirmar = page.getByRole("button", { name: "Confirmar e-mail", exact: true });
+  await expect(confirmar).toBeEnabled();
+  await registrarEntrada(page, "confirmar");
+  expect(tentativas).toBe(0);
+  await confirmar.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Não foi possível confirmar" }),
+  ).toBeVisible();
+  await registrarEntrada(page, "recusado");
+  await page.evaluate(() => {
+    location.hash = "outro-exemplo";
+  });
+  await expect(confirmar).toBeEnabled();
+  expect(tentativas).toBe(1);
+  await confirmar.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "E-mail confirmado." })).toBeVisible();
+  expect(tentativas).toBe(2);
+  await registrarEntrada(page, "confirmado");
+});
+
+test("MS-20 · recuperação sem entregar e-mail", { tag: "@ms20-capturas" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route("**/api/recuperar-senha", (rota) => rota.fulfill({ status: 200, json: {} }));
+  await page.goto("/recuperar-senha");
+  const enviar = page.getByRole("button", { name: "Enviar link" });
+  await expect(enviar).toBeEnabled();
+  await registrarEntrada(page, "recuperar");
+  await page.getByLabel("E-mail", { exact: true }).fill("iara@exemplo.invalid");
+  await enviar.click();
+  await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
+  await registrarEntrada(page, "enviado");
+  await page.goto("/nova-senha");
+  await expect(page.getByRole("heading", { name: "Link inválido" })).toBeVisible();
+  await registrarEntrada(page, "vencido");
+  await page.route("**/api/conferir-recuperacao", (rota) =>
+    rota.fulfill({ status: 200, json: {} }),
+  );
+  await page.evaluate(() => {
+    location.hash = "exemplo";
+  });
+  await expect(page.getByLabel("Nova senha", { exact: true })).toBeVisible();
+  await registrarEntrada(page, "nova-senha");
+});
+
+test("MS-20 · boas-vindas e etapas com Cofre liberado para a conta de exemplo", {
+  tag: "@ms20-capturas",
+}, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const pessoa = await criarConta("America/Sao_Paulo", { comConfiguracao: true, nome: "Iara" });
+  const servico = await subirComCofre("start", pessoa.titular);
+  try {
+    const contexto = await browser.newContext({
+      baseURL: servico.origem,
+      locale: "pt-BR",
+      timezoneId: "America/Sao_Paulo",
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await contexto.newPage();
+      const sessao = await page.request.post("/api/entrar", {
+        headers: { origin: servico.origem },
+        data: { email: pessoa.email, senha: pessoa.senha },
+      });
+      expect(sessao.ok()).toBe(true);
+      await page.goto("/primeiro-acesso");
+      const etapas = [
+        ["inicio", /^Vamos começar$/],
+        ["passo-1", /^Usar só o nome$/],
+        ["passo-2", /^Decidir depois$/],
+        ["passo-3", /^Configurar o Cofre depois$/],
+        ["passo-4", /^(Agora não|Continuar)$/],
+        ["passo-5", /^Abrir meu dia$/],
+      ] as const;
+      for (const [estado, acao] of etapas) {
+        const seguir = page.getByRole("button", { name: acao });
+        await expect(seguir).toBeEnabled({ timeout: 15000 });
+        await expect(
+          page.getByRole("button", { name: "Continuar depois", exact: true }),
+        ).toBeVisible();
+        await registrarEntrada(page, estado);
+        await seguir.click();
+      }
+      await expect(
+        page.getByRole("heading", { name: "O que você quer organizar primeiro?" }),
+      ).toBeVisible({ timeout: 15_000 });
+      await registrarEntrada(page, "primeiro-registro");
+    } finally {
+      await contexto.close();
+    }
+  } finally {
+    await servico.parar();
+  }
 });

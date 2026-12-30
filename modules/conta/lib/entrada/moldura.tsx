@@ -1,10 +1,9 @@
-/**
- * A moldura das telas sem sessão e do primeiro acesso (quadros 102-26811 e família): o painel da
- * foto à esquerda e a coluna à direita. Na janela estreita fica só a coluna, com a marca no alto.
- */
+/** A entrada e o primeiro acesso compartilham a moldura e o foco de cada etapa. */
 import { focarTitulo, Icone } from "@app/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import horizonte from "./horizonte.webp";
+import dia from "./paisagem-claro.webp";
+import noite from "./paisagem-escuro.webp";
 import "./moldura.css";
 
 /** O site devolve um objeto na importação de um arquivo; o pacote do Mac, o endereço. */
@@ -73,7 +72,7 @@ export function MolduraDaEntrada({
     <div className="moldura">
       <main className="moldura-principal">
         <div className="moldura-painel">
-          <img className="moldura-foto" src={endereco(horizonte)} alt="" />
+          <img className="moldura-foto" loading="lazy" src={endereco(horizonte)} alt="" />
           <div className="moldura-marca">{marca}</div>
           {passos ? (
             <ol className="moldura-passos" aria-label="Etapas">
@@ -108,6 +107,24 @@ export function MolduraDaEntrada({
           </div>
           {painel.titulo && <p className="moldura-chamada">{painel.titulo}</p>}
           {painel.texto && <p className="moldura-texto">{painel.texto}</p>}
+        </div>
+        <div className="moldura-gravura" aria-hidden="true">
+          <img
+            className="moldura-dia"
+            loading="lazy"
+            src={endereco(dia)}
+            width={860}
+            height={264}
+            alt=""
+          />
+          <img
+            className="moldura-noite"
+            loading="lazy"
+            src={endereco(noite)}
+            width={860}
+            height={264}
+            alt=""
+          />
         </div>
         <div className="moldura-coluna">
           <div className="moldura-conteudo">

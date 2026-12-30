@@ -4,14 +4,15 @@
  */
 import { Botao, Campo } from "@app/ui";
 import { baseKeymap } from "prosemirror-commands";
-import { history } from "prosemirror-history";
+import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Slice } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type Documento, escreverDocumento, linkPermitido } from "../dominio.ts";
-import { ativos, COMANDOS, type Formato, TECLAS } from "./comandos-do-editor.ts";
+import { type AcaoDoEditor, BarraDoEditor } from "./barra.tsx";
+import { ativos, COMANDOS, TECLAS } from "./comandos-do-editor.ts";
 import {
   esquema,
   limparTexto,
@@ -20,17 +21,6 @@ import {
   pedacoDoHtml,
   pedacoDoTexto,
 } from "./esquema.ts";
-
-const BOTOES: readonly { formato: Formato; nome: string; teclas: string; atalho: string }[] = [
-  { formato: "titulo", nome: "Título", teclas: "⌥⌘1", atalho: "Meta+Alt+1" },
-  { formato: "subtitulo", nome: "Subtítulo", teclas: "⌥⌘2", atalho: "Meta+Alt+2" },
-  { formato: "negrito", nome: "Negrito", teclas: "⌘B", atalho: "Meta+B" },
-  { formato: "italico", nome: "Itálico", teclas: "⌘I", atalho: "Meta+I" },
-  { formato: "lista", nome: "Lista", teclas: "⇧⌘8", atalho: "Meta+Shift+8" },
-  { formato: "numerada", nome: "Lista numerada", teclas: "⇧⌘7", atalho: "Meta+Shift+7" },
-  { formato: "citacao", nome: "Citação", teclas: "⇧⌘9", atalho: "Meta+Shift+9" },
-  { formato: "codigo", nome: "Código", teclas: "⌥⌘C", atalho: "Meta+Alt+C" },
-];
 
 function colar(vista: EditorView, dados: DataTransfer | null) {
   const texto = dados?.getData("text/plain") ?? "";
@@ -46,6 +36,7 @@ function colar(vista: EditorView, dados: DataTransfer | null) {
 }
 
 export function Editor({
+  children,
   documento,
   rotulo,
   descritoPor,
@@ -53,6 +44,7 @@ export function Editor({
   enderecoDoLink,
   aoMudar,
 }: {
+  children: ReactNode;
   documento: Documento;
   rotulo: string;
   descritoPor?: string | undefined;
@@ -140,10 +132,17 @@ export function Editor({
 
   const marcados = estado ? ativos(estado) : new Set<string>();
 
-  function executar(formato: Formato) {
+  function executar(formato: AcaoDoEditor) {
     const editor = vista.current;
     if (!editor || parado) return;
-    COMANDOS[formato](editor.state, editor.dispatch, editor);
+    if (formato === "link") {
+      if (link) fecharLink();
+      else setLink({ valor: enderecoDoLink.current, erro: null });
+      return;
+    }
+    const comando =
+      formato === "desfazer" ? undo : formato === "refazer" ? redo : COMANDOS[formato];
+    comando(editor.state, editor.dispatch, editor);
     editor.focus();
   }
 
@@ -169,7 +168,7 @@ export function Editor({
 
   function aplicarLink() {
     const editor = vista.current;
-    if (!editor || !link) return;
+    if (!editor || !link || parado) return;
     const endereco = link.valor.trim();
     if (!linkPermitido(endereco)) {
       setLink({ ...link, erro: "Use um endereço que comece com https://, http:// ou mailto:." });
@@ -191,6 +190,7 @@ export function Editor({
   }
 
   function tirarLink() {
+    if (parado) return;
     const editor = vista.current;
     const alcance = editor && alcanceDoLink(editor.state);
     if (editor && alcance) {
@@ -202,46 +202,22 @@ export function Editor({
 
   return (
     <div className="nota-editor">
-      <div
-        role="toolbar"
-        aria-label="Formatação"
-        aria-controls={`${base}-texto`}
-        className="nota-barra"
-      >
-        {BOTOES.map(({ formato, nome, teclas, atalho }) => (
-          <Botao
-            key={formato}
-            variante="suave"
-            aria-pressed={marcados.has(formato)}
-            aria-keyshortcuts={atalho}
-            title={`${nome} (${teclas})`}
-            // O foco e a seleção ficam no texto.
-            onMouseDown={(evento) => evento.preventDefault()}
-            onClick={() => executar(formato)}
-          >
-            {nome}
-          </Botao>
-        ))}
-        <Botao
-          variante="suave"
-          aria-expanded={pedindoLink}
-          aria-pressed={marcados.has("link")}
-          aria-keyshortcuts="Meta+K"
-          title="Link (⌘K)"
-          onMouseDown={(evento) => evento.preventDefault()}
-          onClick={() =>
-            link ? fecharLink() : setLink({ valor: enderecoDoLink.current, erro: null })
-          }
-        >
-          Link
-        </Botao>
-      </div>
+      <BarraDoEditor
+        controle={`${base}-texto`}
+        marcados={marcados}
+        pedindoLink={pedindoLink}
+        parado={parado}
+        podeDesfazer={estado !== null && undoDepth(estado) > 0}
+        podeRefazer={estado !== null && redoDepth(estado) > 0}
+        executar={executar}
+      />
       {link && (
         <div className="nota-link" ref={campoDoLink}>
           <Campo
             id={`${base}-link`}
             rotulo="Endereço do link"
             type="url"
+            readOnly={parado}
             autoComplete="off"
             value={link.valor}
             erro={link.erro ?? undefined}
@@ -259,17 +235,20 @@ export function Editor({
               }
             }}
           />
-          <Botao variante="contorno" onClick={aplicarLink}>
+          <Botao variante="contorno" disabled={parado} onClick={aplicarLink}>
             Aplicar
           </Botao>
           {marcados.has("link") && (
-            <Botao variante="texto" onClick={tirarLink}>
+            <Botao variante="texto" disabled={parado} onClick={tirarLink}>
               Remover link
             </Botao>
           )}
         </div>
       )}
-      <div ref={lugar} id={`${base}-texto`} className="nota-texto" />
+      <div className="nota-folha">
+        {children}
+        <div ref={lugar} id={`${base}-texto`} className="nota-texto" />
+      </div>
     </div>
   );
 }

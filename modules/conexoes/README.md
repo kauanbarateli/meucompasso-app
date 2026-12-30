@@ -10,6 +10,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 | `contrato.ts` | Consultas `contasConectadas`, `calendariosDoGoogle` e `eventosDoGoogle`, comandos `desconectarServico`, `desligarAgendaDoGoogle` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
 | `interface.tsx` | Seção de Ajustes com concessões, situação, reconexão, desconexão e escolha imediata dos calendários do Google. |
 | `servidor.ts` | `criarConexoes`, autorização, trabalhos, exportação, exclusão e conferência da geração da cópia. |
+| `lib/estado-da-conexao.tsx` | O mesmo desenho, nome e frase para o estado de qualquer conexão. O estado sai do que a consulta já traz: não há hora de nova tentativa, limite do serviço nem registro de conta já desconectada. |
 
 - Cada titular pode conectar até três contas Google; pedidos novos reservam vagas por dez minutos e reconexões não usam vaga extra.
 - A autorização usa PKCE e um pedido de dez minutos vinculado ao titular, serviço e sessão. Cada pedido vale para um retorno. A mesma identidade tem uma conexão por titular e serviço.

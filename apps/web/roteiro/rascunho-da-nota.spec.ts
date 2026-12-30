@@ -210,3 +210,43 @@ test("a nota grande demais para o rascunho avisa em vez de cortar", async ({ pag
   });
   await expect(protegido(page)).toHaveCount(0);
 });
+
+test("a mudança de largura conserva a nota, o endereço em edição e o rascunho protegido", async ({
+  page,
+  context,
+}) => {
+  await entrarEAutorizar(page, await criarConta());
+  await page.route("**/api/v1/comandos", (rota) => rota.abort("connectionfailed"));
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  const titulo = page.getByRole("textbox", { name: "Título" });
+  await expect(titulo).toBeFocused();
+  await titulo.fill("Diário de bordo");
+  await texto(page).click();
+  await page.keyboard.insertText("Primeira prova em papel.");
+  await expect(protegido(page)).toBeVisible();
+  const barra = page.getByRole("toolbar", { name: "Formatação" });
+  await barra.getByRole("button", { name: "Link", exact: true }).click();
+  const endereco = page.getByLabel("Endereço do link");
+  await endereco.fill("https://exemplo.invalid/prova");
+  for (const largura of [390, 320, 1440]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(endereco).toHaveValue("https://exemplo.invalid/prova");
+    await expect(endereco).toBeFocused();
+    await expect(titulo).toHaveValue("Diário de bordo");
+    await expect(texto(page)).toHaveText("Primeira prova em papel.");
+  }
+  await endereco.press("Escape");
+  await expect(texto(page)).toBeFocused();
+  await expect(protegido(page)).toBeVisible();
+  await fecharSemRede(page);
+
+  const volta = await context.newPage();
+  await volta.goto(ENDERECOS.notas);
+  await volta.getByRole("button", { name: "Nova nota", exact: true }).click();
+  await volta.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(volta.getByRole("textbox", { name: "Título" })).toHaveValue("Diário de bordo");
+  await expect(texto(volta)).toHaveText("Primeira prova em papel.");
+  await expect(texto(volta).getByRole("link")).toHaveCount(0);
+  await expect(notaSalva(volta)).toBeVisible({ timeout: 15_000 });
+});

@@ -252,6 +252,7 @@ export function JanelaDaFatura({
   return (
     <Moldura
       titulo={titulo}
+      tituloCoberto="Faturas"
       acionador={acionador}
       noAr={noAr}
       aoFechar={aoFechar}

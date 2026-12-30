@@ -2,6 +2,11 @@
   min-width: 0;
 }
 
+/* Os cartões do assistente entram juntos na coluna; repetem o vão que ela dá aos outros. */
+.assistente-ajustes + .assistente-ajustes {
+  margin-top: var(--mc-space-18);
+}
+
 .assistente-ajustes p {
   margin: 0;
   overflow-wrap: anywhere;

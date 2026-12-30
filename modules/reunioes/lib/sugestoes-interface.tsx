@@ -326,7 +326,7 @@ export function Sugestoes({
 
   if (dados && dados.revision !== revisao)
     return (
-      <Bloco titulo="Tarefas sugeridas" icone="lista">
+      <Bloco titulo="Tarefas sugeridas">
         <p role="status">
           A transcrição mudou. Atualize a leitura para ver as sugestões desta revisão.
         </p>
@@ -337,7 +337,7 @@ export function Sugestoes({
     );
 
   return (
-    <Bloco titulo="Tarefas sugeridas" icone="lista">
+    <Bloco titulo="Tarefas sugeridas">
       <div ref={resumo} className="sugestoes-resumo" tabIndex={-1}>
         {!dados && !erro && <p role="status">Carregando sugestões…</p>}
         {erro && <p role="alert">{erro}</p>}
@@ -367,7 +367,8 @@ export function Sugestoes({
             {dados.items.length > 0 && (
               <>
                 <p>Você escolhe quais tarefas entram na sua lista.</p>
-                <p>
+                <p className="sugestoes-linha">
+                  <Icone nome="circulo-tracejado" />
                   {dados.items.length === 1
                     ? "1 tarefa sugerida."
                     : `${dados.items.length} tarefas sugeridas.`}
@@ -382,10 +383,13 @@ export function Sugestoes({
                 <h3 id={`${id}-cadastradas`}>Cadastradas desta reunião</h3>
                 <ul className="sugestoes" aria-labelledby={`${id}-cadastradas`}>
                   {dados.cadastradas.map((item) => (
-                    <li key={item.tarefa} className="sugestao">
-                      <p>{item.titulo ?? "Tarefa excluída"}</p>
-                      {item.mudou && <p role="status">A fala mudou desde o cadastro.</p>}
-                      {item.fala && verFala(item.fala)}
+                    <li key={item.tarefa} className="sugestao sugestao--cadastrada">
+                      <Icone nome="concluido" />
+                      <div>
+                        <p>{item.titulo ?? "Tarefa excluída"}</p>
+                        {item.mudou && <p role="status">A fala mudou desde o cadastro.</p>}
+                        {item.fala && verFala(item.fala)}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -716,7 +720,12 @@ export function TarefaDaFala({
             }}
           />
           <div className="sugestao-acoes">
-            <Botao type="submit" carregando={ocupado} disabled={!ajuste.titulo.trim()}>
+            <Botao
+              type="submit"
+              variante="suave"
+              carregando={ocupado}
+              disabled={!ajuste.titulo.trim()}
+            >
               Criar tarefa
             </Botao>
             <Botao

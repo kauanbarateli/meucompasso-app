@@ -494,9 +494,19 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       await alteracao.getByLabel("Situação no ClickUp", { exact: true }).selectOption("complete");
       await alteracao.getByRole("button", { name: "Revisar mudança", exact: true }).click();
       const confirmacao = janela(page, "Tarefa do ClickUp");
-      await expect(
-        confirmacao.getByRole("button", { name: "Concluir nos dois", exact: true }),
-      ).toBeVisible();
+      const concluir = confirmacao.getByRole("button", { name: "Concluir nos dois", exact: true });
+      // Propor, reler a tarefa e ler a operação são três pedidos: o roteiro diz em qual parou.
+      await expect
+        .poll(
+          async () => {
+            if (await concluir.isVisible()) return "proposta visível";
+            const avisos = await page.getByRole("dialog").getByRole("alert").allTextContents();
+            const botoes = await confirmacao.getByRole("button").allTextContents();
+            return [...avisos, ...botoes].join(" | ") || "Nenhuma proposta, aviso ou botão";
+          },
+          { timeout: 20_000 },
+        )
+        .toBe("proposta visível");
       return async () => {
         if (await confirmacao.isVisible())
           await confirmacao.getByRole("button", { name: "Cancelar", exact: true }).click();

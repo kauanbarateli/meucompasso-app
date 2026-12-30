@@ -12,8 +12,9 @@ import {
 } from "@app/ui";
 import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { CODIGOS, LIMITES, type LivroLido, novoLivro, type RegistroLido } from "../contrato.ts";
+import { CapaImpressa } from "./capa-impressa.tsx";
 import { medidas, useEnvioDeLeitura } from "./cliente.ts";
-import { Capa, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
+import { mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
 
 export type AcaoDeLeitura = { acionador: HTMLButtonElement } & (
   | { tipo: "livro" }
@@ -436,7 +437,7 @@ export function JanelaBiblioteca({
           )}
           {livro && alvo.tipo === "leitura" && (
             <div className="biblioteca-dialogo-livro">
-              <Capa livro={livro} />
+              <CapaImpressa livro={livro} />
               <div>
                 <h3>{livro.title}</h3>
                 {livro.progresso.pagina !== null && (

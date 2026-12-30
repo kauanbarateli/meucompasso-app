@@ -61,27 +61,71 @@ async function ateOPainel(page: Page) {
   await expect(titulo(page, "O que você quer ver?")).toBeVisible();
 }
 
+test("pelo teclado, Continuar depois sai das boas-vindas e guarda o que ficou no perfil", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await abrirNova(page);
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const depois = botao(page, "Continuar depois");
+  const comecar = botao(page, "Vamos começar");
+  await expect(titulo(page, BOAS_VINDAS)).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(comecar).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(depois).toBeFocused();
+  await expect(depois).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+
+  // A saída nas boas-vindas não conclui a etapa. Voltar sem gravar
+  // também conserva o nome em memória até a pessoa decidir sair.
+  await page.goto("/primeiro-acesso");
+  await comecar.press("Enter");
+  const saudacao = page.getByLabel("Nome para a saudação");
+  await saudacao.fill("Clarinha");
+  await Promise.all([page.waitForResponse(COMANDOS), botao(page, "Voltar").press("Enter")]);
+  await expect(titulo(page, BOAS_VINDAS)).toBeFocused();
+  await comecar.press("Enter");
+  await expect(saudacao).toHaveValue("Clarinha");
+  await botao(page, "Usar só o nome").focus();
+  await page.keyboard.press(tab);
+  await expect(depois).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  await page.goto("/primeiro-acesso");
+  await expect(saudacao).toHaveValue("Clarinha");
+});
+
 test("do começo ao fim: cada etapa grava, e o nome preferido vale na saudação", async ({
   page,
 }) => {
   await abrirNova(page);
   await botao(page, "Vamos começar").click();
   await expect(titulo(page, "Seu perfil")).toBeFocused();
+  const adiar = botao(page, "Continuar depois");
+  await expect(adiar).toBeEnabled();
   await page.getByLabel("Nome para a saudação").fill("Clarinha");
   await botao(page, "Continuar").click();
 
   // Conta sem Cofre: quatro etapas, e nenhuma é dele.
   await expect(page.getByText("Etapa 2 de 4")).toBeVisible();
+  await expect(adiar).toBeEnabled();
   await page.getByRole("checkbox", { name: "Finanças" }).uncheck();
   await botao(page, "Continuar").click();
 
   await expect(titulo(page, "Suas contas")).toBeVisible();
   await expect(page.getByText("Etapa 3 de 4")).toBeVisible();
+  await expect(adiar).toBeEnabled();
   // "Continuar" quando o ambiente não oferece serviço nenhum.
   await page.getByRole("button", { name: /^(Agora não|Continuar)$/ }).click();
 
   await expect(titulo(page, "Comece no seu ritmo")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Seu perfil/ })).toContainText("Clarinha");
+  await expect(adiar).toBeEnabled();
   await botao(page, "Abrir meu dia").click();
   await expect(
     page.getByRole("heading", { name: "O que você quer organizar primeiro?" }),
@@ -235,6 +279,7 @@ test("com o Cofre: ele é criado na página dele, e a volta segue para a etapa s
     await expect(page.getByText("Etapa 2 de 5")).toBeVisible();
     await botao(page, "Decidir depois").click();
     await expect(titulo(page, "Proteja o seu Cofre")).toBeVisible();
+    await expect(botao(page, "Continuar depois")).toBeEnabled();
     // Nenhum campo do Cofre entra nesta página.
     await expect(page.locator("input")).toHaveCount(0);
     await botao(page, "Criar a senha do Cofre").click();

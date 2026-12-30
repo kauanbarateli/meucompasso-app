@@ -845,6 +845,12 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       break;
     case "novo-evento":
       await botao(page, "Novo evento").click();
+      // Com o Google ligado, a tela pergunta antes em qual calendário criar.
+      await page
+        .getByRole("group", { name: "Em qual calendário?" })
+        .getByRole("button")
+        .first()
+        .click();
       await expect(janela(page, "Novo evento")).toBeVisible();
       break;
     case "avisos": {

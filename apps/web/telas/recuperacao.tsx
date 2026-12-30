@@ -148,12 +148,6 @@ export function NovaSenha({ nome }: { nome: string }) {
       topo={{
         voltar: "/entrar",
         rotulo: "Recuperar acesso",
-        acao: (
-          <a href="/entrar">
-            <Icone nome="seta" tamanho={16} />
-            Já tenho conta
-          </a>
-        ),
       }}
       chave={estado}
       titulo={
@@ -214,11 +208,14 @@ export function NovaSenha({ nome }: { nome: string }) {
             id="nova-senha"
             name="senha"
             rotulo="Nova senha"
+            aria-describedby="nova-senha-regra"
             icone="permissao"
             autoComplete="new-password"
             required
           />
-          <p className="entrada-dica">Use {SENHA.minimo} caracteres ou mais.</p>
+          <p id="nova-senha-regra" className="entrada-dica">
+            Use {SENHA.minimo} caracteres ou mais.
+          </p>
           <CampoSenha
             id="confirmar-nova-senha"
             name="confirmacao"
