@@ -1,0 +1,5 @@
+provas/foco-p2i-percurso-a (0aaa0e572506db5c387fd5d90867ce73547fa354): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 379 s, 1 passaram, 0 falharam, 0 pulados
+  percurso: Nenhuma falha registrada.
