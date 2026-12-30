@@ -1,0 +1,21 @@
+.quadros {
+  display: grid;
+  justify-items: start;
+  gap: var(--mc-space-16);
+  padding: var(--mc-space-24);
+}
+
+.quadros h1 {
+  margin: 0;
+  font: var(--mc-type-destaque);
+  letter-spacing: var(--mc-type-destaque-tracking);
+}
+
+.quadros ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
