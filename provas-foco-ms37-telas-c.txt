@@ -1,0 +1,4 @@
+provas/foco-ms37-telas-c (605fbc2bb26ac097a6b517eb63034d7867fc53ee): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 298 s, 96 passaram, 0 falharam, 56 pulados
