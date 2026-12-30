@@ -1,0 +1,446 @@
+.conta-rodape {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  height: var(--mc-size-56);
+  padding: var(--mc-space-9) var(--mc-space-8) var(--mc-space-9) var(--mc-space-9);
+  color: var(--mc-texto-principal);
+  text-decoration: none;
+  font: var(--mc-type-acao);
+}
+.conta-rodape-texto {
+  display: grid;
+  gap: var(--mc-space-3);
+  min-width: 0;
+  transform: translateY(calc(-1 * var(--mc-stroke-1)));
+  flex: 1 1 var(--mc-largura-nome-conta);
+  max-width: var(--mc-largura-nome-conta);
+}
+.conta-rodape-texto > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: var(--mc-size-19);
+}
+.conta-rodape-subtitulo {
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-metadado);
+}
+.conta-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--mc-size-38);
+  height: var(--mc-size-38);
+  border-radius: 50%;
+  border: var(--mc-stroke-1-5) solid var(--mc-superficie-painel);
+  background: var(--mc-conta-avatar-fundo);
+  color: var(--mc-conta-avatar-texto);
+  font: var(--mc-conta-avatar-fonte);
+}
+.conta-ajustes {
+  margin-left: calc(-1 * var(--mc-space-6));
+  flex: none;
+  color: var(--mc-texto-apoio);
+  transform: translateY(calc(0px - var(--mc-space-2)));
+}
+.conta-rodape:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.conta-perfil {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-24);
+}
+.conta-perfil dl {
+  margin: var(--mc-space-18) 0 0;
+}
+.conta-perfil dt {
+  margin-top: var(--mc-space-12);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.conta-perfil dd {
+  margin: var(--mc-space-4) 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* A linha inteira troca o fuso, com a seta à direita. */
+.conta-fuso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.conta-fuso-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.conta-fuso .icone {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
+.conta-fuso:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.conta-fuso-opcoes {
+  display: grid;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: var(--mc-space-12) 0;
+  padding: var(--mc-space-4);
+  border: 0;
+}
+.conta-fuso-opcoes .selecao {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  min-height: var(--mc-size-44);
+}
+.conta-fuso-previa dl {
+  margin: 0;
+}
+.conta-fuso-previa dt {
+  margin-top: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.conta-fuso-previa dd {
+  margin: var(--mc-space-4) 0 0;
+}
+
+.conta-sugestao-de-fuso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+  margin-block: var(--mc-space-12);
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-18);
+  background: var(--mc-superficie-painel);
+}
+.conta-sugestao-de-fuso p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+@media (max-width: 719px) {
+  .conta-rodape {
+    min-width: var(--mc-size-44);
+    min-height: var(--mc-size-44);
+    justify-content: center;
+    padding: 0;
+  }
+  .conta-rodape-texto,
+  .conta-ajustes {
+    display: none;
+  }
+}
+
+/* Em linhas que quebram, para o aviso ocupar só a altura de que precisa. */
+.conta-email-pendente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mc-space-8);
+  margin: var(--mc-space-12) 0;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-18);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-painel);
+}
+.conta-email-pendente p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.conta-email-pendente form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mc-space-8);
+}
+.conta-email-pendente .campo {
+  flex: 1 1 7rem;
+  max-width: 12rem;
+}
+
+.conta-recorte {
+  display: grid;
+  justify-items: start;
+  gap: var(--mc-space-12);
+}
+
+.conta-recorte canvas {
+  width: min(100%, 256px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  touch-action: none;
+  cursor: grab;
+}
+
+.conta-recorte canvas:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.conta-recorte-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+
+.conta-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.conta-avatar--perfil {
+  flex-basis: 72px;
+  width: 72px;
+  height: 72px;
+}
+
+.conta-avatar--edicao {
+  flex-basis: 63px;
+  width: 63px;
+  height: 63px;
+}
+
+.conta-perfil-identidade {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-22);
+  margin-block: var(--mc-space-24);
+  min-width: 0;
+}
+
+.conta-perfil-identidade > div {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+/* Filho direto: a janela de editar o perfil mora no mesmo bloco e tem identidade própria. */
+.conta-identidade > .conta-perfil-identidade strong {
+  font: var(--mc-type-subtitulo);
+}
+
+.conta-identidade > .conta-perfil-identidade .botao {
+  margin-top: var(--mc-space-8);
+  border-radius: var(--mc-radius-pilula);
+}
+
+.conta-identidade > .conta-perfil-identidade {
+  margin: 0 0 var(--mc-space-20);
+  gap: var(--mc-space-16);
+}
+
+.conta-perfil .conta-perfil-dados {
+  margin: 0;
+}
+
+.conta-perfil-dados > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mc-space-4) var(--mc-space-12);
+  padding: var(--mc-space-16) 0 var(--mc-space-28);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.conta-perfil .conta-perfil-dados dt {
+  position: relative;
+  margin: 0;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+}
+
+.conta-perfil-dados dt .icone {
+  position: absolute;
+  top: var(--mc-stroke-1);
+  left: calc(-1 * var(--mc-space-28));
+  color: var(--mc-texto-apoio);
+}
+
+.conta-perfil .conta-perfil-dados dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.conta-perfil-dados > div:has(.conta-fuso) {
+  padding-block: var(--mc-space-4);
+}
+.conta-perfil-dados .conta-fuso {
+  color: var(--mc-acao-horizonte);
+}
+
+/* Rascunhos, senha, e-mail e saída: cada assunto separado do anterior. */
+.conta-perfil .conta-acoes-do-perfil > * + * {
+  margin-top: var(--mc-space-16);
+  padding-top: var(--mc-space-16);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.conta-atalhos > p {
+  color: var(--mc-texto-apoio);
+}
+
+.conta-atalhos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.conta-atalhos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--mc-size-44));
+  align-items: center;
+  gap: var(--mc-space-4);
+}
+
+.conta-atalhos li .botao--texto {
+  min-height: var(--mc-size-44);
+  padding-inline: 0;
+}
+
+.conta-atalhos .conta-subir {
+  transform: rotate(-90deg);
+}
+
+.conta-atalhos .conta-descer {
+  transform: rotate(90deg);
+}
+
+.conta-atalhos li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+/* A exclusão se distingue pelo nome do botão e pelo aviso; a cor só reforça. */
+.conta-excluir .entrada-formulario .botao {
+  justify-self: start;
+  border-radius: var(--mc-radius-pilula);
+}
+
+.conta-excluir .entrada-formulario .botao:enabled {
+  color: var(--mc-estado-erro);
+}
+
+.conta-atalhos li .conta-atalho-editar {
+  justify-content: start;
+  min-width: 0;
+  min-height: var(--mc-size-56);
+  gap: var(--mc-space-8);
+}
+
+.conta-perfil .conta-atalho-editar span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-align: start;
+}
+
+.conta-atalhos-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  padding: var(--mc-space-22) var(--mc-space-34) var(--mc-space-24);
+}
+
+@media (width < 900px) {
+  .conta-atalhos-rodape {
+    padding-inline: var(--mc-space-16);
+  }
+}
+
+.conta-atalhos-rodape a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  min-width: 116px;
+  min-height: var(--mc-size-32);
+  color: var(--mc-texto-apoio);
+  text-decoration: none;
+  font: var(--mc-type-legenda);
+}
+
+.conta-atalhos-rodape a:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+/* "Editar perfil" (21-6646): os nomes são campos, não um formulário da altura de uma janela. */
+.conta-editar .conta-perfil-identidade {
+  margin: 0 0 var(--mc-space-34);
+  gap: var(--mc-space-16);
+}
+.dialogo form.conta-editar-nome {
+  display: grid;
+  align-content: start;
+  gap: var(--mc-space-16);
+  min-height: 0;
+  padding-bottom: var(--mc-space-24);
+}
+.dialogo .conta-editar-nome .conta-editar-dica {
+  margin: calc(-1 * var(--mc-space-8)) 0 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+}
+.conta-editar .conta-editar-salvar.botao {
+  min-width: 170px;
+}
+
+/* Portfólio, LinkedIn e Instagram (22-2547, 26-2511, 26-2531): a janela tem a altura do conteúdo. */
+.dialogo.conta-janela-link form {
+  min-height: 0;
+}
+.conta-janela-link form .dialogo-corpo {
+  padding-block-end: var(--mc-size-44);
+}
+
+/* Foto e fuso de Meu perfil, dentro da configuração inicial (102-26827). */
+.conta-foto-configuracao .conta-perfil-identidade {
+  margin-block: 0;
+}
+
+.conta-foto-configuracao .conta-perfil-identidade p {
+  margin: var(--mc-space-8) 0 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+}
+
+.conta-fuso-configuracao {
+  display: grid;
+  gap: var(--mc-space-8);
+  font: var(--mc-type-linha-forte);
+}
+
+.conta-fuso-configuracao > :not(span:first-child) {
+  padding-inline: var(--mc-space-16);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-campo);
+  font: var(--mc-type-corpo);
+}
