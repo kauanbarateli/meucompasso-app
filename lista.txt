@@ -1,0 +1,4 @@
+capturas: 2 · 0.1 MB
+roteiro: 2 passaram, 0 falharam, 1 pulados
+MS-11/agenda-fim-claro-390.png
+MS-11/agenda-fim-grafite-390.png
