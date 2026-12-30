@@ -1,0 +1,7 @@
+provas/foco-ms27-medida-b (43676c10623c69d201fcc6e00201fb773ffaae1c): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 106 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"percurso":["43200359 motorReceber","43200361 tarefasDoSeuDia","43200363 situacaoDoCofre","43200373 motorReceber","43200375 preferenciaDoMenu","43200597 [minhaConta,atalhos,escolhasDeModulos,centralDeAvisos,fusoDaConta,contasConectadas,tarefasDeHoje,drive,contagemDeCapturas,perfisDoPainel,onboarding,perfilDaConta,capaDoPainel,agendaDoPainel]","43200704 [contasDoPainel,leituraAtual,drive,orcamentoDoMes,agendaDoSeuDia,rotinaDeHabitos,agendaDoPainel,projetos]","43290000 motorReceber","50490000 motorReceber","64890000 motorReceber"],"pedidos":["motorReceber","consultar","consultar","motorReceber","consultar","consultarLote","consultarLote","motorReceber","renovacao","motorReceber","renovacao","motorReceber"]}
+  medida 1x passou {"nome":"consumo","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T22:42:39.491Z","duration":12507.667000000001,"expected":1,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
