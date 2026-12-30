@@ -1,0 +1,10 @@
+capturas: 8 · 2.1 MB
+roteiro: 4 passaram, 0 falharam, 30 pulados
+MS-14/curso-normal-claro-1440.png
+MS-14/curso-normal-claro-390.png
+MS-14/curso-normal-grafite-1440.png
+MS-14/curso-normal-grafite-390.png
+MS-14/estudos-normal-claro-1440.png
+MS-14/estudos-normal-claro-390.png
+MS-14/estudos-normal-grafite-1440.png
+MS-14/estudos-normal-grafite-390.png
