@@ -1,0 +1,13 @@
+provas/foco-p2i-conexoes (97b766244a23d3e9cd507ae5aa3ebec57e1e3da9): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 432 s, 41 passaram, 0 falharam, 0 pulados
+  fase: [clickup] 14.6 s: tarefa trazida e aberta
+  fase: [clickup] 20.4 s: alteração descartada
+  fase: [clickup] 22.2 s: anotação guardada e comentário escrito
+  fase: [clickup] 25.3 s: comentário publicado
+  fase: [clickup] 27.1 s: envio que falhou e cancelamento
+  fase: [clickup] 31.3 s: duas versões da anotação
+  fase: [clickup] 32.7 s: leitura que falhou e pendência
+  fase: [clickup] 34.0 s: pessoas que mudaram
+  fase: [clickup] 35.4 s: criação revista, fim
