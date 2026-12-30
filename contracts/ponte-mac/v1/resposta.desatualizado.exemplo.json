@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": false,
+  "error": {
+    "code": "app_desatualizado",
+    "message": "Atualize o app para continuar."
+  }
+}
