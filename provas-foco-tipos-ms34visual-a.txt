@@ -1,0 +1,50 @@
+provas/foco-tipos-ms34visual-a (907de208202b604703c3f72f624e34851646e4ce): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/agenda/tests/calendario.test.ts"]·}
+        │  +                                                     +
+  Checked 2427 files in 2s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → primitivo
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → --agenda-cor
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → --agenda-cor
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → --agenda-cor
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → --agenda-cor
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → background
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: modules/agenda/lib/agenda.css → background
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
