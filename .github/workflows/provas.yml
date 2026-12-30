@@ -1137,13 +1137,17 @@ jobs:
   # O app assinado de verdade, com tela, serviço e banco: só com provas/so-mac-ensaio-.
   ensaio-mac:
     if: ${{ startsWith(github.ref_name, 'provas/so-mac-ensaio-') }}
-    runs-on: xcode-27
+    runs-on: ${{ contains(github.ref_name, 'macos15') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      # O macOS 15 vem com um Xcode antigo na frente: usa o mais novo que a máquina tiver.
+      - name: xcode do macOS 15
+        if: ${{ contains(github.ref_name, 'macos15') }}
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
