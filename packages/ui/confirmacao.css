@@ -1,0 +1,161 @@
+/* Janela de confirmação de operação externa. Quadro 6-53; só tokens que já existem. */
+.dialogo.confirmacao {
+  border-radius: var(--mc-radius-21);
+  max-height: calc(100dvh - var(--mc-space-32));
+}
+
+.dialogo.confirmacao[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.confirmacao .dialogo-cabecalho {
+  gap: var(--mc-space-6);
+  padding-bottom: calc(var(--mc-space-22) + var(--mc-stroke-1));
+}
+
+/* Em janela baixa só o miolo rola: título e botões continuam à vista. */
+.confirmacao .dialogo-corpo {
+  display: block;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.confirmacao .confirmacao-origem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-10);
+  margin-bottom: calc(var(--mc-space-22) + var(--mc-stroke-1));
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+  line-height: var(--mc-size-20);
+}
+
+.confirmacao .confirmacao-origem--clickup {
+  color: var(--mc-origem-clickup);
+}
+
+.confirmacao-origem > span {
+  white-space: pre-wrap;
+}
+
+.confirmacao-origem > .icone {
+  margin-top: var(--mc-stroke-1-5);
+}
+
+.confirmacao-objeto {
+  margin: 0 0 var(--mc-space-25);
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+  line-height: calc(var(--mc-space-24) + var(--mc-space-2));
+}
+
+.confirmacao-pares {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: var(--mc-space-28);
+  row-gap: var(--mc-space-12);
+  align-items: baseline;
+  margin: 0;
+  padding-bottom: var(--mc-space-18);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.confirmacao-mudanca,
+.confirmacao-par {
+  display: contents;
+}
+
+.confirmacao-pares dt {
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+
+.confirmacao-pares dd {
+  margin: 0;
+  text-align: right;
+  white-space: pre-wrap;
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+  line-height: var(--mc-size-20);
+}
+
+.confirmacao-anterior {
+  display: block;
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+}
+
+.confirmacao-consequencia {
+  padding-top: var(--mc-size-19);
+}
+
+.confirmacao-irreversivel {
+  flex: none;
+  margin: var(--mc-space-8) var(--mc-space-28) 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+
+.confirmacao-irreversivel--so {
+  margin-top: var(--mc-size-19);
+}
+
+.confirmacao-recado p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-10);
+  margin: var(--mc-space-16) var(--mc-space-28) 0;
+  padding: var(--mc-space-12);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-botao);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+
+.confirmacao-erro {
+  margin: var(--mc-space-16) var(--mc-space-28) 0;
+  color: var(--mc-estado-erro);
+}
+
+.confirmacao-recado .confirmacao-recado--alerta {
+  background: var(--mc-superficie-alerta);
+}
+
+.confirmacao-recado--alerta > .icone {
+  color: var(--mc-estado-prazo);
+}
+
+.confirmacao-recado--erro > .icone {
+  color: var(--mc-estado-erro);
+}
+
+.confirmacao-recado--feito > .icone {
+  color: var(--mc-estado-confirmado);
+}
+
+.confirmacao .dialogo-rodape {
+  flex: none;
+  flex-wrap: wrap;
+  margin-top: calc(var(--mc-space-28) - var(--mc-stroke-1));
+  border-top-color: var(--mc-superficie-linha);
+}
+
+.confirmacao-recado:has(p) + .dialogo-rodape {
+  margin-top: var(--mc-space-16);
+}
+
+.confirmacao-acao {
+  min-width: var(--mc-tamanho-marca);
+  margin-left: auto;
+}
+
+.confirmacao .dialogo-rodape > .dialogo-cancelar:only-child {
+  margin-left: auto;
+}
