@@ -1,0 +1,6 @@
+provas/foco-ms27-repetir-a (5954962c52ebfe5cf5f9891b0060af229e214531): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 186 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"copia","porProjeto":{"mac-casca-chromium":{"ok":12,"falha":0,"pulado":0,"oscilou":0},"mac-casca":{"ok":12,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T22:29:14.331Z","duration":84488.003,"expected":24,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
