@@ -1,0 +1,13 @@
+provas/foco-ms37-mac-b (c76b0f8e65eb2272514ffc3b09de6f3df9ad39d2): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 232 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"cofre","porProjeto":{"mac-chromium":{"ok":0,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":0,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"estudos","porProjeto":{"mac-chromium":{"ok":4,"falha":0,"pulado":30,"oscilou":0},"mac-webkit":{"ok":4,"falha":0,"pulado":30,"oscilou":0}}}
+  medida 1x passou {"nome":"transcricao","porProjeto":{"mac-chromium":{"ok":17,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":17,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"cofre","porProjeto":{"mac-casca":{"ok":3,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"estudos","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"financas-e-avisos","porProjeto":{"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"notas-visual","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"transcricao","porProjeto":{"mac-casca":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-30T23:19:28.061Z","duration":139369.317,"expected":52,"skipped":64,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
