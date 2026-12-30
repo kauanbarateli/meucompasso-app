@@ -1,0 +1,34 @@
+capturas: 32 · 3.8 MB
+roteiro: 7 passaram, 0 falharam, 0 pulados
+MS-28/mac-curso-390-claro.png
+MS-28/mac-curso-390-grafite.png
+MS-28/mac-curso-claro.png
+MS-28/mac-curso-grafite.png
+MS-28/mac-curso-tab-claro.png
+MS-28/mac-curso-tab-grafite.png
+MS-28/mac-evento-claro.png
+MS-28/mac-evento-grafite.png
+MS-28/mac-habito-claro.png
+MS-28/mac-habito-grafite.png
+MS-28/mac-notas-claro.png
+MS-28/mac-notas-grafite.png
+MS-28/mac-projeto-claro.png
+MS-28/mac-projeto-grafite.png
+MS-28/mac-tarefa-claro.png
+MS-28/mac-tarefa-grafite.png
+MS-28/site-curso-390-claro.png
+MS-28/site-curso-390-grafite.png
+MS-28/site-curso-claro.png
+MS-28/site-curso-grafite.png
+MS-28/site-curso-tab-claro.png
+MS-28/site-curso-tab-grafite.png
+MS-28/site-evento-claro.png
+MS-28/site-evento-grafite.png
+MS-28/site-habito-claro.png
+MS-28/site-habito-grafite.png
+MS-28/site-notas-claro.png
+MS-28/site-notas-grafite.png
+MS-28/site-projeto-claro.png
+MS-28/site-projeto-grafite.png
+MS-28/site-tarefa-claro.png
+MS-28/site-tarefa-grafite.png
