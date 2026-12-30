@@ -1,0 +1,29 @@
+.conta-aparencia-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  min-height: var(--mc-size-56);
+  padding: var(--mc-space-12);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  font: var(--mc-type-linha-forte);
+}
+.conta-aparencia-linha:last-of-type {
+  border-bottom: 0;
+}
+.conta-aparencia-linha > label {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  cursor: pointer;
+}
+.conta-aparencia-linha .campo {
+  color: var(--mc-acao-horizonte);
+}
+@media (max-width: 480px) {
+  .conta-aparencia-linha {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
