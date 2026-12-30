@@ -1,0 +1,66 @@
+capturas: 16 · 1.1 MB
+roteiro: 2 passaram, 4 falharam, 8 pulados
+vermelho: [next] drive-ms16-capturas.spec.ts › o Drive com pastas, arquivos, transferências e a Lixeira
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] drive-ms16-capturas.spec.ts › o Drive sem permissão, com erro, carregando e vazio
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] drive-ms16-capturas.spec.ts › o Gmail com os resultados e a mensagem aberta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] drive-ms16-capturas.spec.ts › o ClickUp na busca e na janela da conexão
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+MS-16/drive-pastas-e-arquivos-claro-1440.png
+MS-16/drive-pastas-e-arquivos-claro-390.png
+MS-16/drive-pastas-e-arquivos-grafite-1440.png
+MS-16/drive-pastas-e-arquivos-grafite-390.png
+MS-16/drive-vazio-claro-1440.png
+MS-16/drive-vazio-claro-390.png
+MS-16/drive-vazio-grafite-1440.png
+MS-16/drive-vazio-grafite-390.png
+MS-16/lixeira-com-itens-claro-1440.png
+MS-16/lixeira-com-itens-claro-390.png
+MS-16/lixeira-com-itens-grafite-1440.png
+MS-16/lixeira-com-itens-grafite-390.png
+MS-16/lixeira-vazia-claro-1440.png
+MS-16/lixeira-vazia-claro-390.png
+MS-16/lixeira-vazia-grafite-1440.png
+MS-16/lixeira-vazia-grafite-390.png
