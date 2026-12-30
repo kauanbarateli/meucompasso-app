@@ -1,0 +1,5 @@
+provas/so-mac-casca-p2l (cd1979eb94dec29e12e937b530308e6571eb8d08): VERMELHO
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 301 s, 182 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/notas-visual.spec.ts › Notas tem a mesma margem no app, larga e estreita ⇒ Error: expect(received).toBeCloseTo(expected, precision) Expected: 34 Received: 88 Expected precision: 0 Expected difference: < 0.5 Received difference: 54 43 | return titulo.getBoundingClientRect().left - conteudo.getBoundingClientRect().left; 44 | }); > 45 | expect(await distancia()).toBeCloseTo(34, 0); | ^ 46 | await page.setViewportSize({ width: 320, height: 800 }); 47 | await expect(tela).toHaveCSS("padding-left", "16px"); 48 | expect(await distancia()).toBeCloseTo(16, 0); at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/notas-visual.spec.ts:45:29
