@@ -1,0 +1,11 @@
+provas/so-mac-ajustes-01-l1 (1e09f2d881a3278f7dbd79b6b486187cb0d40ddc): VERMELHO
+minutos: 52
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 364 s, 189 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › ClickUp no app: um campo e um botão ligam a conta, sem abrir o navegador ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: getByText(/é feita no navegador/) Expected: 0 Received: 2 Timeout: 5000ms Call log: - Expect "toHaveCount" getByText(/é feita no navegador/) with timeout 5000ms - waiting for getByText(/é feita no navegador/) 3 × locator resolved to 1 element - unexpected value "1" 10 × locator resolved to 2 elements - unexpected value "2" 1561 | await page.goto("/ajustes/conexoes"); 1562 | await comClickUpNoServico(page); > 1563 | await expect(page.getByText(/é feita no navegador/)).toHaveCount(0); | ^ 1564 | 1565 | await abrirOCampoDaChave(page); 1566 | await campoDaChave(page).fill(CHAVE_SINTETICA); at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/casca.spec.ts:1563:56
+roteiro-mac-chromium: success, 760 s, 525 passaram, 0 falharam, 681 pulados
+roteiro-mac-webkit: success, 1132 s, 524 passaram, 0 falharam, 682 pulados
+swift: failure, 212 s, 487 passaram, 1 falharam, 1 pulados
+  DadosLocaisTests.MenuEmCopiaTests › testGuardaODesenhoDoMenuCifradoESoComCodigoConhecido
+  MenuEmCopiaTests.swift:32: error: -[DadosLocaisTests.MenuEmCopiaTests testGuardaODesenhoDoMenuCifradoESoComCodigoConhecido] : XCTAssertEqual failed: ("Optional(106 bytes)") is not equal to ("Optional(106 bytes)")
+testes-mac: success, 505 s, 389 passaram, 0 falharam, 73 pulados
