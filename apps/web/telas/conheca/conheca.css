@@ -1,0 +1,309 @@
+/*
+ * Uma área de 1240 para tudo; a coluna do produto tem 652, a largura do bloco no aplicativo.
+ * Só duas ampliações: 1 na abertura e 652/484 no resto. Ver gerar-imagens.ts.
+ */
+.conheca {
+  min-height: 100vh;
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-janela);
+  font-family: var(--mc-font);
+}
+.conheca-cabecalho,
+.conheca-abertura,
+.conheca-ponto,
+.conheca-acesso,
+.conheca-rodape {
+  padding-inline: var(--mc-space-32);
+}
+.conheca-miolo {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+.conheca h1,
+.conheca h2,
+.conheca p,
+.conheca figure {
+  margin: 0;
+}
+.conheca h2 {
+  font: var(--mc-type-painel);
+  letter-spacing: var(--mc-type-painel-tracking);
+}
+.conheca h2,
+.conheca p {
+  text-wrap: balance;
+}
+.conheca p {
+  font: var(--mc-type-paragrafo);
+  letter-spacing: var(--mc-type-paragrafo-tracking);
+  color: var(--mc-texto-apoio);
+}
+.conheca-texto {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: var(--mc-space-16);
+}
+
+.conheca img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.conheca-lugar {
+  display: block;
+  min-width: 0;
+}
+/* Sem JavaScript vale a imagem de dentro do noscript, e a que esperava sai. */
+@media (scripting: none) {
+  .conheca picture[data-espera] {
+    display: none;
+  }
+}
+
+/* Cabeçalho e rodapé */
+.conheca-cabecalho .conheca-miolo,
+.conheca-rodape .conheca-miolo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mc-space-24);
+  min-height: 72px;
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+}
+.conheca nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-24);
+}
+.conheca a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+.conheca a:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.conheca a.conheca-acao {
+  padding: 0 var(--mc-space-32);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-acao-grafite);
+  color: var(--mc-superficie-painel);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+  text-decoration: none;
+}
+.conheca a.conheca-acao:hover {
+  text-decoration: underline;
+}
+.conheca-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-24);
+}
+.conheca a.conheca-segunda {
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+/* Abertura: título, frase, ação e produto na primeira tela. */
+.conheca-abertura .conheca-miolo,
+.conheca-atraso .conheca-miolo,
+.conheca-anote .conheca-miolo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 652px);
+  align-items: center;
+  column-gap: var(--mc-space-48);
+}
+.conheca-abertura .conheca-miolo {
+  padding-block: var(--mc-space-48) var(--mc-space-64);
+}
+.conheca h1 {
+  font: var(--mc-type-apresentacao);
+  letter-spacing: var(--mc-type-apresentacao-tracking);
+}
+/* A quebra segue o sentido da frase, e não a largura. */
+.conheca h1 span {
+  display: block;
+}
+/* Some-se ao vão da coluna: 32 entre a frase e o botão. */
+.conheca .conheca-abertura .conheca-texto > .conheca-acao,
+.conheca .conheca-abertura .conheca-acoes {
+  margin-top: var(--mc-space-16);
+}
+.conheca .conheca-abertura .conheca-texto p {
+  font: var(--mc-type-apresentacao-frase);
+  letter-spacing: var(--mc-type-apresentacao-frase-tracking);
+}
+.conheca-demonstracao img {
+  border-radius: var(--mc-radius-18);
+  box-shadow: var(--mc-shadow-janela);
+}
+.conheca-abertura figcaption {
+  margin-top: var(--mc-space-12);
+  /* Apoio, e não Discreto: a sombra do bloco escurece o fundo aqui. */
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+}
+
+/* Três pontos, três formas, as mesmas margens. */
+.conheca-ponto {
+  padding-block: var(--mc-space-64);
+}
+.conheca-atraso {
+  background: var(--mc-superficie-painel);
+}
+.conheca-anote img {
+  border-radius: var(--mc-radius-24);
+  box-shadow: var(--mc-shadow-janela);
+}
+/* Os fundos se alternam: painel no atraso e na reabertura. */
+.conheca-reabra {
+  background: var(--mc-superficie-painel);
+}
+.conheca-par {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mc-space-16);
+  margin-top: var(--mc-space-32);
+}
+.conheca-cartao {
+  display: grid;
+  gap: var(--mc-space-8);
+  padding: var(--mc-space-16) var(--mc-space-20);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-16);
+}
+.conheca-cartao figcaption {
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-legenda-forte);
+  letter-spacing: var(--mc-type-legenda-forte-tracking);
+}
+.conheca .conheca-seta {
+  width: var(--mc-size-24);
+  height: var(--mc-size-24);
+  color: var(--mc-texto-discreto);
+}
+
+/* Fecho */
+.conheca-acesso {
+  padding-block: var(--mc-space-64);
+}
+.conheca-acesso .conheca-miolo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mc-space-24);
+}
+.conheca .conheca-celular {
+  display: none;
+}
+/* Com menos sobra, o vão encurta para a frase continuar em uma linha. */
+@media (max-width: 1399px) {
+  .conheca-abertura .conheca-miolo,
+  .conheca-atraso .conheca-miolo,
+  .conheca-anote .conheca-miolo {
+    column-gap: var(--mc-space-32);
+  }
+}
+
+/* Abaixo disto o título não cabe em duas linhas ao lado do bloco: o bloco desce. */
+@media (max-width: 1271px) {
+  .conheca-abertura .conheca-miolo {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--mc-space-32);
+  }
+  .conheca-atraso .conheca-miolo,
+  .conheca-anote .conheca-miolo {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+@media (max-width: 899px) {
+  .conheca-abertura .conheca-miolo,
+  .conheca-atraso .conheca-miolo,
+  .conheca-anote .conheca-miolo,
+  .conheca-par {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--mc-space-24);
+  }
+  .conheca-par {
+    justify-items: stretch;
+    row-gap: var(--mc-space-8);
+  }
+  .conheca .conheca-seta {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+  .conheca-abertura .conheca-miolo {
+    padding-block: var(--mc-space-24) var(--mc-space-48);
+  }
+  .conheca-par {
+    margin-top: var(--mc-space-24);
+  }
+  .conheca img {
+    margin-inline: auto;
+  }
+}
+
+/* No celular, cada imagem é um recorte próprio, mostrado em tamanho natural. */
+@media (max-width: 600px) {
+  .conheca-cabecalho,
+  .conheca-abertura,
+  .conheca-ponto,
+  .conheca-acesso,
+  .conheca-rodape {
+    padding-inline: var(--mc-space-16);
+  }
+  .conheca h1 {
+    font: var(--mc-type-painel);
+    letter-spacing: var(--mc-type-painel-tracking);
+  }
+  .conheca .conheca-abertura .conheca-texto p {
+    font: var(--mc-type-paragrafo);
+    letter-spacing: var(--mc-type-paragrafo-tracking);
+  }
+  .conheca-ponto,
+  .conheca-acesso {
+    padding-block: var(--mc-space-40);
+  }
+  .conheca-anote img {
+    border-radius: var(--mc-radius-20);
+  }
+  /* No celular a abertura é só as linhas, numa moldura da página. */
+  .conheca-demonstracao picture {
+    display: block;
+    padding: var(--mc-space-12) var(--mc-space-16);
+    background: var(--mc-superficie-painel);
+    border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+    border-radius: var(--mc-radius-18);
+    box-shadow: var(--mc-shadow-painel);
+  }
+  .conheca-demonstracao img {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .conheca .conheca-celular {
+    display: block;
+    color: var(--mc-texto-principal);
+    font: var(--mc-type-introducao);
+    letter-spacing: var(--mc-type-introducao-tracking);
+  }
+  /* No celular, o "Entrar" fica só no cabeçalho. */
+  .conheca main .conheca-acao,
+  .conheca main .conheca-acoes {
+    display: none;
+  }
+  .conheca-cartao {
+    padding: var(--mc-space-12) var(--mc-space-16);
+  }
+}
