@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "consultar",
+  "name": "semanaDaAgenda",
+  "params": {
+    "date": "2026-12-28"
+  }
+}
