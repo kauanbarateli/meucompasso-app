@@ -1,0 +1,6 @@
+provas/so-mac-swift-m15-ms28 (b9ad37efa5dfd5ed0ef71897598fb99a72afd3ac): VERMELHO
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 196 s, 482 passaram, 1 falharam, 3 pulados
+  DadosLocaisTests.MenuEmCopiaTests › testGuardaODesenhoDoMenuCifradoESoComCodigoConhecido
+  MenuEmCopiaTests.swift:32: error: -[DadosLocaisTests.MenuEmCopiaTests testGuardaODesenhoDoMenuCifradoESoComCodigoConhecido] : XCTAssertEqual failed: ("Optional(106 bytes)") is not equal to ("Optional(106 bytes)")
