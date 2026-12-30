@@ -1,0 +1,50 @@
+provas/foco-tipos-ms-20 (ce9fe0f2b8ba3d399ef827a25a648e4eb16c2bf4): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 46 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/e2e/conheca.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       65  65 │     await expect(page.getByRole("img", { name: /Personagem de Hábitos/ })).toBeVisible();
+       66  66 │     await expect(page.locator("dt")).toHaveText([
+       67     │ - ····"Agenda",·"Finanças",·"Estudos",·"Biblioteca",·"Notas",·"Capturas",·"Busca",·"Avisos",
+           67 │ + ····"Agenda",
+           68 │ + ····"Finanças",
+           69 │ + ····"Estudos",
+           70 │ + ····"Biblioteca",
+           71 │ + ····"Notas",
+           72 │ + ····"Capturas",
+           73 │ + ····"Busca",
+           74 │ + ····"Avisos",
+       68  75 │     ]);
+       69     │ - ··await·expect(page.locator("main")).not.toContainText(/Google|Cofre|inteligência·artificial|e-mail/i);
+           76 │ + ··await·expect(page.locator("main")).not.toContainText(
+           77 │ + ····/Google|Cofre|inteligência·artificial|e-mail/i,
+           78 │ + ··);
+       70  79 │     await expect(page.locator("#privacidade")).toContainText("Quem opera o serviço");
+       71  80 │     await expect(page.locator("#privacidade a")).toHaveAttribute("href", "/privacidade");
+      ······· │
+      135 144 │   for (const rota of ROTAS) {
+      136 145 │     test(`o endereço canônico de ${rota} é a raiz de APP_ORIGEM`, async ({ request }) => {
+      137     │ - ····const·html·=·await·(await·request.get(rota,·{·headers:·{·"user-agent":·"Twitterbot"·}·})).text();
+          146 │ + ····const·html·=·await·(
+          147 │ + ······await·request.get(rota,·{·headers:·{·"user-agent":·"Twitterbot"·}·})
+          148 │ + ····).text();
+      138 149 │       const cabeca = html.slice(0, html.indexOf("</head>"));
+      139 150 │       expect(cabeca).toMatch(/<link rel="canonical" href="https:\/\/exemplo\.test\/?"/);
+      ······· │
+      156 167 │       expect(imagem.origin).toBe("https://exemplo.test");
+      157 168 │       expect(imagem.pathname).toMatch(/compartilhar.*\.png$/);
+      158     │ - ····await·expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content",·imagem.href);
+          169 │ + ····await·expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+          170 │ + ······"content",
+          171 │ + ······imagem.href,
+          172 │ + ····);
+      159 173 │       // Só a cópia local da compilação, nunca o endereço público.
+      160 174 │       const arquivo = await request.get(imagem.pathname);
+      ······· │
+      241 255 │       await page.keyboard.press("Enter");
+      242 256 │       await page.keyboard.press("Tab");
+      243     │ - ····await·expect(page.getByRole("main").getByRole("link",·{·name:·"Entrar"·}).first()).toBeFocused();
+          257 │ + ····await·expect(
