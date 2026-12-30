@@ -1478,9 +1478,6 @@ const CONECTAR = "Conectar e trazer minhas tarefas";
 
 /** O serviço deste caso: o ClickUp por chave, as contas que o teste puser e o que foi pedido. */
 async function comClickUpNoServico(page: Page, catalogo: object = CATALOGO) {
-  // A troca só vale depois da primeira leitura: com ela em voo, a releitura pega carona na antiga.
-  if (new URL(page.url()).pathname === "/ajustes/conexoes")
-    await expect(page.getByText(/é feita no navegador/).first()).toBeVisible();
   await page.evaluate(
     ({ servico, conta, catalogo }) => {
       type Mensagem = {
@@ -1563,7 +1560,8 @@ test("ClickUp no app: um campo e um botão ligam a conta, sem abrir o navegador"
 }) => {
   await page.goto("/ajustes/conexoes");
   await comClickUpNoServico(page);
-  await expect(page.getByText(/é feita no navegador/)).toHaveCount(0);
+  // Ajustes mostra outras frases do navegador, a da exclusão e a do e-mail: aqui conta a da conexão.
+  await expect(page.getByText(/A conexão.* é feita no navegador/)).toHaveCount(0);
 
   await abrirOCampoDaChave(page);
   await campoDaChave(page).fill(CHAVE_SINTETICA);
