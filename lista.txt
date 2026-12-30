@@ -1,0 +1,38 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 3 falharam, 0 pulados
+vermelho: [next] biblioteca-ms13.spec.ts › a estante separa as leituras e devolve o foco ao livro escolhido
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] biblioteca-ms13.spec.ts › Voltar durante um registro protege os minutos e depois volta à estante
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] biblioteca-ms13.spec.ts › excluir o livro aberto mostra o outro, desfazer não reabre a ficha
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
