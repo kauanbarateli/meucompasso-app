@@ -66,6 +66,9 @@ const sugestoes: SugestoesDeProva = {
   operacoes: [],
 };
 
+/** O fluxo de capturas do GitHub junta só o que está nesta pasta. */
+const PASTA = new URL("../../../test-results/fidelidade/", import.meta.url).pathname;
+
 async function preparar(page: Page) {
   await page.evaluate(
     ({ itens, prova, ponto }) => {
@@ -122,7 +125,7 @@ async function fotografar(
       await capturarParaAprovacao(
         opcoes.alvo ?? page,
         { ticket: "MS-17", titulo: "Reunião e Timbro", tela, estado, tema, largura },
-        { fullPage: true, style: "nextjs-portal { display: none; }" },
+        { fullPage: true, style: "nextjs-portal { display: none; }", diretorio: PASTA },
       );
       if (opcoes.auditar) expect(await auditarPagina(page, opcoes.auditar)).toEqual([]);
     }
