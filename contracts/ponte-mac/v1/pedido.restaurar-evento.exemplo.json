@@ -1,0 +1,19 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "enviar",
+  "operation": {
+    "contract": "sync/v1",
+    "command": "restaurarEvento",
+    "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a05",
+    "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+    "observed_version": 4,
+    "after": null,
+    "changes": {
+      "deleted_version": {
+        "next": null,
+        "seen": 4
+      }
+    },
+    "created_at": "2026-12-26T20:00:00.000Z"
+  }
+}
