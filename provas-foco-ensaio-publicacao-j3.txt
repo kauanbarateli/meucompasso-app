@@ -1,0 +1,59 @@
+provas/foco-ensaio-publicacao-j3 (3885b05eb587bae0451ce6d668282d02ca6bb3d0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+ensaio-publicacao: failure, 38 s
+  (o ensaio não terminou; o fim da saída)
+  ## Preparo
+  PROVADO: o comando não mostrou o ENSAIO_SESSAO_SEGREDO
+  PROVADO: o comando não mostrou o ENSAIO_RECIBO_CHAVE
+  PROVADO: o comando não mostrou o ENSAIO_CRON_SECRET
+  PROVADO: o comando não mostrou o ENSAIO_SAUDE_SEGREDO
+  PROVADO: o comando não mostrou o ENSAIO_EMAIL_SEGREDO
+  PROVADO: o comando não mostrou o ENSAIO_CONEXOES_CHAVES
+  PROVADO: o comando não mostrou o PRODUCAO_SESSAO_SEGREDO
+  PROVADO: o comando não mostrou o PRODUCAO_RECIBO_CHAVE
+  PROVADO: o comando não mostrou o PRODUCAO_CRON_SECRET
+  PROVADO: o comando não mostrou o PRODUCAO_SAUDE_SEGREDO
+  PROVADO: o comando não mostrou o PRODUCAO_EMAIL_SEGREDO
+  PROVADO: o comando não mostrou o PRODUCAO_CONEXOES_CHAVES
+  Dois contêineres (ensaio e producao), com senhas sorteadas e diferentes.
+  Versões: A 3885b05eb587 (a atual), B a1c33eac3af7 (coluna nova), C f828ae9f0177 (migração com defeito).
+  ## Publicação da versão A
+    ▶ variáveis do Google
+    ✔ variáveis do Google (0.0 s)
+    ▶ alvo
+    ✔ alvo (0.0 s)
+    ▶ versão 3885b05eb587
+    Progress: resolved 1, reused 0, downloaded 0, added 0
+      Content-addressable store is at: /home/runner/.local/share/pnpm/store/v11
+      Virtual store is at:             node_modules/.pnpm
+    Progress: resolved 188, reused 188, downloaded 0, added 188, done
+    Packages: +188 (100% reused)
+    ✔ versão 3885b05eb587 (0.4 s)
+    ▶ verificar
+    Módulos tocados: nenhum.
+    ✖ verificar (9.4 s)
+    ensaio: 3885b05eb587 falhou em 9.8 s
+    Falhou no passo verificar: publicação: verificar saiu com 1.
+    motivo     263     │ - ········const·motivo·=·saida.split("\n").filter((l)·=>·/FAIL|Unhandled|This·error·originated|latest·test|Test·Files|Tests·|Errors·/.test(l));
+    motivo         266 │ + ············/FAIL|Unhandled|This·error·originated|latest·test|Test·Files|Tests·|Errors·/.test(l),
+  ### A no ensaio
+  ```
+  ✔ variáveis do Google (0.0 s)
+  ✔ alvo (0.0 s)
+  ✔ versão 3885b05eb587 (0.4 s)
+  ✖ verificar (9.4 s)
+  ensaio: 3885b05eb587 falhou em 9.8 s
+  Falhou no passo verificar: publicação: verificar saiu com 1.
+  ```
+  FALHOU: a versão A foi publicada no ensaio
+  file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:138
+    if (!condicao) throw new Error(`Não se provou: ${afirmacao}`);
+                         ^
+  Error: Não se provou: a versão A foi publicada no ensaio
+      at provar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:138:24)
+      at Object.preparar (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:433:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async etapa (file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:939:5)
+      at async file:///home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/ensaio.ts:968:42
+  Node.js v26.13.0
