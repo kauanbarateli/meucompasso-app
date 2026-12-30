@@ -1,0 +1,8 @@
+provas/so-mac-navegador-ms-39 (dde48ab25156a2bbdf6770e833459d925274ab0a): VERMELHO
+minutos: 37
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 355 s, 190 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 769 s, 525 passaram, 0 falharam, 683 pulados
+roteiro-mac-webkit: success, 1044 s, 524 passaram, 0 falharam, 684 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
