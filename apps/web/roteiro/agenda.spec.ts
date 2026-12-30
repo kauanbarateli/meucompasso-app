@@ -175,9 +175,21 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   }
 
   await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible();
+  // MS-34: o espaço que antes era só da grade agora inclui a coluna de calendários.
+  const lateral = await page.getByRole("complementary", { name: "Calendários" }).boundingBox();
   const caixaDaGrade = await grade.boundingBox();
-  expect(Math.abs((caixaDaGrade?.x ?? 0) - (96 + 32))).toBeLessThanOrEqual(1);
-  expect(Math.abs((caixaDaGrade?.width ?? 0) - (1440 - 96 - 2 * 32))).toBeLessThanOrEqual(1);
+  if (!lateral || !caixaDaGrade) throw new Error("Calendários ou grade sem dimensões.");
+  const margem = 32;
+  const recuo = 16 + 1; // preenchimento e borda do painel
+  const inicio = 96 + margem;
+  const coluna = 278;
+  const espaco = 16;
+  const largura = 1440 - inicio - margem - coluna - espaco - 2 * recuo;
+  expect(Math.abs(lateral.x - inicio)).toBeLessThanOrEqual(1);
+  expect(Math.abs(lateral.width - coluna)).toBeLessThanOrEqual(1);
+  expect(Math.abs(caixaDaGrade.x - (inicio + coluna + espaco + recuo))).toBeLessThanOrEqual(1);
+  expect(Math.abs(caixaDaGrade.width - largura)).toBeLessThanOrEqual(1);
+  expect(lateral.x + lateral.width).toBeLessThanOrEqual(caixaDaGrade.x);
   const novoEvento = await page
     .getByRole("button", { name: "Novo evento", exact: true })
     .boundingBox();
