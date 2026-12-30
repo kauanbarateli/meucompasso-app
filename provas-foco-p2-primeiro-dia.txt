@@ -1,0 +1,4 @@
+provas/foco-p2-primeiro-dia (f2bc90dbfb9576b9e1e17163e74d66dfa94fc649): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 144 s, 10 passaram, 0 falharam, 0 pulados
