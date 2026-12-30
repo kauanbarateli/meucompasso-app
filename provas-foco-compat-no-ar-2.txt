@@ -1,0 +1,21 @@
+provas/foco-compat-no-ar-2 (9d9e6c2cfabfb3f956937a10b7098fe4e36001bf): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 119 s, 788 passaram, 7 falharam, 0 pulados
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ AssertionError: expected [ 'public.habit_characters', …(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-com-dados.banco.test.ts:67:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+  1x o catálogo migrado e o inventário têm as mesmas tabelas e colunas ⇒ AssertionError: expected [ …(3) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:40:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+  1x a conferência acusa tabela sem declaração ⇒ AssertionError: expected [ …(4) ] to deeply equal [ 'public.tasks: sem declaração' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:61:39 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite
+  1x a conferência acusa tabela declarada duas vezes ⇒ AssertionError: expected [ …(4) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:65:71 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa tabela declarada que não existe ⇒ AssertionError: expected [ …(4) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:72:61 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa coluna nova sem classificação, e coluna declarada que saiu ⇒ AssertionError: expected [ …(5) ] to deeply equal [ …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:83:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: habit_characters sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2359:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.habit_characters",
+  diferença: +   "public.menu_preferences",
+  diferença: + ]
+  diferença: +   "public.account_profiles.panel_cover_choice: coluna sem declaração",
+  diferença: +   "public.habit_characters: sem declaração",
+  diferença: +   "public.menu_preferences: sem declaração",
+  medida 1x {"medida":"mc20","linhas":5000,"vazia":{"confirmarMs":1204,"reverterMs":832,"outroEsperouMs":1002,"pedidoBytes":265759,"reciboBytes":342},"com5000Anteriores":{"confirmarMs":1417,"reverterMs":935,"outroEsperouMs":1193,"pedidoBytes":265759,"reciboBytes":346}}
+  medida 1x {"medida":"mc20-baixas","baixas":300,"confirmarMs":692,"reverterMs":121,"outroEsperouMs":491}
