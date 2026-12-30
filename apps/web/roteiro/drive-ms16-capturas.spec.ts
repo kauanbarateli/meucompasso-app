@@ -12,6 +12,8 @@ test.beforeEach(async ({ page }) => {
   if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
 });
 
+/** O fluxo de capturas do GitHub junta só o que está nesta pasta. */
+const PASTA = new URL("../../../test-results/fidelidade/", import.meta.url).pathname;
 const armazenamento = "https://arquivos-drive.exemplo.invalid";
 const data = "2026-03-16T12:40:00Z";
 
@@ -85,7 +87,7 @@ async function fotografar(page: Page, tela: string, estado: string) {
       await capturarParaAprovacao(
         page,
         { ticket: "MS-16", titulo: "Drive, Gmail e ClickUp", tela, estado, tema, largura },
-        { fullPage: true, style: "nextjs-portal { display: none; }" },
+        { fullPage: true, style: "nextjs-portal { display: none; }", diretorio: PASTA },
       );
     }
   }
