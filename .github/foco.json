@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/clickup-trazer.banco.test.ts", "apps/web/tests/clickup-trazer-aplicativo.banco.test.ts", "apps/mac/tests/conexoes-no-mac.test.ts"]}
