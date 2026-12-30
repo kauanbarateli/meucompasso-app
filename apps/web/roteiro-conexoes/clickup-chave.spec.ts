@@ -93,8 +93,6 @@ async function servico(
   return estado;
 }
 
-const CONECTAR = "Conectar e trazer minhas tarefas";
-
 const janela = (page: Page) => page.getByRole("dialog");
 const campo = (page: Page) => janela(page).getByLabel("Chave do ClickUp", { exact: true });
 
@@ -134,7 +132,7 @@ test("sem conta, pede a chave escondida, diz onde achá-la e não a guarda", asy
   ).not.toContain(CHAVE);
 
   await page.setViewportSize({ width: 320, height: 700 });
-  await expect(janela(page).getByRole("button", { name: CONECTAR, exact: true })).toBeVisible();
+  await expect(janela(page).getByRole("button", { name: "Conectar", exact: true })).toBeVisible();
   expect(
     await janela(page).evaluate((elemento) => elemento.scrollWidth <= elemento.clientWidth),
   ).toBe(true);
@@ -155,21 +153,11 @@ for (const [codigo, frase] of [
     estado.recusa = codigo;
     await abrirFormulario(page);
     await campo(page).fill(CHAVE);
-    await janela(page).getByRole("button", { name: CONECTAR, exact: true }).click();
+    await janela(page).getByRole("button", { name: "Conectar", exact: true }).click();
     await expect(janela(page).getByRole("alert")).toHaveText(frase);
     await expect(campo(page)).toHaveValue(CHAVE);
   });
 }
-
-test("sem internet, diz o que conferir e deixa o que foi colado", async ({ page }) => {
-  await servico(page);
-  await page.route("**/api/conexoes/clickup/chave", (rota) => rota.abort("internetdisconnected"));
-  await abrirFormulario(page);
-  await campo(page).fill(CHAVE);
-  await janela(page).getByRole("button", { name: CONECTAR, exact: true }).click();
-  await expect(janela(page).getByRole("alert")).toContainText("Confira a conexão com a internet");
-  await expect(campo(page)).toHaveValue(CHAVE);
-});
 
 test("conectada, mostra a conta na mesma janela e a chave não volta", async ({ page }) => {
   const estado = await servico(page);
@@ -179,12 +167,10 @@ test("conectada, mostra a conta na mesma janela e a chave não volta", async ({ 
   await expect(janela(page).getByText("Conta sintética")).toBeVisible();
   await expect(janela(page).getByRole("button", { name: "Trocar chave" })).toBeVisible();
   await expect(janela(page).getByRole("button", { name: "Desconectar" })).toBeVisible();
-  await expect(janela(page).getByRole("heading", { name: "Suas tarefas" })).toBeVisible();
+  await expect(janela(page).getByRole("heading", { name: "Espaços e listas" })).toBeVisible();
   await expect(campo(page)).toHaveCount(0);
   expect(await page.content()).not.toContain("SINTETICAFALSA");
-  expect(estado.pedidos).toEqual([
-    { chave: CHAVE, permissoes: PERMISSOES.map(({ id }) => id), trazer: true },
-  ]);
+  expect(estado.pedidos).toEqual([{ chave: CHAVE, permissoes: PERMISSOES.map(({ id }) => id) }]);
 });
 
 test("trocar por chave de outra pessoa recusa, e cancelar volta à conta", async ({ page }) => {

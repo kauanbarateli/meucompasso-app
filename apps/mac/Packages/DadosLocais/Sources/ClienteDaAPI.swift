@@ -272,21 +272,6 @@ public actor ClienteDaAPI: Servico {
             pedido("POST", "/api/v1/privadas/\(nome)", entrada), tela: tela, leitura: .privada(formato)).resposta
     }
 
-    /// A chave colada no app vai uma vez ao serviço (ADR 0145): sem cópia, fila ou registro.
-    public func conectarPorChave(_ chave: PedidoComChave, tela: Int) async -> RespostaDoServico {
-        var corpo: [String: Any] = ["chave": chave.chave, "permissoes": chave.permissoes]
-        corpo["reconectar"] = chave.reconectar
-        if chave.trazer { corpo["trazer"] = true }
-        // A ponte só deixa passar letras no nome do serviço, que entra no endereço.
-        guard Expressao.casa(chave.servico, "[a-z]{1,32}"),
-            let dados = try? JSONSerialization.data(withJSONObject: corpo)
-        else { return RespostaDoServico(Self.semResposta) }
-        var envio = pedido("POST", "/api/conexoes/\(chave.servico)/chave", dados)
-        // O serviço confere a chave no fornecedor antes de responder.
-        envio.timeoutInterval = 30
-        return await autenticado(envio, tela: tela, leitura: .chave).resposta
-    }
-
     /// Confere quem pode ler a cópia sem enviar um pedido novo nem mudar a conta da tela.
     public func contaDaJanela(_ tela: Int) async -> String? {
         let atual = await contaEmUso()
@@ -594,8 +579,6 @@ public actor ClienteDaAPI: Servico {
         case finalizacaoDeArquivo
         /// A entrada da conta de ensaio: fica no app e não segue para a página.
         case entrada
-        /// A conexão por chave: a página recebe só qual conexão nasceu.
-        case chave
     }
 
     private func interpretar(_ dados: Data, status: Int?, _ leitura: Leitura) -> ResultadoDoServico {
@@ -608,14 +591,12 @@ public actor ClienteDaAPI: Servico {
             if case .recebimento = leitura, let frase = LeitorDaCopia.recusasDoRecebimento[codigo] {
                 return .falha(codigo: codigo, mensagem: frase)
             }
-            let propria: String? =
-                if case .chave = leitura { RespostaDoContrato.frasesDaChave[codigo] } else { nil }
-            guard let frase = propria ?? RespostaDoContrato.frases[codigo] else { return Self.semResposta }
+            guard let frase = RespostaDoContrato.frases[codigo] else { return Self.semResposta }
             if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
                 UUID(uuidString: pedido) != nil {
                 switch leitura {
                 case .consulta, .lote, .consultaDeFora, .privada, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
-                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo, .chave: break
+                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
                 }
             }
             return .falha(codigo: codigo, mensagem: frase)
@@ -628,7 +609,6 @@ public actor ClienteDaAPI: Servico {
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo
             case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]
-            case .chave: RespostaDoContrato.chave.ler(corpo)
             }
         guard let valor,
             let json = try? JSONSerialization.data(

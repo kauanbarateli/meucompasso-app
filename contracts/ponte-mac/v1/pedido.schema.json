@@ -79,46 +79,9 @@
     },
     {
       "$ref": "#/$defs/abrirDocumento"
-    },
-    {
-      "$ref": "#/$defs/conectarPorChave"
     }
   ],
   "$defs": {
-    "conectarPorChave": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["contract", "type", "input"],
-      "properties": {
-        "contract": { "const": "ponte-mac/v1" },
-        "type": { "const": "conectarPorChave" },
-        "input": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["servico", "chave", "permissoes"],
-          "properties": {
-            "servico": { "type": "string", "pattern": "^[a-z]{1,32}$" },
-            "chave": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 400,
-              "pattern": "^[^\\u0000]*$"
-            },
-            "permissoes": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 10,
-              "items": { "type": "string", "pattern": "^[a-z_]{1,100}$" }
-            },
-            "reconectar": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-            },
-            "trazer": { "const": true }
-          }
-        }
-      }
-    },
     "entradaDoApp": {
       "type": "object",
       "additionalProperties": false,

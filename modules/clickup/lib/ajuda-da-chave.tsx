@@ -1,6 +1,3 @@
-/** O botão que conecta a chave nova: o clique é a escolha de todos os espaços. */
-export const CONECTAR_E_TRAZER_DO_CLICKUP = "Conectar e trazer minhas tarefas";
-
 /** Onde a pessoa acha a chave dela no ClickUp, e o que ela abre. */
 export function AjudaDaChaveDoClickUp() {
   return (
@@ -8,7 +5,7 @@ export function AjudaDaChaveDoClickUp() {
       <p>No ClickUp: foto do perfil, Settings, Apps, API Token, Generate.</p>
       <p>
         <a href="https://app.clickup.com/settings/apps" target="_blank" rel="noopener noreferrer">
-          Abrir a página da chave no ClickUp
+          Abrir a página da chave no ClickUp, em outra aba
         </a>
       </p>
       <p>

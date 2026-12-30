@@ -34,7 +34,6 @@ import {
   criarClickupNoServidor,
   origemDeTarefasClickUp,
   retomarAvisosDaConexao,
-  trazerTarefasAoConectar,
 } from "@app/clickup/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
@@ -449,12 +448,6 @@ export function montar(
     nomes: NOMES_DOS_ALVOS,
   });
   const segredos = criarSegredos(chaves);
-  // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima; e quem
-  // conectou pedindo as tarefas não precisa escolher nada (ADR 0145).
-  const aoAutorizarOClickUp: NonNullable<Provedor["aoAutorizar"]> = async (c, alvo) => {
-    await retomarAvisosDaConexao(c, ids, alvo);
-    if (alvo.trazer) await trazerTarefasAoConectar(c, ids, alvo);
-  };
   const conexoes = criarConexoes({
     banco,
     exigirConector: (servico) => interruptores.exigirConector(servico),
@@ -464,9 +457,12 @@ export function montar(
     provedores: [
       ...simulados
         .filter((p) => !reais.some((real) => real.servico === p.servico))
+        // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima.
         .map(
           (p): Provedor =>
-            p.servico === "clickup" ? { ...p, aoAutorizar: aoAutorizarOClickUp } : p,
+            p.avisosClickUp
+              ? { ...p, aoAutorizar: (c, alvo) => retomarAvisosDaConexao(c, ids, alvo) }
+              : p,
         )
         .map((p) =>
           p.servico === "clickup" || p.servico === "google"
@@ -479,9 +475,12 @@ export function montar(
             : p,
         ),
       ...reais
+        // Autorizado de novo, o ClickUp volta a ter a conferência sem esperar a próxima.
         .map(
           (p): Provedor =>
-            p.servico === "clickup" ? { ...p, aoAutorizar: aoAutorizarOClickUp } : p,
+            p.servico === "clickup"
+              ? { ...p, aoAutorizar: (c, alvo) => retomarAvisosDaConexao(c, ids, alvo) }
+              : p,
         )
         .map((p) =>
           p.servico === "clickup" || p.servico === "google"

@@ -6,7 +6,7 @@
  */
 import { lerProduto } from "@app/base/produto";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta, useProtegerRascunho } from "@app/cliente/interface";
+import { useConsulta, useProtegerRascunho } from "@app/cliente/interface";
 import { situacaoDoCofre } from "@app/cofre/contrato";
 import { respostaContas } from "@app/conexoes/contrato";
 import {
@@ -35,10 +35,7 @@ export interface ServicoDaConta {
   entrada?: "autorizacao" | "chave" | undefined;
 }
 
-/**
- * Onde se autoriza uma conta na página do serviço: as conexões no site, o navegador no aplicativo.
- * O que se conecta por chave se cola na tela de conexões, nos dois.
- */
+/** Onde se conecta uma conta: a tela de conexões no site, o navegador no aplicativo. */
 export interface PortaDasContas {
   /** Recusa quando não conseguir abrir. */
   abrir(servico?: ServicoDaConta): unknown;
@@ -519,14 +516,8 @@ function Contas({ ocupado, contas, avancar, pular, moldura }: DaEtapa) {
   const todasParadas =
     conexoes.length > 0 && conexoes.every((conta) => conta.situacao === "precisa_reconectar");
   const [semNavegador, setSemNavegador] = useState(false);
-  const { navegacao } = useCliente();
   async function abrir(servico?: ServicoDaConta) {
     setSemNavegador(false);
-    // Rever ou somar contas e colar a chave se faz nas conexões, sem sair do aplicativo.
-    if (!servico || servico.entrada === "chave") {
-      navegacao.irPara(servico ? "/ajustes/conexoes?conectar=clickup" : "/ajustes/conexoes");
-      return;
-    }
     try {
       await contas.abrir(servico);
     } catch {

@@ -308,25 +308,13 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
     }
 
     func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
-        await soComRede(tela: tela) { await $0.privada(nome, entrada: entrada, tela: tela) }
-    }
-
-    /// A chave só passa: não vai para a cópia nem para a fila (ADR 0145).
-    func conectarPorChave(_ chave: PedidoComChave, tela: Int) async -> RespostaDoServico {
-        await soComRede(tela: tela) { await $0.conectarPorChave(chave, tela: tela) }
-    }
-
-    /// O que só acontece no serviço: sem rede é recusado na hora, sem guardar nada.
-    private func soComRede(
-        tela: Int, _ pedir: @Sendable (ClienteDaAPI) async -> RespostaDoServico
-    ) async -> RespostaDoServico {
         let sessao = ativa
         if let sessao, sessao.tela == tela {
             if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
             if sessao.offline { return Self.falha("sem_internet", "Essa ação precisa de internet.") }
         }
         let pedido = sessao?.registrarPedido()
-        let resposta = await pedir(cliente)
+        let resposta = await cliente.privada(nome, entrada: entrada, tela: tela)
         if let sessao, let pedido, ativa === sessao, sessao.tela == tela {
             switch resposta.resultado {
             case .dados:

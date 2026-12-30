@@ -146,16 +146,6 @@ type Mensagem =
         | "abrirConexoes";
     }
   | { type: "entradaDoApp" }
-  | {
-      type: "conectarPorChave";
-      input: {
-        servico: string;
-        chave: string;
-        permissoes: string[];
-        reconectar?: string;
-        trazer?: true;
-      };
-    }
   | { type: "diagnostico"; code: string; screen: string }
   | { type: "entrarComSenha" | "criarConta"; input: { email: string; senha: string } }
   | { type: "recuperarSenha"; input: { email: string } }
@@ -465,10 +455,6 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       if (!servico.consultarComCorpo)
         throw new FalhaDeDados("nao_encontrado", "Sem prévia sintética.");
       return { ...feito, data: await servico.consultarComCorpo("extratos/previa", mensagem.body) };
-    }
-    // Este serviço simulado não tem cofre: o roteiro que conecta uma chave responde no lugar.
-    if (mensagem.type === "conectarPorChave") {
-      throw new FalhaDeDados("servico_indisponivel", "Serviço indisponível.");
     }
     if (mensagem.type !== "enviar") throw new Error(mensagem.type);
     const receipt = await servico.enviar(mensagem.operation);

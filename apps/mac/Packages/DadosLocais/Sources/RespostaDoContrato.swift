@@ -243,21 +243,6 @@ enum RespostaDoContrato {
 
     private static let identificador = Formato.como(
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-    /// A conexão por chave (ADR 0145): a página sabe qual conexão nasceu, e a chave não volta.
-    static let chave: Formato = .objeto([
-        "situacao": .um(["conectada"]), "conexao": identificador, "rotulo": .texto,
-    ])
-    /// O que o serviço pode recusar numa chave colada, com a frase daqui.
-    static let frasesDaChave = [
-        "chave_invalida": "Isto não parece uma chave do serviço. Copie a chave inteira.",
-        "chave_recusada": "O serviço não aceitou esta chave. Gere outra e tente de novo.",
-        "chave_sem_acesso": "O serviço não deixou esta chave ler a sua conta.",
-        "outra_conta": "Esta chave é de outra conta. Use a chave da mesma conta.",
-        "limite_de_contas": "Você já tem três contas deste serviço. Desconecte uma para adicionar.",
-        "muitas_tentativas": "Muitas tentativas de conexão em pouco tempo. Aguarde alguns minutos e tente de novo.",
-        "servico_indisponivel": "O serviço não respondeu. Tente de novo em instantes.",
-    ]
-
     /// A ponte devolve só os campos previstos da operação privada, sem texto extra do serviço.
     private static let envelopeDeChave = Formato.como("A[Q-Za-f][A-Za-z0-9_-]{79}[AQgw]")
     private static let envelopeDeItem = Formato.como("A[Q-Za-f][A-Za-z0-9_-]{378,43728}")

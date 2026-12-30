@@ -43,22 +43,6 @@ function anotarBusca(page: Page) {
   return respostas;
 }
 
-/**
- * Conectar já escolhe os espaços e começa a carga. "Atualizar agora" só se habilita quando a
- * primeira carga acabou.
- */
-async function esperarAsTarefas(page: Page, detalhe: Locator) {
-  const respostas = anotarBusca(page);
-  try {
-    await expect(detalhe.getByRole("button", { name: "Atualizar agora" })).toBeEnabled({
-      timeout: 75_000,
-    });
-  } catch (erro) {
-    const janela = await detalhe.innerText().catch(() => "sem janela");
-    throw new Error(`${erro}\n\nJanela:\n${janela}\n\nRespostas:\n${respostas.join("\n")}`);
-  }
-}
-
 /** Pede os espaços e espera a busca acabar pelo que a janela diz, e não por um prazo curto. */
 async function atualizarEspacos(page: Page, detalhe: Locator) {
   const respostas = anotarBusca(page);
@@ -80,12 +64,12 @@ async function atualizarEspacos(page: Page, detalhe: Locator) {
 /** Uma conta nova com o ClickUp ligado, parada no detalhe da tarefa que veio dele. */
 async function abrirTarefaDoClickUp(page: Page) {
   const { linha, detalhe } = await abrirJanelaDoClickUp(page);
-  await esperarAsTarefas(page, detalhe);
-  // Escolher espaços é um filtro opcional: já vem tudo marcado.
-  await detalhe.getByText("Filtrar por espaço ou lista").click();
   const espaco = await atualizarEspacos(page, detalhe);
-  await expect(espaco).toBeChecked();
+  await espaco.focus();
+  await espaco.press("Space");
   await expect(detalhe.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
+  await detalhe.getByRole("button", { name: "Trazer minhas tarefas" }).click();
+  await expect(detalhe.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
   const agrupamento = detalhe.getByRole("combobox", { name: "Aberta" });
   await expect(agrupamento).toHaveValue("open");
   await agrupamento.selectOption("in_progress");
@@ -103,7 +87,7 @@ async function abrirTarefaDoClickUp(page: Page) {
   return tarefa;
 }
 
-test("conecta o simulador e a tarefa atribuída chega sozinha", async ({ page }) => {
+test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async ({ page }) => {
   if (process.env.CAPTURAS === "1") {
     test.setTimeout(180_000);
     await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));

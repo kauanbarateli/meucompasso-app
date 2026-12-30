@@ -1,11 +1,7 @@
 "use client";
 
 import { fuso } from "@app/base/tempo";
-import {
-  AjudaDaChaveDoClickUp,
-  CONECTAR_E_TRAZER_DO_CLICKUP,
-  ConteudoClickUp,
-} from "@app/clickup/interface";
+import { AjudaDaChaveDoClickUp, ConteudoClickUp } from "@app/clickup/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { RESULTADOS, type Resultado } from "@app/conexoes/contrato";
@@ -97,7 +93,6 @@ export function ConexoesWeb() {
     chave: string;
     permissoes: string[];
     reconectar?: string | undefined;
-    trazer?: true | undefined;
   }) {
     let resposta: Response;
     try {
@@ -125,7 +120,6 @@ export function ConexoesWeb() {
       conteudoDoServico={{ clickup: detalheClickUp }}
       autorizar={autorizar}
       conectarPorChave={conectarPorChave}
-      conectarTrazendo={{ clickup: CONECTAR_E_TRAZER_DO_CLICKUP }}
       ajudaDaChave={{ clickup: <AjudaDaChaveDoClickUp /> }}
       comecarPelaChave={pelaChave !== undefined}
       chaveJaEscolhida={pelaChave === "clickup"}

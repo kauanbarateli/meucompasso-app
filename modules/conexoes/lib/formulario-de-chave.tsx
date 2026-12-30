@@ -10,8 +10,6 @@ export type ConectarPorChave = (pedido: {
   chave: string;
   permissoes: string[];
   reconectar?: string | undefined;
-  /** O clique que conecta também é a escolha de tudo o que a conta acessa, e o conteúdo já vem. */
-  trazer?: true | undefined;
 }) => Promise<{ conexao: string | null }>;
 
 export interface Recusa {
@@ -46,8 +44,6 @@ export function fraseDaRecusa(erro: unknown, nome: string): Recusa {
       return geral("Foram muitas tentativas. Espere alguns minutos e tente de novo.");
     case "servico_indisponivel":
       return geral(`O ${nome} não respondeu. Tente de novo daqui a pouco.`);
-    // No app do Mac, a casca diz `sem_internet` quando já sabe que não há rede.
-    case "sem_internet":
     case "sem_resposta":
       return geral(
         avisoSemServico("Sem resposta. Confira a conexão com a internet e tente de novo."),

@@ -7,7 +7,6 @@ import {
   type TransporteClickUp,
 } from "@app/conectores/clickup/tarefas";
 import { apagarPropostasDeDelegacao } from "@app/projetos/servidor";
-import { desativadoPelaPessoa } from "@app/servidor/interruptores";
 import {
   gravarPosicoesDoQuadro,
   LIMITE_DA_REDISTRIBUICAO,
@@ -107,14 +106,8 @@ import {
   comandoDeCarga,
   comandoDeDescoberta,
   comandoDeEscolha,
-  trazerDepoisDaBusca,
 } from "./lib/comandos.ts";
-import {
-  agendarDescoberta,
-  anotarDescoberta,
-  DESCOBRIR,
-  trabalhoDaDescoberta,
-} from "./lib/descoberta.ts";
+import { DESCOBRIR, trabalhoDaDescoberta } from "./lib/descoberta.ts";
 
 export { consultaDoHistorico } from "./lib/historico.ts";
 
@@ -143,22 +136,6 @@ export function retomarAvisosDaConexao(
 ) {
   // A autorização não tem fuso, e nada daqui o lê.
   return retomarAvisos({ ...contexto, fuso: fuso("UTC") }, ids, alvo);
-}
-
-/**
- * A pessoa conectou pedindo as tarefas: a busca entra na fila na transação da autorização, e no
- * fim dela as cargas começam sozinhas. Com o ClickUp desligado por ela, só a conta fica guardada.
- */
-export async function trazerTarefasAoConectar(
-  contexto: Pick<Contexto, "banco" | "titular" | "agora">,
-  ids: GeradorDeIds,
-  { conexao, geracao }: { conexao: Id; geracao: number },
-) {
-  const completo = { ...contexto, fuso: fuso("UTC") };
-  if (await desativadoPelaPessoa(completo, "clickup")) return;
-  const busca = ids.novo();
-  await anotarDescoberta(completo, { id: busca, conexao, geracao, trazer: true });
-  await agendarDescoberta(completo, ids, busca, conexao);
 }
 
 /** Antes do módulo montado logo abaixo, que já o usa. */
@@ -428,15 +405,7 @@ export function criarClickupNoServidor(
   };
   const paginas =
     carga && portasDaCarga && trabalhoDaCarga(portasDaCarga, carga.ids, carga.transportar);
-  const comAvisos = Boolean(carga?.avisos || carga?.conferenciaPeriodica);
-  const descobertas =
-    carga &&
-    trabalhoDaDescoberta(
-      carga.portas,
-      carga.ids,
-      carga.transportar,
-      trazerDepoisDaBusca(carga.portas, carga.ids, comAvisos),
-    );
+  const descobertas = carga && trabalhoDaDescoberta(carga.portas, carga.ids, carga.transportar);
   const alteracao: PortasDaAlteracao | undefined = carga?.alteracao && {
     ...carga.portas,
     ...carga.alteracao,
@@ -579,7 +548,11 @@ export function criarClickupNoServidor(
       moverTarefaClickUp: comandoDeOrdem(autorizadas),
       ...(carga
         ? {
-            iniciarCargaClickUp: comandoDeCarga(carga.portas, carga.ids, comAvisos),
+            iniciarCargaClickUp: comandoDeCarga(
+              carga.portas,
+              carga.ids,
+              Boolean(carga.avisos || carga.conferenciaPeriodica),
+            ),
             descobrirClickUp: comandoDeDescoberta(carga.portas, carga.ids),
             escolherListaClickUp: comandoDeEscolha(carga.portas),
             agruparSituacaoClickUp: comandoDeAgrupamento(carga.portas),
@@ -618,7 +591,6 @@ export function criarClickupNoServidor(
               esperando: false,
               semResposta: false,
               falhou: false,
-              tarefas: 0,
             };
           // O andamento vem antes do que o trabalho grava. Cada leitura vê o banco de um instante, e o
           // trabalho pode terminar no meio: nesta ordem sobra "em andamento", e a tela pergunta de
@@ -683,12 +655,6 @@ export function criarClickupNoServidor(
             .where("l.connection_id", "=", conexao)
             .groupBy(["l.id", "l.workspace_id", "l.next_page"])
             .execute();
-          const tarefas = await contexto.banco
-            .selectFrom("clickup_task_access")
-            .select((e) => e.fn.countAll().as("total"))
-            .where("owner_id", "=", contexto.titular)
-            .where("connection_id", "=", conexao)
-            .executeTakeFirst();
           const itens = await contexto.banco
             .selectFrom("clickup_catalog")
             .select([
@@ -752,7 +718,6 @@ export function criarClickupNoServidor(
             })),
             descobrindo: Boolean(descoberta),
             falhou: ultimaBusca?.status === "failed",
-            tarefas: Number(tarefas?.total ?? 0),
           };
         },
         montar: (dados) => dados,

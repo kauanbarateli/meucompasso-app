@@ -101,17 +101,6 @@ const TIPOS: Record<string, Linha> = {
     ],
   },
   comandos: { toca: true, motivo: "Recebe os comandos exibidos na janela da conta." },
-  conectarPorChave: {
-    toca: true,
-    motivo: "Guarda no serviço a chave colada, na conta aberta, sem devolvê-la.",
-    prova: [
-      "Packages/DadosLocais/Tests/ClienteComAcessoTests.swift",
-      "testAChaveColadaVaiUmaVezAoServicoENaoVolta",
-    ],
-    provas: [
-      ["App/Tests/CascaTests/CascaTests.swift", "testAChaveColadaVaiAoServicoSemAbrirONavegador"],
-    ],
-  },
   consultar: {
     toca: true,
     motivo: "Lê dados por nome e parâmetros.",
@@ -408,7 +397,6 @@ const CAMINHO_POR_TIPO: Record<string, Caminho> = {
   cancelarEntrada: "entrada",
   cancelarTransferencia: "drive",
   comandos: "janela",
-  conectarPorChave: "rede",
   consultar: "rede",
   consultarLote: "lote",
   conta: "conta",

@@ -45,8 +45,6 @@ export const pedidoDeChave = z.strictObject({
   chave: z.string().max(400),
   permissoes: z.array(z.string().max(100)).min(1).max(10),
   reconectar: z.uuid().toLowerCase().optional(),
-  /** A pessoa pediu, no mesmo clique, que o conteúdo da conta venha sem outra escolha. */
-  trazer: z.literal(true).optional(),
 });
 export type RecusaDaChave =
   | "chave_invalida"

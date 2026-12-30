@@ -471,8 +471,7 @@ test("o ClickUp na busca e na janela da conexão", async ({ app, page, casca, br
   );
   await page.goto(ENDERECOS_DAS_SECOES.conexoes);
   await page.getByRole("button", { name: /ClickUp · Conta sintética/ }).click();
-  await expect(page.getByRole("heading", { name: "Suas tarefas" })).toBeVisible();
-  await page.getByText("Filtrar por espaço ou lista").click();
+  await expect(page.getByRole("heading", { name: "Espaços e listas" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Entregas" })).toBeChecked();
   await fotografar(page, "clickup", "conexao");
 });

@@ -556,9 +556,6 @@ extension Casca: WKScriptMessageHandlerWithReply {
                 return (Ponte.resposta(recusa), nil)
             }
             return (Ponte.resposta(.dados(Data("{}".utf8))), nil)
-        case .success(.conectarPorChave(let pedido)):
-            guard quemPediu === webView else { return recusar(.origemRecusada) }
-            return (responder(await servico.conectarPorChave(pedido, tela: tela)), nil)
         case .success(.abrirDocumento(let documento)):
             // O endereço é o do serviço, e o nome vem da lista fechada da ponte.
             guard quemPediu === webView, let aceite else { return recusar(.tipoDesconhecido) }

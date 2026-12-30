@@ -28,7 +28,7 @@ O provedor real existe em produção e no uso local, sempre que houver `CONEXOES
 - Uma identidade do ClickUp tem uma conexão por titular. Trocar a chave da mesma conta mantém espaços e listas escolhidos. Ao reconectar, chave de outra pessoa é recusada (`outra_conta`). Há no máximo três contas, como no Google.
 - Desconectar apaga a chave e a conexão na hora, sem o estado "Desconectando": **o ClickUp não oferece revogação**. A chave segue válida lá até a pessoa gerar outra, e a tela precisa dizer isso.
 - Sem endereço público não há avisos do ClickUp: a conferência periódica passa a valer sem eles, e o "Atualizar agora" continua.
-- No app do Mac a chave também é colada no próprio app, por canal privado da ponte ([ADR 0145](0145-chave-do-clickup-dentro-do-aplicativo.md)).
+- No app do Mac a chave não passa pela ponte: vale o padrão dos outros serviços: conectar é nos Ajustes do navegador.
 
 ## Carga real
 
