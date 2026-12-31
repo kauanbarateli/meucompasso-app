@@ -1,0 +1,10 @@
+provas/foco-ms57-biblioteca (f12205dec44b9b18de8fc9ca097c99466dfa6328): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 66 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ../../modules/biblioteca/lib/recortar-foto.tsx(132,21): error TS7006: Parameter 'area' implicitly has an 'any' type.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
