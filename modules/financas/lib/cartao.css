@@ -1,0 +1,83 @@
+/* Cartão, parcelas e fatura (MC19-03). Sem quadro no Figma: as peças e as medidas de Finanças. */
+.cartoes-faixa {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mc-space-18);
+}
+.cartoes-faixa h3 {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.cartoes-apoio {
+  display: block;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.cartoes-lista,
+.cartoes-itens,
+.cartoes-parcelas {
+  margin: var(--mc-space-12) 0;
+  padding: 0;
+  list-style: none;
+}
+.cartoes-lista li {
+  display: grid;
+  gap: var(--mc-space-4);
+  padding: var(--mc-space-10) 0;
+  font: var(--mc-type-corpo);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cartoes-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.cartoes-itens li,
+.cartoes-parcelas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-8);
+  padding: var(--mc-space-10) 0;
+  font: var(--mc-type-corpo);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cartoes-itens li + li,
+.cartoes-parcelas li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+.cartoes-itens li > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.cartoes-totais {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: var(--mc-space-4) var(--mc-space-12);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cartoes-totais dd {
+  margin: 0;
+  text-align: right;
+  font: var(--mc-type-chamada);
+}
+.cartoes-situacao {
+  font: var(--mc-type-linha-forte);
+}
+.cartoes-situacao--paga {
+  color: var(--mc-estado-confirmado);
+}
+.cartoes-situacao--vencida {
+  color: var(--mc-estado-erro);
+}
+@media (max-width: 767px) {
+  .cartoes-faixa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
