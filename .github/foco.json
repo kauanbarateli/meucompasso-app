@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/capas-prontas.banco.test.ts", "apps/web/tests/capa-painel.banco.test.ts", "apps/web/tests/capa-projeto.banco.test.ts", "apps/web/tests/projetos.banco.test.ts", "apps/web/tests/inventario.banco.test.ts", "modules/conta/tests/capa.test.ts", "modules/painel/tests/capa.test.ts"]}
