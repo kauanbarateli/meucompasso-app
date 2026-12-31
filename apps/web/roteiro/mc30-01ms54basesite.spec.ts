@@ -1,0 +1,187 @@
+// capturas: mc30-01ms54basesite --project=next
+import { expect, test } from "./casca.ts";
+import { abrirDestino } from "./abrir-destino.ts";
+import type { Page } from "@playwright/test";
+import { resolve } from "node:path";
+
+const corrigida = false;
+const nomes = {
+ projetos: ["Ateliê de gravura", "Caderno de viagem", "Mostra de inverno"],
+ tarefas: ["Separar as matrizes", "Reservar o ateliê", "Conferir o papel"],
+ notas: ["Ideias para a exposição", "Papéis e tintas", "Visita ao ateliê"],
+};
+const medidas: unknown[] = [];
+test.afterAll(async ({},info) => {
+ await info.attach("diagnosticos-das-capturas.txt",{body:JSON.stringify(medidas),contentType:"text/plain"});
+});
+async function capturar(page: Page, id: string, grade=true) {
+ await page.mouse.move(0,0);
+ for(const width of grade?[390,1024,1440]:[390,1440]){
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.evaluate(()=>{window.scrollTo(0,0);for(const el of document.querySelectorAll(".conteudo,main,.notas,.tarefas,.projetos")) el.scrollTop=0;});
+  for(const tema of ["claro","grafite"]){
+   await page.emulateMedia({colorScheme:tema==="claro"?"light":"dark", reducedMotion:"reduce"});
+   await page.evaluate(async t=>{document.documentElement.setAttribute("data-mc-theme",t);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tema);
+   const nome = [id,tema,width].join("-");
+   await page.screenshot({path:resolve("../../test-results/fidelidade/ms54",nome+".png"),animations:"disabled"});
+   const dados=await page.evaluate(()=>{
+    const caixa=(el: Element)=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height].map(n=>Math.round(n*10)/10)};
+    const lista=(s:string)=>[...document.querySelectorAll(s)].filter(e=>e.getBoundingClientRect().width);
+    const itens=lista('.barra-lote, .tarefas-lote, .notas-lote, [role="status"], [role="alert"]').filter(el=>el.textContent?.trim()).map(el=>({
+     texto:el.textContent?.slice(0,100),classe:el.className,pos:caixa(el),gap:getComputedStyle(el).gap,
+     controles:[...el.querySelectorAll("button,select")].map(c=>[c.textContent?.slice(0,23),caixa(c),getComputedStyle(c).backgroundColor])
+    }));
+    const pasta=lista(".projetos-cartoes .selecao-marca")[0];
+    return {excesso:document.documentElement.scrollWidth-innerWidth, itens, pasta:pasta?[caixa(pasta),getComputedStyle(pasta).backgroundColor,getComputedStyle(pasta).color, ...lista(".projetos-cartoes .menu-contexto > button, .projetos-cartoes .projetos-pasta-frente").slice(0,2).map(caixa)]:null};
+   });
+   medidas.push({nome,...dados});
+   if(test.info().project.name.startsWith("mac-"))console.log("MEDIDAS "+JSON.stringify({nome,...dados}));
+   if(corrigida && grade){
+    expect.soft(dados.excesso,nome).toBeLessThanOrEqual(1);
+    await expect.soft(page.locator('.barra-lote [role="status"] :is(button,select)')).toHaveCount(0);
+    const erros = await page.locator(".barra-lote").evaluateAll(barras => barras.flatMap(b=>{
+     const controles = [...b.querySelectorAll('[role=status],button,select')].map(el=>el.getBoundingClientRect()).filter(p=>p.width);
+     const area=b.getBoundingClientRect();
+     return controles.filter((p,i)=>p.left < area.left-1 || p.right>area.right+1 || controles.slice(0,i).some(a=>!(p.left>=a.right+7||p.right<=a.left-7||p.top>=a.bottom+7||p.bottom<=a.top-7))).length;
+    }));
+    expect.soft(erros,nome).toEqual([0]);
+   }
+  }
+ }
+}
+
+for(const area of ["projetos","notas","tarefas"] as const){
+ test("seleção e retorno de "+area,async({page,app,casca})=>{
+  test.setTimeout(130000);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await app.abrir();
+  const mac=casca==="memoria";
+  if(area==="tarefas"){
+    for (const nome of nomes.tarefas) await app.tarefaDeOntem(nome);
+    if(!mac) await page.reload();
+  }else if(mac){
+    await page.evaluate(dados=>{
+      const itens=dados.map((nome,i)=>({nome,id:"0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c0"+i,version:1}));
+      window.memoria.projetosDeProva={hoje:"2026-03-16",entregas:[],projetos:itens.map(i=>({...i,arquivado:false,capa_id:null,capa_pendente_id:null,proxima:null,folhas:[],progresso:{concluidas:0,contam:0,canceladas:0,porcentagem:null}}))};
+      type Pedido={type:string;name?:string};
+      const ponte=(window as unknown as {webkit:{messageHandlers:{ponte:{postMessage(p:Pedido):Promise<unknown>}}}}).webkit.messageHandlers.ponte;
+      const orig=ponte.postMessage.bind(ponte);
+      ponte.postMessage=async pedido=>{
+        const ok=(data:unknown)=>({contract:"ponte-mac/v1",ok:true,data});
+        if(pedido.type==="consultar"&&pedido.name==="cadernos")return ok({items:[],quick_total:3,total:3});
+        if(pedido.type==="consultar"&&pedido.name==="notas")return ok({items:itens.map(({id,nome,version})=>({id,version,title:nome,first_line:"",notebook_id:null,notebook_name:null,changed_at:"2026-03-16T12:00:00.000Z",archived:false,versoes:0})),mais:false});
+        return orig(pedido);
+      };
+    },nomes[area]);
+  }else if(area==="projetos"){
+   for(const nome of nomes.projetos){
+    const resposta=await page.request.post("/api/v1/comandos",{headers:{...app.cabecalhos(),origin:new URL(page.url()).origin},data:{contract:"sync/v1",command:"criarProjeto",operation_id:crypto.randomUUID(),entity_id:crypto.randomUUID(),observed_version:null,after:null,changes:{name:{next:nome}},created_at:new Date().toISOString()}});
+    expect((await resposta.json()).receipt.result).toBe("applied");
+   }
+  }
+  await abrirDestino(page,"/"+area);
+  if(!mac&&area==="notas"){
+   for(const nome of nomes.notas){
+    await page.getByRole("button",{name:"Nova nota rápida"}).click();
+    const modal=page.getByRole("dialog",{name:"Nova nota"});
+    await modal.getByLabel("Anotação").fill(nome);
+    await modal.getByRole("button",{name:"Salvar"}).click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByLabel("Selecionar "+nome)).toBeVisible();
+   }
+  }
+  const caixas=page.getByRole("checkbox",{name:/^Selecionar /});
+  await expect(caixas).toHaveCount(3);
+  const status=page.getByRole("status");
+  await caixas.first().press("Space");
+  await expect(status.filter({hasText:/1 (projeto|nota|tarefa)s? selecionad/})).toBeVisible();
+  await capturar(page,area+"-1");
+  await caixas.nth(1).click();
+  await caixas.nth(2).click();
+  await expect(status.filter({hasText:/3 (projetos|notas|tarefas) selecionad/})).toBeVisible();
+  await capturar(page,area+"-3");
+  await page.getByRole("button",{name:/^Excluir selecionad/}).click();
+  const dlg=page.getByRole("dialog",{name:/Excluir/});
+  await expect(dlg).toContainText("3 "+area);
+  await dlg.getByRole("button",{name:"Cancelar"}).click();
+  await expect(dlg).toHaveCount(0);
+  if(area==="projetos"){
+   const menu=page.getByRole("button",{name:/Menu do projeto/}).first();
+   await menu.click();
+   const escolha=page.getByRole("menuitem",{name:"Escolher capa"});
+   await expect(page.getByRole("menuitem",{name:"Abrir"})).toBeVisible();
+   await capturar(page,area+"-menu",false);
+   if(corrigida){
+    await escolha.click();
+    const capa=page.getByRole("dialog",{name:"Capa do projeto"});
+    await expect(capa).toBeVisible();
+    await capturar(page,area+"-capa",false);
+    await page.keyboard.press("Escape");
+    await expect(capa).toBeHidden();
+    await page.getByRole("button",{name:/^Pasta /}).first().click({button:"right"});
+    await expect(escolha).toBeVisible();
+   }
+   await page.keyboard.press("Escape");
+  }
+  if(mac && area!=="tarefas")return;
+  await caixas.last().press("Space");
+  await caixas.nth(1).press("Space");
+  const acao=page.getByRole("button",{name:/^(Arquivar|Concluir) selecionad/});
+  await acao.press("Enter");
+  const sucesso=status.filter({hasText:/1 (projetos? arquivad|notas? (alterad|arquivad)|tarefas? concluíd)/});
+  await expect(sucesso).toBeVisible();
+  await capturar(page,area+"-resultado",false);
+  await page.getByRole("button",{name:"Desfazer",exact:true}).press("Enter");
+  await expect(status.filter({hasText:/1 (projeto|nota|tarefa)s? desfeit/})).toBeVisible();
+  await capturar(page,area+"-desfazer",false);
+  if(mac)return;
+  await expect(caixas).toHaveCount(3);
+  await caixas.first().press("Space");
+  await caixas.last().click({modifiers:["Shift"]});
+  let recusar=true;
+  await page.route("**/api/v1/comandos",async rota=>{
+    const p=rota.request().postDataJSON();
+    if(!recusar || !["concluirTarefa","arquivarProjeto","organizarNota"].includes(p.command))return rota.continue();
+    recusar=false;
+    return rota.fulfill({json:{receipt:{operation_id:p.operation_id,entity_id:p.entity_id,result:"conflict",code:null,message:"Mudou em outro lugar.",version:p.observed_version,change_number:null}}});
+  });
+  await acao.click();
+  await expect(status.filter({hasText:/Confira estes registros|Não foi possível alterar/})).toBeVisible();
+  await capturar(page,area+"-falha",false);
+ });
+}
+
+test("quadro de tarefas",async({page,app,casca})=>{
+ await app.abrir();
+ await app.tarefaDeOntem("Revisar o catálogo");
+ if(casca==="next")await page.reload();
+ await abrirDestino(page,"/tarefas");
+ await page.getByRole("button",{name:"Quadro",exact:true}).click();
+ await page.getByLabel("Selecionar Revisar o catálogo").press("Space");
+ await page.getByLabel("Mover para").selectOption("in_progress");
+ await capturar(page,"quadro-1");
+});
+
+test("sem rede",async({page,casca,app})=>{
+ if(casca==="memoria"){
+  await page.goto("/?cor6=lista");
+  await page.evaluate(()=>{
+   const prova=(window as unknown as {cor6:{prepararTarefa():void;mudarRede(v:boolean):void}}).cor6;
+   prova.prepararTarefa();prova.mudarRede(false);
+  });
+  await page.getByLabel("Selecionar Tarefa para editar").press("Space");
+  await capturar(page,"tarefas-sem-rede",false);
+  await page.getByRole("button",{name:/^Concluir selecionad/}).click();
+  await expect(page.getByRole("status").filter({hasText:"1 tarefa concluída"})).toBeVisible();
+  await capturar(page,"tarefas-fila",false);
+ }else{
+  await app.abrir();
+  await app.tarefaDeOntem("Revisar a impressão");
+  await page.reload();await abrirDestino(page,"/tarefas");
+  await page.getByLabel("Selecionar Revisar a impressão").press("Space");
+  await page.context().setOffline(true);
+  await page.getByRole("button",{name:/^Concluir selecionad/}).click();
+  await page.waitForTimeout(900);
+  await capturar(page,"tarefas-sem-rede",false);
+ }
+});
