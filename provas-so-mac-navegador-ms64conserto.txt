@@ -1,0 +1,8 @@
+provas/so-mac-navegador-ms64conserto (80c85521889ba2b197588e47caece835ca57e9f9): VERMELHO
+minutos: 38
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 384 s, 203 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 614 s, 541 passaram, 0 falharam, 700 pulados
+roteiro-mac-webkit: success, 1191 s, 540 passaram, 0 falharam, 701 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
