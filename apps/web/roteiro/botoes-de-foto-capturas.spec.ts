@@ -85,11 +85,11 @@ test("perfil e projeto, com e sem armazenamento", async ({ browser, browserName,
   const acesso = await criarConta();
   const tamanho = { width: 1440, height: 900 };
   const ligado = await browser.newContext({
-    baseURL: comArmazenamento?.origem,
+    baseURL: comArmazenamento?.origem ?? "",
     viewport: tamanho,
   });
   const desligado = await browser.newContext({
-    baseURL: semArmazenamento?.origem,
+    baseURL: semArmazenamento?.origem ?? "",
     viewport: tamanho,
   });
   try {

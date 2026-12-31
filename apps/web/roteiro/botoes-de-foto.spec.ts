@@ -76,7 +76,7 @@ test.describe("com o serviço de verdade", () => {
     await expect(page.locator(".projetos-pasta-capa img")).toHaveAttribute("src", /^data:image\//);
     const { pathname, search } = new URL(page.url());
 
-    const contexto = await browser.newContext({ baseURL: semArmazenamento?.origem });
+    const contexto = await browser.newContext({ baseURL: semArmazenamento?.origem ?? "" });
     try {
       const desligado = await contexto.newPage();
       await entrar(desligado, acesso);
@@ -118,7 +118,7 @@ test.describe("com o serviço de verdade", () => {
     await expect(botao(page, "Adicionar foto")).toBeVisible();
     await expect(page.getByText("JPG ou PNG, até 10 MB.")).toBeVisible();
 
-    const contexto = await browser.newContext({ baseURL: semArmazenamento?.origem });
+    const contexto = await browser.newContext({ baseURL: semArmazenamento?.origem ?? "" });
     try {
       const desligado = await contexto.newPage();
       await entrar(desligado, await criarConta("America/Sao_Paulo", { comConfiguracao: true }));
