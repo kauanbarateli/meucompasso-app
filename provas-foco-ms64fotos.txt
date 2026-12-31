@@ -1,0 +1,4 @@
+provas/foco-ms64fotos (12a1c35d31ea7c51d2e3ca3ae4b28f03cfd1fd2a): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 179 s, 24 passaram, 0 falharam, 24 pulados
