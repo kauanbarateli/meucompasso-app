@@ -1,0 +1,4 @@
+provas/foco-tipos-ms59g (413c57f3d09956c25eb96a4020f667871b3cfaa1): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 44 s
