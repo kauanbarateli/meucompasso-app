@@ -1,0 +1,4 @@
+provas/foco-ms68-janelas (8338bed2dcbd32eba18052c6b4c4229896f155e4): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 243 s, 78 passaram, 0 falharam, 24 pulados
