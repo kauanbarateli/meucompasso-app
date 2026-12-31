@@ -1,0 +1,6 @@
+capturas: 4 · 0.4 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+mac-chromium-claro-320.png
+mac-chromium-grafite-320.png
+mac-webkit-claro-320.png
+mac-webkit-grafite-320.png
