@@ -1,0 +1,4 @@
+provas/foco-tipos-ms54dia (5589c26ba64babcdfcf970ad28cd4a04a54ac54b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
