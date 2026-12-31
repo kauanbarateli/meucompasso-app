@@ -1,0 +1,13 @@
+provas/foco-ms48-ordem-final (02079e9941fec019d7d7eec0e2cc5804f652f5ee): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 162 s, 2 passaram, 0 falharam, 0 pulados
+  medida 48x passou {"motor":"chromium","acao":"desfazerExclusao","passos":"dom:-/BUTTON,dom:-/BODY,dom:-/H1,dom:open/H1,foco:open/H1","resultado":"titulo"}
+  medida 48x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
+  medida 48x passou {"motor":"webkit","acao":"desfazerExclusao","passos":"dom:-/BUTTON,dom:-/BODY,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 46x passou {"motor":"webkit","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY,dom:done/tarefa","resultado":"titulo"}
+  medida 38x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
+  medida 31x passou {"motor":"chromium","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY,dom:done/tarefa","resultado":"titulo"}
+  medida 17x passou {"motor":"chromium","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY","resultado":"titulo"}
+  medida 10x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 2x passou {"motor":"webkit","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY","resultado":"titulo"}
