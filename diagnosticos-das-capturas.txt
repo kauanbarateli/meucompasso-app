@@ -1,0 +1,36 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T18:13:56.861Z",
+    "duration": 26363.358,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a casca abre a gestão e lembra o perfil escolhido",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o recibo da fila entre criar Trabalho e salvar sua ordem não é outra edição",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia e envia em ordem criação, edição e ida e volta sem rede",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "perfis-do-painel",
+      "projeto": "mac-casca",
+      "caso": "o recibo da fila entre criar Trabalho e salvar sua ordem não é outra edição",
+      "linha": 55,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 4 Received: 3 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 53 | await lista.getByRole(\"button\", { name: depois }).click(); 54 | await expect(lista).toHaveCount(0); > 55 | await expect.poll(versao).toBe(version); | ^ 56 | } 57 | await expect( 58 | page.getByRole(\"button\", { name: \"Escolher perfil: Trabalho da manhã\" }), at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/perfis-do-painel.spec.ts:55:31"
+    }
+  ]
+}
