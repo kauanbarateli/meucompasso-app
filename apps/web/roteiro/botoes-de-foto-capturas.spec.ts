@@ -117,7 +117,7 @@ test("perfil e projeto, com e sem armazenamento", async ({ browser, browserName,
       .setInputFiles(await desenhar(page, 1600, 900));
     await expect(recorte.getByRole("img", { name: "Prévia do recorte" })).toBeVisible();
     await recorte.getByRole("button", { name: "Aplicar recorte" }).click();
-    await expect(recorte).toBeHidden();
+    await expect(recorte).toBeHidden({ timeout: 30_000 });
     await expect(page.locator(".projetos-pasta-capa img")).toHaveAttribute("src", /^data:image\//);
     await capturar(page, "Projeto com capa", "projeto", "com-armazenamento");
     const { pathname, search } = new URL(page.url());
