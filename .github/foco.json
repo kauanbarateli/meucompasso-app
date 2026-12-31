@@ -1,1 +1,1 @@
-{"roteiros": ["biblioteca.spec.ts", "biblioteca-ms13.spec.ts", "biblioteca-revisao.spec.ts", "biblioteca-rascunho.spec.ts"], "projetos": ["next", "next-safari", "memoria", "safari"]}
+{"roteiros": ["biblioteca.spec.ts"], "projetos": ["next"], "casos": "leitura cronometrada retoma|capas só aparecem", "vezes": 3}
