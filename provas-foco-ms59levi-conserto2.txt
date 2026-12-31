@@ -1,0 +1,4 @@
+provas/foco-ms59levi-conserto2 (fde84b592f812933f12af5d8020920049b6f5379): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 194 s, 68 passaram, 0 falharam, 24 pulados
