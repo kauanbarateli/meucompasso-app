@@ -1,0 +1,25 @@
+capturas: 1 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] ms41.spec.ts › Composição de duas janelas do processo de ensaio
+Error:  ❯  unidade  apps/mac/tests/ms41.test.ts (1 test | 1 failed) 18790ms
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+::error file=/Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/janela.ts,title=[unidade] apps/mac/tests/ms41.test.ts > janela nativa,line=108,column=13::Error: Não chegou: document.querySelector('.navegador')%0A%0A ❯ Object.ate apps/mac/tests/janela.ts:108:13%0A ❯ apps/mac/tests/ms41.test.ts:41:9%0A%0A
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   unidade  apps/mac/tests/ms41.test.ts > janela nativa
+Error: Não chegou: document.querySelector('.navegador')
+
+ ❯ Object.ate apps/mac/tests/janela.ts:108:13
+    106|         await pausa(100);
+    107|       }
+    108|       throw new Error(`Não chegou: ${condicao}\n${await app.texto()}`);
+       |             ^
+    109|     },
+    110|     texto: () => app.js<string>("return document.body.innerText;"),
+ ❯ apps/mac/tests/ms41.test.ts:41:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+MS-41/inicial.png
