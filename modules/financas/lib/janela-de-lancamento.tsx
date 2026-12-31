@@ -187,7 +187,7 @@ export function JanelaDeLancamento({
         );
       }}
     >
-      <div className="financas-campos financas-lancamento">
+      <div className="financas-campos">
         {!entre && !daBaixa && !lancamento && (
           <CampoEscolha
             id={`${base}-tipo`}
@@ -219,25 +219,23 @@ export function JanelaDeLancamento({
           </p>
         ) : (
           <>
-            <div className="financas-par">
-              <Campo
-                id={`${base}-valor`}
-                rotulo="Valor em R$"
-                inputMode="decimal"
-                autoComplete="off"
-                value={valor}
-                erro={conferido ? faltas.valor : undefined}
-                onChange={(evento) => setValor(evento.currentTarget.value)}
-              />
-              <Campo
-                id={`${base}-dia`}
-                rotulo="Dia"
-                type="date"
-                value={dia}
-                erro={conferido ? faltas.dia : undefined}
-                onChange={(evento) => setDia(evento.currentTarget.value)}
-              />
-            </div>
+            <Campo
+              id={`${base}-valor`}
+              rotulo="Valor em R$"
+              inputMode="decimal"
+              autoComplete="off"
+              value={valor}
+              erro={conferido ? faltas.valor : undefined}
+              onChange={(evento) => setValor(evento.currentTarget.value)}
+            />
+            <Campo
+              id={`${base}-dia`}
+              rotulo="Dia"
+              type="date"
+              value={dia}
+              erro={conferido ? faltas.dia : undefined}
+              onChange={(evento) => setDia(evento.currentTarget.value)}
+            />
             <p role="status">{dia > hoje && "Previsto: não altera o saldo até o dia chegar."}</p>
           </>
         )}
@@ -249,22 +247,20 @@ export function JanelaDeLancamento({
           </>
         ) : (
           <>
-            <div className="financas-par">
-              <CampoEscolha
-                id={`${base}-categoria`}
-                rotulo="Categoria"
-                value={categoria}
-                onChange={(evento) => setCategoria(evento.currentTarget.value as Categoria | "")}
-              >
-                <option value="">Sem categoria</option>
-                {CATEGORIAS.map((opcao) => (
-                  <option key={opcao} value={opcao}>
-                    {ROTULOS_DAS_CATEGORIAS[opcao]}
-                  </option>
-                ))}
-              </CampoEscolha>
-              {escolhaDeConta("conta", "Conta bancária", conta, setConta, "Sem conta bancária")}
-            </div>
+            <CampoEscolha
+              id={`${base}-categoria`}
+              rotulo="Categoria"
+              value={categoria}
+              onChange={(evento) => setCategoria(evento.currentTarget.value as Categoria | "")}
+            >
+              <option value="">Sem categoria</option>
+              {CATEGORIAS.map((opcao) => (
+                <option key={opcao} value={opcao}>
+                  {ROTULOS_DAS_CATEGORIAS[opcao]}
+                </option>
+              ))}
+            </CampoEscolha>
+            {escolhaDeConta("conta", "Conta bancária", conta, setConta, "Sem conta bancária")}
             {!conta && <p>Sem conta bancária, não muda nenhum saldo.</p>}
           </>
         )}

@@ -85,7 +85,7 @@ export function Calendario({
           const nome = mini && naSemana ? diaPorExtenso(data) : `Selecionar ${diaPorExtenso(data)}`;
           const total =
             quantidade === undefined
-              ? "Sem dados. Abrir a semana para ver compromissos"
+              ? "Abrir a semana para ver compromissos"
               : quantidade === 1
                 ? "1 compromisso"
                 : `${quantidade} compromissos`;
@@ -130,11 +130,6 @@ export function Calendario({
                   <span>{ocorrencia.busy ? "Ocupado" : ocorrencia.title}</span>
                 </span>
               ))}
-              {!mini && quantidade === undefined && (
-                <span className="agenda-total" aria-hidden="true">
-                  —
-                </span>
-              )}
               {quantidade !== undefined && quantidade > 0 && (
                 <span className="agenda-total" aria-hidden="true">
                   {quantidade > limite && <span>+{quantidade - limite}</span>}
@@ -153,8 +148,8 @@ export function Calendario({
       )}
       {parcial && (
         <div className="agenda-cobertura">
-          <span aria-live="polite">Semana de {intervalo}</span>
-          <span>O traço indica dias sem dados. Selecione uma data para abrir a semana.</span>
+          <span aria-live="polite">Compromissos de {intervalo}</span>
+          <span>Selecione uma data para ver outra semana.</span>
         </div>
       )}
     </section>

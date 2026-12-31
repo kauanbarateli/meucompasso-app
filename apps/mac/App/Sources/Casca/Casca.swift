@@ -165,6 +165,10 @@ public final class Casca: NSObject {
             configuracao.userContentController.addUserScript(
                 WKUserScript(source: local, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
+        // O sinal de que este app entrega a capa real pela rota local (ADR 0147).
+        let capas = "Object.defineProperty(globalThis, '__capaRealNoMac', {value: true, writable: false, configurable: false});"
+        configuracao.userContentController.addUserScript(
+            WKUserScript(source: capas, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuracao.setURLSchemeHandler(ServidorDoPacote(pacote: pacote), forURLScheme: Identidade.esquemaDoPacote)
         configuracao.preferences.javaScriptCanOpenWindowsAutomatically = false
         return WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracao)
@@ -174,6 +178,8 @@ public final class Casca: NSObject {
         webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        let doPacote = webView.configuration.urlSchemeHandler(forURLScheme: Identidade.esquemaDoPacote)
+        (doPacote as? ServidorDoPacote)?.casca = self
         paineis.ligar(webView, a: self)
     }
 
@@ -188,6 +194,12 @@ public final class Casca: NSObject {
             if area.changeCount == versao { area.clearContents() }
         }
         return true
+    }
+
+    /// A capa pedida pela página vale para o documento atual, como os pedidos da ponte.
+    fileprivate func capa(_ numero: Int) async -> CapaDoServico {
+        guard !terminandoSaida else { return .semImagem(status: 401) }
+        return await servico.capa(numero, tela: tela)
     }
 
     private func observarProtecaoDoSistema() {
@@ -290,45 +302,20 @@ public final class Casca: NSObject {
         }
         // Nos modos comuns: enquanto encerra, o app espera num laço de painel.
         RunLoop.main.add(prazo, forMode: .common)
-        // O WebKit pode mostrar a pergunta e receber o clique antes de devolver o controle
-        // ao Mac. Ouvir antes de pedir preserva a resposta mesmo nesse intervalo.
         pedida.callAsyncJavaScript(
-            """
-            window.__escolhaAoLargar?.cancelar();
-            const pedido = { numero };
-            pedido.resposta = new Promise(resolve => {
-                const decidir = evento => {
-                    window.removeEventListener('casca:decidido', decidir);
-                    resolve(evento?.detail === true);
-                };
-                pedido.cancelar = decidir;
-                window.addEventListener('casca:decidido', decidir);
-            });
-            const segue = window.dispatchEvent(new Event('casca:largar', { cancelable: true }));
-            if (segue) pedido.cancelar();
-            window.__escolhaAoLargar = segue ? undefined : pedido;
-            return segue;
-            """,
-            arguments: ["numero": numero], in: nil, in: .page
+            "return window.dispatchEvent(new Event('casca:largar', { cancelable: true }));",
+            arguments: [:], in: nil, in: .page
         ) { [weak self] resposta in
             guard let self, self.espera?.numero == numero else { return }
-            prazo.invalidate()
-            // Página que caiu não tem pergunta a fazer: ficar deixaria ⌘R e Encerrar sem efeito.
-            guard case .success(let valor) = resposta, let segue = valor as? Bool else {
-                return self.encerrarEspera(.travada, de: numero)
+            guard case .success(let segue) = resposta, segue as? Bool == false else {
+                return self.encerrarEspera(.livre, de: numero)
             }
-            if segue { return self.encerrarEspera(.livre, de: numero) }
-            // A página respondeu. A pessoa decide sem prazo.
+            // Respondeu: a página está viva, e daqui em diante a escolha é da pessoa, sem prazo.
+            prazo.invalidate()
             perguntando()
             pedida.callAsyncJavaScript(
-                """
-                const pedido = window.__escolhaAoLargar;
-                if (pedido?.numero !== numero) return false;
-                const escolha = await pedido.resposta;
-                if (window.__escolhaAoLargar === pedido) delete window.__escolhaAoLargar;
-                return escolha;
-                """,
-                arguments: ["numero": numero], in: nil, in: .page
+                "return await new Promise((d) => window.addEventListener('casca:decidido', (e) => d(e.detail), { once: true }));",
+                arguments: [:], in: nil, in: .page
             ) { [weak self] escolha in
                 let descartou = (try? escolha.get()) as? Bool == true
                 self?.encerrarEspera(descartou ? .livre : .fica, de: numero)
@@ -712,15 +699,25 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-/// Entrega os arquivos do pacote. Fora dele não há nada a buscar.
+/// Entrega os arquivos do pacote e a capa escolhida. Fora disso não há nada a buscar.
 private final class ServidorDoPacote: NSObject, WKURLSchemeHandler {
     private let pacote: Pacote
+    /// Quem fala com o serviço. Só a capa depende dele.
+    weak var casca: Casca?
+    /// Capas pedidas e ainda sem resposta. Responder a uma tarefa já parada derruba o app.
+    private var pendentes = Set<ObjectIdentifier>()
 
     init(pacote: Pacote) {
         self.pacote = pacote
     }
 
     func webView(_ webView: WKWebView, start tarefa: any WKURLSchemeTask) {
+        if let url = tarefa.request.url, tarefa.request.httpMethod == "GET",
+            let numero = RotaDaCapa.numero(url)
+        {
+            entregarCapa(numero, url, a: tarefa)
+            return
+        }
         guard let url = tarefa.request.url, let recurso = pacote.recurso(url),
             let resposta = HTTPURLResponse(
                 url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: recurso.cabecalhos)
@@ -733,5 +730,39 @@ private final class ServidorDoPacote: NSObject, WKURLSchemeHandler {
         tarefa.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop tarefa: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop tarefa: any WKURLSchemeTask) {
+        pendentes.remove(ObjectIdentifier(tarefa))
+    }
+
+    private func entregarCapa(_ numero: Int, _ url: URL, a tarefa: any WKURLSchemeTask) {
+        // A tarefa fica presa a este bloco até o fim: o identificador não passa a ser de outra.
+        let chave = ObjectIdentifier(tarefa)
+        pendentes.insert(chave)
+        Task {
+            // Parar a tarefa não cancela o pedido: ele pode estar renovando o acesso do aparelho.
+            let capa = await casca?.capa(numero) ?? .semImagem(status: 503)
+            guard pendentes.remove(chave) != nil else { return }
+            var cabecalhos = ["Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"]
+            let status: Int
+            var dados = Data()
+            switch capa {
+            case .imagem(let bytes, let tipo):
+                (status, dados) = (200, bytes)
+                cabecalhos["Content-Type"] = tipo
+                // Como no site: o número da capa nunca muda de imagem, e o serviço não a guarda.
+                cabecalhos["Cache-Control"] = "private, max-age=31536000, immutable"
+            case .semImagem(let recusa): status = recusa
+            }
+            cabecalhos["Content-Length"] = String(dados.count)
+            guard let resposta = HTTPURLResponse(
+                url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: cabecalhos)
+            else {
+                tarefa.didFailWithError(URLError(.badServerResponse))
+                return
+            }
+            tarefa.didReceive(resposta)
+            tarefa.didReceive(dados)
+            tarefa.didFinish()
+        }
+    }
 }

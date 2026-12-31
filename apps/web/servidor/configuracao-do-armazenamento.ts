@@ -6,6 +6,7 @@ const variaveis = [
   "ARMAZENAMENTO_BUCKET",
   "ARMAZENAMENTO_CHAVE",
   "ARMAZENAMENTO_SEGREDO",
+  "ARMAZENAMENTO_NOSNIFF",
   "ARMAZENAMENTO_REMOCAO_CHAVE",
   "ARMAZENAMENTO_REMOCAO_SEGREDO",
 ] as const;
@@ -45,6 +46,7 @@ export function verificarArmazenamentoReal(
   const origem = origemSegura(valores.ARMAZENAMENTO_ORIGEM);
   const invalidas: Variavel[] = [];
   if (!origem || origem === origemDaPagina) invalidas.push("ARMAZENAMENTO_ORIGEM");
+  if (valores.ARMAZENAMENTO_NOSNIFF !== "1") invalidas.push("ARMAZENAMENTO_NOSNIFF");
   if (valores.ARMAZENAMENTO_REMOCAO_CHAVE === valores.ARMAZENAMENTO_CHAVE) {
     invalidas.push("ARMAZENAMENTO_REMOCAO_CHAVE");
   }

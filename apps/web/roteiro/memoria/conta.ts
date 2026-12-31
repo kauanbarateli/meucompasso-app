@@ -35,19 +35,12 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
         return new Promise((resolve) =>
           setTimeout(() => resolve({ texto: "Chegou depois" }), 5500),
         );
-      if (nome === "capaDoPainel") {
-        const armazenamento = window.memoria?.armazenamentoDeProva;
-        if (armazenamento === "falha")
-          return Promise.reject(new FalhaDeDados("sem_resposta", "Sem resposta."));
+      if (nome === "capaDoPainel")
         return Promise.resolve({
           id: perfil.id,
           version: perfil.version,
           cover: { image_id: null, focus_x: 5000, focus_y: 5000 },
-          ...(armazenamento !== "sem_sinal" && {
-            photo_available: armazenamento !== "desligado",
-          }),
         });
-      }
       if (nome === "fusoDaConta")
         return Promise.resolve({
           ...daConta,

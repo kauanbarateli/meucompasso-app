@@ -117,8 +117,6 @@ export interface Controle {
   sugestoesDeProva?: SugestoesDeProva;
   origemDaReuniao?: unknown;
 
-  /** O que o serviço diz do armazenamento na capa do Painel. Sem nada, há onde guardar. */
-  armazenamentoDeProva?: "desligado" | "sem_sinal" | "falha";
   projetosDeProva?: unknown;
   projetoDeProva?: unknown;
   vinculoDeProjetoDeProva?: {

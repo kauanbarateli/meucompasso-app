@@ -424,26 +424,6 @@
   }
 }
 
-/* Na janela baixa, o aviso de recuperação e as ações precisam ficar acima do menu. */
-@media (min-width: 601px) and (max-height: 700px) {
-  .cofre-cabecalho {
-    min-height: 88px;
-    padding-block: var(--mc-space-14);
-  }
-  .cofre-cartao {
-    margin-block-start: var(--mc-space-20);
-    padding-block: var(--mc-space-20);
-    gap: var(--mc-space-12);
-  }
-  .cofre-cartao:has(#cofre-senha-propria) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--mc-space-8) var(--mc-space-12);
-    padding-block: var(--mc-space-16);
-  }
-  .cofre-cartao:has(#cofre-senha-propria) > :not(.botao) {
-    grid-column: 1 / -1;
-  }
-}
 @media (max-width: 900px) {
   .cofre-aberto,
   .cofre-aberto:has(> .cofre-detalhe--ativo) {

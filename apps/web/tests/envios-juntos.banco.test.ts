@@ -27,6 +27,7 @@ function api() {
     regiao: "local",
     bucket: "privado",
     enviar: criarSimuladorS3({ acesso, agora }).atender,
+    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,

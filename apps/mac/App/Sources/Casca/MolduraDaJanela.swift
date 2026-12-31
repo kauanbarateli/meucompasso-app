@@ -5,8 +5,7 @@ import WebKit
 final class MolduraDaJanela {
     private let raiz = NSView()
     private let faixa = NSView()
-    private let fundo: NSView
-    private let nomeSemFoco = NSTextField(labelWithString: "")
+    private let fundo = NSVisualEffectView()
     private let aparencia: AparenciaDaJanela
     private let ponte: PonteDeAparencia
     private let guia: NSLayoutGuide
@@ -25,25 +24,12 @@ final class MolduraDaJanela {
             return nil
         }
         self.guia = guia
-        // A opacidade do material precisa ficar inteira. Reduzi-la abre um
-        // caminho sem desfoque entre a outra janela e a página, até sem foco.
-        #if compiler(>=6.2)
-            if #available(macOS 26, *) {
-                let vidro = NSGlassEffectView(frame: .zero)
-                vidro.style = .clear
-                vidro.cornerRadius = 0
-                fundo = vidro
-            } else {
-                fundo = NSView()
-            }
-        #else
-            fundo = NSView()
-        #endif
-        fundo.translatesAutoresizingMaskIntoConstraints = false
-        raiz.addSubview(fundo)
-        faixa.clipsToBounds = true
         faixa.translatesAutoresizingMaskIntoConstraints = false
         raiz.addSubview(faixa)
+        fundo.translatesAutoresizingMaskIntoConstraints = false
+        fundo.material = .underWindowBackground
+        fundo.blendingMode = .behindWindow
+        raiz.addSubview(fundo)
         let minimo = JanelaPrincipal.tamanhoMinimo
         let alturaDaBarra = janela.frame.height - janela.contentLayoutRect.height
         // Com a moldura, o conteúdo do AppKit inclui o título, e o da página começa abaixo dele.
@@ -56,34 +42,14 @@ final class MolduraDaJanela {
             faixa.trailingAnchor.constraint(equalTo: raiz.trailingAnchor),
             faixa.topAnchor.constraint(equalTo: raiz.topAnchor),
             faixa.bottomAnchor.constraint(equalTo: guia.topAnchor),
-            fundo.topAnchor.constraint(equalTo: raiz.topAnchor),
+            fundo.topAnchor.constraint(equalTo: guia.topAnchor),
             fundo.leadingAnchor.constraint(equalTo: raiz.leadingAnchor),
             fundo.trailingAnchor.constraint(equalTo: raiz.trailingAnchor),
             fundo.bottomAnchor.constraint(equalTo: raiz.bottomAnchor),
         ])
         aparencia = AparenciaDaJanela(janela: janela, faixa: faixa)
         ponte = PonteDeAparencia(aparencia: aparencia)
-        // O AppKit esmaece o título ao perder o foco. Mostramos o mesmo
-        // nome nessa faixa sem criar um segundo título para o VoiceOver.
-        nomeSemFoco.setAccessibilityElement(false)
-        nomeSemFoco.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        nomeSemFoco.textColor = .labelColor
-        nomeSemFoco.translatesAutoresizingMaskIntoConstraints = false
-        faixa.addSubview(nomeSemFoco)
-        nomeSemFoco.centerYAnchor.constraint(equalTo: faixa.centerYAnchor).isActive = true
-        if #available(macOS 26, *) {
-            nomeSemFoco.leadingAnchor.constraint(equalTo: faixa.leadingAnchor, constant: 84).isActive = true
-        } else {
-            nomeSemFoco.centerXAnchor.constraint(equalTo: faixa.centerXAnchor).isActive = true
-        }
-        atualizarTitulo(janela, comFoco: janela.isKeyWindow)
         instalar(pagina)
-    }
-
-    func atualizarTitulo(_ janela: NSWindow, comFoco: Bool) {
-        nomeSemFoco.stringValue = janela.title
-        nomeSemFoco.isHidden = comFoco
-        janela.titleVisibility = comFoco ? .visible : .hidden
     }
 
     func substituir(_ anterior: WKWebView, por nova: WKWebView) {

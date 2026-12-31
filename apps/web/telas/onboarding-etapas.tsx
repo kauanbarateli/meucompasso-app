@@ -197,7 +197,7 @@ function Perfil(props: DaEtapa) {
   return moldura({
     titulo: "Seu perfil",
     salvando,
-    explicacao: "Escolha o nome que aparece na saudação.",
+    explicacao: "Escolha o nome que aparece na saudação. A foto fica visível só na sua conta.",
     conteudo: !atual ? (
       perfil.erro ? (
         <div role="alert">

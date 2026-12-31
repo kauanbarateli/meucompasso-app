@@ -273,7 +273,6 @@ public enum Ponte {
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
-        "mesDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
         "nota": ["id": formatoDeIdentificador],
         "versoesDaNota": ["id": formatoDeIdentificador],
         "notas": ["notebook": "quick|" + formatoDeIdentificador, "archived": "true|false"],
@@ -919,6 +918,8 @@ public protocol Servico: Sendable {
     /// Conecta um serviço pela chave colada. Pede rede: não há fila nem nova tentativa.
     func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
+    /// A imagem da capa escolhida, pedida pela rota local (ADR 0147).
+    func capa(_ numero: Int, tela: Int) async -> CapaDoServico
 }
 
 public extension Servico {
@@ -940,4 +941,5 @@ public extension Servico {
         RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "Não foi possível concluir agora."))
     }
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
+    func capa(_ numero: Int, tela: Int) async -> CapaDoServico { .semImagem(status: 503) }
 }

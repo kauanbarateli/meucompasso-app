@@ -44,6 +44,7 @@ async function provarArmazenamento(configuracao: ConfiguracaoS3) {
     const leituraMs = performance.now() - inicio;
     expect(resposta.headers.get("content-type")).toBe("application/pdf");
     expect(resposta.headers.get("content-disposition")).toMatch(/^attachment\b/i);
+    expect(resposta.headers.get("x-content-type-options")).toBe("nosniff");
     expect(new TextDecoder().decode(bytes)).toBe(conteudo);
     expect(arquivo.name).toBe(nome);
 
@@ -78,6 +79,7 @@ test("o simulador S3 aceita envio direto e leitura breve, protege o nome e remov
     bucket: "op06-ensaio-local",
     agora,
     enviar: simulador.atender,
+    cabecalhosSeguros: true,
   });
 });
 
@@ -120,6 +122,7 @@ function configuracaoDoEnsaio(): ConfiguracaoS3 {
     regiao,
     bucket,
     agora: () => new Date(),
+    cabecalhosSeguros: true,
     async enviar(pedido) {
       try {
         return await fetch(pedido, {

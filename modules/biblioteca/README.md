@@ -58,6 +58,30 @@ A capa vai no cadastro ou na alteração do livro, como qualquer campo:
   changes: { cover_id: { seen: livro.cover_id ?? null, next: 240727 } } }
 ```
 
+### Capa no app do Mac
+
+A página do app é local e a política de conteúdo só aceita imagem dela mesma. Por isso o próprio app atende o endereço que vem em `capa` e em `preview`: ele busca a imagem no serviço com o acesso do aparelho e a entrega. A tela usa o mesmo `src` do site.
+
+**Sinal.** `globalThis.__capaRealNoMac === true` diz que este app entrega a capa. Vale desde o começo do documento e a página não o muda. Sem o sinal (app anterior, ou o app de mentira dos roteiros), use a ilustrada sem pedir a imagem.
+
+```ts
+const noMac = document.getElementById("app-mac") !== null;
+const temCapaReal = !semInternet && (!noMac || (globalThis as { __capaRealNoMac?: boolean }).__capaRealNoMac === true);
+// <img src={livro.capa} onError={usarIlustrada}> só quando temCapaReal e livro.capa não for null.
+```
+
+**Rota.** `GET pacote://app/api/v1/capas/{número}`; na tela, o relativo `/api/v1/capas/240727`. O número vai de 1 a 2147483647, sem zero à esquerda, sem barra no fim, sem parâmetro. Não há outra entrada: a rota não aceita endereço, e o resto de `/api/` não existe no pacote.
+
+| Resposta | Quando | A `<img>` |
+|---|---|---|
+| 200, `image/jpeg` ou `image/png`, até 2 MiB | capa disponível | carrega |
+| 401 | sem sessão, sessão recusada ou a janela é de outra conta | `onError` |
+| 404 | o serviço não tem a capa, ou a busca está desligada | `onError` |
+| 503 | sem internet, serviço fora do ar ou resposta que não é imagem | `onError` |
+| sem resposta HTTP | identificador inválido | `onError` |
+
+O app não guarda cópia da capa para usar sem internet.
+
 ### Leitura em andamento
 
 ```ts
@@ -104,4 +128,5 @@ Envie com `useEnvioDeLeitura` e, depois do recibo, leia `sessaoDeLeitura` de nov
 | `pagina_acima_do_total` | página maior que o total; a leitura segue aberta | pede outra página |
 | `confirmar_volta_de_paginas` | página menor que a atual; a leitura segue aberta | confirma e reenvia com `confirmed_rewind: true` |
 
-Para desfazer um fim, `excluirRegistroDeLeitura` no registro de mesmo `id`. Quem esquece o cronômetro ligado soma o tempo até terminar, então a tela de fim deve mostrar os minutos e deixar corrigir. Sem internet, e no app do Mac, a capa não aparece; a leitura em andamento também não se lê sem internet.
+Para desfazer um fim, `excluirRegistroDeLeitura` no registro de mesmo `id`. Quem esquece o cronômetro ligado soma o tempo até terminar, então a tela de fim deve mostrar os minutos e deixar corrigir. Sem internet a leitura em andamento não se lê, e a capa não é garantida: use a ilustrada.
+

@@ -13,7 +13,6 @@ import {
   detalheDaReserva,
   detalheDoEvento,
   leituraDaAgendaDoMotor,
-  mesDaAgenda,
   mudancasDaAgendaPresas,
   semanaDaAgenda,
   temAgendaNaCopia,
@@ -26,7 +25,6 @@ import type { criarSincronizacaoDoMac } from "./sincronizacao.ts";
 
 const CONSULTAS_LOCAIS = new Set([
   "semanaDaAgenda",
-  "mesDaAgenda",
   "agendaDoPainel",
   "agendaDoSeuDia",
   "detalheDoEvento",
@@ -83,8 +81,6 @@ export function ligarAgendaAoMotor<Porta extends PortaDeDados>(
     const leitura = leituraDaAgendaDoMotor(visao);
     const quando = { agora: relogio.agora(), fuso: motor.fuso(), copiadoEm };
     if (nome === "semanaDaAgenda") return semanaDaAgenda(leitura, parametros ?? {}, quando);
-    // Com internet, o mês que a cópia não guarda inteiro vem do serviço; sem ela, vem cortado.
-    if (nome === "mesDaAgenda") return mesDaAgenda(leitura, parametros ?? {}, quando, !semRede());
     if (nome === "agendaDoPainel") return agendaDoPainel(leitura, quando);
     if (nome === "agendaDoSeuDia") return agendaDoSeuDia(leitura, quando);
     if (!parametros?.id) return null;

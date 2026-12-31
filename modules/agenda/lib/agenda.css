@@ -1027,9 +1027,8 @@ button.agenda-evento:hover {
 .agenda-resumo-do-mes .botao {
   flex: none;
 }
-/* Reserva a faixa dos controles flutuantes também na explicação dos dias sem dados. */
+/* Mantém o horário e a seta fora da faixa dos controles flutuantes. */
 @media (width >= 900px) {
-  .agenda-cobertura,
   .agenda-resumo-do-mes .agenda-evento {
     padding-inline-end: calc(var(--mc-space-64) + var(--mc-space-32));
   }

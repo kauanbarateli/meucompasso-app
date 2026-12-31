@@ -1,5 +1,3 @@
-import { useCliente } from "@app/cliente/interface";
-import { useState } from "react";
 import type { LivroLido } from "../contrato.ts";
 
 // As gravuras dependem do título, nunca da ordem da estante. A mesma edição
@@ -75,33 +73,7 @@ function Gravura({ modelo }: { modelo: number }) {
   }
 }
 
-// A página local do Mac ainda não serve a rota de imagens do site (ADR 0147).
-export function useCapasDisponiveis() {
-  const { semInternet } = useCliente();
-  return !semInternet && !(typeof document !== "undefined" && document.getElementById("app-mac"));
-}
-
-type LivroDaCapa = Pick<LivroLido, "title" | "author" | "capa" | "cover_id">;
-export function imagemDaCapa(id: number | null | undefined, endereco: string | null | undefined) {
-  return id && endereco === `/api/v1/capas/${id}` ? endereco : undefined;
-}
-
-function ImagemDaCapa({ endereco }: { endereco: string }) {
-  const [carregada, mostrar] = useState(false);
-  return (
-    <img
-      className="biblioteca-foto"
-      src={endereco}
-      alt=""
-      data-pronta={carregada}
-      onLoad={() => mostrar(true)}
-      onError={() => mostrar(false)}
-    />
-  );
-}
-
-export function CapaImpressa({ livro }: { livro: LivroDaCapa }) {
-  const foto = useCapasDisponiveis() && imagemDaCapa(livro.cover_id, livro.capa);
+export function CapaImpressa({ livro }: { livro: LivroLido }) {
   let codigo = 0;
   for (const letra of livro.title) codigo = (codigo * 31 + letra.charCodeAt(0)) % 65521;
   const modelo = codigo % 6;
@@ -112,7 +84,6 @@ export function CapaImpressa({ livro }: { livro: LivroDaCapa }) {
       <svg viewBox="0 0 120 100" aria-hidden="true" focusable="false">
         <Gravura modelo={modelo} />
       </svg>
-      {foto && <ImagemDaCapa key={foto} endereco={foto} />}
     </span>
   );
 }

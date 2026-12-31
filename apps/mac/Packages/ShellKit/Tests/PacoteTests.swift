@@ -48,6 +48,13 @@ final class PacoteTests: XCTestCase {
         }
     }
 
+    /// Endereço de `/api/` não é tela nem arquivo: quem responde é a rota local, ou ninguém.
+    func testEnderecoDaApiNaoRecebeAPagina() {
+        for caminho in ["api", "api/v1/capas/7", "api/v1/capas/0", "api/v1/consultas/tarefasDeHoje"] {
+            XCTAssertNil(pedir("pacote://app/\(caminho)"), caminho)
+        }
+    }
+
     func testNaoSaiDaPastaDoPacote() {
         for url in [
             "pacote://app/../segredo.txt", "pacote://app/%2e%2e/segredo.txt",

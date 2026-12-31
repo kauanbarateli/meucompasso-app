@@ -287,6 +287,39 @@ public actor ClienteDaAPI: Servico {
         return await autenticado(envio, tela: tela, leitura: .chave).resposta
     }
 
+    /// A imagem da capa escolhida, com o mesmo acesso das consultas. Sem cópia neste Mac.
+    public func capa(_ numero: Int, tela: Int) async -> CapaDoServico {
+        guard RotaDaCapa.numeros.contains(numero) else { return .semImagem(status: 404) }
+        let resposta = await autenticado(
+            pedido("GET", "/api/v1/capas/\(numero)"), tela: tela, leitura: .capa).resposta
+        switch resposta.resultado {
+        case .dados(let dados):
+            guard let tipo = Self.tipoDaImagem(dados) else { return .semImagem(status: 503) }
+            return .imagem(dados, tipo: tipo)
+        case .falha("sem_sessao", _): return .semImagem(status: 401)
+        case .falha("nao_encontrado", _): return .semImagem(status: 404)
+        default: return .semImagem(status: 503)
+        }
+    }
+
+    /// JPEG ou PNG, pelo começo dos bytes e até o tamanho que o serviço aceita.
+    private static func tipoDaImagem(_ dados: Data) -> String? {
+        guard dados.count <= 2 * 1024 * 1024 else { return nil }
+        if dados.starts(with: [0xFF, 0xD8, 0xFF]) { return "image/jpeg" }
+        if dados.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return "image/png" }
+        return nil
+    }
+
+    /// A rota da capa não responde em JSON: vale o status, e o corpo só quando é imagem.
+    private func lerCapa(_ dados: Data, status: Int?) -> ResultadoDoServico {
+        switch status {
+        case 200? where Self.tipoDaImagem(dados) != nil: .dados(dados)
+        case 401?: Self.outraTela
+        case 404?: .falha(codigo: "nao_encontrado", mensagem: "Sem capa.")
+        default: Self.semResposta
+        }
+    }
+
     /// Confere quem pode ler a cópia sem enviar um pedido novo nem mudar a conta da tela.
     public func contaDaJanela(_ tela: Int) async -> String? {
         let atual = await contaEmUso()
@@ -596,9 +629,12 @@ public actor ClienteDaAPI: Servico {
         case entrada
         /// A conexão por chave: a página recebe só qual conexão nasceu.
         case chave
+        /// Os bytes de uma imagem, entregues pela rota local.
+        case capa
     }
 
     private func interpretar(_ dados: Data, status: Int?, _ leitura: Leitura) -> ResultadoDoServico {
+        if case .capa = leitura { return lerCapa(dados, status: status) }
         if case .recebimento = leitura, dados.count > 700 * 1024 { return Self.semResposta }
         guard let status, let corpo = try? JSONSerialization.jsonObject(with: dados) as? [String: Any]
         else { return Self.semResposta }
@@ -615,7 +651,7 @@ public actor ClienteDaAPI: Servico {
                 UUID(uuidString: pedido) != nil {
                 switch leitura {
                 case .consulta, .lote, .consultaDeFora, .privada, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
-                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo, .chave: break
+                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo, .chave, .capa: break
                 }
             }
             return .falha(codigo: codigo, mensagem: frase)
@@ -629,6 +665,7 @@ public actor ClienteDaAPI: Servico {
             case .recebimento: corpo
             case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]
             case .chave: RespostaDoContrato.chave.ler(corpo)
+            case .capa: nil
             }
         guard let valor,
             let json = try? JSONSerialization.data(

@@ -168,14 +168,6 @@ it("sem internet, a conta de antes mostra a foto dela, ou a gravura 1 se não ti
   });
 });
 
-it("quem pede somente o serviço não ouve deste Mac se há onde guardar imagem", async () => {
-  const { dados, rede, servico } = capaNoMac();
-  const soDoServico = () => dados.consultar("capaDoPainel", undefined, { somenteServico: true });
-  await expect(soDoServico()).rejects.toMatchObject({ codigo: "sem_internet" });
-  rede.fora = false;
-  expect(await soDoServico()).toEqual(servico.resposta);
-});
-
 it("sem internet a escolha muda na hora, guarda a foto e sai depois", async () => {
   const { dados, motor, rede, enviados, escolher } = capaNoMac();
   await expect(escolher("foto_propria", "gravura_2")).rejects.toBeInstanceOf(FalhaGuardadaNaFila);

@@ -24,6 +24,7 @@ test("o compilado só liga armazenamento se a configuração estiver completa", 
     ARMAZENAMENTO_BUCKET: "sintetico",
     ARMAZENAMENTO_CHAVE: "chave-sintetica",
     ARMAZENAMENTO_SEGREDO: "segredo-sintetico",
+    ARMAZENAMENTO_NOSNIFF: "1",
   };
   expect(criarArmazenamentoDaWeb(ambiente, origem, agora)).toBeUndefined();
   expect(
@@ -109,6 +110,7 @@ test("a montagem usa a credencial de remoção somente para remover", async () =
         ARMAZENAMENTO_ORIGEM: "https://arquivos.invalid",
         ARMAZENAMENTO_REGIAO: "teste",
         ARMAZENAMENTO_BUCKET: "sintetico",
+        ARMAZENAMENTO_NOSNIFF: "1",
         ARMAZENAMENTO_CHAVE: acesso.accessKeyId,
         ARMAZENAMENTO_SEGREDO: acesso.secretAccessKey,
         ARMAZENAMENTO_REMOCAO_CHAVE: acessoRemocao.accessKeyId,

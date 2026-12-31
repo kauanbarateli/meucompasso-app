@@ -307,6 +307,12 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         return resposta
     }
 
+    /// A capa não tem cópia neste Mac: vem do serviço, e sem ele fica a ilustrada.
+    func capa(_ numero: Int, tela: Int) async -> CapaDoServico {
+        if let ativa, ativa.tela == tela, ativa.recusa != nil { return .semImagem(status: 401) }
+        return await cliente.capa(numero, tela: tela)
+    }
+
     func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
         await soComRede(tela: tela) { await $0.privada(nome, entrada: entrada, tela: tela) }
     }

@@ -409,17 +409,6 @@
 .conta-editar .conta-editar-salvar.botao {
   min-width: 170px;
 }
-/* A pergunta toma o lugar do formulário e do rodapé: o respiro de baixo passa a ser dela. */
-.conta-editar .conta-editar-pergunta {
-  padding-bottom: var(--mc-space-24);
-}
-.conta-editar-pergunta .habito-descarte {
-  display: grid;
-  gap: var(--mc-space-16);
-}
-.conta-editar-pergunta h3 {
-  margin: 0;
-}
 
 /* Portfólio, LinkedIn e Instagram (22-2547, 26-2511, 26-2531): a janela tem a altura do conteúdo. */
 .dialogo.conta-janela-link form {

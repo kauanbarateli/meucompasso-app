@@ -39,7 +39,7 @@ O livro cadastrado só tinha a capa ilustrada, e o tempo de leitura era digitado
 
 ## O que se perde
 
-- No app do Mac a capa não aparece: a página é local e a política de conteúdo só aceita imagem dela mesma. Fica a ilustrada.
+- No app do Mac a página é local e a política de conteúdo só aceita imagem dela mesma. Por isso o app atende `/api/v1/capas/{número}` dentro do pacote e busca a imagem com o acesso do aparelho (MS-46); a política não muda. Não há cópia para sem internet, e até a tela ligar ao sinal `__capaRealNoMac` (MS-49) fica a ilustrada.
 - Sem internet não há leitura em andamento: a cópia do Mac não a leva.
 - Se a Open Library retirar ou trocar uma capa, o número guardado passa a mostrar a ilustrada ou a nova.
 - Voltar o serviço à versão anterior esconde capas e a leitura em andamento. As colunas ficam, e tudo volta com a versão nova.

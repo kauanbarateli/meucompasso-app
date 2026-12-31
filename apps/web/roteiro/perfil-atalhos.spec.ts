@@ -1,8 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { esperarAcoesRecuadas } from "./botoes-livres.ts";
 import { expect, test } from "./casca.ts";
-
-const imagem = fileURLToPath(new URL("../tests/fixtures/imagem-valida.png", import.meta.url));
 
 test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async ({
   app,
@@ -45,49 +42,6 @@ test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async (
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByRole("heading", { name: /Lia/ })).toBeVisible();
-});
-
-test("remover a foto pede confirmação e não tem desfazer", async ({ app, page, casca }) => {
-  test.skip(casca !== "next", "A casca web envia e apaga o arquivo.");
-  await app.abrir();
-  await page.getByRole("link", { name: /minha conta/i }).click();
-  await page.getByRole("button", { name: "Editar perfil e foto" }).click();
-  const perfil = page.getByRole("dialog", { name: "Editar perfil" });
-  await perfil.getByRole("button", { name: "Alterar foto" }).click();
-  await perfil.getByLabel("Escolher uma imagem JPEG ou PNG").setInputFiles(imagem);
-  await perfil.getByRole("button", { name: "Usar esta foto" }).click();
-  const foto = perfil.locator(".conta-avatar img");
-  await expect(foto).toHaveAttribute("src", /^data:image\//);
-
-  const remover = perfil.getByRole("button", { name: "Remover foto" });
-  const pergunta = perfil.getByRole("heading", { name: "Remover a foto?" });
-  const voltar = perfil.getByRole("button", { name: "Voltar" });
-  await remover.click();
-  await expect(voltar).toBeFocused();
-  // Sem o rodapé, os botões não podem encostar na borda de baixo da janela.
-  const respiro = () =>
-    voltar.evaluate(
-      (botao) =>
-        (botao.closest("dialog") as HTMLElement).getBoundingClientRect().bottom -
-        botao.getBoundingClientRect().bottom,
-    );
-  await expect.poll(respiro).toBeGreaterThanOrEqual(20);
-  await page.keyboard.press("Escape");
-  await expect(pergunta).toBeHidden();
-  await expect(remover).toBeFocused();
-  await remover.click();
-  await voltar.click();
-  await expect(pergunta).toBeHidden();
-  await expect(foto).toBeVisible();
-
-  await remover.click();
-  await expect(pergunta).toBeVisible();
-  // Com a pergunta aberta, o botão do formulário está escondido: este é o da confirmação.
-  await remover.click();
-  await expect(foto).toHaveCount(0);
-  await expect(remover).toHaveCount(0);
-  await expect(perfil.getByRole("button", { name: /Desfazer/ })).toHaveCount(0);
-  await expect(perfil.getByRole("button", { name: "Alterar foto" })).toBeFocused();
 });
 
 test("protege os rascunhos do perfil e dos atalhos nas saídas", async ({ app, page }) => {

@@ -35,6 +35,7 @@ export function criarArmazenamentoSimulado(agora: () => Date = () => new Date())
     regiao: "local",
     bucket: "privado",
     enviar: atender,
+    cabecalhosSeguros: true,
   });
   async function gravar({
     titular,

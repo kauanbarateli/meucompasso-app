@@ -1,16 +1,8 @@
 /**
- * A semana, o mês, o Painel e o Seu dia montados a partir do que já foi lido. Serve ao serviço e à cópia
+ * A semana, o Painel e o Seu dia montados a partir do que já foi lido. Serve ao serviço e à cópia
  * do Mac, para as duas darem a mesma resposta aos mesmos dados.
  */
-import {
-  type DiaCivil,
-  diaCivil,
-  diaCivilDe,
-  type Fuso,
-  type Instante,
-  instante,
-  somarDias,
-} from "@app/base/tempo";
+import { type DiaCivil, type Fuso, type Instante, somarDias } from "@app/base/tempo";
 import type { categoriasGoogle, filtroGoogle } from "../contrato.ts";
 import {
   type Evento,
@@ -85,149 +77,37 @@ function contasNaTela<Conta>({
   );
 }
 
-type LidaNoPeriodo = Pick<
-  SemanaLida<unknown>,
-  "eventos" | "externos" | "preferencias" | "hoje" | "fusoDaConta" | "mostrarTitulos"
->;
-
-interface Intervalo {
-  starts_on: DiaCivil;
-  ends_before: DiaCivil;
-}
-
-/** O que é da conta e o que veio do Google, em ordem, num intervalo de dias civis. */
-function juntarPeriodo(
-  { eventos, preferencias, fusoDaConta, mostrarTitulos }: LidaNoPeriodo,
-  externos: readonly LinhaDoGoogle[],
-  starts_on: DiaCivil,
-  dias: number,
-) {
-  const proprios = projetarIntervalo(
-    eventos,
-    starts_on,
-    fusoDaConta,
-    undefined,
-    Number.POSITIVE_INFINITY,
-    dias,
-  );
-  const google = expandirEventosGoogle(
-    externos,
-    starts_on,
-    fusoDaConta,
-    preferencias.categories,
-    dias,
-  );
-  const ocorrencias = [
-    ...(preferencias.filter.own_visible
-      ? resumirOcorrencias(proprios.occurrences, mostrarTitulos)
-      : []),
-    ...google.externos,
-    ...google.ocupados,
-  ].sort(porHorario);
-  return {
-    starts_on,
-    ends_before: proprios.ends_before,
-    ocorrencias,
-    limitada: google.limitada || ocorrencias.length > LIMITE_DA_SEMANA,
-    pendente: google.pendente,
-  };
-}
-
 export function montarSemana<Conta>(
   lida: SemanaLida<Conta>,
   data: DiaCivil,
   semFusoCompativel: boolean,
 ) {
-  const { externos, hoje, fusoDaConta } = lida;
-  const semana = juntarPeriodo(lida, externos, inicioDaSemana(data), 7);
+  const { eventos, externos, preferencias, hoje, fusoDaConta, mostrarTitulos } = lida;
+  const startsOn = inicioDaSemana(data);
+  const semana = projetarIntervalo(
+    eventos,
+    startsOn,
+    fusoDaConta,
+    undefined,
+    Number.POSITIVE_INFINITY,
+  );
+  const google = expandirEventosGoogle(externos, startsOn, fusoDaConta, preferencias.categories);
+  const ocorrencias = [
+    ...(preferencias.filter.own_visible
+      ? resumirOcorrencias(semana.occurrences, mostrarTitulos)
+      : []),
+    ...google.externos,
+    ...google.ocupados,
+  ].sort(porHorario);
   return {
-    starts_on: semana.starts_on,
-    ends_before: semana.ends_before,
-    limited: semana.limitada,
+    ...semana,
+    limited: google.limitada || ocorrencias.length > LIMITE_DA_SEMANA,
     today: hoje,
     time_zone: fusoDaConta,
     unsupported_time_zone: semFusoCompativel,
-    ...(semana.pendente && { google_series_pending: true }),
+    ...(google.pendente && { google_series_pending: true }),
     ...contasNaTela(lida),
-    occurrences: semana.ocorrencias.slice(0, LIMITE_DA_SEMANA),
-  };
-}
-
-/**
- * As semanas inteiras que a tela desenha para o mês de um dia. O calendário da tela importa o
- * cliente, que o serviço não alcança; um teste mantém as duas contas iguais.
- */
-export function gradeDoMes(dia: DiaCivil): Intervalo {
-  const primeiro = diaCivil(`${dia.slice(0, 7)}-01`);
-  const seguinte = diaCivil(`${somarDias(primeiro, 31).slice(0, 7)}-01`);
-  return {
-    starts_on: inicioDaSemana(primeiro),
-    ends_before: somarDias(inicioDaSemana(somarDias(seguinte, -1)), 7),
-  };
-}
-
-/**
- * Passando do limite, a lista para no último dia que coube inteiro. Como ela está em ordem de
- * início, antes do dia do primeiro que ficou de fora não falta nada; dali em diante o mês não cobre.
- */
-function diasInteirosNoLimite(periodo: ReturnType<typeof juntarPeriodo>, fusoDaConta: Fuso) {
-  const fora = periodo.ocorrencias[LIMITE_DA_SEMANA];
-  if (!fora) return { ends_before: periodo.ends_before, occurrences: periodo.ocorrencias };
-  const diaDe = (inicio: string) => diaCivilDe(instante(inicio), fusoDaConta);
-  const ends_before = diaDe(fora.starts_at);
-  return {
-    ends_before,
-    occurrences: periodo.ocorrencias.filter(({ starts_at }) => diaDe(starts_at) < ends_before),
-  };
-}
-
-/**
- * O mês e o dia de hoje, no formato que o resumo da tela recebe. Sem `intervalo`, ou quando nenhum
- * dia dele pode ser afirmado, `mes` não vai: ausência não é lista vazia. `externosDeHoje` existe
- * para quem só recebe os horários ocupados do intervalo pedido e tem hoje fora da grade.
- */
-export function montarMes(
-  lida: LidaNoPeriodo,
-  {
-    intervalo,
-    externosDeHoje,
-  }: { intervalo?: Intervalo | undefined; externosDeHoje?: readonly LinhaDoGoogle[] | undefined },
-  semFusoCompativel: boolean,
-) {
-  const { hoje, fusoDaConta } = lida;
-  const doDia = juntarPeriodo(lida, externosDeHoje ?? lida.externos, hoje, 1);
-  const grade =
-    intervalo &&
-    juntarPeriodo(
-      lida,
-      lida.externos,
-      intervalo.starts_on,
-      (Date.parse(intervalo.ends_before) - Date.parse(intervalo.starts_on)) / 86_400_000,
-    );
-  const coberto = grade && diasInteirosNoLimite(grade, fusoDaConta);
-  return {
-    today: hoje,
-    time_zone: fusoDaConta,
-    ...(grade &&
-      coberto &&
-      coberto.ends_before > grade.starts_on && {
-        mes: {
-          starts_on: grade.starts_on,
-          ends_before: coberto.ends_before,
-          time_zone: fusoDaConta,
-          limited: grade.limitada,
-          occurrences: coberto.occurrences,
-        },
-      }),
-    hoje: {
-      starts_on: doDia.starts_on,
-      ends_before: doDia.ends_before,
-      time_zone: fusoDaConta,
-      limited: doDia.limitada,
-      occurrences: doDia.ocorrencias.slice(0, LIMITE_DA_SEMANA),
-    },
-    unsupported_time_zone: semFusoCompativel,
-    ...((grade?.pendente || doDia.pendente) && { google_series_pending: true }),
+    occurrences: ocorrencias.slice(0, LIMITE_DA_SEMANA),
   };
 }
 
