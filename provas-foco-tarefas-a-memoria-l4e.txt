@@ -1,0 +1,4 @@
+provas/foco-tarefas-a-memoria-l4e (d75dd0ff8d6638a95f857bfa2732fb83bda90bce): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 129 s, 42 passaram, 0 falharam, 12 pulados
