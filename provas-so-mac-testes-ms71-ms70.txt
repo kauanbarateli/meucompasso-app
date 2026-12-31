@@ -1,0 +1,4 @@
+provas/so-mac-testes-ms71-ms70 (1126faebc77652fcc425b3be70cc64ab2bcfa0eb): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
