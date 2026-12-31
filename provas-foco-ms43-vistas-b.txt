@@ -1,0 +1,4 @@
+provas/foco-ms43-vistas-b (5b8118f2f993d4d1f8e28db66a3811fe6696dd5d): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 205 s, 35 passaram, 0 falharam, 0 pulados
