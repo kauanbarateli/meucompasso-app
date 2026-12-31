@@ -1,0 +1,9 @@
+provas/so-mac-swift-ms46 (e746f4f541b6b3208b209386d2154bbd2533fd0d): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 119 s
+  error: SwiftCompile normal arm64 failed with a nonzero exit code. Command line:     cd apps
+  apps/mac/App/Tests/CascaTests/CapaDoLivroNaCascaTests.swift:211:28: [1;31merror: [1;39mcannot find type 'Cofre' in scope[0;0m
+  [0;36m|[0;0m                            `- [1;31merror: [1;39mcannot find type 'Cofre' in scope[0;0m
+  error: Build failed
+  error: fatalError
