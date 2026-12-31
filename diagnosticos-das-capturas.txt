@@ -1,0 +1,420 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:31:07.784Z",
+    "duration": 22500.791,
+    "expected": 5,
+    "skipped": 2,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nome": "projeto-claro-900",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          478,
+          true
+        ],
+        [
+          "Renomear",
+          478,
+          true
+        ],
+        [
+          "Arquivar",
+          478,
+          true
+        ],
+        [
+          "Excluir",
+          478,
+          true
+        ],
+        [
+          "Adicionar curso",
+          478,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-grafite-900",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          478,
+          true
+        ],
+        [
+          "Renomear",
+          478,
+          true
+        ],
+        [
+          "Arquivar",
+          478,
+          true
+        ],
+        [
+          "Excluir",
+          478,
+          true
+        ],
+        [
+          "Adicionar curso",
+          478,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-claro-1440",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          560,
+          true
+        ],
+        [
+          "Renomear",
+          560,
+          true
+        ],
+        [
+          "Arquivar",
+          560,
+          true
+        ],
+        [
+          "Excluir",
+          608,
+          true
+        ],
+        [
+          "Adicionar curso",
+          608,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-grafite-1440",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          560,
+          true
+        ],
+        [
+          "Renomear",
+          560,
+          true
+        ],
+        [
+          "Arquivar",
+          560,
+          true
+        ],
+        [
+          "Excluir",
+          608,
+          true
+        ],
+        [
+          "Adicionar curso",
+          608,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-claro-390",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          708,
+          true
+        ],
+        [
+          "Renomear",
+          708,
+          true
+        ],
+        [
+          "Arquivar",
+          756,
+          true
+        ],
+        [
+          "Excluir",
+          756,
+          true
+        ],
+        [
+          "Adicionar curso",
+          756,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-grafite-390",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          708,
+          true
+        ],
+        [
+          "Renomear",
+          708,
+          true
+        ],
+        [
+          "Arquivar",
+          756,
+          true
+        ],
+        [
+          "Excluir",
+          756,
+          true
+        ],
+        [
+          "Adicionar curso",
+          756,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "detalhe da pasta",
+      "status": "expected"
+    },
+    {
+      "nome": "agenda-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "visão ao retornar",
+      "status": "expected"
+    },
+    {
+      "nome": "drive-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cartão do Drive",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cadastro e boas-vindas",
+      "status": "skipped"
+    },
+    {
+      "nome": "projetos-1-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de projetos",
+      "status": "expected"
+    },
+    {
+      "nome": "tarefas-1-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de tarefas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "protege o rascunho e registra no plano",
+      "status": "skipped"
+    }
+  ],
+  "falhas": []
+}
