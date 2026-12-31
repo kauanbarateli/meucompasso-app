@@ -1,0 +1,337 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T06:17:36.730Z",
+    "duration": 19986.09,
+    "expected": 18,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "sessao",
+      "indice": 0,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "sessao",
+      "indice": 1,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "sessao",
+      "indice": 2,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "sessao",
+      "indice": 0,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "sessao",
+      "indice": 1,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "sessao",
+      "indice": 2,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "rajadas",
+      "indice": 0,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 3,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "sem_internet"
+      ],
+      "despertares": 24
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "rajadas",
+      "indice": 1,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 3,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "sem_internet"
+      ],
+      "despertares": 24
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "rajadas",
+      "indice": 2,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 3,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "sem_internet"
+      ],
+      "despertares": 24
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "rajadas",
+      "indice": 0,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 3,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "sem_internet"
+      ],
+      "despertares": 24
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "rajadas",
+      "indice": 1,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 3,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "sem_internet"
+      ],
+      "despertares": 24
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "rajadas",
+      "indice": 2,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 3,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "sem_internet"
+      ],
+      "despertares": 24
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "menu",
+      "indice": 0,
+      "leituras": 1,
+      "coberta": 1,
+      "envios": 0
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "sem conferir ao voltar, o menu lê a cópia das tarefas para o contador · reconferir o aceite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "menu",
+      "indice": 1,
+      "leituras": 1,
+      "coberta": 1,
+      "envios": 0
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "sem conferir ao voltar, o menu lê a cópia das tarefas para o contador · reconferir o aceite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "menu",
+      "indice": 2,
+      "leituras": 1,
+      "coberta": 1,
+      "envios": 0
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "sem conferir ao voltar, o menu lê a cópia das tarefas para o contador · reconferir o aceite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "menu",
+      "indice": 0,
+      "leituras": 1,
+      "coberta": 1,
+      "envios": 0
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem conferir ao voltar, o menu lê a cópia das tarefas para o contador · reconferir o aceite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "menu",
+      "indice": 1,
+      "leituras": 1,
+      "coberta": 1,
+      "envios": 0
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem conferir ao voltar, o menu lê a cópia das tarefas para o contador · reconferir o aceite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "menu",
+      "indice": 2,
+      "leituras": 1,
+      "coberta": 1,
+      "envios": 0
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem conferir ao voltar, o menu lê a cópia das tarefas para o contador · reconferir o aceite",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
