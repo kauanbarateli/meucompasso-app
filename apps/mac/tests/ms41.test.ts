@@ -1,0 +1,66 @@
+// @vitest-environment node
+import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { abrir, pausa } from "./janela.ts";
+const pasta=process.env.MC02_07_COMPOSTAS!;
+const diag=(...dados:unknown[])=>appendFileSync(join(pasta,"dados.txt"), JSON.stringify(dados)+"\n");
+it("janela nativa",async()=>{
+  mkdirSync(pasta,{recursive:true});
+  const app=await abrir(process.env.MC02_07_ENSAIO!);
+  const janela=(comando:string,valor="")=>app.ordem<any>({acao:"janelaDeEnsaio",comando,valor});
+  async function foto(nome:string) {
+    await pausa(460);
+    const estado=await janela("estado");
+    const {imagem, ...cena}=await janela("capturarJuntas");
+    diag(nome,estado,cena);
+    if(!imagem) throw Error("Sem captura: "+JSON.stringify(cena));
+    expect(cena.numeros).toEqual([estado.numero,expect.any(Number)]);
+    writeFileSync(join(pasta,nome+".png"),Buffer.from(imagem,"base64"));
+  }
+  const fundos={branco:"FFFFFF",preto:"000000",cor:"C05D35"};
+  const tema=async(t:string, opaca=false)=>{
+    await app.js('document.documentElement.dataset.mcTheme="'+t+'"; document.documentElement.toggleAttribute("data-mc-sem-transparencia",'+opaca+');');
+
+    await expect.poll(async()=>(await janela("estado")).tema).toBe(t);
+    await expect.poll(async()=>(await janela("estado")).opaca).toBe(opaca);
+  };
+  try {
+    diag(await janela("preparar"));
+    await janela("ativar");
+    await app.ate("document.readyState==='complete' && location.protocol==='pacote:'");
+    await pausa(1300);
+    diag(await janela("estado"),(await app.texto()).slice(0,150),await app.js('return [window.err41,document.documentElement.outerHTML.slice(0,430),matchMedia("(prefers-reduced-transparency: reduce)").matches,matchMedia("(prefers-contrast: more)").matches]'));
+    await janela("fundo",fundos.cor);
+    await foto("inicial");
+    await app.ate("document.querySelector('.navegador')");
+    await app.js("document.querySelector('.navegador-abrir')?.click()");
+    await pausa(620);
+    await tema("claro");
+    const auxiliar=await abrir(process.env.MC02_07_ENSAIO!);
+    try {
+      await auxiliar.ordem({acao:"janelaDeEnsaio",comando:"ativar",valor:""});
+      await pausa(680);
+      diag("janelas",await janela("estado"),await auxiliar.ordem({acao:"janelaDeEnsaio",comando:"estado",valor:""}));
+      for(const tela of ["painel","entrada"]) {
+        if(tela==="entrada") {
+          await app.js("window.store41.setItem('acesso-simulado',JSON.stringify({status:'entrada'}));window.montar41()");
+          await pausa(1200);
+        }
+        for(const t of ["claro","grafite"]) {
+          await tema(t);
+          for(const [nome,rgb] of Object.entries(fundos)){
+            await janela("fundo",rgb);
+            const marca=tela+"-"+t+"-inativa-"+nome;
+            await foto(marca); await janela("titulo","oculto");await foto("ref-"+marca);await janela("titulo","visivel");
+          }
+          await janela("texto","acho");await foto("letras-"+tela+"-"+t+"-inativa");await janela("texto","sair");
+        }
+      }
+    } finally {await auxiliar.fechar()}
+    await janela("ativar");await pausa(500);
+    diag("voltou",await janela("estado"));
+    await foto("entrada-grafite-ativa-cor");
+  } catch(error) {diag(String(error),app.escrito().split("\n").filter(l=>!l.startsWith("ensaio: ")).slice(-4).join("\n").slice(-600)); throw error;}
+  finally {await app.fechar();}
+},190000);
