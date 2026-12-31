@@ -1,0 +1,4 @@
+provas/foco-ms44-transcricao (4b766a321f5540cd74f5d6674f0810b58572e205): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 124 s, 12 passaram, 0 falharam, 0 pulados
