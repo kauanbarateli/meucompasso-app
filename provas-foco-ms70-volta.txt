@@ -1,0 +1,4 @@
+provas/foco-ms70-volta (33098813f0f12e54081276442ef2fac1b85c0aa9): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 104 s, 2 passaram, 0 falharam, 0 pulados
