@@ -1,0 +1,4 @@
+provas/so-mac-swift-lote8a2 (43a4be06cfc9fcac9000f50e6e13821d9c962785): VERDE
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 257 s, 535 passaram, 0 falharam, 1 pulados
