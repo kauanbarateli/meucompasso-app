@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 372" width="640" height="372" font-family="system-ui, sans-serif" font-size="12" fill="#666666">
+<title>Projeção de horas de banco acordado por dia, por tamanho do grupo</title>
+<rect width="640" height="372" fill="#ffffff"/>
+<text x="16" y="24" font-size="15" font-weight="600" fill="#191919">Horas de banco acordado por dia (projeção, não medida)</text>
+<text x="16" y="44">Perfil suposto de uso, máquina de 0,25 CU, média de 28 dias</text>
+<path d="M56 332h560" stroke="#c2c2c2"/><text x="48" y="336" text-anchor="end">0</text>
+<path d="M56 267h560" stroke="#e7e7e7"/><text x="48" y="271" text-anchor="end">5</text>
+<path d="M56 202h560" stroke="#e7e7e7"/><text x="48" y="206" text-anchor="end">10</text>
+<path d="M56 137h560" stroke="#e7e7e7"/><text x="48" y="141" text-anchor="end">15</text>
+<path d="M56 72h560" stroke="#e7e7e7"/><text x="48" y="76" text-anchor="end">20</text>
+<path d="M90.66666666666666 332V284q0 -4 4 -4h16q4 0 4 4V332z" fill="#257de0"/><text x="102.66666666666666" y="274" text-anchor="middle" fill="#191919">4,0 h</text><text x="102.66666666666666" y="350" text-anchor="middle">só a fila</text>
+<path d="M183.99999999999997 332V255.61355724206348q0 -4 4 -4h16q4 0 4 4V332z" fill="#257de0"/><text x="195.99999999999997" y="245.61355724206348" text-anchor="middle" fill="#191919">6,2 h</text><text x="195.99999999999997" y="350" text-anchor="middle">1 pessoa</text>
+<path d="M277.3333333333333 332V191.45895175595237q0 -4 4 -4h16q4 0 4 4V332z" fill="#257de0"/><text x="289.3333333333333" y="181.45895175595237" text-anchor="middle" fill="#191919">11,1 h</text><text x="289.3333333333333" y="350" text-anchor="middle">5 pessoas</text>
+<path d="M370.6666666666667 332V167.41680076388892q0 -4 4 -4h16q4 0 4 4V332z" fill="#257de0"/><text x="382.6666666666667" y="157.41680076388892" text-anchor="middle" fill="#191919">13,0 h</text><text x="382.6666666666667" y="350" text-anchor="middle">8 pessoas</text>
+<path d="M464 332V157.12650128968255q0 -4 4 -4h16q4 0 4 4V332z" fill="#257de0"/><text x="476" y="147.12650128968255" text-anchor="middle" fill="#191919">13,8 h</text><text x="476" y="350" text-anchor="middle">10 pessoas</text>
+<path d="M557.3333333333333 332V118.40833290674604q0 -4 4 -4h16q4 0 4 4V332z" fill="#257de0"/><text x="569.3333333333333" y="108.40833290674604" text-anchor="middle" fill="#191919">16,7 h</text><text x="569.3333333333333" y="350" text-anchor="middle">100 pessoas</text>
+<path d="M56 161.04109589041096h560" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="60" y="155.04109589041096" fill="#191919">franquia do mês: 13,2 h por dia</text>
+</svg>
