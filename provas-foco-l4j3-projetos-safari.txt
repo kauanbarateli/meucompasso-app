@@ -1,0 +1,4 @@
+provas/foco-l4j3-projetos-safari (b3623081e20adf927aa3c9966aa15ab736c4e2fb): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 190 s, 24 passaram, 0 falharam, 15 pulados
