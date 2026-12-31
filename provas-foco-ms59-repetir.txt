@@ -1,0 +1,4 @@
+provas/foco-ms59-repetir (0b95c35569354a66c1a46d531a6ecaa8bb9a212b): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 107 s, 6 passaram, 0 falharam, 2 pulados
