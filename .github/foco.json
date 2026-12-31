@@ -1,0 +1,1 @@
+{"roteiros": ["habitos-medidas.spec.ts", "habitos-estreia.spec.ts", "panorama.spec.ts", "habitos.spec.ts"], "projetos": ["memoria", "safari"], "testes": ["modules/habitos/tests/dominio.test.ts", "modules/habitos/tests/dias-escolhidos.test.ts", "modules/habitos/tests/contribuicao.test.ts", "modules/habitos/tests/local.test.ts"]}
