@@ -1,0 +1,5 @@
+provas/so-mac-ensaio-ms73-diagnostico2 (71a5cce7671fb155df49704ed88532a44a17d9c0): VERMELHO
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: failure, 225 s
+  (o ensaio não chegou a começar) ⇒ error: SwiftCompile normal arm64 failed with a nonzero exit code. Command line: cd /Users/runner/work/meucompasso-app/meucompasso-app/apps
