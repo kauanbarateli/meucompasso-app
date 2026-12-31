@@ -1,0 +1,19 @@
+provas/foco-ms71-antes-mac (574096d05aae0b9edc068a8f93f84969237520f1): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 13 s, 56 passaram, 9 falharam, 0 pulados
+  1x aviso da cópia no Mac sem resposta do serviço, o nome da janela não afirma que não salvou ⇒ AssertionError: expected '<dialog class="dialogo " aria-label="…' to contain 'aria-label="Sem confirmação"' at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/aviso-da-copia.test.tsx:85:20 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@t
+  1x com a cópia trancada (copia_trancada), diz à janela que falta a chave e guarda depois que ela abre ⇒ AssertionError: expected false to be 'copia_trancada' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/captura-nativa.test.ts:76:53 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  1x com a cópia trancada (copia_trancada_com_fila), diz à janela que falta a chave e guarda depois que ela abre ⇒ AssertionError: expected false to be 'copia_trancada' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/captura-nativa.test.ts:76:53 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  1x com algo por enviar, criarCaptura não passa na frente e diz o motivo ⇒ AssertionError: expected [ undefined ] to deeply equal [ false ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/copia-trancada.test.ts:209:26 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompa
+  1x com algo por enviar, mudarPainel não passa na frente e diz o motivo ⇒ AssertionError: expected [ undefined ] to deeply equal [ false ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/copia-trancada.test.ts:209:26 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompa
+  1x com algo por enviar, criarTarefa não passa na frente e diz o motivo ⇒ AssertionError: expected [ undefined ] to deeply equal [ false ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/copia-trancada.test.ts:209:26 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompa
+  1x com algo por enviar, salvarOnboarding não passa na frente e diz o motivo ⇒ AssertionError: expected [ undefined ] to deeply equal [ false ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/copia-trancada.test.ts:209:26 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompa
+  1x com algo por enviar, criarProjeto não passa na frente e diz o motivo ⇒ AssertionError: expected [ undefined ] to deeply equal [ false ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/copia-trancada.test.ts:209:26 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompa
+  1x sem nada na fila e sem resposta, não afirma que não salvou ⇒ AssertionError: expected FalhaDeDados: Não foi salvo: o serviço nã… { …(3) } to match object { Object (codigo) } (3 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@
+  diferença: -   false,
+  diferença: +   undefined,
+  diferença: - {
+  diferença: -   "codigo": "copia_trancada_sem_confirmacao",
+  diferença: + FalhaDeDados {
+  diferença: +   "codigo": "copia_trancada",
