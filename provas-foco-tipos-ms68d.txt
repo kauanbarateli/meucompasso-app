@@ -1,0 +1,50 @@
+provas/foco-tipos-ms68d (4dbd74157fa9041fcc1f1d00b20b1a60f970ef52): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/movimento.spec.ts:41:15 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      39 │   await expect(page.locator("html")).not.toHaveAttribute("data-mc-troca", "");
+      40 │   const resultado = await lerTrocas(page);
+    > 41 │   console.log("MEDIDAS " + JSON.stringify(resultado));
+         │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      42 │   expect(resultado.menu).toBe(true);
+      43 │   if (await page.evaluate(() => typeof document.startViewTransition === "function")) {
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      39 39 │     await expect(page.locator("html")).not.toHaveAttribute("data-mc-troca", "");
+      40 40 │     const resultado = await lerTrocas(page);
+      41    │ - ··console.log("MEDIDAS·"·+·JSON.stringify(resultado));
+         41 │ + ··console.log(`MEDIDAS·${JSON.stringify(resultado)}`);
+      42 42 │     expect(resultado.menu).toBe(true);
+      43 43 │     if (await page.evaluate(() => typeof document.startViewTransition === "function")) {
+  modules/painel/lib/movimento.ts:57:26 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      55 │           node,
+      56 │           [
+    > 57 │             { transform: "translate(" + x + "px," + y + "px)", opacity: start ? 0.8 : 0.15 },
+         │                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      58 │             { transform: "none", opacity: 1 },
+      59 │           ],
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+       55  55 │             node,
+       56  56 │             [
+       57     │ - ············{·transform:·"translate("·+·x·+·"px,"·+·y·+·"px)",·opacity:·start·?·0.8·:·0.15·},
+           57 │ + ············{·transform:·`translate(${x}px,${y}px)`,·opacity:·start·?·0.8·:·0.15·},
+       58  58 │               { transform: "none", opacity: 1 },
+       59  59 │             ],
+  modules/painel/lib/movimento.ts:99:32 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+       97 │       if (index === from) {
+       98 │         shifts.current.get(node)?.cancel();
+     > 99 │         node.style.transform = "translateY(" + (y - hold.current - top) + "px)";
+          │                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      100 │       } else {
+      101 │         const step =
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+       97  97 │         if (index === from) {
+       98  98 │           shifts.current.get(node)?.cancel();
