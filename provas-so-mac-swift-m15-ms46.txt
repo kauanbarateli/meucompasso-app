@@ -1,6 +1,4 @@
-provas/so-mac-swift-m15-ms46 (762ff62935decf9f7bbf31b1e0d389581d7fb1be): VERMELHO
-minutos: 2
+provas/so-mac-swift-m15-ms46 (d94c2acb2d3b6dc0179fd26a66141f8ed428feaa): VERMELHO
+minutos: 0
 Só o Mac (swift): o Linux não rodou nesta rodada
-swift: failure, 91 s, 296 passaram, 1 falharam, 3 pulados
-  CascaTests.CascaTests › testCopiaPrivadaLimpaSomenteSeNadaFoiCopiadoDepois
-  CascaTests.swift:124: error: -[CascaTests.CascaTests testCopiaPrivadaLimpaSomenteSeNadaFoiCopiadoDepois] : XCTAssertNotEqual failed: ("Optional("segredo-sintetico")") is equal to ("Optional("segredo-sintetico")")
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
