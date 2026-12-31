@@ -1,0 +1,15 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "consultarLote",
+  "queries": [
+    {
+      "name": "tarefasDeHoje"
+    },
+    {
+      "name": "listaDeTarefas",
+      "params": {
+        "status": "open"
+      }
+    }
+  ]
+}
