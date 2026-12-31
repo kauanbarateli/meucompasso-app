@@ -1,0 +1,4 @@
+provas/foco-ms69-final (7c698c7332e78e525fdf3f4dd0a2a32d36647ad4): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 131 s, 106 passaram, 0 falharam, 8 pulados
