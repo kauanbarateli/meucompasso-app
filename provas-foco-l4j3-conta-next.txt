@@ -1,0 +1,4 @@
+provas/foco-l4j3-conta-next (dfca8a939147c7c3762d30cc6c045bcbc4138110): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 256 s, 50 passaram, 0 falharam, 14 pulados
