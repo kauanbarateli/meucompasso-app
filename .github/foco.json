@@ -1,0 +1,1 @@
+{"roteiros": ["agenda.spec.ts", "agenda-visual.spec.ts"], "testes": ["modules/agenda/tests/mes.test.ts", "modules/agenda/tests/local.test.ts", "apps/web/tests/agenda-mes.banco.test.ts", "apps/web/tests/cabecalhos.test.ts", "config/fronteiras/tests/controles-crus.test.ts"]}
