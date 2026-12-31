@@ -1,0 +1,10 @@
+capturas: 6 · 0.4 MB
+roteiro: 1 passaram, 1 falharam, 0 pulados
+vermelho: [next] tarefas-edicao.spec.ts › Foco ao desfazer no teclado
+TypeError: Cannot read properties of undefined (reading 'result')
+MS48/mac-chromium/concluir-claro.png
+MS48/mac-chromium/concluir-grafite.png
+MS48/mac-chromium/volta-da-conclusao-claro.png
+MS48/mac-chromium/volta-da-conclusao-grafite.png
+MS48/mac-chromium/volta-da-exclusao-claro.png
+MS48/mac-chromium/volta-da-exclusao-grafite.png
