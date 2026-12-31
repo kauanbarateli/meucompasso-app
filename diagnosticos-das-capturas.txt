@@ -1,0 +1,33 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T18:30:17.498Z",
+    "duration": 23928.740999999998,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a casca abre a gestão e lembra o perfil escolhido",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o recibo da fila entre criar Trabalho e salvar sua ordem não é outra edição",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia e envia em ordem criação, edição e ida e volta sem rede",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a atualização com outro nome durante a edição conserva o rascunho e oferece uma única escolha",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}

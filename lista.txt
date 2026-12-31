@@ -1,0 +1,4 @@
+capturas: 2 · 0.5 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-65/mac-concorrencia.png
+MS-65/mac-perfil.png
