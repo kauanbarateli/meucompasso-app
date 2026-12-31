@@ -1,0 +1,4 @@
+provas/foco-ms55-retorno (b1e05661399e85f4de470018be0fb0f83c2c7ccd): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 163 s, 16 passaram, 0 falharam, 18 pulados
