@@ -1,0 +1,222 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T07:28:09.145Z",
+    "duration": 11647.541,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "tema": "grafite",
+      "modo": "real",
+      "motor": "chromium",
+      "width": 1024,
+      "pedidos": [
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727"
+      ],
+      "medidas": [
+        {
+          "tela": "estante",
+          "x": 136,
+          "y": 218,
+          "w": 149.265625,
+          "h": 229.625,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        },
+        {
+          "tela": "livro",
+          "x": 152,
+          "y": 196,
+          "w": 204.03125,
+          "h": 313.890625,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        },
+        {
+          "tela": "leitura",
+          "x": 431.359375,
+          "y": 137.953125,
+          "w": 161.265625,
+          "h": 248.09375,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        },
+        {
+          "tela": "painel",
+          "x": 148,
+          "y": 207,
+          "w": 129.875,
+          "h": 194.8125,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        }
+      ],
+      "antes": {
+        "x": 148,
+        "y": 207,
+        "width": 129.875,
+        "height": 194.8125
+      },
+      "semRede": {
+        "x": 148,
+        "y": 387,
+        "width": 129.875,
+        "height": 194.8125
+      },
+      "contagem": 7
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · real · grafite",
+      "status": "expected"
+    },
+    {
+      "tema": "grafite",
+      "modo": "real",
+      "motor": "webkit",
+      "width": 1440,
+      "pedidos": [
+        "GET /api/v1/capas/240727"
+      ],
+      "medidas": [
+        {
+          "tela": "estante",
+          "x": 208,
+          "y": 218,
+          "w": 161.328125,
+          "h": 248.1875,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        },
+        {
+          "tela": "livro",
+          "x": 208,
+          "y": 196,
+          "w": 278.078125,
+          "h": 427.8125,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        },
+        {
+          "tela": "leitura",
+          "x": 627.84375,
+          "y": 186.21875,
+          "w": 184.3125,
+          "h": 283.546875,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        },
+        {
+          "tela": "painel",
+          "x": 584.65625,
+          "y": 276,
+          "w": 124.65625,
+          "h": 186.984375,
+          "modelo": "3",
+          "estilo": "none",
+          "largura": "3px",
+          "contorno": "0px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "true",
+          "visivel": "visible",
+          "online": true
+        }
+      ],
+      "antes": {
+        "x": 584.65625,
+        "y": 276,
+        "width": 124.65625,
+        "height": 186.984375
+      },
+      "semRede": {
+        "x": 584.65625,
+        "y": 455.5,
+        "width": 124.65625,
+        "height": 186.984375
+      },
+      "contagem": 1
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · real · grafite",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}

@@ -1,0 +1,18 @@
+capturas: 16 · 1.6 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+chromium-escolhida.png
+chromium-opcoes.png
+chromium-queda.png
+chromium-real-estante-grafite-1024.png
+chromium-real-leitura-grafite-1024.png
+chromium-real-livro-grafite-1024.png
+chromium-real-painel-grafite-1024.png
+chromium-volta.png
+webkit-escolhida.png
+webkit-opcoes.png
+webkit-queda.png
+webkit-real-estante-grafite-1440.png
+webkit-real-leitura-grafite-1440.png
+webkit-real-livro-grafite-1440.png
+webkit-real-painel-grafite-1440.png
+webkit-volta.png
