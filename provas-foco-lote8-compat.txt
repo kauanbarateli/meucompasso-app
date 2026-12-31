@@ -1,0 +1,5 @@
+provas/foco-lote8-compat (c586440fd09263bbec45f04b7ae2110650263837): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 30 s, 2 passaram, 1 falharam, 0 pulados
+  1x a versão anterior lê, edita, exclui e desfaz um livro que já tem foto ⇒ AssertionError: estanteDaBiblioteca: expected '{"request_id":"019cf6f2-4b00-7ba4-8e2…' to contain 'Marés de papel' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/compat-exemplares.banco.test.ts:49:47 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) 
