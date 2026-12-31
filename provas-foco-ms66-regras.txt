@@ -1,0 +1,4 @@
+provas/foco-ms66-regras (743bff856b44c0ae1f7eac51a828196d23415dca): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 91 s, 4 passaram, 0 falharam, 2 pulados
