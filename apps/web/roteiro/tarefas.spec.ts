@@ -161,7 +161,10 @@ test("confirma o envio sem recibo mesmo depois de reler outra versão", async ({
   const reabrir = page.getByRole("checkbox", { name: `Reabrir ${titulo}` });
   await expect(reabrir).toBeChecked();
   const repetido = casca === "next" ? page.waitForRequest("**/api/v1/comandos") : null;
-  await alerta.getByRole("button", { name: "Confirmar alteração anterior" }).click();
+  // O botão fica ao lado da frase anunciada, no mesmo aviso, e não dentro dela.
+  const aviso = page.locator(".tarefas-aviso").filter({ has: alerta });
+  await expect(alerta.getByRole("button")).toHaveCount(0);
+  await aviso.getByRole("button", { name: "Confirmar alteração anterior" }).click();
   if (primeiro && repetido)
     expect((await repetido).postDataJSON()).toEqual((await primeiro).postDataJSON());
   await expect(alerta).toBeHidden();
