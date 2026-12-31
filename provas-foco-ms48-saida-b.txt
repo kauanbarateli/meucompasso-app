@@ -1,0 +1,8 @@
+provas/foco-ms48-saida-b (4f82355a7072640e9d275916fc9e53fff426f824): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 134 s, 1 passaram, 0 falharam, 0 pulados
+  medida 24x passou {"browserName":"chromium","passos":"focusin:BUTTON,focusin:tarefas.nova,close:BODY,fim:BODY"}
+  medida 24x passou {"browserName":"webkit","passos":"focusin:BUTTON,focusin:tarefas.nova,fim:BODY"}
+  medida 1x passou {"nome":"tarefas-edicao","porProjeto":{"mac-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-31T04:43:01.058Z","duration":44989.688,"expected":2,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
