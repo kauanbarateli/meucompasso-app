@@ -1,0 +1,12 @@
+provas/foco-ms70-medida58 (63495d2ee6973d8310f1c27ace032c7e7f6bfb3a): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 148 s, 8 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"t":[5993,8304,8393,10865,10960],"final":12040}
+  medida 1x passou {"t":[4279,4718,4816,4965,5083],"final":5959}
+  medida 1x passou {"t":[3079,3463,3549,3737,3845],"final":4662}
+  medida 1x passou {"t":[3165,3642,3735,3900,4019],"final":4785}
+  medida 1x passou {"t":[3108,3497,3607,3746,3869],"final":4698}
+  medida 1x passou {"t":[2970,3355,3453,3634,3753],"final":4506}
+  medida 1x passou {"t":[3130,3617,3683,3873,3992],"final":4788}
+  medida 1x passou {"t":[3080,3445,3561,3701,3814],"final":4591}
