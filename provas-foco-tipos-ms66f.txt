@@ -1,0 +1,50 @@
+provas/foco-tipos-ms66f (010fd15b22c509905cca739acd3315135ae02ef7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 33 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/estudos/lib/estudos.css:282:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      280 │   display: none;
+      281 │ }
+    > 282 │ .estudos-projetos .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^
+      283 │   max-width: 100%;
+      284 │   overflow-wrap: anywhere;
+    i This selector specificity is (0, 3, 0)
+      176 │   color: var(--mc-texto-apoio);
+      177 │ }
+    > 178 │ .estudos-resumo > .botao + .botao,
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      179 │ .estudos-aulas li + li {
+      180 │   border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  Checked 2458 files in 2s. No fixes applied.
+  Found 1 warning.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some warnings were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ tokens-visuais: packages/ui/estilos.css → background
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
