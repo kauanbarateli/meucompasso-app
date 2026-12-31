@@ -1,0 +1,18 @@
+capturas: 16 · 1.6 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-45/perfil-com-armazenamento-claro-1440.png
+MS-45/perfil-com-armazenamento-claro-390.png
+MS-45/perfil-com-armazenamento-grafite-1440.png
+MS-45/perfil-com-armazenamento-grafite-390.png
+MS-45/perfil-sem-armazenamento-claro-1440.png
+MS-45/perfil-sem-armazenamento-claro-390.png
+MS-45/perfil-sem-armazenamento-grafite-1440.png
+MS-45/perfil-sem-armazenamento-grafite-390.png
+MS-45/projeto-com-armazenamento-claro-1440.png
+MS-45/projeto-com-armazenamento-claro-390.png
+MS-45/projeto-com-armazenamento-grafite-1440.png
+MS-45/projeto-com-armazenamento-grafite-390.png
+MS-45/projeto-sem-armazenamento-claro-1440.png
+MS-45/projeto-sem-armazenamento-claro-390.png
+MS-45/projeto-sem-armazenamento-grafite-1440.png
+MS-45/projeto-sem-armazenamento-grafite-390.png
