@@ -1,0 +1,6 @@
+provas/foco-ms74-diagnostico2 (56ceedabae25ba6e2fa49cb0efc8eabb506119a2): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 213 s, 38 passaram, 2 falharam, 0 pulados
+  2x [next] ux-02.spec.ts › na linha da tarefa, Espaço e Enter abrem, e a seleção é na caixa ou com Command ⇒ linha 406: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog', { name: 'Detalhes da tarefa' }) with timeout 5000ms - waiting for get
+  medida 2x caiu fim da mensagem: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog', { name: 'Detalhes da tarefa' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Detalhes da tarefa' }) 404 | await linha.focus(); 405 | await page.keyboard.press(tecla); > 406 | await expect(folha).toBeVisible(); | ^ 407 | await expect(marcadas).toHaveCount(0); 408 | await page.keyboard.press("Escape"); 409 | await expect(folha).toHaveCount(0); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/ux-02.spec.ts:406:25
