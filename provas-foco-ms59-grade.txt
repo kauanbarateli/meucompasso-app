@@ -1,0 +1,4 @@
+provas/foco-ms59-grade (619d13fbd6a300d68593cb2eb6c4130f860f7837): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 195 s, 48 passaram, 0 falharam, 26 pulados
