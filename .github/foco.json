@@ -1,1 +1,1 @@
-{"roteiros": ["tarefas-edicao.spec.ts"], "projetos": ["mac-chromium", "next"], "casos": "devolvem o foco pelo teclado", "vezes": 20}
+{"roteiros": ["tarefas-edicao.spec.ts"], "projetos": ["next", "next-safari"], "casos": "devolvem o foco pelo teclado", "vezes": 20}
