@@ -1,0 +1,256 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:26:34.342Z",
+    "duration": 13549.476999999999,
+    "expected": 2,
+    "skipped": 1,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nome": "projeto-claro-900",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          620,
+          false
+        ],
+        [
+          "Renomear",
+          620,
+          false
+        ],
+        [
+          "Arquivar",
+          620,
+          false
+        ],
+        [
+          "Excluir",
+          620,
+          false
+        ],
+        [
+          "Adicionar curso",
+          620,
+          false
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-grafite-900",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          620,
+          false
+        ],
+        [
+          "Renomear",
+          620,
+          false
+        ],
+        [
+          "Arquivar",
+          620,
+          false
+        ],
+        [
+          "Excluir",
+          620,
+          false
+        ],
+        [
+          "Adicionar curso",
+          620,
+          false
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-claro-1440",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          560,
+          true
+        ],
+        [
+          "Renomear",
+          560,
+          true
+        ],
+        [
+          "Arquivar",
+          560,
+          true
+        ],
+        [
+          "Excluir",
+          608,
+          true
+        ],
+        [
+          "Adicionar curso",
+          608,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-grafite-1440",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          560,
+          true
+        ],
+        [
+          "Renomear",
+          560,
+          true
+        ],
+        [
+          "Arquivar",
+          560,
+          true
+        ],
+        [
+          "Excluir",
+          608,
+          true
+        ],
+        [
+          "Adicionar curso",
+          608,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-claro-390",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          708,
+          true
+        ],
+        [
+          "Renomear",
+          708,
+          true
+        ],
+        [
+          "Arquivar",
+          756,
+          true
+        ],
+        [
+          "Excluir",
+          756,
+          true
+        ],
+        [
+          "Adicionar curso",
+          756,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "nome": "projeto-grafite-390",
+      "excesso": 0,
+      "botoes": [
+        [
+          "Escolher capa",
+          708,
+          true
+        ],
+        [
+          "Renomear",
+          708,
+          true
+        ],
+        [
+          "Arquivar",
+          756,
+          true
+        ],
+        [
+          "Excluir",
+          756,
+          true
+        ],
+        [
+          "Adicionar curso",
+          756,
+          true
+        ]
+      ],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "detalhe da pasta",
+      "status": "expected"
+    },
+    {
+      "nome": "drive-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cartão do Drive",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cadastro e boas-vindas",
+      "status": "skipped"
+    }
+  ],
+  "falhas": []
+}
