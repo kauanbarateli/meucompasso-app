@@ -14,7 +14,9 @@ final class JanelaPrincipalTests: XCTestCase {
             for ligado in [false, true] {
                 janela.comoAtivaNoEnsaio = ligado
                 let respondeu = expectation(description: "respondeu fora da linha principal")
-                Thread.detachNewThread {
+                // `@Sendable` tira o bloco do ator principal: sem isso ele pode conferir o ator
+                // ao começar e derrubar o ensaio no macOS 15.
+                Thread.detachNewThread { @Sendable in
                     XCTAssertFalse(Thread.isMainThread)
                     // Pelo Objective-C, como o WebKit pergunta.
                     XCTAssertEqual(janela.value(forKey: "isKeyWindow") as? Bool, ligado)
