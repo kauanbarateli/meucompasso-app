@@ -140,6 +140,7 @@ async function mesSemDetalhes(date: string) {
     MODULOS.find(({ id }) => id === "agenda")?.consultas ?? {};
   const consulta = consultas.mesDaAgenda;
   if (!consulta) throw new Error("Consulta ausente.");
+  const entrada = { date } as never;
   const lida = await ambiente.banco.comoPessoa(a.titular, (banco) =>
     consulta.carregar(
       {
@@ -149,10 +150,10 @@ async function mesSemDetalhes(date: string) {
         agora: ambiente.relogio.agora(),
         temCapacidade: (nome: string) => nome === "agenda.ler",
       } as never,
-      { date } as never,
+      entrada,
     ),
   );
-  return respostaMesDaAgenda.parse(consulta.montar(lida as never));
+  return respostaMesDaAgenda.parse(consulta.montar(lida as never, entrada));
 }
 
 it("entrega as semanas inteiras do mês e o dia de hoje no mesmo pedido", async () => {
