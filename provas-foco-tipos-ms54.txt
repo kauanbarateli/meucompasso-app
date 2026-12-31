@@ -1,0 +1,50 @@
+provas/foco-tipos-ms54 (d4fb2977c8caf29ed7dc5354bf78614a4e225b24): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 43 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/projetos/lib/projetos.css:530:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      528 │ }
+      529 │
+    > 530 │ .projetos-pasta-frente::before {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      531 │   content: "";
+      532 │   position: absolute;
+    i This selector specificity is (0, 5, 2)
+      85 │   justify-content: flex-start;
+      86 │ }
+    > 87 │ .projetos-cartoes .menu-contexto:has(> .selecao input:checked) .projetos-pasta-frente::before {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      88 │   background: var(--mc-superficie-selecao);
+      89 │   border-color: var(--mc-acao-horizonte);
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/projetos/lib/projetos.css:585:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 3, 1)
+      583 │   }
+      584 │ }
+    > 585 │ .projetos-pasta[data-arquivada] .projetos-pasta-frente::before,
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      586 │ :root[data-mc-sem-transparencia] .projetos-pasta-frente::before {
+      587 │   background: var(--mc-superficie-painel);
+    i This selector specificity is (0, 5, 2)
+      85 │   justify-content: flex-start;
+      86 │ }
+    > 87 │ .projetos-cartoes .menu-contexto:has(> .selecao input:checked) .projetos-pasta-frente::before {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      88 │   background: var(--mc-superficie-selecao);
+      89 │   border-color: var(--mc-acao-horizonte);
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/projetos/lib/projetos.css:586:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 3, 1)
+      584 │ }
+      585 │ .projetos-pasta[data-arquivada] .projetos-pasta-frente::before,
+    > 586 │ :root[data-mc-sem-transparencia] .projetos-pasta-frente::before {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      587 │   background: var(--mc-superficie-painel);
+      588 │   backdrop-filter: none;
+    i This selector specificity is (0, 5, 2)
+      85 │   justify-content: flex-start;
+      86 │ }
+    > 87 │ .projetos-cartoes .menu-contexto:has(> .selecao input:checked) .projetos-pasta-frente::before {
