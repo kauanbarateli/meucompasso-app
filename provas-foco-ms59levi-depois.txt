@@ -1,0 +1,15 @@
+provas/foco-ms59levi-depois (d7dbc9040baf5dfc1ef68b1878ee8896e6260853): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 260 s, 60 passaram, 0 falharam, 0 pulados
+  medida 15x passou {"caso":"clique","antes":true,"foi":true,"endereco":"/ajustes","segunda":null}
+  medida 15x passou {"rota":"/entrar","width":900,"altura":72,"topo":761,"minimo":"72px","pagina":249,"largo":0,"rolagens":[]}
+  medida 15x passou {"rota":"/entrar","width":1440,"altura":72,"topo":786.5,"minimo":"72px","pagina":0,"largo":0,"rolagens":[]}
+  medida 15x passou {"rota":"/entrar","width":390,"altura":72,"topo":782,"minimo":"72px","pagina":26,"largo":0,"rolagens":[]}
+  medida 15x passou {"rota":"/criar-conta","width":900,"altura":72,"topo":845,"minimo":"72px","pagina":333,"largo":0,"rolagens":[]}
+  medida 15x passou {"rota":"/criar-conta","width":1440,"altura":72,"topo":845,"minimo":"72px","pagina":33,"largo":0,"rolagens":[]}
+  medida 15x passou {"rota":"/criar-conta","width":390,"altura":72,"topo":841,"minimo":"72px","pagina":85,"largo":0,"rolagens":[]}
+  medida 14x passou {"caso":"pronta","antes":true,"foi":true,"endereco":"/ajustes","segunda":null}
+  medida 10x passou {"caso":"logo","antes":false,"foi":false,"endereco":"/","segunda":true}
+  medida 5x passou {"caso":"logo","antes":true,"foi":false,"endereco":"/","segunda":true}
+  medida 1x passou {"caso":"pronta","antes":true,"foi":false,"endereco":"/","segunda":true}
