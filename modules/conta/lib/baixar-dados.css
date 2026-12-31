@@ -1,0 +1,36 @@
+.conta-exportacao {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.conta-exportacao p,
+.conta-exportacao ul {
+  margin: 0;
+}
+.conta-exportacao-estado,
+.conta-exportacao-exclusoes li + li {
+  margin-top: var(--mc-space-6);
+}
+.conta-exportacao-estado p + button,
+.conta-exportacao-estado div + button,
+.conta-exportacao-partes,
+.conta-exportacao-exclusoes ul {
+  margin-top: var(--mc-space-8);
+}
+.conta-exportacao-partes,
+.conta-exportacao-exclusoes ul {
+  padding-inline-start: var(--mc-space-22);
+}
+.conta-exportacao-exclusoes summary {
+  cursor: pointer;
+}
+.conta-exportacao-partes a,
+.conta-exportacao-exclusoes summary {
+  color: var(--mc-texto-principal);
+  line-height: var(--mc-size-44);
+}
+.conta-exportacao-estado:focus,
+.conta-exportacao-partes a:focus-visible,
+.conta-exportacao-exclusoes summary:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
