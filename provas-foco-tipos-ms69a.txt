@@ -1,0 +1,50 @@
+provas/foco-tipos-ms69a (9e3675178d2f80d5acb577b04d6f529f3bbfaeb7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 37 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/habitos/lib/cenas.ts:68:10 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      66 │ export function paisagem(icone: IconeDoHabito, night: boolean, nivel: Estagio, gesto?: Gesto) {
+      67 │   const i = CENAS[icone],
+    > 68 │     id = "h" + i;
+         │          ^^^^^^^
+      69 │   const destino = poses(nivel);
+      70 │   const origem = gesto && gesto.de !== nivel ? poses(gesto.de) : null;
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+       66  66 │   export function paisagem(icone: IconeDoHabito, night: boolean, nivel: Estagio, gesto?: Gesto) {
+       67  67 │     const i = CENAS[icone],
+       68     │ - ····id·=·"h"·+·i;
+           68 │ + ····id·=·`h${i}`;
+       69  69 │     const destino = poses(nivel);
+       70  70 │     const origem = gesto && gesto.de !== nivel ? poses(gesto.de) : null;
+  modules/habitos/lib/cenas.ts:75:19 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      73 │     const [opacidade = 1, x = 0, y = 0, escala = 1, cx = 0, cy = 0]: readonly number[] = destino[k];
+      74 │     const [antes = 1, dx = 0, dy = 0, tamanho = 1]: readonly number[] = origem?.[k] ?? destino[k];
+    > 75 │     const tempo = 'dur="' + gesto?.duracao + 'ms"';
+         │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      76 │     const luz =
+      77 │       antes === opacidade
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+       73  73 │       const [opacidade = 1, x = 0, y = 0, escala = 1, cx = 0, cy = 0]: readonly number[] = destino[k];
+       74  74 │       const [antes = 1, dx = 0, dy = 0, tamanho = 1]: readonly number[] = origem?.[k] ?? destino[k];
+       75     │ - ····const·tempo·=·'dur="'·+·gesto?.duracao·+·'ms"';
+           75 │ + ····const·tempo·=·`dur="${gesto?.duracao}ms"`;
+       76  76 │       const luz =
+       77  77 │         antes === opacidade
+  modules/habitos/lib/cenas.ts:125:26 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      123 │       ')">' +
+      124 │       luz +
+    > 125 │       mover("translate", dx + " " + dy, x + " " + y) +
+          │                          ^^^^^^^^^^^^^
+      126 │       desenho +
+      127 │       "</g>"
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      123 123 │         ')">' +
+      124 124 │         luz +
