@@ -1,3 +1,4 @@
+import Acesso
 @testable import Casca
 import DadosLocais
 import Foundation
