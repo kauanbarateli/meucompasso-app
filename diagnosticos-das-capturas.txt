@@ -1,0 +1,59 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T20:49:53.122Z",
+    "duration": 18476.141,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-claro-390 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-grafite-390 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-claro-900 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-grafite-900 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "recusas": 2
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mostra a espera, informa a falha e relê a lista",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a queda da rede fecha a confirmação sem enfileirar o envio",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a ponte sem internet não mostra o comando com dados locais",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "aparelhos",
+      "projeto": "mac-casca",
+      "caso": "a ponte sem internet não mostra o comando com dados locais",
+      "linha": 119,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: locator('#ajustes-aparelhos').getByText('Esta seção precisa de internet.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" locator('#ajustes-aparelhos').getByText('Esta seção precisa de internet.') with timeout 5000ms - waiting for locator('#ajustes-aparelhos').getByText('Esta seção precisa de internet.') 117 | await page.locator(\"#abrir-ajustes-aparelhos\").click(); 118 | const secao = page.locator(\"#ajustes-aparelhos\"); > 119 | await expect(secao.getByText(\"Esta seção precisa de internet.\")).toBeVisible(); | ^ 120 | await expect(secao.getByRole(\"button\", { name: /^Desconectar/ })).toHaveCount(0); 121 | await foto(page, \"mac-sem-servico\"); 122 | }); at"
+    }
+  ]
+}

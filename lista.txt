@@ -1,0 +1,23 @@
+capturas: 19 · 0.9 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] coleta-ms72.spec.ts › MS-72 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"aparelhos","projeto":"mac-casca","caso":"a ponte sem internet não mostra o comando com dados locais","linha":119,"detalhe":"Error: expect(locator).toBeVisible() failed Locator: locator('#ajustes-aparelhos').getByText('Esta seção precisa de internet.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" locator('#ajustes-aparelhos').getByText('Esta seção precisa de internet.') with timeout 5000ms - waiting for locator('#ajustes-aparelhos').getByText('Esta seção precisa de internet.') 117 | await page.locator(\"#abrir-ajustes-aparelhos\").click(); 118 | const secao = page.locator(\"#ajustes-aparelhos\"); > 119 | await expect(secao.getByText(\"Esta seção precisa de internet.\")).toBeVisible(); | ^ 120 | await expect(secao.getByRole(\"button\", { name: /^Desconectar/ })).toHaveCount(0); 121 | await foto(page, \"mac-sem-servico\"); 122 | }); at"},"stats":{"startTime":"2026-12-31T20:49:53.122Z","duration":18476.141,"expected":6,"skipped":0,"unexpected":1,"flaky":0}}
+MS-72/mac-carregando.png
+MS-72/mac-claro-390-ajustes.png
+MS-72/mac-claro-390-confirmar.png
+MS-72/mac-claro-390-depois.png
+MS-72/mac-claro-390-lista.png
+MS-72/mac-claro-900-ajustes.png
+MS-72/mac-claro-900-confirmar.png
+MS-72/mac-claro-900-depois.png
+MS-72/mac-claro-900-lista.png
+MS-72/mac-falha.png
+MS-72/mac-grafite-390-ajustes.png
+MS-72/mac-grafite-390-confirmar.png
+MS-72/mac-grafite-390-depois.png
+MS-72/mac-grafite-390-lista.png
+MS-72/mac-grafite-900-ajustes.png
+MS-72/mac-grafite-900-confirmar.png
+MS-72/mac-grafite-900-depois.png
+MS-72/mac-grafite-900-lista.png
+MS-72/mac-offline.png
