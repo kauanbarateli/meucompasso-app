@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/compat-exemplares.banco.test.ts", "apps/web/tests/isolamento.banco.test.ts", "apps/web/tests/eliminacao-com-dados.banco.test.ts", "apps/web/tests/capa-painel.banco.test.ts", "apps/web/tests/projetos.banco.test.ts"]}
