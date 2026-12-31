@@ -1,0 +1,132 @@
+diff --git a/packages/ui/menu-de-contexto.tsx b/packages/ui/menu-de-contexto.tsx
+index fe71f9eb7..81b7deae7 100644
+--- a/packages/ui/menu-de-contexto.tsx
++++ b/packages/ui/menu-de-contexto.tsx
+@@ -1,13 +1,6 @@
+ "use client";
+ 
+-import {
+-  type KeyboardEvent,
+-  type ReactNode,
+-  useId,
+-  useLayoutEffect,
+-  useRef,
+-  useState,
+-} from "react";
++import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+ 
+ /** As ações também devem ser oferecidas pela tela fora deste menu. */
+ export function MenuDeContexto({
+@@ -28,21 +21,14 @@ export function MenuDeContexto({
+   const acionador = useRef<HTMLButtonElement>(null);
+   const menu = useRef<HTMLDivElement>(null);
+   const origem = useRef<HTMLElement | null>(null);
+-  const focoAoCancelar = useRef<HTMLElement | null>(null);
+   const id = useId();
+-
+-  useLayoutEffect(() => {
+-    // Esc já precisa chegar ao menu antes da primeira pintura, inclusive no WebKit.
+-    if (aberto) {
+-      menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+-    }
+-  }, [aberto]);
+-
+-  function abrir(acionadoEm: HTMLElement | null, retorno: HTMLElement | null = acionador.current) {
++  function abrir(acionadoEm?: HTMLElement | null) {
+     origem.current =
+       acionadoEm ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+-    focoAoCancelar.current = retorno;
+     setAberto(true);
++    requestAnimationFrame(() =>
++      menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus(),
++    );
+   }
+   function fechar() {
+     setAberto(false);
+@@ -60,8 +46,7 @@ export function MenuDeContexto({
+       (evento.key === "ContextMenu" || (evento.shiftKey && evento.key === "F10"))
+     ) {
+       evento.preventDefault();
+-      const alvo = evento.target instanceof HTMLElement ? evento.target : acionador.current;
+-      abrir(alvo, alvo);
++      abrir();
+       return;
+     }
+     if (!aberto) return;
+@@ -77,9 +62,8 @@ export function MenuDeContexto({
+       return;
+     }
+     if (evento.key === "Escape") {
+-      setAberto(false);
+-      // O botão direito também volta às opções. Shift+F10 volta ao controle de origem.
+-      (focoAoCancelar.current?.isConnected ? focoAoCancelar.current : acionador.current)?.focus();
++      evento.preventDefault();
++      fechar();
+       return;
+     }
+     if (evento.key !== "ArrowDown" && evento.key !== "ArrowUp") return;
+diff --git a/packages/ui/selecao-multipla.tsx b/packages/ui/selecao-multipla.tsx
+index 9d8ed7876..1443dd490 100644
+--- a/packages/ui/selecao-multipla.tsx
++++ b/packages/ui/selecao-multipla.tsx
+@@ -1,13 +1,6 @@
+ "use client";
+ 
+-import {
+-  type ReactNode,
+-  type KeyboardEvent as Tecla,
+-  useCallback,
+-  useEffect,
+-  useRef,
+-  useState,
+-} from "react";
++import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+ 
+ export interface EstadoDaSelecao {
+   escolhidos: ReadonlySet<string>;
+@@ -44,33 +37,10 @@ export function useSelecaoMultipla(ordem: readonly string[]) {
+   function escolher(id: string, opcoes?: { intervalo?: boolean; adicionar?: boolean }) {
+     setEstado((atual) => selecionar(atual, ordem, id, opcoes));
+   }
+-  const limpar = useCallback(() => {
++  function limpar() {
+     setEstado({ escolhidos: new Set(), ancora: null });
+-  }, []);
+-  const haSelecao = escolhidos.size > 0;
+-  useEffect(() => {
+-    if (!haSelecao) return;
+-    // O botão de opções é irmão do cartão. O segundo Esc não passa por teclado().
+-    function aoSairDasOpcoes(evento: KeyboardEvent) {
+-      if (evento.key !== "Escape" || evento.repeat || evento.defaultPrevented) return;
+-      if (evento.altKey || evento.metaKey || evento.ctrlKey) return;
+-      const botao = evento.target;
+-      if (!(botao instanceof HTMLButtonElement)) return;
+-      if (!botao.matches('[aria-haspopup="menu"][aria-expanded="false"]')) return;
+-      const grupo = botao.closest(".menu-contexto");
+-      if (!grupo) return;
+-      for (const item of elementos.current.values()) {
+-        if (!grupo.contains(item)) continue;
+-        evento.preventDefault();
+-        limpar();
+-        return;
+-      }
+-    }
+-    document.addEventListener("keydown", aoSairDasOpcoes);
+-    return () => document.removeEventListener("keydown", aoSairDasOpcoes);
+-  }, [haSelecao, limpar]);
+-
+-  function teclado(evento: Tecla<HTMLElement>, id: string) {
++  }
++  function teclado(evento: KeyboardEvent<HTMLElement>, id: string) {
+     if (evento.altKey) return;
+     const comando = evento.metaKey || evento.ctrlKey;
+     const naCaixa = evento.currentTarget instanceof HTMLInputElement;
+@@ -81,7 +51,7 @@ export function useSelecaoMultipla(ordem: readonly string[]) {
+       return;
+     }
+     if (comando) return;
+-    if (evento.key === "Escape" && !evento.repeat && haSelecao) {
++    if (evento.key === "Escape" && escolhidos.size) {
+       evento.preventDefault();
+       limpar();
+     } else if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
