@@ -1,0 +1,4 @@
+provas/foco-nota-lote-2 (bb14c72871c82949e61d464f834f7668793c19d0): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 376 s, 60 passaram, 0 falharam, 0 pulados
