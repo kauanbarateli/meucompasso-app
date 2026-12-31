@@ -1,17 +1,16 @@
-provas/foco-tipos-ms-40 (5dd32405822064d87a7aee41200eeb3cfc478985): VERMELHO
+provas/foco-tipos-ms-40 (9fb281d62eed3074e2af2b24b6e205912d5aa10b): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 30 s
+tipos: failure, 38 s
   $ tsc -b
-  apps/web/tests/agenda-mes.banco.test.ts(138,73): error TS2339: Property 'mesDaAgenda' does not exist on type 'Record<string, Consulta<any, any>> | { readonly listaDeTarefas: { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; } & { entradaNoCorpo?: true;
-    Property 'mesDaAgenda' does not exist on type '{ readonly listaDeTarefas: { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; } & { entradaNoCorpo?: true; entrada: ZodType<{ status?: string | undefined; }, unknown, $ZodTypeInternals<...>>; ... 4 more .
+  apps/web/tests/agenda-mes.banco.test.ts(155,45): error TS2554: Expected 2 arguments, but got 1.
   [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
   .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
       1 │ {·"testes":·["modules/agenda/tests/mes.test.ts"]·}
         │  +                                              +
-  Checked 2430 files in 1822ms. No fixes applied.
+  Checked 2430 files in 2s. No fixes applied.
   Found 1 error.
   check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Some errors were emitted while running checks.
@@ -37,9 +36,4 @@ tipos: failure, 30 s
   unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
   unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
   unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  ✖ tabela-de-portas: modules/agenda/lib/semana.ts → packages/cliente/dados.ts (alcançado a partir de servidor.ts)
-    Cada porta só importa o que a tabela de portas permite (AGENTS.md).
-  ✖ tabela-de-portas: modules/agenda/lib/semana.ts → packages/cliente/interface.tsx (alcançado a partir de servidor.ts)
-    Cada porta só importa o que a tabela de portas permite (AGENTS.md).
-  2 violação(ões) de fronteira.
-  [ELIFECYCLE] Command failed with exit code 1.
+  Fronteiras: nenhuma violação.
