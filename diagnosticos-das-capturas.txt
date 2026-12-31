@@ -1,0 +1,31 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T18:09:33.232Z",
+    "duration": 26595.989,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a casca abre a gestão e lembra o perfil escolhido",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o recibo da fila entre criar Trabalho e salvar sua ordem não é outra edição",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "perfis-do-painel",
+      "projeto": "mac-casca",
+      "caso": "o recibo da fila entre criar Trabalho e salvar sua ordem não é outra edição",
+      "linha": 41,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('dialog', { name: 'Personalizar painel' }).getByRole('alert') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" getByRole('dialog', { name: 'Personalizar painel' }).getByRole('alert') with timeout 5000ms - waiting for getByRole('dialog', { name: 'Personalizar painel' }).getByRole('alert') 14 × locator resolved to 1 element - unexpected value \"1\" 39 | }); 40 | } > 41 | await expect(janela.getByRole(\"alert\")).toHaveCount(0); | ^ 42 | await expect(janela).toHaveCount(0); 43 | await expect.poll(versao).toBe(3); 44 | await expect(page.getByRole(\"button\", { name: \"Escolher perfil: Trabalho da manhã\" })).toBeVisible(); at /home/runner/work/meucompasso-app/meucompas"
+    }
+  ]
+}
