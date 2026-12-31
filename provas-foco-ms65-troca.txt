@@ -1,0 +1,4 @@
+provas/foco-ms65-troca (bc39b4576f85c4c5f408117f549f713a8b1e1ab2): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 211 s, 34 passaram, 0 falharam, 14 pulados
