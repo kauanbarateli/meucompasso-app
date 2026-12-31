@@ -1,0 +1,5 @@
+provas/so-mac-casca-lote8b (730ae5bf6119a69553bf184e5130190c2a6f326d): VERMELHO
+minutos: 8
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 422 s, 216 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › perfil vencido e sessão recusada com tarefa em edição, tarefasDeHoje por último: cobre, e o texto fica ⇒ Test timeout of 30000ms exceeded. · Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByLabel('O que você precisa fazer?') 387 | await page.getByRole("button", { name: "Adicionar tarefa" }).first().click(); 388 | const campo = page.getByLabel("O que você precisa fazer?"); > 389 | await campo.fill("Rascunho sintético"); | ^ 390 | await atrasarLeitura(page, atrasada); 391 | 392 | await perderASessaoComOPerfilVencido(page); at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/casca.spec.ts:389:17
