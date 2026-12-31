@@ -1,0 +1,4 @@
+provas/foco-lote8-compat2 (9bd90e7c2ec19680cb5b999928888b8d4fb4d765): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 30 s, 3 passaram, 0 falharam, 0 pulados
