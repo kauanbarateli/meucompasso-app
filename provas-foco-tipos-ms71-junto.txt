@@ -1,0 +1,4 @@
+provas/foco-tipos-ms71-junto (75380068cf32e62a0c687b45bb0003d1fd83b333): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 29 s
