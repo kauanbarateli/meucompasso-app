@@ -1,0 +1,4 @@
+provas/foco-ms68-posicao (64ebb594e13c069b99f2355c6034bb87fb09c0ec): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 268 s, 88 passaram, 0 falharam, 8 pulados
