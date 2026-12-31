@@ -1,0 +1,124 @@
+capturas: 110 · 8.7 MB
+roteiro: 9 passaram, 1 falharam, 0 pulados
+vermelho: [next] mc30-01ms54site.spec.ts › seleção e retorno de projetos
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('status').filter({ hasText: /1 (projetos? arquivad|notas? (alterad|arquivad)|tarefas? concluíd)/ })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('status').filter({ hasText: /1 (projetos? arquivad|notas? (alterad|arquivad)|tarefas? concluíd)/ }) with timeout 5000ms
+  - waiting for getByRole('status').filter({ hasText: /1 (projetos? arquivad|notas? (alterad|arquivad)|tarefas? concluíd)/ })
+
+ms54/estudos-descarte-claro-1440.png
+ms54/estudos-descarte-claro-390.png
+ms54/estudos-descarte-grafite-1440.png
+ms54/estudos-descarte-grafite-390.png
+ms54/estudos-permissao-claro-1440.png
+ms54/estudos-permissao-claro-390.png
+ms54/estudos-permissao-grafite-1440.png
+ms54/estudos-permissao-grafite-390.png
+ms54/financas-mes-claro-1440.png
+ms54/financas-mes-claro-390.png
+ms54/financas-mes-grafite-1440.png
+ms54/financas-mes-grafite-390.png
+ms54/notas-1-claro-1024.png
+ms54/notas-1-claro-1440.png
+ms54/notas-1-claro-390.png
+ms54/notas-1-grafite-1024.png
+ms54/notas-1-grafite-1440.png
+ms54/notas-1-grafite-390.png
+ms54/notas-3-claro-1024.png
+ms54/notas-3-claro-1440.png
+ms54/notas-3-claro-390.png
+ms54/notas-3-grafite-1024.png
+ms54/notas-3-grafite-1440.png
+ms54/notas-3-grafite-390.png
+ms54/notas-desfazer-claro-1440.png
+ms54/notas-desfazer-claro-390.png
+ms54/notas-desfazer-grafite-1440.png
+ms54/notas-desfazer-grafite-390.png
+ms54/notas-falha-claro-1440.png
+ms54/notas-falha-claro-390.png
+ms54/notas-falha-grafite-1440.png
+ms54/notas-falha-grafite-390.png
+ms54/notas-resultado-claro-1024.png
+ms54/notas-resultado-claro-1440.png
+ms54/notas-resultado-claro-390.png
+ms54/notas-resultado-grafite-1024.png
+ms54/notas-resultado-grafite-1440.png
+ms54/notas-resultado-grafite-390.png
+ms54/painel-desfazer-claro-1440.png
+ms54/painel-desfazer-claro-390.png
+ms54/painel-desfazer-grafite-1440.png
+ms54/painel-desfazer-grafite-390.png
+ms54/projetos-1-claro-1024.png
+ms54/projetos-1-claro-1440.png
+ms54/projetos-1-claro-390.png
+ms54/projetos-1-grafite-1024.png
+ms54/projetos-1-grafite-1440.png
+ms54/projetos-1-grafite-390.png
+ms54/projetos-3-claro-1024.png
+ms54/projetos-3-claro-1440.png
+ms54/projetos-3-claro-390.png
+ms54/projetos-3-grafite-1024.png
+ms54/projetos-3-grafite-1440.png
+ms54/projetos-3-grafite-390.png
+ms54/projetos-capa-claro-1440.png
+ms54/projetos-capa-claro-390.png
+ms54/projetos-capa-grafite-1440.png
+ms54/projetos-capa-grafite-390.png
+ms54/projetos-confirmar-claro-1440.png
+ms54/projetos-confirmar-claro-390.png
+ms54/projetos-confirmar-grafite-1440.png
+ms54/projetos-confirmar-grafite-390.png
+ms54/projetos-menu-claro-1440.png
+ms54/projetos-menu-claro-390.png
+ms54/projetos-menu-grafite-1440.png
+ms54/projetos-menu-grafite-390.png
+ms54/quadro-1-claro-1024.png
+ms54/quadro-1-claro-1440.png
+ms54/quadro-1-claro-390.png
+ms54/quadro-1-grafite-1024.png
+ms54/quadro-1-grafite-1440.png
+ms54/quadro-1-grafite-390.png
+ms54/tarefas-1-claro-1024.png
+ms54/tarefas-1-claro-1440.png
+ms54/tarefas-1-claro-390.png
+ms54/tarefas-1-grafite-1024.png
+ms54/tarefas-1-grafite-1440.png
+ms54/tarefas-1-grafite-390.png
+ms54/tarefas-3-claro-1024.png
+ms54/tarefas-3-claro-1440.png
+ms54/tarefas-3-claro-390.png
+ms54/tarefas-3-grafite-1024.png
+ms54/tarefas-3-grafite-1440.png
+ms54/tarefas-3-grafite-390.png
+ms54/tarefas-conclusao-claro-1440.png
+ms54/tarefas-conclusao-claro-390.png
+ms54/tarefas-conclusao-grafite-1440.png
+ms54/tarefas-conclusao-grafite-390.png
+ms54/tarefas-desfazer-claro-1440.png
+ms54/tarefas-desfazer-claro-390.png
+ms54/tarefas-desfazer-grafite-1440.png
+ms54/tarefas-desfazer-grafite-390.png
+ms54/tarefas-exclusao-claro-1440.png
+ms54/tarefas-exclusao-claro-390.png
+ms54/tarefas-exclusao-grafite-1440.png
+ms54/tarefas-exclusao-grafite-390.png
+ms54/tarefas-falha-claro-1440.png
+ms54/tarefas-falha-claro-390.png
+ms54/tarefas-falha-grafite-1440.png
+ms54/tarefas-falha-grafite-390.png
+ms54/tarefas-resultado-claro-1024.png
+ms54/tarefas-resultado-claro-1440.png
+ms54/tarefas-resultado-claro-390.png
+ms54/tarefas-resultado-grafite-1024.png
+ms54/tarefas-resultado-grafite-1440.png
+ms54/tarefas-resultado-grafite-390.png
+ms54/tarefas-sem-rede-claro-1440.png
+ms54/tarefas-sem-rede-claro-390.png
+ms54/tarefas-sem-rede-grafite-1440.png
+ms54/tarefas-sem-rede-grafite-390.png
