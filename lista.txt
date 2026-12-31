@@ -1,0 +1,50 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 4 falharam, 0 pulados
+vermelho: [next] ms44-fotos.spec.ts › Menu durante a abertura claro 390
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms44-fotos.spec.ts › Menu durante a abertura claro 1440
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms44-fotos.spec.ts › Menu durante a abertura grafite 390
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
+vermelho: [next] ms44-fotos.spec.ts › Menu durante a abertura grafite 1440
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
