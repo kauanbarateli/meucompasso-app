@@ -1,0 +1,20 @@
+provas/foco-tarefa-foco-l3b (a87f481256a0b07432acb6644cb6ac4e045098c5): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 82 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "../../node_modules/.pnpm/@tanstack+react-query@5.108.9_@types+react@19.3.4_react@19.3.1/node_modules/@tanstack/react-query/build/modern/QueryErrorResetBoundary.js" may not be preserved when bundling.
+  ╭─[ ../../node_modules/.pnpm/@tanstack+react-query@5.108.9_@types+react@19.3.4_react@19.3.1/node_modules/@tanstack/react-query/build/modern/QueryErrorResetBoundary.js:1:1 ]
+  │
+  1 │ "use client";
+  │ ──────┬──────
+  │ ╰──────── module level directive may not be preserved
+  │
+  │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+  Error: Project(s) "mac-chromium" not found. Available projects: "next", "drive-webkit", "memoria", "next-safari", "safari"
+  at Object.filterProjects (/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/playwright@1.66.1/node_modules/playwright/lib/runner/index.js:2270:11)
+  at runTests (/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/playwright@1.66.1/node_modules/playwright/lib/cli/testActions.js:59:30)
+  at _Command.<anonymous> (/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/playwright@1.66.1/node_modules/playwright/lib/program.js:55:7)
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
