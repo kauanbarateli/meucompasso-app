@@ -1,0 +1,4 @@
+provas/foco-ms-33-transcricao-30 (eafa0672bd78df4fb281b4fbe9fb485a14b25d2f): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 263 s, 30 passaram, 0 falharam, 0 pulados
