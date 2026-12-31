@@ -1,0 +1,50 @@
+provas/foco-tipos-ms74-tipos (695a1b79ffbe1c73c79d600471a139bf6bee5cb9): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 33 s
+  $ tsc -b
+  packages/ui/interface.tsx(750,18): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Argument of type '(alvo: HTMLElement | null | undefined, aindaAparecendo?: boolean) => alvo is HTMLElement' is not assignable to parameter of type '(value: HTMLElement, index: number, obj: HTMLElement[]) => unknown'.
+        Types of parameters 'aindaAparecendo' and 'index' are incompatible.
+          Type 'number' is not assignable to type 'boolean | undefined'.
+  packages/ui/interface.tsx(750,18): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Argument of type '(alvo: HTMLElement | null | undefined, aindaAparecendo?: boolean) => alvo is HTMLElement' is not assignable to parameter of type '(value: HTMLElement, index: number, obj: HTMLElement[]) => unknown'.
+        Types of parameters 'aindaAparecendo' and 'index' are incompatible.
+          Type 'number' is not assignable to type 'boolean | undefined'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/ux-02.spec.ts:423:24 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Forbidden non-null assertion.
+      421 │     (alvo: HTMLElement) =>
+      422 │       new Promise<void>((pronto) => {
+    > 423 │         const aberta = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+          │                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      424 │         aberta.addEventListener("close", () => setTimeout(pronto), { once: true });
+      425 │         aberta.close();
+    i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+    i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  Checked 2495 files in 2s. No fixes applied.
+  Found 1 warning.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some warnings were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
