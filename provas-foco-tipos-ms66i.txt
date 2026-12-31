@@ -1,0 +1,4 @@
+provas/foco-tipos-ms66i (8ba5c9832dfebaa446300ca724a872a4e3b61255): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 45 s
