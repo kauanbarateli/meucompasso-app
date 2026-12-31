@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/exportacao-aceite.banco.test.ts", "apps/web/tests/foto-livro.banco.test.ts", "config/fronteiras/tests/controles-crus.test.ts", "modules/biblioteca/tests/capas.banco.test.ts", "modules/biblioteca/tests/biblioteca.banco.test.ts"]}
