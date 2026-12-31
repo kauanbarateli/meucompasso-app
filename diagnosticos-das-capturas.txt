@@ -1,0 +1,41 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T07:18:31.463Z",
+    "duration": 9664.018,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a capa do livro no Mac usa a rota local e a gravura mantém o espaço na falha",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac mostra a gravura do livro sem pedir a imagem sem o sinal",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac mostra a gravura do livro sem pedir a imagem com outro identificador",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac mostra a gravura do livro sem pedir a imagem com parâmetro",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "capas-de-livro",
+      "projeto": "mac-casca",
+      "caso": "a capa do livro no Mac usa a rota local e a gravura mantém o espaço na falha",
+      "linha": 52,
+      "detalhe": "Error: expect(locator).toHaveAttribute(expected) failed Locator: locator('.biblioteca-painel .biblioteca-impressao').locator('img') Expected: \"/api/v1/capas/240727\" Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toHaveAttribute\" locator('.biblioteca-painel .biblioteca-impressao').locator('img') with timeout 5000ms - waiting for locator('.biblioteca-painel .biblioteca-impressao').locator('img') 50 | const capa = page.locator(\".biblioteca-painel .biblioteca-impressao\"); 51 | const foto = capa.locator(\"img\"); > 52 | await expect(foto).toHaveAttribute(\"src\", rota); | ^ 53 | await expect(foto).toBeVisible(); 54 | const tamanho = () => capa.evaluate((e) => [e.clientWidth, e.clientHeight]); 55 | const comFoto = await tamanho(); at /home/run"
+    }
+  ]
+}
