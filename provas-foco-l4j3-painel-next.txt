@@ -1,0 +1,4 @@
+provas/foco-l4j3-painel-next (21a2bbdf0c8aab5558c5be2b7ca8b3fc967e4e1c): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 414 s, 161 passaram, 0 falharam, 23 pulados
