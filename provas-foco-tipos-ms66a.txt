@@ -1,0 +1,50 @@
+provas/foco-tipos-ms66a (0fac0f4c8638d87145c6c036ded531bd22444ae5): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 42 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  packages/ui/estilos.css:978:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      976 │ }
+      977 │
+    > 978 │ .dialogo-rodape .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^
+      979 │   white-space: normal;
+      980 │   overflow-wrap: anywhere;
+    i This selector specificity is (0, 4, 0)
+      372 │ /* Sublinhado é de link. O botão com caixa responde na própria caixa. */
+    > 373 │ .botao:not(:where(.botao--texto)):is(:hover, [data-exemplo="cursor"]):not(:disabled):not(
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    > 374 │   [aria-disabled="true"]
+    > 375 │ ) {
+          │ ^
+      376 │   filter: var(--mc-filtro-botao-cursor);
+      377 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  apps/mac/roteiro/google-drive.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       5  5 │     await page.goto("/");
+       6  6 │     await abrirDestino(page, "/drive");
+       7    │ - ··await·expect(
+       8    │ - ····page.getByText("Nenhuma·conta·Google·conectada."),
+       9    │ - ··).toBeVisible();
+          7 │ + ··await·expect(page.getByText("Nenhuma·conta·Google·conectada.")).toBeVisible();
+      10  8 │     await context.setOffline(true);
+      11  9 │     await expect(page.getByText("Conecte-se à internet para acessar o Drive no Mac.")).toBeVisible();
+      12    │ - ··await·expect(
+      13    │ - ····page.getByText("Nenhuma·conta·Google·conectada."),
+      14    │ - ··).toHaveCount(0);
+         10 │ + ··await·expect(page.getByText("Nenhuma·conta·Google·conectada.")).toHaveCount(0);
+      15 11 │     await context.setOffline(false);
+      16 12 │   });
+  apps/web/roteiro/biblioteca.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      411 411 │     await capturar("primeira-leitura-painel");
+      412 412 │     await ir("Biblioteca");
+      413     │ - ··await·expect(
+      414     │ - ····page.getByText("Nenhum·livro·na·estante.",·{·exact:·true·}),
+      415     │ - ··).toBeVisible();
+          413 │ + ··await·expect(page.getByText("Nenhum·livro·na·estante.",·{·exact:·true·})).toBeVisible();
+      416 414 │     await capturar("primeira-leitura");
+      417 415 │     await adicionar();
