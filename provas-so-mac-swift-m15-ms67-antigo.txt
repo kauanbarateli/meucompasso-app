@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms67-antigo (48953f9052a7f2ad1df7a7c4276091d46d26fcd0): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 213 s, 523 passaram, 0 falharam, 5 pulados
