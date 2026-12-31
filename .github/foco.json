@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/capa-projeto.banco.test.ts", "apps/web/tests/capa-painel.banco.test.ts", "apps/web/tests/foto-perfil.banco.test.ts", "apps/web/tests/foto-perfil.test.ts", "apps/web/tests/armazenamento-web.test.ts", "modules/biblioteca/tests/capas.banco.test.ts", "modules/biblioteca/tests/leitura-em-andamento.banco.test.ts"]}
