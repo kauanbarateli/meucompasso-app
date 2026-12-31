@@ -1,0 +1,4 @@
+provas/foco-ms64-webkit (063a1b70a7d8589f91c6a3bd4b2623c240983e7d): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 174 s, 15 passaram, 0 falharam, 0 pulados
