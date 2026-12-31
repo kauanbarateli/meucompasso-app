@@ -1,0 +1,4 @@
+provas/foco-ms67-compat-exemplares (94c537c026de5c1af0b69e6e2a7426f7c1125c79): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 46 s, 105 passaram, 0 falharam, 0 pulados
