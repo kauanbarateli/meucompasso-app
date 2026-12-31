@@ -1,0 +1,1 @@
+ALTER TABLE public.account_profiles VALIDATE CONSTRAINT account_profiles_panel_cover_choice;
