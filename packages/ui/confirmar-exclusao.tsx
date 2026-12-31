@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape } from "./interface.tsx";
+
+/** A tela prepara os itens; esta peça só confirma a quantidade. */
+export function ConfirmarExclusao({
+  quantidade,
+  nome,
+  acionador,
+  aoConfirmar,
+  aoFechar,
+}: {
+  quantidade: number;
+  nome: string;
+  acionador: HTMLElement | null;
+  aoConfirmar: () => void;
+  aoFechar: () => void;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialogo.current?.open) dialogo.current?.showModal();
+  }, []);
+  return (
+    <Dialogo ref={dialogo} aria-label={`Excluir ${nome}`} acionador={acionador} onClose={aoFechar}>
+      <DialogoCabecalho>
+        <h2>Excluir {nome}?</h2>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        <p>
+          Você selecionou {quantidade} {nome}. Confirme para continuar.
+        </p>
+      </DialogoCorpo>
+      <DialogoRodape>
+        <Botao variante="suave" onClick={() => dialogo.current?.close()}>
+          Cancelar
+        </Botao>
+        <Botao
+          onClick={() => {
+            dialogo.current?.close();
+            aoConfirmar();
+          }}
+        >
+          Excluir {quantidade}
+        </Botao>
+      </DialogoRodape>
+    </Dialogo>
+  );
+}
