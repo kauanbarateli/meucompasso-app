@@ -1,0 +1,8 @@
+provas/foco-ms57-banco (535f30f2b60517fe28c933149af66a1bd7c38d6d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 37 s, 60 passaram, 2 falharam, 0 pulados
+  1x descarta reservas órfãs e fotos não aplicadas após 24 horas, preservando a foto anterior ⇒ AssertionError: expected true to be false // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/foto-livro.banco.test.ts:202:37 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucomp
+  1x desfazer antes de 30 dias preserva a foto, depois volta à gravura, a obra só sai depois de 90 ⇒ AssertionError: expected true to be false // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/foto-livro.banco.test.ts:220:33 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucomp
+  diferença: - false
+  diferença: + true
