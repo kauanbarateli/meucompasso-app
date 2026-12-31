@@ -1,0 +1,4 @@
+provas/foco-tipos-ms68repouso (59d2f7f09f69c48f327607c6f403309529545148): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 44 s
