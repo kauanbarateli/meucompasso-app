@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms53-3 (2729c91c4272abe905c5a195d4f8b66fed2efe08): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
