@@ -1,0 +1,4 @@
+provas/foco-ms48-regras-a (8ed029582b4e55bdebe555c31075e17fb0d4e621): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 45 s, 151 passaram, 0 falharam, 0 pulados
