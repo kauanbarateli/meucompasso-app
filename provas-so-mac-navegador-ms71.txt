@@ -1,0 +1,10 @@
+provas/so-mac-navegador-ms71 (7611cea2a2333ba1c38cfc9f4f2a78ab4c5b396c): VERMELHO
+minutos: 43
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 360 s, 206 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › o dia e os prazos saem do relógio do serviço, e não do Mac ⇒ Error: expect(locator).toHaveText(expected) failed Locator: locator('option[value=amanha]') Expected: "Amanhã, 18 de março" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toHaveText" locator('option[value=amanha]') with timeout 5000ms - waiting for locator('option[value=amanha]') 21 | await page.getByRole("button", { name: "Adicionar tarefa" }).first().click(); 22 | > 23 | await expect(page.locator("option[value=amanha]")).toHaveText("Amanhã, 18 de março"); | ^ 24 | }); 25 | 26 | /** at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/casca.spec.ts:23:54
+roteiro-mac-chromium: failure, 777 s, 551 passaram, 1 falharam, 705 pulados
+  [mac-chromium] rolagem.spec.ts › Ajustes a 1440 px rola sem barra por teclado, roda e foco ⇒ Error: expect(received).toBe(expected) // Object.is equality Expected: 0 Received: 111 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 15 | const top = async () => { 16 | await viewport.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" })); > 17 | await expect.poll(position).toBe(0); | ^ 18 | }; 19 | await expect(viewport).toHaveCSS("scrollbar-width", "none"); 20 | await links.first().focus(); at top (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/rolagem.spec.ts:17:35) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/rolagem.spec.ts:24:5
+roteiro-mac-webkit: success, 1412 s, 551 passaram, 0 falharam, 706 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
