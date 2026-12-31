@@ -1,0 +1,28 @@
+capturas: 26 · 6.8 MB
+roteiro: 3 passaram, 0 falharam, 0 pulados
+chromium/entrada-claro.png
+chromium/entrada-grafite.png
+chromium/entrada-solido-claro.png
+chromium/entrada-solido-grafite.png
+chromium/janela-claro.png
+chromium/janela-grafite.png
+chromium/janela-solido-claro.png
+chromium/janela-solido-grafite.png
+chromium/painel-claro.png
+chromium/painel-grafite.png
+chromium/painel-solido-claro.png
+chromium/painel-solido-grafite.png
+site-claro.png
+site-grafite.png
+webkit/entrada-claro.png
+webkit/entrada-grafite.png
+webkit/entrada-solido-claro.png
+webkit/entrada-solido-grafite.png
+webkit/janela-claro.png
+webkit/janela-grafite.png
+webkit/janela-solido-claro.png
+webkit/janela-solido-grafite.png
+webkit/painel-claro.png
+webkit/painel-grafite.png
+webkit/painel-solido-claro.png
+webkit/painel-solido-grafite.png
