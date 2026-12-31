@@ -1,0 +1,4 @@
+provas/foco-ms67-motor (a5e76f6bab67edfb53522d53172b490b763b2de3): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 13 s, 12 passaram, 0 falharam, 0 pulados
