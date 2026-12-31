@@ -1,0 +1,4 @@
+provas/foco-ms41-c (66181110a81142085c8975f703de00d490e6eaee): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 155 s, 32 passaram, 0 falharam, 6 pulados
