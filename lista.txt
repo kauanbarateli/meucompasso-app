@@ -1,0 +1,3 @@
+capturas: 1 · 0.2 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-60/painel-data-de-hoje-claro-1440.png
