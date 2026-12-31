@@ -1,0 +1,8 @@
+provas/foco-ms66rev-rodape (b72934743f2a5457f1159a4196aff0dda7259834): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 91 s, 4 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"browserName":"chromium","rota":"/entrar","width":390,"height":844,"altura":44,"vertical":0,"horizontal":0}
+  medida 1x passou {"browserName":"webkit","rota":"/entrar","width":390,"height":844,"altura":44,"vertical":0,"horizontal":0}
+  medida 1x passou {"browserName":"chromium","rota":"/criar-conta","width":1440,"height":900,"altura":44,"vertical":0,"horizontal":0}
+  medida 1x passou {"browserName":"webkit","rota":"/criar-conta","width":1440,"height":900,"altura":44,"vertical":0,"horizontal":0}
