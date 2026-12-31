@@ -1,0 +1,32 @@
+capturas: 30 · 5.3 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-41/entrada-claro-inativa-branco.png
+MS-41/entrada-claro-inativa-cor.png
+MS-41/entrada-claro-inativa-preto.png
+MS-41/entrada-grafite-ativa-cor.png
+MS-41/entrada-grafite-inativa-branco.png
+MS-41/entrada-grafite-inativa-cor.png
+MS-41/entrada-grafite-inativa-preto.png
+MS-41/inicial.png
+MS-41/letras-entrada-claro-inativa.png
+MS-41/letras-entrada-grafite-inativa.png
+MS-41/letras-painel-claro-inativa.png
+MS-41/letras-painel-grafite-inativa.png
+MS-41/painel-claro-inativa-branco.png
+MS-41/painel-claro-inativa-cor.png
+MS-41/painel-claro-inativa-preto.png
+MS-41/painel-grafite-inativa-branco.png
+MS-41/painel-grafite-inativa-cor.png
+MS-41/painel-grafite-inativa-preto.png
+MS-41/ref-entrada-claro-inativa-branco.png
+MS-41/ref-entrada-claro-inativa-cor.png
+MS-41/ref-entrada-claro-inativa-preto.png
+MS-41/ref-entrada-grafite-inativa-branco.png
+MS-41/ref-entrada-grafite-inativa-cor.png
+MS-41/ref-entrada-grafite-inativa-preto.png
+MS-41/ref-painel-claro-inativa-branco.png
+MS-41/ref-painel-claro-inativa-cor.png
+MS-41/ref-painel-claro-inativa-preto.png
+MS-41/ref-painel-grafite-inativa-branco.png
+MS-41/ref-painel-grafite-inativa-cor.png
+MS-41/ref-painel-grafite-inativa-preto.png
