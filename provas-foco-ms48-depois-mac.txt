@@ -1,0 +1,6 @@
+provas/foco-ms48-depois-mac (5114d526d5f305f3d1c9bad410eb7b212ff2cb6a): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 200 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"tarefas-edicao","porProjeto":{"mac-chromium":{"ok":40,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-31T04:29:32.671Z","duration":98192.821,"expected":40,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
