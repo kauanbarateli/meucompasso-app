@@ -1,0 +1,32 @@
+capturas: 30 · 3.2 MB
+roteiro: 3 passaram, 0 falharam, 0 pulados
+ms59/cadastro-claro-1440.png
+ms59/cadastro-claro-390.png
+ms59/cadastro-claro-900.png
+ms59/cadastro-grafite-1440.png
+ms59/cadastro-grafite-390.png
+ms59/cadastro-grafite-900.png
+ms59/contas-claro-1440.png
+ms59/contas-claro-390.png
+ms59/contas-claro-900.png
+ms59/contas-grafite-1440.png
+ms59/contas-grafite-390.png
+ms59/contas-grafite-900.png
+ms59/drive-claro-1440.png
+ms59/drive-claro-390.png
+ms59/drive-claro-900.png
+ms59/drive-grafite-1440.png
+ms59/drive-grafite-390.png
+ms59/drive-grafite-900.png
+ms59/primeiro-claro-1440.png
+ms59/primeiro-claro-390.png
+ms59/primeiro-claro-900.png
+ms59/primeiro-grafite-1440.png
+ms59/primeiro-grafite-390.png
+ms59/primeiro-grafite-900.png
+ms59/projeto-claro-1440.png
+ms59/projeto-claro-390.png
+ms59/projeto-claro-900.png
+ms59/projeto-grafite-1440.png
+ms59/projeto-grafite-390.png
+ms59/projeto-grafite-900.png
