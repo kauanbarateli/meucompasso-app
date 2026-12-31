@@ -1,0 +1,10 @@
+capturas: 6 · 1.1 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] capas-mac.spec.ts › MS-67 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"capas-prontas","projeto":"mac-casca","caso":"aplica as oito cenas do Painel no pacote sem armazenamento","linha":157,"detalhe":"Error: expect(locator).toBeVisible() failed Locator: locator('.conta-previa-capa') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" locator('.conta-previa-capa') with timeout 5000ms - waiting for locator('.conta-previa-capa') 155 | await page.keyboard.press(\"Escape\"); 156 | await page.getByRole(\"link\", { name: /Minha conta/ }).click(); > 157 | await expect(page.locator(\".conta-previa-capa\")).toBeVisible(); | ^ 158 | await expect(botao(page, \"Escolher imagem do Painel\")).toHaveCount(0); 159 | await capturar(page, \"sem-envio\"); 160 | }); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/capas-prontas.spec.ts:157:52"},"stats":{"startTime":"2026-12-31T19:01:32.607Z","duration":67993.988,"expected":7,"skipped":0,"unexpected":1,"flaky":0}}
+MS-67/mac-janela-1440.png
+MS-67/mac-janela-320.png
+MS-67/mac-janela-390.png
+MS-67/mac-painel-escolher.png
+MS-67/mac-projeto-dunas.png
+MS-67/mac-projeto-farol.png

@@ -1,0 +1,76 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T19:01:32.607Z",
+    "duration": 67993.988,
+    "expected": 7,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a capa aparece na lista e a troca não manda bytes pela página",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem armazenamento some Escolher capa, e a capa guardada continua removível",
+      "status": "expected"
+    },
+    {
+      "width": 1440,
+      "folga": 28,
+      "fundo": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "width": 390,
+      "folga": 28,
+      "fundo": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "width": 320,
+      "folga": 28,
+      "fundo": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a janela da imagem deixa espaço sob Cancelar e só destaca a escolha do arquivo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "aplica as oito cenas do Painel no pacote sem armazenamento",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "aplica as oito cenas ao criar e editar a pasta no pacote sem armazenamento",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a capa usa recorte nativo e guarda a miniatura sem enviar bytes da página",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a foto usa o mesmo seletor e associa somente o envio concluído",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem armazenamento ou sem internet, o envio some e a foto enviada continua removível",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "capas-prontas",
+      "projeto": "mac-casca",
+      "caso": "aplica as oito cenas do Painel no pacote sem armazenamento",
+      "linha": 157,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: locator('.conta-previa-capa') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" locator('.conta-previa-capa') with timeout 5000ms - waiting for locator('.conta-previa-capa') 155 | await page.keyboard.press(\"Escape\"); 156 | await page.getByRole(\"link\", { name: /Minha conta/ }).click(); > 157 | await expect(page.locator(\".conta-previa-capa\")).toBeVisible(); | ^ 158 | await expect(botao(page, \"Escolher imagem do Painel\")).toHaveCount(0); 159 | await capturar(page, \"sem-envio\"); 160 | }); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/capas-prontas.spec.ts:157:52"
+    }
+  ]
+}
