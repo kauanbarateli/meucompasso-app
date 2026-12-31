@@ -1,0 +1,1 @@
+{"roteiros": ["painel.spec.ts", "movimento.spec.ts"], "projetos": ["next", "memoria", "safari"], "casos": "alvo da caixa|segundo destino|sem movimento|o atalho abre", "vezes": 3}
