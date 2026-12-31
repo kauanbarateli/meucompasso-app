@@ -1,0 +1,4 @@
+provas/foco-tipos-ms65salva (d27536df838f231799728b60e2bc8ee87c26f3a7): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 29 s
