@@ -1,8 +1,9 @@
-import { diaCivil, instante } from "@app/base/tempo";
+import { diaCivil, instante, somarDias } from "@app/base/tempo";
 import { expect, it } from "vitest";
 import { respostaMesDaAgenda } from "../contrato.ts";
-import { resumoDaAgenda } from "../lib/calendario.ts";
+import { diasDoMes, mudarMes, resumoDaAgenda } from "../lib/calendario.ts";
 import { type MesGuardado, periodosDaTela } from "../lib/mes.ts";
+import { gradeDoMes } from "../lib/montagem.ts";
 
 const ocupado = {
   busy: true,
@@ -66,4 +67,16 @@ it("o resumo conta o dia de outra semana pelo mês e não inventa o que ficou fo
   expect(resumo.quantidade(diaCivil("2026-03-02"))).toBe(0);
   expect(resumo.quantidade(diaCivil("2026-02-22"))).toBeUndefined();
   expect(resumo.proximos).toHaveLength(1);
+});
+
+it("o serviço pede as mesmas semanas que a tela desenha", () => {
+  let mes = diaCivil("2025-01-15");
+  for (let i = 0; i < 48; i++) {
+    const dias = diasDoMes(mes);
+    expect(gradeDoMes(mes)).toEqual({
+      starts_on: dias[0],
+      ends_before: somarDias(dias.at(-1) ?? mes, 1),
+    });
+    mes = mudarMes(mes, 1);
+  }
 });

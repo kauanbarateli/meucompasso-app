@@ -20,7 +20,6 @@ import {
   projetarIntervalo,
   selecionarAgendaDoSeuDia,
 } from "../dominio.ts";
-import { diasDoMes } from "./calendario.ts";
 import { expandirEventosGoogle, type LinhaDoGoogle } from "./google-na-semana.ts";
 
 export interface PreferenciasDaAgenda {
@@ -154,10 +153,17 @@ export function montarSemana<Conta>(
   };
 }
 
-/** As semanas inteiras que a tela desenha para o mês de um dia. */
+/**
+ * As semanas inteiras que a tela desenha para o mês de um dia. O calendário da tela importa o
+ * cliente, que o serviço não alcança; um teste mantém as duas contas iguais.
+ */
 export function gradeDoMes(dia: DiaCivil): Intervalo {
-  const starts_on = inicioDaSemana(diaCivil(`${dia.slice(0, 7)}-01`));
-  return { starts_on, ends_before: somarDias(starts_on, diasDoMes(dia).length) };
+  const primeiro = diaCivil(`${dia.slice(0, 7)}-01`);
+  const seguinte = diaCivil(`${somarDias(primeiro, 31).slice(0, 7)}-01`);
+  return {
+    starts_on: inicioDaSemana(primeiro),
+    ends_before: somarDias(inicioDaSemana(somarDias(seguinte, -1)), 7),
+  };
 }
 
 /**
