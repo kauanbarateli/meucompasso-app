@@ -1,0 +1,152 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T06:27:51.768Z",
+    "duration": 45536.32,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 6,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca-chromium",
+      "coberta": true,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "unexpected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca-chromium",
+      "coberta": true,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "unexpected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca-chromium",
+      "coberta": true,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "unexpected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca",
+      "coberta": true,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "unexpected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca",
+      "coberta": true,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "unexpected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca",
+      "coberta": true,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "linha": 34,
+      "detalhe": "Error: expect(locator).toBeHidden() failed Locator: getByRole('heading', { name: 'Há um texto novo para aceitar' }) Expected: hidden Received: visible Timeout: 5000ms Call log: - Expect \"toBeHidden\" getByRole('heading', { name: 'Há um texto novo para aceitar' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Há um texto novo para aceitar' }) 14 × locator resolved to <h3 tabindex=\"-1\" data-foco-quieto=\"\">Há um texto novo para aceitar</h3> - unexpected value \"visible\" 32 | expect(await page.evaluate(()=>window.ponteSimulada.pedidos)).not.toContain(\"enviar\"); 33 | await c.evaluate(c=>c.soltar(2)); > 34 | try { await expect(aviso).toBeHidden(); } finally { | ^ 35 | console.log(\"MEDIDAS \"+JSON.stringify({n:\"cruzada\",projeto:info.project.n"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "linha": 34,
+      "detalhe": "Error: expect(locator).toBeHidden() failed Locator: getByRole('heading', { name: 'Há um texto novo para aceitar' }) Expected: hidden Received: visible Timeout: 5000ms Call log: - Expect \"toBeHidden\" getByRole('heading', { name: 'Há um texto novo para aceitar' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Há um texto novo para aceitar' }) 14 × locator resolved to <h3 tabindex=\"-1\" data-foco-quieto=\"\">Há um texto novo para aceitar</h3> - unexpected value \"visible\" 32 | expect(await page.evaluate(()=>window.ponteSimulada.pedidos)).not.toContain(\"enviar\"); 33 | await c.evaluate(c=>c.soltar(2)); > 34 | try { await expect(aviso).toBeHidden(); } finally { | ^ 35 | console.log(\"MEDIDAS \"+JSON.stringify({n:\"cruzada\",projeto:info.project.n"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "linha": 34,
+      "detalhe": "Error: expect(locator).toBeHidden() failed Locator: getByRole('heading', { name: 'Há um texto novo para aceitar' }) Expected: hidden Received: visible Timeout: 5000ms Call log: - Expect \"toBeHidden\" getByRole('heading', { name: 'Há um texto novo para aceitar' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Há um texto novo para aceitar' }) 14 × locator resolved to <h3 tabindex=\"-1\" data-foco-quieto=\"\">Há um texto novo para aceitar</h3> - unexpected value \"visible\" 32 | expect(await page.evaluate(()=>window.ponteSimulada.pedidos)).not.toContain(\"enviar\"); 33 | await c.evaluate(c=>c.soltar(2)); > 34 | try { await expect(aviso).toBeHidden(); } finally { | ^ 35 | console.log(\"MEDIDAS \"+JSON.stringify({n:\"cruzada\",projeto:info.project.n"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "linha": 34,
+      "detalhe": "Error: expect(locator).toBeHidden() failed Locator: getByRole('heading', { name: 'Há um texto novo para aceitar' }) Expected: hidden Received: visible Timeout: 5000ms Call log: - Expect \"toBeHidden\" getByRole('heading', { name: 'Há um texto novo para aceitar' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Há um texto novo para aceitar' }) 14 × locator resolved to <h3 tabindex=\"-1\" data-foco-quieto=\"\">Há um texto novo para aceitar</h3> - unexpected value \"visible\" 32 | expect(await page.evaluate(()=>window.ponteSimulada.pedidos)).not.toContain(\"enviar\"); 33 | await c.evaluate(c=>c.soltar(2)); > 34 | try { await expect(aviso).toBeHidden(); } finally { | ^ 35 | console.log(\"MEDIDAS \"+JSON.stringify({n:\"cruzada\",projeto:info.project.n"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "linha": 34,
+      "detalhe": "Error: expect(locator).toBeHidden() failed Locator: getByRole('heading', { name: 'Há um texto novo para aceitar' }) Expected: hidden Received: visible Timeout: 5000ms Call log: - Expect \"toBeHidden\" getByRole('heading', { name: 'Há um texto novo para aceitar' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Há um texto novo para aceitar' }) 14 × locator resolved to <h3 tabindex=\"-1\" data-foco-quieto=\"\">Há um texto novo para aceitar</h3> - unexpected value \"visible\" 32 | expect(await page.evaluate(()=>window.ponteSimulada.pedidos)).not.toContain(\"enviar\"); 33 | await c.evaluate(c=>c.soltar(2)); > 34 | try { await expect(aviso).toBeHidden(); } finally { | ^ 35 | console.log(\"MEDIDAS \"+JSON.stringify({n:\"cruzada\",projeto:info.project.n"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "linha": 34,
+      "detalhe": "Error: expect(locator).toBeHidden() failed Locator: getByRole('heading', { name: 'Há um texto novo para aceitar' }) Expected: hidden Received: visible Timeout: 5000ms Call log: - Expect \"toBeHidden\" getByRole('heading', { name: 'Há um texto novo para aceitar' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Há um texto novo para aceitar' }) 14 × locator resolved to <h3 tabindex=\"-1\" data-foco-quieto=\"\">Há um texto novo para aceitar</h3> - unexpected value \"visible\" 32 | expect(await page.evaluate(()=>window.ponteSimulada.pedidos)).not.toContain(\"enviar\"); 33 | await c.evaluate(c=>c.soltar(2)); > 34 | try { await expect(aviso).toBeHidden(); } finally { | ^ 35 | console.log(\"MEDIDAS \"+JSON.stringify({n:\"cruzada\",projeto:info.project.n"
+    }
+  ]
+}
