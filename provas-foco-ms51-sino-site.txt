@@ -1,0 +1,4 @@
+provas/foco-ms51-sino-site (eed512c28171809ce393d43f1da53e4d0eb2021b): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 169 s, 24 passaram, 0 falharam, 0 pulados
