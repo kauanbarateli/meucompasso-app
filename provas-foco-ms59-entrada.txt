@@ -1,0 +1,5 @@
+provas/foco-ms59-entrada (e63ecce73d4e1efff7a176f39f90a8c90ab2839d): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 539 s, 144 passaram, 2 falharam, 0 pulados
+  2x (erro fora de qualquer teste) ⇒ Error: "route.fetch: Test ended. Call log: - → GET http://localhost:23320/api/v1/consultas/contasConectadas - user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36 - accept: */* - accept-encoding: gzip,deflate,br - accept-languag
