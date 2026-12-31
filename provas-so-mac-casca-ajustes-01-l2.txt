@@ -1,4 +1,4 @@
-provas/so-mac-casca-ajustes-01-l2 (a7f6d1845c316c774968d8dac62a499569a5cad9): VERDE
-minutos: 7
+provas/so-mac-casca-ajustes-01-l2 (549669467c7323584f0ab063761cde5d42d38ffb): VERDE
+minutos: 6
 Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-casca: success, 366 s, 192 passaram, 0 falharam, 0 pulados
+roteiro-mac-casca: success, 337 s, 192 passaram, 0 falharam, 0 pulados
