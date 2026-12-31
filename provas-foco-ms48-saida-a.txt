@@ -1,0 +1,13 @@
+provas/foco-ms48-saida-a (a2608c3910697c8dc7b3e64029ff49c47604fbac): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 77 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/tarefas-edicao.spec.ts(565,65): error TS2339: Property 'text' does not exist on type 'JSONReportSTDIOEntry'.
+  Property 'text' does not exist on type '{ buffer: string; }'.
+  roteiro/tarefas-edicao.spec.ts(565,103): error TS2339: Property 'text' does not exist on type 'JSONReportSTDIOEntry'.
+  Property 'text' does not exist on type '{ buffer: string; }'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
