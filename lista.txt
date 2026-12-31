@@ -1,0 +1,8 @@
+capturas: 6 · 1.4 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-57/webkit-05-estante-claro-1440.png
+MS-57/webkit-05-estante-grafite-1440.png
+MS-57/webkit-06-ficha-claro-1440.png
+MS-57/webkit-06-ficha-grafite-1440.png
+MS-57/webkit-07-painel-claro-1440.png
+MS-57/webkit-07-painel-grafite-1440.png
