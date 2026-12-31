@@ -1,0 +1,4 @@
+provas/foco-ms65-salva-site (e61d04df2725f611ba12eb8a1610e95cb86d3a34): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 174 s, 36 passaram, 0 falharam, 18 pulados
