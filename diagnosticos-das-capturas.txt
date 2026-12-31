@@ -1,0 +1,51 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T20:53:28.013Z",
+    "duration": 15720.804,
+    "expected": 7,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-claro-390 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-grafite-390 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-claro-900 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-grafite-900 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "recusas": 2
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mostra a espera, informa a falha e relê a lista",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a queda da rede fecha a confirmação sem enfileirar o envio",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a ponte sem internet não mostra o comando com dados locais",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}

@@ -1,0 +1,22 @@
+capturas: 20 · 0.9 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-72/mac-carregando.png
+MS-72/mac-claro-390-ajustes.png
+MS-72/mac-claro-390-confirmar.png
+MS-72/mac-claro-390-depois.png
+MS-72/mac-claro-390-lista.png
+MS-72/mac-claro-900-ajustes.png
+MS-72/mac-claro-900-confirmar.png
+MS-72/mac-claro-900-depois.png
+MS-72/mac-claro-900-lista.png
+MS-72/mac-falha.png
+MS-72/mac-grafite-390-ajustes.png
+MS-72/mac-grafite-390-confirmar.png
+MS-72/mac-grafite-390-depois.png
+MS-72/mac-grafite-390-lista.png
+MS-72/mac-grafite-900-ajustes.png
+MS-72/mac-grafite-900-confirmar.png
+MS-72/mac-grafite-900-depois.png
+MS-72/mac-grafite-900-lista.png
+MS-72/mac-offline.png
+MS-72/mac-sem-servico.png
