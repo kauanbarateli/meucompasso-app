@@ -1,0 +1,4 @@
+provas/foco-ms67-regressao-b (7cebaa579a4173bbb9e4c198171293ef6404a458): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 176 s, 58 passaram, 0 falharam, 38 pulados
