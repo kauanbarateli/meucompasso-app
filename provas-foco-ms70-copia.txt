@@ -1,0 +1,4 @@
+provas/foco-ms70-copia (274ff510cfa30f0ee388c151258e7db5a52891cd): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 40 s, 30 passaram, 0 falharam, 0 pulados
