@@ -1,0 +1,123 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T18:06:18.390Z",
+    "duration": 50531.341,
+    "expected": 14,
+    "skipped": 8,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-chromium",
+      "teste": "a prévia respeita os ocultos, cancelar não grava e voltar recupera as colunas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a prévia respeita os ocultos, cancelar não grava e voltar recupera as colunas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "sem a arrumação anterior, voltar abre a lista e espera pela escolha",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "sem a arrumação anterior, voltar abre a lista e espera pela escolha",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "com 50 perfis, a troca explica o limite sem substituir nenhum",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "com 50 perfis, a troca explica o limite sem substituir nenhum",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "um conflito na prévia mantém a edição do outro aparelho ao confirmar o desenho",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "um conflito na prévia mantém a edição do outro aparelho ao confirmar o desenho",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "cria um perfil, escolhe os blocos e conserva a seleção",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cria um perfil, escolhe os blocos e conserva a seleção",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "reordena por teclado e anuncia a posição",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "reordena por teclado e anuncia a posição",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "edições em duas janelas pedem escolha antes de substituir a outra",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "edições em duas janelas pedem escolha antes de substituir a outra",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "protege alterações do perfil antes de fechar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "protege alterações do perfil antes de fechar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes abre os perfis por Personalizar e por Perfil do painel",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes abre os perfis por Personalizar e por Perfil do painel",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a ordem salva aparece desde a abertura com a releitura lenta",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a ordem salva aparece desde a abertura com a releitura lenta",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a ordem salva aparece desde a abertura com a releitura com falha",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a ordem salva aparece desde a abertura com a releitura com falha",
+      "status": "skipped"
+    }
+  ],
+  "falhas": []
+}
