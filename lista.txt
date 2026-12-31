@@ -1,0 +1,51 @@
+capturas: 35 · 2.8 MB
+roteiro: 5 passaram, 1 falharam, 0 pulados
+vermelho: [next] fotos-de-livros.spec.ts › troca da internet para a foto, da foto para a internet e volta à ilustrada
+Error: expect(locator).toBeHidden() failed
+
+Locator:  getByRole('dialog', { name: 'Recortar foto da capa', exact: true })
+Expected: hidden
+Received: visible
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeHidden" getByRole('dialog', { name: 'Recortar foto da capa', exact: true }) with timeout 5000ms
+  - waiting for getByRole('dialog', { name: 'Recortar foto da capa', exact: true })
+    14 × locator resolved to <dialog open="" class="dialogo biblioteca-recorte" aria-label="Recortar foto da capa">…</dialog>
+       - unexpected value "visible"
+
+MS-57/01-criar-claro-390.png
+MS-57/01-criar-claro-900.png
+MS-57/01-criar-grafite-390.png
+MS-57/01-criar-grafite-900.png
+MS-57/02-recortar-claro-900.png
+MS-57/02-recortar-grafite-900.png
+MS-57/03-foto-claro-900.png
+MS-57/03-foto-grafite-900.png
+MS-57/04-falha-claro-900.png
+MS-57/04-falha-grafite-900.png
+MS-57/05-estante-claro-900.png
+MS-57/05-estante-grafite-900.png
+MS-57/06-ficha-claro-900.png
+MS-57/06-ficha-grafite-900.png
+MS-57/07-painel-claro-900.png
+MS-57/07-painel-grafite-900.png
+MS-57/08-editar-claro-390.png
+MS-57/08-editar-claro-900.png
+MS-57/08-editar-grafite-390.png
+MS-57/08-editar-grafite-900.png
+MS-57/09-recorte-edicao-claro-900.png
+MS-57/09-recorte-edicao-grafite-900.png
+MS-57/14-lenta-claro-900.png
+MS-57/14-lenta-grafite-900.png
+MS-57/15-vazia-claro-900.png
+MS-57/15-vazia-grafite-900.png
+MS-57/16-indisponivel-claro-900.png
+MS-57/16-indisponivel-grafite-900.png
+MS-57/17-so-busca-claro-900.png
+MS-57/17-so-busca-grafite-900.png
+MS-57/18-so-foto-claro-900.png
+MS-57/18-so-foto-grafite-900.png
+MS-57/19-desligadas-claro-900.png
+MS-57/19-desligadas-grafite-900.png
+MS-57/falha-d0a7e0b63a1af556c2a3-6b22fa1bb7d53c656a71.png
