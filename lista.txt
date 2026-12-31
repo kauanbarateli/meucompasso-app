@@ -1,0 +1,6 @@
+capturas: 4 · 0.5 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+ms66/ajustes-baixar-dados-claro-1440.png
+ms66/ajustes-baixar-dados-claro-390.png
+ms66/ajustes-baixar-dados-grafite-1440.png
+ms66/ajustes-baixar-dados-grafite-390.png
