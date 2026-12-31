@@ -1,0 +1,6 @@
+provas/foco-tarefas-a-next-safari-l4e (7af3a2e79991970417594e2f63a903cc9a0eeb43): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 203 s, 36 passaram, 0 falharam, 18 pulados
+  medida 1x passou {"resposta":"entregue","contagem":{"pedido de documento":1,"início de documento":1,"pedido RSC":1,"pedido detalheDaTarefa":2,"montagem da folha":1},"eventos":["pedido de documento","início de documento","popstate","pedido detalheDaTarefa","montagem da folha","descrição escrita","pedido detalheDaTarefa","popstate","pedido RSC"]}
+  medida 1x passou {"resposta":"falha","contagem":{"pedido de documento":1,"início de documento":1,"pedido RSC":2,"pedido detalheDaTarefa":2,"montagem da folha":1},"eventos":["pedido de documento","início de documento","popstate","montagem da folha","pedido detalheDaTarefa","descrição escrita","pedido detalheDaTarefa","popstate","pedido RSC","pedido RSC"]}
