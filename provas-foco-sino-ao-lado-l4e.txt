@@ -1,0 +1,4 @@
+provas/foco-sino-ao-lado-l4e (42a6c46f593644821a5b0e065bfd1898f9a3d2b7): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 24 passaram, 0 falharam, 0 pulados
