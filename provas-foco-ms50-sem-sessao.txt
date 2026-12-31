@@ -1,0 +1,4 @@
+provas/foco-ms50-sem-sessao (ee7a7984b24ac6f243bf764984aa905f03d571c8): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 95 s, 3 passaram, 0 falharam, 0 pulados
