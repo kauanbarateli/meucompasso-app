@@ -1,0 +1,4 @@
+provas/foco-lote7-perfis (279285951027515363b627a7431e94c699a441b2): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 272 s, 80 passaram, 0 falharam, 10 pulados
