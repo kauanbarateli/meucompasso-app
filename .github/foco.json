@@ -1,0 +1,1 @@
+{"roteiros": ["ux-02.spec.ts", "pasta-de-projeto.spec.ts", "botoes-de-foto.spec.ts"], "projetos": ["next", "memoria", "safari", "next-safari"], "testes": ["packages/ui/tests/selecao-multipla.test.tsx", "packages/cliente/tests/lote.test.ts"]}
