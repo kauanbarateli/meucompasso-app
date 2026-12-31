@@ -1,0 +1,4 @@
+provas/foco-ms69-estagios (8af7bb12be5e894e6c1ed172e7fb32b8388e7e01): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 84 passaram, 0 falharam, 0 pulados
