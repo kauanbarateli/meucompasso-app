@@ -1,0 +1,4 @@
+provas/so-mac-casca-l4f (2ba78a403d8cc9ce5cfafc7bc5e00ed932c3df74): VERDE
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 332 s, 201 passaram, 0 falharam, 0 pulados
