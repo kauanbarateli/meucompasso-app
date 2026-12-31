@@ -1,0 +1,50 @@
+provas/foco-tipos-ms66b (c1366b41a7b58635cb6dfb5fb7612a858c0efedc): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  packages/ui/estilos.css:19:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+      17 │ :root:has(.estrutura, .casca-conteudo, .moldura) *,
+      18 │ .dialogo,
+    > 19 │ .dialogo * {
+         │ ^^^^^^^^^^
+      20 │   scrollbar-width: none;
+      21 │ }
+    i This selector specificity is (0, 2, 0)
+      15 │ /* Só a interface do app. O mecanismo de rolagem continua sendo o do navegador. */
+      16 │ :root:has(.estrutura, .casca-conteudo, .moldura),
+    > 17 │ :root:has(.estrutura, .casca-conteudo, .moldura) *,
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      18 │ .dialogo,
+      19 │ .dialogo * {
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  packages/ui/estilos.css:26:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      24 │ :root:has(.estrutura, .casca-conteudo, .moldura) *::-webkit-scrollbar,
+      25 │ .dialogo::-webkit-scrollbar,
+    > 26 │ .dialogo *::-webkit-scrollbar {
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      27 │   display: none;
+      28 │ }
+    i This selector specificity is (0, 2, 1)
+      23 │ :root:has(.estrutura, .casca-conteudo, .moldura)::-webkit-scrollbar,
+    > 24 │ :root:has(.estrutura, .casca-conteudo, .moldura) *::-webkit-scrollbar,
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      25 │ .dialogo::-webkit-scrollbar,
+      26 │ .dialogo *::-webkit-scrollbar {
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  packages/ui/estilos.css:981:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+      979 │ }
+      980 │
+    > 981 │ .dialogo-rodape > * {
+          │ ^^^^^^^^^^^^^^^^^^^
+      982 │   max-width: 100%;
+      983 │   align-self: center;
+    i This selector specificity is (0, 2, 0)
+      15 │ /* Só a interface do app. O mecanismo de rolagem continua sendo o do navegador. */
+      16 │ :root:has(.estrutura, .casca-conteudo, .moldura),
+    > 17 │ :root:has(.estrutura, .casca-conteudo, .moldura) *,
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
