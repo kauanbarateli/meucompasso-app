@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/aplicativo-de-fora.test.ts", "apps/web/tests/acesso-cruzado.banco.test.ts", "apps/web/tests/inventario.banco.test.ts", "apps/web/tests/ordem-da-exclusao.banco.test.ts", "apps/web/tests/eliminacao-com-dados.banco.test.ts", "infra/publicacao/tests/migracoes.test.ts", "apps/web/tests/exportadores.test.ts", "apps/web/tests/textos.test.ts"]}
