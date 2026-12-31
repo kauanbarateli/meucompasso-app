@@ -1,0 +1,86 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:51:34.915Z",
+    "duration": 14791.062,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "direto": "/ajustes/perfil",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/aparencia",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/menu",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/areas",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/atalhos",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/avisos",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/alertas",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/widget-mac",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/captura-mac",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/conexoes",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/timbro",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/dispositivos",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/inteligencia-artificial",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/agentes",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/baixar-dados",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/suporte",
+      "voltou": true
+    },
+    {
+      "direto": "/ajustes/excluir-conta",
+      "voltou": true
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Cada endereço direto do pacote recarrega a subpágina e Voltar devolve o foco",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
