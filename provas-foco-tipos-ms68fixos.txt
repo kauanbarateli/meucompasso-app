@@ -1,0 +1,4 @@
+provas/foco-tipos-ms68fixos (211978000362f1a9d0ae5efbe67ee0e60ff306ec): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
