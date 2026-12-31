@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms44-final (c68494bcbca8748d0351681579d5535f2c6b86ad): VERDE
+minutos: 8
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 428 s, 19 passaram, 0 falharam, 1 pulados
