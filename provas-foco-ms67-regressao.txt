@@ -1,0 +1,13 @@
+provas/foco-ms67-regressao (d3da850b66b36a89091be63df9454619f22a3347): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 63 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ../../modules/projetos/lib/bloco.tsx(70,17): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; capa_pendente_id: stri
+  Types of property 'cena' are incompatible.
+  Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  ../../modules/projetos/lib/pagina.tsx(181,28): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; ... 4 more ...; inic
+  Types of property 'cena' are incompatible.
+  Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
