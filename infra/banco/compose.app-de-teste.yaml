@@ -1,0 +1,9 @@
+# Acrescenta ao compose.yaml, só para o banco do app de teste: os dados ficam em um volume com
+# nome, do projeto daquela instalação, e sobrevivem a parar, recriar e reiniciar o computador.
+services:
+  banco:
+    volumes:
+      - dados:/var/lib/postgresql
+
+volumes:
+  dados:
