@@ -1,0 +1,1 @@
+[{"point":{"x":157,"y":1058,"kind":"caixa","hit":true,"phase":"entrada"},"down":[["selecao","entrada",[0]]]},{"point":{"x":157,"y":1058,"kind":"caixa","hit":true,"phase":"entrada"},"down":[["selecao","entrada",[0]]]},{"point":{"x":160.5,"y":1058,"kind":"titulo","hit":true,"phase":"entrada"},"down":[["item-lista-titulo","entrada",[0]]]}]
