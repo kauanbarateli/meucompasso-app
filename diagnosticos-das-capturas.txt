@@ -1,0 +1,373 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:49:29.547Z",
+    "duration": 21048.219,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nome": "ajustes-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "ajustes-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "ajustes-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "ajustes-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "ajustes-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "ajustes-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "perfil-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "perfil-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "perfil-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "perfil-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "perfil-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "perfil-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "destino": "/ajustes/perfil",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "nome": "aparencia-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "aparencia-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "aparencia-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "aparencia-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "aparencia-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "aparencia-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "destino": "/ajustes/aparencia",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "nome": "menu-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "menu-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "menu-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "menu-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "menu-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "menu-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "destino": "/ajustes/menu",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/areas",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "nome": "atalhos-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "atalhos-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "atalhos-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "atalhos-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "atalhos-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "atalhos-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "destino": "/ajustes/atalhos",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/avisos",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/alertas",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/widget-mac",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/captura-mac",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "nome": "conexoes-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "conexoes-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "conexoes-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "conexoes-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "conexoes-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "conexoes-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "destino": "/ajustes/conexoes",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/timbro",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/dispositivos",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "nome": "inteligencia-artificial-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "destino": "/ajustes/inteligencia-artificial",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/agentes",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/baixar-dados",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/suporte",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "destino": "/ajustes/excluir-conta",
+      "casca": "memoria",
+      "voltou": true
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes, subpáginas e retorno ao controle de origem",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
