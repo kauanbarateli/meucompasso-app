@@ -1,0 +1,125 @@
+{
+  "falha": "arquivo-corrompido",
+  "tarefasNaOrigem": 3000,
+  "aprovado": true,
+  "conferencias": [
+    {
+      "confere": "o ponto com o trecho alterado é recusado",
+      "ok": true
+    },
+    {
+      "confere": "o ponto com um arquivo alterado é recusado e a linha é contada",
+      "ok": true
+    },
+    {
+      "confere": "nenhuma sessão, token ou código voltou",
+      "ok": true
+    },
+    {
+      "confere": "25 tabelas iguais ao esperado, linha a linha",
+      "ok": true
+    },
+    {
+      "confere": "a conta B entra com a mesma senha",
+      "ok": true
+    },
+    {
+      "confere": "1 linhas de arquivo, cada uma com o conteúdo dela, menos 1 contada como falta",
+      "ok": true
+    },
+    {
+      "confere": "uma sessão aberta antes da falha não vale mais",
+      "ok": true
+    },
+    {
+      "confere": "a conta A entra de novo com a mesma senha",
+      "ok": true
+    }
+  ],
+  "recusaSemEscolhaExplicita": "Recusado o ponto 3. Objeto corrompido ou de outra chave no destino: trechos/00000003-7591df04daf08cff. O ponto íntegro mais novo antes dele é o ponto 2, de 50 minutos: peça por número.",
+  "perdaDeDados": {
+    "ponto": 2,
+    "cobertoAte": "2026-03-16T12:30:00.000Z",
+    "idadeDoPontoMinutos": 50,
+    "dentroDos60Minutos": true,
+    "gravacoesSinteticasPerdidas": 1,
+    "arquivosSinteticosPerdidos": 2,
+    "exclusoesReaplicadas": 0,
+    "exclusoesSemEfeito": 0,
+    "arquivos": {
+      "restaurados": 1,
+      "linhasSemArquivo": 1,
+      "versoesAntigasSemArquivo": 0,
+      "arquivosSemLinha": 0,
+      "porConta": [
+        {
+          "owner_id": "201f6ae9-421b-4dfc-b51a-347a37ba6c90",
+          "linhasSemArquivo": 1,
+          "versoesAntigasSemArquivo": 0,
+          "arquivosSemLinha": 0
+        }
+      ]
+    }
+  },
+  "avisosParaQuemRestaura": [
+    "Todas as sessões, tokens e códigos foram derrubados: cada pessoa entra de novo, no navegador e em cada aparelho.",
+    "Senha e e-mail trocados depois de 2026-03-16T12:30:00.000Z voltaram ao valor antigo: avise quem fez a troca."
+  ],
+  "tempoForaDoAr": {
+    "ambienteNovoMs": 2181,
+    "restauracaoMs": 710
+  },
+  "conferenciaDosPontos": [
+    {
+      "ponto": 1,
+      "tipo": "completa",
+      "duracaoMs": 542,
+      "bancoBytesMaximoAmostrado": 14186175,
+      "bancoComWalBytesMaximoAmostrado": 47740607,
+      "falhaDoTrecho": null
+    },
+    {
+      "ponto": 2,
+      "tipo": "trecho",
+      "duracaoMs": 518,
+      "bancoBytesMaximoAmostrado": 14202559,
+      "bancoComWalBytesMaximoAmostrado": 47756991,
+      "falhaDoTrecho": null
+    },
+    {
+      "ponto": 3,
+      "tipo": "trecho",
+      "duracaoMs": 453,
+      "bancoBytesMaximoAmostrado": 14202559,
+      "bancoComWalBytesMaximoAmostrado": 47756991,
+      "falhaDoTrecho": null
+    }
+  ],
+  "bytes": {
+    "saidaDaOrigemPorCopia": [
+      {
+        "tipo": "completa",
+        "bytesDoBanco": 3843300,
+        "bytesDeArquivos": 50,
+        "mudancas": 3081
+      },
+      {
+        "tipo": "trecho",
+        "bytesDoBanco": 6405,
+        "bytesDeArquivos": 0,
+        "mudancas": 3
+      },
+      {
+        "tipo": "trecho",
+        "bytesDoBanco": 9537,
+        "bytesDeArquivos": 22,
+        "mudancas": 19
+      }
+    ],
+    "noDestino": {
+      "completas": 184814,
+      "trechos": 1480,
+      "arquivos": 228
+    }
+  }
+}
