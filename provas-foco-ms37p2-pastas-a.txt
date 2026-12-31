@@ -1,0 +1,4 @@
+provas/foco-ms37p2-pastas-a (a34ca639b52dad788037f1f9a130b72d5230a1b2): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 278 s, 34 passaram, 0 falharam, 32 pulados
