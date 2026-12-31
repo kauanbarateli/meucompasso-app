@@ -1,0 +1,1506 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T18:27:06.261Z",
+    "duration": 66284.716,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "name": "painel-claro-390",
+      "overflows": [],
+      "words": 121,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none",
+      "copy": "Visão geral Boa tarde, Clara. quarta-feira, 18 de março de 2026 Pendentes Capturar Confirme seu e-mail. Se você esquecer a senha antes de confirmar, pode perder o acesso à conta. Confirme no navegador, em Meu perfil. Confirmar no navegador Dispensar aviso Projetos Nenhum projeto em andamento. Ver projetos Seu dia Nenhuma prioridade para hoje. Ver agenda Finanças Qual é a próxima conta? Adicionar conta Leitura atual Qual livro você está lendo? Adicionar livro Hábitos Nenhum hábito ainda. Novo hábito Agenda S 16 T 17 Q 18 Q 19 S 20 S 21 D 22 Adicionar compromisso Tarefas de hoje Nenhuma tarefa para hoje. Adicionar tarefa Drive 0 bytes usados, 0 bytes na lixeira Abrir Drive Orçamento Sem limite definido. Configurar conexões"
+    },
+    {
+      "name": "painel-grafite-390",
+      "overflows": [],
+      "words": 121,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none"
+    },
+    {
+      "name": "painel-claro-1440",
+      "overflows": [],
+      "words": 121,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none",
+      "copy": "Visão geral Boa tarde, Clara. quarta-feira, 18 de março de 2026 Pendentes Capturar Confirme seu e-mail. Se você esquecer a senha antes de confirmar, pode perder o acesso à conta. Confirme no navegador, em Meu perfil. Confirmar no navegador Dispensar aviso Projetos Nenhum projeto em andamento. Ver projetos Seu dia Nenhuma prioridade para hoje. Ver agenda Finanças Qual é a próxima conta? Adicionar conta Leitura atual Qual livro você está lendo? Adicionar livro Hábitos Nenhum hábito ainda. Novo hábito Agenda S 16 T 17 Q 18 Q 19 S 20 S 21 D 22 Adicionar compromisso Tarefas de hoje Nenhuma tarefa para hoje. Adicionar tarefa Drive 0 bytes usados, 0 bytes na lixeira Abrir Drive Orçamento Sem limite definido. Configurar conexões"
+    },
+    {
+      "name": "painel-grafite-1440",
+      "overflows": [],
+      "words": 121,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none"
+    },
+    {
+      "links": [
+        "/",
+        "/tarefas",
+        "/agenda",
+        "/habitos",
+        "/projetos",
+        "/notas",
+        "/drive",
+        "/biblioteca",
+        "/estudos",
+        "/financas",
+        "/capturas",
+        "/ajustes"
+      ]
+    },
+    {
+      "name": "tarefas-claro-390",
+      "overflows": [],
+      "words": 16,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Tarefas Q uarta-feira, 18 de março Nova tarefa Lista Quadro Nenhuma tarefa nesta lista. Adicionar tarefa"
+    },
+    {
+      "name": "tarefas-grafite-390",
+      "overflows": [],
+      "words": 16,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "tarefas-claro-1440",
+      "overflows": [],
+      "words": 23,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Tarefas Q uarta-feira, 18 de março Nova tarefa Todas Hoje Próximas Concluídas Lista Quadro Criar no ClickUp Nenhuma tarefa nesta lista. Adicionar tarefa"
+    },
+    {
+      "name": "tarefas-grafite-1440",
+      "overflows": [],
+      "words": 23,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "agenda-claro-390",
+      "overflows": [],
+      "words": 29,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Agenda Novo evento Calendários Março de 2026 Hoje Mês Semana Dia Nenhum compromisso nesta semana. seg 16 ter 17 qua 18 qui 19 sex 20 sáb 21 dom 22"
+    },
+    {
+      "name": "agenda-grafite-390",
+      "overflows": [],
+      "words": 29,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "agenda-claro-1440",
+      "overflows": [],
+      "words": 124,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Agenda Novo evento Março de 2026 S T Q Q S S D 23 24 25 26 27 28 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 1 2 3 Paixão de Cristo 4 5 Hoje Ver dia Sem outros compromissos hoje. Google · Ajustes Conexões Feriados nacionais Março de 2026 Hoje Mês Semana Dia Nenhum compromisso nesta semana. UTC-3 seg 16 ter 17 qua 18 qui 19 sex 20 sáb 21 dom 22 00:00 01:00 02:00 03:00 04:00 05:00 06:00 07:00 08:00 09:00 10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00 20:00 21:00 22:00 23:00 Reuniões Trabalho Estudos Pessoal"
+    },
+    {
+      "name": "agenda-grafite-1440",
+      "overflows": [],
+      "words": 124,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "habitos-claro-390",
+      "overflows": [],
+      "words": 12,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Hábitos quarta-feira, 18 de março Vamos começar? Nenhum hábito ainda Criar hábito"
+    },
+    {
+      "name": "habitos-grafite-390",
+      "overflows": [],
+      "words": 12,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "habitos-claro-1440",
+      "overflows": [],
+      "words": 15,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Hábitos quarta-feira, 18 de março Personagem Novo hábito Vamos começar? Nenhum hábito ainda Criar hábito"
+    },
+    {
+      "name": "habitos-grafite-1440",
+      "overflows": [],
+      "words": 15,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "projetos-claro-390",
+      "overflows": [],
+      "words": 23,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none",
+      "copy": "Projetos Novo projeto Em andamento 0 projetos Nenhum projeto em andamento. Próximas entregas Nenhuma entrega prevista. Materiais recentes Nenhum material ligado a projetos."
+    },
+    {
+      "name": "projetos-grafite-390",
+      "overflows": [],
+      "words": 23,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none"
+    },
+    {
+      "name": "projetos-claro-1440",
+      "overflows": [],
+      "words": 23,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none",
+      "copy": "Projetos Novo projeto Em andamento 0 projetos Nenhum projeto em andamento. Próximas entregas Nenhuma entrega prevista. Materiais recentes Nenhum material ligado a projetos."
+    },
+    {
+      "name": "projetos-grafite-1440",
+      "overflows": [],
+      "words": 23,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none"
+    },
+    {
+      "name": "notas-claro-390",
+      "overflows": [],
+      "words": 13,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Notas Nova nota Notas Não foi possível carregar as notas. Tentar de novo"
+    },
+    {
+      "name": "notas-grafite-390",
+      "overflows": [],
+      "words": 13,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "notas-claro-1440",
+      "overflows": [],
+      "words": 13,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Notas Nova nota Notas Não foi possível carregar as notas. Tentar de novo"
+    },
+    {
+      "name": "notas-grafite-1440",
+      "overflows": [],
+      "words": 13,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "drive-claro-390",
+      "overflows": [],
+      "words": 33,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none",
+      "copy": "Drive Nova pasta Adicionar arquivo Meus arquivos Lixeira Pesquisar no Gmail Envio de arquivos desativado. Esta pasta está vazia. Google Drive Nenhuma conta Google conectada. Espaço usado 0 bytes 0 bytes na lixeira"
+    },
+    {
+      "name": "drive-grafite-390",
+      "overflows": [],
+      "words": 33,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none"
+    },
+    {
+      "name": "drive-claro-1440",
+      "overflows": [],
+      "words": 33,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none",
+      "copy": "Drive Nova pasta Adicionar arquivo Meus arquivos Lixeira Pesquisar no Gmail Envio de arquivos desativado. Esta pasta está vazia. Google Drive Nenhuma conta Google conectada. Espaço usado 0 bytes 0 bytes na lixeira"
+    },
+    {
+      "name": "drive-grafite-1440",
+      "overflows": [],
+      "words": 33,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 1,
+      "scroll": "none"
+    },
+    {
+      "name": "biblioteca-claro-390",
+      "overflows": [],
+      "words": 42,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none",
+      "copy": "Biblioteca Adicionar livro Adicionar filme ou série Nenhum livro na estante. Adicionar livro Ritmo de leitura 16 a 22 de março 0 min 0 dias de leitura Minutos por dia Ver em tabela seg ter qua qui sex sáb dom Última sessão —"
+    },
+    {
+      "name": "biblioteca-grafite-390",
+      "overflows": [],
+      "words": 42,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none"
+    },
+    {
+      "name": "biblioteca-claro-1440",
+      "overflows": [],
+      "words": 42,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none",
+      "copy": "Biblioteca Adicionar livro Adicionar filme ou série Nenhum livro na estante. Adicionar livro Ritmo de leitura 16 a 22 de março 0 min 0 dias de leitura Minutos por dia Ver em tabela seg ter qua qui sex sáb dom Última sessão —"
+    },
+    {
+      "name": "biblioteca-grafite-1440",
+      "overflows": [],
+      "words": 42,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none"
+    },
+    {
+      "name": "estudos-claro-390",
+      "overflows": [],
+      "words": 9,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Estudos Novo curso Você ainda não criou um curso."
+    },
+    {
+      "name": "estudos-grafite-390",
+      "overflows": [],
+      "words": 9,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "estudos-claro-1440",
+      "overflows": [],
+      "words": 9,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Estudos Novo curso Você ainda não criou um curso."
+    },
+    {
+      "name": "estudos-grafite-1440",
+      "overflows": [],
+      "words": 9,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "financas-claro-390",
+      "overflows": [],
+      "words": 131,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none",
+      "copy": "Finanças Março de 2026 Novo lançamento Visão geral Orçamento Contas Saldo em contas Sem saldo Entradas R$ 0,00 Saídas R$ 0,00 No mês R$ 0,00 Fatura do cartão R$ 0,00 Saldo após a fatura Sem saldo Lançamentos recentes Importar extrato Nenhum lançamento neste mês. A pagar em março Nenhuma conta a pagar neste mês. Total a pagar R$ 0,00 Orçamento Sem limite definido. Definir limites Cada parcela conta no mês do pagamento. Gastos acumulados Semana Mês R$ 0,00 Nenhum gasto neste período. Metas Nenhuma meta ainda. Nova meta Aportes não movem dinheiro nem alteram o saldo. Previsão de março Previsões não entram no saldo nem no resultado. A receber Nenhum valor a receber neste mês. Falta receber R$ 0,00 Falta pagar, com as vencidas R$ 0,00 Contas bancárias Adicionar conta bancária"
+    },
+    {
+      "name": "financas-grafite-390",
+      "overflows": [],
+      "words": 131,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none"
+    },
+    {
+      "name": "financas-claro-1440",
+      "overflows": [],
+      "words": 131,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none",
+      "copy": "Finanças Março de 2026 Novo lançamento Visão geral Orçamento Contas Saldo em contas Sem saldo Entradas R$ 0,00 Saídas R$ 0,00 No mês R$ 0,00 Fatura do cartão R$ 0,00 Saldo após a fatura Sem saldo Lançamentos recentes Importar extrato Nenhum lançamento neste mês. A pagar em março Nenhuma conta a pagar neste mês. Total a pagar R$ 0,00 Orçamento Sem limite definido. Definir limites Cada parcela conta no mês do pagamento. Gastos acumulados Semana Mês R$ 0,00 Nenhum gasto neste período. Metas Nenhuma meta ainda. Nova meta Aportes não movem dinheiro nem alteram o saldo. Previsão de março Previsões não entram no saldo nem no resultado. A receber Nenhum valor a receber neste mês. Falta receber R$ 0,00 Falta pagar, com as vencidas R$ 0,00 Contas bancárias Adicionar conta bancária"
+    },
+    {
+      "name": "financas-grafite-1440",
+      "overflows": [],
+      "words": 131,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 0,
+      "scroll": "none"
+    },
+    {
+      "name": "capturas-claro-390",
+      "overflows": [],
+      "words": 12,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Capturas Capturar Não foi possível abrir As capturas continuam guardadas. Tentar novamente"
+    },
+    {
+      "name": "capturas-grafite-390",
+      "overflows": [],
+      "words": 12,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "capturas-claro-1440",
+      "overflows": [],
+      "words": 12,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Capturas Capturar Não foi possível abrir As capturas continuam guardadas. Tentar novamente"
+    },
+    {
+      "name": "capturas-grafite-1440",
+      "overflows": [],
+      "words": 12,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Abas",
+      "status": "expected"
+    },
+    {
+      "name": "ajustes-claro-390",
+      "overflows": [],
+      "words": 136,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Meu perfil Links e segurança Aparência Tema e imagem do Painel Menu lateral Áreas Visibilidade e acesso Atalhos do teclado Avisos Alertas neste Mac Widget neste Mac Captura neste Mac Contas e conexões Timbro Transcrições automáticas Dispositivos Aparelhos de transcrição Inteligência artificial Agentes conectados Baixar meus dados Ajuda e suporte Excluir conta Baixe seus dados antes de excluir Meu perfil CS Clara Sintética Editar perfil e foto E-mail clara@exemplo.invalid Idioma Português do Brasil Fuso horário São Paulo (UTC−3) Confirme seu e-mail. Se você esquecer a senha antes de confirmar, pode perder o acesso à conta. Confirme no navegador, em Meu perfil. Confirmar no navegador Dispensar aviso Aparência Perfil do painel Visão geral Tema Transparência Reduzir movimento O sistema também reduz o movimento. Imagem do Painel Padrão da conta Escolher imagem do Painel"
+    },
+    {
+      "name": "ajustes-grafite-390",
+      "overflows": [],
+      "words": 136,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-claro-1440",
+      "overflows": [],
+      "words": 136,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Meu perfil Links e segurança Aparência Tema e imagem do Painel Menu lateral Áreas Visibilidade e acesso Atalhos do teclado Avisos Alertas neste Mac Widget neste Mac Captura neste Mac Contas e conexões Timbro Transcrições automáticas Dispositivos Aparelhos de transcrição Inteligência artificial Agentes conectados Baixar meus dados Ajuda e suporte Excluir conta Baixe seus dados antes de excluir Meu perfil CS Clara Sintética Editar perfil e foto E-mail clara@exemplo.invalid Idioma Português do Brasil Fuso horário São Paulo (UTC−3) Confirme seu e-mail. Se você esquecer a senha antes de confirmar, pode perder o acesso à conta. Confirme no navegador, em Meu perfil. Confirmar no navegador Dispensar aviso Aparência Perfil do painel Visão geral Tema Transparência Reduzir movimento O sistema também reduz o movimento. Imagem do Painel Padrão da conta Escolher imagem do Painel"
+    },
+    {
+      "name": "ajustes-grafite-1440",
+      "overflows": [],
+      "words": 136,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-perfil-claro-390",
+      "overflows": [],
+      "words": 61,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Meu perfil CS Clara Sintética Editar perfil e foto E-mail clara@exemplo.invalid Idioma Português do Brasil Fuso horário São Paulo (UTC−3) Confirme seu e-mail. Se você esquecer a senha antes de confirmar, pode perder o acesso à conta. Confirme no navegador, em Meu perfil. Confirmar no navegador Dispensar aviso Links do Painel Portfólio LinkedIn Instagram"
+    },
+    {
+      "name": "ajustes-perfil-grafite-390",
+      "overflows": [],
+      "words": 61,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-perfil-claro-1440",
+      "overflows": [],
+      "words": 61,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Meu perfil CS Clara Sintética Editar perfil e foto E-mail clara@exemplo.invalid Idioma Português do Brasil Fuso horário São Paulo (UTC−3) Confirme seu e-mail. Se você esquecer a senha antes de confirmar, pode perder o acesso à conta. Confirme no navegador, em Meu perfil. Confirmar no navegador Dispensar aviso Links do Painel Portfólio LinkedIn Instagram"
+    },
+    {
+      "name": "ajustes-perfil-grafite-1440",
+      "overflows": [],
+      "words": 61,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-aparencia-claro-390",
+      "overflows": [],
+      "words": 31,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Aparência Perfil do painel Visão geral Tema Transparência Reduzir movimento O sistema também reduz o movimento. Imagem do Painel Padrão da conta Escolher imagem do Painel"
+    },
+    {
+      "name": "ajustes-aparencia-grafite-390",
+      "overflows": [],
+      "words": 31,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-aparencia-claro-1440",
+      "overflows": [],
+      "words": 31,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Aparência Perfil do painel Visão geral Tema Transparência Reduzir movimento O sistema também reduz o movimento. Imagem do Painel Padrão da conta Escolher imagem do Painel"
+    },
+    {
+      "name": "ajustes-aparencia-grafite-1440",
+      "overflows": [],
+      "words": 31,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-menu-claro-390",
+      "overflows": [],
+      "words": 56,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Menu lateral Formato Índice Áreas em grupos Cápsula Atalhos à vista Veleiro Botão flutuante Borda Aba na lateral Seus atalhos Editar Até cinco atalhos. No celular, a Cápsula mostra os três primeiros. Painel Tarefas Agenda Projetos Hábitos Resumos no menu Próximo horário, leitura e avanço em projetos e hábitos. Restaurar padrão"
+    },
+    {
+      "name": "ajustes-menu-grafite-390",
+      "overflows": [],
+      "words": 56,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-menu-claro-1440",
+      "overflows": [],
+      "words": 56,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Menu lateral Formato Índice Áreas em grupos Cápsula Atalhos à vista Veleiro Botão flutuante Borda Aba na lateral Seus atalhos Editar Até cinco atalhos. No celular, a Cápsula mostra os três primeiros. Painel Tarefas Agenda Projetos Hábitos Resumos no menu Próximo horário, leitura e avanço em projetos e hábitos. Restaurar padrão"
+    },
+    {
+      "name": "ajustes-menu-grafite-1440",
+      "overflows": [],
+      "words": 56,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-areas-claro-390",
+      "overflows": [],
+      "words": 37,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Áreas Ocultar tira a área do menu. Desativar interrompe comandos, avisos, conexões e tarefas em segundo plano. Painel É a tela inicial. Biblioteca Ocultar do menu Desativar Projetos Ocultar do menu Desativar"
+    },
+    {
+      "name": "ajustes-areas-grafite-390",
+      "overflows": [],
+      "words": 37,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-areas-claro-1440",
+      "overflows": [],
+      "words": 37,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Áreas Ocultar tira a área do menu. Desativar interrompe comandos, avisos, conexões e tarefas em segundo plano. Painel É a tela inicial. Biblioteca Ocultar do menu Desativar Projetos Ocultar do menu Desativar"
+    },
+    {
+      "name": "ajustes-areas-grafite-1440",
+      "overflows": [],
+      "words": 37,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-atalhos-claro-390",
+      "overflows": [],
+      "words": 108,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Atalhos do teclado ⌘K abre a busca. Atalhos ficam inativos ao digitar. Capturar ⌥⇧C Trocar Tirar Nova tarefa ⌥⇧T Trocar Tirar Concluir ou reabrir a tarefa em foco ⌥⇧Enter Trocar Tirar Alternar entre Lista e Quadro ⌥⇧Q Trocar Tirar Nova nota ⌥⇧N Trocar Tirar Novo projeto ⌥⇧P Trocar Tirar Ir para Painel ⌥⇧1 Trocar Tirar Ir para Tarefas ⌥⇧2 Trocar Tirar Ir para Projetos ⌥⇧4 Trocar Tirar Ir para Notas ⌥⇧3 Trocar Tirar Configurar comandos sem atalho Restaurar os atalhos de fábrica Ações da pasta Passar para a próxima ação Tab Acionar o botão em foco Enter ou Espaço Fechar o menu Esc"
+    },
+    {
+      "name": "ajustes-atalhos-grafite-390",
+      "overflows": [],
+      "words": 108,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-atalhos-claro-1440",
+      "overflows": [],
+      "words": 108,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Atalhos do teclado ⌘K abre a busca. Atalhos ficam inativos ao digitar. Capturar ⌥⇧C Trocar Tirar Nova tarefa ⌥⇧T Trocar Tirar Concluir ou reabrir a tarefa em foco ⌥⇧Enter Trocar Tirar Alternar entre Lista e Quadro ⌥⇧Q Trocar Tirar Nova nota ⌥⇧N Trocar Tirar Novo projeto ⌥⇧P Trocar Tirar Ir para Painel ⌥⇧1 Trocar Tirar Ir para Tarefas ⌥⇧2 Trocar Tirar Ir para Projetos ⌥⇧4 Trocar Tirar Ir para Notas ⌥⇧3 Trocar Tirar Configurar comandos sem atalho Restaurar os atalhos de fábrica Ações da pasta Passar para a próxima ação Tab Acionar o botão em foco Enter ou Espaço Fechar o menu Esc"
+    },
+    {
+      "name": "ajustes-atalhos-grafite-1440",
+      "overflows": [],
+      "words": 108,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-avisos-claro-390",
+      "overflows": [],
+      "words": 39,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Avisos Avisos de tarefas Avisos de contas a pagar Receber avisos de contas a pagar por e-mail Confirme seu e-mail para receber avisos por ele. Desligar cancela os próximos avisos e mantém o histórico."
+    },
+    {
+      "name": "ajustes-avisos-grafite-390",
+      "overflows": [],
+      "words": 39,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-avisos-claro-1440",
+      "overflows": [],
+      "words": 39,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Avisos Avisos de tarefas Avisos de contas a pagar Receber avisos de contas a pagar por e-mail Confirme seu e-mail para receber avisos por ele. Desligar cancela os próximos avisos e mantém o histórico."
+    },
+    {
+      "name": "ajustes-avisos-grafite-1440",
+      "overflows": [],
+      "words": 39,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-alertas-claro-390",
+      "overflows": [],
+      "words": 26,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Alertas neste Mac Este Mac pode avisar na hora, mesmo sem internet. O macOS vai pedir a sua permissão. Permitir alertas"
+    },
+    {
+      "name": "ajustes-alertas-grafite-390",
+      "overflows": [],
+      "words": 26,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-alertas-claro-1440",
+      "overflows": [],
+      "words": 26,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Alertas neste Mac Este Mac pode avisar na hora, mesmo sem internet. O macOS vai pedir a sua permissão. Permitir alertas"
+    },
+    {
+      "name": "ajustes-alertas-grafite-1440",
+      "overflows": [],
+      "words": 26,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-widget-mac-claro-390",
+      "overflows": [],
+      "words": 17,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Widget neste Mac O ajuste do widget não está disponível neste Mac."
+    },
+    {
+      "name": "ajustes-widget-mac-grafite-390",
+      "overflows": [],
+      "words": 17,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-widget-mac-claro-1440",
+      "overflows": [],
+      "words": 17,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Widget neste Mac O ajuste do widget não está disponível neste Mac."
+    },
+    {
+      "name": "ajustes-widget-mac-grafite-1440",
+      "overflows": [],
+      "words": 17,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-captura-mac-claro-390",
+      "overflows": [],
+      "words": 15,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Captura neste Mac Atalho global da captura rápida Escolher atalho…"
+    },
+    {
+      "name": "ajustes-captura-mac-grafite-390",
+      "overflows": [],
+      "words": 15,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-captura-mac-claro-1440",
+      "overflows": [],
+      "words": 15,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Captura neste Mac Atalho global da captura rápida Escolher atalho…"
+    },
+    {
+      "name": "ajustes-captura-mac-grafite-1440",
+      "overflows": [],
+      "words": 15,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-conexoes-claro-390",
+      "overflows": [],
+      "words": 14,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Contas e conexões Ainda não há serviço para conectar."
+    },
+    {
+      "name": "ajustes-conexoes-grafite-390",
+      "overflows": [],
+      "words": 14,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-conexoes-claro-1440",
+      "overflows": [],
+      "words": 14,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Contas e conexões Ainda não há serviço para conectar."
+    },
+    {
+      "name": "ajustes-conexoes-grafite-1440",
+      "overflows": [],
+      "words": 14,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-timbro-claro-390",
+      "overflows": [],
+      "words": 41,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Timbro Conta ligada: Clara Sintética · clara@exemplo.invalid O Drive recebe só as transcrições autorizadas. O áudio fica no aparelho de origem. O envio automático exige autorização por calendário. Trabalho sintético Envio automático desligado Autorizar envio automático"
+    },
+    {
+      "name": "ajustes-timbro-grafite-390",
+      "overflows": [],
+      "words": 41,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-timbro-claro-1440",
+      "overflows": [],
+      "words": 41,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Timbro Conta ligada: Clara Sintética · clara@exemplo.invalid O Drive recebe só as transcrições autorizadas. O áudio fica no aparelho de origem. O envio automático exige autorização por calendário. Trabalho sintético Envio automático desligado Autorizar envio automático"
+    },
+    {
+      "name": "ajustes-timbro-grafite-1440",
+      "overflows": [],
+      "words": 41,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-dispositivos-claro-390",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Dispositivos Aparelho sintético Timbro · versão 0.1.0 · Conectado Último contato: 16/03/2026, 14:00 UTC Último recebimento nesta conta: Ainda não houve recebimento Encerrar conexão"
+    },
+    {
+      "name": "ajustes-dispositivos-grafite-390",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-dispositivos-claro-1440",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Dispositivos Aparelho sintético Timbro · versão 0.1.0 · Conectado Último contato: 16/03/2026, 14:00 UTC Último recebimento nesta conta: Ainda não houve recebimento Encerrar conexão"
+    },
+    {
+      "name": "ajustes-dispositivos-grafite-1440",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-inteligencia-artificial-claro-390",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Inteligência artificial A inteligência artificial está indisponível. Nenhuma fonte disponível. Ações propostas Não foi possível carregar as ações propostas. Tentar de novo"
+    },
+    {
+      "name": "ajustes-inteligencia-artificial-grafite-390",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-inteligencia-artificial-claro-1440",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Inteligência artificial A inteligência artificial está indisponível. Nenhuma fonte disponível. Ações propostas Não foi possível carregar as ações propostas. Tentar de novo"
+    },
+    {
+      "name": "ajustes-inteligencia-artificial-grafite-1440",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-agentes-claro-390",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Agentes conectados Claude Code e Codex usam /api/mcp . Você autoriza o acesso e confirma cada ação. Não foi possível carregar os agentes."
+    },
+    {
+      "name": "ajustes-agentes-grafite-390",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-agentes-claro-1440",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Agentes conectados Claude Code e Codex usam /api/mcp . Você autoriza o acesso e confirma cada ação. Não foi possível carregar os agentes."
+    },
+    {
+      "name": "ajustes-agentes-grafite-1440",
+      "overflows": [],
+      "words": 27,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-baixar-dados-claro-390",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Baixar meus dados A exportação da cópia local contém somente as tarefas disponíveis neste Mac. Para baixar todos os seus dados, abra Ajustes no navegador e escolha Baixar meus dados."
+    },
+    {
+      "name": "ajustes-baixar-dados-grafite-390",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-baixar-dados-claro-1440",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Baixar meus dados A exportação da cópia local contém somente as tarefas disponíveis neste Mac. Para baixar todos os seus dados, abra Ajustes no navegador e escolha Baixar meus dados."
+    },
+    {
+      "name": "ajustes-baixar-dados-grafite-1440",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-suporte-claro-390",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Ajuda e suporte Código do pedido (se apareceu) Mensagem que você vai enviar Copiar mensagem Envie do e-mail da sua conta. Não mande senhas, códigos de acesso nem seus registros."
+    },
+    {
+      "name": "ajustes-suporte-grafite-390",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-suporte-claro-1440",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Ajuda e suporte Código do pedido (se apareceu) Mensagem que você vai enviar Copiar mensagem Envie do e-mail da sua conta. Não mande senhas, códigos de acesso nem seus registros."
+    },
+    {
+      "name": "ajustes-suporte-grafite-1440",
+      "overflows": [],
+      "words": 35,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-excluir-conta-claro-390",
+      "overflows": [],
+      "words": 19,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Excluir minha conta A exclusão é feita no navegador, porque pede a sua senha."
+    },
+    {
+      "name": "ajustes-excluir-conta-grafite-390",
+      "overflows": [],
+      "words": 19,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 17,
+      "scroll": "none"
+    },
+    {
+      "name": "ajustes-excluir-conta-claro-1440",
+      "overflows": [],
+      "words": 19,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none",
+      "copy": "Ajustes Personalizar Voltar aos Ajustes Excluir minha conta A exclusão é feita no navegador, porque pede a sua senha."
+    },
+    {
+      "name": "ajustes-excluir-conta-grafite-1440",
+      "overflows": [],
+      "words": 19,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": 21,
+      "scroll": "none"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes",
+      "status": "expected"
+    },
+    {
+      "name": "novo-curso-claro-390",
+      "overflows": [],
+      "words": 10,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Novo curso Nome do curso Criar caderno Agora não Criar"
+    },
+    {
+      "name": "novo-curso-grafite-390",
+      "overflows": [],
+      "words": 10,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "novo-curso-claro-1440",
+      "overflows": [],
+      "words": 10,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Novo curso Nome do curso Criar caderno Agora não Criar"
+    },
+    {
+      "name": "novo-curso-grafite-1440",
+      "overflows": [],
+      "words": 10,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "estudos-curso-claro-390",
+      "overflows": [],
+      "words": 55,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Estudos História da arte Nenhuma matéria cadastrada Abrir Notas Matérias Sem aulas Nova matéria Aulas e revisões Nenhuma aula ou revisão planejada. Meta semanal Sem plano de estudos. Próxima prova Nenhuma prova próxima. Materiais de apoio Notas Vincular a projeto História da arte Conta no hábito Nenhum hábito disponível. Ver hábitos Novo curso Excluir curso"
+    },
+    {
+      "name": "estudos-curso-grafite-390",
+      "overflows": [],
+      "words": 55,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "estudos-curso-claro-1440",
+      "overflows": [],
+      "words": 55,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Estudos História da arte Nenhuma matéria cadastrada Abrir Notas Matérias Sem aulas Nova matéria Aulas e revisões Nenhuma aula ou revisão planejada. Meta semanal Sem plano de estudos. Próxima prova Nenhuma prova próxima. Materiais de apoio Notas Vincular a projeto História da arte Conta no hábito Nenhum hábito disponível. Ver hábitos Novo curso Excluir curso"
+    },
+    {
+      "name": "estudos-curso-grafite-1440",
+      "overflows": [],
+      "words": 55,
+      "clipped": [],
+      "extra": 0,
+      "gap": null,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "excluir-curso-claro-390",
+      "overflows": [],
+      "words": 47,
+      "clipped": [],
+      "extra": 0,
+      "gap": 89,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Excluir curso O projeto, o caderno e as notas permanecem guardados. Não foi possível carregar agora. Tente de novo. Saem da agenda as sessões de estudo futuras que não estão fixadas. Desfazer a exclusão do curso não traz o plano de estudos de volta. Cancelar Excluir curso"
+    },
+    {
+      "name": "excluir-curso-grafite-390",
+      "overflows": [],
+      "words": 47,
+      "clipped": [],
+      "extra": 0,
+      "gap": 89,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "name": "excluir-curso-claro-1440",
+      "overflows": [],
+      "words": 47,
+      "clipped": [],
+      "extra": 0,
+      "gap": 215,
+      "inset": null,
+      "scroll": "none",
+      "copy": "Excluir curso O projeto, o caderno e as notas permanecem guardados. Não foi possível carregar agora. Tente de novo. Saem da agenda as sessões de estudo futuras que não estão fixadas. Desfazer a exclusão do curso não traz o plano de estudos de volta. Cancelar Excluir curso"
+    },
+    {
+      "name": "excluir-curso-grafite-1440",
+      "overflows": [],
+      "words": 47,
+      "clipped": [],
+      "extra": 0,
+      "gap": 215,
+      "inset": null,
+      "scroll": "none"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Curso",
+      "status": "expected"
+    },
+    {
+      "width": 390,
+      "bar": "none",
+      "start": 0,
+      "height": 540,
+      "stage": "inicio",
+      "y": 0
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes a 390 px rola sem barra por teclado, roda e foco",
+      "status": "unexpected"
+    },
+    {
+      "width": 1440,
+      "bar": "none",
+      "start": 0,
+      "height": 540,
+      "stage": "inicio",
+      "y": 0
+    },
+    {
+      "width": 1440,
+      "bar": "none",
+      "start": 0,
+      "height": 540,
+      "stage": "teclado",
+      "y": 432
+    },
+    {
+      "width": 1440,
+      "bar": "none",
+      "start": 0,
+      "height": 540,
+      "stage": "roda",
+      "y": 160
+    },
+    {
+      "width": 1440,
+      "bar": "none",
+      "start": 0,
+      "height": 540,
+      "stage": "foco",
+      "y": 693
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes a 1440 px rola sem barra por teclado, roda e foco",
+      "status": "expected"
+    },
+    {
+      "menu": [
+        [
+          "NAV",
+          "none",
+          369,
+          651,
+          282
+        ],
+        [
+          "DIV",
+          "none",
+          0,
+          378,
+          378
+        ],
+        [
+          "ASIDE",
+          "none",
+          0,
+          514,
+          514
+        ]
+      ]
+    },
+    {
+      "stage": "inicio",
+      "dlg": {
+        "bar": "none",
+        "y": 0,
+        "max": 115,
+        "title": 42,
+        "footer": 278
+      }
+    },
+    {
+      "stage": "roda",
+      "dlg": {
+        "bar": "none",
+        "y": 115,
+        "max": 115,
+        "title": 42,
+        "footer": 278
+      }
+    },
+    {
+      "stage": "teclado",
+      "dlg": {
+        "bar": "none",
+        "y": 96,
+        "max": 115,
+        "title": 42,
+        "footer": 278
+      }
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Lista e janela em pouca altura",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "ms66provas",
+      "projeto": "mac-webkit",
+      "caso": "Ajustes a 390 px rola sem barra por teclado, roda e foco",
+      "linha": 125,
+      "detalhe": "Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 123 | await stage(\"inicio\"); 124 | await page.keyboard.press(\"PageDown\"); > 125 | await expect.poll(position).toBeGreaterThan(0); | ^ 126 | await stage(\"teclado\"); 127 | await top(); 128 | await page.mouse.move(width / 2, 240); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/ms66provas.spec.ts:125:33"
+    }
+  ]
+}
