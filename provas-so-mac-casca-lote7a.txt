@@ -1,0 +1,4 @@
+provas/so-mac-casca-lote7a (b8d7a3bc0db3ad5749a975ba493aec09e8ff3f95): VERDE
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 358 s, 210 passaram, 0 falharam, 0 pulados
