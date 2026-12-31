@@ -1,0 +1,4 @@
+provas/foco-ms59-menu (24b981281bf9f9eed2f74cd91381cc12ab9975b0): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 92 s, 2 passaram, 0 falharam, 4 pulados
