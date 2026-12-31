@@ -1,0 +1,498 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T05:21:01.941Z",
+    "duration": 30203.471,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-chromium",
+      "teste": "registro manual respeita a privacidade no Painel, na estante e nos detalhes",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "registro manual respeita a privacidade no Painel, na estante e nos detalhes",
+      "status": "unexpected"
+    },
+    {
+      "tema": "claro",
+      "ligado": true,
+      "leitura": [
+        "resumoDaBiblioteca",
+        "resumoDaBiblioteca",
+        "estanteDaBiblioteca",
+        "estanteDaBiblioteca",
+        "resumoDaBiblioteca",
+        "sessaoDeLeitura",
+        "historicoDeLeitura",
+        "iniciarSessaoDeLeitura",
+        "sessaoDeLeitura",
+        "pausarSessaoDeLeitura",
+        "sessaoDeLeitura",
+        "leituraAtual"
+      ],
+      "medidas": [
+        {
+          "tela": "estante",
+          "tema": "claro",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": "",
+                  "left": 431,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Iniciar leitura",
+                  "left": 483,
+                  "top": 46,
+                  "width": 136,
+                  "height": 40
+                },
+                {
+                  "acao": " Adicionar livro",
+                  "left": 631,
+                  "top": 46,
+                  "width": 145,
+                  "height": 40
+                },
+                {
+                  "acao": " Adicionar filme ou série",
+                  "left": 787,
+                  "top": 46,
+                  "width": 205,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "livro",
+          "tema": "claro",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": " Biblioteca",
+                  "left": 128,
+                  "top": 20,
+                  "width": 92,
+                  "height": 32
+                },
+                {
+                  "acao": "",
+                  "left": 638,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Iniciar leitura",
+                  "left": 690,
+                  "top": 46,
+                  "width": 136,
+                  "height": 40
+                },
+                {
+                  "acao": " Registrar leitura",
+                  "left": 838,
+                  "top": 46,
+                  "width": 154,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "pausa",
+          "tema": "claro",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": " Biblioteca",
+                  "left": 128,
+                  "top": 20,
+                  "width": 92,
+                  "height": 32
+                },
+                {
+                  "acao": "",
+                  "left": 627,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Voltar à leitura",
+                  "left": 679,
+                  "top": 46,
+                  "width": 146,
+                  "height": 40
+                },
+                {
+                  "acao": "",
+                  "left": 966,
+                  "top": 24,
+                  "width": 32,
+                  "height": 32
+                },
+                {
+                  "acao": "Retomar",
+                  "left": 399,
+                  "top": 589,
+                  "width": 106,
+                  "height": 40
+                },
+                {
+                  "acao": "Terminar",
+                  "left": 517,
+                  "top": 589,
+                  "width": 108,
+                  "height": 40
+                },
+                {
+                  "acao": "Descartar leitura",
+                  "left": 444,
+                  "top": 645,
+                  "width": 137,
+                  "height": 40
+                },
+                {
+                  "acao": " Registrar leitura",
+                  "left": 838,
+                  "top": 46,
+                  "width": 154,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "retomar",
+          "tema": "claro",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": " Biblioteca",
+                  "left": 128,
+                  "top": 20,
+                  "width": 92,
+                  "height": 32
+                },
+                {
+                  "acao": "",
+                  "left": 627,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Voltar à leitura",
+                  "left": 679,
+                  "top": 46,
+                  "width": 146,
+                  "height": 40
+                },
+                {
+                  "acao": " Registrar leitura",
+                  "left": 838,
+                  "top": 46,
+                  "width": 154,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "painel",
+          "tema": "claro",
+          "header": []
+        }
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "MS-50 · cabeçalho e leitura no Mac em claro",
+      "status": "expected"
+    },
+    {
+      "tema": "grafite",
+      "ligado": true,
+      "leitura": [
+        "resumoDaBiblioteca",
+        "resumoDaBiblioteca",
+        "estanteDaBiblioteca",
+        "estanteDaBiblioteca",
+        "resumoDaBiblioteca",
+        "sessaoDeLeitura",
+        "historicoDeLeitura",
+        "iniciarSessaoDeLeitura",
+        "sessaoDeLeitura",
+        "pausarSessaoDeLeitura",
+        "sessaoDeLeitura",
+        "leituraAtual"
+      ],
+      "medidas": [
+        {
+          "tela": "estante",
+          "tema": "grafite",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": "",
+                  "left": 431,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Iniciar leitura",
+                  "left": 483,
+                  "top": 46,
+                  "width": 136,
+                  "height": 40
+                },
+                {
+                  "acao": " Adicionar livro",
+                  "left": 631,
+                  "top": 46,
+                  "width": 145,
+                  "height": 40
+                },
+                {
+                  "acao": " Adicionar filme ou série",
+                  "left": 787,
+                  "top": 46,
+                  "width": 205,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "livro",
+          "tema": "grafite",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": " Biblioteca",
+                  "left": 128,
+                  "top": 20,
+                  "width": 92,
+                  "height": 32
+                },
+                {
+                  "acao": "",
+                  "left": 638,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Iniciar leitura",
+                  "left": 690,
+                  "top": 46,
+                  "width": 136,
+                  "height": 40
+                },
+                {
+                  "acao": " Registrar leitura",
+                  "left": 838,
+                  "top": 46,
+                  "width": 154,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "pausa",
+          "tema": "grafite",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": " Biblioteca",
+                  "left": 128,
+                  "top": 20,
+                  "width": 92,
+                  "height": 32
+                },
+                {
+                  "acao": "",
+                  "left": 627,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Voltar à leitura",
+                  "left": 679,
+                  "top": 46,
+                  "width": 146,
+                  "height": 40
+                },
+                {
+                  "acao": "",
+                  "left": 966,
+                  "top": 24,
+                  "width": 32,
+                  "height": 32
+                },
+                {
+                  "acao": "Retomar",
+                  "left": 399,
+                  "top": 589,
+                  "width": 106,
+                  "height": 40
+                },
+                {
+                  "acao": "Terminar",
+                  "left": 517,
+                  "top": 589,
+                  "width": 108,
+                  "height": 40
+                },
+                {
+                  "acao": "Descartar leitura",
+                  "left": 444,
+                  "top": 645,
+                  "width": 137,
+                  "height": 40
+                },
+                {
+                  "acao": " Registrar leitura",
+                  "left": 838,
+                  "top": 46,
+                  "width": 154,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "retomar",
+          "tema": "grafite",
+          "header": [
+            {
+              "caixa": {
+                "left": 128,
+                "top": 0,
+                "width": 864,
+                "height": 132
+              },
+              "botoes": [
+                {
+                  "acao": " Biblioteca",
+                  "left": 128,
+                  "top": 20,
+                  "width": 92,
+                  "height": 32
+                },
+                {
+                  "acao": "",
+                  "left": 627,
+                  "top": 46,
+                  "width": 40,
+                  "height": 40
+                },
+                {
+                  "acao": "Voltar à leitura",
+                  "left": 679,
+                  "top": 46,
+                  "width": 146,
+                  "height": 40
+                },
+                {
+                  "acao": " Registrar leitura",
+                  "left": 838,
+                  "top": 46,
+                  "width": 154,
+                  "height": 40
+                }
+              ],
+              "gap": "12px"
+            }
+          ]
+        },
+        {
+          "tela": "painel",
+          "tema": "grafite",
+          "header": []
+        }
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "MS-50 · cabeçalho e leitura no Mac em grafite",
+      "status": "expected"
+    }
+  ]
+}
