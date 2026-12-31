@@ -1,0 +1,4 @@
+provas/foco-ms54-barrasc (32ca9e6e04eaf0506059d4dd7bbc2ed937c8ab7b): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 246 s, 71 passaram, 0 falharam, 48 pulados
