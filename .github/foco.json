@@ -1,0 +1,1 @@
+{"roteiros": ["botoes-de-foto.spec.ts", "perfil-atalhos.spec.ts", "onboarding.spec.ts", "pasta-de-projeto.spec.ts", "recorte-compartilhado.spec.ts"], "projetos": ["next", "memoria", "safari"], "testes": ["apps/mac/tests/capa-do-motor.test.ts", "apps/mac/tests/dados-do-painel.test.ts"]}
