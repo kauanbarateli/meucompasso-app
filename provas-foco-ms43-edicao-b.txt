@@ -1,0 +1,4 @@
+provas/foco-ms43-edicao-b (1135ba85ebd573f1119e15ed46b57bc0146db3ce): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 115 s, 2 passaram, 0 falharam, 0 pulados
