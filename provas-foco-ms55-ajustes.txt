@@ -1,0 +1,4 @@
+provas/foco-ms55-ajustes (da05c45d824f0b13a81f5d53e13d014646e13591): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 188 s, 29 passaram, 0 falharam, 9 pulados
