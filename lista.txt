@@ -1,0 +1,6 @@
+capturas: 4 · 0.6 MB
+roteiro: 4 passaram, 0 falharam, 0 pulados
+menu-claro-1440.png
+menu-claro-390.png
+menu-grafite-1440.png
+menu-grafite-390.png
