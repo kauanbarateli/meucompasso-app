@@ -1,0 +1,4 @@
+provas/foco-cadastro-l2base (87817ab6d88834369e5511e47d82c4bb2186042c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 173 s, 15 passaram, 0 falharam, 0 pulados
