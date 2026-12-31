@@ -1,0 +1,5 @@
+provas/so-mac-casca-ms52-b (27e60928ea22bf6641f9488633aadbd887368705): VERMELHO
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 352 s, 193 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/copia.spec.ts › o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta ⇒ Error: expect(received).toEqual(expected) // deep equality - Expected - 2 + Received + 2 Object { - "consultas": 2, + "consultas": 3, "emCurso": 0, - "maximo": 1, + "maximo": 2, } 152 | await expect(page.locator(".casca-conteudo[data-coberta]")).toHaveCount(1); 153 | await expect(page.getByText("Tarefa guardada neste Mac")).toBeHidden(); > 154 | expect(await controle.evaluate(({ contagem }) => contagem)).toEqual({ | ^ 155 | consultas: 2, 156 | emCurso: 0, 157 | maximo: 1, at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:154:63
