@@ -1,0 +1,4 @@
+provas/foco-ms37p2-projetos-b (af66ba3227edd181e36d0386f10b75110d52cd3d): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 212 s, 36 passaram, 0 falharam, 53 pulados
