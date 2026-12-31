@@ -1,0 +1,4 @@
+provas/foco-ms66rev-memoria (e9eb8092f5e4fb997bfe67f7a04e22fae28b6bcb): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 142 s, 29 passaram, 0 falharam, 12 pulados
