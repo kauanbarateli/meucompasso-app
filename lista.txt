@@ -1,0 +1,15 @@
+capturas: 1 · 0.1 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] mc30-01ms68alvosb.spec.ts › o alvo da caixa não cobre o título nem a linha vizinha
+Error: expect(locator).not.toBeChecked() failed
+
+Locator: locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Primeira' })
+Expected: not checked
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "not toBeChecked" locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Primeira' }) with timeout 5000ms
+  - waiting for locator('section').filter({ has: getByRole('heading', { name: 'Tarefas de hoje' }) }).getByRole('checkbox', { name: 'Primeira' })
+
+MS-68/alvos.png
