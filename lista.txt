@@ -1,0 +1,14 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [next] mc30-01ms68pomar.spec.ts › Do menu ao projeto com o serviço
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Tarefas de hoje' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Tarefas de hoje' })
+
