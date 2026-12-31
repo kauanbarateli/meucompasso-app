@@ -1,0 +1,4 @@
+provas/foco-ms44-menu-depois (4de4adef2613ed93f7fc37cb0040f014c53fb546): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 172 s, 30 passaram, 0 falharam, 0 pulados
