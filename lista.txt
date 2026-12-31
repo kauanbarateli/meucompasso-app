@@ -1,0 +1,95 @@
+capturas: 57 · 7.8 MB
+roteiro: 6 passaram, 3 falharam, 0 pulados
+vermelho: [next] imagens-site.spec.ts › site · botões e primeiro acesso com armazenamento desligado
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Renomear', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Renomear', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Renomear', exact: true })
+
+vermelho: [next] imagens-site.spec.ts › site · botões e primeiro acesso com armazenamento ligado
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Renomear', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Renomear', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Renomear', exact: true })
+
+vermelho: [next] imagens-site.spec.ts › site · verifica a entrada de Ajustes sem armazenamento
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('heading', { name: 'Imagem do Painel' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('heading', { name: 'Imagem do Painel' }) with timeout 5000ms
+  - waiting for getByRole('heading', { name: 'Imagem do Painel' })
+
+MS-55/site-aceite-02-pendente-claro-1440.png
+MS-55/site-aceite-02-pendente-grafite-390.png
+MS-55/site-aceite-03-texto-claro-1440.png
+MS-55/site-aceite-03-texto-grafite-390.png
+MS-55/site-aceite-04-retorno-claro-1440.png
+MS-55/site-aceite-04-retorno-grafite-390.png
+MS-55/site-busca-01-nova-claro-1440.png
+MS-55/site-busca-02-salva-claro-1440.png
+MS-55/site-busca-02-salva-grafite-390.png
+MS-55/site-busca-03-edicao-claro-1440.png
+MS-55/site-busca-04-trocada-claro-1440.png
+MS-55/site-busca-04-trocada-grafite-390.png
+MS-55/site-livro-01-criar-claro-1440.png
+MS-55/site-livro-02-editar-claro-1440.png
+MS-55/site-livro-03-salvo-claro-1440.png
+MS-55/site-livro-03-salvo-grafite-390.png
+MS-55/site-painel-00-desligado-claro-1440.png
+MS-55/site-painel-00-desligado-grafite-390.png
+MS-55/site-painel-00-ligado-claro-1440.png
+MS-55/site-painel-00-ligado-grafite-390.png
+MS-55/site-painel-01-grande-claro-1440.png
+MS-55/site-painel-02-formato-claro-1440.png
+MS-55/site-painel-03-recorte-claro-1440.png
+MS-55/site-painel-03-recorte-grafite-390.png
+MS-55/site-painel-04-aplicada-claro-1440.png
+MS-55/site-painel-04-aplicada-grafite-390.png
+MS-55/site-painel-05-queda-claro-1440.png
+MS-55/site-painel-06-trocada-claro-1440.png
+MS-55/site-painel-06-trocada-grafite-390.png
+MS-55/site-painel-07-removida-claro-1440.png
+MS-55/site-painel-07-removida-grafite-390.png
+MS-55/site-perfil-00-desligado-claro-1440.png
+MS-55/site-perfil-00-desligado-grafite-390.png
+MS-55/site-perfil-00-ligado-claro-1440.png
+MS-55/site-perfil-00-ligado-grafite-390.png
+MS-55/site-perfil-01-grande-claro-1440.png
+MS-55/site-perfil-02-formato-claro-1440.png
+MS-55/site-perfil-03-recorte-claro-1440.png
+MS-55/site-perfil-03-recorte-grafite-390.png
+MS-55/site-perfil-04-aplicada-claro-1440.png
+MS-55/site-perfil-04-aplicada-grafite-390.png
+MS-55/site-perfil-05-queda-claro-1440.png
+MS-55/site-perfil-06-trocada-claro-1440.png
+MS-55/site-perfil-06-trocada-grafite-390.png
+MS-55/site-perfil-07-removida-claro-1440.png
+MS-55/site-perfil-07-removida-grafite-390.png
+MS-55/site-projeto-01-grande-claro-1440.png
+MS-55/site-projeto-02-formato-claro-1440.png
+MS-55/site-projeto-03-recorte-claro-1440.png
+MS-55/site-projeto-03-recorte-grafite-390.png
+MS-55/site-projeto-04-aplicada-claro-1440.png
+MS-55/site-projeto-04-aplicada-grafite-390.png
+MS-55/site-projeto-05-queda-claro-1440.png
+MS-55/site-projeto-06-trocada-claro-1440.png
+MS-55/site-projeto-06-trocada-grafite-390.png
+MS-55/site-projeto-07-removida-claro-1440.png
+MS-55/site-projeto-07-removida-grafite-390.png
