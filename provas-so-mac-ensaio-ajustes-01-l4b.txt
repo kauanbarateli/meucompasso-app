@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ajustes-01-l4b (96cb27edac6f37a85feb614e631353284c6279d6): VERDE
+minutos: 6
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 315 s, 19 passaram, 0 falharam, 1 pulados
