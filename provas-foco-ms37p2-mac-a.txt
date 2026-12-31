@@ -1,0 +1,12 @@
+provas/foco-ms37p2-mac-a (581aa2c93c0df310d4a38d4a44381cebe5160471): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 306 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"agenda-visual","porProjeto":{"mac-chromium":{"ok":2,"falha":0,"pulado":1,"oscilou":0},"mac-webkit":{"ok":2,"falha":0,"pulado":1,"oscilou":0}}}
+  medida 1x passou {"nome":"drive-mac","porProjeto":{"mac-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"habitos-medidas","porProjeto":{"mac-chromium":{"ok":17,"falha":0,"pulado":2,"oscilou":0},"mac-webkit":{"ok":17,"falha":0,"pulado":2,"oscilou":0}}}
+  medida 1x passou {"nome":"habitos","porProjeto":{"mac-chromium":{"ok":28,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":28,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"ms37b-telas","porProjeto":{"mac-chromium":{"ok":5,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":5,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"painel-inicial","porProjeto":{"mac-chromium":{"ok":10,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":10,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"pasta-de-projeto","porProjeto":{"mac-chromium":{"ok":5,"falha":0,"pulado":8,"oscilou":0},"mac-webkit":{"ok":5,"falha":0,"pulado":8,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-31T03:47:31.968Z","duration":217270.829,"expected":136,"skipped":22,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
