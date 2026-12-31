@@ -1,0 +1,50 @@
+provas/foco-tipos-ms67a (385d621e181266b4f67bbb7f1d2c28e47f6b2c5c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  modules/projetos/lib/bloco.tsx(70,17): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; capa_pendente_id: string | n
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/pagina.tsx(181,28): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; ... 4 more ...; inicio: st
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/pagina.tsx(293,17): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; ... 4 more ...; inicio: st
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/tela.tsx(526,21): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; capa_pendente_id: string | n
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/bloco.tsx(70,17): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; capa_pendente_id: string | n
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/pagina.tsx(181,28): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; ... 4 more ...; inicio: st
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/pagina.tsx(293,17): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; ... 4 more ...; inicio: st
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  modules/projetos/lib/tela.tsx(526,21): error TS2375: Type '{ id: Id; version: number; nome: string; descricao: string; arquivado: boolean; capa_id: string | null; cena?: "aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined; capa_pendente_id: string | n
+    Types of property 'cena' are incompatible.
+      Type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null | undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+        Type 'undefined' is not assignable to type '"aurora" | "baleia" | "baloes" | "casario" | "dunas" | "farol" | "garca" | "trem" | null'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2481 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
