@@ -64,6 +64,14 @@ test("remover a foto pede confirmação e não tem desfazer", async ({ app, page
   const voltar = perfil.getByRole("button", { name: "Voltar" });
   await remover.click();
   await expect(voltar).toBeFocused();
+  // Sem o rodapé, os botões não podem encostar na borda de baixo da janela.
+  const respiro = () =>
+    voltar.evaluate(
+      (botao) =>
+        (botao.closest("dialog") as HTMLElement).getBoundingClientRect().bottom -
+        botao.getBoundingClientRect().bottom,
+    );
+  await expect.poll(respiro).toBeGreaterThanOrEqual(20);
   await page.keyboard.press("Escape");
   await expect(pergunta).toBeHidden();
   await expect(remover).toBeFocused();

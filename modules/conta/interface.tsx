@@ -579,7 +579,7 @@ function DialogoDoPerfil({
         </Botao>
       </DialogoCabecalho>
       {protecao.perguntando && (
-        <DialogoCorpo>
+        <DialogoCorpo className="conta-editar-pergunta">
           <PerguntaDeDescarte
             continuarRef={protecao.continuarRef}
             continuar={protecao.continuar}
@@ -588,7 +588,7 @@ function DialogoDoPerfil({
         </DialogoCorpo>
       )}
       {removendo && !protecao.perguntando && (
-        <DialogoCorpo>
+        <DialogoCorpo className="conta-editar-pergunta">
           <section className="habito-descarte" aria-labelledby="conta-remover-foto">
             <h3 id="conta-remover-foto">Remover a foto?</h3>
             <p>A foto é apagada da conta. Não dá para desfazer.</p>
