@@ -1,0 +1,28 @@
+{
+  "name": "@app/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./interface.tsx",
+    "./gravuras": "./gravuras.ts",
+    "./estilos.css": "./estilos.css",
+    "./entrada.css": "./entrada.css",
+    "./recorte-de-imagem": "./recorte-de-imagem.tsx",
+    "./confirmacao": "./confirmacao.tsx",
+    "./confirmacao.css": "./confirmacao.css",
+    "./selecao-multipla": "./selecao-multipla.tsx",
+    "./menu-de-contexto": "./menu-de-contexto.tsx",
+    "./confirmar-exclusao": "./confirmar-exclusao.tsx"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  },
+  "dependencies": {
+    "lucide-react": "1.96.0"
+  }
+}
