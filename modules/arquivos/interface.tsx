@@ -910,7 +910,7 @@ function DriveOnline({
         </nav>
       )}
       {!lixeira && !envioDisponivel && (
-        <p className="drive-recado">Arquivos ainda não estão disponíveis.</p>
+        <p className="drive-recado">O envio de arquivos está desativado. Você pode criar pastas.</p>
       )}
       {erro && (
         <p className="drive-recado drive-recado--erro" role="alert">

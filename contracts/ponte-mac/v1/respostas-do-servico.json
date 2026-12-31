@@ -1515,6 +1515,135 @@
     }
   },
   {
+    "caso": "Agenda do mês com as semanas inteiras e o dia de hoje",
+    "consulta": "mesDaAgenda",
+    "status": 200,
+    "servico": {
+      "data": {
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "mes": {
+          "starts_on": "2026-11-30",
+          "ends_before": "2027-01-04",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        },
+        "hoje": {
+          "starts_on": "2026-12-28",
+          "ends_before": "2026-12-29",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "mes": {
+          "starts_on": "2026-11-30",
+          "ends_before": "2027-01-04",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        },
+        "hoje": {
+          "starts_on": "2026-12-28",
+          "ends_before": "2026-12-29",
+          "time_zone": "America/Sao_Paulo",
+          "limited": false,
+          "occurrences": [
+            {
+              "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "original_date": "2026-12-28",
+              "title": "Compromisso sintético",
+              "category": "work",
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "has_description": false,
+              "starts_at": "2026-12-28T11:00:00.000Z",
+              "ends_at": "2026-12-28T11:30:00.000Z"
+            },
+            {
+              "busy": true,
+              "starts_at": "2026-12-28T14:00:00.000Z",
+              "ends_at": "2026-12-28T14:30:00.000Z"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
     "caso": "Agenda semanal em hora marcada, dia inteiro e horário ocupado",
     "consulta": "semanaDaAgenda",
     "status": 200,

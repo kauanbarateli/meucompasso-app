@@ -168,6 +168,39 @@ test("escolher os dias da semana, voltar a eles e trocar para vezes por semana",
   await expect(rotina(page)).not.toContainText("Dia fora dos escolhidos.");
 });
 
+test("Editar hábito mantém Salvar inteiro em 320 × 740 e acessível na janela mínima", async ({
+  page,
+  app,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByRole("button", { name: "Caminhar: editar" }).click();
+  const editor = dialogo(page, "Editar hábito");
+  await editor.getByRole("radio", { name: "Dias da semana" }).check();
+  await editor.getByRole("checkbox", { name: "Segunda-feira" }).check();
+  const save = editor.getByRole("button", { name: "Salvar" });
+  // Antes do clique, que rolaria a janela automaticamente, confira o botão inteiro.
+  const visible = () =>
+    save.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return [rect.left + 16, rect.right - 16].every((x) =>
+        [rect.top + 2, rect.bottom - 2].every((y) =>
+          button.contains(document.elementFromPoint(x, y)),
+        ),
+      );
+    });
+  await page.evaluate(() => document.fonts.ready);
+  await editor.evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(visible).toBe(true);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await save.scrollIntoViewIfNeeded();
+  await expect.poll(visible).toBe(true);
+  await app.enviando(() => save.click());
+  await expect(editor).toHaveCount(0);
+});
+
 test("editar, pausar, retomar, arquivar e desarquivar", async ({ page, app }) => {
   await abrirComHabito(page, app);
   await irParaATela(page);

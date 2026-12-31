@@ -1,5 +1,6 @@
 import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
 import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+import { versaoAtual } from "../legal/textos.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, type OpcoesDoRoteiro, test } from "./casca.ts";
 
@@ -344,7 +345,7 @@ test("capturas da Biblioteca, Painel e correção nos dois temas", async ({ page
       await expect(page.getByText("1h 35 min lidos", { exact: true })).toBeVisible();
       if (width === 1440) {
         const painel = await page.locator(".biblioteca-painel").boundingBox();
-        const capa = await page.locator(".biblioteca-painel .biblioteca-capa").boundingBox();
+        const capa = await page.locator(".biblioteca-painel .biblioteca-impressao").boundingBox();
         expect(painel?.width).toBe(486);
         expect(painel?.height).toBe(238);
         expect(capa?.width).toBe(101);
@@ -673,4 +674,202 @@ test("cria uma nota pela leitura e oferece ligá-la à mesma obra", async ({ pag
   await vinculo.getByRole("button", { name: "Ligar nota" }).click();
   await expect(vinculo).toBeHidden();
   await expect(page.getByRole("heading", { name: "Nota de leitura" })).toBeVisible();
+});
+
+// A expectativa vem do texto em vigor, independentemente da chave da tela.
+const privacidade = versaoAtual("privacidade");
+const permiteCronometro = privacidade.numero >= 3 && !privacidade.rascunho;
+
+test("registro manual respeita a privacidade no Painel, na estante e nos detalhes", async ({
+  page,
+  app,
+  casca,
+}) => {
+  const pedidos: string[] = [];
+  if (casca === "next") {
+    page.on("request", (pedido) => {
+      const caminho = new URL(pedido.url()).pathname;
+      if (caminho.startsWith("/api/v1/consultas/"))
+        pedidos.push(caminho.slice(caminho.lastIndexOf("/") + 1));
+      if (caminho === "/api/v1/comandos" && pedido.method() === "POST")
+        pedidos.push(pedido.postDataJSON().command);
+    });
+  }
+  const conferir = async (naBiblioteca: boolean) => {
+    const inicio = page.getByRole("button", {
+      name: /^(Iniciar leitura|Voltar à leitura)$/,
+      includeHidden: true,
+    });
+    if (naBiblioteca && permiteCronometro) await expect(inicio).toBeVisible();
+    else await expect(inicio).toHaveCount(0);
+    await expect(
+      page.getByRole("dialog", { name: "Sessão de leitura", includeHidden: true }),
+    ).toHaveCount(0);
+  };
+  await app.abrir();
+  await cadastrar(page);
+  await expect(page.getByText("Pág. 84 de 240", { exact: true })).toBeVisible();
+  await conferir(false);
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
+  const livro = page.getByRole("button", { name: "Design para todos", exact: true });
+  await expect(livro).toBeVisible();
+  await conferir(true);
+  await livro.click();
+  await expect(page.getByRole("heading", { name: "Detalhes do livro" })).toBeVisible();
+  await conferir(true);
+  // Nas capturas o relógio fica parado. Em empate, a memória ordena pelo id, não pela inclusão.
+  if (capturasPedidas) await page.clock.setFixedTime(new Date("2026-03-18T15:25:00Z"));
+  await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
+  const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  await janela.getByLabel("Página em que parou").fill("105");
+  await janela.getByLabel("Minutos lidos").fill("25");
+  await janela.getByRole("button", { name: "Salvar leitura" }).click();
+  await expect(janela).toBeHidden();
+  const historico = page.getByRole("list", { name: "Registros de leitura" });
+  await expect(historico.getByText("Página 105", { exact: true })).toBeVisible();
+  await conferir(true);
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  await expect(page.getByText("Pág. 105 de 240", { exact: true })).toBeVisible();
+  await conferir(false);
+
+  if (casca === "memoria") {
+    pedidos.push(
+      ...(await page.evaluate(() => [
+        ...Object.keys(window.memoria.consultasPorNome),
+        ...Object.keys(window.memoria.enviosPorNome),
+      ])),
+    );
+  }
+  expect(pedidos).toEqual(
+    expect.arrayContaining([
+      "leituraAtual",
+      "resumoDaBiblioteca",
+      "registrarLeitura",
+      "historicoDeLeitura",
+    ]),
+  );
+  if (permiteCronometro) expect(pedidos).toContain("sessaoDeLeitura");
+  else expect(pedidos.filter((nome) => /sessaoDeLeitura/i.test(nome))).toEqual([]);
+});
+
+test("leitura cronometrada retoma a pausa e repete o fim sem duplicar o registro", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A sessão e o recibo ficam no serviço.");
+  test.skip(!permiteCronometro, "A leitura em andamento exige a versão 3 de privacidade.");
+  const botao = (name: string) => page.getByRole("button", { name, exact: true });
+  await app.abrir();
+  await cadastrar(page);
+  await botao("Abrir menu").click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
+  await botao("Iniciar leitura").press("Enter");
+  const janela = page.getByRole("dialog", { name: "Sessão de leitura" });
+  await expect(janela.getByLabel("Escolha o livro")).toBeFocused();
+  await botao("Começar").click();
+  await expect(botao("Pausar")).toBeEnabled();
+  await botao("Pausar").press("Space");
+  await expect(botao("Retomar")).toBeFocused();
+  const tempo = await janela.getByRole("timer").innerText();
+  await page.keyboard.press("Escape");
+  await expect(botao("Voltar à leitura")).toBeFocused();
+  await page.reload();
+  await botao("Voltar à leitura").click();
+  await expect(janela.getByRole("timer")).toHaveText(tempo);
+  await botao("Retomar").click();
+  await expect(botao("Pausar")).toBeEnabled();
+  await botao("Terminar").click();
+  const pagina = janela.getByLabel("Em que página você parou?");
+  await expect(pagina).toBeFocused();
+  await pagina.fill("241");
+  await botao("Salvar leitura").click();
+  await expect(janela.getByRole("alert")).toContainText("total do livro");
+  await pagina.fill("105");
+  await janela.getByLabel("Minutos lidos").fill("25");
+  await app.perderProximaResposta();
+  await botao("Salvar leitura").click();
+  await expect(pagina).toHaveValue("105");
+  await botao("Tentar de novo").click();
+  await expect(janela).toBeHidden();
+  await expect(page.getByText("Página 105 de 240", { exact: true })).toBeVisible();
+  await expect(page.getByText("25 min de leitura", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Registros de leitura" })
+      .getByText("Página 105", { exact: true }),
+  ).toHaveCount(1);
+  await expect(botao("Iniciar leitura")).toBeVisible();
+});
+
+test("capas só aparecem quando a busca está disponível e a gravura reserva o espaço", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A busca e a imagem usam as rotas do site.");
+  await app.abrir();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
+  const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
+  const buscar = cadastro.getByRole("button", { name: "Buscar capas" });
+  const adicionar = page.getByRole("button", { name: "Adicionar livro", exact: true }).first();
+  await adicionar.click();
+  await expect(cadastro).toBeVisible();
+  await expect(buscar).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(cadastro).toBeHidden();
+  await page.route("**/api/v1/consultas/resumoDaBiblioteca", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    corpo.data.busca_de_capas = true;
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  const preview = "/api/v1/capas/210";
+  const title = "Mar aberto";
+  await page.route("**/api/v1/consultas/procurarCapas", async (rota) => {
+    expect(rota.request().method()).toBe("POST");
+    expect(rota.request().postDataJSON()).toEqual({ title });
+    await rota.fulfill({
+      json: {
+        data: {
+          situacao: "ok",
+          capas: [{ title, author: null, year: null, preview, cover_id: 210 }],
+        },
+      },
+    });
+  });
+  await page.route("**/api/v1/capas/*", (rota) =>
+    rota.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="130" height="200"><rect width="130" height="200"/></svg>',
+    }),
+  );
+  await page.reload();
+  await adicionar.click();
+  await cadastro.getByLabel("Título").fill(title);
+  await buscar.click();
+  await cadastro.getByRole("button", { name: /Escolher capa/ }).click();
+  await cadastro.getByRole("button", { name: "Adicionar ao painel" }).click();
+  await expect(cadastro).toBeHidden();
+  const livro = page.getByRole("button", { name: title, exact: true });
+  const capa = livro.locator(".biblioteca-impressao");
+  await expect(capa.locator("img")).toHaveAttribute("data-pronta", "true");
+  const tamanho = () => capa.evaluate((e) => [e.clientWidth, e.clientHeight]);
+  const comImagem = await tamanho();
+  await page.route("**/api/v1/capas/*", (rota) => rota.fulfill({ status: 404 }));
+  await page.reload();
+  await expect(capa.locator("img")).toBeHidden();
+  await expect(capa.locator("svg")).toBeVisible();
+  expect(await tamanho()).toEqual(comImagem);
 });

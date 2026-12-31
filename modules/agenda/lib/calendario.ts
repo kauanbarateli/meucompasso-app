@@ -4,6 +4,11 @@ import type { Semana } from "./semana.ts";
 
 type Periodo = Pick<Semana, "starts_on" | "ends_before" | "time_zone" | "occurrences" | "limited">;
 
+/** A grade de horários pode marcar blocos ocupados. O mês só lista compromissos visíveis. */
+export function semOcupados<T extends Periodo>(periodo: T): T {
+  return { ...periodo, occurrences: periodo.occurrences.filter((item) => !item.busy) };
+}
+
 /** Recebe períodos já filtrados da mesma conta. Ausência de cobertura não é uma lista vazia. */
 export function resumoDaAgenda(
   semana: Periodo,

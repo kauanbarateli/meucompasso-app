@@ -2508,6 +2508,30 @@
           "if": {
             "properties": {
               "name": {
+                "const": "mesDaAgenda"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
                 "const": "semanaDaAgenda"
               }
             }
@@ -2598,7 +2622,8 @@
                     "notas",
                     "previaDosAvisos",
                     "reservasDaTarefa",
-                    "semanaDaAgenda"
+                    "semanaDaAgenda",
+                    "mesDaAgenda"
                   ]
                 }
               }

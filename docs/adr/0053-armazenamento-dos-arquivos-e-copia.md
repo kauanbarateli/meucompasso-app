@@ -1,8 +1,34 @@
 # Escolha do armazenamento dos arquivos e da cópia independente
 
-**Estado proposto em 26/12/2026.** A aprovação cabe ao responsável pelo produto. Reconferir preços e condições na semana da decisão.
+**Arquivos em serviço: aceito em 30/12/2026. Cópia independente: proposta de 26/12/2026, ainda sem decisão.** A aprovação cabe ao responsável pelo produto. Reconferir preços e condições na semana da decisão.
+
+## Arquivos em serviço na Neon
+
+O responsável autorizou o armazenamento de objetos da Neon, no plano grátis, sem cartão, com os arquivos nos Estados Unidos. Ele fica num projeto separado do banco, `mindsail-arquivos`, na Virgínia do Norte. Se a cota de 5 GB guardados ou de 5 GB de saída por mês acabar, só os arquivos param. Isso substitui, para os arquivos, a proposta de S3 em São Paulo descrita abaixo. A origem só é ligada depois de o texto de privacidade com o fornecedor e o país ser aprovado.
+
+Prova de 30/12/2026, com arquivos fictícios num bucket privado de ensaio:
+
+| Ponto | Resultado |
+|---|---|
+| Envio direto, leitura por endereço assinado e exclusão | Atendido |
+| Tamanho diferente do assinado, para mais ou para menos | Recusado, nada é guardado |
+| Segundo envio em sequência na mesma chave (`If-None-Match: *`) | Recusado com 412 |
+| Quatro envios simultâneos na mesma chave nova | **Não atendido:** os quatro foram aceitos |
+| Tipo do conteúdo | Atendido |
+| `X-Content-Type-Options: nosniff` | **Não atendido:** o cabeçalho não vem |
+| Leitura, listagem, escrita e exclusão sem assinatura; URL de outra chave, alterada ou vencida | Recusadas |
+| CORS restrito à origem do app | Atendido depois de configurado; o bucket nasce aberto a qualquer origem |
+| Credencial de leitura sem excluir; credencial de remoção sem ler | Atendido |
+
+- A gravação condicional não é atômica. O app não depende disso: quem envia só escreve a chave de chegada, e o servidor confere o resumo do conteúdo e grava a chave final, que só ele escreve.
+- Sem `nosniff`, toda leitura sai como anexo, imagem também, e o adaptador deixou de exigir o cabeçalho. O app lê os bytes e monta a imagem sem abrir o endereço.
+- `storage:write` também exclui e não há escopo por bucket. Este projeto não guarda nada além dos arquivos.
+- O endereço do armazenamento identifica o projeto. Ele chega ao serviço e à política de conteúdo pelo ambiente e não entra no repositório.
+- Não criar branches neste projeto: os objetos se ramificam junto, e o que for apagado no principal continuaria na branch.
 
 O [ADR 0023](0023-neon-como-banco.md) mantém o banco no Neon em São Paulo. A cópia cifrada do banco e dos arquivos descrita no [ADR 0032](0032-copia-por-chaves-e-ponto-no-destino.md) fica em um acervo com credenciais próprias de gravação e leitura. A chave de cifra fica fora das contas dos provedores. O Drive usa objetos privados, chaves opacas e URLs de curta duração.
+
+## Proposta de 26/12/2026
 
 Propomos **Amazon S3 Standard em São Paulo para os arquivos e Cloudflare R2 Standard para o acervo**. Assim, um bloqueio da conta de arquivos preserva os pontos já conferidos no R2. A retomada do atendimento depende de repor os bytes disponíveis em uma origem autorizada. A diferença projetada é de cerca de US$ 0,046/mês, antes de créditos e com saída na franquia. A abertura avançada da conta AWS, indicada para escolher a região, exige forma de pagamento desde o cadastro. O plano gratuito termina em até seis meses ou ao esgotar os créditos. [Conta para 100 pessoas](../operacao/op-06-armazenamento.md#conta-mensal-para-100-pessoas) · [Abertura avançada](https://docs.aws.amazon.com/accounts/latest/reference/getting-started.html) · [Free Tier AWS](https://aws.amazon.com/free/free-tier-faqs/)
 

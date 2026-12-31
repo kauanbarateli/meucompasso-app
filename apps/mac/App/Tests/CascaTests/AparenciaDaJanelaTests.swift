@@ -1,10 +1,69 @@
 import AppKit
 import Combine
+import WebKit
 import XCTest
 @testable import Casca
 
 @MainActor
 final class AparenciaDaJanelaTests: XCTestCase {
+    func testDesfoqueCobreTodaAJanelaMesmoSemFocoEAposTrocarAPagina() throws {
+        let pagina = WKWebView(frame: NSRect(x: 0, y: 0, width: 1000, height: 680))
+        let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: pagina, autosave: nil)
+        let moldura = try XCTUnwrap(MolduraDaJanela(janela: janela, pagina: pagina))
+        let raiz = try XCTUnwrap(janela.contentView)
+        let fundo = try XCTUnwrap(raiz.subviews.first)
+        let nova = WKWebView(frame: pagina.frame)
+
+        for comFoco in [true, false] {
+            if !comFoco {
+                moldura.substituir(pagina, por: nova)
+                janela.setContentSize(NSSize(width: 950, height: 720))
+            }
+            moldura.atualizarTitulo(janela, comFoco: comFoco)
+            janela.layoutIfNeeded()
+            XCTAssertTrue(raiz.subviews.last === (comFoco ? pagina : nova))
+            XCTAssertEqual(fundo.frame, raiz.bounds)
+            #if compiler(>=6.2)
+                if #available(macOS 26, *) {
+                    let vidro = try XCTUnwrap(fundo as? NSGlassEffectView)
+                    XCTAssertEqual(vidro.style, .clear)
+                    XCTAssertEqual(vidro.cornerRadius, 0)
+                }
+            #endif
+            // Cada fração retirada do material revela a mesma fração sem desfoque.
+            XCTAssertEqual(fundo.alphaValue, 1)
+        }
+    }
+
+    #if compiler(>=6.2)
+        func testCorPassaSoPeloMaterialEPreferenciaRespeitaAsDuasRestricoes() throws {
+            guard #available(macOS 26, *) else { throw XCTSkip("O material exige macOS 26.") }
+            let ensaio = try montar()
+            let pagina = NSView()
+            let fundo = NSView()
+            ensaio.aparencia.acompanhar(pagina: pagina, fundo: fundo)
+
+            for tema in [TemaDaJanela.claro, .grafite] {
+                for ligada in [true, false] {
+                    ensaio.aparencia.seguirPreferencias(tema: tema, transparencia: ligada, reduzirMovimento: false)
+                    for acesso in [
+                        AcessibilidadeDaJanela(), .init(reduzirTransparencia: true),
+                        .init(aumentarContraste: true), .init(),
+                    ] {
+                        ensaio.observador.enviar(acesso)
+                        let solido = !ligada || acesso.reduzirTransparencia || acesso.aumentarContraste
+                        XCTAssertEqual(ensaio.janela.isOpaque, solido)
+                        XCTAssertEqual(ensaio.janela.backgroundColor.alphaComponent, solido ? 1 : 0)
+                        XCTAssertEqual(fundo.isHidden, solido)
+                        XCTAssertEqual(fundo.alphaValue, 1)
+                        XCTAssertEqual(pagina.alphaValue, solido ? 1 : 0.88, accuracy: 0.001)
+                        XCTAssertEqual(ensaio.preferencias.object(forKey: "TransparenciaDaJanela") as? Bool, ligada)
+                    }
+                }
+            }
+        }
+    #endif
+
     func testSistemaSemVidroMantemTituloSolidoEMenuExplica() throws {
         let ensaio = try montar(vidroDisponivel: false)
         XCTAssertTrue(ensaio.janela.isOpaque)
@@ -151,7 +210,7 @@ private struct EnsaioDeAparencia {
 }
 
 @MainActor
-private final class ObservadorFalso {
+final class ObservadorFalso {
     private var atual = AcessibilidadeDaJanela()
     private var mudou: (@MainActor @Sendable () -> Void)?
 

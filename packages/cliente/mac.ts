@@ -159,6 +159,7 @@ export const PARAMETROS: Record<string, Record<string, RegExp>> = {
   previsaoDoMes: { mes: MES },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  mesDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
   nota: { id: ID },
   versoesDaNota: { id: ID },
   notas: {

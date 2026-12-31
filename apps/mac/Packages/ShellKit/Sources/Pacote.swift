@@ -37,8 +37,7 @@ public struct Pacote: Sendable {
         }
         // O caminho já vem decodificado: `%2e%2e` e `%2f` aparecem aqui como `..` e `/`.
         let partes = url.path(percentEncoded: false).split(separator: "/").map(String.init)
-        // `/api/` é do serviço: não é arquivo nem tela, e nunca recebe a página no lugar.
-        guard !partes.contains(".."), !partes.contains("."), partes.first != "api" else { return nil }
+        guard !partes.contains(".."), !partes.contains(".") else { return nil }
         var nome = partes.joined(separator: "/")
         // O endereço de uma tela, como `/tarefas`, não é arquivo: quem o entende é a página.
         let semArquivo = !FileManager.default.fileExists(atPath: raiz.appendingPathComponent(nome).path)

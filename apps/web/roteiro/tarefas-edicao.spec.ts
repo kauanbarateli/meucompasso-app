@@ -410,3 +410,65 @@ for (const resposta of ["entregue", "falha"] as const) {
     }
   });
 }
+
+for (const filtered of [false, true]) {
+  test(`Desfazer conclusão devolve o foco à tarefa ${filtered ? "no filtro A fazer" : "na lista"}`, async ({
+    page,
+    app,
+  }) => {
+    await app.abrir();
+    const title = "Conferir os horários";
+    await app.tarefaDeOntem(title);
+    await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
+    const row = page.getByRole("button", { name: title, exact: true });
+    if (filtered) {
+      const filters = page.getByRole("button", { name: /^Filtros,/ });
+      if (await filters.isVisible()) await filters.click();
+      await page.getByLabel("Situação", { exact: true }).selectOption("open");
+      if (await filters.isVisible()) await page.keyboard.press("Escape");
+    }
+    const complete = page.getByRole("checkbox", { name: `Concluir ${title}` });
+    await complete.press("Space");
+    const undo = page.getByRole("button", { name: "Desfazer", exact: true });
+    await expect(undo).toBeVisible();
+    if (filtered) await expect(row).toHaveCount(0);
+    else await expect(row).toBeFocused();
+    await undo.press("Enter");
+    await expect(complete).not.toBeChecked();
+    await expect(row).toBeFocused();
+  });
+}
+
+for (const action of ["conclusão", "exclusão", "exclusão com saída do botão"]) {
+  test(`Desfazer ${action} respeita quem já mudou de foco`, async ({ page, app }) => {
+    await app.abrir();
+    const title = "Anotar as medidas";
+    await app.tarefaDeOntem(title);
+    if (action !== "conclusão") {
+      const detail = await abrirDetalhe(page, title);
+      await detail.getByRole("button", { name: "Excluir tarefa", exact: true }).click();
+      await detail.getByRole("button", { name: "Confirmar exclusão" }).click();
+      await expect(detail).toBeHidden();
+    } else {
+      await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
+      await page.getByRole("checkbox", { name: `Concluir ${title}` }).press("Space");
+    }
+    const undo = page.getByRole("button", { name: "Desfazer", exact: true });
+    await expect(undo).toBeVisible();
+    const release = await app.segurarEnvio();
+    const next = page.getByRole("button", { name: "Nova tarefa", exact: true });
+    const leave = action === "exclusão com saída do botão";
+    try {
+      await undo.press("Enter");
+      await next.focus();
+      await expect(next).toBeFocused();
+      // Mesmo se o novo controle perder o foco, a resposta não deve recuperá-lo para a tarefa.
+      if (leave) await next.blur();
+    } finally {
+      await release();
+    }
+    await expect(undo).toBeHidden();
+    await expect(page.getByRole("checkbox", { name: `Concluir ${title}` })).toBeVisible();
+    await expect(leave ? page.locator("body") : next).toBeFocused();
+  });
+}

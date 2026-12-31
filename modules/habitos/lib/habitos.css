@@ -459,6 +459,20 @@ button.habito-caixa {
   min-width: var(--mc-largura-cancelar);
 }
 
+/* Em duas fileiras de dias ou na altura mínima, preserve as ações e o aviso de validação. */
+@media (max-width: 389px) and (max-height: 780px), (max-height: 640px) {
+  .habito-janela:has(.habito-acoes) .dialogo-cabecalho {
+    padding-block: var(--mc-space-16);
+  }
+  .habito-janela:has(.habito-acoes) .dialogo-corpo {
+    gap: var(--mc-space-12);
+    padding-bottom: var(--mc-space-12);
+  }
+  .habito-janela:has(.habito-acoes) .dialogo-rodape {
+    min-height: auto;
+  }
+}
+
 .habitos-tabela .habito-circulo {
   width: 32px;
   height: 32px;
@@ -1336,8 +1350,13 @@ button.habito-postal:hover strong {
   }
 }
 @media (min-width: 1001px) {
+  /* As setas e a legenda ficam à esquerda do assistente e do botão Capturar. */
+  .habitos-mes > .habito-tarja,
+  .habitos-mes > .habito-rodape {
+    padding-inline-end: var(--mc-space-48);
+  }
   .habito-postais .habito-postal {
-    padding-right: var(--mc-space-64);
+    padding-inline-end: calc(var(--mc-space-64) + var(--mc-space-48));
   }
 }
 @media (max-width: 1000px) {

@@ -31,6 +31,11 @@
 .sugestoes-resumo h3 {
   margin: 0;
 }
+.sugestoes-resumo > h3 {
+  margin-block-start: var(--mc-space-12);
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
 /* Cabeçalho e ações ficam parados; só o corpo rola. */
 .dialogo.reuniao-dialogo[open] {
   display: grid;
@@ -83,6 +88,26 @@
   margin-inline-start: calc(-1 * var(--mc-space-12));
 }
 /* "Tarefas da reunião": um cartão com uma linha por sugestão, e a escolha à direita. */
+.reuniao-dialogo--revisao .dialogo-corpo > h3 {
+  margin: 0;
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+@media (max-height: 700px) {
+  .reuniao-dialogo--revisao > .dialogo-cabecalho {
+    padding-block: var(--mc-space-16);
+  }
+  .reuniao-dialogo--revisao > .dialogo-corpo {
+    gap: var(--mc-space-10);
+    padding-bottom: var(--mc-space-12);
+  }
+  .reuniao-dialogo--revisao .sugestao {
+    padding-block: var(--mc-space-8);
+  }
+  .reuniao-dialogo--revisao > .dialogo-rodape {
+    min-height: var(--mc-size-64);
+  }
+}
 .reuniao-dialogo--revisao .sugestoes {
   padding-inline: var(--mc-space-16);
   border: var(--mc-stroke-1) solid var(--mc-superficie-borda);

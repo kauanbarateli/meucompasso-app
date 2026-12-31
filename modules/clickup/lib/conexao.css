@@ -20,6 +20,13 @@ li.clickup-espaco {
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
 }
 
+@media (max-height: 700px) {
+  .conexoes-calendarios.clickup-conexao {
+    gap: var(--mc-space-10);
+    padding-block-start: var(--mc-space-12);
+  }
+}
+
 .clickup-conexao p {
   margin: 0;
 }

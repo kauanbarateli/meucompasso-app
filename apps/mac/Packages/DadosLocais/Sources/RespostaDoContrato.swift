@@ -373,6 +373,10 @@ enum RespostaDoContrato {
         "starts_on": dia, "ends_before": dia, "today": dia, "time_zone": fuso,
         "occurrences": Formato.lista(ocorrencia),
     ]
+    private static let periodoDaAgenda = Formato.objeto([
+        "starts_on": dia, "ends_before": dia, "time_zone": fuso,
+        "occurrences": .lista(ocorrencia), "limited": .logico,
+    ])
 
     private static let progressoDaLeitura = Formato.objeto([
         "pagina": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
@@ -1247,6 +1251,8 @@ enum RespostaDoContrato {
         ])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 },
                                    opcionais: ["google": estadoGoogle, "google_series_pending": .logico, "unsupported_time_zone": .logico, "google_write_available": .logico]),
+        "mesDaAgenda": .objeto(["today": dia, "time_zone": fuso, "hoje": periodoDaAgenda],
+                               opcionais: ["mes": periodoDaAgenda, "google_series_pending": .logico, "unsupported_time_zone": .logico]),
         "agendaDoPainel": .objeto(resumoDaAgenda, opcionais: ["google": estadoGoogle]),
         "eventosDoGoogle": .lista(eventoGoogle),
         "fotoDoParticipante": .objeto(["foto": .nulavel(.objeto([

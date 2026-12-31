@@ -10,7 +10,7 @@ import {
   gruposDoMenu,
 } from "@app/conta/dominio";
 import type { TelaRegistrada } from "@app/painel/interface";
-import { Icone } from "@app/ui";
+import { Icone, useCliqueAntesDaCarga } from "@app/ui";
 import {
   Component,
   type ReactNode,
@@ -72,6 +72,7 @@ export function MenuDaCasca() {
   const raiz = useRef<HTMLDivElement>(null);
   const filtro = useRef<HTMLInputElement>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(gatilho, "menu-lateral");
   const atraso = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultimaPagina = useRef(endereco);
   const formato = escolha.format;
@@ -247,6 +248,7 @@ export function MenuDaCasca() {
           type="button"
           className="navegador-abrir"
           ref={gatilho}
+          {...antesDaCarga}
           aria-label={aberto ? "Fechar menu" : fixo ? "Recolher menu" : "Abrir menu"}
           aria-expanded={completo}
           aria-controls="menu-destinos"

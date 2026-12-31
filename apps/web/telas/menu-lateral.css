@@ -657,6 +657,7 @@
     transition: none;
   }
 }
+:root[data-mc-vidro="solido"] .estrutura .menu:has(> .navegador),
 :root[data-mc-sem-transparencia] .estrutura .menu:has(> .navegador) {
   backdrop-filter: none;
 }

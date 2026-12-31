@@ -14,6 +14,7 @@ import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } fr
 import { CODIGOS, LIMITES, type LivroLido, novoLivro, type RegistroLido } from "../contrato.ts";
 import { CapaImpressa } from "./capa-impressa.tsx";
 import { medidas, useEnvioDeLeitura } from "./cliente.ts";
+import { EscolhaDeCapa } from "./escolha-de-capa.tsx";
 import { mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
 
 export type AcaoDeLeitura = { acionador: HTMLButtonElement } & (
@@ -74,6 +75,7 @@ export function JanelaBiblioteca({
   fechou,
   conferirEnvio,
   salvou,
+  buscaDeCapas,
   atualizeRegistro,
 }: {
   alvo: AcaoDeLeitura;
@@ -81,6 +83,7 @@ export function JanelaBiblioteca({
   fechou: (conferir: boolean) => void;
   conferirEnvio: () => Promise<unknown>;
   salvou: (recibo: Recibo, acao: AcaoDeLeitura) => void;
+  buscaDeCapas?: boolean;
   atualizeRegistro?: (id: string) => Promise<RegistroLido | undefined>;
 }) {
   const { ids, aceitesConfirmados = 0 } = useCliente();
@@ -91,6 +94,7 @@ export function JanelaBiblioteca({
   const [registro, setRegistro] = useState(registroOriginal);
   const [titulo, setTitulo] = useState("");
   const [autor, setAutor] = useState("");
+  const [capa, setCapa] = useState<number | null>(null);
   const [edicao, setEdicao] = useState("");
   const [pagina, setPagina] = useState(dizer(registroOriginal?.page));
   const [total, setTotal] = useState("");
@@ -133,7 +137,8 @@ export function JanelaBiblioteca({
         return paginaAtual !== dizer(registro?.page) || minutosAtuais !== dizer(registro?.minutes);
       if (alvo.tipo === "leitura") return Boolean(paginaAtual || minutosAtuais);
       return Boolean(
-        ler("titulo", titulo) ||
+        capa ||
+          ler("titulo", titulo) ||
           ler("autor", autor) ||
           ler("edicao", edicao) ||
           paginaAtual ||
@@ -197,6 +202,7 @@ export function JanelaBiblioteca({
         author: autor.trim() || null,
         edition: edicao.trim() || null,
         initial_page: page,
+        ...(capa && buscaDeCapas ? { cover_id: capa } : {}),
         page_count: pageCount,
       };
       if (!novoLivro.safeParse(campos).success) {
@@ -488,6 +494,15 @@ export function JanelaBiblioteca({
                 onChange={(evento) => editar(setEdicao, evento.currentTarget.value)}
               />
             </div>
+          )}
+          {novaObra && buscaDeCapas && (
+            <EscolhaDeCapa
+              titulo={titulo}
+              autor={autor}
+              valor={capa}
+              mudar={setCapa}
+              ocupado={esperando}
+            />
           )}
           {apagando && registro && registroOriginal && (
             <RegistroParaExcluir visto={registroOriginal} atual={registro} />

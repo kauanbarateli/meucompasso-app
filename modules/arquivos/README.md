@@ -14,7 +14,7 @@ Ao esvaziar a lixeira, os bytes saem da contagem do Drive de imediato e ficam no
 
 O titular permanece na fila até a remoção ou até a exclusão da conta. Na exclusão, o executor recebe só a chave opaca e o prazo.
 
-O armazenamento da web fica disponível com configuração completa de S3 e a confirmação dos cabeçalhos seguros. A remoção usa `ARMAZENAMENTO_REMOCAO_CHAVE` e `ARMAZENAMENTO_REMOCAO_SEGREDO`, diferentes da credencial de leitura e gravação. O simulador local atende em uma origem separada em desenvolvimento e teste.
+O armazenamento da web fica disponível com configuração completa de S3. Toda leitura sai como anexo, imagem também, porque o fornecedor não manda `nosniff` (ADR 0053). A remoção usa `ARMAZENAMENTO_REMOCAO_CHAVE` e `ARMAZENAMENTO_REMOCAO_SEGREDO`, diferentes da credencial de leitura e gravação. O simulador local atende em uma origem separada em desenvolvimento e teste.
 
 Provas locais
 

@@ -181,6 +181,25 @@ describe("trava de alvo", () => {
     expect(servico).not.toHaveProperty("RESPONSAVEL_PELOS_DADOS");
   });
 
+  it("o armazenamento dos arquivos vai inteiro ou não vai", () => {
+    const armazenamento = {
+      ARMAZENAMENTO_ORIGEM: "https://arquivos.exemplo.invalid",
+      ARMAZENAMENTO_REGIAO: "sintetica",
+      ARMAZENAMENTO_BUCKET: "sintetico",
+      ARMAZENAMENTO_CHAVE: "chave-sintetica",
+      ARMAZENAMENTO_SEGREDO: "segredo-sintetico",
+      ARMAZENAMENTO_REMOCAO_CHAVE: "chave-de-remocao",
+      ARMAZENAMENTO_REMOCAO_SEGREDO: "segredo-de-remocao",
+    };
+    const base = variaveisDe(banco("producao"));
+
+    expect(pedir(producao, { ...base, ...armazenamento }).servico).toMatchObject(armazenamento);
+    expect(pedir(producao, base).servico).not.toHaveProperty("ARMAZENAMENTO_ORIGEM");
+    expect(() =>
+      pedir(producao, { ...base, ...armazenamento, ARMAZENAMENTO_REMOCAO_SEGREDO: "" }),
+    ).toThrow(/ARMAZENAMENTO_REMOCAO_SEGREDO/);
+  });
+
   it("a produção não abre o cadastro sem a lista de quem pode", () => {
     const variaveis = { ...variaveisDe(banco("producao")), CADASTRO_ABERTO: "sim" };
 

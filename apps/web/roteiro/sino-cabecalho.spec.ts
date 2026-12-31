@@ -5,11 +5,9 @@ for (const largura of [320, 1440]) {
     test(`o sino e as ações cabem nos cabeçalhos em ${largura}, ${tema}`, async ({ page, app }) => {
       test.slow();
       await page.setViewportSize({ width: largura, height: 900 });
+      // A conta nova segue o sistema e reaplica a preferência ao mudar de tela.
+      await page.emulateMedia({ colorScheme: tema === "grafite" ? "dark" : "light" });
       await app.abrir();
-      await page.evaluate(
-        (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
-        tema,
-      );
       for (const nome of [
         "Painel",
         "Tarefas",
@@ -69,18 +67,26 @@ for (const largura of [320, 1440]) {
             .first();
           await expect(adicionar).toBeEnabled();
           if (largura === 320) {
-            const separacao = await page.locator(".biblioteca-titulo").evaluate((cabecalho) => {
+            const posicoes = await page.locator(".biblioteca-titulo").evaluate((cabecalho) => {
               const titulo = cabecalho.querySelector(":scope > div:first-child");
-              const acoes = cabecalho.querySelectorAll(
-                ":scope > .acao-do-cabecalho, :scope > button",
-              );
-              if (!titulo || acoes.length !== 3)
+              const sino = cabecalho.querySelector(".avisos-sino");
+              const acoes = cabecalho.querySelectorAll(":scope > button:not(.avisos-sino)");
+              if (!titulo || !sino || acoes.length !== 2)
                 throw new Error("Biblioteca: cabeçalho incompleto.");
-              return [...acoes].map(
-                (acao) => acao.getBoundingClientRect().top - titulo.getBoundingClientRect().bottom,
-              );
+              const caixaDoTitulo = titulo.getBoundingClientRect();
+              const caixaDoSino = sino.getBoundingClientRect();
+              return {
+                distancia: caixaDoSino.left - caixaDoTitulo.right,
+                mesmaLinha:
+                  caixaDoSino.top < caixaDoTitulo.bottom && caixaDoSino.bottom > caixaDoTitulo.top,
+                fimDaLinha: Math.max(caixaDoTitulo.bottom, caixaDoSino.bottom),
+                inicioDasAcoes: [...acoes].map((acao) => acao.getBoundingClientRect().top),
+              };
             });
-            for (const distancia of separacao) expect(distancia).toBeGreaterThanOrEqual(0);
+            expect(posicoes.distancia).toBeGreaterThan(0);
+            expect(posicoes.mesmaLinha).toBe(true);
+            for (const inicio of posicoes.inicioDasAcoes)
+              expect(inicio).toBeGreaterThanOrEqual(posicoes.fimDaLinha);
           }
           if (largura === 1440) {
             const posicoes = await page.locator(".biblioteca-titulo").evaluate((cabecalho) => {

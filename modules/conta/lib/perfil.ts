@@ -3,6 +3,7 @@ import type { ComandoComImpedimento, Contexto, Entidade } from "@app/servidor/mo
 import { sql } from "kysely";
 import { alteracaoDoPerfil } from "../contrato.ts";
 import type { EscolhaDoTopo } from "../dominio.ts";
+import { apagarImagens } from "./imagens.ts";
 
 interface LinhaDoPerfil {
   owner_id: string;
@@ -69,9 +70,12 @@ const perfil: Entidade = {
       );
     }
     if (Object.hasOwn(campos, "photo_id")) {
-      await sql`UPDATE account_profiles SET photo_id = ${campos.photo_id} WHERE owner_id = ${titular}`.execute(
+      const foto = campos.photo_id as string | null;
+      const anterior = (await lerPerfil({ banco, titular }))?.photo_id ?? null;
+      await sql`UPDATE account_profiles SET photo_id = ${foto} WHERE owner_id = ${titular}`.execute(
         banco,
       );
+      if (foto !== anterior) await apagarImagens({ banco, titular }, "foto_perfil", foto);
     }
     if (Object.hasOwn(campos, "links")) {
       await sql`UPDATE account_profiles SET links = ${JSON.stringify(campos.links)}::jsonb WHERE owner_id = ${titular}`.execute(

@@ -1638,6 +1638,18 @@
     }
   },
   {
+    "caso": "Agenda do mês com data de outro formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "mesDaAgenda",
+      "params": {
+        "date": "28/12/2026"
+      }
+    }
+  },
+  {
     "caso": "Agenda com data de outro formato",
     "recusa": "campo_invalido",
     "pedido": {

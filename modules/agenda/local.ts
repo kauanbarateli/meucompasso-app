@@ -14,6 +14,7 @@ import { leituraDasTarefasDoMotor } from "@app/tarefas/local";
 import {
   categoriasGoogle,
   filtroGoogle,
+  mesPedido,
   respostaDetalheDaReserva,
   respostaDetalheDoEvento,
   semanaPedida,
@@ -25,8 +26,10 @@ import {
   inicioDaSemana,
 } from "./dominio.ts";
 import {
+  gradeDoMes,
   montarAgendaDoPainel,
   montarAgendaDoSeuDia,
+  montarMes,
   montarSemana,
   type SemanaLida,
   temFusoIncompativel,
@@ -246,15 +249,24 @@ async function lerAgenda({ visao }: LeituraLocalDaAgenda, { agora, fuso, copiado
   return { lida, abertas, semFusoCompativel: eventos.length !== compromissos.length };
 }
 
+/** Se a cópia guarda a semana que começa neste dia. */
+const semanaNaCopia = (inicio: DiaCivil, hoje: DiaCivil) =>
+  inicio >= somarDias(hoje, -JANELA_DA_COPIA.antes) &&
+  inicio <= somarDias(hoje, JANELA_DA_COPIA.depois);
+
 /** A semana inteira precisa caber no que a cópia guarda: metade dela seria uma resposta errada. */
 function exigirNaJanela(data: DiaCivil, hoje: DiaCivil) {
-  const inicio = inicioDaSemana(data);
-  if (
-    inicio < somarDias(hoje, -JANELA_DA_COPIA.antes) ||
-    inicio > somarDias(hoje, JANELA_DA_COPIA.depois)
-  ) {
-    throw new AgendaForaDaCopia();
-  }
+  if (!semanaNaCopia(inicioDaSemana(data), hoje)) throw new AgendaForaDaCopia();
+}
+
+/** Das semanas da grade, as que a cópia guarda. Nulo quando não guarda nenhuma. */
+function semanasNaCopia(grade: ReturnType<typeof gradeDoMes>, hoje: DiaCivil) {
+  let { starts_on, ends_before } = grade;
+  while (starts_on < ends_before && !semanaNaCopia(starts_on, hoje))
+    starts_on = somarDias(starts_on, 7);
+  while (starts_on < ends_before && !semanaNaCopia(somarDias(ends_before, -7), hoje))
+    ends_before = somarDias(ends_before, -7);
+  return starts_on < ends_before ? { starts_on, ends_before } : undefined;
 }
 
 export async function semanaDaAgenda(
@@ -267,6 +279,27 @@ export async function semanaDaAgenda(
   exigirNaJanela(data, diaCivilDe(contexto.agora, contexto.fuso));
   const { lida, semFusoCompativel } = await lerAgenda(leitura, contexto);
   return montarSemana(lida, data, semFusoCompativel);
+}
+
+/**
+ * O mês sobre a cópia: os dias que ela não guarda ficam sem cobertura. Com `exigirInteiro`, para
+ * quem ainda alcança o serviço, a grade que não cabe inteira é recusada em vez de cortada.
+ */
+export async function mesDaAgenda(
+  leitura: LeituraLocalDaAgenda,
+  pedido: { date?: string | undefined },
+  contexto: Agora,
+  exigirInteiro = false,
+) {
+  const { date } = mesPedido.parse(pedido);
+  const hoje = diaCivilDe(contexto.agora, contexto.fuso);
+  const grade = gradeDoMes(date ?? hoje);
+  const intervalo = semanasNaCopia(grade, hoje);
+  const inteiro =
+    intervalo?.starts_on === grade.starts_on && intervalo.ends_before === grade.ends_before;
+  if (exigirInteiro && !inteiro) throw new AgendaForaDaCopia();
+  const { lida, semFusoCompativel } = await lerAgenda(leitura, contexto);
+  return montarMes(lida, { intervalo }, semFusoCompativel);
 }
 
 export async function agendaDoPainel(leitura: LeituraLocalDaAgenda, contexto: Agora) {

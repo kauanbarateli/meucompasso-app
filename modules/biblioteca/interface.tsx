@@ -43,6 +43,7 @@ import {
 } from "./lib/cliente.ts";
 import { Prateleira, prateleiras, VoltarAEstante } from "./lib/estante.tsx";
 import { type AcaoDeLeitura, JanelaBiblioteca } from "./lib/janela.tsx";
+import { LeituraCronometrada } from "./lib/leitura-cronometrada.tsx";
 import { LivroAtual, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./lib/livro.tsx";
 import {
   type AcaoDeVideo,
@@ -64,6 +65,9 @@ import {
   type ObraComNotas,
   type TrechoDaNota,
 } from "./lib/notas-da-obra.tsx";
+
+// Ativar no mesmo commit que publica a versão 3 da política de privacidade.
+const CRONOMETRO_DE_LEITURA = false;
 
 const diaCurto = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short" });
 const dataCompleta = new Intl.DateTimeFormat("pt-BR", {
@@ -666,6 +670,17 @@ export function Biblioteca({
           <p>{detalhes ? "Biblioteca pessoal" : resumo}</p>
         </div>
         <AcaoDoCabecalho />
+        {CRONOMETRO_DE_LEITURA && dados && quantidade > 0 && (
+          <LeituraCronometrada
+            livros={dados.livros}
+            inicial={livro?.id ?? dados.livros[0]?.id ?? ""}
+            aoRegistrar={(id) => {
+              if (!detalhes) setEscolhido(id);
+              void relerTudo();
+              avisar("Leitura salva.");
+            }}
+          />
+        )}
         {detalhes ? (
           <Botao ref={retorno} onClick={registrar}>
             <Icone nome="mais" tamanho={16} /> Registrar leitura
@@ -845,7 +860,13 @@ export function Biblioteca({
                         onClick={({ currentTarget }) =>
                           abrirVideo({
                             tipo: "editar",
-                            obra: { ...doLivro, kind: "book", title: livro.title },
+                            obra: {
+                              ...doLivro,
+                              kind: "book",
+                              title: livro.title,
+                              livro,
+                              buscaDeCapas: dados.busca_de_capas === true,
+                            },
                             acionador: currentTarget,
                           })
                         }
@@ -960,6 +981,7 @@ export function Biblioteca({
             }
           }}
           conferirEnvio={() => Promise.all([leitura.revalidar(), historico.reler()])}
+          buscaDeCapas={dados?.busca_de_capas === true}
           atualizeRegistro={historico.lerRegistro}
           salvou={(recibo, feita) => {
             if (feita.tipo === "excluir" && recibo.version !== null) {

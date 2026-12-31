@@ -52,6 +52,10 @@
   ) {
   grid-column: span 2;
 }
+/* Sem tarefas, a linha termina depois de Adicionar tarefa, sem reservar linhas de lista. */
+.panorama .tarefas-de-hoje:has(.tarefas-vazio) {
+  min-height: 0;
+}
 .panorama [data-bloco="agenda"] {
   grid-column: 1 / -1;
   padding-top: var(--mc-space-16);

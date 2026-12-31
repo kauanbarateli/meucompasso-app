@@ -475,9 +475,7 @@ function Lidos({
         acao={<span className="projetos-contagem">{contagemDeProjetos(ativos.length)}</span>}
       >
         {ativos.length === 0 ? (
-          <p className="projetos-vazio">
-            Nenhum projeto em andamento. Crie um para juntar as tarefas e ver quanto falta.
-          </p>
+          <p className="projetos-vazio">Crie um projeto para reunir tarefas e prazos.</p>
         ) : (
           <ul className="projetos-cartoes">
             {ativos.map((projeto) => (
@@ -553,13 +551,13 @@ function Lidos({
       </div>
       {arquivados.length > 0 && (
         <Bloco titulo="Arquivados" icone="pasta">
-          <ul className="projetos-arquivados">
+          <ul className="projetos-arquivados projetos-restauraveis">
             {arquivados.map((projeto) => (
               <li key={projeto.id}>
                 <Botao variante="texto" onClick={() => abrir(projeto.id)}>
                   {projeto.nome}
                 </Botao>
-                <span>Arquivada · {fraseDoProgresso(projeto.progresso)}</span>
+                <span>{fraseDoProgresso(projeto.progresso)}</span>
                 <Botao
                   variante="suave"
                   disabled={arquivo.enviando}

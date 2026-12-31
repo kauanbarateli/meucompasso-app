@@ -125,6 +125,13 @@ function Aberto({
   const { concluir, desligar, enviando, falha } = useAcoesDaTarefa(reler);
   const arquivo = useEnvio();
   const portaDaCapa = usePortaDaCapa();
+  // Sem armazenamento o envio é recusado, e só o serviço sabe disso: a cópia do Mac não responde
+  // por ele. Sem resposta, sem o sinal ou com a releitura em falha, não há botão.
+  const capaDoPainel = useConsulta<{ photo_available?: unknown } | null>("capaDoPainel", {
+    somenteServico: true,
+    mudaComDia: false,
+  });
+  const haArmazenamento = !capaDoPainel.erro && capaDoPainel.dados?.photo_available === true;
   async function removerCapa() {
     const mudancas = {
       cover_id: { seen: projeto.capa_id, next: null },
@@ -195,7 +202,7 @@ function Aberto({
             )}
           </dl>
           <div className="projetos-acoes">
-            {!projeto.arquivado && (
+            {!projeto.arquivado && haArmazenamento && (
               <Botao
                 variante="suave"
                 onClick={abrir("capa")}

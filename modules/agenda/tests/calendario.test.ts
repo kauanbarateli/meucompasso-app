@@ -1,6 +1,12 @@
 import { diaCivil, fuso, instante } from "@app/base/tempo";
 import { expect, it } from "vitest";
-import { diasDoMes, feriadoNacional, mudarMes, resumoDaAgenda } from "../lib/calendario.ts";
+import {
+  diasDoMes,
+  feriadoNacional,
+  mudarMes,
+  resumoDaAgenda,
+  semOcupados,
+} from "../lib/calendario.ts";
 
 it("o mês fecha as semanas de segunda a domingo, inclusive na virada do ano", () => {
   const dias = diasDoMes(diaCivil("2026-01-17"));
@@ -86,4 +92,34 @@ it("o calendário e Hoje aceitam os períodos complementares sem reutilizar um d
   const outroFuso = { ...hoje, time_zone: fuso("Asia/Tokyo") };
   expect(resumoDaAgenda(virada, agora, { hoje: outroFuso }).proximos).toBeUndefined();
   expect(resumoDaAgenda(virada, agora, { mes: outroFuso }).trechos(data)).toBeUndefined();
+});
+
+it("o mês omite horários restritos sem alterar a semana nem completar datas ausentes", () => {
+  const data = diaCivil("2026-12-28");
+  const aula = {
+    event_id: "aula",
+    original_date: data,
+    category: "work",
+    title: "Aula",
+    schedule: { date: data, time_zone: virada.time_zone, time: "11:00", duration_minutes: 60 },
+    starts_at: instante("2026-12-28T14:00:00Z"),
+    ends_at: instante("2026-12-28T15:00:00Z"),
+    has_description: false,
+  } as const;
+  const ocupado = { ...aula, busy: true, event_id: "ocupado-0", title: "Ocupado" } as const;
+  const semana = { ...virada, occurrences: [ocupado, aula] };
+  const visivel = semOcupados(semana);
+  const outra = {
+    ...virada,
+    starts_on: diaCivil("2027-01-04"),
+    ends_before: diaCivil("2027-01-11"),
+  };
+  const resumo = resumoDaAgenda(outra, instante("2026-12-28T13:00:00Z"), {
+    mes: visivel,
+    hoje: visivel,
+  });
+  expect(semana.occurrences).toHaveLength(2);
+  expect(resumo.quantidade(data)).toBe(1);
+  expect(resumo.proximos?.map(({ ocorrencia }) => ocorrencia.title)).toEqual(["Aula"]);
+  expect(resumo.quantidade(diaCivil("2026-12-27"))).toBeUndefined();
 });

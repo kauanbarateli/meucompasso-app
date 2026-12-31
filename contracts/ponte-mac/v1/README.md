@@ -83,6 +83,7 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | `listaDeTarefas` | `status` | `open`, `in_progress`, `paused`, `done`, `cancelled` ou `deleted` |
 | `eventosDoGoogle` | `conexao`, `atualizar` | identificador da conexão obrigatório e `atualizar` opcional como `true` ou `false` |
 | `semanaDaAgenda` | `date` | dia civil em `AAAA-MM-DD`, opcional; sem ele, o serviço usa o dia da conta |
+| `mesDaAgenda` | `date` | qualquer dia do mês pedido, em `AAAA-MM-DD`, opcional; sem ele, o mês do dia da conta |
 
 Consulta fora da tabela não leva `params`. `resumoDaReuniao`, `sugestoesDaReuniao` e `metadadosDaCopiaDoGoogle` também não saem sem eles. Parâmetro desconhecido, `params` vazio ou valor fora do formato são `campo_invalido`, decidido no app. A tabela está em `Ponte.swift` e em `packages/cliente/mac.ts`; consulta nova com parâmetro muda os dois.
 
@@ -90,7 +91,7 @@ Consulta fora da tabela não leva `params`. `resumoDaReuniao`, `sugestoesDaReuni
 
 `procurarNoClickUp` e `tarefaNoClickUp` leem um provedor na hora. São consultas com texto digitado: o app as manda por `POST /api/v1/consultas/<nome>`, com a entrada no corpo, e espera o prazo longo. Só existem com internet: a cópia não responde por elas e nada do que vem é guardado. Sem rede, a resposta é `sem_internet` e a tela diz que a busca precisa de internet.
 
-`procurarCapas` procura a capa de um livro pelo nosso servidor (ADR 0147). Responde `situacao`: `ok`, `desligada` ou `indisponivel`. Cada capa traz `preview`, um endereço do nosso servidor; o app do Mac atende esse endereço dentro do pacote, por GET e fora da ponte (formato em `modules/biblioteca/README.md`). Quando a imagem não abre, vale a capa ilustrada. O mesmo vale para `capa` nos livros.
+`procurarCapas` procura a capa de um livro pelo nosso servidor (ADR 0147). Responde `situacao`: `ok`, `desligada` ou `indisponivel`. Cada capa traz `preview`, um endereço do nosso servidor; o app do Mac não carrega imagem de fora dele, então vale a capa ilustrada quando a imagem não abre. O mesmo vale para `capa` nos livros.
 
 ## A conta
 
