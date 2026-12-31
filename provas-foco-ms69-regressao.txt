@@ -1,0 +1,4 @@
+provas/foco-ms69-regressao (77bfa6f289f8a42d35d26b316c70e99d8542e9e6): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 378 s, 146 passaram, 0 falharam, 49 pulados
