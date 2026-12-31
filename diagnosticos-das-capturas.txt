@@ -1,0 +1,158 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T06:09:31.536Z",
+    "duration": 51236.944,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 12,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "linha": 45,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "linha": 48,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Pausado até entrar de novo' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByRole('heading', { name: 'Pausado até entrar de novo' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Pausado até entrar de novo' }) 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ > 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); | ^ 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); at /home/runner/work/meuco"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "linha": 48,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Pausado até entrar de novo' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByRole('heading', { name: 'Pausado até entrar de novo' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Pausado até entrar de novo' }) 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ > 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); | ^ 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); at /home/runner/work/meuco"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "linha": 45,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "linha": 48,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Pausado até entrar de novo' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByRole('heading', { name: 'Pausado até entrar de novo' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Pausado até entrar de novo' }) 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ > 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); | ^ 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); at /home/runner/work/meuco"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "linha": 48,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Pausado até entrar de novo' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByRole('heading', { name: 'Pausado até entrar de novo' }) with timeout 5000ms - waiting for getByRole('heading', { name: 'Pausado até entrar de novo' }) 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ > 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); | ^ 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); at /home/runner/work/meuco"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 45,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 45,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByRole(\"heading\",{name:\"Pausado até entrar de novo\"})).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 58,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 2 Received: 3 56 | await expect(coberta).toHaveCount(1); 57 | await foto(\"segunda\"); > 58 | expect((await medida()).contagem).toBe(2); | ^ 59 | await porta.evaluate(c=>c.soltar(1)); 60 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); 61 | expect((await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\",\"sem_internet\"]); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:58:41"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    }
+  ]
+}
