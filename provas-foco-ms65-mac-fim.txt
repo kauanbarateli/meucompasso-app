@@ -1,0 +1,8 @@
+provas/foco-ms65-mac-fim (9a498a8ba456d1e53f4801f034ddc02907259af7): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 181 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"perfis-do-painel","porProjeto":{"mac-chromium":{"ok":8,"falha":0,"pulado":7,"oscilou":0},"mac-webkit":{"ok":8,"falha":0,"pulado":7,"oscilou":0}}}
+  medida 1x passou {"nome":"perfis-organizar","porProjeto":{"mac-chromium":{"ok":2,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"perfis-do-painel","porProjeto":{"mac-casca":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-31T18:33:16.223Z","duration":93400.999,"expected":24,"skipped":14,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
