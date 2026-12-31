@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-lote5-passagem-curta (a1d1e4c1789d85c6771092e0621f0bf0dfc0453a): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
