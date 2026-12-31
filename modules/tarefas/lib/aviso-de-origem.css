@@ -1,0 +1,12 @@
+.tarefas-aviso-de-origem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+.tarefas-aviso-de-origem p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
