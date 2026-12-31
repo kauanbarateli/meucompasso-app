@@ -1,0 +1,4 @@
+provas/foco-ms64-regressao (b7837fc26104361f6e68641a7838fb210c611c43): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 23 passaram, 0 falharam, 12 pulados
