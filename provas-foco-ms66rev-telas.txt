@@ -1,0 +1,4 @@
+provas/foco-ms66rev-telas (a79f91ab7aa0bbc7f535ca6c6c38f3c959403ca6): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 210 s, 26 passaram, 0 falharam, 8 pulados
