@@ -6,7 +6,7 @@
 
 import type { Id } from "@app/base/identificadores";
 import { type Instante, instante } from "@app/base/tempo";
-import type { Canal, ComandoComImpedimento, Contexto, Entidade } from "@app/servidor/modulo";
+import type { ComandoComImpedimento, Contexto, Entidade } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { z } from "zod";
 import {
@@ -29,21 +29,9 @@ import {
   camposDoRegistro,
   obras,
   obrasPresentes,
+  type SessaoGuardada,
   tabelas,
 } from "./tabelas.ts";
-
-/** O que vai em `works.reading_session`. */
-export interface SessaoGuardada {
-  id: string;
-  version: number;
-  status: "andando" | "pausada";
-  /** O tempo dos trechos já fechados. */
-  accumulated_ms: number;
-  /** O último toque: o começo do trecho em curso, ou a hora da pausa. */
-  marked_at: string;
-  changed_at: string;
-  channel: Canal;
-}
 
 const MINUTO = 60_000;
 /** Até onde o começo informado por um pedido atrasado pode voltar. */
@@ -163,8 +151,9 @@ async function carregarSessao(contexto: Contexto) {
 }
 
 function montarSessao({ livro, registros, agora }: Awaited<ReturnType<typeof carregarSessao>>) {
-  if (!livro?.reading_session) return { sessao: null, agora };
-  const { reading_session: sessao, id, version: _, edition: __, ...dados } = comCapa(livro);
+  const sessao = livro?.reading_session;
+  if (!livro || !sessao) return { sessao: null, agora };
+  const { reading_session: _, id, version: __, edition: ___, ...dados } = comCapa(livro);
   return {
     agora,
     sessao: {
@@ -196,6 +185,9 @@ export function criarSessaoDeLeitura(ler: string, escrever: string) {
     operacao: "criar",
     entidade: sessaoDeLeitura,
     campos: novaSessaoDeLeitura,
+    // Uma leitura por pessoa: a trava forte da conta põe em fila dois começos juntos, e o
+    // segundo já encontra o primeiro.
+    escreveNaConta: true,
     async impedimento(contexto, _id, campos) {
       const { work_id } = campos as EntradaSessaoDeLeitura;
       if (!(await obras(contexto).select("id").where("id", "=", work_id).executeTakeFirst())) {

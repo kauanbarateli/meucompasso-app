@@ -1,9 +1,21 @@
 import type { Canal, Contexto } from "@app/servidor/modulo";
 import { type ColumnType, type Generated, type Kysely, sql } from "kysely";
 import type { Situacao } from "./assistir.ts";
-import type { SessaoGuardada } from "./sessao.ts";
 
 export type TipoDeObra = "book" | "series" | "film";
+
+/** O que vai em `works.reading_session`. */
+export interface SessaoGuardada {
+  id: string;
+  version: number;
+  status: "andando" | "pausada";
+  /** O tempo dos trechos já fechados. */
+  accumulated_ms: number;
+  /** O último toque: o começo do trecho em curso, ou a hora da pausa. */
+  marked_at: string;
+  changed_at: string;
+  channel: Canal;
+}
 
 interface LinhaVersionada {
   owner_id: string;

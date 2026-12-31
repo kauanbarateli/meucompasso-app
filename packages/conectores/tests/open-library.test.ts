@@ -70,7 +70,7 @@ describe("busca", () => {
 describe("imagem", () => {
   const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
   const imagem =
-    (tipo: string, corpo: BodyInit = bytes) =>
+    (tipo: string, corpo: ConstructorParameters<typeof Response>[0] = bytes) =>
     () =>
       new Response(corpo, { headers: { "content-type": tipo } });
 
