@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:app:timbro:transcript:v1",
+  "title": "Transcrição autorizada do Timbro",
+  "description": "Retrato textual de uma sessão, em até 4000000 bytes UTF-8 por pedido. O serviço também confere referências, ordem e autorização.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sessionId",
+    "publicationId",
+    "revision",
+    "title",
+    "startedAt",
+    "durationMs",
+    "speakers",
+    "utterances",
+    "gaps"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "sessionId": {
+      "$ref": "#/$defs/uuid"
+    },
+    "publicationId": {
+      "$ref": "#/$defs/uuid"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "\\S"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "durationMs": {
+      "$ref": "#/$defs/timeMs"
+    },
+    "speakers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/speaker"
+      },
+      "maxItems": 512
+    },
+    "utterances": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/utterance"
+      },
+      "maxItems": 36000
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gap"
+      },
+      "maxItems": 3600
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "speakerId": {
+      "type": "string",
+      "pattern": "^s[1-9][0-9]{0,5}$"
+    },
+    "timeMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "speaker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "labelStatus"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/speakerId"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "labelStatus": {
+          "enum": ["provisional", "suggested", "confirmed"]
+        }
+      }
+    },
+    "utterance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "speakerId", "startMs", "endMs", "text", "flags"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "speakerId": {
+          "$ref": "#/$defs/speakerId"
+        },
+        "startMs": {
+          "$ref": "#/$defs/timeMs"
+        },
+        "endMs": {
+          "$ref": "#/$defs/timeMs"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "flags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["inaudible", "overlap", "uncertainVoice"]
+          },
+          "maxItems": 3
+        }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startMs", "endMs", "kind"],
+      "properties": {
+        "startMs": {
+          "$ref": "#/$defs/timeMs"
+        },
+        "endMs": {
+          "$ref": "#/$defs/timeMs"
+        },
+        "kind": {
+          "enum": ["missing", "interrupted"]
+        }
+      }
+    }
+  }
+}

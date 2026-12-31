@@ -1,0 +1,31 @@
+# Postgres do ambiente local, na mesma versão do serviço. A imagem é a oficial, presa pelo
+# digest. Quem escolhe o projeto e a porta é `conteiner.ts`: rode pelos comandos `banco:*`.
+name: ${BANCO_PROJETO:?rode pelos comandos banco:* do package.json}
+
+services:
+  banco:
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    ports:
+      # Sem BANCO_PORTA, o Docker escolhe uma porta livre.
+      - "127.0.0.1:${BANCO_PORTA:-}:5432"
+    labels:
+      # De qual cópia do repositório é. `conteiner.ts` confere antes de mexer.
+      - "banco.raiz=${BANCO_RAIZ:-}"
+    # Um erro de restrição escreveria a linha inteira no registro, com o que a pessoa digitou.
+    command:
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_parameter_max_length_on_error=0
+    environment:
+      # Sem senha no repositório: só há dado sintético e a porta só atende esta máquina.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    mem_limit: 512m
+    healthcheck:
+      # Pela rede, para não dar por pronto o servidor provisório da primeira subida.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
