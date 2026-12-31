@@ -1,0 +1,633 @@
+diff --git a/apps/mac/App/Sources/Casca/Casca.swift b/apps/mac/App/Sources/Casca/Casca.swift
+index d71a8d425..d7674be6b 100644
+--- a/apps/mac/App/Sources/Casca/Casca.swift
++++ b/apps/mac/App/Sources/Casca/Casca.swift
+@@ -540,7 +540,7 @@ extension Casca: WKScriptMessageHandlerWithReply {
+         case .success(.acesso):
+             return await responder(await entrada.situacao(), a: quemPediu)
+         case .success(.entrar):
+-            return await continuar(quemPediu)
++            return await responder(await entrada.entrar(), a: quemPediu)
+         case .success(.cancelarEntrada):
+             return await responder(await entrada.cancelar(), a: quemPediu)
+         case .success(.abrirDriveGoogle):
+@@ -608,18 +608,6 @@ extension Casca: WKScriptMessageHandlerWithReply {
+         }
+     }
+ 
+-    /// "Continuar" depois de uma atualização abre o acesso e a chave da cópia na mesma ação: o
+-    /// macOS pergunta pelos dois. Recusar um não desfaz o outro.
+-    func continuar(_ quemPediu: WKWebView?) async -> (Any?, String?) {
+-        let estavaTrancado = await entrada.situacao().estado == .trancado
+-        let situacao = await entrada.entrar()
+-        let resposta = await responder(situacao, a: quemPediu)
+-        if estavaTrancado, situacao.estado == .conectado, quemPediu === webView {
+-            await copia?.destrancarAoContinuar()
+-        }
+-        return resposta
+-    }
+-
+     /// Toda resposta sobre a entrada passa por aqui. Entrando de novo sem recarregar, qualquer uma
+     /// delas pode ser a primeira a contar que o acesso agora é de outra conta.
+     private func responder(_ situacao: SituacaoDoAcesso, a quemPediu: WKWebView?) async -> (Any?, String?) {
+diff --git a/apps/mac/App/Sources/Casca/CopiaNoMac.swift b/apps/mac/App/Sources/Casca/CopiaNoMac.swift
+index 4406269b9..c30d5f8b5 100644
+--- a/apps/mac/App/Sources/Casca/CopiaNoMac.swift
++++ b/apps/mac/App/Sources/Casca/CopiaNoMac.swift
+@@ -25,8 +25,6 @@ public protocol CopiaNaCasca: AnyObject {
+     func trancadaPorPrazo(de titular: String) -> Bool
+     func vencimentoDoContato(de titular: String) -> Date?
+     func horaDaCopia(de titular: String) -> Date?
+-    /// Logo depois de a pessoa clicar em "Continuar": abre a chave da cópia na mesma ação.
+-    func destrancarAoContinuar() async
+ }
+ 
+ /// Sem cópia em disco, não há relação guardada nem o que conferir.
+@@ -38,14 +36,13 @@ extension CopiaNaCasca {
+     public func trancadaPorPrazo(de titular: String) -> Bool { false }
+     public func vencimentoDoContato(de titular: String) -> Date? { nil }
+     public func horaDaCopia(de titular: String) -> Date? { nil }
+-    public func destrancarAoContinuar() async {}
+ }
+ 
+ /// Coordena uma cópia por conta da janela. A rede continua sendo o primeiro lugar que dá os dados.
+ @MainActor
+ final class CopiaNoMac: CopiaNaCasca, Servico {
+     private enum EstadoDaChave {
+-        case normal, ausente, bloqueada(String)
++        case normal, ausente, bloqueada(String), recusada
+     }
+ 
+     private final class ChavesAbertas {
+@@ -65,8 +62,6 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+         var pendencias: Int?
+         var chave = EstadoDaChave.normal
+         var abrindoChave = false
+-        /// A pessoa respondeu "Negar" ao pedido do macOS. O aviso continua, com o botão.
+-        var recusouChave = false
+         var prepararOutra = false
+         var perdeuCopia = false
+         var semEspaco = false
+@@ -142,7 +137,6 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+     private let chaveiro: any Cofre
+     private let nomesDasChaves: () throws -> [String]
+     private let agora: () -> Date
+-    private let oferecerOutraCopia: @MainActor (Int?) async -> Bool
+     private let relogio = ContinuousClock()
+     private let registro = Logger(subsystem: Identidade.identificador, category: "copia")
+     private var ativa: Sessao?
+@@ -154,13 +148,9 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+ 
+     init(
+         cliente: ClienteDaAPI, pasta: URL, chaveiro: any Cofre, nomes: @escaping () throws -> [String],
+-        agora: @escaping () -> Date = Date.init,
+-        oferecerOutraCopia: @escaping @MainActor (Int?) async -> Bool = {
+-            await ConfirmacaoDaCopia.outraCopia(pendencias: $0, na: NSApplication.shared.keyWindow)
+-        }
++        agora: @escaping () -> Date = Date.init
+     ) {
+         self.agora = agora
+-        self.oferecerOutraCopia = oferecerOutraCopia
+         self.cliente = cliente
+         self.pasta = pasta
+         self.chaveiro = chaveiro
+@@ -431,8 +421,6 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+         }
+         if sessao.offline { cobrirSeVencida(sessao) }
+         if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
+-        // Com ou sem internet: só a pessoa resolve a chave, e ela precisa saber.
+-        if !sessao.prepararOutra, let chave = Self.situacaoDaChave(sessao) { return chave }
+         guard sessao.offline else { return Self.dados(Situacao(situacao: "ao_vivo")) }
+         atualizar(sessao)
+         if let hora = sessao.ultimaHora {
+@@ -440,20 +428,18 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+         }
+         if sessao.semEspaco { return Self.dados(Situacao(situacao: "sem_espaco")) }
+         if sessao.prepararOutra { return Self.dados(Situacao(situacao: "carregando", aviso: "nova_copia")) }
+-        let aviso = sessao.perdeuCopia ? "copia_perdida" : nil
+-        return Self.dados(Situacao(situacao: "carregando", aviso: aviso))
+-    }
+-
+-    private static func situacaoDaChave(_ sessao: Sessao) -> RespostaDoServico? {
+-        var valor: [String: Any] = ["pendencias": sessao.pendencias.map { $0 as Any } ?? NSNull()]
+         switch sessao.chave {
+-        case .normal: return nil
+-        case .bloqueada: valor["situacao"] = "chave_bloqueada"
+-        case .ausente: valor["situacao"] = "precisa_decisao"
++        case .bloqueada: return Self.dados(Situacao(situacao: "chave_bloqueada"))
++        case .ausente, .recusada:
++            var valor: [String: Any] = [
++                "situacao": "precisa_decisao", "pendencias": sessao.pendencias.map { $0 as Any } ?? NSNull(),
++            ]
++            if case .recusada = sessao.chave { valor["recusada"] = true }
++            if let dados = try? JSONSerialization.data(withJSONObject: valor) { return RespostaDoServico(.dados(dados)) }
++        case .normal: break
+         }
+-        if sessao.recusouChave { valor["recusada"] = true }
+-        guard let dados = try? JSONSerialization.data(withJSONObject: valor) else { return nil }
+-        return RespostaDoServico(.dados(dados))
++        let aviso = sessao.perdeuCopia ? "copia_perdida" : nil
++        return Self.dados(Situacao(situacao: "carregando", aviso: aviso))
+     }
+ 
+     private struct CapaDaConta: Decodable {
+@@ -596,11 +582,11 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+             return await atenderMotor(pedido, na: sessao, tela: tela)
+         case .recuperar:
+             if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
+-            guard !sessao.coberta else { return situacao(tela: tela) }
++            guard sessao.offline, !sessao.coberta else { return situacao(tela: tela) }
+             switch sessao.chave {
+             case .bloqueada(let nome):
+                 await destrancar(nome, na: sessao, tela: tela)
+-            case .ausente:
++            case .ausente, .recusada:
+                 sessao.prepararOutra = true
+                 atualizar(sessao, agora: true)
+             case .normal: break
+@@ -670,7 +656,6 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+                 sessao.ultimaHora = hora
+                 try? sessao.copia.publicarMotor(geracao, horaConferida: hora)
+             }
+-            if !sessao.prepararOutra { (sessao.chave, sessao.recusouChave) = (.normal, false) }
+             if !sessao.usaMotor {
+                 sessao.usaMotor = true
+                 sessao.consulta?.cancel()
+@@ -681,63 +666,23 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+         } catch {
+             sessao.ultimaHora = nil
+             anotarFalhaLocal(error, na: sessao)
+-            switch error {
+-            case FalhaDaCopia.chaveRecusada, FalhaDaCopia.chaveAusente, FalhaDaCopia.chaveInvalida:
+-                return Self.trancada(pendencias: sessao.copia.pendenciasGuardadas())
+-            default:
+-                return Self.falha("falha_local", "Não foi possível guardar a alteração neste Mac.")
+-            }
+-        }
+-    }
+-
+-    /// A página separa os dois casos: sem nada na fila, o que é novo pode ir direto ao serviço; com
+-    /// algo por sair, ou sem como contar, não passa na frente.
+-    private static func trancada(pendencias: Int?) -> RespostaDoServico {
+-        pendencias == 0
+-            ? falha("copia_trancada", "A cópia deste Mac está trancada.")
+-            : falha("copia_trancada_com_fila", "A cópia deste Mac está trancada e há alterações esperando para sair.")
+-    }
+-
+-    func destrancarAoContinuar() async {
+-        guard let sessao = ativa, !sessao.coberta else { return }
+-        do { _ = try sessao.copia.abrir() }
+-        catch {
+-            anotarFalhaLocal(error, na: sessao)
+-            if case .bloqueada(let nome) = sessao.chave { await destrancar(nome, na: sessao, tela: nil) }
++            return Self.falha("falha_local", "Não foi possível guardar a alteração neste Mac.")
+         }
+     }
+ 
+-    /// Sem `tela`, é o "Continuar": a página ainda não perguntou de quem é a conta.
+-    private func destrancar(_ nome: String, na sessao: Sessao, tela: Int?) async {
++    private func destrancar(_ nome: String, na sessao: Sessao, tela: Int) async {
+         guard !sessao.abrindoChave else { return }
+         sessao.abrindoChave = true
+         defer { sessao.abrindoChave = false }
+         let chaveiro = self.chaveiro
+-        let lida: Result<Data?, any Error> = await Task.detached(priority: .userInitiated) {
+-            Result { try chaveiro.lerPerguntando(nome) }
++        let dados = await Task.detached(priority: .userInitiated) {
++            try? chaveiro.lerPerguntando(nome)
+         }.value
+-        if let tela {
+-            guard await corresponde(sessao, tela: tela) else { return }
+-        } else {
+-            guard ativa === sessao else { return }
+-        }
+-        switch lida {
+-        case .failure:
+-            let jaTinhaRecusado = sessao.recusouChave
+-            sessao.recusouChave = true
+-            // Na segunda recusa há uma saída: preparar outra cópia, se a pessoa confirmar.
+-            guard jaTinhaRecusado, await oferecerOutraCopia(sessao.pendencias),
+-                  ativa === sessao, !sessao.coberta else { return }
+-            sessao.prepararOutra = true
+-        case .success(let dados):
+-            guard let dados, dados.count == 32 else {
+-                (sessao.chave, sessao.pendencias) = (.ausente, sessao.copia.pendenciasGuardadas())
+-                return
+-            }
+-            // O macOS pode liberar só esta leitura. A chave em memória vale só nesta sessão.
+-            sessao.chavesAbertas.valores[nome] = dados
+-            (sessao.chave, sessao.recusouChave) = (.normal, false)
+-        }
++        guard await corresponde(sessao, tela: tela) else { return }
++        guard let dados, dados.count == 32 else { sessao.chave = .recusada; return }
++        // O macOS pode liberar só esta leitura. A chave em memória vale só nesta sessão.
++        sessao.chavesAbertas.valores[nome] = dados
++        sessao.chave = .normal
+         atualizar(sessao, agora: true)
+     }
+ 
+@@ -752,6 +697,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
+             return
+         }
+         if sessao.prepararOutra { return }
++        if case .recusada = sessao.chave { return }
+         switch erro {
+         case FalhaDaCopia.chaveAusente(let pendencias):
+             (sessao.chave, sessao.pendencias) = (.ausente, pendencias)
+@@ -961,24 +907,6 @@ enum ConfirmacaoDaCopia {
+         return await alerta.beginSheetModal(for: janela) == .alertFirstButtonReturn
+     }
+ 
+-    /// Depois de recusar duas vezes. Nada é apagado: a cópia antiga fica no disco.
+-    static func outraCopia(pendencias: Int?, na janela: NSWindow?) async -> Bool {
+-        let alerta = NSAlert()
+-        alerta.messageText = "Preparar outra cópia neste Mac?"
+-        let fila =
+-            switch pendencias {
+-            case 0: "Nada está esperando para ser enviado."
+-            case 1: "1 alteração ainda não foi enviada e fica de fora da cópia nova."
+-            case let quantas?: "\(quantas) alterações ainda não foram enviadas e ficam de fora da cópia nova."
+-            case nil: "Pode haver alterações ainda não enviadas, e elas ficam de fora da cópia nova."
+-            }
+-        alerta.informativeText = "O macOS não liberou a chave da cópia. A cópia nova vem da sua conta. \(fila)"
+-        alerta.addButton(withTitle: "Agora não")
+-        alerta.addButton(withTitle: "Preparar outra cópia")
+-        guard let janela, janela.isVisible else { return alerta.runModal() == .alertSecondButtonReturn }
+-        return await alerta.beginSheetModal(for: janela) == .alertSecondButtonReturn
+-    }
+-
+     static func sair(pendencias: Int?, na janela: NSWindow?) async -> Bool {
+         let alerta = NSAlert()
+         alerta.messageText = "Sair da conta neste Mac?"
+diff --git a/apps/mac/pacote/aviso-da-copia.tsx b/apps/mac/pacote/aviso-da-copia.tsx
+index 3169a008e..fce8e2150 100644
+--- a/apps/mac/pacote/aviso-da-copia.tsx
++++ b/apps/mac/pacote/aviso-da-copia.tsx
+@@ -17,15 +17,6 @@ function textoDasPendencias(pendencias: number | null): string {
+   return `${pendencias} alterações ficaram neste Mac e não foram enviadas.`;
+ }
+ 
+-function textoDaFilaTrancada(pendencias: number | null): string {
+-  if (pendencias === 0) return "";
+-  if (pendencias === null)
+-    return " Pode haver alterações guardadas neste Mac que ainda não foram enviadas.";
+-  if (pendencias === 1)
+-    return " 1 alteração está guardada neste Mac e ainda não foi enviada. Ela sai depois que a chave abrir.";
+-  return ` ${pendencias} alterações estão guardadas neste Mac e ainda não foram enviadas. Elas saem depois que a chave abrir.`;
+-}
+-
+ export function MotivoDaRestricao({ comFila = false }: { comFila?: boolean }) {
+   return (
+     <p id={MOTIVO_EDICAO_SEM_INTERNET}>
+@@ -82,7 +73,7 @@ export function AvisoDaCopia({
+       return (
+         <TelaEstado
+           titulo="O macOS bloqueou a chave da cópia"
+-          descricao={`${estado.recusada ? "O macOS não liberou a chave. " : ""}Autorize o acesso no Chaveiro para abrir a cópia deste Mac.${textoDaFilaTrancada(estado.pendencias)}`}
++          descricao="Autorize o acesso no Chaveiro para abrir a cópia das tarefas."
+           icone="aviso"
+         >
+           <Botao onClick={() => void recuperarCopia().catch(() => {})}>Abrir a chave</Botao>
+diff --git a/apps/mac/pacote/casca.tsx b/apps/mac/pacote/casca.tsx
+index 872d798dc..fabedd0fd 100644
+--- a/apps/mac/pacote/casca.tsx
++++ b/apps/mac/pacote/casca.tsx
+@@ -96,7 +96,6 @@ import { CapaDoMac } from "./capa.tsx";
+ import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
+ import { capturaNativa } from "./captura-nativa.ts";
+ import { ligarContaAoMotor } from "./conta-do-motor.ts";
+-import { atenderComACopiaTrancada } from "./copia-trancada.ts";
+ import {
+   canalComCopia,
+   guardarMenuNaCopia,
+@@ -140,7 +139,6 @@ import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
+ import { relogioDoServico } from "./relogio.ts";
+ import { resumoDaBarra } from "./resumo-da-barra.ts";
+ import { TelaDeSaida } from "./saida.tsx";
+-import { SalvarImpedido } from "./salvar-impedido.tsx";
+ import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
+ import "./casca.css";
+ 
+@@ -804,7 +802,6 @@ function Aplicacao({
+   const [agendaLocal, setAgendaLocal] = useState<ReturnType<typeof ligarAgendaAoMotor>>();
+   const [dadosDoPainel, setDadosDoPainel] = useState<ReturnType<typeof ligarPainelAoMotor>>();
+   const [procuraNaCopia, setProcuraNaCopia] = useState<ProcuraNaCopia>();
+-  const [salvarImpedido, setSalvarImpedido] = useState<string>();
+   const semRede = useRef(false);
+   // Diz, sem guardar o conteúdo, se há texto por salvar em alguma janela ou tela.
+   const [janelas] = useState(criarRegistroDeJanelas);
+@@ -1129,14 +1126,7 @@ function Aplicacao({
+       () => semRede.current,
+     );
+     setDadosDoPainel(painel);
+-    setDadosDeEstudos(
+-      atenderComACopiaTrancada(
+-        comPlanos,
+-        cliente.dados,
+-        () => ligacao.motor.visao(),
+-        setSalvarImpedido,
+-      ),
+-    );
++    setDadosDeEstudos(comPlanos);
+     setTarefasLocais({
+       ...ligacao,
+       dados,
+@@ -1187,22 +1177,7 @@ function Aplicacao({
+   } else if (!somenteLeitura && horaDasTarefasNoServico) {
+     referencia = { origem: "servico", hora: horaDasTarefasNoServico };
+   }
+-  // Só a pessoa destranca a chave: o aviso vale com internet ou sem.
+-  const trancada =
+-    estadoDaCopia.situacao === "chave_bloqueada" || estadoDaCopia.situacao === "precisa_decisao";
+-  const filaDisponivel = !trancada && (!somenteLeitura || estadoDaCopia.situacao === "dados_de");
+-  const estavaTrancada = useRef(false);
+-  useEffect(() => {
+-    if (trancada) {
+-      estavaTrancada.current = true;
+-    } else if (estavaTrancada.current) {
+-      // Aberta por qualquer caminho: as telas releem e o que estava guardado sai.
+-      estavaTrancada.current = false;
+-      setSalvarImpedido(undefined);
+-      window.dispatchEvent(new Event("focus"));
+-      void tarefasLocais?.retomar();
+-    }
+-  }, [trancada, tarefasLocais]);
++  const filaDisponivel = !somenteLeitura || estadoDaCopia.situacao === "dados_de";
+   const escrita = filaDisponivel ? tarefasLocais?.escrita : undefined;
+   // Depois de entrar de novo, uma leitura que passa descobre a tela, e as que falharam releem.
+   const conferirSessao = useCallback(async () => {
+@@ -1281,34 +1256,23 @@ function Aplicacao({
+       >
+         {!motivos.bloqueio && <AvisoDeAtualizacao canal={canal} />}
+         <div className="casca-situacao" role="status">
+-          {trancada || (somenteLeitura && estadoDaCopia.situacao !== "ao_vivo") ? (
++          {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
+             <>
+               <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+               {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
+-              {somenteLeitura ? (
+-                <p>
+-                  {avisoSemServico(
+-                    VOLTA_COM_A_CONEXAO,
+-                    undefined,
+-                    "O resto volta junto com o serviço.",
+-                  )}
+-                </p>
+-              ) : (
+-                aviso && <TelaEstado {...aviso} icone="aviso" />
+-              )}
++              <p>
++                {avisoSemServico(
++                  VOLTA_COM_A_CONEXAO,
++                  undefined,
++                  "O resto volta junto com o serviço.",
++                )}
++              </p>
+             </>
+           ) : (
+             aviso && <TelaEstado {...aviso} icone="aviso" />
+           )}
+           {somenteLeitura && <MotivoDaRestricao comFila={Boolean(escrita)} />}
+         </div>
+-        {trancada && salvarImpedido && (
+-          <SalvarImpedido
+-            motivo={salvarImpedido}
+-            estado={estadoDaCopia}
+-            fechar={() => setSalvarImpedido(undefined)}
+-          />
+-        )}
+         {/* Uma leitura já em curso é reaproveitada ao revalidar. A primeira precisa incluir a fila. */}
+         {cliente && (!titular || tarefasLocais?.dados.conta === titular) && (
+           <ProvedorDoCliente
+diff --git a/apps/mac/pacote/copia-trancada.ts b/apps/mac/pacote/copia-trancada.ts
+deleted file mode 100644
+index fb7ddbb5d..000000000
+--- a/apps/mac/pacote/copia-trancada.ts
++++ /dev/null
+@@ -1,95 +0,0 @@
+-/**
+- * Com a chave da cópia trancada, o armazém deste Mac não abre, e o serviço continua respondendo.
+- * Os motores leem a fila depois da resposta: sem esta camada, a resposta se perderia junto.
+- */
+-
+-import { FalhaDeDados, type Operacao, type PortaDeDados } from "@app/cliente/dados";
+-import { semServico } from "./envio-guardado.ts";
+-
+-/** Há alteração guardada, ou não se sabe: nada passa na frente dela. */
+-const COM_FILA = "copia_trancada_com_fila";
+-
+-export const copiaTrancada = (erro: unknown): erro is FalhaDeDados =>
+-  erro instanceof FalhaDeDados && (erro.codigo === "copia_trancada" || erro.codigo === COM_FILA);
+-
+-const comFila = () =>
+-  new FalhaDeDados(
+-    COM_FILA,
+-    "Não foi salvo: há alterações guardadas neste Mac esperando para sair. Resolva o aviso da cópia e salve de novo. Seu texto continua aqui.",
+-  );
+-
+-/**
+- * Fica por fora de todos os motores: eles dividem o mesmo armazém, e a regra vale para todos.
+- *
+- * - Ler: vale a resposta do serviço. O aviso da casca diz o que ainda não saiu.
+- * - Salvar sem nada na fila: vai direto ao serviço.
+- * - Salvar com algo na fila, ou sem saber: não sai. Passaria na frente do que é mais antigo.
+- *
+- * O que não saiu vai também para `aoImpedir`: um formulário aberto por cima cobre o aviso da
+- * casca, e fechá-lo para chegar ao botão perderia o texto.
+- */
+-export function atenderComACopiaTrancada<Porta extends PortaDeDados>(
+-  composta: Porta,
+-  servico: PortaDeDados,
+-  lerArmazem: () => Promise<unknown>,
+-  aoImpedir: (motivo: string) => void = () => {},
+-): Porta {
+-  /** Outra falha do armazém não é daqui: quem a mostra é o motor do pedido. */
+-  const tranca = () =>
+-    lerArmazem().then(
+-      () => null,
+-      (erro: unknown) => (copiaTrancada(erro) ? erro : null),
+-    );
+-
+-  async function direto(operacao: Operacao) {
+-    try {
+-      return await servico.enviar(operacao);
+-    } catch (erro) {
+-      if (!semServico(erro)) throw erro;
+-      throw new FalhaDeDados(
+-        "copia_trancada",
+-        "Não foi salvo: o serviço não respondeu e a cópia deste Mac está trancada. Resolva o aviso da cópia e salve de novo. Seu texto continua aqui.",
+-      );
+-    }
+-  }
+-
+-  async function enviar(operacao: Operacao) {
+-    // Conferido antes: há motor que manda ao serviço sem abrir o armazém.
+-    let falha = await tranca();
+-    if (!falha) {
+-      try {
+-        return await composta.enviar(operacao);
+-      } catch (erro) {
+-        if (!copiaTrancada(erro)) throw erro;
+-        falha = erro;
+-      }
+-    }
+-    if (falha.codigo === COM_FILA) throw comFila();
+-    return direto(operacao);
+-  }
+-
+-  return {
+-    ...composta,
+-    async consultar(nome, parametros, opcoes) {
+-      try {
+-        return await composta.consultar(nome, parametros, opcoes);
+-      } catch (erro) {
+-        if (!copiaTrancada(erro)) throw erro;
+-        try {
+-          return await servico.consultar(nome, parametros, opcoes);
+-        } catch (falha) {
+-          // Sem o serviço, o que falta é a cópia: a tela diz o motivo que a pessoa resolve.
+-          throw semServico(falha) ? erro : falha;
+-        }
+-      }
+-    },
+-    async enviar(operacao) {
+-      try {
+-        return await enviar(operacao);
+-      } catch (erro) {
+-        if (copiaTrancada(erro)) aoImpedir(erro.message);
+-        throw erro;
+-      }
+-    },
+-  } as Porta;
+-}
+diff --git a/apps/mac/pacote/dados-do-painel.ts b/apps/mac/pacote/dados-do-painel.ts
+index 898e4ca87..93da2d3ad 100644
+--- a/apps/mac/pacote/dados-do-painel.ts
++++ b/apps/mac/pacote/dados-do-painel.ts
+@@ -265,7 +265,7 @@ export type SituacaoDaCopia =
+   | { situacao: "ao_vivo" }
+   | { situacao: "carregando"; aviso?: "copia_perdida" | "nova_copia" }
+   | { situacao: "dados_de"; hora: Instante; fuso?: string }
+-  | { situacao: "chave_bloqueada"; pendencias: number | null; recusada?: boolean }
++  | { situacao: "chave_bloqueada" }
+   | { situacao: "sem_espaco" }
+   | { situacao: "precisa_decisao"; pendencias: number | null; recusada?: boolean };
+ 
+@@ -273,6 +273,7 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
+   if (!objeto(valor)) return { situacao: "ao_vivo" };
+   switch (valor.situacao) {
+     case "sem_espaco":
++    case "chave_bloqueada":
+       return { situacao: valor.situacao };
+     case "carregando":
+       return {
+@@ -289,21 +290,20 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
+           ...(typeof valor.fuso === "string" && { fuso: fuso(valor.fuso) }),
+         };
+       break;
+-    case "chave_bloqueada":
+-    case "precisa_decisao": {
+-      // Sem uma contagem que valha, não se diz que nada ficou.
+-      const pendencias =
+-        typeof valor.pendencias === "number" &&
+-        Number.isSafeInteger(valor.pendencias) &&
+-        valor.pendencias >= 0
+-          ? valor.pendencias
+-          : null;
+-      return {
+-        situacao: valor.situacao,
+-        pendencias,
+-        ...(valor.recusada === true && { recusada: true }),
+-      };
+-    }
++    case "precisa_decisao":
++      if (
++        valor.pendencias === null ||
++        (typeof valor.pendencias === "number" &&
++          Number.isSafeInteger(valor.pendencias) &&
++          valor.pendencias >= 0)
++      ) {
++        return {
++          situacao: "precisa_decisao",
++          pendencias: valor.pendencias,
++          ...(valor.recusada === true && { recusada: true }),
++        };
++      }
++      break;
+   }
+   return { situacao: "ao_vivo" };
+ }
+diff --git a/apps/mac/pacote/envio-guardado.ts b/apps/mac/pacote/envio-guardado.ts
+index 67961b084..547e34a77 100644
+--- a/apps/mac/pacote/envio-guardado.ts
++++ b/apps/mac/pacote/envio-guardado.ts
+@@ -17,10 +17,6 @@ export type MotorDoEnvio = Pick<Motor, "adotar" | "resolver" | "visao"> & {
+   retomar(): unknown;
+ };
+ 
+-/** Trancada, a fila continua lá: mandar direto passaria na frente dela. */
+-const trancada = (erro: unknown) =>
+-  erro instanceof FalhaDeDados && erro.codigo.startsWith("copia_trancada");
+-
+ const NAO_SAIU =
+   "Guardado neste Mac, mas o envio não saiu. Confira em Envio deste Mac antes de fechar.";
+ 
+@@ -178,10 +174,6 @@ export function criarEnvioGuardado({
+     const { entity_id } = operacao;
+     // Maior que um envio da fila: só com o serviço.
+     if (new TextEncoder().encode(JSON.stringify(operacao)).length > LIMITES.bytesPorComando) {
+-      // Este não entra na fila, mas não passa na frente da que está trancada.
+-      await motor.visao().catch((erro) => {
+-        if (trancada(erro)) throw erro;
+-      });
+       return semArmazem(operacao);
+     }
+     let naFila = false;
+@@ -195,7 +187,7 @@ export function criarEnvioGuardado({
+       naFila = dela.length > 0 || (emOrdem && porSair.some((p) => !RECUSADAS.has(p.estado)));
+       await motor.adotar(base.conta, operacao as Comando);
+     } catch (erro) {
+-      if (!(erro instanceof FalhaDeDados) || trancada(erro)) throw erro;
++      if (!(erro instanceof FalhaDeDados)) throw erro;
+       return semArmazem(operacao);
+     }
+     // Daqui em diante a operação está guardada: falhar ao tirá-la só a faz sair de novo, e o
+diff --git a/apps/mac/pacote/salvar-impedido.tsx b/apps/mac/pacote/salvar-impedido.tsx
+deleted file mode 100644
+index 88296ebf7..000000000
+--- a/apps/mac/pacote/salvar-impedido.tsx
++++ /dev/null
+@@ -1,33 +0,0 @@
+-import { Botao, Dialogo, DialogoCorpo, DialogoRodape } from "@app/ui";
+-import { useLayoutEffect, useRef } from "react";
+-import { AvisoDaCopia } from "./aviso-da-copia.tsx";
+-import type { SituacaoDaCopia } from "./dados-do-painel.ts";
+-
+-/** Abre por cima do formulário, que fica como estava. */
+-export function SalvarImpedido({
+-  motivo,
+-  estado,
+-  fechar,
+-}: {
+-  motivo: string;
+-  estado: SituacaoDaCopia;
+-  fechar: () => void;
+-}) {
+-  const dialogo = useRef<HTMLDialogElement>(null);
+-  useLayoutEffect(() => {
+-    if (!dialogo.current?.open) dialogo.current?.showModal();
+-  }, []);
+-  return (
+-    <Dialogo ref={dialogo} aria-label="Não foi salvo" onClose={fechar}>
+-      <DialogoCorpo>
+-        <p>{motivo}</p>
+-        <AvisoDaCopia estado={estado} />
+-      </DialogoCorpo>
+-      <DialogoRodape>
+-        <Botao variante="contorno" onClick={() => dialogo.current?.close()}>
+-          Voltar ao texto
+-        </Botao>
+-      </DialogoRodape>
+-    </Dialogo>
+-  );
+-}
