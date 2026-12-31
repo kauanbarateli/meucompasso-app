@@ -1,0 +1,4 @@
+provas/foco-l4j3-teclado-nova (2c0df821ecae7029102e25a073aa3d024b45814d): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 177 s, 20 passaram, 0 falharam, 0 pulados
