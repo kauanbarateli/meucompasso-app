@@ -1,0 +1,50 @@
+/* Uma margem só entre as ações e a borda. O corpo pode rolar com teclado em alturas curtas. */
+dialog.topo-janela.dialogo {
+  padding: 0;
+  overflow: hidden;
+}
+dialog.topo-janela[open] {
+  display: flex;
+  flex-direction: column;
+}
+.topo-janela .dialogo-corpo {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--mc-space-4) var(--mc-recuo-editor-topo) var(--mc-space-24);
+}
+
+.topo-janela .topo-opcoes button {
+  position: relative;
+}
+.topo-janela .topo-opcoes button[aria-pressed="true"] {
+  border-color: var(--mc-acao-horizonte);
+}
+.topo-opcoes button > .icone {
+  position: absolute;
+  top: var(--mc-space-10);
+  right: var(--mc-space-10);
+  padding: var(--mc-space-2);
+  width: var(--mc-size-20);
+  height: var(--mc-size-20);
+  background: var(--mc-acao-horizonte);
+  color: var(--mc-texto-sobre-acao);
+  border-radius: var(--mc-radius-pilula);
+}
+
+@media (min-width: 360px) and (max-width: 580px) {
+  .topo-janela .topo-opcoes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--mc-space-8);
+  }
+  .topo-janela .topo-opcoes button {
+    font: var(--mc-type-legenda-forte);
+  }
+}
+@media (max-width: 580px) {
+  .painel-topo:not([data-imagem^="gravura_"], [data-imagem="foto_propria"]) .painel-foto {
+    object-position: 45% center;
+  }
+  .painel-topo[data-imagem="baleia"] .painel-foto {
+    object-position: 47% center;
+  }
+}
