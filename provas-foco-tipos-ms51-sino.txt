@@ -1,0 +1,4 @@
+provas/foco-tipos-ms51-sino (e9b46f9c1901fae635abf66b730437c893cbbfb1): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 32 s
