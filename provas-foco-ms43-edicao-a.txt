@@ -1,0 +1,13 @@
+provas/foco-ms43-edicao-a (bdef2583df671d26134590b0fb86007ef6c791fe): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 54 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/ms43-telas.spec.ts(133,7): error TS2532: Object is possibly 'undefined'.
+  roteiro/ms43-telas.spec.ts(153,47): error TS2532: Object is possibly 'undefined'.
+  roteiro/ms43-telas.spec.ts(232,27): error TS2339: Property 'data' does not exist on type '{ contract: string; ok: boolean; error: { code: string; message: string; }; } | { contract: string; ok: boolean; receipt: { operation_id: any; entity_id: any; result: string; version: number; }; } | { contract:
+  Property 'data' does not exist on type '{ contract: string; ok: boolean; error: { code: string; message: string; }; }'.
+  roteiro/ms43-telas.spec.ts(241,49): error TS2339: Property 'receipt' does not exist on type '{ contract: string; ok: boolean; error: { code: string; message: string; }; } | { contract: string; ok: boolean; receipt: { operation_id: any; entity_id: any; result: string; version: number; }; } | { contra
+  Property 'receipt' does not exist on type '{ contract: string; ok: boolean; error: { code: string; message: string; }; }'.
+  roteiro/ms43-telas.spec.ts(325,14): error TS2339: Property 'ponteSimulada' does not exist on type 'Window & typeof globalThis'.
+  roteiro/ms43-telas.spec.ts(342,14): error TS2339: Property 'ponteSimulada' does not exist on type 'Window & typeof globalThis'.
