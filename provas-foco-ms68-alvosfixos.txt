@@ -1,0 +1,4 @@
+provas/foco-ms68-alvosfixos (937aac302cd07918216a6d4c6ad8dc1d4ea940ce): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 238 s, 36 passaram, 0 falharam, 0 pulados
