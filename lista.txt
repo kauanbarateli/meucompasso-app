@@ -1,0 +1,18 @@
+capturas: 16 · 1.5 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS-39/capa-lista-claro-1440.png
+MS-39/capa-lista-claro-390.png
+MS-39/capa-lista-grafite-1440.png
+MS-39/capa-lista-grafite-390.png
+MS-39/capa-projeto-claro-1440.png
+MS-39/capa-projeto-claro-390.png
+MS-39/capa-projeto-grafite-1440.png
+MS-39/capa-projeto-grafite-390.png
+MS-39/perfil-editar-com-foto-claro-1440.png
+MS-39/perfil-editar-com-foto-claro-390.png
+MS-39/perfil-editar-com-foto-grafite-1440.png
+MS-39/perfil-editar-com-foto-grafite-390.png
+MS-39/perfil-minha-conta-claro-1440.png
+MS-39/perfil-minha-conta-claro-390.png
+MS-39/perfil-minha-conta-grafite-1440.png
+MS-39/perfil-minha-conta-grafite-390.png
