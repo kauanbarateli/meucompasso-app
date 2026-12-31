@@ -1,0 +1,4 @@
+provas/foco-ms66-dialogos (d14af73972919ffd261fd3c18bd5ee838efa3018): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 20 passaram, 0 falharam, 16 pulados
