@@ -1,0 +1,4 @@
+provas/foco-tipos-lote7a (6791115f1bbf21724a371ed97dbbb03d8750d05e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 28 s
