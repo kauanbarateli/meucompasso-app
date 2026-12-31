@@ -1,0 +1,37 @@
+capturas: 33 · 5.9 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] mc30-01ms59ajustesmac.spec.ts › MS-59 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"ms59provas","projeto":"mac-webkit","caso":"Ajustes, subpáginas e retorno ao controle de origem","linha":72,"detalhe":"Error: expect(locator).toBeVisible() failed Locator: locator('#ajustes-widget-mac') Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect \"toBeVisible\" locator('#ajustes-widget-mac') with timeout 5000ms - waiting for locator('#ajustes-widget-mac') 14 × locator resolved to <div tabindex=\"-1\" id=\"ajustes-widget-mac\"></div> - unexpected value \"hidden\" 70 | await origem.click(); 71 | const secao=page.locator(\"#ajustes-\"+id); > 72 | await expect(secao).toBeVisible(); | ^ 73 | await expect(secao.locator(\".esqueleto\")).toHaveCount(0); 74 | if(id===\"aparencia\"){ 75 | await expect(page.locator(\".conta-previa-capa\")).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/ms59provas.spec.ts:72:23"},"stats":{"startTime":"2026-12-31T13:43:32.937Z","duration":22704.827999999998,"expected":0,"skipped":0,"unexpected":1,"flaky":0}}
+ms59/ajustes-claro-1440.png
+ms59/ajustes-claro-390.png
+ms59/ajustes-claro-900.png
+ms59/ajustes-grafite-1440.png
+ms59/ajustes-grafite-390.png
+ms59/ajustes-grafite-900.png
+ms59/alertas-grafite-900.png
+ms59/aparencia-claro-1440.png
+ms59/aparencia-claro-390.png
+ms59/aparencia-claro-900.png
+ms59/aparencia-grafite-1440.png
+ms59/aparencia-grafite-390.png
+ms59/aparencia-grafite-900.png
+ms59/areas-grafite-900.png
+ms59/atalhos-claro-1440.png
+ms59/atalhos-claro-390.png
+ms59/atalhos-claro-900.png
+ms59/atalhos-grafite-1440.png
+ms59/atalhos-grafite-390.png
+ms59/atalhos-grafite-900.png
+ms59/avisos-grafite-900.png
+ms59/menu-claro-1440.png
+ms59/menu-claro-390.png
+ms59/menu-claro-900.png
+ms59/menu-grafite-1440.png
+ms59/menu-grafite-390.png
+ms59/menu-grafite-900.png
+ms59/perfil-claro-1440.png
+ms59/perfil-claro-390.png
+ms59/perfil-claro-900.png
+ms59/perfil-grafite-1440.png
+ms59/perfil-grafite-390.png
+ms59/perfil-grafite-900.png
