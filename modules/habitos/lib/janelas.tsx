@@ -13,6 +13,7 @@ import {
   Icone,
   PerguntaDeDescarte,
   Radio,
+  Selecao,
 } from "@app/ui";
 import {
   type FormEvent,
@@ -269,27 +270,26 @@ function CamposDaMeta({
         </CampoEscolha>
       ) : (
         <>
-          <fieldset className="habito-dias" aria-describedby={erro ? idDoErro : undefined}>
+          <Grupo className="habito-dias" aria-describedby={erro ? idDoErro : undefined}>
             <legend className="leitor">Dias</legend>
             {DIAS.map((curto, posicao) => (
-              <label key={curto} className="habito-dia-escolha">
-                <input
-                  type="checkbox"
-                  className="habito-dia-caixa"
-                  name={`${base}-dia`}
-                  value={1 << posicao}
-                  aria-label={DIAS_POR_EXTENSO[posicao]}
-                  checked={temODia(meta.escolhidos, posicao)}
-                  onChange={() =>
-                    aoMudar({ ...meta, escolhidos: meta.escolhidos ^ (1 << posicao) })
-                  }
-                />
-                <span className="habito-dia-rotulo" aria-hidden="true">
-                  {curto}
-                </span>
-              </label>
+              <Selecao
+                key={curto}
+                className="habito-dia-caixa"
+                rotulo={curto}
+                aria-label={DIAS_POR_EXTENSO[posicao]}
+                conteudo={
+                  <span className="habito-dia-rotulo" aria-hidden="true">
+                    {curto}
+                  </span>
+                }
+                name={`${base}-dia`}
+                value={1 << posicao}
+                checked={temODia(meta.escolhidos, posicao)}
+                onChange={() => aoMudar({ ...meta, escolhidos: meta.escolhidos ^ (1 << posicao) })}
+              />
             ))}
-          </fieldset>
+          </Grupo>
           {erro && (
             <span id={idDoErro} role="alert" className="erro">
               {erro}
