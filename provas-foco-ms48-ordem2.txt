@@ -1,0 +1,19 @@
+provas/foco-ms48-ordem2 (3752924b4661b5942ee475162ea03a1d35f57494): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 174 s, 2 passaram, 0 falharam, 0 pulados
+  medida 52x passou {"motor":"chromium","acao":"desfazerExclusao","passos":"dom:-/BODY,dom:open/BODY,agenda:open/BODY,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 50x passou {"motor":"webkit","acao":"desfazerExclusao","passos":"dom:-/BODY,dom:open/BODY,agenda:open/BODY,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 45x passou {"motor":"chromium","acao":"concluir","passos":"agenda:open/INPUT,dom:done/BODY,foco:done/BODY","resultado":"titulo"}
+  medida 40x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
+  medida 29x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
+  medida 26x passou {"motor":"webkit","acao":"concluir","passos":"agenda:open/INPUT,dom:done/BODY,foco:done/BODY","resultado":"titulo"}
+  medida 21x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 21x passou {"motor":"webkit","acao":"concluir","passos":"agenda:open/INPUT,dom:done/BODY,foco:done/BODY,dom:done/tarefa","resultado":"titulo"}
+  medida 7x passou {"motor":"chromium","acao":"concluir","passos":"agenda:open/INPUT,dom:done/BODY,foco:done/BODY,dom:done/tarefa","resultado":"titulo"}
+  medida 5x passou {"motor":"webkit","acao":"concluir","passos":"agenda:open/INPUT,foco:open/INPUT,dom:done/BODY","resultado":"BODY"}
+  medida 5x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 4x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,foco:done/BUTTON,dom:open/BODY","resultado":"BODY"}
+  medida 3x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,foco:done/BODY,dom:open/BODY","resultado":"BODY"}
+  medida 2x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,foco:done/BODY,dom:open/BODY","resultado":"BODY"}
+  medida 2x passou {"motor":"webkit","acao":"desfazerExclusao","passos":"dom:-/BODY,dom:open/BODY,agenda:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
