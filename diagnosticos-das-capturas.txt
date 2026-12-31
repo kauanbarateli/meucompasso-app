@@ -1,0 +1,496 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:23:06.902Z",
+    "duration": 54593.221,
+    "expected": 3,
+    "skipped": 1,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-webkit",
+      "teste": "detalhe da pasta",
+      "status": "unexpected"
+    },
+    {
+      "nome": "agenda-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "agenda-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "visão ao retornar",
+      "status": "expected"
+    },
+    {
+      "nome": "drive-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "drive-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cartão do Drive",
+      "status": "expected"
+    },
+    {
+      "nome": "ajustes-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "ajustes-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "ajustes-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "ajustes-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "ajustes-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "ajustes-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "inteligencia-artificial-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "aparencia-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "aparencia-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "aparencia-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "aparencia-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "aparencia-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "aparencia-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "atalhos-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "atalhos-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "atalhos-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "atalhos-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "atalhos-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "atalhos-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "perfil-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "perfil-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "perfil-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "perfil-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "perfil-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "perfil-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "conexoes-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "conexoes-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "conexoes-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "conexoes-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "conexoes-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "conexoes-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "menu-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "menu-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "menu-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "menu-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "menu-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "nome": "menu-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": [
+        24,
+        24
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seções de ajustes",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cadastro e boas-vindas",
+      "status": "skipped"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "ms59provas",
+      "projeto": "mac-webkit",
+      "caso": "detalhe da pasta",
+      "linha": 72,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: locator('.projetos-resumo .projetos-acoes') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" locator('.projetos-resumo .projetos-acoes') with timeout 5000ms - waiting for locator('.projetos-resumo .projetos-acoes') 70 | await abrirDestino(page,\"/projetos\"); 71 | await page.getByRole(\"button\",{name:/^Pasta Ateliê/}).first().click(); > 72 | await expect(page.locator(\".projetos-resumo .projetos-acoes\")).toBeVisible(); | ^ 73 | await foto(page,\"projeto\"); 74 | }); 75 | test(\"visão ao retornar\",async({app,page})=>{ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/ms59provas.spec.ts:72:65"
+    }
+  ]
+}
