@@ -1,0 +1,4 @@
+provas/foco-ms48-depois-next (4c2e5f588bd786746188b2f5c2af4f0e1c3d92a8): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 200 s, 40 passaram, 0 falharam, 0 pulados
