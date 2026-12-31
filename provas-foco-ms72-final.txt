@@ -1,0 +1,4 @@
+provas/foco-ms72-final (1d1f1d7bebdd0d721348fbff23d5ca78aa808610): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 112 s, 48 passaram, 0 falharam, 1 pulados
