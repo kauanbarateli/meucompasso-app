@@ -1,0 +1,4 @@
+provas/foco-volta-next-ajustes-01-l4e (d6a9c00df2579003d60dd42dd480f33e8765fe3b): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 210 s, 40 passaram, 0 falharam, 0 pulados
