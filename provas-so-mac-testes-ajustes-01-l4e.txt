@@ -1,0 +1,4 @@
+provas/so-mac-testes-ajustes-01-l4e (fca4517d755cb483f89cc784f75a084d030896a5): VERDE
+minutos: 10
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 548 s, 389 passaram, 0 falharam, 73 pulados
