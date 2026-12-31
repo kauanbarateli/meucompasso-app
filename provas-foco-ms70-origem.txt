@@ -1,0 +1,7 @@
+provas/foco-ms70-origem (4bca67609d318d6679bce5607561d0803c462a1a): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 109 s, 3 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"t":[8010,10057,10139,12057,12146],"final":13117}
+  medida 1x passou {"t":[3416,3754,3860,4039,4134],"final":4943}
+  medida 1x passou {"t":[2692,3062,3137,3274,3380],"final":4096}
