@@ -1,0 +1,17 @@
+provas/so-mac-swift-m15-ms46-so-sinal (dbdd96574e9283b7e4a86514d07d47a663673ff4): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 79 s, 292 passaram, 0 falharam, 3 pulados
+  parou em CascaTests.JanelaPrincipalTests › testDizerSeEstaAtivaDeForaDaLinhaPrincipalNaoDerruba
+  error: Exited with unexpected signal code 5
+  relatórios de queda: Retired, xctest-2026-12-31-064153.ips
+  queda: EXC_BREAKPOINT Trace/BPT trap: 5 {}
+    em _dispatch_assert_queue_fail
+    em dispatch_assert_queue$V2.cold.1
+    em dispatch_assert_queue
+    em swift_task_isCurrentExecutorWithFlagsImpl(swift::SerialExecutorRef, swift::swift_task_is_current_executor_flag)
+    em closure #1 in perguntarDeOutraLinha(_:esperado:_:)
+    em thunk for @escaping @callee_guaranteed @Sendable () -> ()
+    em __NSThread__block_start__
+    em _pthread_start
+    em thread_start
