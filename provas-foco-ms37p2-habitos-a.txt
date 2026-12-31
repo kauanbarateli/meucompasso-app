@@ -1,0 +1,4 @@
+provas/foco-ms37p2-habitos-a (a7b303e09d3e1ec4c3398fb6afac84d78f5026ab): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 333 s, 125 passaram, 0 falharam, 55 pulados
