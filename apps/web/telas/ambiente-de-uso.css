@@ -1,0 +1,20 @@
+.aviso-do-cofre-de-teste,
+.aviso-de-ensaio-das-conexoes {
+  margin: var(--mc-space-16) 0 0;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-texto-apoio);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-texto-principal);
+}
+
+/* O aviso acompanha as margens da página do Cofre nas duas larguras. */
+.aviso-do-cofre-de-teste {
+  margin-inline: var(--mc-space-34);
+}
+
+@media (max-width: 720px) {
+  .aviso-do-cofre-de-teste {
+    margin-inline: var(--mc-space-16);
+  }
+}
