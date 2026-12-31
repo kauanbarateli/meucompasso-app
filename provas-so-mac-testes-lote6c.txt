@@ -1,0 +1,4 @@
+provas/so-mac-testes-lote6c (211e842e907b6e494ba6c882e41e908b5babe52f): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
