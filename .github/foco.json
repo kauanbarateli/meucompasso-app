@@ -1,0 +1,1 @@
+{"roteiros": ["tarefas.spec.ts", "tarefas-acoes.spec.ts", "tarefas-coberta.spec.ts", "tarefas-criacao-envio.spec.ts", "tarefas-edicao.spec.ts", "tarefas-estados.spec.ts", "tarefas-historico.spec.ts", "tarefas-lista.spec.ts", "tarefas-quadro.spec.ts"], "projetos": ["next", "next-safari"]}
