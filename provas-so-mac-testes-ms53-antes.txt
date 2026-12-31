@@ -1,0 +1,5 @@
+provas/so-mac-testes-ms53-antes (b8dab3117724a56160bbffc1b49cc4f9e17f0476): VERMELHO
+minutos: 7
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: failure, 367 s, 390 passaram, 1 falharam, 73 pulados
+  apps/mac/tests/copia-trancada.test.ts › com a cópia trancada e algo por enviar, o pedido novo não passa na frente ⇒ Error: promise resolved "{ …(6) }" instead of rejecting at Assertion.__VITEST_REJECTS__ (file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.
