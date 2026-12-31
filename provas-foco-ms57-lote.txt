@@ -1,0 +1,9 @@
+provas/foco-ms57-lote (4676a5f8aa6f830dd55176d10e85ed127aeb6f81): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 41 s, 404 passaram, 1 falharam, 0 pulados
+  1x com sessão e texto por aceitar a rota /api/v1/arquivos/leituras responde aceite_pendente em todos os métodos ⇒ AssertionError: expected [ 'GET', 404, { error: { …(2) } } ] to match object [ 'GET', 403, …(1) ] (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.1
+  diferença: -   403,
+  diferença: +   404,
+  diferença: -       "code": "aceite_pendente",
+  diferença: +       "code": "nao_encontrado",
