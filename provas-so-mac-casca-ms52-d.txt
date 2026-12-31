@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms52-d (991560026f3790a36584f58529731ab70db52e20): VERDE
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 353 s, 195 passaram, 0 falharam, 0 pulados
