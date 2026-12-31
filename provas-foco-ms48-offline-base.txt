@@ -1,0 +1,13 @@
+provas/foco-ms48-offline-base (a314258cebc1df8d6d52681e66a240def5ade239): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 64 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/tarefas-edicao.spec.ts(419,32): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { cor6: MacFixture; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property 'cor6' is missing in type 'Window & typeof globalThis' but required in type '{ cor6: MacFixture; }'.
+  roteiro/tarefas-edicao.spec.ts(420,65): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { cor6: MacFixture; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property 'cor6' is missing in type 'Window & typeof globalThis' but required in type '{ cor6: MacFixture; }'.
+  roteiro/tarefas-edicao.spec.ts(421,32): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { cor6: MacFixture; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property 'cor6' is missing in type 'Window & typeof globalThis' but required in type '{ cor6: MacFixture; }'.
+  roteiro/tarefas-edicao.spec.ts(438,53): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { cor6: MacFixture; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property 'cor6' is missing in type 'Window & typeof globalThis' but required in type '{ cor6: MacFixture; }'.
