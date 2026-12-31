@@ -1,0 +1,4 @@
+provas/so-mac-testes-l4f (3118736eb1d9e42d28e34ab01991bf5a737c90cb): VERDE
+minutos: 11
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 615 s, 390 passaram, 0 falharam, 73 pulados
