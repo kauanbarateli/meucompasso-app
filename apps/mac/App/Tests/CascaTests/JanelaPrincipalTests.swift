@@ -3,6 +3,21 @@ import WebKit
 import XCTest
 @testable import Casca
 
+#if ENSAIO
+    /// Fora da classe de propósito: num bloco escrito dentro dela, o compilador pode conferir o ator
+    /// principal ao começar, e a linha nova derruba o ensaio no macOS 15.
+    private func perguntarDeOutraLinha(_ janela: NSObject, esperado: Bool, _ respondeu: XCTestExpectation) {
+        nonisolated(unsafe) let janela = janela
+        Thread.detachNewThread {
+            XCTAssertFalse(Thread.isMainThread)
+            // Pelo Objective-C, como o WebKit pergunta.
+            XCTAssertEqual(janela.value(forKey: "isKeyWindow") as? Bool, esperado)
+            XCTAssertEqual(janela.value(forKey: "isMainWindow") as? Bool, esperado)
+            respondeu.fulfill()
+        }
+    }
+#endif
+
 @MainActor
 final class JanelaPrincipalTests: XCTestCase {
     // Os membros só existem na compilação de ensaio: `swift test -Xswiftc -DENSAIO`.
@@ -14,15 +29,7 @@ final class JanelaPrincipalTests: XCTestCase {
             for ligado in [false, true] {
                 janela.comoAtivaNoEnsaio = ligado
                 let respondeu = expectation(description: "respondeu fora da linha principal")
-                // `@Sendable` tira o bloco do ator principal: sem isso ele pode conferir o ator
-                // ao começar e derrubar o ensaio no macOS 15.
-                Thread.detachNewThread { @Sendable in
-                    XCTAssertFalse(Thread.isMainThread)
-                    // Pelo Objective-C, como o WebKit pergunta.
-                    XCTAssertEqual(janela.value(forKey: "isKeyWindow") as? Bool, ligado)
-                    XCTAssertEqual(janela.value(forKey: "isMainWindow") as? Bool, ligado)
-                    respondeu.fulfill()
-                }
+                perguntarDeOutraLinha(janela, esperado: ligado, respondeu)
                 wait(for: [respondeu], timeout: 5)
             }
         }
