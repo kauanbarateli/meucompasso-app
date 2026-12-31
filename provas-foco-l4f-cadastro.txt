@@ -1,0 +1,4 @@
+provas/foco-l4f-cadastro (6eb22e7b74f0cea12fe12e0e8bfe842de2669912): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 266 s, 40 passaram, 0 falharam, 0 pulados
