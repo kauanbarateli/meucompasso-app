@@ -1,0 +1,10 @@
+provas/so-mac-swift-m15-ms46 (3fb19a1ab14bf5670f5d1e56c5d986e664168cee): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 65 s
+  error: emit-module command failed with exit code 1 (use -v to see invocation)
+  apps/mac/App/Tests/CascaTests/CapaDoLivroNaCascaTests.swift:211:28: error: cannot find type 'Cofre' in scope
+  |                            `- error: cannot find type 'Cofre' in scope
+  apps/mac/App/Tests/CascaTests/CapaDoLivroNaCascaTests.swift:132:74: error: argument type 'CofreVazio' does not conform to expected type 'Cofre'
+  |                                                                          `- error: argument type 'CofreVazio' does not conform to expected type 'Cofre'
+  error: fatalError
