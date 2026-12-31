@@ -1,0 +1,4 @@
+provas/foco-tipos-ms67d (2ec2da157e5353a4fdc34b6da4944a985d7a4a4e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 51 s
