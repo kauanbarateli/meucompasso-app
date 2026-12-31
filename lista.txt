@@ -1,0 +1,6 @@
+capturas: 4 · 1.8 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+ms54/painel-desfazer-claro-1440.png
+ms54/painel-desfazer-claro-390.png
+ms54/painel-desfazer-grafite-1440.png
+ms54/painel-desfazer-grafite-390.png

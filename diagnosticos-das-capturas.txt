@@ -1,0 +1,210 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:12:55.335Z",
+    "duration": 13138.635,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nome": "painel-desfazer-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "Tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            522,
+            358,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                144.2,
+                522,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            534,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "painel-desfazer-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "Tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            522,
+            358,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                144.2,
+                522,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            534,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "painel-desfazer-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            1001.3,
+            358,
+            406.7,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                1129.5,
+                358,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            1001.3,
+            370,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "painel-desfazer-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            1001.3,
+            358,
+            406.7,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                1129.5,
+                358,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            1001.3,
+            370,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "concluir em Seu dia mantém foco em um controle utilizável",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
