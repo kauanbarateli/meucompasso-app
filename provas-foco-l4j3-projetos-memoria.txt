@@ -1,0 +1,4 @@
+provas/foco-l4j3-projetos-memoria (638f4e1dba57acf62cc9f479680929157a797542): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 104 s, 24 passaram, 0 falharam, 15 pulados
