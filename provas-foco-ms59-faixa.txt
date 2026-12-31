@@ -1,0 +1,4 @@
+provas/foco-ms59-faixa (17648507ac63f15cf5f06a187c8055de575b3c38): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 115 s, 4 passaram, 0 falharam, 0 pulados
