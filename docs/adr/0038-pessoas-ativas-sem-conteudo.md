@@ -1,0 +1,11 @@
+# Pessoas ativas sem conteúdo
+
+**Confirmada.** Os módulos declaram comandos que representam uma ação útil; o serviço guarda no recibo aplicado o dia civil da conta e a versão da lista. O trabalho diário projeta uma linha por conta, dia e série. Ele conta pessoas distintas numa janela inclusiva de 30 dias em UTC. Uma série nova reaproveita os recibos ainda guardados de comandos comuns; a anterior fecha no fim do dia da troca.
+
+A lista não inclui entrada, consulta, sincronização vazia ou pedidos recusados. O Cofre não declara ações. A data de um aparelho adiantado é limitada à chegada, e uma data anterior ao cadastro é limitada ao cadastro. Um instante inválido ou com mais de 60 dias de atraso não produz dia de atividade. A operação marca contas sintéticas em tabela privada, inacessível ao papel da pessoa.
+
+A primeira ação e os retornos D1 e D7 são contados por coorte; grupos com menos de cinco pessoas não divulgam esses números. Na exclusão da conta, os recibos pendentes são projetados antes da remoção. A contagem guarda apenas uma contribuição anônima no dia da exclusão, até esse dia sair da janela; primeira ação, espera e retornos são recalculados sem a conta. Os dias por conta são apagados depois de 90 dias na limpeza diária, cujo atraso programado pode levar o prazo a até 93 dias.
+
+**Atraso.** A apuração acompanha a reserva das 7h UTC. Com o agendador funcionando e dentro da janela prevista, uma ação pode levar até cerca de 24 horas e 30 minutos para aparecer; falha ou ausência do agendador não tem limite garantido e a próxima execução refaz os dias faltantes. A ação da pessoa não espera pela apuração.
+
+**Ameaça:** identificar o conteúdo ou reconstruir o comportamento individual a partir da métrica. **Motivo:** a projeção guarda somente conta, dia e série; os totais não carregam titular, títulos, texto, endereço ou identificador de registro. O acesso da pessoa é limitado à própria projeção. **Limite:** totais pequenos de pessoas ativas continuam visíveis à operação; a proteção de cinco pessoas cobre apenas as métricas de coorte. A primeira ação é a primeira ainda observável na janela de retenção. A troca de fuso pode mudar o dia de ações futuras e não reescreve dias já gravados.
