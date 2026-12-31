@@ -1,0 +1,50 @@
+provas/foco-tipos-ms69c (94d6a88a676d46b97ea3cc1e34a68feb8124de18): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 45 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/roteiro/habitos.spec.ts:102:19 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      100 │     )
+      101 │     .toBe(true);
+    > 102 │   await page.goto(endereco + "&semInternet=sim");
+          │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      103 │   const alvo = page.locator(".habitos-do-painel").getByRole("button", { name: /^Ler,/ });
+      104 │   await expect(alvo).toHaveAttribute("aria-pressed", "false");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      100 100 │       )
+      101 101 │       .toBe(true);
+      102     │ - ··await·page.goto(endereco·+·"&semInternet=sim");
+          102 │ + ··await·page.goto(`${endereco}&semInternet=sim`);
+      103 103 │     const alvo = page.locator(".habitos-do-painel").getByRole("button", { name: /^Ler,/ });
+      104 104 │     await expect(alvo).toHaveAttribute("aria-pressed", "false");
+  modules/habitos/lib/habitos.css:1536:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      1534 │   padding: var(--mc-space-6) var(--mc-space-10) var(--mc-space-8);
+      1535 │ }
+    > 1536 │ .habito-no-painel-texto strong {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1537 │   font: var(--mc-type-chamada);
+      1538 │   letter-spacing: var(--mc-type-chamada-tracking);
+    i This selector specificity is (0, 2, 2)
+      994 │   cursor: default;
+      995 │ }
+    > 996 │ button.habito-postal:hover strong {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      997 │   text-decoration: underline;
+      998 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/habitos/lib/habitos.css:1555:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      1553 │   max-width: 144px;
+      1554 │ }
+    > 1555 │ .habito-tracos span {
+           │ ^^^^^^^^^^^^^^^^^^^
+      1556 │   flex: 1;
+      1557 │   height: 4px;
+    i This selector specificity is (0, 2, 1)
+      1099 │   background: var(--mc-superficie-botao);
+      1100 │ }
+    > 1101 │ .habito-paleta .selecao-caixa + span {
