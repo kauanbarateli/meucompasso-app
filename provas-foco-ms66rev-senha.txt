@@ -1,0 +1,11 @@
+provas/foco-ms66rev-senha (62af7536f00dbc336ce8d40d7c9b37b2a9494cfb): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 117 s, 20 passaram, 2 falharam, 12 pulados
+  1x [next] senha.spec.ts › Rodapé legal de /criar-conta cabe sem rolagem em 1440×900 ⇒ linha 61: Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 1 Object { "altura": 44, "horizontal": 0, - "vertical": 0, + "vertical": 2, } 59 | }); 60 | console.log(JSON.stringify({ browserName, rota, width, height, ...medidas })); > 61 | expect(medidas).toEqual({
+  1x [next-safari] senha.spec.ts › Rodapé legal de /criar-conta cabe sem rolagem em 1440×900 ⇒ linha 61: Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 1 Object { "altura": 44, "horizontal": 0, - "vertical": 0, + "vertical": 2, } 59 | }); 60 | console.log(JSON.stringify({ browserName, rota, width, height, ...medidas })); > 61 | expect(medidas).toEqual({
+  medida 2x caiu fim da mensagem: Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 1 Object { "altura": 44, "horizontal": 0, - "vertical": 0, + "vertical": 2, } 59 | }); 60 | console.log(JSON.stringify({ browserName, rota, width, height, ...medidas })); > 61 | expect(medidas).toEqual({ altura: 44, vertical: 0, horizontal: 0 }); | ^ 62 | }); 63 | } 64 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/senha.spec.ts:61:21
+  medida 1x passou {"browserName":"chromium","rota":"/entrar","width":390,"height":844,"altura":44,"vertical":0,"horizontal":0}
+  medida 1x passou {"browserName":"webkit","rota":"/entrar","width":390,"height":844,"altura":44,"vertical":0,"horizontal":0}
+  medida 1x caiu {"browserName":"chromium","rota":"/criar-conta","width":1440,"height":900,"altura":44,"vertical":2,"horizontal":0}
+  medida 1x caiu {"browserName":"webkit","rota":"/criar-conta","width":1440,"height":900,"altura":44,"vertical":2,"horizontal":0}
