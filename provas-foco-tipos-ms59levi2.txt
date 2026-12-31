@@ -1,0 +1,45 @@
+provas/foco-tipos-ms59levi2 (5b5eecde67a77607bdad3d234e809219808e0e06): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 49 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/prova-ms59-levi.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      53 53 │           const caixa = nav?.getBoundingClientRect();
+      54 54 │           const rolagens = [...document.querySelectorAll("*")]
+      55    │ - ··········.filter((e)·=>·e.scrollHeight·>·e.clientHeight·+·1·&&·/auto|scroll/.test(getComputedStyle(e).overflowY))
+         55 │ + ··········.filter(
+         56 │ + ············(e)·=>
+         57 │ + ··············e.scrollHeight·>·e.clientHeight·+·1·&&
+         58 │ + ··············/auto|scroll/.test(getComputedStyle(e).overflowY),
+         59 │ + ··········)
+      56 60 │             .map((e) => [e.className || e.tagName, e.scrollHeight - e.clientHeight]);
+      57 61 │           return {
+  Checked 2460 files in 3s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
