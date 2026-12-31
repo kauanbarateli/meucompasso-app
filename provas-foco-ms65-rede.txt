@@ -1,0 +1,4 @@
+provas/foco-ms65-rede (f30e86865dbf18daa6bf78f21d5da5ba8c882888): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 145 s, 20 passaram, 0 falharam, 8 pulados
