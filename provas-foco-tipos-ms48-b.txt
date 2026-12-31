@@ -1,0 +1,4 @@
+provas/foco-tipos-ms48-b (6337e0accdf5344981d5455f60a463d6e55c0138): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
