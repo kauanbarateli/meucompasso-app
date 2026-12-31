@@ -1,0 +1,121 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T06:32:11.759Z",
+    "duration": 16701.781,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca-chromium",
+      "coberta": false,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "expected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca-chromium",
+      "coberta": false,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "expected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca-chromium",
+      "coberta": false,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "expected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca",
+      "coberta": false,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "expected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca",
+      "coberta": false,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "expected"
+    },
+    {
+      "n": "cruzada",
+      "projeto": "mac-casca",
+      "coberta": false,
+      "envios": 0,
+      "leituras": [
+        "aceite_pendente",
+        "aceite_pendente",
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia ao reconferir o aceite se a recusa do menu chega durante a nova consulta",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}

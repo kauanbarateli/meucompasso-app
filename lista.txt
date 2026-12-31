@@ -1,0 +1,4 @@
+capturas: 2 · 0.5 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+mac-casca-chromium-cruzada.png
+mac-casca-cruzada.png
