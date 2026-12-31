@@ -1,0 +1,6 @@
+provas/foco-ms48-novos-depois (68f97ea95bfb58594d3b7d4ec47c6328dc17f4f5): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 131 s, 9 passaram, 1 falharam, 0 pulados
+  1x [memoria] tarefas-edicao.spec.ts › Desfazer exclusão com saída do botão respeita quem já mudou de foco ⇒ linha 472: Error: expect(locator).toBeFocused() failed Locator: locator('body') Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" locator('body') with timeout 5000ms - waiting for locator('body') 14 × locator resolved to <body>…</body> - unexpected value "inactive
+  medida 1x caiu fim da mensagem: Error: expect(locator).toBeFocused() failed Locator: locator('body') Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" locator('body') with timeout 5000ms - waiting for locator('body') 14 × locator resolved to <body>…</body> - unexpected value "inactive" 470 | await expect(undo).toBeHidden(); 471 | await expect(page.getByRole("checkbox", { name: `Concluir ${title}` })).toBeVisible(); > 472 | await expect(leave ? page.locator("body") : next).toBeFocused(); | ^ 473 | }); 474 | } 475 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/tarefas-edicao.spec.ts:472:55
