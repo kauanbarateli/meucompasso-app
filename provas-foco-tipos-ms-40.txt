@@ -1,15 +1,13 @@
-provas/foco-tipos-ms-40 (9fb281d62eed3074e2af2b24b6e205912d5aa10b): VERMELHO
+provas/foco-tipos-ms-40 (7d24f7d00b922a6a665dfa028b93244392dfa761): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 38 s
+tipos: failure, 39 s
   $ tsc -b
-  apps/web/tests/agenda-mes.banco.test.ts(155,45): error TS2554: Expected 2 arguments, but got 1.
-  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
   .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      1 │ {·"testes":·["modules/agenda/tests/mes.test.ts"]·}
-        │  +                                              +
+      1 │ {·"testes":·["modules/agenda/tests/mes.test.ts",·"apps/web/tests/agenda-mes.banco.test.ts"]·}
+        │  +                                                                                         +
   Checked 2430 files in 2s. No fixes applied.
   Found 1 error.
   check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
