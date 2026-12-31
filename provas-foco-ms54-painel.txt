@@ -1,0 +1,4 @@
+provas/foco-ms54-painel (444d86e03c5ddd56636ae893c426ca5eb9b79f8d): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 172 s, 19 passaram, 0 falharam, 8 pulados
