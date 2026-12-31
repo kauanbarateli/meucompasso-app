@@ -1,0 +1,4 @@
+provas/so-mac-swift-ajustes-01-l3b (2c89e0b92acb5dad8a8192c16c82c645ea5208f9): VERDE
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 242 s, 493 passaram, 0 falharam, 1 pulados
