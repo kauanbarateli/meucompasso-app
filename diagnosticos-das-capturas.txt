@@ -1,0 +1,96 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T05:50:29.488Z",
+    "duration": 42299.312,
+    "expected": 8,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "tema": "claro",
+      "motor": "mac-chromium",
+      "distancia": 12,
+      "mesmaLinha": true,
+      "fimDaLinha": 172,
+      "inicioDasAcoes": [
+        184,
+        236
+      ]
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 320, claro",
+      "status": "expected"
+    },
+    {
+      "tema": "claro",
+      "motor": "mac-webkit",
+      "distancia": 12,
+      "mesmaLinha": true,
+      "fimDaLinha": 172,
+      "inicioDasAcoes": [
+        184,
+        236
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 320, claro",
+      "status": "expected"
+    },
+    {
+      "tema": "grafite",
+      "motor": "mac-chromium",
+      "distancia": 12,
+      "mesmaLinha": true,
+      "fimDaLinha": 172,
+      "inicioDasAcoes": [
+        184,
+        236
+      ]
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 320, grafite",
+      "status": "expected"
+    },
+    {
+      "tema": "grafite",
+      "motor": "mac-webkit",
+      "distancia": 12,
+      "mesmaLinha": true,
+      "fimDaLinha": 172,
+      "inicioDasAcoes": [
+        184,
+        236
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 320, grafite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 1440, claro",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 1440, claro",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 1440, grafite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o sino e as ações cabem nos cabeçalhos em 1440, grafite",
+      "status": "expected"
+    }
+  ]
+}
