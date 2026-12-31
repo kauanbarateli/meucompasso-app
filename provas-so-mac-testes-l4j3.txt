@@ -1,0 +1,4 @@
+provas/so-mac-testes-l4j3 (8bb843e87673838e2518abc92e4559698314aab9): VERDE
+minutos: 9
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 525 s, 390 passaram, 0 falharam, 73 pulados
