@@ -1,0 +1,50 @@
+provas/foco-tipos-ms36-a (7d471bd0529c42cac69f8ea137c7b040f16486e2): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 44 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/biblioteca/lib/biblioteca.css:337:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      335 │ }
+      336 │
+    > 337 │ .biblioteca-grafico-cabecalho .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      338 │   min-height: var(--mc-size-24);
+      339 │   padding: 0 var(--mc-space-4);
+    i This selector specificity is (0, 3, 0)
+       98 │   min-width: 0;
+       99 │ }
+    > 100 │ .biblioteca-resumo .projetos-vincular > .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      101 │   flex-grow: 1;
+      102 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/biblioteca/lib/biblioteca.css:464:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      462 │ }
+      463 │
+    > 464 │ .biblioteca-vazio .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^
+      465 │   margin-top: var(--mc-space-6);
+      466 │ }
+    i This selector specificity is (0, 3, 0)
+       98 │   min-width: 0;
+       99 │ }
+    > 100 │ .biblioteca-resumo .projetos-vincular > .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      101 │   flex-grow: 1;
+      102 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/biblioteca/lib/biblioteca.css:817:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      815 │ }
+      816 │
+    > 817 │ .biblioteca-titulo .botao:where(:not(.avisos-sino)),
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      818 │ .biblioteca-atual .botao {
+      819 │   border-radius: var(--mc-radius-pilula);
+    i This selector specificity is (0, 3, 0)
+       98 │   min-width: 0;
+       99 │ }
+    > 100 │ .biblioteca-resumo .projetos-vincular > .botao {
