@@ -1,0 +1,6 @@
+capturas: 4 · 1.0 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+mac-casca-chromium-sem-rede-fim.png
+mac-casca-chromium-volta-fim.png
+mac-casca-sem-rede-fim.png
+mac-casca-volta-fim.png
