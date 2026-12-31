@@ -1,0 +1,4 @@
+provas/foco-l4f-tempo (a15635fe9a782f687c7317a311254724d61148f7): VERDE
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 522 s, 60 passaram, 0 falharam, 0 pulados
