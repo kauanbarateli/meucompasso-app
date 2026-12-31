@@ -1,0 +1,4 @@
+provas/foco-tipos-ms69e (5787e6a61515b30b0f1cf23fa88b7a813cb3cf6d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
