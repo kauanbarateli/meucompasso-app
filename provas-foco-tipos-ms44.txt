@@ -1,0 +1,4 @@
+provas/foco-tipos-ms44 (232bae9e2c8cffe4e23c0d63232881c3d53eaa47): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
