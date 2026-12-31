@@ -1,1 +1,1 @@
-{"roteiros": ["habitos.spec.ts", "habitos-medidas.spec.ts", "agenda.spec.ts", "agenda-visual.spec.ts", "pasta-de-projeto.spec.ts", "projetos-endereco.spec.ts"], "projetos": ["next", "safari", "next-safari", "memoria"], "testes": ["modules/agenda/tests/calendario.test.ts"], "vezes": 1}
+{"roteiros": ["habitos.spec.ts", "habitos-medidas.spec.ts", "agenda.spec.ts", "agenda-visual.spec.ts", "pasta-de-projeto.spec.ts", "projetos-endereco.spec.ts"], "testes": ["modules/agenda/tests/calendario.test.ts", "config/fronteiras/tests/controles-crus.test.ts"]}
