@@ -1,0 +1,4 @@
+provas/foco-l4j3-next-safari-b (a3bfca6af007d75bf3b34569d9e2a1f79219e476): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 480 s, 137 passaram, 0 falharam, 15 pulados
