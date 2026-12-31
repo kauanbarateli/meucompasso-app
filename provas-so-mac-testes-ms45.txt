@@ -1,0 +1,5 @@
+provas/so-mac-testes-ms45 (685de9d059613c39b6bb6957811d4e070e4411ff): VERMELHO
+minutos: 7
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: failure, 364 s, 389 passaram, 1 falharam, 73 pulados
+  apps/mac/tests/dados-do-painel.test.ts › capa guardada no Mac usa a miniatura da conta ativa sem rede, mas não após recusa de sessão ⇒ Error: expected FalhaDeDados: Falha sintética { …(3) } to match object { codigo: 'sem_internet' } (3 matching properties omitted from actual) at Assertion.__VITEST_REJECTS__ (file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@typ
