@@ -1,0 +1,11 @@
+provas/foco-ms64levi-velho (a5bfb9ce28fc2f93c20aaf32402fc52abdc7172c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 125 s, 15 passaram, 0 falharam, 0 pulados
+  medida 5x passou {"caso":"duplo","foco":"<button class=\"botao botao--texto\" type=\"button\" role=\"menuitem\">Abrir</button>"}
+  medida 5x passou {"caso":"f10","foco":"BUTTON"}
+  medida 1x passou {"caso":"acao","janelas":0,"foco":"<button type=\"button\" class=\"tarefas-abrir\" data-tarefa=\"de9586cc-5372-479e-a16c-d07370a05df7\">Ateliê</button>"}
+  medida 1x passou {"caso":"acao","janelas":0,"foco":"<button type=\"button\" class=\"tarefas-abrir\" data-tarefa=\"83f8cc78-0074-434f-b91c-45e81c44e5f6\">Ateliê</button>"}
+  medida 1x passou {"caso":"acao","janelas":0,"foco":"<button type=\"button\" class=\"tarefas-abrir\" data-tarefa=\"63f562ef-88e5-4adb-983b-8c1f396aee4c\">Ateliê</button>"}
+  medida 1x passou {"caso":"acao","janelas":0,"foco":"<button type=\"button\" class=\"tarefas-abrir\" data-tarefa=\"a65e304b-94a1-4ba5-a21a-cb2e58ef2b13\">Ateliê</button>"}
+  medida 1x passou {"caso":"acao","janelas":0,"foco":"<button type=\"button\" class=\"tarefas-abrir\" data-tarefa=\"650d1374-f8b0-4dd2-a8f2-ab84ea613143\">Ateliê</button>"}
