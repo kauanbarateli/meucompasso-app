@@ -1,0 +1,13 @@
+{
+  "formato": 1,
+  "serie": 1798300800,
+  "estavel": {
+    "versao": "0.2.0",
+    "compilacao": 2,
+    "url": "https://versoes.invalid/novo.dmg",
+    "tamanho": 17,
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "assinatura": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+    "sistemaMinimo": "13.3"
+  }
+}
