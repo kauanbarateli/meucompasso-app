@@ -1,0 +1,4 @@
+provas/so-mac-testes-lote7b (019f687fa4ba7ad81ed7bb040a4ede56768d93ab): VERDE
+minutos: 9
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 519 s, 443 passaram, 0 falharam, 73 pulados
