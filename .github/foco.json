@@ -1,0 +1,1 @@
+{"roteiros": ["painel.spec.ts", "painel-inicial.spec.ts", "movimento.spec.ts"], "projetos": ["memoria", "safari", "next"], "casos": "linha de contexto|alvo da caixa|ordem inicial|título comprido|ação da confirmação|segundo destino|trocam sem movimento|o atalho abre", "vezes": 2}
