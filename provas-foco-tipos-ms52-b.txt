@@ -1,0 +1,4 @@
+provas/foco-tipos-ms52-b (56348049d10b6d38e8a325b9eb1096dab5a50fa6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
