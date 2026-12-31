@@ -1,0 +1,4 @@
+provas/foco-lote7c-rolagem (3ee02482f0c54e4e873fb400579516f595974505): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 303 s, 90 passaram, 0 falharam, 0 pulados
