@@ -1,0 +1,134 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T18:20:18.886Z",
+    "duration": 32395.968,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a casca abre a gestão e lembra o perfil escolhido",
+      "status": "expected"
+    },
+    {
+      "copy": false,
+      "version": 4,
+      "trace": [
+        {
+          "before": 1,
+          "version": 1,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 2
+        },
+        {
+          "before": 2,
+          "version": 2,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 3
+        },
+        {
+          "before": 3,
+          "version": 2,
+          "chain": false,
+          "same": true,
+          "receipt": "rejected",
+          "after": 3
+        }
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o recibo entre criar e editar na simulação com cópia de perfis false",
+      "status": "unexpected"
+    },
+    {
+      "copy": true,
+      "version": 4,
+      "trace": [
+        {
+          "before": 1,
+          "version": 1,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 2
+        },
+        {
+          "before": 2,
+          "version": 2,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 3
+        },
+        {
+          "before": 3,
+          "version": 3,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 4
+        }
+      ]
+    },
+    {
+      "copy": true,
+      "version": 5,
+      "trace": [
+        {
+          "before": 1,
+          "version": 1,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 2
+        },
+        {
+          "before": 2,
+          "version": 2,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 3
+        },
+        {
+          "before": 3,
+          "version": 3,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 4
+        },
+        {
+          "before": 4,
+          "version": 4,
+          "chain": false,
+          "same": true,
+          "receipt": "applied",
+          "after": 5
+        }
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o recibo entre criar e editar na simulação com cópia de perfis true",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "perfis-do-painel",
+      "projeto": "mac-casca",
+      "caso": "o recibo entre criar e editar na simulação com cópia de perfis false",
+      "linha": 69,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 4 Received: 3 Call Log: - Timeout 5000ms exceeded while waiting on the predicate 67 | await lista.getByRole(\"button\", { name: depois }).click(); 68 | await expect(lista).toHaveCount(0); > 69 | try { await expect.poll(versao).toBe(version); } finally { | ^ 70 | console.log(\"MEDIDAS \"+JSON.stringify({copy,version,trace:await page.evaluate(()=>(window as any).changes)})); 71 | } 72 | } at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/perfis-do-painel.spec.ts:69:37"
+    }
+  ]
+}
