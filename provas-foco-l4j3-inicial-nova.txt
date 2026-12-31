@@ -1,0 +1,4 @@
+provas/foco-l4j3-inicial-nova (d77f7b625687f1e98fe0fcdc8b992c5e78581c47): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 293 s, 44 passaram, 0 falharam, 0 pulados
