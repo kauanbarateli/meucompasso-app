@@ -1,0 +1,6 @@
+provas/foco-ms65-excluir-antes (47b0e6aab37503b33d33a4a5aaceb469e1fd1018): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 120 s, 0 passaram, 1 falharam, 0 pulados
+  1x [next] perfis-do-painel.spec.ts › usar minha versão recupera o perfil excluído no outro aparelho durante a edição ⇒ linha 502: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Escolher perfil: Ateliê' }) 500 | await expect(dialog).toHaveCount(0); 501 | await page.reload(); > 502 | await page.getByRole("button", { name:
+  medida 1x caiu fim da mensagem: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Escolher perfil: Ateliê' }) 500 | await expect(dialog).toHaveCount(0); 501 | await page.reload(); > 502 | await page.getByRole("button", { name: "Escolher perfil: Ateliê" }).click(); | ^ 503 | const list = page.getByRole("dialog", { name: "Perfis do painel" }); 504 | await expect(list.getByRole("listitem")).toHaveCount(2); 505 | await expect(list.getByText("Visão geral")).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/perfis-do-painel.spec.ts:502:71
