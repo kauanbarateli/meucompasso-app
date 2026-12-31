@@ -1,0 +1,4 @@
+provas/foco-tipos-tipos-ajustes-01-l4e (9d87966fdc82c303ed41a2535e2a2639d0aab2f7): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 37 s
