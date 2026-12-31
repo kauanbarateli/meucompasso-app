@@ -1,0 +1,4 @@
+provas/foco-tipos-ms68entrega (1efb3f4927a6c03af954ed8d7c5c4d97af8814ab): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
