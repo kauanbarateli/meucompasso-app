@@ -1,0 +1,4 @@
+provas/foco-ms66-ajustes (7650f45dd215fcd8a7a826fee0e90bf8baf68038): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 106 s, 17 passaram, 0 falharam, 7 pulados
