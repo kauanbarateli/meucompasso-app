@@ -1,0 +1,374 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T06:33:29.548Z",
+    "duration": 133943.82,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 18,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "n": "volta",
+      "projeto": "mac-casca-chromium",
+      "indice": 0,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "status": "unexpected"
+    },
+    {
+      "n": "volta",
+      "projeto": "mac-casca-chromium",
+      "indice": 1,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "status": "unexpected"
+    },
+    {
+      "n": "volta",
+      "projeto": "mac-casca-chromium",
+      "indice": 2,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "status": "unexpected"
+    },
+    {
+      "n": "volta",
+      "projeto": "mac-casca",
+      "indice": 0,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "status": "unexpected"
+    },
+    {
+      "n": "volta",
+      "projeto": "mac-casca",
+      "indice": 1,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "status": "unexpected"
+    },
+    {
+      "n": "volta",
+      "projeto": "mac-casca",
+      "indice": 2,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "status": "unexpected"
+    },
+    {
+      "n": "sem-rede",
+      "projeto": "mac-casca-chromium",
+      "indice": 0,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 2
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "status": "unexpected"
+    },
+    {
+      "n": "sem-rede",
+      "projeto": "mac-casca-chromium",
+      "indice": 1,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 2
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "status": "unexpected"
+    },
+    {
+      "n": "sem-rede",
+      "projeto": "mac-casca-chromium",
+      "indice": 2,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 2
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "status": "unexpected"
+    },
+    {
+      "n": "sem-rede",
+      "projeto": "mac-casca",
+      "indice": 0,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 2
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "status": "unexpected"
+    },
+    {
+      "n": "sem-rede",
+      "projeto": "mac-casca",
+      "indice": 1,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 2
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "status": "unexpected"
+    },
+    {
+      "n": "sem-rede",
+      "projeto": "mac-casca",
+      "indice": 2,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 2
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "status": "unexpected"
+    },
+    {
+      "n": "menu",
+      "projeto": "mac-casca-chromium",
+      "indice": 0,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "status": "unexpected"
+    },
+    {
+      "n": "menu",
+      "projeto": "mac-casca-chromium",
+      "indice": 1,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "status": "unexpected"
+    },
+    {
+      "n": "menu",
+      "projeto": "mac-casca-chromium",
+      "indice": 2,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "status": "unexpected"
+    },
+    {
+      "n": "menu",
+      "projeto": "mac-casca",
+      "indice": 0,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "status": "unexpected"
+    },
+    {
+      "n": "menu",
+      "projeto": "mac-casca",
+      "indice": 1,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "status": "unexpected"
+    },
+    {
+      "n": "menu",
+      "projeto": "mac-casca",
+      "indice": 2,
+      "coberta": true,
+      "envios": 0,
+      "leituras": 3
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "linha": 155,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('É preciso internet para conferir o aceite.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('É preciso internet para conferir o aceite.') with timeout 5000ms - waiting for getByText('É preciso internet para conferir o aceite.') 153 | await conferir.click(); 154 | await controle.evaluate(({ liberar }) => liberar()); > 155 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); | ^ 156 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 157 | await expect(page.getByText(\"Tarefa guardada neste Mac\")).toBeHidden(); 158 | expect(await controle.evaluate(({ contagem }) => cont"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "linha": 155,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('É preciso internet para conferir o aceite.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('É preciso internet para conferir o aceite.') with timeout 5000ms - waiting for getByText('É preciso internet para conferir o aceite.') 153 | await conferir.click(); 154 | await controle.evaluate(({ liberar }) => liberar()); > 155 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); | ^ 156 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 157 | await expect(page.getByText(\"Tarefa guardada neste Mac\")).toBeHidden(); 158 | expect(await controle.evaluate(({ contagem }) => cont"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "linha": 155,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('É preciso internet para conferir o aceite.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('É preciso internet para conferir o aceite.') with timeout 5000ms - waiting for getByText('É preciso internet para conferir o aceite.') 153 | await conferir.click(); 154 | await controle.evaluate(({ liberar }) => liberar()); > 155 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); | ^ 156 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 157 | await expect(page.getByText(\"Tarefa guardada neste Mac\")).toBeHidden(); 158 | expect(await controle.evaluate(({ contagem }) => cont"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "linha": 155,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('É preciso internet para conferir o aceite.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('É preciso internet para conferir o aceite.') with timeout 5000ms - waiting for getByText('É preciso internet para conferir o aceite.') 153 | await conferir.click(); 154 | await controle.evaluate(({ liberar }) => liberar()); > 155 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); | ^ 156 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 157 | await expect(page.getByText(\"Tarefa guardada neste Mac\")).toBeHidden(); 158 | expect(await controle.evaluate(({ contagem }) => cont"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "linha": 155,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('É preciso internet para conferir o aceite.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('É preciso internet para conferir o aceite.') with timeout 5000ms - waiting for getByText('É preciso internet para conferir o aceite.') 153 | await conferir.click(); 154 | await controle.evaluate(({ liberar }) => liberar()); > 155 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); | ^ 156 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 157 | await expect(page.getByText(\"Tarefa guardada neste Mac\")).toBeHidden(); 158 | expect(await controle.evaluate(({ contagem }) => cont"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac não lê a cópia ao reconferir o aceite sem rede e reúne os pedidos numa só volta",
+      "linha": 155,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('É preciso internet para conferir o aceite.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('É preciso internet para conferir o aceite.') with timeout 5000ms - waiting for getByText('É preciso internet para conferir o aceite.') 153 | await conferir.click(); 154 | await controle.evaluate(({ liberar }) => liberar()); > 155 | await expect(page.getByText(\"É preciso internet para conferir o aceite.\")).toBeVisible(); | ^ 156 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 157 | await expect(page.getByText(\"Tarefa guardada neste Mac\")).toBeHidden(); 158 | expect(await controle.evaluate(({ contagem }) => cont"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "linha": 179,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 0 Array [ false, false, - true, ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 177 | liberar(0); 178 | }); > 179 | await expect.poll(respostas).toEqual([false, false, true]); | ^ 180 | // Entregue a recusa do menu durante a segunda conferência. A resposta positiva 181 | // dessa conferência não basta para liberar a fila. 182 | await controle.evaluate(({ liberar }) => liberar(1)); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:179:32"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "linha": 179,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 0 Array [ false, false, - true, ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 177 | liberar(0); 178 | }); > 179 | await expect.poll(respostas).toEqual([false, false, true]); | ^ 180 | // Entregue a recusa do menu durante a segunda conferência. A resposta positiva 181 | // dessa conferência não basta para liberar a fila. 182 | await controle.evaluate(({ liberar }) => liberar(1)); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:179:32"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "linha": 179,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 0 Array [ false, false, - true, ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 177 | liberar(0); 178 | }); > 179 | await expect.poll(respostas).toEqual([false, false, true]); | ^ 180 | // Entregue a recusa do menu durante a segunda conferência. A resposta positiva 181 | // dessa conferência não basta para liberar a fila. 182 | await controle.evaluate(({ liberar }) => liberar(1)); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:179:32"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "linha": 179,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 0 Array [ false, false, - true, ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 177 | liberar(0); 178 | }); > 179 | await expect.poll(respostas).toEqual([false, false, true]); | ^ 180 | // Entregue a recusa do menu durante a segunda conferência. A resposta positiva 181 | // dessa conferência não basta para liberar a fila. 182 | await controle.evaluate(({ liberar }) => liberar(1)); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:179:32"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "linha": 179,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 0 Array [ false, false, - true, ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 177 | liberar(0); 178 | }); > 179 | await expect.poll(respostas).toEqual([false, false, true]); | ^ 180 | // Entregue a recusa do menu durante a segunda conferência. A resposta positiva 181 | // dessa conferência não basta para liberar a fila. 182 | await controle.evaluate(({ liberar }) => liberar(1)); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:179:32"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "o Mac lê a cópia só após reconferir o aceite se uma recusa do menu chega atrasada",
+      "linha": 179,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 0 Array [ false, false, - true, ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 177 | liberar(0); 178 | }); > 179 | await expect.poll(respostas).toEqual([false, false, true]); | ^ 180 | // Entregue a recusa do menu durante a segunda conferência. A resposta positiva 181 | // dessa conferência não basta para liberar a fila. 182 | await controle.evaluate(({ liberar }) => liberar(1)); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:179:32"
+    }
+  ]
+}

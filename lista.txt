@@ -1,0 +1,10 @@
+capturas: 6 · 0.3 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] ms52-mac.spec.ts › MS-52 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"copia","projeto":"mac-casca-chromium","caso":"o Mac lê a cópia só após reconferir o aceite ao voltar durante uma recusa","linha":137,"detalhe":"Error: expect(locator).toHaveCount(expected) failed Locator: locator('.casca-conteudo[data-coberta]') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect \"toHaveCount\" locator('.casca-conteudo[data-coberta]') with timeout 5000ms - waiting for locator('.casca-conteudo[data-coberta]') 14 × locator resolved to 1 element - unexpected value \"1\" 135 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(1); 136 | await controle.evaluate(({ liberar }) => liberar()); > 137 | await expect(page.locator(\".casca-conteudo[data-coberta]\")).toHaveCount(0); | ^ 138 | await expect(page.getByRole(\"heading\", { name: \"Tarefas de hoje\" })).toBeVisible(); 139 | }); 140 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia."},"stats":{"startTime":"2026-12-31T06:33:29.548Z","duration":133943.82,"expected":0,"skipped":0,"unexpected":18,"flaky":0}}
+mac-casca-chromium-menu-fim.png
+mac-casca-chromium-sem-rede-fim.png
+mac-casca-chromium-volta-fim.png
+mac-casca-menu-fim.png
+mac-casca-sem-rede-fim.png
+mac-casca-volta-fim.png
