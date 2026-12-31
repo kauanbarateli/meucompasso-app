@@ -1,0 +1,4 @@
+provas/foco-tipos-l4j3 (9a6c870bfbaa19e8f2c934fb135ef9892fe7c4fc): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
