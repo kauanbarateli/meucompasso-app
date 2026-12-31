@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resposta das operações do Drive",
+  "description": "Um identificador de transferência ou o estado. A escolha devolve até 20 seleções de 10 minutos. A relação bytes <= total é conferida pelo adaptador.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "ok", "data"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "ok": {
+          "const": true
+        },
+        "data": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 170691,
+              "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "width", "height", "thumbnail"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                },
+                "thumbnail": {
+                  "type": "string",
+                  "maxLength": 170691,
+                  "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+                }
+              }
+            },
+            {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "name", "type", "size"],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "type": {
+                    "enum": ["application/pdf", "image/jpeg", "image/png"]
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50000000
+                  }
+                }
+              }
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["stage", "bytes", "total"],
+              "properties": {
+                "stage": {
+                  "enum": [
+                    "aguardando",
+                    "copiando",
+                    "enviando",
+                    "finalizando",
+                    "concluida",
+                    "falhou",
+                    "cancelada"
+                  ]
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50000000
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50000000
+                },
+                "object_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-z_]{1,40}$"
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 240
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "ok", "error"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,40}$"
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 240
+            }
+          }
+        }
+      }
+    }
+  ]
+}
