@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/avisos.banco.test.ts", "apps/web/tests/isolamento.banco.test.ts", "modules/conta/tests/aparelhos.banco.test.ts", "apps/web/tests/acesso-cruzado.banco.test.ts"]}
