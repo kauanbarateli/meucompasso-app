@@ -166,6 +166,17 @@ describe("sessão de leitura", () => {
     expect(await historico(outro)).toHaveLength(1);
   });
 
+  it("dois aparelhos começando juntos: só uma leitura fica", async () => {
+    const livros = [await criarLivro(), await criarLivro()];
+    const comecos = await Promise.all(livros.map((livro) => iniciar(livro)));
+    expect(comecos.map(({ recibo }) => recibo.result).sort()).toEqual(["applied", "rejected"]);
+    const [linha] = await ambiente.comoAdmin<{ abertas: number }>(
+      "SELECT count(*)::int AS abertas FROM works WHERE owner_id = $1 AND reading_session IS NOT NULL",
+      [a.titular],
+    );
+    expect(linha?.abertas).toBe(1);
+  });
+
   it("envio repetido: não começa outra sessão nem soma o tempo de novo", async () => {
     const livro = await criarLivro();
     const id = ambiente.novoId();
@@ -263,11 +274,11 @@ describe("sessão de leitura", () => {
     });
     expect(exclusao.corpo.receipt.result).toBe("applied");
     expect(await andamento()).toBeNull();
-    const [{ abertas }] = await ambiente.comoAdmin<{ abertas: number }>(
+    const [linha] = await ambiente.comoAdmin<{ abertas: number }>(
       "SELECT count(*)::int AS abertas FROM works WHERE owner_id = $1 AND reading_session IS NOT NULL",
       [a.titular],
     );
-    expect(abertas).toBe(0);
+    expect(linha?.abertas).toBe(0);
     expect((await iniciar(await criarLivro())).recibo.result).toBe("applied");
   });
 
