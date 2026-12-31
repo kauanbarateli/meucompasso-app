@@ -1,0 +1,4 @@
+provas/foco-ms68-destino (4c8a12a4b8772539969f2aca140d24692460b324): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 137 s, 30 passaram, 0 falharam, 0 pulados
