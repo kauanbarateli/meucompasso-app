@@ -1,0 +1,4 @@
+provas/so-mac-testes-lote7a (db7d717a96a8176fba0ca2d753b61e7aa99f32f8): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
