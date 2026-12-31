@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms60 (73568d6ab43c30ac9e816faefd280f7008d9be35): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
