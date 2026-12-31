@@ -1,0 +1,4 @@
+provas/foco-ms54-recibo (be29d7d79b49fc0d93ccb73d92d500c005c3a0ab): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 149 s, 15 passaram, 0 falharam, 0 pulados
