@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.areas.json" },
+    { "path": "./packages/base" },
+    { "path": "./apps/web" },
+    { "path": "./config" }
+  ]
+}
