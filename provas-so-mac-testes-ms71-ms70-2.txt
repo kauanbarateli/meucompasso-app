@@ -1,0 +1,4 @@
+provas/so-mac-testes-ms71-ms70-2 (d2813e2a2c303046eebb12cb71f40205731bef24): VERDE
+minutos: 10
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 549 s, 450 passaram, 0 falharam, 73 pulados
