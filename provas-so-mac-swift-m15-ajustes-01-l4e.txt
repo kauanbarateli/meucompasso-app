@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ajustes-01-l4e (5819ec0b827735370bd4864313b98323b2b86465): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 189 s, 491 passaram, 0 falharam, 5 pulados
