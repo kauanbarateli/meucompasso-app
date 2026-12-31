@@ -1,0 +1,4 @@
+provas/foco-tipos-ms68viva (179f15bc8d218c035b8cfadf7b134145cb2e81ae): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
