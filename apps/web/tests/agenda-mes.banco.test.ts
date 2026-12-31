@@ -1,6 +1,7 @@
 /** O mês da Agenda e o dia de hoje, por uma consulta só. Só dados sintéticos. */
 import { respostaMesDaAgenda } from "@app/agenda/contrato";
 import { fuso } from "@app/base/tempo";
+import type { Consulta } from "@app/servidor/modulo";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -135,7 +136,9 @@ async function contaGoogle(pessoa = a) {
 
 /** Quem só pode ler a agenda: sem detalhes do Google e sem títulos de Tarefas. */
 async function mesSemDetalhes(date: string) {
-  const consulta = MODULOS.find(({ id }) => id === "agenda")?.consultas.mesDaAgenda;
+  const consultas: Readonly<Record<string, Consulta>> =
+    MODULOS.find(({ id }) => id === "agenda")?.consultas ?? {};
+  const consulta = consultas.mesDaAgenda;
   if (!consulta) throw new Error("Consulta ausente.");
   const lida = await ambiente.banco.comoPessoa(a.titular, (banco) =>
     consulta.carregar(
