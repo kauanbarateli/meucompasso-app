@@ -1,0 +1,185 @@
+/* Pesquisa e escrita do Gmail: sem quadro próprio, seguem o painel e as janelas do Drive. */
+.drive-gmail-painel {
+  display: grid;
+  gap: var(--mc-space-12);
+  min-width: 0;
+  padding: var(--mc-space-24);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-18);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-painel);
+  overflow-wrap: anywhere;
+}
+
+.drive-gmail-painel :is(h2, h3, h4),
+.gmail-janela h4 {
+  margin: 0;
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+}
+
+.drive-gmail-painel h2 {
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+
+.gmail-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+.drive-gmail-painel p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+
+.gmail-pesquisa,
+.gmail-conta,
+.gmail-mensagem,
+.gmail-etapa,
+.gmail-aviso {
+  display: grid;
+  gap: var(--mc-space-12);
+  min-width: 0;
+}
+
+.gmail-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--mc-space-12);
+}
+
+.gmail-grupo {
+  display: grid;
+  gap: var(--mc-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.gmail-grupo legend {
+  margin-block-end: var(--mc-space-4);
+  padding: 0;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+.gmail-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+.gmail-linhas > li {
+  padding-block: var(--mc-space-8);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+  color: var(--mc-texto-apoio);
+  overflow-wrap: anywhere;
+}
+
+/* A linha inteira abre a mensagem; o nome do botão continua sendo o assunto. */
+.gmail-mensagens > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding-block: var(--mc-space-12);
+}
+
+.gmail-mensagens > li > div {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: var(--mc-space-2);
+  min-width: 0;
+}
+
+.gmail-mensagens > li > svg {
+  flex: none;
+}
+
+.gmail-mensagens .botao {
+  min-height: auto;
+  padding: 0;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Sem a escala do toque: ela prenderia a área da linha dentro do texto durante o clique. */
+.gmail-mensagens .botao:active {
+  scale: none;
+}
+
+.gmail-mensagens .botao::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.gmail-mensagem-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--mc-space-12);
+}
+
+.gmail-carta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-12);
+  min-width: 0;
+  padding: var(--mc-space-16);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-16);
+}
+
+.gmail-carta .gmail-remetente {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+}
+
+.drive-gmail-painel pre.gmail-corpo {
+  margin: 0;
+  font: var(--mc-type-corpo);
+}
+
+.gmail-aviso {
+  padding: var(--mc-space-14);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-12);
+}
+
+.gmail-janela[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - var(--mc-space-32));
+}
+
+.gmail-janela > .dialogo-corpo {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-end: var(--mc-space-16);
+  overflow-wrap: anywhere;
+}
+
+.gmail-janela > .dialogo-rodape {
+  flex-wrap: wrap;
+}
+
+.gmail-janela > .dialogo-rodape .gmail-acoes {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
