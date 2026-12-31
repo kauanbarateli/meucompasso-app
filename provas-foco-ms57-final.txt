@@ -1,0 +1,4 @@
+provas/foco-ms57-final (f9a4e3fc824b601fc6b972c7d47b6c46cf361923): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 56 s, 427 passaram, 0 falharam, 0 pulados
