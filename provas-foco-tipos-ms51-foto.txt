@@ -1,0 +1,4 @@
+provas/foco-tipos-ms51-foto (1fa4311c92d0ba193bb08ed0b9bd95744f8df221): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 30 s
