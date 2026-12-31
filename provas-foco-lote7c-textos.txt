@@ -1,0 +1,4 @@
+provas/foco-lote7c-textos (fa3feaa27f88e9df2da4498218f55c066e5b0c06): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 123 s, 10 passaram, 0 falharam, 0 pulados
