@@ -1,0 +1,1 @@
+ALTER TABLE public.external_operations VALIDATE CONSTRAINT external_operations_refusal_reason;
