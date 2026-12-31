@@ -1,0 +1,1 @@
+{"roteiros": ["notas.spec.ts", "perfis-organizar.spec.ts", "painel-inicial.spec.ts", "historico-de-janela.spec.ts", "habitos-blocos.spec.ts"], "projetos": ["memoria", "safari"], "testes": ["packages/ui/tests"]}
