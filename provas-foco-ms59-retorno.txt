@@ -1,0 +1,4 @@
+provas/foco-ms59-retorno (908b5220774101b2f9ea956c770ba3f2f36d0198): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 99 s, 4 passaram, 0 falharam, 0 pulados
