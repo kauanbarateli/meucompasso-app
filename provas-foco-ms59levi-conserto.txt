@@ -1,0 +1,10 @@
+provas/foco-ms59levi-conserto (b3dbb7fd93d289cfc7e443cd5cfbd88aecc8c52f): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 86 s, 27 passaram, 0 falharam, 0 pulados
+  medida 3x passou {"rota":"/entrar","width":900,"altura":44,"topo":733,"minimo":"44px","pagina":193,"largo":0,"rolagens":[]}
+  medida 3x passou {"rota":"/entrar","width":1440,"altura":44,"topo":786.5,"minimo":"44px","pagina":0,"largo":0,"rolagens":[]}
+  medida 3x passou {"rota":"/entrar","width":390,"altura":44,"topo":769,"minimo":"44px","pagina":0,"largo":0,"rolagens":[]}
+  medida 3x passou {"rota":"/criar-conta","width":900,"altura":44,"topo":817,"minimo":"44px","pagina":277,"largo":0,"rolagens":[]}
+  medida 3x passou {"rota":"/criar-conta","width":1440,"altura":44,"topo":828.5,"minimo":"44px","pagina":0,"largo":0,"rolagens":[]}
+  medida 3x passou {"rota":"/criar-conta","width":390,"altura":44,"topo":813,"minimo":"44px","pagina":29,"largo":0,"rolagens":[]}
