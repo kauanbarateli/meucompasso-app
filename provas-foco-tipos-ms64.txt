@@ -1,0 +1,50 @@
+provas/foco-tipos-ms64 (ad052c0c4e392e9fe4e740a7f7b94876eea7da60): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 44 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  packages/ui/selecao-multipla.tsx:3:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort the imported names.
+       1 │ "use client";
+       2 │
+     > 3 │ import {
+         │ ^^^^^^^^
+     > 4 │   type KeyboardEvent as Tecla,
+          ...
+     > 9 │   useState,
+    > 10 │ } from "react";
+         │ ^^^^^^^^^^^^^^^
+      11 │
+      12 │ export interface EstadoDaSelecao {
+    i Safe fix: Organize imports and exports (Biome)
+        2   2 │
+        3   3 │   import {
+        4     │ - ··type·KeyboardEvent·as·Tecla,
+        5     │ - ··type·ReactNode,
+            4 │ + ··type·ReactNode,
+            5 │ + ··type·KeyboardEvent·as·Tecla,
+        6   6 │     useCallback,
+        7   7 │     useEffect,
+  Checked 2457 files in 3s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
