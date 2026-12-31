@@ -1,0 +1,4 @@
+provas/foco-l4j3-projetos-next (2d5a2f495e4992e4d64d821f59f4f22e0e35b364): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 131 s, 23 passaram, 0 falharam, 16 pulados
