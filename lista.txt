@@ -1,0 +1,8 @@
+capturas: 6 · 0.3 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+ms59/previa-foto-claro-1440.png
+ms59/previa-foto-claro-390.png
+ms59/previa-foto-claro-900.png
+ms59/previa-foto-grafite-1440.png
+ms59/previa-foto-grafite-390.png
+ms59/previa-foto-grafite-900.png
