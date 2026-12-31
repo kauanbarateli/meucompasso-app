@@ -1,0 +1,4 @@
+provas/foco-ms66rev-webkit (4b551faed90f4ded247eb2f8c61c8102ec3201c9): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 152 s, 20 passaram, 0 falharam, 0 pulados
