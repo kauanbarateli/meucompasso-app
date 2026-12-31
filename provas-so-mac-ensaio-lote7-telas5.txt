@@ -1,0 +1,5 @@
+provas/so-mac-ensaio-lote7-telas5 (3c3362a6bebe2f5212bafb27216f824d33b66e82): VERMELHO
+minutos: 6
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: failure, 341 s, 24 passaram, 1 falharam, 1 pulados
+  apps/mac/tests/ensaio.test.ts › o app de Mac com janela LEVI abre Notas, Capturas e Excluir curso sem mensagem de falha ⇒ Error: SecurityError: Blocked attempt to use history.pushState() to change session history URL from to /notas. URL is invalid at Object.js (/Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:199:23) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:575:7 at async file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20
