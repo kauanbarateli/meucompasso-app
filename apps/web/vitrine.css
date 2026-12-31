@@ -1,0 +1,146 @@
+.vitrine {
+  min-height: 100vh;
+  display: flex;
+}
+
+.conteudo {
+  flex: 1;
+  min-width: 0;
+  padding: var(--mc-space-34);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--mc-space-24);
+}
+
+h1 {
+  font: var(--mc-type-pagina);
+  letter-spacing: var(--mc-type-pagina-tracking);
+}
+
+h2 {
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+
+h3 {
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 var(--mc-space-12);
+}
+
+.sobretitulo,
+.apoio {
+  color: var(--mc-texto-apoio);
+}
+
+section {
+  margin-bottom: var(--mc-space-32);
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--mc-space-16);
+}
+
+.variantes {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+
+.amostras,
+.acoes {
+  display: flex;
+  gap: var(--mc-space-12);
+  flex-wrap: wrap;
+}
+
+.pilha {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+
+.amostras > .botao {
+  min-width: 160px;
+}
+
+.estados-amostras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--mc-space-16);
+}
+
+.amostra-estado {
+  display: grid;
+  gap: var(--mc-space-8);
+  justify-items: start;
+}
+
+.vitrine[data-trocando-tema] .botao {
+  transition: none;
+}
+
+@media (max-width: 640px) {
+  .vitrine {
+    display: block;
+  }
+  .menu {
+    width: 100%;
+    padding: var(--mc-space-16);
+  }
+  .menu nav {
+    display: flex;
+    margin-top: var(--mc-space-8);
+  }
+  .conteudo {
+    padding: var(--mc-space-16);
+  }
+  .cabecalho {
+    flex-wrap: wrap;
+  }
+}
+
+.amostra-bloco-cheio {
+  grid-column: span 2;
+  width: min(100%, 652px);
+  min-height: 332px;
+}
+@media (max-width: 900px) {
+  .amostra-bloco-cheio {
+    grid-column: span 1;
+  }
+}
+
+.estados-amostras > .campo {
+  flex: 0 1 304px;
+  min-width: min(100%, 304px);
+}
+
+.vinculo-externo {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-6);
+  color: var(--mc-origem-clickup);
+}
+
+.dialogo-corpo .dialogo-contexto {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-13);
+  margin-left: calc(var(--mc-space-4) * -1);
+}
+
+.dialogo-contexto-texto {
+  flex-shrink: 0;
+}
