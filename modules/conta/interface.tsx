@@ -442,18 +442,6 @@ function useEdicaoDoPerfil() {
 const cabeComoNome = (texto: string) =>
   [...texto].length <= 100 && texto.isWellFormed() && !/[\p{Cc}]/u.test(texto);
 
-/**
- * Sem armazenamento o envio é recusado. Só o serviço sabe disso: a cópia do Mac não responde por
- * ele, e sem resposta, sem o sinal ou com a releitura em falha não há botão.
- */
-function useHaArmazenamento() {
-  const capa = useConsulta<{ photo_available?: unknown } | null>("capaDoPainel", {
-    somenteServico: true,
-    mudaComDia: false,
-  });
-  return !capa.erro && capa.dados?.photo_available === true;
-}
-
 function DialogoDoPerfil({
   perfil,
   fechar,
@@ -468,7 +456,6 @@ function DialogoDoPerfil({
   const dialogo = useRef<HTMLDialogElement>(null);
   const consulta = usePerfilDaConta();
   const porta = usePortaDeFotoDoPerfil();
-  const haArmazenamento = useHaArmazenamento();
   const [nome, definirNome] = useState(perfil.name);
   const nomeAtual = useRef(perfil.name);
   const [saudacao, definirSaudacao] = useState(perfil.preferred_name ?? "");
@@ -488,25 +475,10 @@ function DialogoDoPerfil({
   const [recortar, definirRecortar] = useState(false);
   const [ocupado, definirOcupado] = useState(false);
   const [erro, definirErro] = useState<string | null>(null);
-  const [removendo, definirRemovendo] = useState(false);
-  const voltarRef = useRef<HTMLButtonElement>(null);
-  const removerRef = useRef<HTMLButtonElement>(null);
-  const alterarRef = useRef<HTMLButtonElement>(null);
-  const perguntaJaAberta = useRef(false);
+  const [anterior, definirAnterior] = useState<string | null>(null);
   useEffect(() => {
     dialogo.current?.showModal();
   }, []);
-  // O foco vai para "Voltar", que não apaga nada, e volta para onde a pessoa estava.
-  useEffect(() => {
-    if (removendo) voltarRef.current?.focus();
-    else if (perguntaJaAberta.current)
-      (
-        removerRef.current ??
-        alterarRef.current ??
-        dialogo.current?.querySelector<HTMLElement>("#conta-nome-exibicao")
-      )?.focus();
-    perguntaJaAberta.current = removendo;
-  }, [removendo]);
   const atual = consulta.dados ?? perfil;
 
   async function nomear(evento: FormEvent<HTMLFormElement>) {
@@ -549,27 +521,28 @@ function DialogoDoPerfil({
     const id = await porta.enviar(arquivo);
     const visto = consulta.ler() ?? atual;
     await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
+    definirAnterior(visto.photo_id);
     definirRecortar(false);
   }
   async function trocarFotoNativa(resultado: { id: string; transferencia: string }) {
     const visto = consulta.ler() ?? atual;
     await salvar(visto, { photo_id: { seen: visto.photo_id, next: resultado.id } });
+    definirAnterior(visto.photo_id);
     definirRecortar(false);
   }
-  async function removerFoto() {
+  async function definirFoto(id: string | null) {
     const visto = consulta.ler() ?? atual;
     ocupar(true);
     definirErro(null);
     try {
-      await salvar(visto, { photo_id: { seen: visto.photo_id, next: null } });
+      await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
+      definirAnterior(id === null ? visto.photo_id : null);
     } catch (falha) {
-      definirErro(falha instanceof Error ? falha.message : "Não foi possível remover a foto.");
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível alterar a foto.");
     } finally {
-      definirRemovendo(false);
       ocupar(false);
     }
   }
-  const perguntando = protecao.perguntando || removendo;
   return (
     <Dialogo
       ref={dialogo}
@@ -579,8 +552,7 @@ function DialogoDoPerfil({
       onClose={protecao.finalizar}
       onCancel={(evento) => {
         evento.preventDefault();
-        if (!removendo) protecao.fechar();
-        else if (!ocupado) definirRemovendo(false);
+        protecao.fechar();
       }}
     >
       <DialogoCabecalho>
@@ -597,7 +569,7 @@ function DialogoDoPerfil({
         </Botao>
       </DialogoCabecalho>
       {protecao.perguntando && (
-        <DialogoCorpo className="conta-editar-pergunta">
+        <DialogoCorpo>
           <PerguntaDeDescarte
             continuarRef={protecao.continuarRef}
             continuar={protecao.continuar}
@@ -605,28 +577,7 @@ function DialogoDoPerfil({
           />
         </DialogoCorpo>
       )}
-      {removendo && !protecao.perguntando && (
-        <DialogoCorpo className="conta-editar-pergunta">
-          <section className="habito-descarte" aria-labelledby="conta-remover-foto">
-            <h3 id="conta-remover-foto">Remover a foto?</h3>
-            <p>A foto é apagada da conta. Não dá para desfazer.</p>
-            <div className="rascunho-acoes habito-acoes">
-              <Botao
-                ref={voltarRef}
-                variante="contorno"
-                onClick={() => definirRemovendo(false)}
-                disabled={ocupado}
-              >
-                Voltar
-              </Botao>
-              <Botao variante="principal" onClick={() => void removerFoto()} carregando={ocupado}>
-                Remover foto
-              </Botao>
-            </div>
-          </section>
-        </DialogoCorpo>
-      )}
-      <DialogoCorpo hidden={perguntando}>
+      <DialogoCorpo hidden={protecao.perguntando}>
         {recortar &&
           (porta?.recorteNativo ? (
             <RecorteNativo
@@ -650,32 +601,33 @@ function DialogoDoPerfil({
           <div className="conta-perfil-identidade">
             <AvatarDoPerfil perfil={atual} classe="conta-avatar--edicao" />
             <div>
-              {haArmazenamento && (
-                <>
-                  <Botao
-                    ref={alterarRef}
-                    type="button"
-                    variante="texto"
-                    onClick={() => definirRecortar(true)}
-                    disabled={!porta || ocupado}
-                  >
-                    Alterar foto
-                  </Botao>
-                  {!porta && <p>A troca de foto ainda não está disponível neste aparelho.</p>}
-                </>
-              )}
+              <Botao
+                type="button"
+                variante="texto"
+                onClick={() => definirRecortar(true)}
+                disabled={!porta || ocupado}
+              >
+                Alterar foto
+              </Botao>
+              {!porta && <p>A troca de foto ainda não está disponível neste aparelho.</p>}
               {atual.photo_id && (
                 <Botao
-                  ref={removerRef}
                   type="button"
                   variante="texto"
-                  onClick={() => {
-                    definirErro(null);
-                    definirRemovendo(true);
-                  }}
+                  onClick={() => void definirFoto(null)}
                   disabled={ocupado}
                 >
                   Remover foto
+                </Botao>
+              )}
+              {anterior && (
+                <Botao
+                  type="button"
+                  variante="texto"
+                  onClick={() => void definirFoto(anterior)}
+                  disabled={ocupado}
+                >
+                  Desfazer remoção
                 </Botao>
               )}
             </div>
@@ -714,7 +666,7 @@ function DialogoDoPerfil({
         {erro && <p role="alert">{erro}</p>}
       </DialogoCorpo>
       {!recortar && (
-        <DialogoRodape hidden={perguntando}>
+        <DialogoRodape hidden={protecao.perguntando}>
           <Botao type="button" variante="texto" onClick={protecao.fechar} disabled={ocupado}>
             Cancelar
           </Botao>
@@ -744,7 +696,6 @@ export function FotoDoPerfilNaConfiguracao({
 }) {
   const perfil = usePerfilDaConta();
   const porta = usePortaDeFotoDoPerfil();
-  const haArmazenamento = useHaArmazenamento();
   const salvar = useEdicaoDoPerfil();
   const [recortar, abrirRecorte] = useState(false);
   const definirRecortar = (aberto: boolean) => {
@@ -765,20 +716,15 @@ export function FotoDoPerfilNaConfiguracao({
       {!recortar && (
         <div className="conta-perfil-identidade">
           <AvatarDoPerfil perfil={atual} classe="conta-avatar--perfil" />
-          {haArmazenamento && (
-            <div>
-              <Botao variante="suave" disabled={!porta} onClick={() => definirRecortar(true)}>
-                <Icone nome="camera" tamanho={18} />
-                {atual.photo_id ? "Trocar foto" : "Adicionar foto"}
-              </Botao>
-              <p>
-                {porta
-                  ? "JPG ou PNG, até 10 MB."
-                  : "A troca de foto ainda não está disponível aqui."}{" "}
-                A foto fica visível só na sua conta.
-              </p>
-            </div>
-          )}
+          <div>
+            <Botao variante="suave" disabled={!porta} onClick={() => definirRecortar(true)}>
+              <Icone nome="camera" tamanho={18} />
+              {atual.photo_id ? "Trocar foto" : "Adicionar foto"}
+            </Botao>
+            <p>
+              {porta ? "JPG ou PNG, até 10 MB." : "A troca de foto ainda não está disponível aqui."}
+            </p>
+          </div>
         </div>
       )}
       {recortar &&

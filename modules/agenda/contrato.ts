@@ -175,11 +175,6 @@ export const semanaPedida = z.strictObject({
     .optional(),
 });
 
-/** Qualquer dia do mês que a tela mostra. O último ano fica fora para a grade caber no calendário. */
-export const mesPedido = z.strictObject({
-  date: dia.refine((data) => data < "9999-01-01").optional(),
-});
-
 export const novaReserva = z.strictObject({
   task_id: z.uuid().toLowerCase(),
   quando: horarioComHora,
@@ -318,22 +313,6 @@ export const respostaSemanaDaAgenda = resumoDaSemana.extend({
   google: estadoGoogleDaAgenda.optional(),
   occurrences: z.array(horarioLido),
   limited: z.boolean(),
-  unsupported_time_zone: z.boolean().optional(),
-  google_series_pending: z.boolean().optional(),
-});
-const periodoDaAgenda = z.object({
-  starts_on: dia,
-  ends_before: dia,
-  time_zone: zona,
-  occurrences: z.array(horarioLido),
-  limited: z.boolean(),
-});
-/** `mes` ausente, ou terminando antes do fim da grade, quer dizer dia sem resposta, nunca dia livre. */
-export const respostaMesDaAgenda = z.object({
-  today: dia,
-  time_zone: zona,
-  mes: periodoDaAgenda.optional(),
-  hoje: periodoDaAgenda,
   unsupported_time_zone: z.boolean().optional(),
   google_series_pending: z.boolean().optional(),
 });

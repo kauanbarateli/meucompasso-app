@@ -215,7 +215,7 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
   });
   await passo("Projetos vazia", async () => {
     await irPara(page, "Projetos", ENDERECOS.projetos);
-    await vazio("Crie um projeto para reunir tarefas e prazos.");
+    await vazio(/Nenhum projeto em andamento\. Crie um/);
     await expect(botao(page, "Novo projeto")).toBeEnabled();
   });
   await passo("Hábitos vazia", async () => {
@@ -390,10 +390,9 @@ test("cria compromissos, com ponteiro e com teclado, e recarrega", async ({ page
 
   await passo("compromissos, com ponteiro e com teclado", async () => {
     await irPara(page, "Agenda", ENDERECOS.agenda);
-    // O segundo vai até a meia-noite: o Painel esconde o que já terminou, a qualquer hora do teste.
     for (const [titulo, hora, com] of [
       ["Revisão do contrato", "22:00", "ponteiro"],
-      ["Consulta de rotina", "23:30", "teclado"],
+      ["Consulta de rotina", "23:00", "teclado"],
     ] as const) {
       await acionar(botao(page, "Novo evento"), com);
       const novo = janela(page, "Novo evento");

@@ -24,6 +24,16 @@ export function mostrarMinutos(minutos: number) {
   return `${mostrarNumero(horas)}h${resto ? ` ${mostrarNumero(resto)} min` : ""}`;
 }
 
+export function Capa({ livro }: { livro: LivroLido }) {
+  const cor = Number.parseInt(livro.id.slice(-4), 16) % 6;
+  return (
+    <span className="biblioteca-capa" data-cor={cor} aria-hidden="true">
+      <span>{livro.title}</span>
+      {livro.author && <small>{livro.author}</small>}
+    </span>
+  );
+}
+
 export function LivroAtual({
   livro,
   pequeno = false,
@@ -55,7 +65,7 @@ export function LivroAtual({
           aria-label={`Registrar leitura de ${livro.title}`}
           onClick={registrar}
         >
-          <CapaImpressa livro={livro} />
+          {pequeno ? <Capa livro={livro} /> : <CapaImpressa livro={livro} />}
         </button>
       )}
       <div className="biblioteca-livro-dados">

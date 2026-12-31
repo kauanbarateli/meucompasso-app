@@ -237,23 +237,8 @@ div.conexoes-estado {
 
 /* Quem é a conta e como está: um bloco só, separado das permissões. */
 .conexoes-identidade {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mc-space-6) var(--mc-space-12);
-}
-/* O detalhe pode rolar, mas a ação principal deve caber antes do rodapé. */
-@media (max-height: 700px) {
-  .conexoes-dialogo:has(.conexoes-identidade) > .dialogo-cabecalho {
-    padding-block: var(--mc-space-16);
-  }
-  .conexoes-dialogo > .dialogo-corpo:has(.conexoes-identidade) {
-    gap: var(--mc-space-12);
-    padding-bottom: var(--mc-space-12);
-  }
-  .conexoes-dialogo:has(.conexoes-identidade) > .dialogo-rodape {
-    min-height: var(--mc-size-64);
-  }
+  display: grid;
+  gap: var(--mc-space-6);
 }
 
 .conexoes-secao {
@@ -454,13 +439,4 @@ div.conexoes-estado {
 
 .campo input.conexoes-chave-oculta {
   -webkit-text-security: disc;
-}
-
-.conexoes-identidade > p:first-child {
-  margin-inline-end: auto;
-  color: var(--mc-texto-principal);
-  font: var(--mc-type-linha-forte);
-}
-.conexoes-identidade > :where(p:not(:first-child):not(:has(.conexoes-situacao))) {
-  flex-basis: 100%;
 }

@@ -82,12 +82,13 @@ body:has(.captura-flutuante) main:has(details[open]) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mc-space-12);
+  margin-block-start: var(--mc-space-12);
 }
 
 .captura-campos {
   display: grid;
   gap: var(--mc-space-12);
-  margin: 0;
+  margin: var(--mc-space-12) 0 0;
   padding: 0;
   border: 0;
   min-width: 0;
@@ -139,12 +140,6 @@ body:has(.captura-flutuante) main:has(details[open]) {
   row-gap: var(--mc-space-28);
   align-items: start;
   padding: calc(var(--mc-space-32) + var(--mc-space-4)) var(--mc-space-32);
-}
-
-@media (width > 860px) {
-  body:has(.assistente-flutuante) .capturas-colunas {
-    padding-inline-end: calc(var(--mc-space-64) + var(--mc-space-24));
-  }
 }
 
 .capturas-listas {

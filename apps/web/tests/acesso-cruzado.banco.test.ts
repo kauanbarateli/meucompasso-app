@@ -1812,7 +1812,6 @@ it("as consultas apontadas na matriz aceitam a massa sintética", () => {
   const nomes = [
     "previaDoPlano",
     "semanaDaAgenda",
-    "mesDaAgenda",
     "previaDosAvisos",
     "candidatosDeVinculoDeTranscricao",
     "detalheDaTranscricao",
@@ -2933,6 +2932,7 @@ it(
           regiao: "local",
           bucket: "privado",
           enviar: simulador.atender,
+          cabecalhosSeguros: true,
         }),
       });
       vi.resetModules();

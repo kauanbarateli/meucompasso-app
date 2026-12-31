@@ -47,11 +47,10 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
     private let fonte: FonteDeAcessibilidadeDaJanela
     private let vidro: NSView?
     private weak var pagina: NSView?
-    private weak var fundo: NSView?
+    private weak var fundo: NSVisualEffectView?
     private var observacao: AnyCancellable?
     private var motivo: String?
     private var movimentoDaConta = false
-    var aoMudarDisponibilidade: ((Bool) -> Void)?
     var aoPedirTransparencia: ((Bool) -> Void)?
     let item = NSMenuItem(title: "Transparência", action: #selector(alternar(_:)), keyEquivalent: "")
 
@@ -67,14 +66,7 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
                 let material = NSGlassEffectView(frame: faixa.bounds)
                 material.style = .regular
                 material.cornerRadius = 0
-                // A tinta do vidro varia com a ativação da janela. A base do título
-                // acompanha só o tema e mantém os controles nativos por cima.
-                let base = NSBox()
-                base.boxType = .custom
-                base.titlePosition = .noTitle
-                base.borderWidth = 0
-                base.contentViewMargins = .zero
-                material.contentView = base
+                material.contentView = NSView()
                 material.autoresizingMask = [.width, .height]
                 faixa.addSubview(material)
                 vidro = material
@@ -90,9 +82,7 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
         observacao = fonte.observar { [weak self] in self?.atualizar() }
     }
 
-    var permiteVidro: Bool { motivo == nil }
-
-    func acompanhar(pagina: NSView, fundo: NSView) {
+    func acompanhar(pagina: NSView, fundo: NSVisualEffectView) {
         self.pagina = pagina
         self.fundo = fundo
         atualizar()
@@ -124,7 +114,6 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
     private var ligada: Bool { preferencias.object(forKey: Self.chave) as? Bool ?? true }
 
     private func atualizar() {
-        let permitiaVidro = permiteVidro
         let acesso = fonte.ler()
         if vidro == nil {
             motivo = "indisponível nesta versão do macOS"
@@ -136,8 +125,7 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
             motivo = nil
         }
 
-        if permitiaVidro != permiteVidro { aoMudarDisponibilidade?(permiteVidro) }
-        let aplicarVidro = permiteVidro && ligada
+        let aplicarVidro = motivo == nil && ligada
         item.title = motivo.map { "Transparência da barra do título (\($0))" } ?? "Transparência da barra do título"
         item.toolTip = motivo ?? "Alterna a transparência de toda a janela."
         item.isEnabled = motivo == nil
@@ -154,13 +142,12 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
         janela?.backgroundColor = aplicarVidro ? .clear : solido
         vidro?.isHidden = !aplicarVidro
         fundo?.isHidden = !aplicarVidro
-        // O WKWebView compõe a página inteira (ADR 0042). Misturamos só
-        // aqui os 12% de vidro já difuso, preservando o contraste do texto.
-        pagina?.alphaValue = aplicarVidro ? 0.88 : 1
+        // O WebKit desenha um fundo próprio. Deixe passar só uma fração do material
+        // difuso, sem depender de propriedades privadas nem expor o texto de trás.
+        pagina?.alphaValue = aplicarVidro ? 0.94 : 1
         #if compiler(>=6.2)
             if #available(macOS 26, *), let vidro = vidro as? NSGlassEffectView {
                 vidro.tintColor = solido.withAlphaComponent(0.85)
-                (vidro.contentView as? NSBox)?.fillColor = solido.withAlphaComponent(0.9)
             }
         #endif
     }

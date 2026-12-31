@@ -25,16 +25,6 @@ final class JanelaPrincipal: NSWindow {
         }
     #endif
 
-    override func becomeKey() {
-        super.becomeKey()
-        moldura?.atualizarTitulo(self, comFoco: true)
-    }
-
-    override func resignKey() {
-        super.resignKey()
-        moldura?.atualizarTitulo(self, comFoco: false)
-    }
-
     func instalarAparencia(para pagina: WKWebView) -> NSMenuItem? {
         let quadro = frame
         moldura = MolduraDaJanela(janela: self, pagina: pagina)

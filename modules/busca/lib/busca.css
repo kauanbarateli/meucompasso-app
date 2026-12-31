@@ -166,11 +166,6 @@
 .busca-janela .busca-atalho {
   color: var(--mc-texto-apoio);
 }
-.busca-vazio[role="alert"] {
-  display: grid;
-  justify-items: start;
-  gap: var(--mc-space-12);
-}
 .busca-vazio {
   color: var(--mc-texto-apoio);
   font: var(--mc-type-corpo);

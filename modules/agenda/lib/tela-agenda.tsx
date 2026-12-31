@@ -15,7 +15,7 @@ import {
 } from "@app/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAbertura } from "./abertura.ts";
-import { resumoDaAgenda, semOcupados } from "./calendario.ts";
+import { resumoDaAgenda } from "./calendario.ts";
 import { CriarGoogle } from "./criar-google.tsx";
 import { DetalheExterno } from "./detalhe-externo.tsx";
 import type { JanelaAberta } from "./edicao.ts";
@@ -27,11 +27,9 @@ import { JanelaDaAgenda, type NoEvento } from "./janela-evento.tsx";
 import {
   confirmarEnvioDoFiltro,
   mascararFiltro,
-  passaNaMascara,
   reconhecerFiltroLido,
   useMascaraDoFiltro,
 } from "./mascara-filtro.ts";
-import { usePeriodosDaAgenda } from "./mes.ts";
 import { AvisoDaAgendaNoMac, useAgendaNoMac } from "./no-mac.tsx";
 import { faltaRespostaDaAgenda, type HorarioDaSemana, useSemanaDaAgenda } from "./semana.ts";
 import { Calendario, Hoje, NavegacaoDaAgenda, type Vista } from "./visoes.tsx";
@@ -155,22 +153,21 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento; fusoInicial?: Fuso | nu
   const dia =
     dados && (dentroDaSemana(escolha) ? escolha : dentroDaSemana(hoje) ? hoje : dados.starts_on);
 
-  const periodos = usePeriodosDaAgenda(semAcesso ? undefined : dados, dia);
-  const filtrados =
+  const dadosExibidos =
     dados && mascara
-      ? { ...dados, occurrences: dados.occurrences.filter((item) => passaNaMascara(mascara, item)) }
-      : dados;
-  const dadosExibidos = filtrados && vista === "Mês" ? semOcupados(filtrados) : filtrados;
-  // Hoje segue a mesma regra dentro e fora da semana selecionada, inclusive na troca de vista.
-  const complemento =
-    vista === "Mês"
       ? {
-          ...(periodos.mes && { mes: semOcupados(periodos.mes) }),
-          ...(periodos.hoje && { hoje: semOcupados(periodos.hoje) }),
+          ...dados,
+          occurrences: dados.occurrences.filter((item) => {
+            if (item.busy) return false;
+            if (item.external)
+              return !item.external.sources.some((origem) =>
+                mascara.hidden_connections.includes(origem.connection_id),
+              );
+            return mascara.own_visible;
+          }),
         }
-      : periodos;
-  const resumo =
-    dadosExibidos && !semAcesso ? resumoDaAgenda(dadosExibidos, agora, complemento) : undefined;
+      : dados;
+  const resumo = dadosExibidos && !semAcesso ? resumoDaAgenda(dadosExibidos, agora) : undefined;
   const vazio =
     vista === "Semana" ? !dadosExibidos?.occurrences.length : dia && resumo?.quantidade(dia) === 0;
   const filtro = mascara ?? dados?.google?.filter;

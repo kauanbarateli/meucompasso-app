@@ -28,6 +28,7 @@ it("reenviar outros bytes pelo mesmo endereço não altera o arquivo conferido",
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
+    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,

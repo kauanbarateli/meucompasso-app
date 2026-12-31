@@ -1,5 +1,4 @@
 /** Filmes e séries: o bloco da Biblioteca e as janelas de cadastro, progresso e edição. */
-
 import type { Comando, Recibo } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
@@ -29,11 +28,9 @@ import {
   useRef,
   useState,
 } from "react";
-import type { LivroLido } from "../contrato.ts";
 import { LIMITES, novaSerie, novoFilme, type ObraAssistida } from "../contrato.ts";
 import { MOTIVOS, recusaDoEpisodio, recusaDoMinuto, SITUACOES, type Situacao } from "./assistir.ts";
 import { useEnvioDeLeitura } from "./cliente.ts";
-import { EscolhaDeCapa } from "./escolha-de-capa.tsx";
 
 const NOMES: Record<Situacao, string> = {
   quero_ver: "Quero ver",
@@ -47,8 +44,6 @@ export const nomeDaSituacao = (situacao: Situacao, tipo: "book" | "series" | "fi
 
 /** O que a janela de edição precisa, de livro, série ou filme. */
 export interface ObraEditavel {
-  livro?: LivroLido;
-  buscaDeCapas?: boolean;
   id: string;
   version: number;
   kind: "book" | "series" | "film";
@@ -253,7 +248,6 @@ export function Moldura({
   montar,
   rotuloDeSalvar,
   confirmacao,
-  mudouCapa,
   children,
 }: Omit<Janela, "alvo"> & {
   alvo: { acionador: HTMLButtonElement };
@@ -262,7 +256,6 @@ export function Moldura({
   montar: (voltaConfirmada: boolean) => Comando | string;
   rotuloDeSalvar?: string | undefined;
   confirmacao?: string | undefined;
-  mudouCapa?: boolean;
   children: (enviar: (comando: Comando) => Promise<void>) => ReactNode;
 }) {
   const prefixo = useId();
@@ -303,7 +296,6 @@ export function Moldura({
     dialogoRef: janela,
     ocupado: () => pendente.current,
     mudou: () => {
-      if (mudouCapa) return true;
       const inicial = valoresIniciais.current;
       if (!inicial) return false;
       const atuais = valores();
@@ -727,7 +719,6 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
   const prefixo = useId();
   const salvas = (obra.season_episodes ?? []).map((total) => (total === null ? "" : String(total)));
   const [titulo, setTitulo] = useState(obra.title);
-  const [capa, setCapa] = useState(obra.livro?.cover_id ?? null);
   const [ano, setAno] = useState(obra.release_year ? String(obra.release_year) : "");
   const [temporadas, setTemporadas] = useState(salvas);
   const [duracao, setDuracao] = useState(
@@ -745,7 +736,6 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
     };
     if (!titulo.trim()) return "Informe o título.";
     mudou("title", obra.title, titulo.trim());
-    if (obra.livro) mudou("cover_id", obra.livro.cover_id ?? null, capa);
     if (obra.kind !== "book") {
       const lido = ano.trim() === "" ? null : inteiro(ano);
       if (ano.trim() !== "" && (lido === null || lido < LIMITES.anoMinimo)) return "Confira o ano.";
@@ -780,7 +770,6 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
   return (
     <Moldura
       {...janela}
-      mudouCapa={capa !== (obra.livro?.cover_id ?? null)}
       titulo={excluindo ? "Excluir obra" : "Editar obra"}
       montar={montar}
       rotuloDeSalvar={excluindo ? "Excluir obra" : "Salvar"}
@@ -804,15 +793,6 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
               value={titulo}
               onChange={(evento) => setTitulo(evento.currentTarget.value)}
             />
-            {obra.livro && obra.buscaDeCapas && (
-              <EscolhaDeCapa
-                titulo={titulo}
-                autor={obra.livro.author ?? ""}
-                valor={capa}
-                mudar={setCapa}
-                atual={obra.livro.capa}
-              />
-            )}
             {obra.kind !== "book" && (
               <Campo
                 id={`${prefixo}-ano`}

@@ -27,7 +27,6 @@ export function entradaSinteticaDaConsulta(
           plan_id: null,
         }),
       };
-    case "mesDaAgenda":
     case "semanaDaAgenda":
       return { date: "2026-03-16" };
     case "previaDosAvisos":

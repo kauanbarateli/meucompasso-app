@@ -25,6 +25,7 @@ async function bancada() {
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
+    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,

@@ -256,16 +256,15 @@ export function projetarSemana(
   return projetarIntervalo(eventos, inicioDaSemana(dia), fusoDaConta, aPartirDe);
 }
 
-/** Sete dias civis, ou os que forem pedidos, a partir do início, mesmo no meio da semana. */
+/** Sete dias civis a partir do início pedido, também quando começa no meio da semana. */
 export function projetarIntervalo(
   eventos: Iterable<Evento>,
   starts_on: DiaCivil,
   fusoDaConta: Fuso,
   aPartirDe?: Instante,
   limite = LIMITE_DA_SEMANA,
-  dias = 7,
 ) {
-  const ends_before = somarDias(starts_on, dias);
+  const ends_before = somarDias(starts_on, 7);
   const inicio = limiteDoDia(starts_on, fusoDaConta);
   const fim = limiteDoDia(ends_before, fusoDaConta);
   const occurrences: Ocorrencia[] = [];

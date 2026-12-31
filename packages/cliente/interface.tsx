@@ -921,7 +921,6 @@ export function useConsulta<Dados>(
     mudaComDia = true,
     relerAoMontar = true,
     segurarEntrada = false,
-    somenteServico = false,
     validar,
   }: {
     validade?: number;
@@ -929,8 +928,6 @@ export function useConsulta<Dados>(
     relerAoMontar?: boolean;
     /** Com a entrada automática ligada, mantém na tela o texto que ainda precisa ser salvo. */
     segurarEntrada?: boolean;
-    /** Só a resposta do serviço vale, nunca a da cópia do aparelho. Fica guardada à parte. */
-    somenteServico?: boolean;
     validar?: (valor: unknown) => Dados;
   } = {},
 ) {
@@ -938,17 +935,13 @@ export function useConsulta<Dados>(
   // É preciso registrar durante o desenho: ele pode lançar antes de montar efeitos.
   useRegistrarConsultaDoBloco(nome);
   const consultas = useQueryClient();
-  // Começa pelo nome: quem revalida por ele alcança as duas guardas.
-  const chave = somenteServico ? [nome, "somenteServico"] : [nome];
   const consulta = useQuery({
-    queryKey: chave,
+    queryKey: [nome],
     staleTime: validade,
     refetchOnMount: relerAoMontar,
     meta: { mudaComDia },
     queryFn: async () => {
-      const valor = await (somenteServico
-        ? porta.consultar(nome, undefined, { somenteServico })
-        : porta.consultar(nome));
+      const valor = await porta.consultar(nome);
       return validar ? validar(valor) : (valor as Dados);
     },
     ...(validar && { select: validar }),
@@ -982,7 +975,7 @@ export function useConsulta<Dados>(
     tentarDeNovo: () => void consulta.refetch(),
     /** O que está guardado agora, para quem age depois de uma espera. */
     ler: () => {
-      const valor = consultas.getQueryData<Dados>(chave);
+      const valor = consultas.getQueryData<Dados>([nome]);
       if (valor === undefined || !validar) return valor;
       try {
         return validar(valor);
@@ -993,8 +986,8 @@ export function useConsulta<Dados>(
     /** Muda o que está na tela antes de o serviço responder. */
     alterar(mudanca: (atual: Dados) => Dados) {
       // Uma leitura em andamento traria o estado anterior por cima.
-      void consultas.cancelQueries({ queryKey: chave });
-      consultas.setQueryData<Dados>(chave, (atual) => (atual ? mudanca(atual) : atual));
+      void consultas.cancelQueries({ queryKey: [nome] });
+      consultas.setQueryData<Dados>([nome], (atual) => (atual ? mudanca(atual) : atual));
     },
     revalidar,
   };

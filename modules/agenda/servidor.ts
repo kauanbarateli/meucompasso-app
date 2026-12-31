@@ -21,7 +21,6 @@ import {
   eventoRestaurado,
   exclusaoDeEvento,
   LIMITE_DE_RESERVAS_DA_TAREFA,
-  mesPedido,
   novaReserva,
   novoEvento,
   ocorrenciaAlterada,
@@ -50,16 +49,13 @@ import {
   type PortasDaAgendaExterna,
 } from "./lib/alteracao-externa-servidor.ts";
 import {
-  gradeDoMes,
   montarAgendaDoPainel,
   montarAgendaDoSeuDia,
-  montarMes,
   montarSemana,
   temFusoIncompativel,
 } from "./lib/montagem.ts";
 import {
   compromissosNaJanela,
-  compromissosNasJanelas,
   DIAS_PARA_DESFAZER,
   detalheDoTitular,
   eReserva,
@@ -244,7 +240,7 @@ const restaurarReserva: Comando = { ...restaurarEvento, entidade: reservaExcluid
 
 interface DiagnosticoDaSemana {
   evento: "projecao";
-  nome: "semanaDaAgenda" | "mesDaAgenda" | "agendaDoPainel" | "agendaDoSeuDia";
+  nome: "semanaDaAgenda" | "agendaDoPainel" | "agendaDoSeuDia";
   codigo: "ok" | "indisponivel";
   duracao_ms: number;
   contagem: number;
@@ -338,57 +334,6 @@ export function criarAgendaNoServidor(
     }
   }
 
-  /** O mês em semanas inteiras e o dia de hoje, numa leitura de cada fonte. */
-  async function carregarMes(contexto: Contexto, { date }: { date?: DiaCivil | undefined }) {
-    const inicio = performance.now();
-    try {
-      const fusoDaConta = contexto.fuso;
-      const hoje = diaCivilDe(contexto.agora, fusoDaConta);
-      const grade = gradeDoMes(date ?? hoje);
-      const doDia = { starts_on: hoje, ends_before: somarDias(hoje, 1) };
-      // A mesma folga de fuso da semana, em volta da grade e de hoje.
-      const linhas = await compromissosNasJanelas(
-        contexto,
-        [grade, doDia].map(({ starts_on, ends_before }) => ({
-          desde: estenderJanela(starts_on, -4),
-          ate: estenderJanela(ends_before, 4),
-        })),
-      );
-      const compromissos = await preencherTitulos(contexto, linhas);
-      const eventos = compromissos.filter((evento) => !temFusoIncompativel(evento));
-      const preferencias = await preferenciasGoogle(contexto);
-      const lerGoogle = ({ starts_on, ends_before }: typeof grade) =>
-        eventosGoogleParaAgenda(contexto, {
-          hidden_connections: preferencias.filter.hidden_connections,
-          desde: intervaloDoDia(starts_on, fusoDaConta).inicio,
-          ate: intervaloDoDia(ends_before, fusoDaConta).inicio,
-          expandir: expandirSerie,
-        });
-      const externos = await lerGoogle(grade);
-      // Sem os detalhes, o Google devolve só os ocupados do intervalo: hoje fora da grade pede outro.
-      const hojeForaDaGrade = hoje < grade.starts_on || hoje >= grade.ends_before;
-      const externosDeHoje =
-        hojeForaDaGrade && contexto.temCapacidade?.("agenda.detalhes") !== true
-          ? await lerGoogle(doDia)
-          : undefined;
-      return {
-        grade,
-        externos,
-        externosDeHoje,
-        preferencias,
-        fusoIncompativel: eventos.length !== compromissos.length,
-        hoje,
-        fusoDaConta,
-        eventos,
-        inicio,
-        mostrarTitulos: podeLerTitulos(contexto),
-      };
-    } catch (erro) {
-      registrarProjecao("mesDaAgenda", inicio, "indisponivel", 0);
-      throw erro;
-    }
-  }
-
   return definirServidor({
     id: "agenda",
     /** O horário que a pessoa reservou na semana para a tarefa. */
@@ -437,25 +382,6 @@ export function criarAgendaNoServidor(
             return semana;
           } catch (erro) {
             registrarProjecao("semanaDaAgenda", lida.inicio, "indisponivel", 0);
-            throw erro;
-          }
-        },
-      },
-      mesDaAgenda: {
-        capacidade: LER,
-        entrada: mesPedido,
-        carregar: carregarMes,
-        montar(lida: Awaited<ReturnType<typeof carregarMes>>) {
-          try {
-            const mes = montarMes(
-              lida,
-              { intervalo: lida.grade, externosDeHoje: lida.externosDeHoje },
-              lida.fusoIncompativel,
-            );
-            registrarProjecao("mesDaAgenda", lida.inicio, "ok", mes.mes?.occurrences.length ?? 0);
-            return mes;
-          } catch (erro) {
-            registrarProjecao("mesDaAgenda", lida.inicio, "indisponivel", 0);
             throw erro;
           }
         },

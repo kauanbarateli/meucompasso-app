@@ -690,8 +690,8 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await escrever();
     await app.menu(`Encerrar ${NOME}`);
     await app.ate(pergunta);
-    // O processo pode terminar antes de confirmar o clique na saída padrão.
-    await Promise.race([app.js(clicar("Descartar")), app.fim]);
+    // O clique sai depois da resposta desta ordem: o app acaba em seguida.
+    await app.js(`setTimeout(() => { ${clicar("Descartar")} }, 100);`);
     await app.fim;
   });
 

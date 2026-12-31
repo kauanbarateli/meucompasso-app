@@ -72,19 +72,8 @@ export interface ConfiguracaoS3 {
   bucket: string;
   agora: () => Date;
   enviar: (pedido: Request) => Promise<Response>;
-}
-
-/**
- * Toda leitura sai como anexo, imagem também: nem todo fornecedor manda `nosniff`, e quem lê
- * busca os bytes em vez de abrir o endereço como página.
- */
-function disposicaoDeAnexo(tipo: string): string {
-  const nomes: Record<string, string> = {
-    "image/jpeg": "imagem.jpg",
-    "image/png": "imagem.png",
-    "application/pdf": "documento.pdf",
-  };
-  return `attachment; filename=${nomes[tipo] ?? "arquivo"}`;
+  /** Só depois de a origem de leitura garantir o cabeçalho nosniff. */
+  cabecalhosSeguros?: boolean;
 }
 
 export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
@@ -161,6 +150,8 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       tipo: string;
       imagemReprocessada: boolean;
     }): Promise<string> {
+      if (!configuracao.cabecalhosSeguros)
+        throw new Error("Origem de leitura sem cabeçalhos de segurança.");
       const imagem = tipo === "image/jpeg" || tipo === "image/png";
       const comuns = ["application/pdf", "application/zip", "application/octet-stream"];
       if ((!imagem && !comuns.includes(tipo)) || imagem !== imagemReprocessada) {
@@ -173,7 +164,11 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
         {},
         {
           "response-content-type": tipo,
-          "response-content-disposition": disposicaoDeAnexo(tipo),
+          "response-content-disposition": imagem
+            ? "inline"
+            : tipo === "application/pdf"
+              ? "attachment; filename=documento.pdf"
+              : "attachment; filename=arquivo",
         },
       );
       return assinado.url.toString();
@@ -385,7 +380,11 @@ export function criarArmazenamentoEmMemoria({
       leituras.set(id, {
         chave,
         tipo,
-        disposicao: disposicaoDeAnexo(tipo),
+        disposicao: imagem
+          ? "inline"
+          : tipo === "application/pdf"
+            ? "attachment; filename=documento.pdf"
+            : "attachment; filename=arquivo",
         expira: agora().getTime() + LIMITES_DE_ARQUIVOS.leituraSegundos * 1000,
       });
       return `https://memoria.invalid/leitura/${id}`;

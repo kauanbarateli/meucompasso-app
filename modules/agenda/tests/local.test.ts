@@ -9,7 +9,6 @@ import {
   comandoParaAFila,
   comandoParaOServico,
   leituraDaAgendaDoMotor,
-  mesDaAgenda,
   mudancasDaAgendaPresas,
   semanaDaAgenda,
 } from "../local.ts";
@@ -101,49 +100,6 @@ describe("a semana na cópia", () => {
     }
     for (const date of ["2026-02-16", "2026-06-08"]) {
       await expect(semanaDaAgenda(leitura, { date }, contexto)).resolves.toBeDefined();
-    }
-  });
-});
-
-describe("o mês na cópia", () => {
-  const leitura = leituraDaAgendaDoMotor(visao());
-
-  test("entrega as semanas inteiras do mês e o dia de hoje", async () => {
-    const lido = await mesDaAgenda(leitura, { date: "2026-03-20" }, contexto, true);
-    expect(lido).toMatchObject({
-      today: "2026-03-16",
-      mes: { starts_on: "2026-02-23", ends_before: "2026-04-06", limited: false },
-      hoje: { starts_on: "2026-03-16", ends_before: "2026-03-17" },
-    });
-    // A diária começa no dia 17 e vai até o fim da grade, com a reserva e o Google.
-    expect(lido.mes?.occurrences).toHaveLength(22);
-    expect(lido.hoje.occurrences).toMatchObject([{ title: "Reservar leitura" }]);
-  });
-
-  test("cobre só as semanas que a cópia guarda, nas duas pontas", async () => {
-    expect((await mesDaAgenda(leitura, { date: "2026-02-01" }, contexto)).mes).toMatchObject({
-      starts_on: "2026-02-16",
-      ends_before: "2026-03-02",
-    });
-    expect((await mesDaAgenda(leitura, { date: "2026-06-01" }, contexto)).mes).toMatchObject({
-      starts_on: "2026-06-01",
-      ends_before: "2026-06-15",
-    });
-  });
-
-  test("fora da cópia o mês fica ausente, não vazio, e hoje continua", async () => {
-    for (const date of ["2025-12-01", "2026-09-01"]) {
-      const lido = await mesDaAgenda(leitura, { date }, contexto);
-      expect(lido.mes).toBeUndefined();
-      expect(lido.hoje.occurrences).toHaveLength(1);
-    }
-  });
-
-  test("com o serviço ao alcance, o mês cortado é recusado", async () => {
-    for (const date of ["2026-02-01", "2026-09-01"]) {
-      await expect(mesDaAgenda(leitura, { date }, contexto, true)).rejects.toThrow(
-        AgendaForaDaCopia,
-      );
     }
   });
 });

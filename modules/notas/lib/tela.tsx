@@ -913,7 +913,7 @@ export function TelaNotas({
           ) : (
             <TelaEstado
               titulo="Nenhuma nota aberta"
-              descricao="Notas sem caderno ficam em Notas rápidas."
+              descricao="Escolha uma nota na lista ou comece outra."
               icone="nota"
             />
           )}

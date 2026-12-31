@@ -73,7 +73,7 @@ test("autoriza os dois serviços, retorna com foco e desconecta a conta escolhid
   await expect(tarefas).toContainText("Confirmar alterações");
   const primeira = await agenda.boundingBox();
   const segunda = await tarefas.boundingBox();
-  expect(primeira?.width).toBe(640);
+  expect(primeira?.width).toBe(660);
   expect(primeira?.height).toBe(102);
   expect((segunda?.y ?? 0) - (primeira?.y ?? 0)).toBe(107);
   await capturar(page, "contas");

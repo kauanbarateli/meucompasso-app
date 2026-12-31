@@ -91,18 +91,3 @@ test("a capa aparece na lista e a troca não manda bytes pela página", async ({
   });
   expect(vistos.every((p) => !("bytes" in p))).toBe(true);
 });
-
-test("sem armazenamento some Escolher capa, e a capa guardada continua removível", async ({
-  page,
-}) => {
-  await preparar(page);
-  await page.evaluate(() => {
-    window.memoria.armazenamentoDeProva = "desligado";
-  });
-  await page.getByRole("button", { name: /Pasta Projeto sintético/ }).click();
-  await page.getByRole("button", { name: "Abrir projeto Projeto sintético" }).click();
-  await expect(page.getByRole("button", { name: "Remover capa" })).toBeEnabled();
-  // A ausência só vale depois de a leitura do sinal ter tido tempo de voltar.
-  await page.waitForTimeout(500);
-  await expect(page.getByRole("button", { name: "Escolher capa" })).toHaveCount(0);
-});

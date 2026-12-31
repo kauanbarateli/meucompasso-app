@@ -10,17 +10,6 @@
   min-width: 0;
   margin-inline: var(--mc-space-32);
 }
-/* A coluna de totais e os controles do mês passam ao lado das ações fixas. */
-@media (width >= 860px) {
-  body:has(.assistente-flutuante) .financas > .financas-acompanhamento {
-    margin-inline-end: calc(var(--mc-space-64) + var(--mc-space-24));
-  }
-}
-@media (width > 1000px) {
-  body:has(.captura-flutuante) .financas > .financas-acompanhamento {
-    margin-inline-end: calc(2 * var(--mc-space-64) + var(--mc-space-24));
-  }
-}
 .financas-cabecalho {
   min-height: 132px;
   padding: var(--mc-space-20) var(--mc-space-32);
@@ -373,24 +362,6 @@
 .financas-campos {
   display: grid;
   gap: var(--mc-space-12);
-}
-.financas-par {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--mc-space-12);
-}
-@media (width >= 520px) {
-  .financas-par {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.financas-par :is(.campo, .campo-controle) {
-  min-width: 0;
-}
-/* O anúncio de data futura continua montado, sem uma linha vazia antes da categoria. */
-.financas-lancamento > [role="status"]:empty {
-  position: absolute;
 }
 .financas-campos p {
   margin: 0;

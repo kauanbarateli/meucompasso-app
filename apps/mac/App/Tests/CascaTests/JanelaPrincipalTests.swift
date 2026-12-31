@@ -3,6 +3,29 @@ import WebKit
 import XCTest
 @testable import Casca
 
+#if ENSAIO
+    /// Pergunta numa linha nova por seletor, sem bloco do Swift. Com um bloco, o ensaio caía no
+    /// macOS 15, na conferência do ator principal, depois que o alvo ganhou outro arquivo de ensaio
+    /// com janela.
+    private final class PerguntaDeOutraLinha: NSObject, @unchecked Sendable {
+        let janela: NSObject
+        let esperado: Bool
+        let respondeu: XCTestExpectation
+
+        init(_ janela: NSObject, esperado: Bool, respondeu: XCTestExpectation) {
+            (self.janela, self.esperado, self.respondeu) = (janela, esperado, respondeu)
+        }
+
+        @objc func perguntar() {
+            XCTAssertFalse(Thread.isMainThread)
+            // Pelo Objective-C, como o WebKit pergunta.
+            XCTAssertEqual(janela.value(forKey: "isKeyWindow") as? Bool, esperado)
+            XCTAssertEqual(janela.value(forKey: "isMainWindow") as? Bool, esperado)
+            respondeu.fulfill()
+        }
+    }
+#endif
+
 @MainActor
 final class JanelaPrincipalTests: XCTestCase {
     // Os membros só existem na compilação de ensaio: `swift test -Xswiftc -DENSAIO`.
@@ -14,13 +37,8 @@ final class JanelaPrincipalTests: XCTestCase {
             for ligado in [false, true] {
                 janela.comoAtivaNoEnsaio = ligado
                 let respondeu = expectation(description: "respondeu fora da linha principal")
-                Thread.detachNewThread {
-                    XCTAssertFalse(Thread.isMainThread)
-                    // Pelo Objective-C, como o WebKit pergunta.
-                    XCTAssertEqual(janela.value(forKey: "isKeyWindow") as? Bool, ligado)
-                    XCTAssertEqual(janela.value(forKey: "isMainWindow") as? Bool, ligado)
-                    respondeu.fulfill()
-                }
+                let pergunta = PerguntaDeOutraLinha(janela, esperado: ligado, respondeu: respondeu)
+                Thread.detachNewThreadSelector(#selector(PerguntaDeOutraLinha.perguntar), toTarget: pergunta, with: nil)
                 wait(for: [respondeu], timeout: 5)
             }
         }

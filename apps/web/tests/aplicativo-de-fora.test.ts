@@ -388,7 +388,6 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábito
     "listaDeHabitos",
     "listaDeTarefas",
     "marcarDia",
-    "mesDaAgenda",
     "minhaConta",
     "moverReserva",
     "nota",

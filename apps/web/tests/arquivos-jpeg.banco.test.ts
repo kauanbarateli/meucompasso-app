@@ -26,6 +26,7 @@ async function guardar(bytes: Buffer) {
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
+    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,

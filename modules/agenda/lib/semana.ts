@@ -45,43 +45,37 @@ export type HorarioDaSemana = Ocorrencia & {
 };
 export type Semana = Omit<SemanaLida, "occurrences"> & { occurrences: HorarioDaSemana[] };
 
-/** O horário como a tela o usa, venha ele da semana ou do mês. */
-export function normalizarHorarios(
-  horarios: SemanaLida["occurrences"],
-  fuso: SemanaLida["time_zone"],
-): HorarioDaSemana[] {
-  return horarios.map((horario, indice) => {
-    if (!("busy" in horario)) {
-      const { task_id, location, ...ocorrencia } = horario;
+function normalizar(semana: SemanaLida): Semana {
+  return {
+    ...semana,
+    occurrences: semana.occurrences.map((horario, indice) => {
+      if (!("busy" in horario)) {
+        const { task_id, location, ...ocorrencia } = horario;
+        return {
+          ...ocorrencia,
+          ...(task_id && { task_id }),
+          ...(location !== undefined && { location }),
+        };
+      }
+      const parede = paredeDe(horario.starts_at, semana.time_zone);
+      const date = diaCivil(parede.slice(0, 10));
       return {
-        ...ocorrencia,
-        ...(task_id && { task_id }),
-        ...(location !== undefined && { location }),
+        ...horario,
+        event_id: `ocupado-${indice}`,
+        original_date: date,
+        title: "Ocupado",
+        category: "work",
+        has_description: false,
+        schedule: {
+          date,
+          time_zone: semana.time_zone,
+          time: parede.slice(11),
+          duration_minutes: (Date.parse(horario.ends_at) - Date.parse(horario.starts_at)) / 60_000,
+        },
       };
-    }
-    const parede = paredeDe(horario.starts_at, fuso);
-    const date = diaCivil(parede.slice(0, 10));
-    return {
-      ...horario,
-      event_id: `ocupado-${indice}`,
-      original_date: date,
-      title: "Ocupado",
-      category: "work",
-      has_description: false,
-      schedule: {
-        date,
-        time_zone: fuso,
-        time: parede.slice(11),
-        duration_minutes: (Date.parse(horario.ends_at) - Date.parse(horario.starts_at)) / 60_000,
-      },
-    };
-  });
+    }),
+  };
 }
-
-const normalizar = (semana: SemanaLida): Semana => ({
-  ...semana,
-  occurrences: normalizarHorarios(semana.occurrences, semana.time_zone),
-});
 export interface PosicaoNaSemana {
   dia: DiaCivil;
   minuto: number;

@@ -828,7 +828,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
           <Gravura />
           <div>
             <h2>Você ainda não criou um curso.</h2>
-            <p>Você pode criar um caderno junto com o curso.</p>
+            <p>Crie um curso para reunir matérias, aulas e provas.</p>
           </div>
         </section>
       )}

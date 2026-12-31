@@ -631,14 +631,6 @@
   }
 }
 
-/* Só a janela nativa com material atrás do WebKit. Compensa a mistura
-   também nas legendas, nos campos e na seleção do menu. */
-:root[data-mc-vidro=""]:not([data-mc-sem-transparencia]) {
-  --mc-texto-apoio: color-mix(in srgb, var(--mc-texto-menu) 93%, var(--mc-superficie-painel));
-  --mc-acao-horizonte: light-dark(#23399a, #bacaff);
-  --mc-controle-contorno: color-mix(in srgb, var(--mc-texto-menu) 74%, var(--mc-superficie-painel));
-}
-
 :root,
 [data-mc-theme] {
   --mc-habito-concluido-panorama: color-mix(
@@ -659,8 +651,6 @@
     --mc-nevoa-texto-panorama: var(--mc-superficie-janela);
   }
 }
-:root[data-mc-vidro="solido"],
-:root[data-mc-vidro="solido"] [data-mc-theme],
 :root[data-mc-sem-transparencia],
 :root[data-mc-sem-transparencia] [data-mc-theme] {
   --mc-nevoa-texto-panorama: var(--mc-superficie-janela);
@@ -693,7 +683,6 @@
   --mc-duracao-dialogo: 0ms;
 }
 
-:root[data-mc-vidro="solido"],
 :root[data-mc-sem-transparencia] {
   --mc-vidro-topo: var(--mc-superficie-painel);
   --mc-vidro-centro: var(--mc-superficie-painel);

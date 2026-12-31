@@ -82,7 +82,6 @@ const periodos = [
   ["proximas", "Próximas"],
   ["done", "Concluídas"],
 ] as const;
-type FocusRequest = { id: string; generation: number };
 type Conclusao = { antes: Tarefa; depois: Tarefa; movimento?: MovimentoDoQuadro };
 
 const diaCurto = new Intl.DateTimeFormat("pt-BR", {
@@ -312,9 +311,7 @@ export function ListaDeTarefas({
   );
   const filtroAtual = useRef(filtro);
   filtroAtual.current = filtro;
-  const focusGeneration = useRef(0);
-  const focoAposReleitura = useRef<FocusRequest | null>(null);
-  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const focoAposReleitura = useRef<string | null>(null);
   const acionador = useRef<{ id: string; botao: HTMLButtonElement } | null>(null);
   const cabecalho = useRef<HTMLHeadingElement>(null);
   const lista = useRef<HTMLElement>(null);
@@ -333,27 +330,6 @@ export function ListaDeTarefas({
     },
     [alvoDaTarefa],
   );
-  function captureFocus(taskId: string): FocusRequest {
-    return { id: taskId, generation: focusGeneration.current };
-  }
-  useEffect(() => {
-    const cancel = () => {
-      focusGeneration.current++;
-    };
-    document.addEventListener("focusin", cancel, true);
-    document.addEventListener("pointerdown", cancel, true);
-    window.addEventListener("blur", cancel);
-    return () => {
-      document.removeEventListener("focusin", cancel, true);
-      document.removeEventListener("pointerdown", cancel, true);
-      window.removeEventListener("blur", cancel);
-    };
-  }, []);
-  useLayoutEffect(() => {
-    // O próximo quadro pode chegar antes de o React recolocar a linha ou mudar seu grupo.
-    if (focusRequest?.generation === focusGeneration.current) focarTarefa(focusRequest.id);
-  }, [focusRequest, focarTarefa]);
-
   useEffect(() => {
     const reler = () => setRevisao((valor) => valor + 1);
     window.addEventListener("focus", reler);
@@ -389,6 +365,13 @@ export function ListaDeTarefas({
       setErro(null);
     }
     setErroDeLeitura(null);
+    const focarDepois = () => {
+      const tarefa = focoAposReleitura.current;
+      if (tarefa) {
+        focoAposReleitura.current = null;
+        requestAnimationFrame(() => focarTarefa(tarefa));
+      }
+    };
     const anterior = leiturasEmCurso.current.get(filtro);
     const pedido = (async () => {
       // Releituras do mesmo filtro se sucedem. Uma troca de filtro pode começar de imediato.
@@ -435,10 +418,7 @@ export function ListaDeTarefas({
               : "Não foi possível carregar as tarefas.",
         );
       }
-      if (focoAposReleitura.current) {
-        setFocusRequest(focoAposReleitura.current);
-        focoAposReleitura.current = null;
-      }
+      focarDepois();
     })();
     leiturasEmCurso.current.set(filtro, pedido);
     void pedido.finally(() => {
@@ -447,7 +427,7 @@ export function ListaDeTarefas({
     return () => {
       ativo = false;
     };
-  }, [porta, filtro, revisao]);
+  }, [porta, filtro, revisao, focarTarefa]);
   useLayoutEffect(() => {
     if (criada) gravacoes.current++;
   }, [criada]);
@@ -710,9 +690,8 @@ export function ListaDeTarefas({
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
     const jaPendia = pendentes.current.get(tarefa.id);
-    const focus = captureFocus(tarefa.id);
     try {
-      if (await executarComAviso(tarefa, acao)) setFocusRequest(focus);
+      if (await executarComAviso(tarefa, acao)) requestAnimationFrame(() => focarTarefa(tarefa.id));
     } catch (falha) {
       // O envio desta vez que ficou sem resposta já aparece em "Confirmar alteração anterior". A
       // recusa de outra ação, com uma confirmação pendente, precisa ser dita: nada foi guardado.
@@ -764,21 +743,12 @@ export function ListaDeTarefas({
       operacao: { ...operacao, operation_id: recibo.operation_id },
     });
   };
-  function refreshWithFocus(request: FocusRequest) {
-    if (request.generation === focusGeneration.current) focoAposReleitura.current = request;
-    setRevisao((valor) => valor + 1);
-  }
   const restaurar = async (tarefa: Tarefa, anterior?: Operacao) => {
-    // O diálogo já sumiu, mas seu evento close ainda pode chegar. Depois de Desfazer,
-    // só a lista pode devolver o foco, e apenas se a pessoa não tiver ido a outro lugar.
-    if (anterior && id === tarefa.id) detailWithoutFocus.current = vez;
-    const focus = captureFocus(tarefa.id);
     if (excluida?.local && anterior && escritaLocal?.desfazerLocal) {
       try {
         await escritaLocal.desfazerLocal(anterior.operation_id);
-        gravacoes.current++;
         setExcluida(null);
-        refreshWithFocus(focus);
+        setRevisao((valor) => valor + 1);
         void relerHoje();
       } catch (falha) {
         setErro(falha instanceof Error ? falha.message : "Não foi possível desfazer.");
@@ -803,7 +773,8 @@ export function ListaDeTarefas({
       if (recibo.result !== "applied" || !recibo.version)
         throw new Error(recibo.message ?? "Não foi possível restaurar.");
       setExcluida(null);
-      refreshWithFocus(focus);
+      focoAposReleitura.current = tarefa.id;
+      setRevisao((valor) => valor + 1);
       mostrar({
         ...tarefa,
         version: recibo.version,
@@ -839,7 +810,6 @@ export function ListaDeTarefas({
   const levada = tarefas?.find((tarefa) => tarefa.id === naOrigem.aberta?.id);
   /** Conta os pedidos de abrir: a mesma tarefa pedida de novo é outra janela. */
   const abertura = useRef(0);
-  const detailWithoutFocus = useRef<number | null>(null);
   const [vez, setVez] = useState(0);
   const abrir = (tarefa: Tarefa, botao: HTMLButtonElement) => {
     acionador.current = { id: tarefa.id, botao };
@@ -855,7 +825,6 @@ export function ListaDeTarefas({
   };
   /** A janela que fechou ainda avisa depois, e esse aviso não vale para a pedida em seguida. */
   const fecharDaVez = (fechada: string) => {
-    if (detailWithoutFocus.current === vez) detailWithoutFocus.current = null;
     if (vez === abertura.current) fechar(fechada);
   };
   const quadroVisivel = visao === "quadro";
@@ -1128,21 +1097,22 @@ export function ListaDeTarefas({
     return atual;
   }
 
-  function focarDepoisDeDesfazer(request: FocusRequest) {
+  function focarDepoisDeDesfazer(id: string) {
     // A conclusão pode ter tirado a linha do filtro, inclusive fora de Hoje.
-    if (filtroAtual.current) refreshWithFocus(request);
-    else setFocusRequest(request);
+    if (filtroAtual.current) {
+      focoAposReleitura.current = id;
+      setRevisao((n) => n + 1);
+    } else requestAnimationFrame(() => focarTarefa(id));
   }
 
   async function desfazerConclusao(pedido: Conclusao) {
     if (loteEmCurso || bloqueada) return;
-    const focus = captureFocus(pedido.antes.id);
     setLoteEmCurso(true);
     setErro(null);
     try {
       await reverterConclusao(pedido);
       void relerHoje();
-      focarDepoisDeDesfazer(focus);
+      focarDepoisDeDesfazer(pedido.antes.id);
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : "Não foi possível desfazer a conclusão.");
       setRevisao((n) => n + 1);
@@ -1155,7 +1125,6 @@ export function ListaDeTarefas({
   const desfazerLoteDeTarefas = async () => {
     if (!resultadoDoLote || loteEmCurso) return;
     const feitas = resultadoDoLote.feitas;
-    const focus = feitas[0] && captureFocus(feitas[0].antes.id);
     setLoteEmCurso(true);
     try {
       const resultado = await executarLoteDaTela(
@@ -1170,7 +1139,8 @@ export function ListaDeTarefas({
         })),
         feitas: [],
       });
-      if (focus) focarDepoisDeDesfazer(focus);
+      const foco = feitas[0]?.antes.id;
+      if (foco) focarDepoisDeDesfazer(foco);
       void relerHoje();
     } finally {
       setLoteEmCurso(false);
@@ -1847,7 +1817,7 @@ export function ListaDeTarefas({
               acionador={acionador.current?.id === id ? acionador.current.botao : null}
               focoAlternativo={{
                 get current() {
-                  return detailWithoutFocus.current === vez ? null : alvoDaTarefa(id);
+                  return alvoDaTarefa(id);
                 },
               }}
               aoFechar={() => fecharDaVez(id)}

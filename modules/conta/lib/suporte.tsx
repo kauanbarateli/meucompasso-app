@@ -47,8 +47,8 @@ export function SecaoDeSuporte({
   return (
     <Bloco titulo="Ajuda e suporte" icone="informacao" className="conta-suporte">
       <p>
-        O código do pedido ajuda a localizar a falha sem enviar uma captura de tela ou o que você
-        escreveu.
+        Quando algo der errado, a mensagem traz um código do pedido. Com ele dá para achar a falha
+        sem captura de tela e sem ver o que você escreveu.
       </p>
       <Campo
         id="suporte-codigo"

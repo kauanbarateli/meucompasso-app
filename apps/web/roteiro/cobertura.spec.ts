@@ -173,39 +173,6 @@ async function antesDaCarga(page: Page, fazer: () => Promise<void>) {
   }
 }
 
-for (const gesto of ["clique", "Enter", "Space"]) {
-  test(`em rede lenta, Abrir menu por ${gesto} antes da carga abre uma vez e conserva o foco`, async ({
-    page,
-  }) => {
-    await noPainel(page);
-    const menu = page.locator(".navegador");
-    const botao = menu.getByRole("button", { name: "Abrir menu", exact: true });
-    const filtro = menu.getByRole("textbox");
-    const drive = menu.getByRole("link", { name: "Drive", exact: true });
-    await antesDaCarga(page, async () => {
-      await expect(botao).toBeVisible();
-      await expect(page.locator("html[data-vigia]")).toHaveCount(0);
-      if (gesto === "clique") await botao.click();
-      else await botao.press(gesto);
-      await expect(botao).toHaveAttribute("aria-expanded", "false");
-    });
-    await expect(page.locator("html[data-vigia]")).toBeAttached();
-    await expect(drive).toBeVisible();
-    await expect(filtro).toBeFocused();
-    await filtro.fill("Drive");
-    await page.keyboard.press("ArrowDown");
-    await expect(drive).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(botao).toBeFocused();
-    await expect(drive).toBeHidden();
-    await expect(botao).not.toHaveAttribute("aria-busy");
-    await botao.click();
-    await expect(filtro).toBeFocused();
-    await expect(filtro).toHaveValue("");
-    await page.unrouteAll({ behavior: "wait" });
-  });
-}
-
 for (const [qual, endereco, onde, nome] of [
   ["o + do bloco", "/", ".tarefas-de-hoje .bloco-acao button", "Nova tarefa"],
   ["Adicionar do bloco vazio", "/", ".tarefas-de-hoje .tarefas-vazio button", "Nova tarefa"],

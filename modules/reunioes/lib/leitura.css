@@ -8,16 +8,6 @@
     margin-inline: var(--mc-space-24);
   }
 }
-@media (width > 800px) {
-  body:has(.assistente-flutuante) .transcricao {
-    margin-inline-end: calc(var(--mc-space-64) + var(--mc-space-24));
-  }
-}
-@media (width > 1000px) {
-  body:has(.captura-flutuante) .transcricao {
-    margin-inline-end: calc(2 * var(--mc-space-64) + var(--mc-space-24));
-  }
-}
 .transcricao h1 {
   margin: 0;
   font: var(--mc-type-pagina);
