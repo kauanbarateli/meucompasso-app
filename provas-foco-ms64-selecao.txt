@@ -1,0 +1,4 @@
+provas/foco-ms64-selecao (d30ccd709d04dd20149ac0de415dfdd67e4d5ff7): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 107 s, 12 passaram, 0 falharam, 0 pulados
