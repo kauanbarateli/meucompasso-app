@@ -1,0 +1,4 @@
+provas/foco-ms71-junto (9cde262d038c3071cf4839dce10fbc30c1fcdb16): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 235 s, 87 passaram, 0 falharam, 45 pulados
