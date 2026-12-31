@@ -1,0 +1,1 @@
+{"testes": ["modules/habitos/tests/cenas.test.ts", "modules/habitos/tests/dominio.test.ts", "modules/habitos/tests/contribuicao.test.ts", "modules/habitos/tests/dias-escolhidos.test.ts", "modules/habitos/tests/fuso.test.ts", "modules/habitos/tests/local.test.ts", "modules/habitos/tests/postais.test.ts"]}
