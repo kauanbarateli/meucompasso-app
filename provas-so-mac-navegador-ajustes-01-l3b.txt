@@ -1,0 +1,9 @@
+provas/so-mac-navegador-ajustes-01-l3b (5e7bcf4bfa9b029e6d1d5d5072070063abc8dc01): VERMELHO
+minutos: 36
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 306 s, 192 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: failure, 711 s, 525 passaram, 1 falharam, 689 pulados
+  [mac-chromium] tarefas-edicao.spec.ts › concluir, mudar prazo e desfazer devolvem o foco pelo teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: getByRole('button', { name: 'Tarefa que muda de grupo', exact: true }) Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('button', { name: 'Tarefa que muda de grupo', exact: true }) with timeout 5000ms - waiting for getByRole('button', { name: 'Tarefa que muda de grupo', exact: true }) 13 × locator resolved to <button type="button" class="tarefas-abrir" data-tarefa="48af81de-6928-4bfc-a188-f6eb798da02b">Tarefa que muda de grupo</button> - unexpected value "inactive" 271 | await page.getByRole("button", { name: "Desfazer" }).focus(); 272 | await page.keyboard.press("Enter"); > 273 | await expect(linha).toBeFocused(); | ^ 274 | }); 275 | 276 | test("situação recusada relê a folha e permite agir na situação nova", async ({ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/tarefas-edicao.spec.ts:273:23
+roteiro-mac-webkit: success, 1071 s, 525 passaram, 0 falharam, 690 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
