@@ -1,0 +1,4 @@
+provas/foco-arquivos-no-ponto-l4a (adb65b05873652c77bdeae953032c79575133e65): VERDE
+minutos: 19
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 1102 s, 210 passaram, 0 falharam, 0 pulados
