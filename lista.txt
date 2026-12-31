@@ -1,0 +1,14 @@
+capturas: 12 · 1.5 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+perfil-com-claro-1440.png
+perfil-com-claro-320.png
+perfil-com-claro-390.png
+perfil-com-grafite-1440.png
+perfil-com-grafite-320.png
+perfil-com-grafite-390.png
+perfil-sem-claro-1440.png
+perfil-sem-claro-320.png
+perfil-sem-claro-390.png
+perfil-sem-grafite-1440.png
+perfil-sem-grafite-320.png
+perfil-sem-grafite-390.png
