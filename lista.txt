@@ -1,0 +1,14 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [next] mc30-01ms59ajustessite.spec.ts › Ajustes, subpáginas e retorno ao controle de origem
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('.ajustes')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('.ajustes') with timeout 5000ms
+  - waiting for locator('.ajustes')
+
