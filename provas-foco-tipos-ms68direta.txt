@@ -1,0 +1,50 @@
+provas/foco-tipos-ms68direta (d6806b644fce44586daf8d8ee546b89aab9ad295): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 33 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  packages/ui/estilos.css:1344:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (1, 2, 0)
+      1342 │   view-transition-name: mc-pagina;
+      1343 │ }
+    > 1344 │ :root[data-mc-troca="conteudo"] #conteudo {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1345 │   contain: layout;
+      1346 │ }
+    i This selector specificity is (1, 3, 0)
+      1339 │   view-transition-name: none;
+      1340 │ }
+    > 1341 │ :root[data-mc-troca]:not([data-mc-entrada]) #conteudo {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1342 │   view-transition-name: mc-pagina;
+      1343 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  packages/ui/estilos.css:1362:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (1, 2, 0)
+      1360 │   animation: none;
+      1361 │ }
+    > 1362 │ :root[data-mc-entrada] #conteudo {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1363 │   animation: entrar-pagina var(--mc-duracao-retorno) var(--mc-curva-padrao) var(--mc-atraso-entrada)
+      1364 │     both;
+    i This selector specificity is (1, 3, 0)
+      1339 │   view-transition-name: none;
+      1340 │ }
+    > 1341 │ :root[data-mc-troca]:not([data-mc-entrada]) #conteudo {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1342 │   view-transition-name: mc-pagina;
+      1343 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  Checked 2495 files in 2s. No fixes applied.
+  Found 2 warnings.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some warnings were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
