@@ -1,0 +1,18 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "criarConta",
+  "input": {
+    "nome": "Pessoa de Ensaio",
+    "email": "pessoa@exemplo.invalid",
+    "senha": "senha sintetica de ensaio",
+    "aceite": {
+      "privacidade": 1,
+      "termos": 1
+    },
+    "desafio": {
+      "token": "desafio-sintetico",
+      "resposta": "sete"
+    },
+    "fuso": "America/Sao_Paulo"
+  }
+}
