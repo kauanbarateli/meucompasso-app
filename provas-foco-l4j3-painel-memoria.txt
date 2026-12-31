@@ -1,0 +1,4 @@
+provas/foco-l4j3-painel-memoria (da7e071958a8a54cb0ff69f640993fc14f51cb80): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 349 s, 161 passaram, 0 falharam, 23 pulados
