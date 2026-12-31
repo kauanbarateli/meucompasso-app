@@ -1,0 +1,14 @@
+provas/foco-ms48-geral-mac-b (19f7f3ebc9b91a01701c8ff8f24d3a82a61429a1): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 265 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"tarefas-acoes","porProjeto":{"mac-chromium":{"ok":17,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":17,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-coberta","porProjeto":{"mac-chromium":{"ok":0,"falha":0,"pulado":4,"oscilou":0},"mac-webkit":{"ok":0,"falha":0,"pulado":4,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-criacao-envio","porProjeto":{"mac-chromium":{"ok":3,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":3,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-edicao","porProjeto":{"mac-chromium":{"ok":13,"falha":0,"pulado":6,"oscilou":0},"mac-webkit":{"ok":13,"falha":0,"pulado":6,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-estados","porProjeto":{"mac-chromium":{"ok":0,"falha":0,"pulado":6,"oscilou":0},"mac-webkit":{"ok":0,"falha":0,"pulado":6,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-historico","porProjeto":{"mac-chromium":{"ok":2,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":2,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-lista","porProjeto":{"mac-chromium":{"ok":4,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":4,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas-quadro","porProjeto":{"mac-chromium":{"ok":6,"falha":0,"pulado":13,"oscilou":0},"mac-webkit":{"ok":6,"falha":0,"pulado":13,"oscilou":0}}}
+  medida 1x passou {"nome":"tarefas","porProjeto":{"mac-chromium":{"ok":9,"falha":0,"pulado":2,"oscilou":0},"mac-webkit":{"ok":9,"falha":0,"pulado":2,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-31T04:43:52.925Z","duration":160575.186,"expected":108,"skipped":62,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
