@@ -1,0 +1,4 @@
+provas/foco-ms55-site (b86ab78630cd79bc8b58a46f8616da14cb7323a2): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 404 s, 115 passaram, 0 falharam, 13 pulados
