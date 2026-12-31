@@ -1,0 +1,99 @@
+/* Espaços, listas e situações na janela da conexão (21-6593, 22-2528 e 6-165). */
+.clickup-conexao,
+.clickup-espaco {
+  display: grid;
+  gap: var(--mc-space-10);
+}
+
+.clickup-conexao {
+  gap: var(--mc-space-16);
+}
+
+/* O espaço e as listas dele andam juntos. */
+li.clickup-espaco {
+  gap: 0;
+}
+
+/* Separada das permissões da conta, que vêm acima. */
+.conexoes-calendarios.clickup-conexao {
+  padding-block-start: var(--mc-space-16);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.clickup-conexao p {
+  margin: 0;
+}
+
+.clickup-filtro summary {
+  min-height: var(--mc-size-44);
+  align-content: center;
+  cursor: pointer;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+.clickup-filtro summary:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.clickup-filtro-corpo {
+  display: grid;
+  gap: var(--mc-space-16);
+  padding-block-start: var(--mc-space-8);
+}
+
+.conexoes-calendarios.clickup-conexao h3 {
+  margin: 0;
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+
+.clickup-conexao h4,
+.clickup-conexao h5 {
+  margin: 0;
+  color: var(--mc-texto-principal);
+}
+
+.clickup-conexao h4 {
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+}
+
+.clickup-conexao h5 {
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+/* Espaços e listas em linhas separadas, como as listas sincronizadas da prévia. */
+.clickup-conexao .lista {
+  gap: 0;
+}
+
+/* A linha já tem a altura da caixa de marcar: sem folga a mais, como na lista de calendários. */
+.clickup-conexao .lista > li {
+  overflow-wrap: anywhere;
+}
+
+.clickup-conexao .lista > li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+/* A lista fica sob o nome do espaço dela, depois da caixa. */
+.clickup-espaco > .lista {
+  padding-inline-start: calc(var(--mc-size-20) + var(--mc-space-14));
+}
+
+.clickup-filtro-corpo > .botao {
+  justify-self: start;
+}
+
+.clickup-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-10);
+}
+
+.clickup-conexao .botao {
+  border-radius: var(--mc-radius-pilula);
+}
