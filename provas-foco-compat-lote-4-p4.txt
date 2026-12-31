@@ -1,0 +1,15 @@
+provas/foco-compat-lote-4-p4 (d751cca30d1c352f37c39a36a1b3341631870445): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 198 s, 745 passaram, 5 falharam, 2 pulados
+  1x o catálogo migrado e o inventário têm as mesmas tabelas e colunas ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:41:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+  1x a conferência acusa tabela sem declaração ⇒ AssertionError: expected [ Array(3) ] to deeply equal [ 'public.tasks: sem declaração' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:62:39 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_
+  1x a conferência acusa tabela declarada duas vezes ⇒ AssertionError: expected [ …(3) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:66:71 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa tabela declarada que não existe ⇒ AssertionError: expected [ …(3) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:73:61 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa coluna nova sem classificação, e coluna declarada que saiu ⇒ AssertionError: expected [ …(4) ] to deeply equal [ …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:84:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.works.cover_id: coluna sem declaração",
+  diferença: +   "public.works.reading_session: coluna sem declaração",
+  diferença: + ]
+  medida 1x {"bytes":736436,"duracao_ms":188,"reuniao_ms":14400000}
