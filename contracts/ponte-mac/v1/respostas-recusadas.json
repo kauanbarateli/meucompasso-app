@@ -1,0 +1,140 @@
+[
+  {
+    "caso": "versão que o app não conhece",
+    "resposta": { "contract": "ponte-mac/v2", "ok": true, "data": 1 }
+  },
+  {
+    "caso": "sem contrato",
+    "resposta": { "ok": true, "data": 1 }
+  },
+  {
+    "caso": "erro de versão que o app não conhece",
+    "resposta": {
+      "contract": "ponte-mac/v2",
+      "ok": false,
+      "error": { "code": "sem_sessao", "message": "Entre de novo para continuar." }
+    }
+  },
+  {
+    "caso": "conta que é um e-mail",
+    "tipo": "conta",
+    "resposta": { "contract": "ponte-mac/v1", "ok": true, "account": "clara@exemplo.invalid" }
+  },
+  {
+    "caso": "conta que é um nome",
+    "tipo": "conta",
+    "resposta": { "contract": "ponte-mac/v1", "ok": true, "account": "Clara Sintética" }
+  },
+  {
+    "caso": "conta vazia",
+    "tipo": "conta",
+    "resposta": { "contract": "ponte-mac/v1", "ok": true, "account": "" }
+  },
+  {
+    "caso": "conta comprida demais",
+    "tipo": "conta",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "account": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "caso": "conta com quebra de linha no fim",
+    "tipo": "conta",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14\n"
+    }
+  },
+  {
+    "caso": "conta que é número",
+    "tipo": "conta",
+    "resposta": { "contract": "ponte-mac/v1", "ok": true, "account": 7 }
+  },
+  {
+    "caso": "conta com o e-mail ao lado",
+    "tipo": "conta",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+      "email": "clara@exemplo.invalid"
+    }
+  },
+  {
+    "caso": "conta nos dados, e não no campo dela",
+    "tipo": "conta",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "data": { "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14" }
+    }
+  },
+  {
+    "caso": "acesso com token ao lado",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "conectado"
+      },
+      "token": "token_sintetico"
+    }
+  },
+  {
+    "caso": "acesso com token dentro",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "conectado",
+        "token": "token_sintetico"
+      }
+    }
+  },
+  {
+    "caso": "acesso com situação desconhecida",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "administrador"
+      }
+    }
+  },
+  {
+    "caso": "acesso com aviso desconhecido",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "entrada",
+        "notice": "token_sintetico"
+      }
+    }
+  },
+  {
+    "caso": "acesso sem situação",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {}
+    }
+  },
+  {
+    "caso": "acesso que é texto",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": "conectado"
+    }
+  }
+]
