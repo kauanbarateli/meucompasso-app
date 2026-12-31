@@ -1,0 +1,74 @@
+provas/foco-ms70-passos (7b8f537a0899eb59afb9e8b3867d35ea83356310): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 113 s, 2 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"etapa":"await entrar(page, acesso);","ms":127}
+  medida 1x passou {"etapa":"await cadastrar(page);","ms":1406}
+  medida 1x passou {"etapa":"primeiro criarLivro 200","ms":1986}
+  medida 1x passou {"etapa":"await page.getByRole(\"button\", { name: \"Registrar leitura\", exact: true }).cli","ms":2007}
+  medida 1x passou {"etapa":"await janela.getByLabel(\"Página em que parou\").fill(\"96\");","ms":2093}
+  medida 1x passou {"etapa":"await guardarLeitura(","ms":2105}
+  medida 1x passou {"etapa":"primeiro registrarLeitura 200","ms":2507}
+  medida 1x passou {"etapa":"await expect(page.getByText(\"Pág. 96 de 240\", { exact: true })).toBeVisible();","ms":2529}
+  medida 1x passou {"etapa":"const outro = await navegador.newContext({ baseURL: new URL(page.url()).origin","ms":2537}
+  medida 1x passou {"etapa":"const aba = await outro.newPage(); medir(aba,\"segundo\");","ms":2548}
+  medida 1x passou {"etapa":"await entrar(aba, acesso);","ms":3077}
+  medida 1x passou {"etapa":"await expect(aba.getByText(\"Pág. 96 de 240\", { exact: true })).toBeVisible();","ms":5022}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Abrir menu\", exact: true }).click();","ms":5484}
+  medida 1x passou {"etapa":"await tela","ms":5558}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Corrigir\", exact: true }).first().clic","ms":5654}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Abrir menu\", exact: true }).click();","ms":5802}
+  medida 1x passou {"etapa":"await tela","ms":9675}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Corrigir\", exact: true }).first().clic","ms":9774}
+  medida 1x passou {"etapa":"await primeira.getByLabel(\"Página em que parou\").fill(\"100\");","ms":10214}
+  medida 1x passou {"etapa":"await guardarLeitura(","ms":10221}
+  medida 1x passou {"etapa":"primeiro corrigirRegistroDeLeitura 200","ms":10333}
+  medida 1x passou {"etapa":"await expect(primeira).toBeHidden();","ms":10362}
+  medida 1x passou {"etapa":"await segunda.getByLabel(\"Página em que parou\").fill(\"110\");","ms":10370}
+  medida 1x passou {"etapa":"await segunda.getByRole(\"button\", { name: \"Salvar correção\" }).click();","ms":10406}
+  medida 1x passou {"etapa":"await expect(segunda.getByRole(\"alert\")).toContainText(","ms":10609}
+  medida 1x passou {"etapa":"segundo corrigirRegistroDeLeitura 200","ms":10635}
+  medida 1x passou {"etapa":"await expect(segunda.getByLabel(\"Página em que parou\")).toHaveValue(\"110\");","ms":10642}
+  medida 1x passou {"etapa":"await segunda.getByRole(\"button\", { name: \"Carregar versão atual\" }).click();","ms":10649}
+  medida 1x passou {"etapa":"await guardarLeitura(","ms":10778}
+  medida 1x passou {"etapa":"segundo corrigirRegistroDeLeitura 200","ms":10879}
+  medida 1x passou {"etapa":"await expect(segunda).toBeHidden();","ms":10893}
+  medida 1x passou {"etapa":"await expect(aba.getByText(\"Página 110 de 240\", { exact: true })).toBeVisible(","ms":10922}
+  medida 1x passou {"etapa":"viu página 110","ms":10963}
+  medida 1x passou {"etapa":"fechar","ms":10963}
+  medida 1x passou {"etapa":"fechado","ms":10972}
+  medida 1x passou {"etapa":"await entrar(page, acesso);","ms":151}
+  medida 1x passou {"etapa":"await cadastrar(page);","ms":841}
+  medida 1x passou {"etapa":"primeiro criarLivro 200","ms":1586}
+  medida 1x passou {"etapa":"await page.getByRole(\"button\", { name: \"Registrar leitura\", exact: true }).cli","ms":1606}
+  medida 1x passou {"etapa":"await janela.getByLabel(\"Página em que parou\").fill(\"96\");","ms":1676}
+  medida 1x passou {"etapa":"await guardarLeitura(","ms":1684}
+  medida 1x passou {"etapa":"primeiro registrarLeitura 200","ms":2106}
+  medida 1x passou {"etapa":"await expect(page.getByText(\"Pág. 96 de 240\", { exact: true })).toBeVisible();","ms":2130}
+  medida 1x passou {"etapa":"const outro = await navegador.newContext({ baseURL: new URL(page.url()).origin","ms":2140}
+  medida 1x passou {"etapa":"const aba = await outro.newPage(); medir(aba,\"segundo\");","ms":2149}
+  medida 1x passou {"etapa":"await entrar(aba, acesso);","ms":2319}
+  medida 1x passou {"etapa":"await expect(aba.getByText(\"Pág. 96 de 240\", { exact: true })).toBeVisible();","ms":3846}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Abrir menu\", exact: true }).click();","ms":4308}
+  medida 1x passou {"etapa":"await tela","ms":4361}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Corrigir\", exact: true }).first().clic","ms":4471}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Abrir menu\", exact: true }).click();","ms":4609}
+  medida 1x passou {"etapa":"await tela","ms":4685}
+  medida 1x passou {"etapa":"await tela.getByRole(\"button\", { name: \"Corrigir\", exact: true }).first().clic","ms":4814}
+  medida 1x passou {"etapa":"await primeira.getByLabel(\"Página em que parou\").fill(\"100\");","ms":5129}
+  medida 1x passou {"etapa":"await guardarLeitura(","ms":5142}
+  medida 1x passou {"etapa":"primeiro corrigirRegistroDeLeitura 200","ms":5271}
+  medida 1x passou {"etapa":"await expect(primeira).toBeHidden();","ms":5291}
+  medida 1x passou {"etapa":"await segunda.getByLabel(\"Página em que parou\").fill(\"110\");","ms":5296}
+  medida 1x passou {"etapa":"await segunda.getByRole(\"button\", { name: \"Salvar correção\" }).click();","ms":5342}
+  medida 1x passou {"etapa":"await expect(segunda.getByRole(\"alert\")).toContainText(","ms":5464}
+  medida 1x passou {"etapa":"segundo corrigirRegistroDeLeitura 200","ms":5486}
+  medida 1x passou {"etapa":"await expect(segunda.getByLabel(\"Página em que parou\")).toHaveValue(\"110\");","ms":5490}
+  medida 1x passou {"etapa":"await segunda.getByRole(\"button\", { name: \"Carregar versão atual\" }).click();","ms":5499}
+  medida 1x passou {"etapa":"await guardarLeitura(","ms":5557}
+  medida 1x passou {"etapa":"segundo corrigirRegistroDeLeitura 200","ms":5672}
+  medida 1x passou {"etapa":"await expect(segunda).toBeHidden();","ms":5703}
+  medida 1x passou {"etapa":"await expect(aba.getByText(\"Página 110 de 240\", { exact: true })).toBeVisible(","ms":5712}
+  medida 1x passou {"etapa":"viu página 110","ms":5748}
+  medida 1x passou {"etapa":"fechar","ms":5749}
+  medida 1x passou {"etapa":"fechado","ms":5756}
