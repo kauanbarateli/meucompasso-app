@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-lote7-telas8 (2623eb955ad9f3d12e9c5f570ed8bc72352932b2): VERDE
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 228 s, 20 passaram, 0 falharam, 1 pulados
