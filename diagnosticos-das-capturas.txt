@@ -1,0 +1,160 @@
+modules/assistente/interface.tsx:187:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  × Sort these exports.
+  
+    185 │ }
+    186 │ 
+  > 187 │ export { RegrasPessoais } from "./lib/regras-pessoais.tsx";
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 188 │ export { AssistenteFlutuante } from "./lib/janela-perguntar.tsx";
+  > 189 │ export { AcoesPropostas, type JanelaDaOrigem } from "./lib/propostas-tela.tsx";
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    190 │ 
+  
+  i Safe fix: Organize imports and exports (Biome)
+  
+    185 185 │   }
+    186 186 │   
+    187     │ - export { RegrasPessoais } from "./lib/regras-pessoais.tsx";
+    188     │ - export { AssistenteFlutuante } from "./lib/janela-perguntar.tsx";
+    189     │ - export { AcoesPropostas, type JanelaDaOrigem } from "./lib/propostas-tela.tsx";
+        187 │ + export { AssistenteFlutuante } from "./lib/janela-perguntar.tsx";
+        188 │ + export { AcoesPropostas, type JanelaDaOrigem } from "./lib/propostas-tela.tsx";
+        189 │ + export { RegrasPessoais } from "./lib/regras-pessoais.tsx";
+    190 190 │   
+  
+
+modules/captura/lib/tela.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    195 195 │               </TelaEstado>
+    196 196 │             )}
+    197     │ -           {vazia && (
+    198     │ -             <TelaEstado
+    199     │ -               titulo="Nada pendente"
+    200     │ -               icone="concluido"
+    201     │ -             />
+    202     │ -           )}
+        197 │ +           {vazia && <TelaEstado titulo="Nada pendente" icone="concluido" />}
+    203 198 │   
+    204 199 │             {dados && dados.pendentes.length > 0 && (
+  
+
+modules/estudos/lib/blocos-do-curso.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    313 313 │             </p>
+    314 314 │           )}
+    315     │ -         {!carregando && !erro && detalhes?.planos.length === 0 && (
+    316     │ -           <p>Sem plano de estudos.</p>
+    317     │ -         )}
+        315 │ +         {!carregando && !erro && detalhes?.planos.length === 0 && <p>Sem plano de estudos.</p>}
+    318 316 │           {!carregando && !erro && !!detalhes?.planos.length && realizado && inicio && fim && (
+    319 317 │             <>
+  
+
+modules/financas/lib/metas.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+     38  38 │         ) : lido ? (
+     39  39 │           <>
+     40     │ -           {lido.metas.length === 0 && (
+     41     │ -             <p>Nenhuma meta ainda.</p>
+     42     │ -           )}
+         40 │ +           {lido.metas.length === 0 && <p>Nenhuma meta ainda.</p>}
+     43  41 │             <ul className="orcamento-linhas metas-linhas">
+     44  42 │               {lido.metas.map((meta) => (
+  
+
+modules/habitos/lib/tela.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    236 236 │             </section>
+    237 237 │             {nada && (
+    238     │ -             <TelaEstado
+    239     │ -               titulo="Nenhum hábito ainda"
+    240     │ -               icone="lista"
+    241     │ -             >
+        238 │ +             <TelaEstado titulo="Nenhum hábito ainda" icone="lista">
+    242 239 │                 <Botao
+    243 240 │                   variante="horizonte"
+  
+
+modules/notas/lib/comparacao.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    232 232 │         {cabecalho}
+    233 233 │         <p>Esta nota mudou em dois lugares. Nada se perde até você escolher.</p>
+    234     │ -       {lidas.items.length > 1 && (
+    235     │ -         <p>{lidas.items.length} versões guardadas.</p>
+    236     │ -       )}
+        234 │ +       {lidas.items.length > 1 && <p>{lidas.items.length} versões guardadas.</p>}
+    237 235 │         {(aviso ?? falha) && (
+    238 236 │           <p className="nota-problema" role="alert">
+  
+
+modules/notas/lib/tela.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    808 808 │                   </ul>
+    809 809 │                   {!doFiltro.length && !novas.length && <p>Nenhuma nota aqui.</p>}
+    810     │ -                 {todas.dados.mais && filtro === "todas" && (
+    811     │ -                   <p>Só as notas mais recentes.</p>
+    812     │ -                 )}
+        810 │ +                 {todas.dados.mais && filtro === "todas" && <p>Só as notas mais recentes.</p>}
+    813 811 │                 </>
+    814 812 │               )}
+            │ 
+    912 910 │               />
+    913 911 │             ) : (
+    914     │ -             <TelaEstado
+    915     │ -               titulo="Nenhuma nota aberta"
+    916     │ -               icone="nota"
+    917     │ -             />
+        912 │ +             <TelaEstado titulo="Nenhuma nota aberta" icone="nota" />
+    918 913 │             )}
+    919 914 │           </section>
+  
+
+modules/projetos/lib/no-registro.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    105 105 │           </div>
+    106 106 │         ) : (
+    107     │ -         ligados.length === 0 && (
+    108     │ -           <p className="projetos-vazio">Nenhum projeto disponível.</p>
+    109     │ -         )
+        107 │ +         ligados.length === 0 && <p className="projetos-vazio">Nenhum projeto disponível.</p>
+    110 108 │         )}
+    111 109 │         <div className="projetos-desfazer">
+  
+
+packages/ui/estilos.css format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+      29   29 │     background:
+      30   30 │       linear-gradient(var(--fundo-rolagem), var(--fundo-rolagem)) bottom / 100% var(--mc-space-12)
+      31      │ -       no-repeat local,
+           31 │ +     no-repeat local,
+      32   32 │       linear-gradient(transparent, var(--mc-superficie-divisor)) bottom / 100% var(--mc-space-12)
+      33      │ -       no-repeat scroll;
+           33 │ +     no-repeat scroll;
+      34   34 │   }
+      35   35 │   
+  
+
+Checked 69 files in 152ms. No fixes applied.
+Found 9 errors.
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+

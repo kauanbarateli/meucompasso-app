@@ -1,0 +1,5 @@
+capturas: 1 · 0.1 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] mc30-01ms66lint.spec.ts › Estilo dos arquivos de tela
+Error: Ver recomendações do Biome
+ms66/estilo.png
