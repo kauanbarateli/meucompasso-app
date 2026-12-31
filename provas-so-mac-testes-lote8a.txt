@@ -1,0 +1,4 @@
+provas/so-mac-testes-lote8a (d8324cefc16dc0f5ac4ca26e62d65ff033426f19): VERDE
+minutos: 11
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 621 s, 450 passaram, 0 falharam, 73 pulados
