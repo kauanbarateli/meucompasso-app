@@ -12,11 +12,23 @@ const SEM_TROCA_NESTE_APARELHO = "A troca de foto ainda não está disponível n
 const botao = (dono: Page | ReturnType<Page["getByRole"]>, name: string) =>
   dono.getByRole("button", { name, exact: true });
 
-/** O sinal que o serviço deu, lido na própria resposta que a tela recebeu. */
-const sinalDoServico = (page: Page) =>
-  page
-    .waitForResponse(SINAL)
-    .then(async (resposta) => (await resposta.json()).data.photo_available as unknown);
+/**
+ * O sinal que o serviço deu, lido na própria resposta que a tela recebeu. A leitura da página que
+ * a navegação trocou chega sem corpo: vale a primeira que ainda dá para ler.
+ */
+async function sinalDoServico(page: Page) {
+  let sinal: unknown;
+  await page.waitForResponse(async (resposta) => {
+    if (!resposta.url().endsWith("/api/v1/consultas/capaDoPainel")) return false;
+    try {
+      sinal = (await resposta.json()).data.photo_available;
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return sinal;
+}
 
 async function abrirPerfil(page: Page) {
   await page.getByRole("link", { name: /Minha conta/ }).click();
@@ -177,10 +189,15 @@ test.describe("com o serviço de verdade", () => {
       await expect(botao(perfil, "Alterar foto")).toHaveCount(0);
 
       // Sem nada lido antes, também não.
+      const antes = pedidos;
       await page.reload();
       await botao(page, "Editar perfil e foto").click();
       await expect(perfil.getByLabel("Nome de exibição")).toBeVisible();
+      await expect.poll(() => pedidos).toBeGreaterThan(antes);
+      await page.waitForTimeout(500);
       await expect(botao(perfil, "Alterar foto")).toHaveCount(0);
+      // Uma releitura ainda na interceptação não vira falha do caso quando a página fecha.
+      await page.unrouteAll({ behavior: "ignoreErrors" });
     });
 });
 
