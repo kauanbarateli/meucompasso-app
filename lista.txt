@@ -1,0 +1,22 @@
+capturas: 20 · 0.8 MB
+roteiro: 7 passaram, 0 falharam, 0 pulados
+MS-72/site-carregando.png
+MS-72/site-claro-390-ajustes.png
+MS-72/site-claro-390-confirmar.png
+MS-72/site-claro-390-depois.png
+MS-72/site-claro-390-lista.png
+MS-72/site-claro-900-ajustes.png
+MS-72/site-claro-900-confirmar.png
+MS-72/site-claro-900-depois.png
+MS-72/site-claro-900-lista.png
+MS-72/site-grafite-390-ajustes.png
+MS-72/site-grafite-390-confirmar.png
+MS-72/site-grafite-390-depois.png
+MS-72/site-grafite-390-lista.png
+MS-72/site-grafite-900-ajustes.png
+MS-72/site-grafite-900-confirmar.png
+MS-72/site-grafite-900-depois.png
+MS-72/site-grafite-900-lista.png
+MS-72/site-offline.png
+MS-72/site-sem-confirmacao.png
+MS-72/site-sem-permissao.png
