@@ -1,0 +1,4 @@
+provas/foco-tipos-ms72d (7a4c7c859ce42dec854a3a278a03bd784ce6f5b8): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 32 s
