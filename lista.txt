@@ -1,0 +1,4 @@
+capturas: 2 · 0.4 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-68/cheio-1440.png
+MS-68/cheio-390.png
