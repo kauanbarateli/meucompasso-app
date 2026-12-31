@@ -1,0 +1,4 @@
+provas/foco-lote7c-boasvindas-antes (1a0090241b10cfa4868afe8c33ddda80f2db7d80): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 156 s, 25 passaram, 0 falharam, 0 pulados
