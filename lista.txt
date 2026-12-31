@@ -1,0 +1,7 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] mc30-01ms68instante.spec.ts › o Painel atende o clique na caixa e no título durante a entrada
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false

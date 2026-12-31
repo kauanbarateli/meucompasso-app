@@ -1,0 +1,1 @@
+[{"point":{"x":157,"y":1041,"kind":"caixa","hit":false,"phase":"entrada"},"down":[]}]
