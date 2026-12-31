@@ -1,0 +1,62 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T07:24:23.718Z",
+    "duration": 30798.916,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 4,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · real · claro",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · real · claro",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · real · grafite",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · real · grafite",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-chromium",
+      "caso": "Capa no Mac · real · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-webkit",
+      "caso": "Capa no Mac · real · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-chromium",
+      "caso": "Capa no Mac · real · grafite",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-webkit",
+      "caso": "Capa no Mac · real · grafite",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    }
+  ]
+}
