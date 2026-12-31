@@ -1,0 +1,700 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:43:48.132Z",
+    "duration": 171448.041,
+    "expected": 104,
+    "skipped": 24,
+    "unexpected": 4,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes de IA muda somente a fonte acionada e funciona por teclado",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes de IA muda somente a fonte acionada e funciona por teclado",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "as fontes mantêm o botão ao lado da descrição em tela larga e estreita",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "as fontes mantêm o botão ao lado da descrição em tela larga e estreita",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes de IA fica indisponível na configuração de partida",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes de IA fica indisponível na configuração de partida",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes avisa quando a IA atinge o teto e a lista de tarefas continua acessível",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes avisa quando a IA atinge o teto e a lista de tarefas continua acessível",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes avisa quando a sessão não pode ler as permissões de IA",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes avisa quando a sessão não pode ler as permissões de IA",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "fotografa as permissões de IA em três larguras e dois temas",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "fotografa as permissões de IA em três larguras e dois temas",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "vai às telas, cria, conclui e alterna sem o ponteiro",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "vai às telas, cria, conclui e alterna sem o ponteiro",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a captura abre de Projetos, salva e devolve a pessoa ao mesmo ponto",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a captura abre de Projetos, salva e devolve a pessoa ao mesmo ponto",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "pela janela: acha o comando pelo nome e executa com Enter",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "pela janela: acha o comando pelo nome e executa com Enter",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "num campo o atalho não dispara",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "num campo o atalho não dispara",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "troca a combinação, recusa a reservada e restaura a de fábrica",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "troca a combinação, recusa a reservada e restaura a de fábrica",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "encerra uma conexão de transcrição e informa que os documentos permanecem",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "encerra uma conexão de transcrição e informa que os documentos permanecem",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Tarefas herda a tipografia de página da base",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Tarefas herda a tipografia de página da base",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "menu usa assinatura, ícones e rodapé nas medidas aprovadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "menu usa assinatura, ícones e rodapé nas medidas aprovadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a conta é centralizada na Cápsula sem o antigo divisor de 174 px em 1280",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a conta é centralizada na Cápsula sem o antigo divisor de 174 px em 1280",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a conta é centralizada na Cápsula sem o antigo divisor de 174 px em 1440",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a conta é centralizada na Cápsula sem o antigo divisor de 174 px em 1440",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a conta é centralizada na Cápsula sem o antigo divisor de 174 px em 1728",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a conta é centralizada na Cápsula sem o antigo divisor de 174 px em 1728",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "cabeçalho com controles da imagem e primeira linha do panorama",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cabeçalho com controles da imagem e primeira linha do panorama",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o Timbro fica sem disco, com o alvo inteiro e foco de teclado",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o Timbro fica sem disco, com o alvo inteiro e foco de teclado",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes preserva posição e cabeçalho do perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes preserva posição e cabeçalho do perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "contador e trilha seguem as medidas com um, dois e três algarismos",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "contador e trilha seguem as medidas com um, dois e três algarismos",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "primeiro acesso usa cabeçalho do painel e preserva nome longo",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "primeiro acesso usa cabeçalho do painel e preserva nome longo",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a escolha muda o menu na hora, sem valores privados, e sobrevive à recarga",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a escolha muda o menu na hora, sem valores privados, e sobrevive à recarga",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "falha ao fixar fica visível mesmo depois que o painel fecha",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "falha ao fixar fica visível mesmo depois que o painel fecha",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o assistente e o Capturar recebem clique no Painel estreito",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o assistente e o Capturar recebem clique no Painel estreito",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a busca pelo teclado preserva a área focada e o painel aberto",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a busca pelo teclado preserva a área focada e o painel aberto",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "atalhos, ordem, grupos e resumos voltam ao padrão",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "atalhos, ordem, grupos e resumos voltam ao padrão",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "os quatro menus cabem de 320 a 1660 px em light",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "os quatro menus cabem de 320 a 1660 px em light",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "os quatro menus cabem de 320 a 1660 px em dark",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "os quatro menus cabem de 320 a 1660 px em dark",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "menu anuncia a página ativa e abre Tarefas sem recarregar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "menu anuncia a página ativa e abre Tarefas sem recarregar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "janela estreita avisa sem impedir o uso",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "janela estreita avisa sem impedir o uso",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "conta sintética aparece na saudação, no rodapé e em Meu perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "conta sintética aparece na saudação, no rodapé e em Meu perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "sem a conta, navegação e saudação continuam disponíveis",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "sem a conta, navegação e saudação continuam disponíveis",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "cabeçalho continua legível sem a fotografia",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cabeçalho continua legível sem a fotografia",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "abre /tarefas diretamente já na primeira pintura",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "abre /tarefas diretamente já na primeira pintura",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "abre /ajustes diretamente já na primeira pintura",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "abre /ajustes diretamente já na primeira pintura",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "cada tela tem um título principal e recebe foco ao navegar",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "cada tela tem um título principal e recebe foco ao navegar",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a nova tentativa relê só o bloco defeituoso antes de remontá-lo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a nova tentativa relê só o bloco defeituoso antes de remontá-lo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "erro na tela registrada mantém o menu e oferece retorno ao Painel",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "erro na tela registrada mantém o menu e oferece retorno ao Painel",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "bloco lento oferece nova tentativa sem atrasar o outro e aceita resposta tardia",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "bloco lento oferece nova tentativa sem atrasar o outro e aceita resposta tardia",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "dois blocos provocam uma única releitura na virada do dia",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "dois blocos provocam uma única releitura na virada do dia",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "acesso direto autenticado entrega o título correto na primeira resposta",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "acesso direto autenticado entrega o título correto na primeira resposta",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "menu reduzido fecha os espaços dos destinos ausentes",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "menu reduzido fecha os espaços dos destinos ausentes",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o título recebe foco e mostra anel quando o navegador indica foco visível",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o título recebe foco e mostra anel quando o navegador indica foco visível",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "erro de uma seção de Ajustes preserva as demais e permite nova tentativa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "erro de uma seção de Ajustes preserva as demais e permite nova tentativa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "conta nula preserva navegação e isola erro de perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "conta nula preserva navegação e isola erro de perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "conta ausente preserva navegação e isola erro de perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "conta ausente preserva navegação e isola erro de perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "conta vazia preserva navegação e isola erro de perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "conta vazia preserva navegação e isola erro de perfil",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "fuso desconhecido da conta abre com a reserva, avisa e deixa trocar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "fuso desconhecido da conta abre com a reserva, avisa e deixa trocar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "tarefas vazia isolam a falha e preservam conta e navegação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "tarefas vazia isolam a falha e preservam conta e navegação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "tarefas fuso isolam a falha e preservam conta e navegação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "tarefas fuso isolam a falha e preservam conta e navegação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "respostas iniciais malformadas não derrubam navegação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "respostas iniciais malformadas não derrubam navegação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "contador e bloco voltam juntos após resposta inválida e nova tentativa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "contador e bloco voltam juntos após resposta inválida e nova tentativa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o título da aba acompanha a tela aberta e o histórico",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o título da aba acompanha a tela aberta e o histórico",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "fronteira do contador preserva o menu original e o conteúdo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "fronteira do contador preserva o menu original e o conteúdo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "trocar de tela relê as tarefas compartilhadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "trocar de tela relê as tarefas compartilhadas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes foca a seção pedida e volta ao item da lista mesmo depois de redimensionar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes foca a seção pedida e volta ao item da lista mesmo depois de redimensionar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "fronteira relata a falha de um bloco real sem conteúdo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "fronteira relata a falha de um bloco real sem conteúdo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Ajustes abre cada endereço da lista diretamente e retorna pelo teclado",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Ajustes abre cada endereço da lista diretamente e retorna pelo teclado",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "edita o perfil e só mostra no Painel atalhos HTTPS configurados",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "edita o perfil e só mostra no Painel atalhos HTTPS configurados",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "remover a foto pede confirmação e não tem desfazer",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "remover a foto pede confirmação e não tem desfazer",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "protege os rascunhos do perfil e dos atalhos nas saídas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "protege os rascunhos do perfil e dos atalhos nas saídas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "conserva o código de suporte ao voltar à seção",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "conserva o código de suporte ao voltar à seção",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o nome para a saudação muda em Ajustes, e apagado volta a valer o nome",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o nome para a saudação muda em Ajustes, e apagado volta a valer o nome",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Meu perfil só oferece trocar o e-mail quando há envio",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Meu perfil só oferece trocar o e-mail quando há envio",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a escolha de envio automático é explícita e pode ser desligada",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a escolha de envio automático é explícita e pode ser desligada",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "navegacao",
+      "projeto": "mac-chromium",
+      "caso": "cada tela tem um título principal e recebe foco ao navegar",
+      "linha": 108,
+      "detalhe": "Error: expect(locator).toHaveAttribute(expected) failed Locator: getByRole('link', { name: /minha conta/i }) Expected: \"page\" Error: strict mode violation: getByRole('link', { name: /minha conta/i }) resolved to 2 elements: 1) <a href=\"/ajustes\" aria-current=\"page\" class=\"conta-rodape\" aria-label=\"Clara Sintética — Minha conta\">…</a> aka getByRole('link', { name: 'Clara Sintética — Minha conta' }) 2) <a data-perigo=\"true\" class=\"ajustes-destino\" href=\"/ajustes/excluir-conta\" id=\"abrir-ajustes-excluir-conta\" aria-label=\"Excluir minha conta\">…</a> aka getByRole('link', { name: 'Excluir minha conta' }) Call log: - Expect \"toHaveAttribute\" getByRole('link', { name: /minha conta/i }) with timeout 5000ms - waiting for getByRole('link', { name: /minha conta"
+    },
+    {
+      "nome": "navegacao",
+      "projeto": "mac-webkit",
+      "caso": "cada tela tem um título principal e recebe foco ao navegar",
+      "linha": 108,
+      "detalhe": "Error: expect(locator).toHaveAttribute(expected) failed Locator: getByRole('link', { name: /minha conta/i }) Expected: \"page\" Error: strict mode violation: getByRole('link', { name: /minha conta/i }) resolved to 2 elements: 1) <a href=\"/ajustes\" aria-current=\"page\" class=\"conta-rodape\" aria-label=\"Clara Sintética — Minha conta\">…</a> aka getByRole('link', { name: 'Clara Sintética — Minha conta' }) 2) <a data-perigo=\"true\" class=\"ajustes-destino\" href=\"/ajustes/excluir-conta\" id=\"abrir-ajustes-excluir-conta\" aria-label=\"Excluir minha conta\">…</a> aka getByRole('link', { name: 'Excluir minha conta' }) Call log: - Expect \"toHaveAttribute\" getByRole('link', { name: /minha conta/i }) with timeout 5000ms - waiting for getByRole('link', { name: /minha conta"
+    },
+    {
+      "nome": "perfil-atalhos",
+      "projeto": "mac-chromium",
+      "caso": "conserva o código de suporte ao voltar à seção",
+      "detalhe": "Test timeout of 30000ms exceeded. Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByLabel('Código do pedido (se apareceu)') 137 | await page.locator('a[href=\"/ajustes/perfil\"]').click(); 138 | const codigo = page.getByLabel(\"Código do pedido (se apareceu)\"); > 139 | await codigo.fill(\"codigo-sintetico\"); | ^ 140 | await page.getByRole(\"link\", { name: \"Painel\", exact: true }).click(); 141 | await page.getByRole(\"link\", { name: /minha conta/i }).click(); 142 | await page.locator('a[href=\"/ajustes/perfil\"]').click(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/perfil-atalhos.spec.ts:139:16"
+    },
+    {
+      "nome": "perfil-atalhos",
+      "projeto": "mac-webkit",
+      "caso": "conserva o código de suporte ao voltar à seção",
+      "detalhe": "Test timeout of 30000ms exceeded. Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByLabel('Código do pedido (se apareceu)') 137 | await page.locator('a[href=\"/ajustes/perfil\"]').click(); 138 | const codigo = page.getByLabel(\"Código do pedido (se apareceu)\"); > 139 | await codigo.fill(\"codigo-sintetico\"); | ^ 140 | await page.getByRole(\"link\", { name: \"Painel\", exact: true }).click(); 141 | await page.getByRole(\"link\", { name: /minha conta/i }).click(); 142 | await page.locator('a[href=\"/ajustes/perfil\"]').click(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/perfil-atalhos.spec.ts:139:16"
+    }
+  ]
+}
