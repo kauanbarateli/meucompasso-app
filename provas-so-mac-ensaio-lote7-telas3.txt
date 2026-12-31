@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-lote7-telas3 (e4329956b3c28610c2f3310339968ebfb8ce6ddc): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
