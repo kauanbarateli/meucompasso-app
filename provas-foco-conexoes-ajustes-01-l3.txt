@@ -1,0 +1,13 @@
+provas/foco-conexoes-ajustes-01-l3 (37b07b74f3228156552a4b17fe4cf6d8836b1d56): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 415 s, 42 passaram, 0 falharam, 0 pulados
+  fase: [clickup] 12.1 s: tarefa trazida e aberta
+  fase: [clickup] 17.7 s: alteração descartada
+  fase: [clickup] 20.0 s: anotação guardada e comentário escrito
+  fase: [clickup] 23.2 s: comentário publicado
+  fase: [clickup] 24.5 s: envio que falhou e cancelamento
+  fase: [clickup] 28.9 s: duas versões da anotação
+  fase: [clickup] 30.3 s: leitura que falhou e pendência
+  fase: [clickup] 31.7 s: pessoas que mudaram
+  fase: [clickup] 33.0 s: criação revista, fim
