@@ -1,0 +1,14 @@
+capturas: 12 · 0.7 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS48/mac-chromium/concluir-claro.png
+MS48/mac-chromium/concluir-grafite.png
+MS48/mac-chromium/volta-da-conclusao-claro.png
+MS48/mac-chromium/volta-da-conclusao-grafite.png
+MS48/mac-chromium/volta-da-exclusao-claro.png
+MS48/mac-chromium/volta-da-exclusao-grafite.png
+MS48/next/concluir-claro.png
+MS48/next/concluir-grafite.png
+MS48/next/volta-da-conclusao-claro.png
+MS48/next/volta-da-conclusao-grafite.png
+MS48/next/volta-da-exclusao-claro.png
+MS48/next/volta-da-exclusao-grafite.png
