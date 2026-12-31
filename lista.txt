@@ -1,0 +1,21 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 7 pulados
+vermelho: [next] imagens-mac.spec.ts › pacote · perfil: recorte, troca interrompida e remoção
+Error: browserType.launch: Target page, context or browser has been closed
+Browser logs:
+
+<launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR
+<launched> pid=6010
+[pid=6010][err] Cannot parse arguments: Unknown option --lang=pt-BR
+Call log:
+  - <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR
+  - <launched> pid=6010
+  - [pid=6010][err] Cannot parse arguments: Unknown option --lang=pt-BR
+  - [pid=6010] <gracefully close start>
+  - [pid=6010] <kill>
+  - [pid=6010] <will force kill>
+  - [pid=6010] <process did exit: exitCode=1, signal=null>
+  - [pid=6010] starting temporary directories cleanup
+  - [pid=6010] finished temporary directories cleanup
+  - [pid=6010] <gracefully close end>
+
