@@ -1,9 +1,4 @@
-provas/foco-ms45-botoes (324cf336aac67066c7647e1e3e40be4a0b80a035): VERMELHO
-minutos: 4
+provas/foco-ms45-botoes (c77c271c0541ceac993aeddb44374716e0c583c4): VERDE
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 212 s, 72 passaram, 1 falharam, 61 pulados
-  1x capa guardada no Mac usa a miniatura da conta ativa sem rede, mas não após recusa de sessão ⇒ Error: expected FalhaDeDados: Falha sintética { …(3) } to match object { codigo: 'sem_internet' } (3 matching properties omitted from actual) at Assertion.__VITEST_REJECTS__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@type
-  diferença: - {
-  diferença: -   "codigo": "sem_internet",
-  diferença: + FalhaDeDados {
-  diferença: +   "codigo": "sem_resposta",
+foco: success, 260 s, 73 passaram, 0 falharam, 61 pulados
