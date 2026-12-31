@@ -1,0 +1,4 @@
+provas/foco-ms70-recupera (627c41a2a6d2604d9263d5a1abb2016ce911035b): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 197 s, 100 passaram, 0 falharam, 0 pulados
