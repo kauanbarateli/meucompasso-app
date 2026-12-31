@@ -1,0 +1,4 @@
+provas/foco-ms66-entrega (459d3938016fa2b8418cf75cefa86040914356db): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 110 s, 24 passaram, 0 falharam, 3 pulados
