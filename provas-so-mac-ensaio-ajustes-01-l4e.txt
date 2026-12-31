@@ -1,0 +1,5 @@
+provas/so-mac-ensaio-ajustes-01-l4e (5819ec0b827735370bd4864313b98323b2b86465): VERMELHO
+minutos: 6
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: failure, 356 s, 18 passaram, 1 falharam, 1 pulados
+  apps/mac/tests/ensaio.test.ts › o app de Mac com janela cria, conclui e reabre sem rede e repete uma única vez após KILL e resposta perdida ⇒ Error: expected +0 to be 1 // Object.is equality at Proxy.__VITEST_POLL_CHAIN__ (file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:7405:47) at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:1194:91 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20
