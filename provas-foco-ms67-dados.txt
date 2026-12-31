@@ -1,0 +1,4 @@
+provas/foco-ms67-dados (2060a80ed1b0cf0346c6d4894cf1d957dad016bf): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 39 s, 54 passaram, 0 falharam, 0 pulados
