@@ -1,0 +1,8 @@
+provas/so-mac-navegador-l4j3 (e85993c6944540d002d7e3af1b053c0f8c528d71): VERMELHO
+minutos: 41
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 350 s, 194 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 666 s, 537 passaram, 0 falharam, 698 pulados
+roteiro-mac-webkit: success, 1373 s, 536 passaram, 0 falharam, 699 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
