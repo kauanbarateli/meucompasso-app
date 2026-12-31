@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms41-b (3aef5df63d7fccdefbab40d7c491a2fd81316da8): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
