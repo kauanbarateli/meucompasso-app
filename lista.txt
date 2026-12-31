@@ -1,0 +1,9 @@
+capturas: 7 · 0.8 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS-65/editor-dark-1440.png
+MS-65/editor-dark-320.png
+MS-65/editor-dark-390.png
+MS-65/editor-light-1440.png
+MS-65/editor-light-320.png
+MS-65/editor-light-390.png
+MS-65/troca.png
