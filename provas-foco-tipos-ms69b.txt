@@ -1,0 +1,50 @@
+provas/foco-tipos-ms69b (eff4ae030a699f90da20b7fc93becd81e07c5d02): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 31 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/habitos/lib/habitos.css:1518:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 1)
+      1516 │   flex: none;
+      1517 │ }
+    > 1518 │ .habito-paisagem img {
+           │ ^^^^^^^^^^^^^^^^^^^^
+      1519 │   position: absolute;
+      1520 │   inset: 0;
+    i This selector specificity is (0, 2, 2)
+      1379 │   right: 0;
+      1380 │ }
+    > 1381 │ [data-mc-theme="grafite"] .habito-enseada img + img {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1382 │   display: block;
+      1383 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/habitos/lib/habitos.css:1525:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 2)
+      1523 │   object-fit: cover;
+      1524 │ }
+    > 1525 │ .habito-paisagem img + img,
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1526 │ [data-mc-theme="grafite"] .habito-paisagem img:where(:first-child) {
+      1527 │   display: none;
+    i This selector specificity is (0, 2, 2)
+      1379 │   right: 0;
+      1380 │ }
+    > 1381 │ [data-mc-theme="grafite"] .habito-enseada img + img {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1382 │   display: block;
+      1383 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/habitos/lib/habitos.css:1526:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 1)
+      1524 │ }
+      1525 │ .habito-paisagem img + img,
+    > 1526 │ [data-mc-theme="grafite"] .habito-paisagem img:where(:first-child) {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1527 │   display: none;
+      1528 │ }
+    i This selector specificity is (0, 2, 2)
+      1379 │   right: 0;
+      1380 │ }
+    > 1381 │ [data-mc-theme="grafite"] .habito-enseada img + img {
