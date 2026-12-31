@@ -1,0 +1,4 @@
+provas/foco-ms68-repetir (dfda44f0644b42ff4262d9c0c513b1b462bad6ee): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 177 s, 30 passaram, 0 falharam, 0 pulados
