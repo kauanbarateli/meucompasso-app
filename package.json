@@ -1,0 +1,58 @@
+{
+  "name": "@app/raiz",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "novo-modulo": "node config/modulos/novo.ts",
+    "verificar": "pnpm modulos:tocados && pnpm tipos && pnpm estilo && pnpm fronteiras && pnpm testes",
+    "modulos:tocados": "node config/modulos/tocados.ts",
+    "tipos": "tsc -b",
+    "estilo": "biome check --error-on-warnings .",
+    "estilo:corrigir": "biome check --write .",
+    "fronteiras": "node config/fronteiras/verificar.ts",
+    "testes": "vitest run",
+    "carga:completa": "node --test infra/carga/medidas.test.ts infra/carga/provedor-mudo.test.ts && pnpm --filter @app/web roteiro:uso:compilar && node infra/banco/com-base.ts node infra/carga/completo.ts --prova && node infra/banco/com-base.ts node infra/carga/completo.ts",
+    "medir:busca": "MEDIR_BUSCA=1 vitest run apps/web/tests/busca-medida.banco.test.ts apps/mac/tests/busca-medida.test.ts",
+    "banco:recriar": "node infra/banco/recriar.ts",
+    "banco:subir": "node infra/banco/comandos.ts subir",
+    "banco:parar": "node infra/banco/comandos.ts parar",
+    "banco:apagar": "node infra/banco/comandos.ts apagar",
+    "uso:subir": "node infra/uso/comandos.ts subir",
+    "uso:parar": "node infra/uso/comandos.ts parar",
+    "uso:situacao": "node infra/uso/comandos.ts situacao",
+    "uso:atualizar": "node infra/uso/comandos.ts atualizar",
+    "uso:caixa": "node infra/uso/comandos.ts caixa",
+    "uso:google": "node infra/uso/comandos.ts google",
+    "senhas:gerar": "node infra/senhas/gerar.ts",
+    "pessoas:ativas": "node infra/banco/pessoas-ativas.ts",
+    "interruptor": "node infra/operacao/interruptor.ts",
+    "diagnostico:sonda": "node infra/operacao/sonda.ts",
+    "diagnostico:resumo": "node infra/banco/diagnostico.ts",
+    "busca:refazer": "node infra/banco/refazer-busca.ts",
+    "trabalhos:falhas": "node infra/banco/falhas.ts listar",
+    "trabalhos:reprocessar": "node infra/banco/falhas.ts reprocessar"
+  },
+  "dependencies": {
+    "@neon/config": "1.19.0",
+    "@neon/env": "2.1.32"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "ajv": "8.20.0",
+    "dependency-cruiser": "18.9.1",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}
