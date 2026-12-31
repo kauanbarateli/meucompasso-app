@@ -1,0 +1,97 @@
+capturas: 82 · 6.0 MB
+roteiro: 4 passaram, 1 falharam, 0 pulados
+vermelho: [next] mc30-01ms54refsite.spec.ts › seleção e retorno de tarefas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('status').filter({ hasText: /Confira estes registros|Não foi possível alterar/ })
+Expected: visible
+Error: strict mode violation: getByRole('status').filter({ hasText: /Confira estes registros|Não foi possível alterar/ }) resolved to 2 elements:
+    1) <div role="status">…</div> aka getByText('Lote de tarefas: 2 de 3 processados.Confira estes registros:Reservar o ateliê:')
+    2) <div role="status">…</div> aka getByText('2 tarefas concluídas.')
+
+Call log:
+  - Expect "toBeVisible" getByRole('status').filter({ hasText: /Confira estes registros|Não foi possível alterar/ }) with timeout 5000ms
+  - waiting for getByRole('status').filter({ hasText: /Confira estes registros|Não foi possível alterar/ })
+
+ms54/notas-1-claro-1024.png
+ms54/notas-1-claro-1440.png
+ms54/notas-1-claro-390.png
+ms54/notas-1-grafite-1024.png
+ms54/notas-1-grafite-1440.png
+ms54/notas-1-grafite-390.png
+ms54/notas-3-claro-1024.png
+ms54/notas-3-claro-1440.png
+ms54/notas-3-claro-390.png
+ms54/notas-3-grafite-1024.png
+ms54/notas-3-grafite-1440.png
+ms54/notas-3-grafite-390.png
+ms54/notas-desfazer-claro-1440.png
+ms54/notas-desfazer-claro-390.png
+ms54/notas-desfazer-grafite-1440.png
+ms54/notas-desfazer-grafite-390.png
+ms54/notas-falha-claro-1440.png
+ms54/notas-falha-claro-390.png
+ms54/notas-falha-grafite-1440.png
+ms54/notas-falha-grafite-390.png
+ms54/notas-resultado-claro-1440.png
+ms54/notas-resultado-claro-390.png
+ms54/notas-resultado-grafite-1440.png
+ms54/notas-resultado-grafite-390.png
+ms54/projetos-1-claro-1024.png
+ms54/projetos-1-claro-1440.png
+ms54/projetos-1-claro-390.png
+ms54/projetos-1-grafite-1024.png
+ms54/projetos-1-grafite-1440.png
+ms54/projetos-1-grafite-390.png
+ms54/projetos-3-claro-1024.png
+ms54/projetos-3-claro-1440.png
+ms54/projetos-3-claro-390.png
+ms54/projetos-3-grafite-1024.png
+ms54/projetos-3-grafite-1440.png
+ms54/projetos-3-grafite-390.png
+ms54/projetos-desfazer-claro-1440.png
+ms54/projetos-desfazer-claro-390.png
+ms54/projetos-desfazer-grafite-1440.png
+ms54/projetos-desfazer-grafite-390.png
+ms54/projetos-falha-claro-1440.png
+ms54/projetos-falha-claro-390.png
+ms54/projetos-falha-grafite-1440.png
+ms54/projetos-falha-grafite-390.png
+ms54/projetos-menu-claro-1440.png
+ms54/projetos-menu-claro-390.png
+ms54/projetos-menu-grafite-1440.png
+ms54/projetos-menu-grafite-390.png
+ms54/projetos-resultado-claro-1440.png
+ms54/projetos-resultado-claro-390.png
+ms54/projetos-resultado-grafite-1440.png
+ms54/projetos-resultado-grafite-390.png
+ms54/quadro-1-claro-1024.png
+ms54/quadro-1-claro-1440.png
+ms54/quadro-1-claro-390.png
+ms54/quadro-1-grafite-1024.png
+ms54/quadro-1-grafite-1440.png
+ms54/quadro-1-grafite-390.png
+ms54/tarefas-1-claro-1024.png
+ms54/tarefas-1-claro-1440.png
+ms54/tarefas-1-claro-390.png
+ms54/tarefas-1-grafite-1024.png
+ms54/tarefas-1-grafite-1440.png
+ms54/tarefas-1-grafite-390.png
+ms54/tarefas-3-claro-1024.png
+ms54/tarefas-3-claro-1440.png
+ms54/tarefas-3-claro-390.png
+ms54/tarefas-3-grafite-1024.png
+ms54/tarefas-3-grafite-1440.png
+ms54/tarefas-3-grafite-390.png
+ms54/tarefas-desfazer-claro-1440.png
+ms54/tarefas-desfazer-claro-390.png
+ms54/tarefas-desfazer-grafite-1440.png
+ms54/tarefas-desfazer-grafite-390.png
+ms54/tarefas-resultado-claro-1440.png
+ms54/tarefas-resultado-claro-390.png
+ms54/tarefas-resultado-grafite-1440.png
+ms54/tarefas-resultado-grafite-390.png
+ms54/tarefas-sem-rede-claro-1440.png
+ms54/tarefas-sem-rede-claro-390.png
+ms54/tarefas-sem-rede-grafite-1440.png
+ms54/tarefas-sem-rede-grafite-390.png
