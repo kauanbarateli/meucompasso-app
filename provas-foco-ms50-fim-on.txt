@@ -1,0 +1,4 @@
+provas/foco-ms50-fim-on (0463dc5387dcccc6879f3e2ed7615829f6c85968): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 127 s, 8 passaram, 0 falharam, 4 pulados
