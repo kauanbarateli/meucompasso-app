@@ -1,0 +1,4 @@
+provas/foco-ms67-com-ms66-b (29168607608b7df75a5ddccb81080bdbbed3cd9a): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 188 s, 48 passaram, 0 falharam, 28 pulados
