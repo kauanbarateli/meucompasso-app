@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-lote8-aceite (ae6e4ef12526f5a04c0cb855ca668ea5c9edf341): VERDE
+minutos: 6
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 305 s, 1 passaram, 0 falharam, 20 pulados
