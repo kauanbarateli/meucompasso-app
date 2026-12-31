@@ -1,0 +1,10 @@
+capturas: 8 · 2.3 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+mac-ausente-claro-1024.png
+mac-ausente-grafite-1024.png
+mac-com-claro-1024.png
+mac-com-grafite-1024.png
+mac-falha-claro-1024.png
+mac-falha-grafite-1024.png
+mac-sem-claro-1024.png
+mac-sem-grafite-1024.png
