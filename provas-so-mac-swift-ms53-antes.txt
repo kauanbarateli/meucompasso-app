@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms53-antes (00150c7a5d07e962cc6b2a1ee42d1cb9618b8221): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
