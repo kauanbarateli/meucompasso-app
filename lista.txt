@@ -1,0 +1,14 @@
+capturas: 12 · 1.7 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-68/janela-claro-1440.png
+MS-68/janela-claro-390.png
+MS-68/janela-claro-900.png
+MS-68/janela-grafite-1440.png
+MS-68/janela-grafite-390.png
+MS-68/janela-grafite-900.png
+MS-68/painel-claro-1440.png
+MS-68/painel-claro-390.png
+MS-68/painel-claro-900.png
+MS-68/painel-grafite-1440.png
+MS-68/painel-grafite-390.png
+MS-68/painel-grafite-900.png
