@@ -1,0 +1,4 @@
+provas/foco-ms64-chromium (378ce91f5de63cfce2d359cef631b136f84df52a): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 160 s, 15 passaram, 0 falharam, 0 pulados
