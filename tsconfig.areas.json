@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": true,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/areas.tsbuildinfo"
+  },
+  "include": ["apps", "modules", "packages", "infra"],
+  "exclude": ["apps/web", "**/node_modules", "**/.next"]
+}
