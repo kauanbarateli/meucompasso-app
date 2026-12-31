@@ -1,0 +1,50 @@
+provas/foco-tipos-ms66rev (5e5fcf11d4c7ccd88f1fb4a2bef94970ddda1a38): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 34 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1   │ - {"testes":·["apps/mac/tests/armazenamento-do-navegador.test.ts",·"apps/mac/tests/paridade-das-cascas.test.ts"]}
+        1 │ + {
+        2 │ + ··"testes":·[
+        3 │ + ····"apps/mac/tests/armazenamento-do-navegador.test.ts",
+        4 │ + ····"apps/mac/tests/paridade-das-cascas.test.ts"
+        5 │ + ··]
+        6 │ + }
+      2 7 │
+  apps/web/roteiro/tarefas-selecao-menu.spec.ts:4:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━
+    × Sort the imported names.
+      2 │ import { ENDERECOS } from "../telas/enderecos.ts";
+      3 │ import { abrirDestino } from "./abrir-destino.ts";
+    > 4 │ import { cartaoDaNota, type Casca, expect, test } from "./casca.ts";
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      5 │
+      6 │ const nomes = ["Ateliê", "Caderno"];
+    i Safe fix: Organize imports and exports (Biome)
+        2   2 │   import { ENDERECOS } from "../telas/enderecos.ts";
+        3   3 │   import { abrirDestino } from "./abrir-destino.ts";
+        4     │ - import·{·cartaoDaNota,·type·Casca,·expect,·test·}·from·"./casca.ts";
+            4 │ + import·{·type·Casca,·cartaoDaNota,·expect,·test·}·from·"./casca.ts";
+        5   5 │
+        6   6 │   const nomes = ["Ateliê", "Caderno"];
+  Checked 2458 files in 2s. No fixes applied.
+  Found 2 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
