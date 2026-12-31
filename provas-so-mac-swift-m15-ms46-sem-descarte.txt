@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms46-sem-descarte (cee855c262024a092f2c7849ceea798466088339): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
