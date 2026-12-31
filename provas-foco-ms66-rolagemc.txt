@@ -1,0 +1,4 @@
+provas/foco-ms66-rolagemc (8e4c4bc99d2f869d0a402d953a74478a34a69db2): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 100 s, 9 passaram, 0 falharam, 0 pulados
