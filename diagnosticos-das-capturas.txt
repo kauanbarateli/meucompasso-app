@@ -1,0 +1,28 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T19:46:00.296Z",
+    "duration": 16227.824999999999,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "marca o dia de hoje em Hábitos e a marca fica depois de recarregar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem internet, Hábitos diz isso e carrega quando ela volta",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "o cartão do Painel marca e desfaz pela fila do Mac sem rede",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
