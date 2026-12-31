@@ -1,0 +1,423 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:05:39.739Z",
+    "duration": 99168.08799999999,
+    "expected": 44,
+    "skipped": 38,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-chromium",
+      "teste": "foto e capa: o envio some sem armazenamento e o que existe continua removível",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "foto e capa: o envio some sem armazenamento e o que existe continua removível",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a configuração inicial só oferece foto com armazenamento",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a configuração inicial só oferece foto com armazenamento",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "com armazenamento, mas a leitura falha: não há botão, nem pelo que foi lido antes",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "com armazenamento, mas a leitura falha: não há botão, nem pelo que foi lido antes",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "com armazenamento, mas a resposta vem sem o sinal: não há botão, nem pelo que foi lido antes",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "com armazenamento, mas a resposta vem sem o sinal: não há botão, nem pelo que foi lido antes",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "com armazenamento: há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "com armazenamento: há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "sem armazenamento: não há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "sem armazenamento: não há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "sem o sinal na resposta: não há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "sem o sinal na resposta: não há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "com a leitura do sinal falhando: não há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "com a leitura do sinal falhando: não há botão de foto nem de capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a pasta abre e fecha pelo teclado e permite escolher e remover a capa",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a pasta abre e fecha pelo teclado e permite escolher e remover a capa",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o histórico mostra destinatário e link somente enquanto há acesso",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o histórico mostra destinatário e link somente enquanto há acesso",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "ações dos blocos do projeto cabem em 320, claro",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "ações dos blocos do projeto cabem em 320, claro",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "ações dos blocos do projeto cabem em 320, grafite",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "ações dos blocos do projeto cabem em 320, grafite",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "ações dos blocos do projeto cabem em 1440, claro",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "ações dos blocos do projeto cabem em 1440, claro",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "ações dos blocos do projeto cabem em 1440, grafite",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "ações dos blocos do projeto cabem em 1440, grafite",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "uma recusa de acesso esconde as pastas já lidas na lista e no Painel",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "uma recusa de acesso esconde as pastas já lidas na lista e no Painel",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "arquivar e restaurar mantém três folhas reais e conta as quatro tarefas",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "arquivar e restaurar mantém três folhas reais e conta as quatro tarefas",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a prévia deixa a linha inteira acima da próxima folha em Projetos e no Painel",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a prévia deixa a linha inteira acima da próxima folha em Projetos e no Painel",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "revela com mouse e foco, inverte o movimento e volta da folha com Escape",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "revela com mouse e foco, inverte o movimento e volta da folha com Escape",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a caixa e o menu ficam alinhados dentro da capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a caixa e o menu ficam alinhados dentro da capa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "seleciona por intervalo e mantém vazios, concluídos e arquivados sem folhas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleciona por intervalo e mantém vazios, concluídos e arquivados sem folhas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "sem movimento nem vidro, o nome e o avanço cabem nas mudanças de coluna",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "sem movimento nem vidro, o nome e o avanço cabem nas mudanças de coluna",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "abre sem depender do mouse e troca de pasta",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "abre sem depender do mouse e troca de pasta",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "desfazer uma conclusão devolve a pausa e mantém o desfazer em lote",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "desfazer uma conclusão devolve a pausa e mantém o desfazer em lote",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "os controles cabem em uma linha e o menu dá acesso às ações em tela pequena",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "os controles cabem em uma linha e o menu dá acesso às ações em tela pequena",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a recusa ao reler tira as tarefas da tela",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a recusa ao reler tira as tarefas da tela",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "desfazer repõe na lista filtrada a tarefa que ficou para amanhã",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "desfazer repõe na lista filtrada a tarefa que ficou para amanhã",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "seleciona tarefas por ponteiro e teclado, conclui e desfaz",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleciona tarefas por ponteiro e teclado, conclui e desfaz",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "lote de 50 lista as tarefas recusadas no meio",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "lote de 50 lista as tarefas recusadas no meio",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "excluir em lote pede a confirmação com a quantidade",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "excluir em lote pede a confirmação com a quantidade",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "arquiva e devolve notas selecionadas",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "arquiva e devolve notas selecionadas",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "arquiva e devolve projetos selecionados",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "arquiva e devolve projetos selecionados",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "menu de contexto abre pelo teclado e devolve o foco",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "menu de contexto abre pelo teclado e devolve o foco",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "desfazer devolve a coluna e deixa a tarefa perto do vizinho anterior",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "desfazer devolve a coluna e deixa a tarefa perto do vizinho anterior",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "desfazer informa a última situação quando a etapa seguinte é recusada",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "desfazer informa a última situação quando a etapa seguinte é recusada",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "o resultado do lote continua visível ao trocar de tela",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o resultado do lote continua visível ao trocar de tela",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "desfazer devolve as situações em andamento e pausada",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "desfazer devolve as situações em andamento e pausada",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "mover notas e desfazer devolve cada uma ao caderno anterior",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "mover notas e desfazer devolve cada uma ao caderno anterior",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Command e intervalo pelo teclado ampliam a seleção e Escape a limpa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Command e intervalo pelo teclado ampliam a seleção e Escape a limpa",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "na linha da tarefa, Espaço e Enter abrem, e a seleção é na caixa ou com Command",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "na linha da tarefa, Espaço e Enter abrem, e a seleção é na caixa ou com Command",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "no cartão da nota, o Espaço abre a nota em vez de marcar",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "no cartão da nota, o Espaço abre a nota em vez de marcar",
+      "status": "skipped"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "a barra deixa espaço entre a contagem e os botões, inclusive em tela estreita",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a barra deixa espaço entre a contagem e os botões, inclusive em tela estreita",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
