@@ -1,0 +1,26 @@
+capturas: 24 · 3.2 MB
+roteiro: 1 passaram, 0 falharam, 1 pulados
+MS-32/habitos-editar-dias-claro-1440.png
+MS-32/habitos-editar-dias-claro-320.png
+MS-32/habitos-editar-dias-grafite-1440.png
+MS-32/habitos-editar-dias-grafite-320.png
+MS-32/habitos-novo-dias-claro-1440.png
+MS-32/habitos-novo-dias-claro-320.png
+MS-32/habitos-novo-dias-grafite-1440.png
+MS-32/habitos-novo-dias-grafite-320.png
+MS-32/habitos-novo-sem-dia-claro-1440.png
+MS-32/habitos-novo-sem-dia-claro-320.png
+MS-32/habitos-novo-sem-dia-grafite-1440.png
+MS-32/habitos-novo-sem-dia-grafite-320.png
+MS-32/habitos-novo-vezes-claro-1440.png
+MS-32/habitos-novo-vezes-claro-320.png
+MS-32/habitos-novo-vezes-grafite-1440.png
+MS-32/habitos-novo-vezes-grafite-320.png
+MS-32/habitos-painel-claro-1440.png
+MS-32/habitos-painel-claro-320.png
+MS-32/habitos-painel-grafite-1440.png
+MS-32/habitos-painel-grafite-320.png
+MS-32/habitos-semana-claro-1440.png
+MS-32/habitos-semana-claro-320.png
+MS-32/habitos-semana-grafite-1440.png
+MS-32/habitos-semana-grafite-320.png
