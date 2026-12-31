@@ -1,25 +1,15 @@
-provas/ms-33 (65d90499c8a106b44813f6ab0dd9c5b67f927df9): VERMELHO
-minutos: 30
+provas/ms-33 (0e1b1e4317ec3e1e1d1a92d9dbc0763826373d87): VERMELHO
+minutos: 119
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: failure, 38 s
-  ✓ Compiled successfully in 14.7s
-    Running TypeScript ...
-  ../../modules/biblioteca/lib/sessao.ts(172,11): error TS18047: 'sessao' is possibly 'null'.
-  ../../modules/biblioteca/lib/sessao.ts(173,16): error TS18047: 'sessao' is possibly 'null'.
-  ../../modules/biblioteca/lib/sessao.ts(176,15): error TS18047: 'sessao' is possibly 'null'.
-  ../../modules/biblioteca/lib/sessao.ts(177,23): error TS18047: 'sessao' is possibly 'null'.
-  ../../modules/biblioteca/lib/sessao.ts(178,19): error TS18047: 'sessao' is possibly 'null'.
-  ../../modules/biblioteca/lib/sessao.ts(178,49): error TS18047: 'sessao' is possibly 'null'.
-  Failed to type check.
-  [ELIFECYCLE] Command failed with exit code 1.
-  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
-    × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
-roteiro-1de4: failure, 67 s
-roteiro-2de4: failure, 62 s
-roteiro-3de4: failure, 71 s
-roteiro-4de4: failure, 76 s
-testes-1de2: failure, 465 s (preparo 17 s), 4413 passaram, 15 falharam, 89 pulados
-  infra/publicacao/tests/migracoes.test.ts › as migrações do repositório passam como estão ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/migracoes.test.ts:135:38 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6
+compilacao: success, 33 s
+roteiro-1de4: success, 1442 s (preparo 69 s), 662 passaram, 0 falharam, 353 pulados
+roteiro-2de4: failure, 1287 s (preparo 62 s), 673 passaram, 1 falharam, 363 pulados
+  [next] transcricao.spec.ts › procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a procura falha ⇒ Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for locator('#menu-destinos').getByRole('link', { name: 'Drive', exact: true }) 585 | async function abrirReuniao(page: Page) { 586 | await page.getByRole("button", { name: "Abrir menu", e
+roteiro-3de4: success, 1666 s (preparo 75 s), 558 passaram, 0 falharam, 507 pulados
+roteiro-4de4: success, 1349 s (preparo 79 s), 615 passaram, 0 falharam, 459 pulados
+testes-1de2: failure, 444 s (preparo 23 s), 4348 passaram, 1 falharam, 87 pulados
+  apps/web/tests/sonda-releitura-clickup.banco.test.ts › [defeito] a leitura que não responde antes do envio não vira dúvida ⇒ AssertionError: expected 'uncertain' to be 'proposed' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-releitura-clickup.banco.test.ts:260:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+testes-2de2: failure, 621 s (preparo 19 s), 3514 passaram, 14 falharam, 145 pulados
   infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:77:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
   infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
   infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
@@ -34,50 +24,4 @@ testes-1de2: failure, 465 s (preparo 17 s), 4413 passaram, 15 falharam, 89 pulad
   infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
   infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
   infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
-testes-2de2: success, 675 s (preparo 18 s), 3448 passaram, 0 falharam, 143 pulados
-tipos: failure, 36 s
-  $ tsc -b
-  modules/biblioteca/lib/sessao.ts(172,11): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(173,16): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(176,15): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(177,23): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(178,19): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(178,49): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/tests/leitura-em-andamento.banco.test.ts(266,14): error TS2339: Property 'abertas' does not exist on type '{ abertas: number; } | undefined'.
-  modules/biblioteca/lib/sessao.ts(172,11): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(173,16): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(176,15): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(177,23): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(178,19): error TS18047: 'sessao' is possibly 'null'.
-  modules/biblioteca/lib/sessao.ts(178,49): error TS18047: 'sessao' is possibly 'null'.
-  packages/conectores/tests/open-library.test.ts(73,27): error TS2304: Cannot find name 'BodyInit'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 2443 files in 1906ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
-  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
-  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
-  ✖ sem-ciclos: modules/biblioteca/lib/leitura.ts → modules/biblioteca/lib/tabelas.ts
-    Dois arquivos não dependem um do outro.
-  ✖ sem-ciclos: modules/biblioteca/lib/sessao.ts → modules/biblioteca/lib/tabelas.ts
-    Dois arquivos não dependem um do outro.
-  2 violação(ões) de fronteira.
-  [ELIFECYCLE] Command failed with exit code 1.
+tipos: success, 33 s
