@@ -1,0 +1,8 @@
+capturas: 6 · 1.3 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+mac-estante-claro-1024.png
+mac-estante-grafite-1024.png
+mac-livro-claro-1024.png
+mac-livro-grafite-1024.png
+mac-painel-claro-1024.png
+mac-painel-grafite-1024.png
