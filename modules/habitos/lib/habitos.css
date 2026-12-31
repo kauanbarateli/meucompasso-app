@@ -395,33 +395,39 @@ button.habito-caixa {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--mc-space-6);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
-.habito-dia-escolha {
+/* A caixa de marcar do app no formato de botão: ocupa o espaço todo e o nome do dia fica por cima. */
+.habito-dias .selecao {
   position: relative;
   display: flex;
+  gap: 0;
+  color: inherit;
+  letter-spacing: inherit;
 }
-.habito-dia-escolha .habito-dia-caixa {
-  appearance: none;
-  width: 100%;
+.habito-dias .selecao-caixa {
+  flex: 1;
   height: 40px;
-  margin: 0;
+}
+.habito-dias .selecao-marca {
+  display: none;
+}
+.habito-dias .habito-dia-caixa {
   border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
   border-radius: var(--mc-radius-11);
+  background: transparent;
+  box-shadow: none;
   cursor: pointer;
 }
 /* O dia escolhido se vê pelo preenchimento, não só pela cor. */
-.habito-dia-escolha .habito-dia-caixa:checked {
+.habito-dias .habito-dia-caixa:checked {
   border-color: var(--mc-texto-principal);
+  background: transparent;
 }
-.habito-dia-escolha .habito-dia-caixa:focus-visible {
+.habito-dias .habito-dia-caixa:focus-visible {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
   outline-offset: var(--mc-foco-distancia);
 }
-.habito-dia-escolha .habito-dia-rotulo {
+.habito-dias .habito-dia-rotulo {
   position: absolute;
   inset: 0;
   display: flex;
@@ -431,7 +437,7 @@ button.habito-caixa {
   font: var(--mc-type-controle);
 }
 /* O fundo fica no rótulo, que cobre a caixa: o contraste do nome se mede contra ele. */
-.habito-dia-caixa:checked + .habito-dia-rotulo {
+.habito-dias .selecao:has(:checked) .habito-dia-rotulo {
   border-radius: var(--mc-radius-11);
   background: var(--mc-texto-principal);
   color: var(--mc-superficie-painel);
