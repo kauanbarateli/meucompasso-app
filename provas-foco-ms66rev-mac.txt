@@ -1,0 +1,4 @@
+provas/foco-ms66rev-mac (5e5fcf11d4c7ccd88f1fb4a2bef94970ddda1a38): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 15 s, 13 passaram, 0 falharam, 0 pulados
