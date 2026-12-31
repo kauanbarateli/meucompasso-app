@@ -1,0 +1,4 @@
+provas/foco-ms70-retoma (09ad0fd198eb4ec8fa65af61945d348ebccb4bc7): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 116 s, 8 passaram, 0 falharam, 0 pulados
