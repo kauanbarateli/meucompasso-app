@@ -1,0 +1,2245 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T19:30:53.823Z",
+    "duration": 57616.772,
+    "expected": 12,
+    "skipped": 1,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-webkit",
+      "teste": "o ícone é sugerido só ao criar e a escolha vence até uma troca de nome",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o cartão inteiro alterna por teclado e cliques sucessivos sem mudar de lugar",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "com a rede indisponível o site avisa e permite repetir",
+      "status": "skipped"
+    },
+    {
+      "id": "0-claro-320",
+      "duasPaletas": [],
+      "caixa": [
+        16,
+        164,
+        288,
+        252
+      ],
+      "titulo": [
+        16,
+        164,
+        288,
+        52
+      ],
+      "cards": [],
+      "rede": [],
+      "tamanho": [],
+      "bytes": [],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "0-grafite-320",
+      "duasPaletas": [],
+      "caixa": [
+        16,
+        164,
+        288,
+        252
+      ],
+      "titulo": [
+        16,
+        164,
+        288,
+        52
+      ],
+      "cards": [],
+      "rede": [],
+      "tamanho": [],
+      "bytes": [],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "0-claro-390",
+      "duasPaletas": [],
+      "caixa": [
+        16,
+        216,
+        358,
+        252
+      ],
+      "titulo": [
+        16,
+        216,
+        358,
+        52
+      ],
+      "cards": [],
+      "rede": [],
+      "tamanho": [],
+      "bytes": [],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "0-grafite-390",
+      "duasPaletas": [],
+      "caixa": [
+        16,
+        216,
+        358,
+        252
+      ],
+      "titulo": [
+        16,
+        216,
+        358,
+        52
+      ],
+      "cards": [],
+      "rede": [],
+      "tamanho": [],
+      "bytes": [],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "0-claro-1440",
+      "duasPaletas": [],
+      "caixa": [
+        1001,
+        244,
+        407,
+        252
+      ],
+      "titulo": [
+        1001,
+        244,
+        407,
+        52
+      ],
+      "cards": [],
+      "rede": [],
+      "tamanho": [],
+      "bytes": [],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "0-grafite-1440",
+      "duasPaletas": [],
+      "caixa": [
+        1001,
+        244,
+        407,
+        252
+      ],
+      "titulo": [
+        1001,
+        244,
+        407,
+        52
+      ],
+      "cards": [],
+      "rede": [],
+      "tamanho": [],
+      "bytes": [],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Painel nas três larguras com 0 hábitos",
+      "status": "expected"
+    },
+    {
+      "id": "1-claro-320",
+      "duasPaletas": [
+        5405,
+        8165
+      ],
+      "caixa": [
+        16,
+        220,
+        288,
+        140
+      ],
+      "titulo": [
+        16,
+        220,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          276,
+          288,
+          84
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "2 de 5 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "1-grafite-320",
+      "duasPaletas": [
+        5405,
+        8165
+      ],
+      "caixa": [
+        16,
+        220,
+        288,
+        140
+      ],
+      "titulo": [
+        16,
+        220,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          276,
+          288,
+          84
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "2 de 5 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "1-claro-390",
+      "duasPaletas": [
+        5405,
+        8165
+      ],
+      "caixa": [
+        16,
+        271,
+        358,
+        142
+      ],
+      "titulo": [
+        16,
+        271,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          327,
+          358,
+          86
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "2 de 5 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "1-grafite-390",
+      "duasPaletas": [
+        5405,
+        8165
+      ],
+      "caixa": [
+        16,
+        271,
+        358,
+        142
+      ],
+      "titulo": [
+        16,
+        271,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          327,
+          358,
+          86
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "2 de 5 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "1-claro-1440",
+      "duasPaletas": [
+        5405,
+        8165
+      ],
+      "caixa": [
+        1001,
+        293,
+        407,
+        154
+      ],
+      "titulo": [
+        1001,
+        293,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          349,
+          407,
+          98
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "2 de 5 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "1-grafite-1440",
+      "duasPaletas": [
+        5405,
+        8165
+      ],
+      "caixa": [
+        1001,
+        293,
+        407,
+        154
+      ],
+      "titulo": [
+        1001,
+        293,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          349,
+          407,
+          98
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "2 de 5 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Painel nas três larguras com 1 hábitos",
+      "status": "expected"
+    },
+    {
+      "id": "3-claro-320",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964
+      ],
+      "caixa": [
+        16,
+        157,
+        288,
+        266
+      ],
+      "titulo": [
+        16,
+        157,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          213,
+          140,
+          118
+        ],
+        [
+          164,
+          213,
+          140,
+          118
+        ],
+        [
+          16,
+          339,
+          288,
+          84
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "7 de 12 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "3-grafite-320",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964
+      ],
+      "caixa": [
+        16,
+        157,
+        288,
+        266
+      ],
+      "titulo": [
+        16,
+        157,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          213,
+          140,
+          118
+        ],
+        [
+          164,
+          213,
+          140,
+          118
+        ],
+        [
+          16,
+          339,
+          288,
+          84
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "7 de 12 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "3-claro-390",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964
+      ],
+      "caixa": [
+        16,
+        201,
+        358,
+        282
+      ],
+      "titulo": [
+        16,
+        201,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          257,
+          175,
+          132
+        ],
+        [
+          199,
+          257,
+          175,
+          132
+        ],
+        [
+          16,
+          397,
+          358,
+          86
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "7 de 12 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "3-grafite-390",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964
+      ],
+      "caixa": [
+        16,
+        201,
+        358,
+        282
+      ],
+      "titulo": [
+        16,
+        201,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          257,
+          175,
+          132
+        ],
+        [
+          199,
+          257,
+          175,
+          132
+        ],
+        [
+          16,
+          397,
+          358,
+          86
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "7 de 12 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "3-claro-1440",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964
+      ],
+      "caixa": [
+        1001,
+        218,
+        407,
+        303
+      ],
+      "titulo": [
+        1001,
+        218,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          274,
+          199,
+          141
+        ],
+        [
+          1209,
+          274,
+          199,
+          141
+        ],
+        [
+          1001,
+          423,
+          407,
+          98
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "7 de 12 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "3-grafite-1440",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964
+      ],
+      "caixa": [
+        1001,
+        218,
+        407,
+        303
+      ],
+      "titulo": [
+        1001,
+        218,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          274,
+          199,
+          141
+        ],
+        [
+          1209,
+          274,
+          199,
+          141
+        ],
+        [
+          1001,
+          423,
+          407,
+          98
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "7 de 12 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Painel nas três larguras com 3 hábitos",
+      "status": "expected"
+    },
+    {
+      "id": "4-claro-320",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        140,
+        288,
+        300
+      ],
+      "titulo": [
+        16,
+        140,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          196,
+          140,
+          118
+        ],
+        [
+          164,
+          196,
+          140,
+          118
+        ],
+        [
+          16,
+          322,
+          140,
+          118
+        ],
+        [
+          164,
+          322,
+          140,
+          118
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204,
+        6671
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "7 de 19 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "4-grafite-320",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        140,
+        288,
+        300
+      ],
+      "titulo": [
+        16,
+        140,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          196,
+          140,
+          118
+        ],
+        [
+          164,
+          196,
+          140,
+          118
+        ],
+        [
+          16,
+          322,
+          140,
+          118
+        ],
+        [
+          164,
+          322,
+          140,
+          118
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964,
+        9431
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "7 de 19 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "4-claro-390",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        178,
+        358,
+        327
+      ],
+      "titulo": [
+        16,
+        178,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          234,
+          175,
+          132
+        ],
+        [
+          199,
+          234,
+          175,
+          132
+        ],
+        [
+          16,
+          374,
+          175,
+          132
+        ],
+        [
+          199,
+          374,
+          175,
+          132
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204,
+        6671
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "7 de 19 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "4-grafite-390",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        178,
+        358,
+        327
+      ],
+      "titulo": [
+        16,
+        178,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          234,
+          175,
+          132
+        ],
+        [
+          199,
+          234,
+          175,
+          132
+        ],
+        [
+          16,
+          374,
+          175,
+          132
+        ],
+        [
+          199,
+          374,
+          175,
+          132
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964,
+        9431
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "7 de 19 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "4-claro-1440",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        1001,
+        196,
+        407,
+        347
+      ],
+      "titulo": [
+        1001,
+        196,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          252,
+          199,
+          141
+        ],
+        [
+          1209,
+          252,
+          199,
+          141
+        ],
+        [
+          1001,
+          401,
+          199,
+          141
+        ],
+        [
+          1209,
+          401,
+          199,
+          141
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204,
+        6671
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "7 de 19 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "4-grafite-1440",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        1001,
+        196,
+        407,
+        347
+      ],
+      "titulo": [
+        1001,
+        196,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          252,
+          199,
+          141
+        ],
+        [
+          1209,
+          252,
+          199,
+          141
+        ],
+        [
+          1001,
+          401,
+          199,
+          141
+        ],
+        [
+          1209,
+          401,
+          199,
+          141
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964,
+        9431
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "7 de 19 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Painel nas três larguras com 4 hábitos",
+      "status": "expected"
+    },
+    {
+      "id": "7-claro-320",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        70,
+        288,
+        440
+      ],
+      "titulo": [
+        16,
+        70,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          126,
+          140,
+          118
+        ],
+        [
+          164,
+          126,
+          140,
+          118
+        ],
+        [
+          16,
+          252,
+          140,
+          118
+        ],
+        [
+          164,
+          252,
+          140,
+          118
+        ],
+        [
+          16,
+          378,
+          140,
+          68
+        ],
+        [
+          164,
+          378,
+          140,
+          68
+        ],
+        [
+          16,
+          454,
+          288,
+          56
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204,
+        6671
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "11 de 30 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "7-grafite-320",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        70,
+        288,
+        440
+      ],
+      "titulo": [
+        16,
+        70,
+        288,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          126,
+          140,
+          118
+        ],
+        [
+          164,
+          126,
+          140,
+          118
+        ],
+        [
+          16,
+          252,
+          140,
+          118
+        ],
+        [
+          164,
+          252,
+          140,
+          118
+        ],
+        [
+          16,
+          378,
+          140,
+          68
+        ],
+        [
+          164,
+          378,
+          140,
+          68
+        ],
+        [
+          16,
+          454,
+          288,
+          56
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964,
+        9431
+      ],
+      "externas": 0,
+      "largura": 320,
+      "cortes": [],
+      "total": "11 de 30 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "7-claro-390",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        110,
+        358,
+        463
+      ],
+      "titulo": [
+        16,
+        110,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          166,
+          175,
+          132
+        ],
+        [
+          199,
+          166,
+          175,
+          132
+        ],
+        [
+          16,
+          306,
+          175,
+          132
+        ],
+        [
+          199,
+          306,
+          175,
+          132
+        ],
+        [
+          16,
+          445,
+          175,
+          60
+        ],
+        [
+          199,
+          445,
+          175,
+          60
+        ],
+        [
+          16,
+          513,
+          358,
+          60
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204,
+        6671
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "11 de 30 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "7-grafite-390",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        16,
+        110,
+        358,
+        463
+      ],
+      "titulo": [
+        16,
+        110,
+        358,
+        52
+      ],
+      "cards": [
+        [
+          16,
+          166,
+          175,
+          132
+        ],
+        [
+          199,
+          166,
+          175,
+          132
+        ],
+        [
+          16,
+          306,
+          175,
+          132
+        ],
+        [
+          199,
+          306,
+          175,
+          132
+        ],
+        [
+          16,
+          445,
+          175,
+          60
+        ],
+        [
+          199,
+          445,
+          175,
+          60
+        ],
+        [
+          16,
+          513,
+          358,
+          60
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964,
+        9431
+      ],
+      "externas": 0,
+      "largura": 390,
+      "cortes": [],
+      "total": "11 de 30 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "7-claro-1440",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        1001,
+        128,
+        407,
+        483
+      ],
+      "titulo": [
+        1001,
+        128,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          184,
+          199,
+          141
+        ],
+        [
+          1209,
+          184,
+          199,
+          141
+        ],
+        [
+          1001,
+          333,
+          199,
+          141
+        ],
+        [
+          1209,
+          333,
+          199,
+          141
+        ],
+        [
+          1001,
+          483,
+          199,
+          60
+        ],
+        [
+          1209,
+          483,
+          199,
+          60
+        ],
+        [
+          1001,
+          551,
+          407,
+          60
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        5405,
+        5801,
+        6204,
+        6671
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "11 de 30 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "id": "7-grafite-1440",
+      "duasPaletas": [
+        5405,
+        8165,
+        5801,
+        8561,
+        6204,
+        8964,
+        6671,
+        9431
+      ],
+      "caixa": [
+        1001,
+        128,
+        407,
+        483
+      ],
+      "titulo": [
+        1001,
+        128,
+        407,
+        52
+      ],
+      "cards": [
+        [
+          1001,
+          184,
+          199,
+          141
+        ],
+        [
+          1209,
+          184,
+          199,
+          141
+        ],
+        [
+          1001,
+          333,
+          199,
+          141
+        ],
+        [
+          1209,
+          333,
+          199,
+          141
+        ],
+        [
+          1001,
+          483,
+          199,
+          60
+        ],
+        [
+          1209,
+          483,
+          199,
+          60
+        ],
+        [
+          1001,
+          551,
+          407,
+          60
+        ]
+      ],
+      "rede": [],
+      "tamanho": [
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ],
+        [
+          240,
+          96
+        ]
+      ],
+      "bytes": [
+        8165,
+        8561,
+        8964,
+        9431
+      ],
+      "externas": 0,
+      "largura": 1440,
+      "cortes": [],
+      "total": "11 de 30 na semana",
+      "redeDeImagens": [
+        "/icone.svg",
+        "/assets/gravura-1-CGB-AO7B.svg",
+        "/assets/marca-do-assistente-C2x3o4EW.svg"
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Painel nas três larguras com 7 hábitos",
+      "status": "expected"
+    },
+    {
+      "estado": [
+        1,
+        "claro",
+        320
+      ],
+      "linhas": 2,
+      "altura": 484,
+      "colunas": 2,
+      "cortes": []
+    },
+    {
+      "estado": [
+        1,
+        "grafite",
+        320
+      ],
+      "linhas": 2,
+      "altura": 484,
+      "colunas": 2,
+      "cortes": []
+    },
+    {
+      "estado": [
+        1,
+        "claro",
+        390
+      ],
+      "linhas": 1,
+      "altura": 507,
+      "colunas": 2,
+      "cortes": []
+    },
+    {
+      "estado": [
+        1,
+        "grafite",
+        390
+      ],
+      "linhas": 1,
+      "altura": 507,
+      "colunas": 2,
+      "cortes": []
+    },
+    {
+      "estado": [
+        1,
+        "claro",
+        1440
+      ],
+      "linhas": 1,
+      "altura": 503,
+      "colunas": 2,
+      "cortes": []
+    },
+    {
+      "estado": [
+        1,
+        "grafite",
+        1440
+      ],
+      "linhas": 1,
+      "altura": 503,
+      "colunas": 2,
+      "cortes": []
+    },
+    {
+      "estado": [
+        2,
+        "claro",
+        320
+      ],
+      "linhas": 2,
+      "altura": 1345,
+      "colunas": 1,
+      "cortes": []
+    },
+    {
+      "estado": [
+        2,
+        "grafite",
+        320
+      ],
+      "linhas": 2,
+      "altura": 1345,
+      "colunas": 1,
+      "cortes": []
+    },
+    {
+      "estado": [
+        2,
+        "claro",
+        390
+      ],
+      "linhas": 1.0153846153846153,
+      "altura": 1347,
+      "colunas": 1,
+      "cortes": []
+    },
+    {
+      "estado": [
+        2,
+        "grafite",
+        390
+      ],
+      "linhas": 1.0153846153846153,
+      "altura": 1347,
+      "colunas": 1,
+      "cortes": []
+    },
+    {
+      "estado": [
+        2,
+        "claro",
+        1440
+      ],
+      "linhas": 2,
+      "altura": 1355,
+      "colunas": 1,
+      "cortes": []
+    },
+    {
+      "estado": [
+        2,
+        "grafite",
+        1440
+      ],
+      "linhas": 2,
+      "altura": 1355,
+      "colunas": 1,
+      "cortes": []
+    },
+    {
+      "gerador": 14558,
+      "gzip": 5671
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "texto ampliado a 200% e origens",
+      "status": "expected"
+    },
+    {
+      "dist": "dist/roteiro-memoria/assets",
+      "arq": "index-CRMwEf_f.js",
+      "carregado": false,
+      "inicio": 1224434,
+      "fim": 1233171,
+      "bruto": 8743,
+      "gzip": 4284
+    },
+    {
+      "dist": "dist/roteiro-mac/assets",
+      "arq": "index-Ik1a_7Er.js",
+      "carregado": false,
+      "inicio": 1305807,
+      "fim": 1314544,
+      "bruto": 8743,
+      "gzip": 4282
+    },
+    {
+      "dist": "apps/web/.next/static/chunks",
+      "arq": "2mu2sqxthqlzb.js",
+      "carregado": false,
+      "inicio": 6058,
+      "fim": 14790,
+      "bruto": 8738,
+      "gzip": 4277
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "peso do gerador e registro visual do gesto",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Estudos não recebe uma marca manual por engano e mantém sua contribuição ao desfazer",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "folga vira extra sem avançar a cena, pausa e estreia ficam sem ação",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "só quatro cenas, os demais cartões também marcam e o nome ampliado cabe",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
