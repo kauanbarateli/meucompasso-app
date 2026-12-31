@@ -1,0 +1,1 @@
+{"roteiros": ["navegacao.spec.ts", "perfil-atalhos.spec.ts", "transcricao.spec.ts"], "projetos": ["next", "memoria", "next-safari", "safari"], "casos": "cada tela tem um título|conserva o código de suporte|desfaz uma tarefa da regra|regra pessoal conserva|cada endereço da lista"}
