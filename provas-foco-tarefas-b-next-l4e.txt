@@ -1,0 +1,4 @@
+provas/foco-tarefas-b-next-l4e (3332ea2d971f886679355c02c3f96403349b2cc9): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 119 s, 17 passaram, 0 falharam, 20 pulados
