@@ -1,0 +1,5 @@
+provas/so-mac-casca-ms53 (dd0a4c4f2b145b693765d3c1a2627de543c5170f): VERMELHO
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 342 s, 202 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/copia.spec.ts › com internet e a chave trancada, Ajustes mostra o serviço e oferece abrir a chave ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: getByText(/Não foi possível (carregar|ler)/) Expected: 0 Received: 4 Timeout: 5000ms Call log: - Expect "toHaveCount" getByText(/Não foi possível (carregar|ler)/) with timeout 5000ms - waiting for getByText(/Não foi possível (carregar|ler)/) 14 × locator resolved to 4 elements - unexpected value "4" 414 | // A ausência de um erro só vale depois de as leituras terem tido tempo de responder. 415 | await page.waitForTimeout(1_500); > 416 | await expect(falhas).toHaveCount(0); | ^ 417 | await expect(page.getByRole("button", { name: "Tentar perfis" })).toHaveCount(0); 418 | await abrir.click(); 419 | await expect(abrir).toHaveCount(0); at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:416:24
