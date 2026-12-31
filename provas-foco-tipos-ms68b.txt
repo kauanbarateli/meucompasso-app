@@ -1,0 +1,50 @@
+provas/foco-tipos-ms68b (1ec3951ff60685924955dfe3c21b73f7b055dfd2): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/biblioteca/lib/biblioteca.css:1202:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      1200 │ }
+      1201 │
+    > 1202 │ .biblioteca-controles .botao {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1203 │   border-radius: var(--mc-radius-pilula);
+      1204 │   min-height: var(--mc-size-40);
+    i This selector specificity is (0, 3, 0)
+      1193 │   border-radius: var(--mc-radius-pilula);
+      1194 │ }
+    > 1195 │ .biblioteca-leitura .biblioteca-controles .botao {
+           │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      1196 │   padding-inline: var(--mc-space-24);
+      1197 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  modules/painel/lib/perfis.css:383:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      381 │ }
+      382 │
+    > 383 │ .perfis-rodape .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^
+      384 │   border-radius: var(--mc-radius-pilula);
+      385 │   min-height: var(--mc-size-40);
+    i This selector specificity is (0, 3, 0)
+      50 │   margin-block: var(--mc-space-16);
+      51 │ }
+    > 52 │ .perfis-desenho .botao:last-child,
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      53 │ .perfis-salvar {
+      54 │   margin-left: auto;
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  packages/ui/estilos.css:978:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 3, 0)
+      976 │ }
+      977 │
+    > 978 │ .dialogo .dialogo-rodape > .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      979 │   align-self: stretch;
+      980 │ }
+    i This selector specificity is (0, 4, 0)
+      368 │ /* Sublinhado é de link. O botão com caixa responde na própria caixa. */
+    > 369 │ .botao:not(:where(.botao--texto)):is(:hover, [data-exemplo="cursor"]):not(:disabled):not(
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
