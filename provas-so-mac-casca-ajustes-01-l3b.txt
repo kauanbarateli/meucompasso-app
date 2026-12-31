@@ -1,4 +1,4 @@
-provas/so-mac-casca-ajustes-01-l3b (537bb54d1eeea53808e3665b93ea5972cd5d71fe): VERMELHO
-minutos: 0
+provas/so-mac-casca-ajustes-01-l3b (23cad6584eb2e4f9fd2a1b4bcad78a873b1e0bf4): VERDE
+minutos: 5
 Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
-sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
+roteiro-mac-casca: success, 293 s, 192 passaram, 0 falharam, 0 pulados
