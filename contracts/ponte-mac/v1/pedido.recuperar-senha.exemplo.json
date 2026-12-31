@@ -1,0 +1,7 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "recuperarSenha",
+  "input": {
+    "email": "pessoa@exemplo.invalid"
+  }
+}
