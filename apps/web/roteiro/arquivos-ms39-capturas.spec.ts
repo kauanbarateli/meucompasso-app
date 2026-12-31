@@ -3,10 +3,27 @@
 import type { Page } from "@playwright/test";
 import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
+import { subirComCofre } from "./servico-com-cofre.ts";
 
 test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
 
 const PASTA = new URL("../../../test-results/fidelidade/", import.meta.url).pathname;
+
+// O serviço comum das capturas tem a data parada, e a sessão aberta nele já nasce vencida para o
+// navegador. Este sobe a mesma compilação com o relógio de verdade e o armazenamento de ensaio.
+let servico: Awaited<ReturnType<typeof subirComCofre>> | undefined;
+test.beforeAll(async () => {
+  process.env.ARQUIVOS_SIMULADOS = "1";
+  servico = await subirComCofre("start", crypto.randomUUID());
+});
+test.afterAll(async () => {
+  await servico?.parar();
+});
+test.use({
+  baseURL: async ({ browserName: _ }, usar) => {
+    await usar(servico?.origem);
+  },
+});
 
 /** Céu, sol e dois morros: dá para ver o recorte sem usar imagem de ninguém. */
 async function desenhar(page: Page, largura: number, altura: number) {
