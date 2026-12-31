@@ -1,0 +1,4 @@
+provas/foco-l4j3-teclado-antes (012a4a9ac0067726374a11f09a26c32269041401): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 179 s, 20 passaram, 0 falharam, 0 pulados
