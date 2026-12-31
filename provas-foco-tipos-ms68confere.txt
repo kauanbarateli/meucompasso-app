@@ -1,0 +1,4 @@
+provas/foco-tipos-ms68confere (0df0c053fc162992fee8b5694b8e3ce24d243856): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 30 s
