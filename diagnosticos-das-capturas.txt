@@ -1,0 +1,18 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T20:47:59.504Z",
+    "duration": 7921.528000000001,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "Ajustes antes da lista de aparelhos",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}

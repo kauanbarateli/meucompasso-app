@@ -1,0 +1,10 @@
+capturas: 8 · 0.4 MB
+roteiro: 2 passaram, 0 falharam, 0 pulados
+MS-72/mac-claro-390-antes.png
+MS-72/mac-claro-900-antes.png
+MS-72/mac-grafite-390-antes.png
+MS-72/mac-grafite-900-antes.png
+MS-72/site-claro-390-antes.png
+MS-72/site-claro-900-antes.png
+MS-72/site-grafite-390-antes.png
+MS-72/site-grafite-900-antes.png
