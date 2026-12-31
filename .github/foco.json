@@ -1,0 +1,1 @@
+{"testes": ["modules/painel/tests/perfis.banco.test.ts", "modules/painel/tests/local.test.ts", "modules/painel/tests/perfis.test.ts"], "roteiros": ["perfis-do-painel.spec.ts"], "projetos": ["next", "next-safari"], "casos": "se a confirmação de criação se perder"}
