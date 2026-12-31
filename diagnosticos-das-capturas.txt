@@ -1,0 +1,136 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T13:37:29.263Z",
+    "duration": 16258.488,
+    "expected": 2,
+    "skipped": 1,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nome": "projetos-1-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "projetos-1-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "materiais-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de projetos",
+      "status": "expected"
+    },
+    {
+      "nome": "tarefas-1-claro-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-grafite-900",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-claro-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-grafite-1440",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-claro-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "nome": "tarefas-1-grafite-390",
+      "excesso": 0,
+      "botoes": [],
+      "gaps": []
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de tarefas",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "protege o rascunho e registra no plano",
+      "status": "skipped"
+    }
+  ],
+  "falhas": []
+}

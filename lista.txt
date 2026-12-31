@@ -1,0 +1,20 @@
+capturas: 18 · 3.5 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+ms59/materiais-claro-1440.png
+ms59/materiais-claro-390.png
+ms59/materiais-claro-900.png
+ms59/materiais-grafite-1440.png
+ms59/materiais-grafite-390.png
+ms59/materiais-grafite-900.png
+ms59/projetos-1-claro-1440.png
+ms59/projetos-1-claro-390.png
+ms59/projetos-1-claro-900.png
+ms59/projetos-1-grafite-1440.png
+ms59/projetos-1-grafite-390.png
+ms59/projetos-1-grafite-900.png
+ms59/tarefas-1-claro-1440.png
+ms59/tarefas-1-claro-390.png
+ms59/tarefas-1-claro-900.png
+ms59/tarefas-1-grafite-1440.png
+ms59/tarefas-1-grafite-390.png
+ms59/tarefas-1-grafite-900.png
