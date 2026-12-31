@@ -1,0 +1,19 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "enviar",
+  "operation": {
+    "contract": "sync/v1",
+    "command": "mudarPainel",
+    "operation_id": "01990000-0000-7000-8000-000000000003",
+    "entity_id": "01990000-0000-7000-8000-000000000002",
+    "observed_version": 1,
+    "after": null,
+    "changes": {
+      "state": {
+        "seen": null,
+        "next": "{\"selected\":\"01990000-0000-7000-8000-000000000001\",\"profiles\":[{\"id\":\"01990000-0000-7000-8000-000000000001\",\"name\":\"Visão geral\",\"blocks\":[],\"defaults\":[]}]}"
+      }
+    },
+    "created_at": "2026-12-27T12:00:00.000Z"
+  }
+}
