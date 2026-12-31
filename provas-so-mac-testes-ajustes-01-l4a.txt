@@ -1,0 +1,4 @@
+provas/so-mac-testes-ajustes-01-l4a (c06e3515f03ca4f0b3d14267450545e8ef12d5a6): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
