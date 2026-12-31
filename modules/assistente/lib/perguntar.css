@@ -4,14 +4,19 @@
   bottom: calc(var(--mc-space-18) + env(safe-area-inset-bottom));
   width: var(--mc-size-56);
   height: var(--mc-size-56);
-  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
-  border-radius: var(--mc-radius-32);
   display: grid;
   place-items: center;
-  background: var(--mc-superficie-painel);
-  box-shadow: var(--mc-shadow-flutuante);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mc-radius-12);
+  background: transparent;
+  cursor: pointer;
   color: var(--mc-acao-horizonte);
   z-index: 20;
+}
+.assistente-flutuante:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
 }
 body:has(.captura-flutuante) .assistente-flutuante {
   bottom: calc(var(--mc-size-56) + var(--mc-space-24) + env(safe-area-inset-bottom));
@@ -146,12 +151,19 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
   margin-inline-start: auto;
 }
 
+.assistente-marca,
+.assistente-marca img {
+  display: block;
+  width: var(--mc-size-48);
+  height: var(--mc-size-48);
+}
 .assistente-marca {
-  width: var(--mc-size-44);
-  height: var(--mc-size-44);
-  display: grid;
-  place-items: center;
   transform: rotate(-6deg);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-mc-reduzir-movimento]) .assistente-flutuante:hover .assistente-marca {
+    transform: translateY(calc(-1 * var(--mc-space-2))) rotate(-6deg);
+  }
 }
 
 /* A regra comum de formulário em janela empilha e dá a altura de uma janela: aqui é uma linha. */

@@ -599,22 +599,18 @@ function MateriaisRecentes() {
       <ul className="projetos-arquivados">
         {leitura.dados?.materiais.map((item) => (
           <li key={item.id} className="projetos-item">
-            <span className="projetos-placa" aria-hidden="true">
-              <Icone nome={item.icone as NomeIcone} />
-            </span>
-            <span className="projetos-linha-texto">
-              <a
-                className="projetos-linha-titulo"
-                href={item.destino}
-                onClick={abrir(item.destino)}
-              >
-                {item.titulo}
-              </a>
-              <span className="projetos-linha-legenda">
-                {item.origem} · {item.projeto}
+            <a className="projetos-material" href={item.destino} onClick={abrir(item.destino)}>
+              <span className="projetos-placa" aria-hidden="true">
+                <Icone nome={item.icone as NomeIcone} />
               </span>
-            </span>
-            <Icone nome="avancar" tamanho={18} />
+              <span className="projetos-linha-texto">
+                <span className="projetos-linha-titulo">{item.titulo}</span>
+                <span className="projetos-linha-legenda">
+                  {item.origem} · {item.projeto}
+                </span>
+              </span>
+              <Icone nome="avancar" tamanho={18} />
+            </a>
           </li>
         ))}
       </ul>

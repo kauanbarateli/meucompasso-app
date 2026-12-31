@@ -242,8 +242,8 @@ export function AjustesDeAreas() {
       ) : (
         <>
           <p className="areas-explicacao">
-            Ocultar tira do menu: o endereço, os avisos e as conexões continuam. Desativar para a
-            área: comandos, avisos, conexões e trabalhos dela.
+            Ocultar só remove a área do menu. Desativar interrompe os comandos, avisos, conexões e
+            tarefas em segundo plano da área.
           </p>
           <ul className="areas">
             {dados.modulos.map((area) => (

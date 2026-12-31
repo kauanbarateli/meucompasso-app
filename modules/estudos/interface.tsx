@@ -22,6 +22,7 @@ import {
   Campo,
   CampoEscolha,
   Dialogo,
+  DialogoRodape,
   focarTitulo,
   Icone,
   PerguntaDeDescarte,
@@ -116,11 +117,6 @@ function Janela({
       >
         {children(salvo, fechar)}
         {erro && <p role="alert">{erro}</p>}
-        {titulo === "Novo curso" && (
-          <Botao variante="texto" onClick={fechar}>
-            Agora não
-          </Botao>
-        )}
       </div>
       {ocupado && <p role="status">Salvando…</p>}
       {perguntando && (
@@ -329,11 +325,14 @@ export function PropostaDeEstudos({
           )}
           {cadernoCriado && projeto && <p>O caderno foi criado; falta ligá-lo ao projeto.</p>}
           {erro && <p role="alert">{erro}</p>}
-          <div className="estudos-acoes">
-            <Botao type="submit" disabled={ocupado}>
+          <DialogoRodape>
+            <Botao type="button" variante="texto" className="dialogo-cancelar" onClick={cancelar}>
+              Agora não
+            </Botao>
+            <Botao type="submit" className="dialogo-salvar" disabled={ocupado}>
               Criar
             </Botao>
-          </div>
+          </DialogoRodape>
         </form>
       )}
     </Janela>

@@ -166,59 +166,87 @@
 }
 
 .ajustes {
-  padding: calc(var(--mc-space-21) + var(--mc-space-2)) var(--mc-space-34);
+  padding: var(--mc-space-24) var(--mc-space-34);
 }
 .ajustes h1 {
   margin: 0;
   font: var(--mc-type-pagina);
   letter-spacing: var(--mc-type-pagina-tracking);
 }
+.ajustes-cabecalho,
+.ajustes-grade {
+  max-width: 1156px;
+}
 .ajustes-cabecalho {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--mc-space-12);
-  max-width: 1156px;
+  min-height: var(--mc-size-40);
+  margin-bottom: var(--mc-space-24);
 }
 .ajustes-acoes {
-  /* 34 px do alto, como no quadro 20-854. */
-  margin-top: var(--mc-space-11);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--mc-space-12);
 }
-.ajustes-cabecalho p {
-  margin: var(--mc-space-4) 0 calc(var(--mc-space-24) + var(--mc-space-2)) var(--mc-stroke-1);
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-linha);
-}
-
-/* Na largura de referência, o conteúdo útil mede 1156 px. As duas colunas encolhem juntas. */
-.ajustes-grade {
+.ajustes-grade,
+.ajustes-coluna,
+.ajustes-coluna > [id^="ajustes-"] {
   display: grid;
-  grid-template-columns: minmax(0, 442fr) minmax(0, 696fr);
-  align-items: start;
-  gap: var(--mc-space-18);
-  max-width: 1156px;
-}
-.ajustes-grade:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
-}
-.ajustes-coluna {
-  display: grid;
-  gap: var(--mc-space-18);
-  min-width: 0;
+  align-items: start;
+  gap: var(--mc-space-24);
 }
 .ajustes-coluna :is(h2, h3):focus-visible {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
   outline-offset: var(--mc-foco-distancia);
 }
-@media (width < 1100px) {
+
+/* Mesma margem para título, texto e controles, inclusive nas seções com vários cartões. */
+.ajustes-coluna :is([id^="ajustes-"], .conta-perfil) > .bloco {
+  min-width: 0;
+  margin: 0;
+  padding: var(--mc-space-20) var(--mc-space-24) var(--mc-space-24);
+}
+.ajustes-coluna .bloco > .bloco-cabecalho {
+  height: auto;
+  min-height: var(--mc-space-28);
+  margin: 0 0 var(--mc-space-16);
+  border: 0;
+}
+.ajustes-coluna .bloco > :last-child:where(p) {
+  margin-bottom: 0;
+}
+
+@media (width >= 1100px) {
   .ajustes-grade {
+    grid-template-columns: minmax(0, 442fr) minmax(0, 690fr);
+  }
+  .ajustes-grade:has(> :only-child) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Deixa a faixa do botão Capturar livre mesmo na janela padrão do Mac. */
+  body:has(.captura-flutuante) .ajustes {
+    padding-inline-end: calc(2 * var(--mc-space-64) + var(--mc-space-24));
+  }
+}
+@media (width < 1100px) {
+  .ajustes-grade,
+  .ajustes-cabecalho {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+@media (width <= 600px) {
+  .ajustes-coluna :is([id^="ajustes-"], .conta-perfil) > .bloco {
+    padding: var(--mc-space-16);
+  }
+  .ajustes-acoes .perfis-personalizar {
+    min-width: 0;
   }
 }
 
@@ -415,10 +443,6 @@
   margin: var(--mc-space-8) var(--mc-space-22) 0;
   color: var(--mc-texto-apoio);
   font: var(--mc-type-metadado);
-}
-
-.bloco-atualizacao--reserva {
-  visibility: hidden;
 }
 
 .estrutura .menu .menu-item .icone {

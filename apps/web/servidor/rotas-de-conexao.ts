@@ -6,9 +6,10 @@ import {
 } from "@app/conexoes/contrato";
 import type { Conexoes, Fim } from "@app/conexoes/servidor";
 import { contaComAceite, type FontesDaApi, Recusa } from "@app/servidor/api";
-import { lerComSessao } from "@app/servidor/identidade";
+import { lerComSessao, type Sessao } from "@app/servidor/identidade";
 import { exigirModuloLigado } from "@app/servidor/interruptores";
 import { marcaDaSessao } from "@app/servidor/marca-da-sessao";
+import type { Canal } from "@app/servidor/modulo";
 import { SegredoIlegivel } from "@app/servidor/segredos";
 
 type Fontes = Pick<
@@ -97,11 +98,12 @@ export function criarRotasDeConexao({
     nome: "autorizarConexao" | "retornoConexao",
     inicio: number,
     erro: unknown,
+    canal: Canal = "web",
   ) {
     registrar({
       evento: "comando",
       nome,
-      canal: "web",
+      canal,
       codigo: "indisponivel",
       duracao_ms: Math.round(performance.now() - inicio),
       request_id: ids.novo(),
@@ -115,6 +117,25 @@ export function criarRotasDeConexao({
     const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
     if (sessao?.canal !== "web") return null;
     return { ...sessao, sessao: marca };
+  }
+
+  /**
+   * A sessão do aplicativo do próprio aparelho: nem agente, nem timbro, nem acesso delegado. Só a
+   * entrada da chave a aceita (ADR 0145).
+   */
+  const doAplicativoDoMac = (sessao: Sessao) =>
+    sessao.canal === "mac" &&
+    sessao.doAplicativo &&
+    Boolean(sessao.aparelho) &&
+    Boolean(sessao.sessao);
+
+  /** Quem cola uma chave: o navegador, pelo cookie, ou o aplicativo do Mac, pela ponte. */
+  async function sessaoDaChave(pedido: Request) {
+    if (marcaDaSessao(pedido)) return sessaoDe(pedido);
+    const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
+    return sessao && doAplicativoDoMac(sessao)
+      ? { ...sessao, sessao: sessao.sessao as string }
+      : null;
   }
 
   function conferirAceite(titular: Id) {
@@ -160,11 +181,16 @@ export function criarRotasDeConexao({
       const inicio = performance.now();
       const headers = cabecalhos();
       if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
+      let canal: Canal = "web";
       try {
         const inicioDaSessao = relogio.agora();
-        const sessao = await sessaoDe(pedido);
-        if (!sessao || pedido.headers.get("x-app-account") !== sessao.titular)
+        const sessao = await sessaoDaChave(pedido);
+        // O cookie é um só para todas as abas: a tela diz a conta. O aplicativo, sem cookie, pode
+        // omitir; se disser, tem de ser a dele.
+        const tela = pedido.headers.get("x-app-account");
+        if (!sessao || (tela === null ? sessao.canal === "web" : tela !== sessao.titular))
           return recusar("sem_sessao", headers);
+        canal = sessao.canal;
         await conferirAceite(sessao.titular);
         const lido = await lerComSessao(
           sessao,
@@ -173,7 +199,7 @@ export function criarRotasDeConexao({
           (agora) => sessoes.sessaoDe(pedido, agora, { renovar: false }),
           inicioDaSessao,
         );
-        if (lido.sessao.canal !== "web") return recusar("sem_sessao", headers);
+        if (lido.sessao.canal !== canal) return recusar("sem_sessao", headers);
         const dados = pedidoDeChave.safeParse(lido.corpo);
         if (!dados.success) return recusar("invalido", headers);
         await interruptores?.exigirConector(servico);
@@ -185,9 +211,15 @@ export function criarRotasDeConexao({
           chave: dados.data.chave,
           permissoes: dados.data.permissoes,
           reconectar: dados.data.reconectar ? identificador(dados.data.reconectar) : undefined,
+          trazer: dados.data.trazer,
+          canal,
           async sessaoAindaVale() {
             const atual = await sessoes.sessaoDe(pedido, relogio.agora(), { renovar: false });
-            return atual?.canal === "web" && atual.titular === sessao.titular;
+            return (
+              atual?.canal === canal &&
+              atual.titular === sessao.titular &&
+              (canal === "web" || doAplicativoDoMac(atual))
+            );
           },
         });
         if (fim.situacao !== "conectada") {
@@ -208,7 +240,7 @@ export function criarRotasDeConexao({
       } catch (erro) {
         const recusa = recusaDaPessoa(erro, headers);
         if (recusa) return recusa;
-        registrarFalha("autorizarConexao", inicio, erro);
+        registrarFalha("autorizarConexao", inicio, erro, canal);
         return recusar("indisponivel", headers);
       }
     },

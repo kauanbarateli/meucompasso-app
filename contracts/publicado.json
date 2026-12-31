@@ -164,5 +164,6 @@
   "ponte-mac/v1/resposta.recusa-da-entrada.exemplo.json": "ca4c997f095ac5c513a16429b6b757f190a0240ee7da43599964945947c26f82",
   "ponte-mac/v1/resposta.desafio-da-entrada.exemplo.json": "6c82ecedd4eb16b646f6ed8d50c9ad7bbc7d37de9a3588af41f33ebe7b9b8be2",
   "ponte-mac/v1/resposta.entrada-do-app-sem-envio.exemplo.json": "38d37d2e7725f1ba0041667d001e8bfebdb75303bb693a600fff23e283c964b0",
-  "ponte-mac/v1/resposta.entrada-do-app.exemplo.json": "87fa6e6ee680bd64fb6c2917497174d6a098d5660032fec03b4149968870c641"
+  "ponte-mac/v1/resposta.entrada-do-app.exemplo.json": "87fa6e6ee680bd64fb6c2917497174d6a098d5660032fec03b4149968870c641",
+  "ponte-mac/v1/pedido.conectar-por-chave.exemplo.json": "b2d659e700b9974f2652b9a95ba72a686cb92d316754dfc818e620725d1f1d3e"
 }

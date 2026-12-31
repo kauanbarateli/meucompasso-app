@@ -1,6 +1,6 @@
 # Entrar e criar conta dentro do aplicativo
 
-**Aceito.** Muda uma decisão do [ADR 0029](0029-aparelho-com-vida-propria.md): o app de Mac passa a entrar na própria janela. O navegador continua como alternativa, para quem usa o gerenciador de senhas nele, e para o Google, a chave do ClickUp e a exclusão da conta.
+**Aceito.** Muda uma decisão do [ADR 0029](0029-aparelho-com-vida-propria.md): o app de Mac passa a entrar na própria janela. O navegador continua como alternativa, para quem usa o gerenciador de senhas nele, e para o Google e a exclusão da conta. A chave do ClickUp passou a ser colada no app pelo [ADR 0145](0145-chave-do-clickup-dentro-do-aplicativo.md).
 
 ## Decisão
 
@@ -21,3 +21,9 @@ A alternativa (o Swift refazer os passos do navegador com uma sessão que não p
 - **Conta que não existe e senha errada** dão a mesma resposta, pela mesma rota da web.
 - **Resposta perdida no cadastro.** Repetir com o mesmo e-mail e senha entra na mesma conta.
 - **Conta suspensa** (exclusão pedida) não entra pelo app: desistir é no navegador.
+
+## Revisão de 30/12/2026 · MS-29
+
+A pedido do responsável pelo aplicativo em Ajustes 01, a entrada e o cadastro no Mac deixam de exibir a frase sobre manter o acesso e abrir o Cofre. Esta revisão substitui a exigência de exibir a frase no item “Sem tela de aceite do aplicativo”. O aceite, a sessão e as permissões continuam iguais.
+
+Os links para os Termos de uso e a Política de Privacidade continuam disponíveis. Os Termos v1 tratam da conta e da senha. A Política v2 descreve a cópia local no Mac e informa que o Cofre está desligado. A frase retirada não consta dos Termos v1. Antes de habilitar o Cofre, rever a informação sobre o acesso pelo app nos textos de aceite.

@@ -4,7 +4,7 @@ import { instante } from "@app/base/tempo";
 import type { Campos, ComandoComImpedimento, Contexto } from "@app/servidor/modulo";
 import { z } from "zod";
 import { garantirCanalDeAvisos } from "./avisos-persistidos.ts";
-import { agendarDescoberta } from "./descoberta.ts";
+import { type AoTerminarABusca, agendarDescoberta, anotarDescoberta } from "./descoberta.ts";
 import {
   type AutorizarPersistencia,
   CONSULTAR_TAREFAS,
@@ -29,6 +29,86 @@ async function selecao(contexto: Contexto, conexao: Id, workspace: string) {
     .where("selected", "=", true)
     .execute();
   return linhas.map((linha) => linha.external_id as string);
+}
+
+/** A carga das listas de um espaço de trabalho: a linha dela e o trabalho na fila. */
+async function comecarCarga(
+  contexto: Contexto,
+  portas: AutorizacaoDaCarga,
+  ids: GeradorDeIds,
+  comAvisos: boolean,
+  { id, conexao, geracao, workspace }: { id: Id; conexao: Id; geracao: number; workspace: string },
+  listas: readonly string[],
+) {
+  const fechadasDesde = instante(
+    new Date(Date.parse(contexto.agora) - 30 * 86_400_000).toISOString(),
+  );
+  const iniciada = await iniciarCargaPersistida(
+    contexto,
+    portas,
+    { conexao, geracao, workspace },
+    { id, responsavel: "", listas, fechadasDesde },
+  );
+  if (!iniciada) throw new Error("Conexão indisponível.");
+  await agendarCarga(contexto, ids, id, conexao);
+  if (comAvisos) await garantirCanalDeAvisos(contexto, ids, { conexao, workspace, geracao });
+}
+
+/**
+ * "Trazer minhas tarefas" é a escolha: sem filtro anterior, fica escolhido tudo o que a chave
+ * alcança; com filtro, vale o filtro. A carga de cada espaço de trabalho entra na fila.
+ */
+export function trazerDepoisDaBusca(
+  portas: AutorizacaoDaCarga,
+  ids: GeradorDeIds,
+  comAvisos: boolean,
+): AoTerminarABusca {
+  return async (contexto, { conexao, geracao }) => {
+    const { banco, titular, agora } = contexto;
+    const escolhida = await banco
+      .selectFrom("clickup_catalog")
+      .select("id")
+      .where("owner_id", "=", titular)
+      .where("connection_id", "=", conexao)
+      .where("kind", "!=", "workspace")
+      .where("selected", "=", true)
+      .limit(1)
+      .executeTakeFirst();
+    if (!escolhida)
+      await banco
+        .updateTable("clickup_catalog")
+        .set((e) => ({
+          selected: true,
+          version: e("version", "+", 1),
+          changed_at: agora,
+          changed_channel: "trabalho",
+        }))
+        .where("owner_id", "=", titular)
+        .where("connection_id", "=", conexao)
+        .where("kind", "!=", "workspace")
+        .where("no_access", "=", false)
+        .execute();
+    const espacos = await banco
+      .selectFrom("clickup_catalog")
+      .select("workspace_id")
+      .distinct()
+      .where("owner_id", "=", titular)
+      .where("connection_id", "=", conexao)
+      .where("kind", "=", "list")
+      .where("selected", "=", true)
+      .execute();
+    for (const { workspace_id } of espacos) {
+      const workspace = workspace_id as string;
+      await comecarCarga(
+        contexto,
+        portas,
+        ids,
+        comAvisos,
+        { id: ids.novo(), conexao, geracao, workspace },
+        await selecao(contexto, conexao, workspace),
+      );
+    }
+  };
 }
 
 export function comandoDeCarga(
@@ -81,19 +161,14 @@ export function comandoDeCarga(
         if (geracao === null) throw new Error("Conexão indisponível.");
         const listas = await selecao(contexto, conexao, workspace_id);
         if (!listas.length) throw new Error("Escolha indisponível.");
-        const fechadasDesde = instante(
-          new Date(Date.parse(contexto.agora) - 30 * 86_400_000).toISOString(),
-        );
-        const iniciada = await iniciarCargaPersistida(
+        await comecarCarga(
           contexto,
           portas,
-          { conexao, geracao, workspace: workspace_id },
-          { id, responsavel: "", listas, fechadasDesde },
+          ids,
+          comAvisos,
+          { id, conexao, geracao, workspace: workspace_id },
+          listas,
         );
-        if (!iniciada) throw new Error("Conexão indisponível.");
-        await agendarCarga(contexto, ids, id, conexao);
-        if (comAvisos)
-          await garantirCanalDeAvisos(contexto, ids, { conexao, workspace: workspace_id, geracao });
       },
       async atualizar() {
         throw new Error("A carga não aceita edição.");
@@ -105,7 +180,10 @@ export function comandoDeCarga(
   };
 }
 
-const pedidoDeDescoberta = z.strictObject({ connection_id: z.uuid() });
+const pedidoDeDescoberta = z.strictObject({
+  connection_id: z.uuid(),
+  trazer: z.literal(true).optional(),
+});
 const escolha = z.strictObject({ selected: z.boolean() });
 
 export function comandoDeDescoberta(
@@ -145,7 +223,8 @@ export function comandoDeDescoberta(
           : null;
       },
       async inserir(contexto, id, alteracao) {
-        const conexao = pedidoDeDescoberta.parse(alteracao.campos).connection_id as Id;
+        const { connection_id, trazer } = pedidoDeDescoberta.parse(alteracao.campos);
+        const conexao = connection_id as Id;
         const geracao = await portas.geracaoDoConteudo(contexto, {
           conexao,
           permissao: CONSULTAR_TAREFAS,
@@ -154,23 +233,7 @@ export function comandoDeDescoberta(
         const publicada = await portas.publicarConteudo(
           contexto,
           { conexao, permissao: CONSULTAR_TAREFAS, geracao },
-          async ({ banco, titular, agora }) => {
-            await banco
-              .deleteFrom("clickup_discoveries")
-              .where("owner_id", "=", titular)
-              .where("connection_id", "=", conexao)
-              .execute();
-            await banco
-              .insertInto("clickup_discoveries")
-              .values({
-                owner_id: titular,
-                id,
-                connection_id: conexao,
-                generation: geracao,
-                started_at: agora,
-              })
-              .execute();
-          },
+          (publicacao) => anotarDescoberta(publicacao, { id, conexao, geracao, trazer }),
         );
         if (!publicada) throw new Error("Conexão indisponível.");
         await agendarDescoberta(contexto, ids, id, conexao);

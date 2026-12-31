@@ -242,7 +242,14 @@
 }
 .estudos-janela form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--mc-space-16);
+}
+.estudos-janela :where(form) > .dialogo-rodape {
+  margin: 0 calc(-1 * var(--mc-space-24)) calc(-1 * var(--mc-space-24));
+  min-height: 0;
+  padding-block: var(--mc-space-16);
 }
 .estudos-janela label:where(:not(.selecao)) {
   display: grid;
@@ -250,6 +257,8 @@
 }
 .estudos-acoes {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: var(--mc-space-8);
 }
 .estudos-janela {

@@ -16,9 +16,10 @@ import {
   RecusaDaEntrada,
   SemEnvioDeEmail,
 } from "@app/conta/interface";
-import { avisoSemServico, Botao, COMO_LIGAR, servicoDesteMac } from "@app/ui";
+import { avisoSemServico, Botao, COMO_LIGAR, Icone, servicoDesteMac } from "@app/ui";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Assinatura } from "../../web/telas/assinatura.tsx";
+import "./entrada.css";
 
 type PortaDoAcesso = ReturnType<typeof acessoDoMac>;
 type Acesso = Awaited<ReturnType<PortaDoAcesso["situacao"]>>;
@@ -38,7 +39,14 @@ export const avisoDe = (nome: NonNullable<Acesso["aviso"]>) =>
     ? avisoSemServico("Sem internet. Confira a conexão e tente de novo.")
     : AVISOS[nome];
 
-const NOTA = "Este app mantém o acesso neste Mac e abre o Cofre quando a conta tiver acesso.";
+export function BotaoDoNavegador({ onClick }: { onClick: () => void }) {
+  return (
+    <Botao type="button" variante="contorno" className="entrada-navegador" onClick={onClick}>
+      Entrar pelo navegador
+      <Icone nome="abrir" tamanho={16} />
+    </Botao>
+  );
+}
 
 const versoes = (textos: NonNullable<Recusa["textos"]>) =>
   Object.fromEntries(textos.map(({ documento, versao }) => [documento, versao]));
@@ -306,7 +314,6 @@ export function Entrada({
           textos={versoes(pronto.textos)}
           documentos={documentos}
           criar={(dados: DadosDoCadastro) => comSenha(porta.criarConta(dados))}
-          nota={NOTA}
           apagarAoEnviar
           cancelar={cancelarEnvio}
         />
@@ -315,37 +322,35 @@ export function Entrada({
   }
   const aviso = atual.aviso && avisoDe(atual.aviso);
   return (
-    <EntrarComSenha
-      {...lado}
-      titulo="Entrar"
-      {...(pausado && {
-        titulo: "Pausado até entrar de novo",
-        explicacao: "O acesso deste Mac venceu ou foi encerrado. Nada foi apagado.",
-      })}
-      {...(trancado && {
-        titulo: "Entrar com a senha",
-        explicacao: "O acesso guardado neste Mac não abriu. Nada foi apagado.",
-      })}
-      aviso={aviso}
-      emailInicial={email}
-      cancelar={cancelarEnvio}
-      entrar={(dados: DadosDaEntrada) => comSenha(porta.entrarComSenha(dados))}
-      criarConta={!pausado && !trancado && pronto?.cadastroAberto !== false}
-      documentos={documentos}
-      nota={NOTA}
-      alternativa={
-        // Trancado, o navegador também passa pelo Chaveiro: esse caminho é o da tela anterior.
-        trancado ? (
-          <Botao variante="texto" onClick={() => preferirSenha(false)}>
-            Voltar
-          </Botao>
-        ) : (
-          <Botao variante="texto" onClick={pedir(porta.entrar)}>
-            Entrar pelo navegador
-          </Botao>
-        )
-      }
-      apagarAoEnviar
-    />
+    <>
+      {!trancado && <BotaoDoNavegador onClick={pedir(porta.entrar)} />}
+      <EntrarComSenha
+        {...lado}
+        titulo="Entrar"
+        {...(pausado && {
+          titulo: "Pausado até entrar de novo",
+          explicacao: "O acesso deste Mac venceu ou foi encerrado. Nada foi apagado.",
+        })}
+        {...(trancado && {
+          titulo: "Entrar com a senha",
+          explicacao: "O acesso guardado neste Mac não abriu. Nada foi apagado.",
+        })}
+        aviso={aviso}
+        emailInicial={email}
+        cancelar={cancelarEnvio}
+        entrar={(dados: DadosDaEntrada) => comSenha(porta.entrarComSenha(dados))}
+        criarConta={!pausado && !trancado && pronto?.cadastroAberto !== false}
+        documentos={documentos}
+        alternativa={
+          // Trancado, o navegador também passa pelo Chaveiro: esse caminho é o da tela anterior.
+          trancado && (
+            <Botao variante="texto" onClick={() => preferirSenha(false)}>
+              Voltar
+            </Botao>
+          )
+        }
+        apagarAoEnviar
+      />
+    </>
   );
 }

@@ -131,33 +131,79 @@ test("cabeçalho com controles da imagem e primeira linha do panorama", async ({
   expect(mascara).toContain("linear-gradient");
 });
 
+test("o Timbro fica sem disco, com o alvo inteiro e foco de teclado", async ({
+  page,
+  app,
+  casca,
+  browserName,
+}) => {
+  await app.abrir();
+  const botao = page.getByRole("button", { name: "Perguntar ao Timbro" });
+  await expect(botao).toBeVisible();
+  await expect(botao).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(botao).toHaveCSS("border-width", "0px");
+  await expect(botao).toHaveCSS("box-shadow", "none");
+  expect(await botao.boundingBox()).toMatchObject({ width: 56, height: 56 });
+  const imagem = botao.locator("img");
+  await expect(imagem).toHaveCSS("width", "48px");
+  await expect(imagem).toHaveCSS("height", "48px");
+  await expect(imagem).toHaveAttribute("alt", "");
+  await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
+  // A sessão da web precisa ter ligado os controles antes de navegar por Tab.
+  if (casca === "next") await expect(page.locator("html[data-vigia]")).toBeAttached();
+  await botao.focus();
+  await expect(botao).toBeFocused();
+  // No Safari, Opção inclui os botões no percurso do teclado.
+  const opcao = browserName === "webkit" ? "Alt+" : "";
+  await page.keyboard.press(`${opcao}Shift+Tab`);
+  await expect(botao).not.toBeFocused();
+  await page.keyboard.press(`${opcao}Tab`);
+  await expect(botao).toBeFocused();
+  await expect(botao).toHaveCSS("outline-style", "solid");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seta = await page.locator(".projetos-do-painel .bloco-acao button").boundingBox();
+  const timbro = await botao.boundingBox();
+  if (!seta || !timbro) throw new Error("Falta a ação de Projetos ou o Timbro.");
+  expect(seta.x + seta.width).toBeLessThan(timbro.x);
+});
+
 test("Ajustes preserva posição e cabeçalho do perfil", async ({ page, app }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
   const titulo = await page.getByRole("heading", { name: "Ajustes", exact: true }).boundingBox();
-  const apoio = await page.getByText("Conta e preferências").boundingBox();
-  const bloco = page.locator(".conta-perfil");
+  await expect(page.getByText("Conta e preferências")).toHaveCount(0);
+  const bloco = page.locator(".conta-identidade");
   const caixa = await bloco.boundingBox();
   const tituloPerfil = await bloco.getByRole("heading", { name: "Meu perfil" }).boundingBox();
   const icone = await bloco.locator("header svg").boundingBox();
   perto(titulo?.x, 130);
-  perto(titulo?.y, 23);
-  perto(apoio?.x, 131);
-  // O título de página em Plex passa de 40 para 36 px de altura.
-  perto(apoio?.y, 63);
+  perto(titulo?.y, 26);
+  perto(titulo?.height, 36);
   perto(caixa?.x, 130);
-  perto(caixa?.y, 109);
+  perto(caixa?.y, 88);
   perto(caixa?.width, 442);
-  perto(tituloPerfil?.x, 183);
-  perto(tituloPerfil?.y, 126.5);
-  perto(icone?.x, 153);
-  perto(icone?.y, 131);
+  perto(tituloPerfil?.x, 187);
+  perto(tituloPerfil?.y, 109);
+  perto(icone?.x, 155);
+  perto(icone?.y, 114);
   perto(icone?.width, 20);
+  const linhas = bloco.locator("dt .icone");
+  await expect(linhas).toHaveCount(3);
+  for (const item of await linhas.all()) perto((await item.boundingBox())?.x, 155);
+  const links = page.locator(".conta-atalhos");
+  await expect(links.getByRole("heading", { name: "Links do Painel" })).toBeVisible();
+  const perfil = await bloco.boundingBox();
+  perto((await links.boundingBox())?.y, (perfil?.y ?? 0) + (perfil?.height ?? 0) + 24);
+  const aparencia = page.locator(".conta-aparencia");
+  await expect(aparencia.getByRole("heading", { name: "Aparência" })).toBeVisible();
+  expect(await aparencia.boundingBox()).toMatchObject({ x: 596, y: 88, width: 690 });
+  await expect(aparencia.getByRole("combobox", { name: "Tema" })).toHaveCSS("min-height", "44px");
   const personalizar = await page
     .getByRole("button", { name: "Personalizar", exact: true })
     .boundingBox();
-  perto(personalizar?.y, 34);
+  perto(personalizar?.y, 24);
   perto(personalizar?.width, 177);
   perto(personalizar?.height, 40);
 });

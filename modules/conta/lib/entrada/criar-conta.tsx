@@ -46,7 +46,6 @@ export function CriarConta({
   documentos,
   textos,
   criar,
-  nota,
   apagarAoEnviar = false,
   cancelar,
 }: LadoDaEntrada & {
@@ -62,8 +61,6 @@ export function CriarConta({
    */
   // biome-ignore lint/suspicious/noConfusingVoidType: quem não tem como desistir responde sem nada.
   criar(dados: DadosDoCadastro): Promise<void | "desistiu">;
-  /** O que só o app diz sobre guardar o acesso. */
-  nota?: ReactNode;
   /** No app a senha sai da tela assim que é enviada. */
   apagarAoEnviar?: boolean;
   /** Desiste do pedido a caminho, quando há como. */
@@ -400,13 +397,6 @@ export function CriarConta({
         )}
       </form>
       {!irPara && <div className="moldura-acao">{jaTenhoConta}</div>}
-      {passo === 1 && (
-        <p className="moldura-aviso">
-          <Icone nome="mail" tamanho={16} />
-          <span>Você conecta o Google e o ClickUp depois, se quiser.</span>
-        </p>
-      )}
-      {nota && <p className="moldura-nota">{nota}</p>}
     </MolduraDaEntrada>
   );
 }

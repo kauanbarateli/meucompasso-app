@@ -37,7 +37,7 @@ test("O Mac lê a cópia de Hoje e da Lista durante a queda e volta ao serviço"
   await expect(page.getByText(/Dados de /)).toHaveCount(0);
 });
 
-test("o Mac lê a cópia com a hora do serviço e só marca atualização na volta da rede", async ({
+test("o Mac lê a cópia com a hora do serviço e retira o horário na volta da rede", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-03-16T23:50:00Z"));
@@ -56,7 +56,9 @@ test("o Mac lê a cópia com a hora do serviço e só marca atualização na vol
     window.ponteSimulada.semInternet = false;
     window.dispatchEvent(new Event("focus"));
   });
-  await expect(bloco.getByText("Atualizado às 19:10", { exact: true })).toBeVisible();
+  await expect(bloco.getByText("Tarefa guardada neste Mac")).toHaveCount(0);
+  await expect(bloco.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+  await expect(bloco.getByText(/Atualizado às/)).toHaveCount(0);
   await expect(bloco.getByText(/Dados de /)).toHaveCount(0);
 });
 
@@ -243,4 +245,62 @@ for (const caso of [
       expect(await leitura.evaluate((continua) => continua())).toBe(true);
     });
   }
+}
+
+for (const fechar of [false, true]) {
+  test(`o Mac lê a cópia com a fila ao ${fechar ? "fechar à força e reabrir" : "recarregar"} sem internet`, async ({
+    page,
+    context,
+  }) => {
+    const endereco = "/?consumo=sim&acesso=conectado&armazem=persistente";
+    const titulo = "Criada sem rede";
+    const podeSalvar = /Você pode criar, concluir e reabrir tarefas no Painel/;
+    const noPainel = (aba: Page) => aba.locator(".tarefas-de-hoje li").filter({ hasText: titulo });
+    const fila = (aba: Page) => aba.evaluate(() => window.ponteSimulada.tamanhoDaFila());
+    await page.goto(endereco);
+    const adicionar = page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first();
+    await expect(adicionar).toBeEnabled();
+    await page.evaluate(() => {
+      window.ponteSimulada.semInternet = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect(page.getByText(podeSalvar)).toBeVisible();
+    await adicionar.click();
+    const janela = page.getByRole("dialog", { name: "Nova tarefa" });
+    await janela.getByLabel("O que você precisa fazer?").fill(titulo);
+    await janela.getByRole("button", { name: "Salvar tarefa" }).click();
+    await page.getByRole("button", { name: "Voltar ao painel" }).click();
+    await expect(noPainel(page)).toBeVisible();
+    await expect.poll(() => fila(page)).toBe(1);
+
+    if (fechar) await page.close({ runBeforeUnload: false });
+    const app = fechar ? await context.newPage() : page;
+    await app.goto(`${endereco}&semInternet=sim&segurarCopia`);
+    // Só liberamos a resposta sem as pendências depois de a tela já conhecer a fila.
+    await expect(app.getByText(podeSalvar)).toBeVisible();
+    expect(await fila(app)).toBe(1);
+    await app.evaluate(() => window.ponteSimulada.soltarCopia());
+    const hoje = app.locator(".tarefas-de-hoje");
+    await expect(hoje.getByRole("button", { name: "Adicionar tarefa" }).first()).toBeEnabled();
+    await expect(hoje.locator("li")).toHaveCount(1);
+    await expect(noPainel(app)).toBeVisible();
+
+    const tarefas = app.locator('nav a[href="/tarefas"]').first();
+    const item = app.getByRole("button", { name: titulo, exact: true });
+    await tarefas.click();
+    await expect(item).toHaveCount(1);
+    await expect(item).toBeVisible();
+    await app.evaluate(() => {
+      window.ponteSimulada.semInternet = false;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect.poll(() => fila(app)).toBe(0);
+    await expect(app.getByText(podeSalvar)).toHaveCount(0);
+    await expect(item).toHaveCount(1);
+    await expect(item).toBeVisible();
+    await app.locator('nav a[href="/"]').first().click();
+    await expect(noPainel(app)).toHaveCount(1);
+    await expect(noPainel(app)).toBeVisible();
+    expect(await app.evaluate(() => window.memoria.enviosPorNome.criarTarefa)).toBe(1);
+  });
 }

@@ -1103,8 +1103,21 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
   // memória, e depois de um KILL sem rede não haveria de quem abrir a cópia.
   it("cria, conclui e reabre sem rede e repete uma única vez após KILL e resposta perdida", async () => {
     const titulo = "Tarefa que sobrevive ao envio";
-    const caixa = `[...document.querySelectorAll(".tarefas-de-hoje li")].find((li) =>
-      li.textContent.includes(${JSON.stringify(titulo)})).querySelector("input[type=checkbox]")`;
+    const linhas = `[...document.querySelectorAll(".tarefas-de-hoje li")].filter((li) =>
+      li.textContent.includes(${JSON.stringify(titulo)}))`;
+    const caixa = `${linhas}[0].querySelector("input[type=checkbox]")`;
+    const conferirTarefa = async (janela: App) => {
+      // A tarefa também pode aparecer em Seu dia. Conferir cada lista no seu próprio lugar.
+      await janela.ate(`${linhas}.length === 1 && !${caixa}.checked`);
+      await janela.js(`document.querySelector('nav a[href="/tarefas"]').click();`);
+      const itens = `[...document.querySelectorAll("button[data-tarefa]")].filter((item) =>
+        item.textContent.trim() === ${JSON.stringify(titulo)})`;
+      await janela.ate(`${itens}.length === 1`);
+      const id = await janela.js<string>(`return ${itens}[0].dataset.tarefa;`);
+      await janela.js(`document.querySelector('nav a[href="/"]').click();`);
+      await janela.ate(`${linhas}.length === 1 && !${caixa}.checked`);
+      return id;
+    };
     const banco = criarBanco({ connectionString: process.env.BANCO_SERVICO_URL ?? "" });
     const { rows } = await banco.conexoes.query<{ id: Id }>(
       'SELECT id FROM identity."user" WHERE email = $1',
@@ -1160,6 +1173,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.matar();
       app = await abrir(contaNova);
       await app.ate(comTexto(titulo));
+      const idLocal = await conferirTarefa(app);
       const tentativas = rede.controle.tentativasDeComando;
       rede.controle.aceitePendente = true;
       rede.controle.fora = false;
@@ -1185,7 +1199,8 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.ate(comTexto(titulo));
       await expect.poll(async () => (await efeitos()).diario.length, { timeout: 15_000 }).toBe(3);
       const { tarefas, diario } = await efeitos();
-      expect(tarefas).toMatchObject([{ status: "open" }]);
+      expect(await conferirTarefa(app)).toBe(idLocal);
+      expect(tarefas).toEqual([expect.objectContaining({ id: idLocal, status: "open" })]);
       expect(Number(tarefas[0]?.version)).toBe(3);
       expect(new Set(diario.map(({ operation_id }) => operation_id)).size).toBe(3);
     } finally {

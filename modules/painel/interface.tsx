@@ -167,7 +167,7 @@ export interface BlocoDoPainel {
       fuso: Fuso | null;
       demorado: boolean;
       atualizadoEm: number | null;
-      /** Quando a casca informa a origem, o horário do cache deixa de valer como referência. */
+      /** A casca do Mac informa quando está mostrando a cópia sem internet. */
       referencia?: ReferenciaDaLeitura | null;
       tentarDeNovo: () => void;
     };
@@ -241,10 +241,7 @@ function CabecalhoDosAjustes() {
   const perfis = usePerfisDoPainel();
   return (
     <div className="ajustes-cabecalho">
-      <div>
-        <h1 tabIndex={-1}>Ajustes</h1>
-        <p>Conta e preferências</p>
-      </div>
+      <h1 tabIndex={-1}>Ajustes</h1>
       <div className="ajustes-acoes">
         {/* O sino ao lado de "Personalizar", como nas outras telas (20-854). */}
         <AcaoDoCabecalho />
@@ -422,22 +419,15 @@ function ComAcompanhamento({
 }) {
   useRegistrarConsultaDoBloco(acompanhamento.consulta);
   const leitura = acompanhamento.useLeitura();
-  const { relogio } = useCliente();
-  const { referencia, atualizadoEm } = leitura;
-  let horaDosDados: number | null = null;
-  if (referencia) horaDosDados = Date.parse(referencia.hora);
-  else if (referencia === undefined && atualizadoEm) {
-    horaDosDados = Date.parse(relogio.agora()) - (Date.now() - atualizadoEm);
-  }
-  const atualizacao =
-    leitura.disponivel && leitura.fuso && horaDosDados !== null
+  const { referencia, fuso } = leitura;
+  const horaDaCopia =
+    referencia?.origem === "copia" && leitura.disponivel && fuso
       ? new Intl.DateTimeFormat("pt-BR", {
-          timeZone: leitura.fuso,
+          timeZone: fuso,
           hour: "2-digit",
           minute: "2-digit",
-        }).format(horaDosDados)
+        }).format(new Date(referencia.hora))
       : null;
-  const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
   const Bloco = bloco;
   // Área desligada: o Painel segue sem o bloco. Ele fica montado e volta quando ela voltar.
   const desligado = useConsultaDesligada(acompanhamento.consulta);
@@ -452,15 +442,7 @@ function ComAcompanhamento({
           </Botao>
         </div>
       )}
-      {atualizacao ? (
-        <p className="bloco-atualizacao">
-          {rotulo} {atualizacao}
-        </p>
-      ) : (
-        <p className="bloco-atualizacao bloco-atualizacao--reserva" aria-hidden="true">
-          Atualizado às 00:00
-        </p>
-      )}
+      {horaDaCopia && <p className="bloco-atualizacao">Dados de {horaDaCopia}</p>}
     </div>
   );
 }

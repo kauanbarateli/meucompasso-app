@@ -354,6 +354,29 @@ function entradaDigitada(tipo: unknown, dados: unknown) {
   );
 }
 const COM_TEXTO_DIGITADO = new Set(["entrarComSenha", "criarConta", "recuperarSenha"]);
+
+/** O que a chave colada leva ao app (ADR 0145): fora disto, nada sai da página. */
+function entradaComChave(dados: unknown) {
+  if (
+    !objeto(dados) ||
+    !exatos(dados, ["servico", "chave", "permissoes"], ["reconectar", "trazer"])
+  ) {
+    return false;
+  }
+  const { servico, chave, permissoes } = dados;
+  return (
+    texto(servico, /^[a-z]{1,32}$/) &&
+    curto(chave, 400) &&
+    !(chave as string).includes("\u0000") &&
+    Array.isArray(permissoes) &&
+    permissoes.length >= 1 &&
+    permissoes.length <= 10 &&
+    permissoes.every((permissao) => texto(permissao, /^[a-z_]{1,100}$/)) &&
+    (!Object.hasOwn(dados, "reconectar") ||
+      texto(dados.reconectar, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)) &&
+    (!Object.hasOwn(dados, "trazer") || dados.trazer === true)
+  );
+}
 const DOCUMENTOS = ["termos", "privacidade"] as const;
 export type DocumentoDoApp = (typeof DOCUMENTOS)[number];
 
@@ -457,6 +480,11 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (COM_TEXTO_DIGITADO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type", "input"]) &&
       entradaDigitada(mensagem.type, mensagem.input)
+      ? { mensagem }
+      : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "conectarPorChave") {
+    return campos(mensagem, ["contract", "type", "input"]) && entradaComChave(mensagem.input)
       ? { mensagem }
       : { recusa: "campo_invalido" };
   }
@@ -1153,6 +1181,39 @@ export function acessoDoMac(canal: CanalDaPonte) {
     abrirConfirmacaoDeEmail: () => pedir("abrirConfirmacaoDeEmail"),
     abrirConexoes: () => pedir("abrirConexoes"),
   };
+}
+
+/** O que a tela entrega para conectar um serviço que se conecta por chave. */
+export interface PedidoComChaveNoMac {
+  servico: string;
+  chave: string;
+  permissoes: string[];
+  reconectar?: string;
+  /** O clique escolheu trazer as tarefas de tudo o que a chave alcança. */
+  trazer?: true;
+}
+
+/**
+ * A chave colada no app do Mac. Vai nesta mensagem, o app a leva ao serviço, e nada aqui a guarda:
+ * não há fila, cópia local nem nova tentativa, e a falha do canal é descartada (ADR 0145).
+ */
+export async function conectarPorChaveNoMac(
+  canal: CanalDaPonte,
+  input: PedidoComChaveNoMac,
+): Promise<{ conexao: string }> {
+  let resposta: unknown;
+  try {
+    resposta = await canal.postMessage({ contract: CONTRATO, type: "conectarPorChave", input });
+  } catch {
+    throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+  }
+  const recusa = lerRecusa(resposta);
+  if (recusa) throw new FalhaDeDados(recusa.codigo, recusa.mensagem);
+  const dados = objeto(resposta) && resposta.ok === true ? resposta.data : null;
+  if (!objeto(dados) || typeof dados.conexao !== "string") {
+    throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+  }
+  return { conexao: dados.conexao };
 }
 
 const TIPOS_DRIVE = new Set([

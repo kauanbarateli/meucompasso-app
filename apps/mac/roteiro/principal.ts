@@ -47,7 +47,20 @@ const lerAcesso = (): SituacaoSimulada => {
 };
 let segurarEnvio = false;
 let envioSegurado: (() => void) | undefined;
+// A cópia simples pode responder depois de a fila estar disponível, como na ponte nativa.
+let liberarCopia: () => void;
+const copiaPresa =
+  busca.has("segurarCopia") &&
+  new Promise<void>((resolve) => {
+    liberarCopia = resolve;
+  });
 const ponteSimulada = {
+  soltarCopia() {
+    if (copiaPresa) liberarCopia();
+  },
+  tamanhoDaFila() {
+    return [...linhasDoSync.keys()].filter((id) => id.startsWith("fila.")).length;
+  },
   segurarProximoEnvio() {
     segurarEnvio = true;
   },
@@ -129,6 +142,17 @@ const servidorDoSync = criarServidorEmMemoria({
 const sessaoDoSync = servidorDoSync.abrirSessao("conta-a");
 const linhasDoSync = new Map<string, LinhaDoArmazem["valor"]>();
 let revisaoDoSync = idsDoSync.novo();
+/** Só no roteiro com dados sintéticos, o armazém sobrevive ao fechamento da página. */
+const guardarOArmazem = busca.get("armazem") === "persistente";
+const armazemGuardado = guardarOArmazem && localStorage.getItem("armazem-do-motor");
+if (armazemGuardado) {
+  const lido = JSON.parse(armazemGuardado) as {
+    revisao: typeof revisaoDoSync;
+    linhas: [string, LinhaDoArmazem["valor"]][];
+  };
+  revisaoDoSync = lido.revisao;
+  for (const [id, valor] of lido.linhas) linhasDoSync.set(id, valor);
+}
 // O emissor sintético do teste nativo dá validade de uma hora; a margem é de um minuto.
 let acessoSimuladoVence = Date.now() + 60 * 60_000;
 
@@ -146,6 +170,16 @@ type Mensagem =
         | "abrirConexoes";
     }
   | { type: "entradaDoApp" }
+  | {
+      type: "conectarPorChave";
+      input: {
+        servico: string;
+        chave: string;
+        permissoes: string[];
+        reconectar?: string;
+        trazer?: true;
+      };
+    }
   | { type: "diagnostico"; code: string; screen: string }
   | { type: "entrarComSenha" | "criarConta"; input: { email: string; senha: string } }
   | { type: "recuperarSenha"; input: { email: string } }
@@ -372,6 +406,11 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
         }
       }
       revisaoDoSync = idsDoSync.novo();
+      if (guardarOArmazem)
+        localStorage.setItem(
+          "armazem-do-motor",
+          JSON.stringify({ revisao: revisaoDoSync, linhas: [...linhasDoSync] }),
+        );
       return { ...sobreOAcesso, data: { revisao: revisaoDoSync } };
     }
     if (busca.has("consumo") && mensagem.action === "motorReceber" && mensagem.recebimento) {
@@ -399,24 +438,28 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       ? { situacao: "dados_de", hora }
       : { situacao: "ao_vivo" };
     if (mensagem.action !== "ler") return { ...sobreOAcesso, data: situacao };
+    if (copiaPresa) await copiaPresa;
     return {
       ...sobreOAcesso,
       data: {
         leitura: "1d9f1dbc-36fe-4586-96ba-b231c38f2952",
         hora,
         fuso: "America/Sao_Paulo",
-        tarefas: [
-          {
-            id: "01990000-0000-7000-8000-000000000011",
-            version: 1,
-            title: "Tarefa guardada neste Mac",
-            description: "Descrição sintética",
-            due_on: "2026-01-01",
-            due_time: null,
-            status: "open",
-            completed_at: null,
-          },
-        ],
+        // A tarefa pendente ainda não faz parte da cópia confirmada.
+        tarefas: guardarOArmazem
+          ? []
+          : [
+              {
+                id: "01990000-0000-7000-8000-000000000011",
+                version: 1,
+                title: "Tarefa guardada neste Mac",
+                description: "Descrição sintética",
+                due_on: "2026-01-01",
+                due_time: null,
+                status: "open",
+                completed_at: null,
+              },
+            ],
         proxima: null,
       },
     };
@@ -455,6 +498,10 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       if (!servico.consultarComCorpo)
         throw new FalhaDeDados("nao_encontrado", "Sem prévia sintética.");
       return { ...feito, data: await servico.consultarComCorpo("extratos/previa", mensagem.body) };
+    }
+    // Este serviço simulado não tem cofre: o roteiro que conecta uma chave responde no lugar.
+    if (mensagem.type === "conectarPorChave") {
+      throw new FalhaDeDados("servico_indisponivel", "Serviço indisponível.");
     }
     if (mensagem.type !== "enviar") throw new Error(mensagem.type);
     const receipt = await servico.enviar(mensagem.operation);

@@ -232,7 +232,7 @@ extension Casca {
         switch pedido {
         case .copia, .drive, .enviar, .privada, .preverExtrato, .entrar, .abrirDriveGoogle, .abrirAgendaGoogle,
              .abrirCriacaoDeConta, .abrirConfirmacaoDeEmail, .abrirConexoes,
-             .entrarComSenha, .criarConta, .recuperarSenha, .abrirDocumento,
+             .entrarComSenha, .criarConta, .recuperarSenha, .conectarPorChave, .abrirDocumento,
              .saida(.sair), .atualizacao(.atualizar):
             return RespostaDoServico(
                 .falha(codigo: "indisponivel", mensagem: "O app está saindo da conta."))

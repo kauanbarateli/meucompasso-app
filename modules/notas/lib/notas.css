@@ -545,6 +545,14 @@
   font: var(--mc-type-corpo);
 }
 
+:root[data-mc-ponteiro] .notas :is(h1, .notas-painel, .nota-versoes h2):focus {
+  outline: none;
+}
+
+:root[data-mc-ponteiro] .notas :is(.nota-titulo, .ProseMirror):focus {
+  box-shadow: 0 var(--mc-stroke-1) var(--mc-superficie-divisor);
+}
+
 .notas :is(h1, .notas-painel, .nota-titulo, .ProseMirror):focus-visible {
   outline: var(--mc-stroke-2) solid var(--mc-controle-foco);
   outline-offset: var(--mc-space-4);

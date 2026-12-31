@@ -308,6 +308,25 @@
 .projetos-item a.projetos-linha-titulo {
   text-decoration: none;
 }
+.projetos-material {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  align-items: center;
+  gap: inherit;
+  padding-block: var(--mc-space-8);
+  border-radius: var(--mc-radius-12);
+  color: var(--mc-texto-principal);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.projetos-material:is(:hover, :focus-visible) {
+  background: var(--mc-superficie-botao);
+}
+.projetos-material:active {
+  background: var(--mc-acao-suave);
+}
 .projetos-item-ausente {
   color: var(--mc-texto-apoio);
   font: var(--mc-type-linha-forte);

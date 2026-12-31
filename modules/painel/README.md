@@ -20,11 +20,11 @@ O estado continua com `selected` e `profiles`. Só os padrões da cópia recebem
 
 Testar com os roteiros de perfis, abertura e espera de `@app/web`.
 
-Um bloco, seção de Ajustes ou tela que falha ao desenhar não derruba os demais; a nova tentativa de um bloco ou seção relê somente as consultas que ele usou. O registro informa obrigatoriamente o acompanhamento de sua leitura: o Painel mostra a espera longa e o horário de atualização sem conhecer o módulo.
+Um bloco, seção de Ajustes ou tela que falha ao desenhar não derruba os demais; a nova tentativa de um bloco ou seção relê somente as consultas que ele usou. O registro informa obrigatoriamente o acompanhamento de sua leitura: o Painel avisa quando a leitura demora. Apenas na cópia sem internet do Mac mostra “Dados de” com a hora da cópia no fuso da conta.
 
 Cada registro informa `acompanhamento: { consulta, useLeitura }` e `lugar: { coluna: "larga" | "estreita", ordem }`, com ordem inteira positiva. A montagem recusa dados ausentes ou inválidos e dois blocos no mesmo lugar. As colunas usam até 652 e 486 px; abaixo de 1000 px, os blocos seguem a ordem inicial em uma coluna. O lugar é a disposição inicial; perfis já gravados conservam a ordem escolhida. A casca pode fornecer a janela de Tarefas para abri-la pelo título do bloco.
 
-Em Ajustes, a casca reúne as seções em `SECOES`. Cada `SecaoDeAjustes` declara `id`, `modulo`, `titulo`, `icone`, `endereco` (em `/ajustes/`), `lugar: { coluna, ordem }`, `precisaDeInternet` e o componente `Secao`. Use um título de seção no componente para receber o foco ao abrir pelo endereço. Na coluna estreita fica Meu perfil (1). Na larga ficam Contas e conexões (1), Dispositivos (2), Baixar meus dados (3), Aparência (4) e Excluir a conta (5), à medida que forem registradas. A estrutura aceita `semInternet` da casca e mostra um estado próprio nas seções que precisam de rede.
+Em Ajustes, a casca reúne as seções em `SECOES`. Cada `SecaoDeAjustes` declara `id`, `modulo`, `titulo`, `icone`, `endereco` (em `/ajustes/`), `lugar: { coluna, ordem }`, `precisaDeInternet` e o componente `Secao`. Use um título de seção no componente para receber o foco ao abrir pelo endereço. Na coluna estreita ficam perfil, links, segurança, menu, assistente, agentes e suporte. A larga começa por Aparência e Avisos, seguidos de conexões, dispositivos, Timbro, atalhos, áreas e opções de dados da conta. A estrutura aceita `semInternet` da casca e mostra um estado próprio nas seções que precisam de rede.
 
 Seu dia reúne as origens declaradas pelas cascas e escolhe até três registros distintos no fuso da conta.
 

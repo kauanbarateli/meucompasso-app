@@ -25,10 +25,27 @@ test("estado sem conta: a marca no cartão e as ações também com texto maior"
     "color",
     await criar.evaluate((el) => getComputedStyle(el).color),
   );
-  const caixa = await navegador.boundingBox();
-  expect(
-    Math.abs((caixa?.x ?? 0) * 2 + (caixa?.width ?? 0) - (page.viewportSize()?.width ?? 0)),
-  ).toBeLessThan(2);
+  const recuperar = page.getByRole("link", { name: "Esqueci minha senha" });
+  await expect(recuperar).toHaveCSS("text-decoration-line", "underline");
+  await expect(navegador).toHaveClass(/botao--contorno/);
+  await page.evaluate(() => document.fonts.ready);
+  for (const janela of [{ width: 1280, height: 848 }, MINIMA]) {
+    await page.setViewportSize(janela);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const caixa = await navegador.boundingBox();
+    const cartao = await page.locator(".moldura-principal").boundingBox();
+    if (!caixa || !cartao) throw new Error("Falta o botão ou o cartão de entrada.");
+    expect(caixa.x).toBe(16);
+    expect(caixa.y).toBe(16);
+    expect(caixa.x + caixa.width < cartao.x || caixa.y + caixa.height < cartao.y).toBe(true);
+    const senha = await campo(page, "Senha").boundingBox();
+    const link = await recuperar.boundingBox();
+    const enviar = await botao(page, "Entrar").boundingBox();
+    if (!senha || !link || !enviar) throw new Error("Falta uma das ações da senha.");
+    expect(link.y).toBeGreaterThanOrEqual(senha.y + senha.height);
+    expect(link.y - (senha.y + senha.height)).toBeLessThanOrEqual(12);
+    expect(link.y + link.height).toBeLessThanOrEqual(enviar.y);
+  }
   // Texto em dobro, como no ⌘+: metade dos pontos na mesma janela. Nada sai pelos lados.
   await page.setViewportSize({ width: MINIMA.width / 2, height: MINIMA.height / 2 });
   await expect(marca).toBeVisible();
@@ -39,7 +56,7 @@ test("estado sem conta: a marca no cartão e as ações também com texto maior"
 test("estado sem conta: entrar com a senha, pelo teclado", async ({ page }) => {
   await page.goto("/?acesso=entrada");
   await expect(titulo(page, NOVA)).toBeFocused();
-  await expect(page.getByText(NOTA)).toBeVisible();
+  await expect(page.getByText(NOTA)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Criar uma conta" })).toBeVisible();
   await expect(botao(page, "Entrar pelo navegador")).toBeVisible();
   await conferirDesenho(page, "sem conta");
@@ -67,6 +84,10 @@ test("estado sem conta: criar conta no app: dois passos, sem sair para o navegad
   await page.getByRole("link", { name: "Criar uma conta" }).click();
   await expect(titulo(page, "Crie sua conta")).toBeFocused();
   await expect(page.getByText("Vamos enviar um link de confirmação.")).toBeVisible();
+  await expect(page.getByText(NOTA)).toHaveCount(0);
+  await expect(page.getByText("Você conecta o Google e o ClickUp depois, se quiser.")).toHaveCount(
+    0,
+  );
   await conferirDesenho(page, "criar conta");
 
   await campo(page, "Nome").fill("Clara Sintética");
@@ -76,6 +97,8 @@ test("estado sem conta: criar conta no app: dois passos, sem sair para o navegad
   await expect(titulo(page, "Defina sua senha")).toBeFocused();
   await campo(page, "Senha").fill("frase sintética bem comprida");
   await campo(page, "Confirme a senha").fill("frase sintética bem comprida");
+  await expect(page.getByText(NOTA)).toHaveCount(0);
+  await expect(page.getByText(/Prefira uma frase longa/)).toBeVisible();
   await conferirDesenho(page, "definir senha");
 
   await botao(page, "Criar conta e continuar").click();
@@ -88,6 +111,7 @@ test("estado sem conta: esqueci a senha no app: o pedido e o aviso, sem abrir o 
   await page.goto("/?acesso=entrada");
   await page.getByRole("link", { name: "Esqueci minha senha" }).click();
   await expect(titulo(page, "Recupere seu acesso")).toBeFocused();
+  await expect(page.getByText(NOTA)).toHaveCount(0);
   await conferirDesenho(page, "recuperar acesso");
 
   await campo(page, "E-mail").fill("clara@exemplo.invalid");

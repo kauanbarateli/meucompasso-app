@@ -119,10 +119,17 @@
   color: var(--mc-acao-horizonte);
 }
 
+/* O que a conta liberou, uma permissão por linha, separada do nome da conta. */
 .configuracao-liberado {
-  margin: 0;
-  padding-left: var(--mc-space-16);
-  font: var(--mc-type-explicacao);
+  margin: var(--mc-space-12) 0 0;
+  padding: 0;
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  list-style: none;
+  font: var(--mc-type-corpo);
+}
+
+.configuracao-liberado > * {
+  padding-block: var(--mc-space-10);
 }
 
 .configuracao-linha {
@@ -172,12 +179,12 @@
 }
 
 .configuracao-conta {
-  padding-block: var(--mc-space-12);
+  padding-block: var(--mc-space-16);
 }
 
 .configuracao-conta p {
   display: grid;
-  gap: var(--mc-space-2);
+  gap: var(--mc-space-4);
   margin: 0;
   overflow-wrap: anywhere;
 }

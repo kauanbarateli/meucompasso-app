@@ -166,7 +166,7 @@ test("bloco lento oferece nova tentativa sem atrasar o outro e aceita resposta t
   await expect(aviso).toBeVisible({ timeout: 4500 });
   await expect(aviso.getByRole("button", { name: "Tentar novamente", exact: true })).toBeVisible();
   await expect(bloco.getByText("Chegou depois")).toBeVisible({ timeout: 5000 });
-  await expect(bloco.getByText(/^Atualizado às \d{2}:\d{2}$/)).toBeVisible();
+  await expect(bloco.getByText(/^(Atualizado às|Dados de) /)).toHaveCount(0);
 });
 
 test("dois blocos provocam uma única releitura na virada do dia", async ({ page, casca }) => {
@@ -429,16 +429,18 @@ test("registra as seções de Ajustes em duas colunas e empilha na ordem de leit
   const falha = page.getByRole("heading", { name: "Seção defeituosa", exact: true });
   const dados = page.getByRole("heading", { name: "Dados de prova", exact: true });
   await expect(dados).toBeFocused();
-  const [estreita, larga, inferior] = await Promise.all([
+  const [estreita, larga, defeituosa, inferior] = await Promise.all([
     page.locator(".conta-perfil").boundingBox(),
+    page.locator("#ajustes-aparencia").boundingBox(),
     page.locator("#ajustes-defeituosa").boundingBox(),
     page.locator("#ajustes-dados-de-prova").boundingBox(),
   ]);
-  // Topo 23 + título 36 + espaço 4 + descrição 20 + margem 26.
-  // A Cápsula reserva 96 px em vez de 216. A grade mantém as duas larguras.
-  expect(estreita).toMatchObject({ x: 130, y: 109, width: 442 });
-  expect(larga).toMatchObject({ x: 590, y: 109, width: 696 });
-  expect(inferior?.y).toBeCloseTo((larga?.y ?? 0) + (larga?.height ?? 0) + 18, 0);
+  // Topo de 24, título e ações na mesma linha de 40, intervalo de 24 nos dois eixos.
+  expect(estreita).toMatchObject({ x: 130, y: 88, width: 442 });
+  expect(larga).toMatchObject({ x: 596, y: 88, width: 690 });
+  expect(defeituosa).toMatchObject({ x: 596, width: 690 });
+  expect(defeituosa?.y).toBeCloseTo((larga?.y ?? 0) + (larga?.height ?? 0) + 24, 0);
+  expect(inferior?.y).toBeCloseTo((defeituosa?.y ?? 0) + (defeituosa?.height ?? 0) + 24, 0);
 
   await page.setViewportSize({ width: 1099, height: 900 });
   const primeira = await perfil.boundingBox();

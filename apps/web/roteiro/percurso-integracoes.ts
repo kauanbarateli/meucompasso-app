@@ -47,14 +47,10 @@ export async function conectarSimuladores(page: Page) {
   // A janela passa a mostrar a conta ligada.
   await expect(botao(page, "Trocar chave")).toBeVisible();
   const clickup = janela(page, "ClickUp");
-  await clickup.getByRole("button", { name: "Atualizar espaços" }).click();
-  const espaco = clickup.getByRole("checkbox", { name: "Espaço de exemplo" });
-  await expect(espaco).toBeVisible();
-  await espaco.focus();
-  await espaco.press("Space");
-  await expect(clickup.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
-  await clickup.getByRole("button", { name: "Trazer minhas tarefas" }).click();
-  await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
+  // Conectar já escolhe os espaços e começa a carga; o botão se habilita quando ela acaba.
+  await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeEnabled({
+    timeout: 75_000,
+  });
   await clickup.getByRole("button", { name: "Voltar", exact: true }).click();
   await page.goto("/tarefas");
   await expect(page.getByText("Tarefa de exemplo", { exact: true }).first()).toBeVisible();
@@ -469,6 +465,7 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       await page.goto("/ajustes/conexoes");
       await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
       const clickup = janela(page, "ClickUp");
+      await clickup.getByText("Filtrar por espaço ou lista").click();
       await expect(clickup.getByRole("checkbox", { name: "Espaço de exemplo" })).toBeChecked();
       await expect(clickup.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
       await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();

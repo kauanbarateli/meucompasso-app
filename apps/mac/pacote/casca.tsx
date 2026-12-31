@@ -105,7 +105,14 @@ import {
 } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
-import { avisoDe, Entrada, noPainel, recusar, TextosParaLer } from "./entrada.tsx";
+import {
+  avisoDe,
+  BotaoDoNavegador,
+  Entrada,
+  noPainel,
+  recusar,
+  TextosParaLer,
+} from "./entrada.tsx";
 import type { EnvioNaTela } from "./envio.ts";
 import { ligarEstudosAoMotor } from "./estudos-do-motor.ts";
 import { useDevolverFoco, useFocoNoTitulo } from "./foco.ts";
@@ -351,6 +358,7 @@ function AvisoDaSessao({
         <Botao onClick={cancelar}>Cancelar</Botao>
       ) : (
         <>
+          <BotaoDoNavegador onClick={entrarPeloNavegador} />
           <FormularioDaEntrada
             prefixo="sessao-"
             entrar={entrarComSenha}
@@ -360,9 +368,6 @@ function AvisoDaSessao({
             apagarAoEnviar
             cancelar={cancelarEnvio}
           />
-          <Botao variante="texto" onClick={entrarPeloNavegador}>
-            Entrar pelo navegador
-          </Botao>
         </>
       )}
       <Botao variante="contorno" onClick={sair}>
@@ -1011,9 +1016,12 @@ function Aplicacao({
     };
   }, [pelaEntrada, janelas]);
   const aviso = situacao(falha);
-  const titular = cliente?.dados.conta;
-  useEffect(() => {
-    if (!comFilaDeTarefas || !cliente || !titular || titular.startsWith("sem-conta.")) return;
+  const conta = cliente?.dados.conta;
+  const titular = comFilaDeTarefas && conta && !conta.startsWith("sem-conta.") ? conta : null;
+  // Monte as telas no mesmo ciclo da ligação para a barra e o Painel dividirem o primeiro lote.
+  // Só instalamos as portas aqui. A leitura da fila continua assíncrona.
+  useLayoutEffect(() => {
+    if (!cliente || !titular) return;
     const ligacao = ligarTarefasAoMotor(
       canalDoApp(),
       cliente.dados,
@@ -1156,7 +1164,7 @@ function Aplicacao({
       agenda.encerrar();
       ligacao.encerrar();
     };
-  }, [canal, cliente, comFilaDeTarefas, titular]);
+  }, [canal, cliente, titular]);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.
   const somenteLeitura = falha?.codigo === "sem_internet";
   const estadoDaCopia = useSituacaoDaCopia(
@@ -1234,7 +1242,8 @@ function Aplicacao({
           )}
           {somenteLeitura && <MotivoDaRestricao comFila={Boolean(escrita)} />}
         </div>
-        {cliente && (
+        {/* Uma leitura já em curso é reaproveitada ao revalidar. A primeira precisa incluir a fila. */}
+        {cliente && (!titular || tarefasLocais?.dados.conta === titular) && (
           <ProvedorDoCliente
             {...cliente}
             dados={

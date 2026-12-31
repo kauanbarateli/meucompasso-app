@@ -1031,123 +1031,136 @@ export function MeuPerfil({
     });
   }
   return (
-    <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
-      {dados ? (
-        <>
-          <div className="conta-perfil-identidade">
-            <AvatarDoPerfil perfil={dados} classe="conta-avatar--perfil" />
-            <div>
-              <strong>{dados.name}</strong>
-              <Botao
-                type="button"
-                variante="contorno"
-                onClick={(evento) =>
-                  doPerfil.abrir({ acionador: evento.currentTarget, perfil: dados })
-                }
-              >
-                Editar perfil e foto
-              </Botao>
-            </div>
-          </div>
-          <dl className="conta-perfil-dados">
-            <div>
-              <dt>
-                <Icone nome="mail" tamanho={18} />
-                E-mail
-              </dt>
-              <dd>{dados.email ?? "Endereço não informado"}</dd>
-            </div>
-            <div>
-              <dt>
-                <Icone nome="globo" tamanho={18} />
-                Idioma
-              </dt>
-              <dd>Português do Brasil</dd>
-            </div>
-            <div>
-              <dt>
-                <Icone nome="relogio-leitura" tamanho={18} />
-                Fuso horário
-              </dt>
-              <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
-            </div>
-          </dl>
-          <div className="conta-atalhos">
-            <h4>Atalhos pessoais</h4>
-            <p>Links disponíveis no rodapé do painel.</p>
-            <ul>
-              {dados.links.map((atalho, indice) => (
-                <li key={atalho.type}>
-                  <Botao
-                    type="button"
-                    variante="texto"
-                    className="conta-atalho-editar"
-                    onClick={(evento) =>
-                      doAtalho.abrir({ atalho, acionador: evento.currentTarget, perfil: dados })
-                    }
-                  >
-                    <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
-                    <span>{ROTULOS_DOS_ATALHOS[atalho.type]}</span>
-                    <Icone nome="editar" tamanho={16} />
-                  </Botao>
-                  <Botao
-                    type="button"
-                    variante="texto"
-                    disabled={ocupado || indice === 0}
-                    aria-label={`Subir ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
-                    onClick={() => mover(indice, -1)}
-                  >
-                    Subir
-                  </Botao>
-                  <Botao
-                    type="button"
-                    variante="texto"
-                    disabled={ocupado || indice === dados.links.length - 1}
-                    aria-label={`Descer ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
-                    onClick={() => mover(indice, 1)}
-                  >
-                    Descer
-                  </Botao>
-                </li>
-              ))}
-            </ul>
-            {erroAtalho && <p role="alert">{erroAtalho}</p>}
-            {excluido && (
-              <p role="status">
-                Link excluído.{" "}
-                <Botao type="button" variante="texto" disabled={ocupado} onClick={desfazer}>
-                  Desfazer
+    <div className="conta-perfil">
+      <Bloco titulo="Meu perfil" icone="perfil" className="conta-identidade">
+        {dados ? (
+          <>
+            <div className="conta-perfil-identidade">
+              <AvatarDoPerfil perfil={dados} classe="conta-avatar--perfil" />
+              <div>
+                <strong>{dados.name}</strong>
+                <Botao
+                  type="button"
+                  variante="contorno"
+                  onClick={(evento) =>
+                    doPerfil.abrir({ acionador: evento.currentTarget, perfil: dados })
+                  }
+                >
+                  Editar perfil e foto
                 </Botao>
-              </p>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          {emailDaPintura && (
+              </div>
+            </div>
             <dl className="conta-perfil-dados">
               <div>
                 <dt>
                   <Icone nome="mail" tamanho={18} />
                   E-mail
                 </dt>
-                <dd>{emailDaPintura}</dd>
+                <dd>{dados.email ?? "Endereço não informado"}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Icone nome="globo" tamanho={18} />
+                  Idioma
+                </dt>
+                <dd>Português do Brasil</dd>
+              </div>
+              <div>
+                <dt>
+                  <Icone nome="relogio-leitura" tamanho={18} />
+                  Fuso horário
+                </dt>
+                <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
               </div>
             </dl>
+          </>
+        ) : (
+          <>
+            {emailDaPintura && (
+              <dl className="conta-perfil-dados">
+                <div>
+                  <dt>
+                    <Icone nome="mail" tamanho={18} />
+                    E-mail
+                  </dt>
+                  <dd>{emailDaPintura}</dd>
+                </div>
+              </dl>
+            )}
+            <Esqueleto rotulo="Carregando perfil…" />
+          </>
+        )}
+        {doPerfil.montar((aberto, fechar) => (
+          <DialogoDoPerfil {...aberto} fechar={fechar} salvar={salvar} />
+        ))}
+        {doAtalho.montar((aberto, fechar) => (
+          <DialogoDoAtalho
+            {...aberto}
+            fechar={fechar}
+            salvar={salvar}
+            aoExcluir={definirExcluido}
+          />
+        ))}
+        <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
+        {dados && <SugestaoDeFuso Previa={Previa} />}
+      </Bloco>
+      {dados && (
+        <Bloco titulo="Links do Painel" icone="vinculo" className="conta-atalhos">
+          <ul>
+            {dados.links.map((atalho, indice) => (
+              <li key={atalho.type}>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  className="conta-atalho-editar"
+                  onClick={(evento) =>
+                    doAtalho.abrir({ atalho, acionador: evento.currentTarget, perfil: dados })
+                  }
+                >
+                  <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
+                  <span>{ROTULOS_DOS_ATALHOS[atalho.type]}</span>
+                  <Icone nome="editar" tamanho={16} />
+                </Botao>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  disabled={ocupado || indice === 0}
+                  title="Subir"
+                  aria-label={`Subir ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                  onClick={() => mover(indice, -1)}
+                >
+                  <Icone nome="seta" tamanho={18} className="conta-subir" />
+                </Botao>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  disabled={ocupado || indice === dados.links.length - 1}
+                  title="Descer"
+                  aria-label={`Descer ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                  onClick={() => mover(indice, 1)}
+                >
+                  <Icone nome="seta" tamanho={18} className="conta-descer" />
+                </Botao>
+              </li>
+            ))}
+          </ul>
+          {erroAtalho && <p role="alert">{erroAtalho}</p>}
+          {excluido && (
+            <p role="status">
+              Link excluído.{" "}
+              <Botao type="button" variante="texto" disabled={ocupado} onClick={desfazer}>
+                Desfazer
+              </Botao>
+            </p>
           )}
-          <Esqueleto rotulo="Carregando perfil…" />
-        </>
+        </Bloco>
       )}
-      {doPerfil.montar((aberto, fechar) => (
-        <DialogoDoPerfil {...aberto} fechar={fechar} salvar={salvar} />
-      ))}
-      {doAtalho.montar((aberto, fechar) => (
-        <DialogoDoAtalho {...aberto} fechar={fechar} salvar={salvar} aoExcluir={definirExcluido} />
-      ))}
-      <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
-      {dados && <SugestaoDeFuso Previa={Previa} />}
-      {children}
-    </Bloco>
+      {children && (
+        <Bloco titulo="Acesso e segurança" icone="protecao">
+          {children}
+        </Bloco>
+      )}
+    </div>
   );
 }
 
