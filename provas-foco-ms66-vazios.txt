@@ -1,0 +1,4 @@
+provas/foco-ms66-vazios (41044515de8897b8eaf41264cb4680be3c9e4bc9): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 223 s, 41 passaram, 0 falharam, 19 pulados
