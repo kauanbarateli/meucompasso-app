@@ -1,0 +1,4 @@
+provas/foco-ms55-textos (8a5c0419a8e71e7f94f31322762c9b6a92c82e3d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 51 s, 219 passaram, 0 falharam, 0 pulados
