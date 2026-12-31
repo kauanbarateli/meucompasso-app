@@ -1,0 +1,4 @@
+provas/foco-ms45-repete (7076b9ec95eccd3fff7bdabf234a6ca9ef016dba): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 411 s, 60 passaram, 0 falharam, 60 pulados
