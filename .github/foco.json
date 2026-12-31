@@ -1,0 +1,1 @@
+{"testes": ["modules/biblioteca/tests/biblioteca.banco.test.ts", "apps/web/tests/acesso-cruzado.banco.test.ts", "apps/web/tests/isolamento.banco.test.ts", "apps/web/tests/privadas.banco.test.ts", "apps/web/tests/busca.banco.test.ts", "apps/web/tests/exportacao-aceite.banco.test.ts", "apps/web/tests/montagem.banco.test.ts"]}

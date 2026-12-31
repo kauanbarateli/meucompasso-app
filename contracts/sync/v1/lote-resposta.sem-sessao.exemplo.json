@@ -1,0 +1,5 @@
+{
+  "contract": "sync/v1",
+  "request_id": "01990000-0000-7000-8000-000000000010",
+  "error": { "code": "sem_sessao", "message": "Entre de novo para continuar." }
+}
