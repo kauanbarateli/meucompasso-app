@@ -1,0 +1,4 @@
+provas/foco-tipos-ms65rede (6d52c26603f9de660982b7011ca2a319586eca65): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
