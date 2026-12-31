@@ -1,0 +1,206 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T06:13:04.197Z",
+    "duration": 37193.710999999996,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 6,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "sessao",
+      "indice": 0,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "sessao",
+      "indice": 1,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "n": "sessao",
+      "indice": 2,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "sessao",
+      "indice": 0,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "sessao",
+      "indice": 1,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "n": "sessao",
+      "indice": 2,
+      "coberta": 1,
+      "envios": 0,
+      "contagem": 2,
+      "abertas": 0,
+      "pico": 1,
+      "respostas": [
+        "confirmado",
+        "sem_sessao"
+      ],
+      "despertares": 12
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · sessao",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca-chromium",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 45,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByText(\"A sessão acabou. Entre de novo para continuar.\")).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca-chromium",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 45,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByText(\"A sessão acabou. Entre de novo para continuar.\")).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    },
+    {
+      "nome": "copia",
+      "projeto": "mac-casca",
+      "caso": "O Mac só lê a cópia ao reconferir o aceite · rajadas",
+      "linha": 51,
+      "detalhe": "Error: expect(received).toEqual(expected) // deep equality - Expected - 0 + Received + 1 Array [ \"aceite_pendente\", \"aceite_pendente\", + \"aceite_pendente\", ] Call Log: - Timeout 5000ms exceeded while waiting on the predicate 49 | expect((await medida()).respostas).toEqual([\"confirmado\",\"sem_sessao\"]); 50 | }else{ > 51 | await expect.poll(async()=>(await medida()).respostas).toEqual([\"aceite_pendente\",\"aceite_pendente\"]); | ^ 52 | await porta.evaluate(c=>{ 53 | window.ponteSimulada.semInternet=true; 54 | c.voltar(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:51:62"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+capturas: 6 · 0.2 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] ms52-mac.spec.ts › MS-52 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"copia","projeto":"mac-casca-chromium","caso":"O Mac só lê a cópia ao reconferir o aceite · rajadas","linha":45,"detalhe":"Error: expect(received).toBe(expected) // Object.is equality Expected: 1 Received: 2 43 | await foto(\"espera\"); 44 | await expect(coberta).toHaveCount(1); > 45 | expect((await medida()).contagem).toBe(1); | ^ 46 | await porta.evaluate(c=>c.soltar(0)); 47 | if(caso===\"sessao\"){ 48 | await expect(page.getByText(\"A sessão acabou. Entre de novo para continuar.\")).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:45:39"},"stats":{"startTime":"2026-12-31T06:13:04.197Z","duration":37193.710999999996,"expected":6,"skipped":0,"unexpected":6,"flaky":0}}
+mac-casca-chromium-rajadas-espera.png
+mac-casca-chromium-sessao-espera.png
+mac-casca-chromium-sessao-fim.png
+mac-casca-rajadas-espera.png
+mac-casca-sessao-espera.png
+mac-casca-sessao-fim.png
