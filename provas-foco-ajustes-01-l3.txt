@@ -1,0 +1,4 @@
+provas/foco-ajustes-01-l3 (9067af1b861a36c0c7a9e62f4f78ccb96e904674): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 326 s, 164 passaram, 0 falharam, 18 pulados
