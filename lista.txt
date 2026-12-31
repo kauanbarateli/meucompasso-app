@@ -1,0 +1,29 @@
+capturas: 20 · 1.5 MB
+roteiro: 4 passaram, 2 falharam, 0 pulados
+vermelho: [next] fotos-de-livros.spec.ts › teclado, foto na criação, queda de envio, repetição e as três telas
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [next] fotos-de-livros.spec.ts › troca da internet para a foto, da foto para a internet e volta à ilustrada
+Test timeout of 150000ms exceeded.
+MS-57/01-criar-claro-390.png
+MS-57/01-criar-claro-900.png
+MS-57/01-criar-grafite-390.png
+MS-57/01-criar-grafite-900.png
+MS-57/08-editar-claro-390.png
+MS-57/08-editar-claro-900.png
+MS-57/08-editar-grafite-390.png
+MS-57/08-editar-grafite-900.png
+MS-57/14-lenta-claro-900.png
+MS-57/14-lenta-grafite-900.png
+MS-57/15-vazia-claro-900.png
+MS-57/15-vazia-grafite-900.png
+MS-57/16-indisponivel-claro-900.png
+MS-57/16-indisponivel-grafite-900.png
+MS-57/17-so-busca-claro-900.png
+MS-57/17-so-busca-grafite-900.png
+MS-57/18-so-foto-claro-900.png
+MS-57/18-so-foto-grafite-900.png
+MS-57/19-desligadas-claro-900.png
+MS-57/19-desligadas-grafite-900.png
