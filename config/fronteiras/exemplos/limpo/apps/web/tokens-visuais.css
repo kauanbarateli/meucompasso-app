@@ -1,0 +1,4 @@
+.exemplo { color: var(--mc-texto-principal); box-shadow: var(--mc-shadow-painel); border-radius: var(--mc-radius-10); padding: var(--mc-space-12) 0; font: var(--mc-type-linha); transition: opacity var(--mc-duracao-rapida) var(--mc-curva-padrao); width: 240px; }
+
+.outro { animation: deslizar var(--mc-duracao-rapida) var(--mc-curva-padrao) infinite; transition: width var(--mc-duracao-rapida) var(--mc-curva-padrao); }
+.reserva { color: var(--mc-texto-principal, var(--mc-texto-apoio)); }
