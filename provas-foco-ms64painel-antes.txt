@@ -1,0 +1,4 @@
+provas/foco-ms64painel-antes (8a12300df088da633f154e92538503fcf164fce3): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 125 s, 15 passaram, 0 falharam, 0 pulados
