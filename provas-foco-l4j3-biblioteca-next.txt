@@ -1,0 +1,4 @@
+provas/foco-l4j3-biblioteca-next (762124ac85b0a5c8b65d5e835efd13fac34d4320): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 170 s, 35 passaram, 0 falharam, 5 pulados
