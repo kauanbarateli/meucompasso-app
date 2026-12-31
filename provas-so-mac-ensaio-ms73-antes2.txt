@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms73-antes2 (9f3eb26485f38cdf9bcf0419ed5c470f8a74a1fb): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
