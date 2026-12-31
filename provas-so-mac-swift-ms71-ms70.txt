@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms71-ms70 (fd213bd15804a40ea605f17ccb9a68d80dafd15c): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 214 s, 535 passaram, 0 falharam, 1 pulados
