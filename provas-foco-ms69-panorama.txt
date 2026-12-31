@@ -1,0 +1,4 @@
+provas/foco-ms69-panorama (490063207ea3d0aeb44b19a8d9307813a8f40827): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 132 s, 4 passaram, 0 falharam, 0 pulados
