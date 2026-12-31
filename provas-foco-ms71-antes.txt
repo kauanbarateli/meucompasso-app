@@ -1,0 +1,5 @@
+provas/foco-ms71-antes (60da1161a1625dd9c07a75ab9612c18005351283): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 14 s, 15 passaram, 1 falharam, 0 pulados
+  1x um envio de cada vez sem resposta, a mesma operação sai de novo antes do texto mais novo ⇒ AssertionError: expected 'nao_salvo' to be 'sem_confirmacao' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/salvamento.test.ts:141:35 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_
