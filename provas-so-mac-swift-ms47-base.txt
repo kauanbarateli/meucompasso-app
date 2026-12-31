@@ -1,0 +1,6 @@
+provas/so-mac-swift-ms47-base (2e2d40cb226726e6b1225c329c7ed4dabba2f35f): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 284 s, 494 passaram, 1 falharam, 1 pulados
+  CascaTests.AparenciaDaJanelaTests › testDesfoqueCobreTodaAJanelaMesmoSemFocoEAposTrocarAPagina
+  AparenciaDaJanelaTests.swift:29: error: -[CascaTests.AparenciaDaJanelaTests testDesfoqueCobreTodaAJanelaMesmoSemFocoEAposTrocarAPagina] : XCTAssertEqual failed: ("0.72") is not equal to ("1.0")
