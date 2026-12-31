@@ -1,0 +1,598 @@
+.estudos {
+  container-name: estudos;
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-32);
+  min-width: 0;
+  width: 100%;
+  padding: 0 var(--mc-space-32) var(--mc-space-64);
+  overflow-wrap: anywhere;
+  font: var(--mc-type-linha);
+}
+.estudos :where(h1, h2, h3, p) {
+  margin: 0;
+}
+.estudos h1 {
+  font: var(--mc-type-pagina);
+}
+.estudos h2,
+.estudos-materia-topo h3 {
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+.estudos :where(h3) {
+  font: var(--mc-type-chamada);
+}
+.estudos-cabecalho,
+.estudos-materias > header,
+.estudos-janela > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  min-width: 0;
+}
+.estudos-cabecalho {
+  flex-wrap: wrap;
+  min-height: 132px;
+  margin-inline: calc(-1 * var(--mc-space-32));
+  padding: var(--mc-space-16) var(--mc-space-32);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.estudos-titulo {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.estudos-titulo > .botao {
+  padding: 0;
+  color: var(--mc-texto-apoio);
+}
+.estudos-titulo p {
+  margin-top: var(--mc-space-4);
+  color: var(--mc-texto-apoio);
+}
+.estudos-cabecalho > .botao {
+  min-height: var(--mc-size-44);
+  padding-inline: var(--mc-space-16);
+}
+.estudos :where(button, input, select, textarea, h1:not([data-foco-quieto])):focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.estudos h1[data-foco-quieto]:focus {
+  outline: none;
+}
+.estudos-colunas {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "inicio lateral" "materias lateral";
+  gap: var(--mc-space-32) var(--mc-space-56);
+}
+.estudos-colunas[data-detalhe="true"] {
+  grid-template-areas: "inicio materias" "lateral materias";
+}
+.estudos-colunas > * {
+  min-width: 0;
+}
+.estudos-inicio,
+.estudos-lateral {
+  display: grid;
+  gap: var(--mc-space-32);
+  grid-template-columns: minmax(0, 1fr);
+}
+.estudos-inicio {
+  grid-area: inicio;
+}
+.estudos-materias {
+  grid-area: materias;
+}
+.estudos-lateral {
+  grid-area: lateral;
+}
+.estudos-destaque {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  gap: var(--mc-space-32);
+  align-items: center;
+  padding: var(--mc-space-24);
+  border-radius: var(--mc-radius-20);
+  background: var(--mc-superficie-painel);
+}
+.estudos > .estudos-destaque {
+  max-width: 700px;
+}
+.estudos-gravura {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 5 / 4;
+  width: 100%;
+  background: var(--mc-superficie-painel);
+}
+.estudos-gravura img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--mc-radius-12);
+  mix-blend-mode: luminosity;
+}
+.estudos-destaque small {
+  display: block;
+  font: var(--mc-type-metadado);
+  color: var(--mc-texto-apoio);
+  margin-bottom: var(--mc-space-8);
+}
+.estudos-destaque p {
+  white-space: pre-line;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-paragrafo);
+  margin: var(--mc-space-12) 0;
+}
+.estudos-destaque .botao {
+  padding: 0;
+  text-align: start;
+}
+.estudos-colunas[data-detalhe="true"] .estudos-destaque {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-22);
+}
+.estudos-colunas[data-detalhe="true"] .estudos-gravura {
+  aspect-ratio: 2;
+}
+.estudos-cursos ul,
+.estudos-aulas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.estudos-cursos h2,
+.estudos-resumo h2,
+.estudos-ajustes h2 {
+  margin-bottom: var(--mc-space-16);
+}
+.estudos-projetos {
+  display: grid;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.estudos-projetos:empty {
+  display: none;
+}
+.estudos-projetos .botao {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.estudos-cursos .botao,
+.estudos-resumo > .botao {
+  width: 100%;
+  display: grid;
+  gap: var(--mc-space-12);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  text-align: start;
+  padding: var(--mc-space-12) 0;
+  min-height: var(--mc-size-56);
+  border: none;
+}
+.estudos-cursos .icone,
+.estudos-resumo .icone {
+  color: var(--mc-texto-apoio);
+}
+.estudos-resumo > .botao + .botao,
+.estudos-aulas li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.estudos-cursos small,
+.estudos-aulas small {
+  display: block;
+  margin-top: var(--mc-space-4);
+  font: var(--mc-type-metadado);
+  color: var(--mc-texto-apoio);
+}
+.estudos-colunas .barra-progresso {
+  display: block;
+  width: 100%;
+  height: var(--mc-space-6);
+}
+.estudos-materias > header {
+  flex-wrap: wrap;
+  margin-bottom: var(--mc-space-16);
+}
+.estudos-materias article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-8);
+  min-width: 0;
+  margin-bottom: var(--mc-space-24);
+}
+.estudos-materias :where(article) > p,
+.estudos-materias > :where(header) > span,
+.estudos-ajustes p {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.estudos-aulas .selecao {
+  width: 100%;
+  padding-block: var(--mc-space-12);
+  font: var(--mc-type-linha);
+  cursor: pointer;
+  gap: var(--mc-space-12);
+}
+.estudos-aulas .selecao input {
+  border-radius: var(--mc-radius-pilula);
+  cursor: pointer;
+}
+.estudos-aulas :where(.selecao > span:last-child) {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  justify-content: space-between;
+}
+.estudos-aulas :where(.selecao > span:last-child > span + span) {
+  flex: none;
+  font: var(--mc-type-legenda);
+}
+.estudos-habito {
+  display: grid;
+  gap: var(--mc-space-8);
+  justify-items: start;
+  margin-bottom: var(--mc-space-16);
+}
+.estudos-janela {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  padding: var(--mc-space-24);
+}
+.estudos-janela[open] {
+  display: flex;
+  flex-direction: column;
+}
+.estudos-janela > header {
+  flex: none;
+}
+.estudos-janela > div:not([hidden]) {
+  min-height: 0;
+  overflow: auto;
+  margin: 0 calc(-1 * var(--mc-space-24)) calc(-1 * var(--mc-space-24));
+  padding: var(--mc-space-8) var(--mc-space-24) 0;
+  scroll-padding-block: var(--mc-space-12) var(--mc-altura-rodape-dialogo);
+}
+.estudos-janela > div:not([hidden]),
+.estudos-janela form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--mc-space-16);
+}
+.estudos-janela .dialogo-rodape {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--mc-space-24));
+  min-height: 0;
+  padding-block: var(--mc-space-16);
+  background: var(--mc-superficie-painel);
+}
+.estudos-janela label:where(:not(.selecao)) {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.estudos-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.estudos-janela {
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  overflow: auto;
+}
+.estudos-habito,
+.estudos-habito form,
+.estudos-habito .campo {
+  min-width: 0;
+  max-width: 100%;
+}
+.estudos-habito .campo {
+  width: 100%;
+}
+.estudos-habito form {
+  display: grid;
+  gap: var(--mc-space-8);
+  justify-items: start;
+}
+
+.estudos-janela-sessao {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  overflow: auto;
+}
+.estudos-janela-sessao .estudos-sessao-chamada {
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+.estudos-janela-sessao textarea:focus-visible,
+.estudos-janela-sessao input:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.estudos-janela-sessao .estudos-sessao-aviso {
+  color: var(--mc-acao-horizonte);
+}
+.estudos-janela-sessao .dialogo-rodape {
+  margin: var(--mc-space-28) calc(-1 * var(--mc-space-28)) 0;
+}
+.estudos-janela-sessao fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.estudos-janela-sessao fieldset label {
+  display: flex;
+  align-items: center;
+}
+
+.estudos-meta,
+.estudos-proximas {
+  min-width: 0;
+}
+.estudos-meta p,
+.estudos-proximas p {
+  margin-top: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+}
+.estudos-meta header,
+.estudos-proximas header,
+.estudos-meta-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+}
+.estudos-meta header h2,
+.estudos-proximas header h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-10);
+  margin: 0;
+}
+.estudos-meta-linha {
+  flex-wrap: wrap;
+  margin-top: var(--mc-space-16);
+}
+.estudos-meta-linha strong {
+  font: var(--mc-type-chamada);
+}
+.estudos-meta-linha span,
+.estudos-proxima small {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.estudos-meta progress {
+  width: 100%;
+  accent-color: var(--mc-estado-confirmado);
+}
+.estudos-prova,
+.estudos-proximas ul {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  margin-top: var(--mc-space-20);
+  padding-top: var(--mc-space-16);
+}
+.estudos-prova h3,
+.estudos-proximas h3 {
+  margin: 0;
+}
+.estudos-proximas ul {
+  list-style: none;
+  padding-left: 0;
+}
+.estudos-proximas h3 {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+}
+.estudos-proximas li + li h3 {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-12);
+}
+.estudos-proxima.botao {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-10) 0;
+  border: 0;
+  border-radius: var(--mc-radius-10);
+  color: var(--mc-texto-principal);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.estudos-proxima-icone {
+  display: grid;
+  place-items: center;
+  color: var(--mc-texto-apoio);
+}
+.estudos-proxima strong,
+.estudos-proxima small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.estudos-proxima.botao:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.estudos-meta-progresso progress {
+  width: 100%;
+}
+
+.estudos-materia-topo,
+.estudos-materia-topo :where(h3),
+.estudos-materia-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  min-width: 0;
+}
+.estudos-materia-topo {
+  justify-content: space-between;
+}
+.estudos-materia-icone {
+  display: grid;
+  place-items: center;
+  color: var(--mc-texto-apoio);
+}
+.estudos-materia-acoes {
+  margin-top: var(--mc-space-8);
+}
+.estudos-janela fieldset,
+.sessao-de-estudo fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sessao-de-estudo fieldset:where(:not([hidden])) {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.sessao-de-estudo .campo-controle textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding: var(--mc-space-12) var(--mc-space-14);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+.sessao-de-estudo .campo-controle textarea:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.estudos :where(.campo, .campo-controle),
+.plano-janela :where(.campo, .campo-controle),
+.sessao-de-estudo :where(.campo, .campo-controle),
+.estudos-materia-acoes > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.estudos .campo :where(input, select),
+.plano-janela .campo :where(input, select),
+.sessao-de-estudo .campo :where(input, select) {
+  min-width: 0;
+}
+
+.estudos-janela > header {
+  margin-bottom: var(--mc-space-16);
+}
+.estudos-janela fieldset {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.estudos-janela legend {
+  margin-bottom: var(--mc-space-8);
+}
+.estudos-janela [role="alert"] {
+  margin-top: var(--mc-space-12);
+}
+.estudos-descarte {
+  display: grid;
+  gap: var(--mc-space-8);
+  margin-block-start: var(--mc-space-12);
+}
+.estudos-janela .habito-descarte,
+.plano-criar > [role="alert"],
+.plano-criar > .estudos-descarte {
+  padding: var(--mc-space-16);
+}
+.estudos-descarte > [role="alert"] {
+  margin: 0;
+}
+.estudos-descarte .rascunho-acoes,
+.estudos-janela .rascunho-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+@container estudos (max-width: 860px) {
+  .estudos-colunas,
+  .estudos-colunas[data-detalhe="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "inicio" "materias" "lateral";
+  }
+  .estudos-colunas[data-detalhe="false"] {
+    grid-template-areas: "inicio" "lateral" "materias";
+  }
+}
+@media (max-width: 740px) {
+  .estudos {
+    padding-inline: var(--mc-space-24);
+    gap: var(--mc-space-20);
+  }
+  .estudos-cabecalho {
+    min-height: 110px;
+    padding-inline: var(--mc-space-24);
+    margin-inline: calc(-1 * var(--mc-space-24));
+    gap: var(--mc-space-8);
+  }
+  .estudos-cabecalho > .botao {
+    padding-inline: var(--mc-space-12);
+  }
+}
+@container estudos (max-width: 540px) {
+  .estudos-destaque {
+    padding: var(--mc-space-16);
+    gap: var(--mc-space-18);
+    border-radius: var(--mc-radius-20);
+  }
+  .estudos-titulo {
+    flex-basis: 126px;
+  }
+  .estudos-titulo p {
+    font: var(--mc-type-legenda);
+  }
+  .estudos-colunas[data-detalhe="true"] .estudos-destaque {
+    gap: var(--mc-space-22);
+  }
+  .estudos-cabecalho:has(.estudos-titulo button) .estudos-titulo {
+    flex-basis: 100%;
+  }
+}
+@container estudos (max-width: 315px) {
+  .estudos-titulo {
+    flex-basis: 100%;
+  }
+  .estudos-destaque {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .estudos-gravura {
+    aspect-ratio: 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .estudos .botao {
+    transition: none;
+    scale: none;
+  }
+}

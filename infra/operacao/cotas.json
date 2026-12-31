@@ -1,0 +1,120 @@
+{
+  "versao": 1,
+  "consultado_em": "2026-12-27",
+  "alertas_percentuais": [70, 85],
+  "cotas": [
+    {
+      "id": "vercel_transferencia_cdn",
+      "servico": "Vercel Hobby",
+      "recurso": "Transferência de dados pela CDN",
+      "unidade": "GB",
+      "limite": 100,
+      "periodo": "ciclo",
+      "escopo": "equipe",
+      "fonte": "https://vercel.com/docs/plans/hobby",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "vercel_transferencia_origem",
+      "servico": "Vercel Hobby",
+      "recurso": "Transferência da origem",
+      "unidade": "GB",
+      "limite": 10,
+      "periodo": "ciclo",
+      "escopo": "equipe",
+      "fonte": "https://vercel.com/docs/plans/hobby",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "vercel_pedidos_cdn",
+      "servico": "Vercel Hobby",
+      "recurso": "Pedidos à CDN",
+      "unidade": "pedidos",
+      "limite": 1000000,
+      "periodo": "ciclo",
+      "escopo": "equipe",
+      "fonte": "https://vercel.com/docs/plans/hobby",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "vercel_cpu_ativa",
+      "servico": "Vercel Hobby",
+      "recurso": "Processamento ativo das funções",
+      "unidade": "CPU-h",
+      "limite": 4,
+      "periodo": "ciclo",
+      "escopo": "equipe",
+      "fonte": "https://vercel.com/docs/plans/hobby",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "vercel_memoria",
+      "servico": "Vercel Hobby",
+      "recurso": "Memória provisionada das funções",
+      "unidade": "GB-h",
+      "limite": 360,
+      "periodo": "ciclo",
+      "escopo": "equipe",
+      "fonte": "https://vercel.com/docs/plans/hobby",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "vercel_chamadas_funcoes",
+      "servico": "Vercel Hobby",
+      "recurso": "Chamadas das funções",
+      "unidade": "chamadas",
+      "limite": 1000000,
+      "periodo": "ciclo",
+      "escopo": "equipe",
+      "fonte": "https://vercel.com/docs/plans/hobby",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "neon_processamento",
+      "servico": "Neon Free",
+      "recurso": "Processamento do banco",
+      "unidade": "CU-h",
+      "limite": 100,
+      "periodo": "ciclo",
+      "escopo": "projeto",
+      "fonte": "https://neon.com/docs/introduction/plans",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "neon_saida_publica",
+      "servico": "Neon Free",
+      "recurso": "Transferência pública do banco",
+      "unidade": "GB",
+      "limite": 5,
+      "periodo": "ciclo",
+      "escopo": "projeto",
+      "fonte": "https://neon.com/docs/introduction/plans",
+      "consultado_em": "2026-12-27"
+    },
+    {
+      "id": "neon_armazenamento",
+      "servico": "Neon Free",
+      "recurso": "Armazenamento do banco",
+      "unidade": "GB",
+      "limite": 1,
+      "periodo": "continuo",
+      "escopo": "projeto",
+      "fonte": "https://neon.com/docs/introduction/plans",
+      "consultado_em": "2026-12-27"
+    }
+  ],
+  "neon_repouso": {
+    "inatividade_minutos": 5,
+    "capacidade_de_referencia_cu": 0.25,
+    "fonte": "https://neon.com/docs/guides/scale-to-zero-guide",
+    "fonte_capacidade": "https://neon.com/pricing",
+    "consultado_em": "2026-12-27"
+  },
+  "condicoes": [
+    {
+      "texto": "O plano Hobby da Vercel é restrito a uso pessoal ou não comercial.",
+      "fonte": "https://vercel.com/legal/terms",
+      "consultado_em": "2026-12-27"
+    }
+  ]
+}
