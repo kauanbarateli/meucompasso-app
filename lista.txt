@@ -1,0 +1,5 @@
+capturas: 3 · 0.2 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-67/mac-janela-1440.png
+MS-67/mac-janela-320.png
+MS-67/mac-janela-390.png

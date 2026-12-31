@@ -1,0 +1,33 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T19:01:24.012Z",
+    "duration": 11939.437,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "width": 1440,
+      "folga": 0,
+      "fundo": "rgb(48, 75, 198)"
+    },
+    {
+      "width": 390,
+      "folga": 0,
+      "fundo": "rgb(48, 75, 198)"
+    },
+    {
+      "width": 320,
+      "folga": 0,
+      "fundo": "rgb(48, 75, 198)"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a janela da imagem antes do ajuste",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
