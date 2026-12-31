@@ -1,0 +1,56 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T05:56:13.804Z",
+    "duration": 13088.857,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "estado": "com",
+      "sinais": [
+        true
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "MS-51 · foto na configuração · com",
+      "status": "expected"
+    },
+    {
+      "estado": "sem",
+      "sinais": [
+        false
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "MS-51 · foto na configuração · sem",
+      "status": "expected"
+    },
+    {
+      "estado": "ausente",
+      "sinais": [
+        "ausente"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "MS-51 · foto na configuração · ausente",
+      "status": "expected"
+    },
+    {
+      "estado": "falha",
+      "sinais": [
+        "falha"
+      ]
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "MS-51 · foto na configuração · falha",
+      "status": "expected"
+    }
+  ]
+}
