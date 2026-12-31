@@ -1,0 +1,650 @@
+.tarefas-lista {
+  container-type: inline-size;
+  min-width: 0;
+  padding: calc(var(--mc-space-14) + var(--mc-space-15)) var(--mc-space-34) var(--mc-space-64);
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-janela);
+  overflow-wrap: anywhere;
+}
+.tarefas-topo,
+.tarefas-resumo,
+.tarefas-progresso,
+.tarefas-retorno,
+.tarefas-aviso {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.tarefas-topo {
+  padding-bottom: var(--mc-space-16);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+@media (min-width: 900px) {
+  .tarefas-topo > .botao {
+    width: 177px;
+  }
+}
+.tarefas-topo h1 {
+  margin: 0;
+}
+.tarefas-topo > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+.tarefas-resumo,
+.tarefas-carregando,
+.tarefas-rede,
+.tarefas-vazia {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.tarefas-resumo {
+  /* A data chega na primeira leitura. Reserve sua linha antes de centralizar as ações. */
+  min-block-size: 1lh;
+  margin-top: var(--mc-space-4);
+  column-gap: var(--mc-space-16);
+}
+.tarefas-trilha {
+  appearance: none;
+  width: 98px;
+  height: 6px;
+  border: 0;
+  border-radius: var(--mc-space-3);
+  overflow: hidden;
+  background: var(--mc-superficie-trilha);
+  color: var(--mc-acao-horizonte);
+}
+.tarefas-trilha::-webkit-progress-bar {
+  background: var(--mc-superficie-trilha);
+}
+.tarefas-trilha::-webkit-progress-value {
+  background: var(--mc-acao-horizonte);
+}
+.tarefas-trilha::-moz-progress-bar {
+  background: var(--mc-acao-horizonte);
+}
+
+.tarefas-barra,
+.tarefas-escolhas {
+  display: flex;
+  gap: var(--mc-space-8);
+  align-items: center;
+  min-width: 0;
+}
+.tarefas-barra {
+  margin-block: var(--mc-space-24) var(--mc-space-16);
+}
+.tarefas-periodos,
+.tarefas-visualizacao {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border: 0;
+  margin: 0;
+  padding: var(--mc-space-4);
+  border-radius: var(--mc-radius-pilula);
+  background: var(--mc-superficie-menu);
+}
+.tarefas-visualizacao {
+  margin-inline-start: auto;
+}
+.tarefas-escolhas > .botao {
+  white-space: nowrap;
+  padding-inline: var(--mc-space-8);
+}
+.tarefas-barra fieldset .botao {
+  min-height: var(--mc-size-36);
+  padding: var(--mc-space-6) var(--mc-space-12);
+  color: var(--mc-texto-apoio);
+  border-radius: var(--mc-radius-pilula);
+}
+.tarefas-barra fieldset .botao[aria-pressed="true"] {
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-painel);
+}
+.tarefas-barra .campo {
+  width: 170px;
+}
+.tarefas-barra .campo-controle {
+  width: 100%;
+}
+.tarefas-barra select {
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding-inline: var(--mc-space-10) var(--mc-space-24);
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-pilula);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-acao);
+}
+.tarefas-barra .campo-seta {
+  right: var(--mc-space-8);
+}
+.tarefas-periodo,
+.tarefas-filtros .tarefas-filtros-abrir {
+  display: none;
+}
+.tarefas-filtros {
+  position: relative;
+  min-width: 0;
+}
+.tarefas-retorno,
+.tarefas-aviso {
+  margin-block: var(--mc-space-12);
+  padding: var(--mc-space-8) var(--mc-space-12);
+  background: var(--mc-superficie-painel);
+  border-radius: var(--mc-radius-12);
+  font: var(--mc-type-linha);
+}
+.tarefas-retorno {
+  position: sticky;
+  top: var(--mc-space-8);
+  z-index: 2;
+  box-shadow: var(--mc-shadow-painel);
+}
+.tarefas-retorno > :last-child {
+  margin-inline-start: auto;
+  padding-inline: var(--mc-space-8);
+}
+.tarefas-retorno > .icone {
+  color: var(--mc-estado-confirmado);
+}
+.tarefas-aviso > span {
+  flex: 1 1 180px;
+}
+.tarefas-lista > .barra-lote {
+  margin-block: var(--mc-space-12);
+}
+.tarefas-grupo h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  margin: var(--mc-space-24) 0 var(--mc-space-4);
+  font: var(--mc-type-secao);
+  letter-spacing: var(--mc-type-secao-tracking);
+}
+.tarefas-grupo h2 > span {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+  flex: none;
+}
+.tarefas-grupo ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tarefas-linha {
+  display: grid;
+  position: relative;
+  grid-template-columns: var(--mc-size-40) minmax(0, 1fr) fit-content(34%) auto auto var(
+      --mc-size-44
+    );
+  align-items: center;
+  min-height: 54px;
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  font: var(--mc-type-linha);
+}
+.tarefas-selecionar {
+  display: inline-flex;
+}
+.tarefas-nome,
+.tarefas-nome > .menu-contexto {
+  display: contents;
+}
+.tarefas-nome > .selecao,
+.tarefas-nome > .tarefas-selecionar {
+  grid-area: 1 / 1;
+  min-height: var(--mc-size-44);
+  align-items: center;
+}
+.tarefas-nome > .selecao input {
+  border-radius: var(--mc-radius-pilula);
+}
+.tarefas-nome:has(> .selecao) > .tarefas-selecionar {
+  position: absolute;
+  inset-inline-end: 100%;
+  width: var(--mc-size-24);
+}
+.tarefas-nome > .menu-contexto > .botao-icone {
+  grid-area: 1 / -2;
+  min-height: var(--mc-size-44);
+  width: 100%;
+  color: var(--mc-texto-apoio);
+}
+.tarefas-abrir,
+.tarefas-excluida {
+  grid-area: 1 / 2;
+  min-width: 0;
+  padding-block: var(--mc-space-12);
+  padding-inline: 0 var(--mc-space-8);
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.tarefas-abrir {
+  min-height: var(--mc-size-44);
+  cursor: pointer;
+  border-radius: var(--mc-radius-8);
+}
+.tarefas-abrir:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.tarefas-abrir:hover {
+  text-decoration: underline;
+}
+.tarefas-linha[data-situacao="done"] .tarefas-abrir {
+  color: var(--mc-texto-apoio);
+  text-decoration: line-through;
+}
+.tarefas-contexto {
+  grid-area: 1 / 3;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.tarefas-extra:empty {
+  display: none;
+}
+.tarefas-procedencia,
+.tarefas-prazo > [aria-hidden] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-4);
+}
+.tarefas-etiqueta[data-situacao="in_progress"] {
+  color: var(--mc-acao-horizonte);
+}
+.tarefas-situacao {
+  grid-area: 1 / 4;
+}
+.tarefas-situacao:not(:empty) {
+  margin-inline-start: var(--mc-space-12);
+}
+.tarefas-situacao .campo select {
+  width: 82px;
+  min-height: var(--mc-size-44);
+}
+.tarefas-prazo {
+  grid-area: 1 / 5;
+  font: var(--mc-type-contador);
+  text-align: end;
+  min-width: 78px;
+  padding-inline-start: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+}
+.tarefas-prazo--atrasado {
+  color: var(--mc-estado-prazo);
+}
+.tarefas-envio {
+  grid-column: 2 / -1;
+  min-width: 0;
+  padding-bottom: var(--mc-space-8);
+}
+.tarefas-adicionar {
+  margin-block: var(--mc-space-12);
+  min-height: var(--mc-size-44);
+}
+.tarefas-vazia,
+.tarefas-carregando {
+  padding-block: var(--mc-space-24);
+}
+@media (hover: hover) {
+  .tarefas-nome > .tarefas-selecionar,
+  .tarefas-situacao:not(.tarefas-restaurar) {
+    opacity: 0;
+    transition: opacity var(--mc-duracao-rapida) var(--mc-curva-padrao);
+  }
+  .tarefas-linha:is(:hover, :focus-within) :is(.tarefas-selecionar, .tarefas-situacao),
+  .tarefas-painel:has(.tarefas-selecionar input:checked) .tarefas-selecionar {
+    opacity: 1;
+  }
+}
+@media (max-width: 1100px) {
+  .tarefas-lista {
+    padding-inline: var(--mc-space-24);
+  }
+}
+@media (max-width: 720px) {
+  .tarefas-lista {
+    padding: var(--mc-space-16) var(--mc-space-16) var(--mc-space-64);
+  }
+}
+/* Com as duas ações de integração, o período vira um seletor antes dos demais filtros. */
+@container (max-width: 1290px) {
+  .tarefas-barra:has(.tarefas-escolhas > .botao ~ .botao) .tarefas-periodos {
+    display: none;
+  }
+  .tarefas-barra:has(.tarefas-escolhas > .botao ~ .botao) .tarefas-periodo {
+    display: block;
+    min-width: 0;
+  }
+}
+@container (max-width: 1120px) {
+  .tarefas-barra:has(.tarefas-escolhas > .botao) .tarefas-periodos {
+    display: none;
+  }
+  .tarefas-barra:has(.tarefas-escolhas > .botao) .tarefas-periodo {
+    display: block;
+    min-width: 0;
+  }
+}
+@container (max-width: 910px) {
+  .tarefas-periodos {
+    display: none;
+  }
+  .tarefas-periodo {
+    display: block;
+    min-width: 0;
+  }
+}
+/* A integração acrescenta dois botões. Junto com os filtros passam ao menu. */
+@container (max-width: 1060px) {
+  .tarefas-filtros .tarefas-filtros-abrir {
+    display: flex;
+    gap: var(--mc-space-4);
+    min-height: var(--mc-size-44);
+    min-width: var(--mc-size-44);
+    padding-inline: var(--mc-space-6);
+  }
+  .tarefas-escolhas {
+    display: none;
+    position: absolute;
+    z-index: 12;
+    inset-block-start: calc(100% + var(--mc-space-4));
+    inset-inline-end: 0;
+    width: min(250px, 100cqi);
+    padding: var(--mc-space-12);
+    border-radius: var(--mc-radius-12);
+    background: var(--mc-superficie-painel);
+    border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+    box-shadow: var(--mc-shadow-painel);
+  }
+  .tarefas-escolhas[data-abertos="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tarefas-escolhas .campo {
+    width: 100%;
+  }
+}
+@container (min-width: 691px) and (max-width: 1060px) {
+  .tarefas-filtros:not(:has(.tarefas-escolhas > .botao)) {
+    .tarefas-filtros-abrir {
+      display: none;
+    }
+    .tarefas-escolhas {
+      display: flex;
+      position: static;
+      width: auto;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    .campo {
+      width: 170px;
+    }
+  }
+}
+@container (max-width: 690px) {
+  .tarefas-periodo {
+    flex: 1 1 128px;
+    max-width: 170px;
+  }
+  .tarefas-barra .tarefas-periodo .campo {
+    width: 100%;
+  }
+  .tarefas-filtros {
+    flex: none;
+  }
+  .tarefas-visualizacao .icone {
+    display: none;
+  }
+  .tarefas-barra,
+  .tarefas-resumo {
+    gap: var(--mc-space-4);
+  }
+  .tarefas-barra fieldset .botao {
+    padding-inline: var(--mc-space-6);
+    min-height: var(--mc-size-44);
+  }
+  .tarefas-nome:has(> .selecao) > .tarefas-selecionar:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tarefas-nome:has(> .selecao) > .tarefas-selecionar:focus-within {
+    position: static;
+    grid-area: 1 / 1;
+    background: var(--mc-superficie-janela);
+    z-index: 1;
+  }
+  .tarefas-linha {
+    grid-template-columns: 36px minmax(0, 1fr) auto var(--mc-size-44);
+  }
+  /* No celular, abriu a seleção pelo menu ou teclado: mostre o que já foi marcado
+     e mantenha a caixa de conclusão ao lado, com alvo próprio. */
+  .tarefas-painel:has(.tarefas-selecionar input:checked)
+    .tarefas-linha:has(.tarefas-nome > .selecao) {
+    padding-inline-start: var(--mc-size-36);
+  }
+  .tarefas-painel:has(.tarefas-selecionar input:checked)
+    .tarefas-nome:has(> .selecao)
+    > .tarefas-selecionar {
+    position: absolute;
+    inset-inline-end: 100%;
+    width: var(--mc-size-36);
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .tarefas-contexto {
+    grid-area: 2 / 2 / auto / -1;
+    column-gap: var(--mc-space-8);
+  }
+  .tarefas-contexto:has(
+    .tarefas-procedencia,
+    .tarefas-extra:not(:empty),
+    .tarefas-etiqueta:not(.leitor)
+  ) {
+    padding-bottom: var(--mc-space-8);
+  }
+  .tarefas-situacao:not(.tarefas-restaurar) {
+    display: none;
+  }
+  .tarefas-situacao.tarefas-restaurar {
+    grid-area: 1 / 3 / auto / -1;
+  }
+  .tarefas-prazo {
+    grid-area: 1 / 3;
+    min-width: 0;
+    max-width: 95px;
+  }
+  .tarefas-linha:has(.tarefas-restaurar) .tarefas-prazo {
+    grid-area: 3 / 2;
+    text-align: start;
+    padding: 0;
+  }
+}
+/* Nessa faixa o progresso pode quebrar abaixo da data. As ações ficam junto do título. */
+@container (420px < width <= 690px) {
+  .tarefas-topo {
+    align-items: flex-start;
+  }
+}
+@container (max-width: 420px) {
+  .tarefas-topo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .tarefas-topo > .botao {
+    grid-column: -2;
+    padding-inline: var(--mc-space-8);
+  }
+  .tarefas-topo > :first-child {
+    display: contents;
+  }
+  .tarefas-topo .tarefas-resumo {
+    grid-area: 2 / 1 / auto / -1;
+    margin: 0;
+    column-gap: var(--mc-space-12);
+  }
+  .tarefas-trilha {
+    width: var(--mc-size-40);
+  }
+  .tarefas-periodo select {
+    font: var(--mc-type-legenda-forte);
+    padding-inline-start: var(--mc-space-6);
+  }
+}
+.tarefa-lateral.dialogo {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(512px, 100vw);
+  max-width: none;
+  max-height: none;
+  height: 100dvh;
+  border-radius: var(--mc-radius-24) 0 0 var(--mc-radius-24);
+}
+.tarefa-lateral > .tarefa-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.tarefa-editor > .dialogo-cabecalho {
+  padding: var(--mc-space-24) var(--mc-space-25) var(--mc-space-24) var(--mc-space-28);
+  align-items: start;
+}
+.tarefa-editor > .dialogo-corpo {
+  padding-inline: var(--mc-space-28);
+  padding-block-end: var(--mc-space-16);
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--mc-space-18);
+}
+.tarefa-edicao:not([hidden]) {
+  display: contents;
+}
+.tarefa-editor > .dialogo-rodape {
+  padding: var(--mc-space-20) var(--mc-space-24);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.tarefa-editor > .dialogo-rodape > :last-child {
+  justify-self: end;
+  margin-inline-start: auto;
+}
+.tarefa-prazos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mc-space-12);
+}
+.tarefa-lateral textarea {
+  width: 100%;
+  min-height: 110px;
+  background: var(--mc-superficie-campo);
+  color: var(--mc-texto-principal);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-12);
+  padding: var(--mc-space-10);
+  font: inherit;
+}
+.tarefa-titulo-controle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 160px;
+}
+.tarefa-titulo-controle .tarefa-titulo-medida,
+.tarefa-lateral .tarefa-titulo-controle textarea {
+  grid-area: 1 / 1;
+  min-height: var(--mc-size-44);
+  padding: var(--mc-space-10) var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  font: var(--mc-type-linha-forte);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tarefa-titulo-controle .tarefa-titulo-medida {
+  visibility: hidden;
+  pointer-events: none;
+}
+.tarefa-lateral .tarefa-titulo-controle textarea {
+  height: 100%;
+  resize: none;
+}
+.tarefa-lateral textarea:focus-visible,
+.tarefa-prazos input:is([type="date"], [type="time"]):focus {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.tarefa-acoes {
+  display: flex;
+  gap: var(--mc-space-8);
+  flex-wrap: wrap;
+}
+.tarefa-editor > .dialogo-corpo .tarefa-concluida {
+  color: var(--mc-estado-confirmado);
+  font: var(--mc-type-acao);
+}
+.tarefa-alerta {
+  padding: var(--mc-space-16);
+  background: var(--mc-superficie-alerta);
+  border-radius: var(--mc-radius-12);
+  overflow-wrap: anywhere;
+}
+.tarefa-alerta fieldset {
+  min-inline-size: 0;
+  margin-block: var(--mc-space-12);
+  border-color: var(--mc-controle-contorno);
+}
+.tarefa-alerta label {
+  display: block;
+}
+
+@media (max-width: 720px) {
+  .tarefa-lateral.dialogo {
+    width: 100vw;
+    border-radius: 0;
+  }
+}
+@media (max-width: 380px) {
+  .tarefa-prazos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* No painel lateral os botões de texto encostam à esquerda, alinhados com os campos. */
+.tarefa-editor > .dialogo-corpo > .botao,
+.tarefa-editor > .dialogo-corpo .tarefa-edicao > .botao {
+  justify-self: start;
+}
+.tarefa-editor > .dialogo-corpo > .botao--texto,
+.tarefa-editor > .dialogo-corpo .tarefa-edicao > .botao--texto {
+  margin-inline-start: calc(-1 * var(--mc-space-12));
+}
+
+.tarefa-origem-projeto {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  margin: var(--mc-space-4) 0 0;
+}
