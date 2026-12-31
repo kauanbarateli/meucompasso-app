@@ -1,0 +1,27 @@
+{
+  "name": "@app/captura",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contrato": "./contrato.ts",
+    "./dominio": "./dominio.ts",
+    "./interface": "./interface.tsx",
+    "./local": "./local.ts",
+    "./servidor": "./servidor.ts"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "@app/sync": "workspace:*",
+    "@app/ui": "workspace:*",
+    "kysely": "0.29.10",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}
