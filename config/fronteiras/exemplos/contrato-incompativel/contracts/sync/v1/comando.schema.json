@@ -1,0 +1,1 @@
+{ "type": "object", "required": ["command", "operation_id"] }
