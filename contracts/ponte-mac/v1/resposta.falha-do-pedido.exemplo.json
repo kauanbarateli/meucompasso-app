@@ -1,0 +1,9 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": false,
+  "request_id": "00000000-0000-7000-8000-000000000001",
+  "error": {
+    "code": "indisponivel",
+    "message": "Não foi possível concluir agora. Tente de novo."
+  }
+}
