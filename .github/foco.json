@@ -1,0 +1,1 @@
+{"roteiros": ["painel.spec.ts", "painel-inicial.spec.ts", "movimento.spec.ts", "perfis-organizar.spec.ts", "agenda.spec.ts", "biblioteca.spec.ts", "tela-estreita.spec.ts"], "projetos": ["memoria", "safari"], "casos": "confirmação|intervalo|tamanho|medida|largura|janela|alinha|posição|alvo|estreit|segundo destino|sem movimento|o atalho abre|arrast|reorden"}
