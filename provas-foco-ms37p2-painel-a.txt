@@ -1,0 +1,4 @@
+provas/foco-ms37p2-painel-a (83b6a4f17cbdfae04ff8dc5a49b3b5073bb63bca): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 387 s, 97 passaram, 0 falharam, 12 pulados
