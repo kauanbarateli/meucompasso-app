@@ -1,0 +1,1 @@
+{"roteiros": ["perfis-organizar.spec.ts", "rasc-projetos.spec.ts", "painel-inicial.spec.ts"], "casos": "organização alinhada|na troca, cancelar|perfil do Painel protege|perfil conserva o nome|mover e ocultar no primeiro acesso", "projetos": ["memoria", "safari", "next", "next-safari"]}
