@@ -1,0 +1,6 @@
+provas/foco-ms43-edicao-mac (575d48ea14cb3a4143dbe0814c3b465cfe802262): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 112 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"nome":"ms43-edicao","porProjeto":{"mac-chromium":{"ok":1,"falha":0,"pulado":0,"oscilou":0},"mac-webkit":{"ok":1,"falha":0,"pulado":0,"oscilou":0}}}
+  medida 1x passou {"stats":{"startTime":"2026-12-31T02:47:30.691Z","duration":22313.35,"expected":2,"skipped":0,"unexpected":0,"flaky":0},"fora":0,"faltam":[]}
