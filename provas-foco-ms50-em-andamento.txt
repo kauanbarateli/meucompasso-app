@@ -1,0 +1,5 @@
+provas/foco-ms50-em-andamento (bf288089e80041396f0b35bd370aa3b23224a407): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 98 s, 3 passaram, 0 falharam, 0 pulados
+  medida 3x passou {"chamadasDaTela":["leituraAtual","registrarLeitura","leituraAtual","resumoDaBiblioteca","estanteDaBiblioteca","historicoDeLeitura","resumoDaBiblioteca","estanteDaBiblioteca","historicoDeLeitura"],"sessao":"andando","versao":1,"mesmoInicio":true,"pagina":105}
