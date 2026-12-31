@@ -1,0 +1,4 @@
+provas/foco-ms69-gestos (eebaba564d75ca3c01d71b646edea3d0d07eaf73): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 152 s, 13 passaram, 0 falharam, 5 pulados
