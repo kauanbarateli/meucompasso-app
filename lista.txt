@@ -1,0 +1,26 @@
+capturas: 24 · 1.9 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+chromium-ausente-estante-grafite-1024.png
+chromium-ausente-leitura-grafite-1024.png
+chromium-ausente-livro-grafite-1024.png
+chromium-ausente-painel-grafite-1024.png
+chromium-corrompida-estante-grafite-1024.png
+chromium-corrompida-leitura-grafite-1024.png
+chromium-corrompida-livro-grafite-1024.png
+chromium-corrompida-painel-grafite-1024.png
+chromium-sem-sinal-estante-grafite-1024.png
+chromium-sem-sinal-leitura-grafite-1024.png
+chromium-sem-sinal-livro-grafite-1024.png
+chromium-sem-sinal-painel-grafite-1024.png
+webkit-ausente-estante-grafite-1440.png
+webkit-ausente-leitura-grafite-1440.png
+webkit-ausente-livro-grafite-1440.png
+webkit-ausente-painel-grafite-1440.png
+webkit-corrompida-estante-grafite-1440.png
+webkit-corrompida-leitura-grafite-1440.png
+webkit-corrompida-livro-grafite-1440.png
+webkit-corrompida-painel-grafite-1440.png
+webkit-sem-sinal-estante-grafite-1440.png
+webkit-sem-sinal-leitura-grafite-1440.png
+webkit-sem-sinal-livro-grafite-1440.png
+webkit-sem-sinal-painel-grafite-1440.png
