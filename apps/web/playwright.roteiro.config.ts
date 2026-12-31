@@ -11,6 +11,11 @@ import {
 } from "@app/testes/portas";
 import { defineConfig, devices } from "@playwright/test";
 import type { OpcoesDoRoteiro } from "./roteiro/casca.ts";
+import {
+  COM_DATA_DE_HOJE,
+  rodadaComDataDeHoje,
+  roteirosDaPasta,
+} from "./roteiro/relogio-das-capturas.ts";
 
 const { roteiroNext, roteiroMemoria, roteiroComEnvio } = portas();
 const NEXT = origemDoRoteiro();
@@ -39,7 +44,12 @@ const AMBIENTE_DE_USO = {
 // Antes de o Playwright subir os servidores; os trabalhadores releem este arquivo com eles no ar.
 if (process.env.TEST_WORKER_INDEX === undefined) {
   await exigirPortasLivres(roteiroNext, roteiroMemoria, ...(emUso ? [] : [roteiroComEnvio]));
+  const pasta = new URL("./roteiro/", import.meta.url).pathname;
+  if (rodadaComDataDeHoje(process.argv.slice(2), roteirosDaPasta(pasta))) {
+    process.env[COM_DATA_DE_HOJE] = "1";
+  }
 }
+const dataFixa = process.env.CAPTURAS === "1" && !process.env[COM_DATA_DE_HOJE];
 
 function servidorNext(porta: number, origem: string, ambiente: Record<string, string> = {}) {
   return {
@@ -47,7 +57,7 @@ function servidorNext(porta: number, origem: string, ambiente: Record<string, st
     env: {
       DIAGNOSTICO_ATIVO: "1",
       ARQUIVOS_SIMULADOS: "1",
-      ...(process.env.CAPTURAS === "1" && {
+      ...(dataFixa && {
         NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=./roteiro/relogio-de-capturas.cjs`,
       }),
       ...ambiente,

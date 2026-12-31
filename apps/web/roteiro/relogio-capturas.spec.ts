@@ -1,4 +1,4 @@
-// capturas: MS-60 --project=next
+// capturas: MS-60 --project=next --data-de-hoje
 // O serviço comum das capturas com o relógio de hoje: a entrada vale e a tela vê o mesmo dia.
 import { capturarParaAprovacao } from "./capturas.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
