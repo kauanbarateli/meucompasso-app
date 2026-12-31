@@ -1,0 +1,4 @@
+provas/foco-tipos-ms74-tipos2 (e8a6b466803880ee7c2935a6c2f96d27b4f2516b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
