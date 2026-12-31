@@ -16,7 +16,7 @@ O livro cadastrado só tinha a capa ilustrada, e o tempo de leitura era digitado
 
 ### Leitura em andamento
 
-- **Fica na linha do livro** (`works.reading_session`), uma por pessoa, garantida por índice único. Não há tabela nova: é estado de passagem, que some quando a leitura termina ou é descartada.
+- **Fica na linha do livro** (`works.reading_session`), uma por pessoa: começar toma a trava forte da conta, e dois aparelhos começando juntos entram em fila. Um índice único não entra em tabela que já existe. Não há tabela nova: é estado de passagem, que some quando a leitura termina ou é descartada.
 - **O tempo é do relógio do serviço.** Guarda-se o que já foi contado e a hora do último toque. Fechar o app não para nem zera; abrir de novo mostra o mesmo cronômetro.
 - **O fim cria um registro de leitura comum**, com o mesmo identificador da sessão, pelo comando que já existia e na mesma transação. Página recusada deixa a leitura aberta. Repetir o envio devolve o mesmo recibo, sem segundo registro.
 - **Os minutos podem ser corrigidos no fim.** Sem correção, vale o cronômetro arredondado, no mínimo 1.
@@ -26,7 +26,7 @@ O livro cadastrado só tinha a capa ilustrada, e o tempo de leitura era digitado
 
 ## Compatibilidade
 
-- A migração só acrescenta duas colunas opcionais, um `CHECK` e um índice. A versão no ar grava livro sem citar as colunas e continua valendo.
+- A migração só acrescenta duas colunas opcionais e um `CHECK` em cada uma, em duas etapas (`NOT VALID` e `VALIDATE`). A versão no ar grava livro sem citar as colunas e continua valendo.
 - A versão no ar exclui livro sem limpar a leitura em andamento dele. A sessão de livro excluído não aparece, e começar outra leitura a retira.
 - Os campos novos das respostas são opcionais, e o app do Mac já instalado os ignora. `busca_de_capas` só vem quando a busca está ligada.
 - Os comandos e as consultas da sessão e da procura são só do aplicativo: não entram nos conectores nem na integração.
