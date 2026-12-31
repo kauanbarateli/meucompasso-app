@@ -1,0 +1,4 @@
+provas/foco-ms43-regras-a (939f4f7cd88d360616cb3cf4d25339f85aa274ba): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 39 s, 147 passaram, 0 falharam, 0 pulados
