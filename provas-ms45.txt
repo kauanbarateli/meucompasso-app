@@ -1,13 +1,15 @@
-provas/ms45 (ac74a572d0e32772600c0327543f5d54eb249e75): VERMELHO
-minutos: 121
+provas/ms45 (a0d348f564b68a0333e825a457e2b589208cc5ef): VERMELHO
+minutos: 129
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: success, 35 s
-roteiro-1de4: success, 1569 s (preparo 72 s), 602 passaram, 0 falharam, 321 pulados
-roteiro-2de4: success, 1481 s (preparo 70 s), 602 passaram, 0 falharam, 435 pulados
-roteiro-3de4: success, 1725 s (preparo 74 s), 736 passaram, 0 falharam, 424 pulados
-roteiro-4de4: success, 1210 s (preparo 60 s), 579 passaram, 0 falharam, 525 pulados
-testes-1de2: failure, 408 s (preparo 17 s), 3955 passaram, 15 falharam, 144 pulados
-  apps/mac/tests/dados-do-painel.test.ts › capa guardada no Mac usa a miniatura da conta ativa sem rede, mas não após recusa de sessão ⇒ Error: expected FalhaDeDados: Falha sintética { …(3) } to match object { codigo: 'sem_internet' } (3 matching properties omitted from actual) at Assertion.__VITEST_REJECTS__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@type
+compilacao: success, 33 s
+roteiro-1de4: success, 1420 s (preparo 62 s), 598 passaram, 0 falharam, 528 pulados
+roteiro-2de4: failure, 1606 s (preparo 68 s), 669 passaram, 1 falharam, 344 pulados
+  [next] transcricao.spec.ts › rascunho da fala sobrevive à busca e à troca de página ⇒ Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for locator('#menu-destinos').getByRole('link', { name: 'Drive', exact: true }) 585 | async function abrirReuniao(page: Page) { 586 | await page.getByRole("button", { name: "Abrir menu", e
+roteiro-3de4: success, 1736 s (preparo 65 s), 578 passaram, 0 falharam, 390 pulados
+roteiro-4de4: failure, 1400 s (preparo 67 s), 671 passaram, 2 falharam, 443 pulados
+  [next] botoes-de-foto.spec.ts › com o serviço de verdade › foto e capa: o envio some sem armazenamento e o que existe continua removível ⇒ Error: response.json: Protocol error (Network.getResponseBody): No resource with given identifier found Response body is not available for a response that was navigated away from. Read response.body() before triggering any navigation. 17 | page 18 | .waitForResponse(SINAL) > 19 | .then(async (respos
+  [next] botoes-de-foto.spec.ts › com o serviço de verdade › com armazenamento, mas a resposta vem sem o sinal: não há botão, nem pelo que foi lido antes ⇒ Error: apiResponse.json: Response has been disposed 143 | "a resposta vem sem o sinal": async (rota: Route) => { 144 | const resposta = await rota.fetch(); > 145 | const corpo = await resposta.json(); | ^ 146 | const { photo_available: _sinal, ...resto } = corpo.data; 147 | await rota.fulfill({ resp
+testes-1de2: failure, 680 s (preparo 22 s), 3843 passaram, 14 falharam, 90 pulados
   infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:77:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
   infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
   infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
@@ -22,5 +24,5 @@ testes-1de2: failure, 408 s (preparo 17 s), 3955 passaram, 15 falharam, 144 pula
   infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
   infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
   infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
-testes-2de2: success, 546 s (preparo 20 s), 3858 passaram, 0 falharam, 88 pulados
-tipos: success, 30 s
+testes-2de2: success, 626 s (preparo 21 s), 3971 passaram, 0 falharam, 142 pulados
+tipos: success, 38 s
