@@ -1,0 +1,9 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": true,
+  "data": {
+    "cadastro": "aberto",
+    "textos": [{ "documento": "termos", "versao": 2 }],
+    "envio": "desligado"
+  }
+}
