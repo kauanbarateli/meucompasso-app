@@ -1,0 +1,4 @@
+provas/foco-ms70-aceite (541fea8ee3c8a83d4b74236b1d9691fc00d6a582): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 78 s, 1 passaram, 0 falharam, 0 pulados
