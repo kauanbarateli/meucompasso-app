@@ -1,0 +1,4 @@
+provas/foco-l4j3-biblioteca-memoria (c21a6baf17bce130aee6b1898706149f1ea7ed00): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 128 s, 26 passaram, 0 falharam, 14 pulados
