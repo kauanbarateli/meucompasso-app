@@ -1,0 +1,15 @@
+provas/foco-ms48-ordem (95fb5d1ae53ec334d1ac50755e4e35703b5444c6): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 163 s, 2 passaram, 0 falharam, 0 pulados
+  medida 48x passou {"motor":"chromium","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY,dom:done/tarefa","resultado":"titulo"}
+  medida 47x passou {"motor":"chromium","acao":"desfazerExclusao","passos":"dom:-/BUTTON,dom:-/BODY,dom:-/H1,dom:open/H1,foco:open/H1","resultado":"H1"}
+  medida 47x passou {"motor":"webkit","acao":"desfazerExclusao","passos":"dom:-/BUTTON,dom:-/BODY,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 45x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
+  medida 40x passou {"motor":"webkit","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY","resultado":"titulo"}
+  medida 27x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 21x passou {"motor":"webkit","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY,dom:open/tarefa","resultado":"titulo"}
+  medida 8x passou {"motor":"webkit","acao":"concluir","passos":"dom:open/INPUT,dom:done/BODY,foco:done/BODY,dom:done/tarefa","resultado":"titulo"}
+  medida 3x passou {"motor":"chromium","acao":"desfazerConclusao","passos":"dom:done/BUTTON,dom:open/BUTTON,dom:open/BODY,foco:open/BODY","resultado":"titulo"}
+  medida 1x passou {"motor":"chromium","acao":"desfazerExclusao","passos":"dom:-/BUTTON,dom:-/BODY,dom:open/BODY,dom:open/tarefa,foco:open/tarefa","resultado":"titulo"}
+  medida 1x passou {"motor":"webkit","acao":"desfazerExclusao","passos":"dom:-/BUTTON,dom:-/BODY,foco:-/BODY,dom:open/H1","resultado":"H1"}
