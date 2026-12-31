@@ -1,0 +1,1 @@
+{"testes": ["packages/cliente/tests/mac.test.ts", "packages/cliente/tests/privadas.test.ts", "packages/sync/tests/correcao-apos-resposta-perdida.test.ts", "apps/web/tests/inventario-mc30-02.test.ts", "apps/web/tests/lote-sozinhas.test.ts"]}
