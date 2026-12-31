@@ -1,0 +1,4 @@
+provas/foco-l4j3-biblioteca-safari (171f09c6b23ea496b52636917711f1241d94e659): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 189 s, 26 passaram, 0 falharam, 14 pulados
