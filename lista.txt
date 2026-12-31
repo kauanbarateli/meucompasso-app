@@ -1,0 +1,34 @@
+capturas: 32 · 2.9 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-68/04-menu-000.png
+MS-68/04-menu-001.png
+MS-68/04-menu-002.png
+MS-68/04-menu-003.png
+MS-68/04-menu-004.png
+MS-68/04-menu-005.png
+MS-68/04-menu-006.png
+MS-68/04-menu-007.png
+MS-68/04-menu-008.png
+MS-68/04-menu-009.png
+MS-68/04-menu-010.png
+MS-68/04-menu-011.png
+MS-68/04-menu-012.png
+MS-68/09-pasta-000.png
+MS-68/09-pasta-001.png
+MS-68/09-pasta-002.png
+MS-68/09-pasta-003.png
+MS-68/09-pasta-004.png
+MS-68/09-pasta-005.png
+MS-68/09-pasta-006.png
+MS-68/09-pasta-007.png
+MS-68/09-pasta-008.png
+MS-68/09-pasta-009.png
+MS-68/09-pasta-010.png
+MS-68/09-pasta-011.png
+MS-68/09-pasta-012.png
+MS-68/09-pasta-013.png
+MS-68/09-pasta-014.png
+MS-68/09-pasta-015.png
+MS-68/09-pasta-016.png
+MS-68/09-pasta-017.png
+MS-68/09-pasta-018.png
