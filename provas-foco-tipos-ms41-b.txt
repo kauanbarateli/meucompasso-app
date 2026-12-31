@@ -1,0 +1,4 @@
+provas/foco-tipos-ms41-b (85894671993cf9b21b9f0a83f7af40308cff9589): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 40 s
