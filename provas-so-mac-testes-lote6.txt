@@ -1,0 +1,6 @@
+provas/so-mac-testes-lote6 (6622a2b5db29fc664bf83fdabbd3845ce081e10a): VERMELHO
+minutos: 12
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: failure, 693 s, 440 passaram, 2 falharam, 73 pulados
+  apps/mac/tests/armazenamento-do-navegador.test.ts › não acrescenta armazenamento do navegador fora dos usos conhecidos ⇒ AssertionError: expected [ …(16) ] to deeply equal [ …(14) ] at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/armazenamento-do-navegador.test.ts:104:23 at async file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.
+  apps/mac/tests/paridade-das-cascas.test.ts › os registros das duas cascas têm as mesmas seções de Ajustes, fora as exceções ⇒ AssertionError: expected [ { id: 'perfil', …(7) }, …(12) ] to deeply equal [ { id: 'perfil', …(7) }, …(12) ] at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-das-cascas.test.ts:57:74 at file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5
