@@ -1,0 +1,5 @@
+capturas: 3 · 0.3 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+busca-claro-1440.png
+ritmo-claro-1024.png
+vincular-claro-1024.png
