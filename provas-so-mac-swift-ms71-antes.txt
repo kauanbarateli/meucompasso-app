@@ -1,0 +1,11 @@
+provas/so-mac-swift-ms71-antes (f2000ead29669acf401f60220e0241caf6431ce3): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 254 s, 527 passaram, 2 falharam, 1 pulados
+  CascaTests.CapturaComCopiaTrancadaTests › testAChaveQuePrendeDepoisDaLeituraTambemEDita
+  CascaTests.CapturaComCopiaTrancadaTests › testComAChavePresaACapturaDizOndeLiberar
+  CapturaComCopiaTrancadaTests.swift:93: error: -[CascaTests.CapturaComCopiaTrancadaTests testAChaveQuePrendeDepoisDaLeituraTambemEDita] : XCTAssertEqual failed: ("Não foi possível confirmar a guarda. Seu texto continua aqui.") is not equal to ("Falta liberar a chave da cópia deste Mac, em Ajustes.")
+  CapturaComCopiaTrancadaTests.swift:69: error: -[CascaTests.CapturaComCopiaTrancadaTests testComAChavePresaACapturaDizOndeLiberar] : XCTAssertEqual failed: ("1") is not equal to ("0")
+  CapturaComCopiaTrancadaTests.swift:70: error: -[CascaTests.CapturaComCopiaTrancadaTests testComAChavePresaACapturaDizOndeLiberar] : XCTAssertEqual failed: ("") is not equal to ("Falta liberar a chave da cópia deste Mac, em Ajustes.")
+  CapturaComCopiaTrancadaTests.swift:74: error: -[CascaTests.CapturaComCopiaTrancadaTests testComAChavePresaACapturaDizOndeLiberar] : XCTAssertEqual failed: ("") is not equal to ("Falta liberar a chave da cópia deste Mac, em Ajustes.")
+  CapturaComCopiaTrancadaTests.swift:75: error: -[CascaTests.CapturaComCopiaTrancadaTests testComAChavePresaACapturaDizOndeLiberar] : XCTAssertEqual failed: ("") is not equal to ("Ideia sintética")
