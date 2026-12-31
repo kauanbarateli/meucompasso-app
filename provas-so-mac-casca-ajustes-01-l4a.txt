@@ -1,0 +1,4 @@
+provas/so-mac-casca-ajustes-01-l4a (8fb595ab5844bd18dcec6f5cbdf056007673306b): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
