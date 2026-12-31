@@ -1,0 +1,6489 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T12:59:18.788Z",
+    "duration": 45611.405000000006,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nome": "projetos-1-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-1-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-1-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            860,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                285.5,
+                107,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                375.4,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                453.3,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            684.2,
+            579,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          170,
+          297.2,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          152,
+          345,
+          262.3,
+          126
+        ],
+        [
+          366.3,
+          287.2,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-1-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            860,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                285.5,
+                107,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                375.4,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                453.3,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            684.2,
+            579,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          170,
+          297.2,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          152,
+          345,
+          262.3,
+          126
+        ],
+        [
+          366.3,
+          287.2,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-1-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                285.5,
+                107,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                375.4,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                453.3,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-1-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                285.5,
+                107,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                375.4,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                453.3,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-confirmar-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-confirmar-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-confirmar-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                285.5,
+                107,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                375.4,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                453.3,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-confirmar-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 projeto selecionadoArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                285.5,
+                107,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                375.4,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                453.3,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 projeto selecionado",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            135.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-3-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-3-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-3-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            860,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                303.1,
+                107,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                393.1,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                471,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            684.2,
+            579,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          170,
+          297.2,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          152,
+          345,
+          262.3,
+          126
+        ],
+        [
+          366.3,
+          287.2,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-3-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            860,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                303.1,
+                107,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                393.1,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                471,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            684.2,
+            579,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          170,
+          297.2,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          152,
+          345,
+          262.3,
+          126
+        ],
+        [
+          366.3,
+          287.2,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-3-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                303.1,
+                107,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                393.1,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                471,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-3-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                303.1,
+                107,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                393.1,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                471,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-menu-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-menu-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            203,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                16,
+                231,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                106,
+                231,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.9,
+                231,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            203,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            38,
+            1430,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          56,
+          425.8,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          38,
+          489.6,
+          321,
+          143.8
+        ],
+        [
+          311,
+          415.8,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-menu-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                303.1,
+                107,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                393.1,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                471,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "nome": "projetos-menu-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 projetos selecionadosArquivarExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            107,
+            1156,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                303.1,
+                107,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                393.1,
+                107,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                471,
+                107,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 projetos selecionados",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            119,
+            153.1,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Não foi possível ler os materiais recentes.",
+          "classe": "",
+          "pos": [
+            865,
+            637.7,
+            264.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": [
+        [
+          183.5,
+          303,
+          20,
+          20
+        ],
+        "rgba(0, 0, 0, 0)",
+        "rgb(16, 25, 55)",
+        [
+          165.5,
+          370.1,
+          334,
+          149.6
+        ],
+        [
+          451.5,
+          293,
+          40,
+          40
+        ]
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de projetos",
+      "status": "unexpected"
+    },
+    {
+      "nome": "notas-1-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 nota selecionadaArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            24,
+            226,
+            342,
+            124
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                24,
+                254,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                114,
+                254,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                191.9,
+                254,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                24,
+                306,
+                159,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                191,
+                306,
+                66.8,
+                44
+              ],
+              "rgb(241, 241, 237)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 nota selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            24,
+            226,
+            117.6,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-1-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 nota selecionadaArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            24,
+            226,
+            342,
+            124
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                24,
+                254,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                114,
+                254,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                191.9,
+                254,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                24,
+                306,
+                159,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                191,
+                306,
+                66.8,
+                44
+              ],
+              "rgb(48, 49, 55)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 nota selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            24,
+            226,
+            117.6,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-1-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 nota selecionadaArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            128,
+            164,
+            864,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                265.6,
+                164,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                355.5,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                433.4,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                567.8,
+                164,
+                159,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                734.8,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(241, 241, 237)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 nota selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            128,
+            176,
+            117.6,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-1-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 nota selecionadaArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            128,
+            164,
+            864,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                265.6,
+                164,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                355.5,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                433.4,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                567.8,
+                164,
+                159,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                734.8,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(48, 49, 55)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 nota selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            128,
+            176,
+            117.6,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-1-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 nota selecionadaArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            184,
+            164,
+            1168,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                321.6,
+                164,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                411.5,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                489.4,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                623.8,
+                164,
+                159,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                790.8,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(241, 241, 237)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 nota selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            184,
+            176,
+            117.6,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-1-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1 nota selecionadaArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            184,
+            164,
+            1168,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                321.6,
+                164,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                411.5,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                489.4,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                623.8,
+                164,
+                159,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                790.8,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(48, 49, 55)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 nota selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            184,
+            176,
+            117.6,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-3-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 notas selecionadasArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            24,
+            226,
+            342,
+            124
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                24,
+                254,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                114,
+                254,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                191.9,
+                254,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                24,
+                306,
+                159,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                191,
+                306,
+                66.8,
+                44
+              ],
+              "rgb(241, 241, 237)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 notas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            24,
+            226,
+            135.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-3-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 notas selecionadasArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            24,
+            226,
+            342,
+            124
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                24,
+                254,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                114,
+                254,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                191.9,
+                254,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                24,
+                306,
+                159,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                191,
+                306,
+                66.8,
+                44
+              ],
+              "rgb(48, 49, 55)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 notas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            24,
+            226,
+            135.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-3-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 notas selecionadasArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            128,
+            164,
+            864,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                283.2,
+                164,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                373.2,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                451.1,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                585.5,
+                164,
+                159,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                752.5,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(241, 241, 237)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 notas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            128,
+            176,
+            135.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-3-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 notas selecionadasArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            128,
+            164,
+            864,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                283.2,
+                164,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                373.2,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                451.1,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                585.5,
+                164,
+                159,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                752.5,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(48, 49, 55)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 notas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            128,
+            176,
+            135.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-3-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 notas selecionadasArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            184,
+            164,
+            1168,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                339.2,
+                164,
+                82,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                429.2,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                507.1,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                641.5,
+                164,
+                159,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                808.5,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(241, 241, 237)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 notas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            184,
+            176,
+            135.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "notas-3-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3 notas selecionadasArquivarExcluirLimpar seleçãoDestinoEscolha o destinoNotas rápidasMover",
+          "classe": "barra-lote",
+          "pos": [
+            184,
+            164,
+            1168,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Arquivar",
+              [
+                339.2,
+                164,
+                82,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                429.2,
+                164,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                507.1,
+                164,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha o destinoNotas ",
+              [
+                641.5,
+                164,
+                159,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                808.5,
+                164,
+                66.8,
+                44
+              ],
+              "rgb(48, 49, 55)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 notas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            184,
+            176,
+            135.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de notas",
+      "status": "expected"
+    },
+    {
+      "nome": "tarefas-1-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            289,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                317,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                317,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                317,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            289,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-1-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            289,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                317,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                317,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                317,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            289,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-1-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            190,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                266.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                356,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                433.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-1-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            190,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                266.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                356,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                433.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-1-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            190,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                276.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                366,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                443.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-1-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            190,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                276.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                366,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                443.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-3-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 tarefas selecionadasConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            289,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                317,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                317,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                317,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 tarefas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            289,
+            144.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-3-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "3 tarefas selecionadasConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            289,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                317,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                317,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                317,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 tarefas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            289,
+            144.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-3-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3 tarefas selecionadasConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            190,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                284.2,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                373.6,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                451.5,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 tarefas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            202,
+            144.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-3-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3 tarefas selecionadasConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            190,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                284.2,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                373.6,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                451.5,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 tarefas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            202,
+            144.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-3-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3 tarefas selecionadasConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            190,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                294.2,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                383.6,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                461.5,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 tarefas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            202,
+            144.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-3-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3 tarefas selecionadasConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            190,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                294.2,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                383.6,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                461.5,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "3 tarefas selecionadas",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            202,
+            144.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-resultado-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            8,
+            358,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "2",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            69,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            346,
+            358,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                150.7,
+                346,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            358,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-resultado-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            8,
+            358,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "2",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            69,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            346,
+            358,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                150.7,
+                346,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            358,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-resultado-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            8,
+            881.3,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                901.2,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "2",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            247,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                254.7,
+                247,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            259,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-resultado-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            8,
+            881.3,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                901.2,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "2",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            247,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                254.7,
+                247,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            259,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-resultado-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            8,
+            1296,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "2",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            247,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                264.7,
+                247,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            259,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-resultado-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            8,
+            1296,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "2",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            247,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                264.7,
+                247,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            259,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-desfazer-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            8,
+            358,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            56,
+            358,
+            49
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                65,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            75,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            126,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            403,
+            358,
+            20
+          ],
+          "gap": "8px 20px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            403,
+            104.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-desfazer-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            8,
+            358,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            56,
+            358,
+            49
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                65,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            75,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            126,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            403,
+            358,
+            20
+          ],
+          "gap": "8px 20px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            403,
+            104.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-desfazer-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            8,
+            1296,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            56,
+            1296,
+            49
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                65,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            75,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            304,
+            1276,
+            20
+          ],
+          "gap": "8px 20px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            304,
+            104.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-desfazer-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            8,
+            1296,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            112,
+            56,
+            1296,
+            49
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                65,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            112,
+            75,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "3",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            304,
+            1276,
+            20
+          ],
+          "gap": "8px 20px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa desfeita.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            304,
+            104.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "seleção e retorno de tarefas",
+      "status": "expected"
+    },
+    {
+      "nome": "quadro-1-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleçãoMover paraEscolha a colunaA fazerEm andamentoConclu",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            289,
+            358,
+            124
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                317,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                317,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                317,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha a colunaA fazer",
+              [
+                16,
+                369,
+                143.6,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                167.6,
+                369,
+                66.8,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            289,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "quadro-1-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1",
+          "classe": "menu-contador",
+          "pos": [
+            210,
+            771,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleçãoMover paraEscolha a colunaA fazerEm andamentoConclu",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            289,
+            358,
+            124
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                317,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                317,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                317,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha a colunaA fazer",
+              [
+                16,
+                369,
+                143.6,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                167.6,
+                369,
+                66.8,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            289,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "quadro-1-claro-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleçãoMover paraEscolha a colunaA fazerEm andamentoConclu",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            190,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                266.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                356,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                433.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha a colunaA fazer",
+              [
+                568.3,
+                190,
+                143.6,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                719.9,
+                190,
+                66.8,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "quadro-1-grafite-1024",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleçãoMover paraEscolha a colunaA fazerEm andamentoConclu",
+          "classe": "barra-lote",
+          "pos": [
+            120,
+            190,
+            880,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                266.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                356,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                433.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha a colunaA fazer",
+              [
+                568.3,
+                190,
+                143.6,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                719.9,
+                190,
+                66.8,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            120,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "quadro-1-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleçãoMover paraEscolha a colunaA fazerEm andamentoConclu",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            190,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                276.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                366,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                443.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Escolha a colunaA fazer",
+              [
+                578.3,
+                190,
+                143.6,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Mover",
+              [
+                729.9,
+                190,
+                66.8,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "quadro-1-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "1",
+          "classe": "menu-contador",
+          "pos": [
+            56,
+            135,
+            19,
+            18
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleçãoMover paraEscolha a colunaA fazerEm andamentoConclu",
+          "classe": "barra-lote",
+          "pos": [
+            130,
+            190,
+            1276,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                276.5,
+                190,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                366,
+                190,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                443.9,
+                190,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Escolha a colunaA fazer",
+              [
+                578.3,
+                190,
+                143.6,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Mover",
+              [
+                729.9,
+                190,
+                66.8,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            130,
+            202,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "quadro de tarefas",
+      "status": "expected"
+    },
+    {
+      "nome": "tarefas-sem-rede-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            16,
+            115,
+            358,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            227,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                255,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                255,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                255,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            227,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-sem-rede-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            16,
+            115,
+            358,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            227,
+            358,
+            72
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                16,
+                255,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                105.5,
+                255,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                183.4,
+                255,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            227,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-sem-rede-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            34,
+            120,
+            1372,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            34,
+            224,
+            1372,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                180.5,
+                224,
+                81.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Excluir",
+              [
+                270,
+                224,
+                69.9,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                347.9,
+                224,
+                126.4,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            34,
+            236,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-sem-rede-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            34,
+            120,
+            1372,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa selecionadaConcluirExcluirLimpar seleção",
+          "classe": "barra-lote",
+          "pos": [
+            34,
+            224,
+            1372,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Concluir",
+              [
+                180.5,
+                224,
+                81.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Excluir",
+              [
+                270,
+                224,
+                69.9,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ],
+            [
+              "Limpar seleção",
+              [
+                347.9,
+                224,
+                126.4,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa selecionada",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            34,
+            236,
+            126.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-fila-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            8,
+            358,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            16,
+            172,
+            358,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            284,
+            358,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                150.7,
+                284,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            296,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-fila-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            8,
+            358,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                281.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            16,
+            172,
+            358,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            16,
+            284,
+            358,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                150.7,
+                284,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            16,
+            296,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-fila-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            48,
+            8,
+            1360,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            48,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            34,
+            177,
+            1372,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            34,
+            281,
+            1372,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                168.7,
+                281,
+                83.5,
+                44
+              ],
+              "rgb(255, 255, 255)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            34,
+            293,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-fila-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.Dispensar",
+          "classe": "barra-lote",
+          "pos": [
+            48,
+            8,
+            1360,
+            40
+          ],
+          "gap": "8px",
+          "controles": [
+            [
+              "Dispensar",
+              [
+                1315.9,
+                8,
+                92.1,
+                40
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "Lote de tarefas: 1 de 1 processado.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            48,
+            18,
+            217.3,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "Alterações salvas neste Mac",
+          "classe": "tarefas-rede",
+          "pos": [
+            34,
+            177,
+            1372,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        },
+        {
+          "texto": "1 tarefa concluída.Desfazer",
+          "classe": "barra-lote",
+          "pos": [
+            34,
+            281,
+            1372,
+            44
+          ],
+          "gap": "8px 20px",
+          "controles": [
+            [
+              "Desfazer",
+              [
+                168.7,
+                281,
+                83.5,
+                44
+              ],
+              "rgb(39, 40, 46)"
+            ]
+          ]
+        },
+        {
+          "texto": "1 tarefa concluída.",
+          "classe": "barra-lote-resumo",
+          "pos": [
+            34,
+            293,
+            114.7,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "sem rede",
+      "status": "expected"
+    },
+    {
+      "nome": "tarefas-conclusao-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "",
+          "pos": [
+            54,
+            307,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-conclusao-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "",
+          "pos": [
+            54,
+            307,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-conclusao-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "",
+          "pos": [
+            168,
+            208,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-conclusao-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Tarefa concluída.",
+          "classe": "",
+          "pos": [
+            168,
+            208,
+            108.2,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-exclusao-claro-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "Tarefa excluída.",
+          "classe": "",
+          "pos": [
+            28,
+            307,
+            242.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-exclusao-grafite-390",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Esta janela é estreita. Você pode continuar.",
+          "classe": "aviso-estreito",
+          "pos": [
+            12,
+            12,
+            366,
+            72
+          ],
+          "gap": "12px",
+          "controles": []
+        },
+        {
+          "texto": "Tarefa excluída.",
+          "classe": "",
+          "pos": [
+            28,
+            307,
+            242.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-exclusao-claro-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Tarefa excluída.",
+          "classe": "",
+          "pos": [
+            142,
+            208,
+            1160.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "nome": "tarefas-exclusao-grafite-1440",
+      "excesso": 0,
+      "itens": [
+        {
+          "texto": "Tarefa excluída.",
+          "classe": "",
+          "pos": [
+            142,
+            208,
+            1160.5,
+            20
+          ],
+          "gap": "normal",
+          "controles": []
+        }
+      ],
+      "pasta": null
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "exclusão e conclusão individuais",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "ms54provas",
+      "projeto": "mac-webkit",
+      "caso": "seleção e retorno de projetos",
+      "linha": 137,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: 'Capa do projeto' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByRole('dialog', { name: 'Capa do projeto' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Capa do projeto' }) 135 | await escolha.click(); 136 | const capa=page.getByRole(\"dialog\",{name:\"Capa do projeto\"}); > 137 | await expect(capa).toBeVisible(); | ^ 138 | await capturar(page,area+\"-capa\",false); 139 | await page.keyboard.press(\"Escape\"); 140 | await expect(capa).toBeHidden(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/ms54provas.spec.ts:137:24"
+    }
+  ]
+}
