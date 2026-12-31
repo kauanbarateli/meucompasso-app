@@ -1,0 +1,50 @@
+provas/foco-tipos-ms64conserto (8a2d7bef145753c39a72e5ecd5afd2af78170144): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 42 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/levi64.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       6  6 │   const nomes = ["Ateliê", "Caderno"];
+       7  7 │
+       8    │ - async·function·preparar(page:·Page,·app:·{·abrir():·Promise<unknown>;·tarefaDeOntem(n:·string):·Promise<unknown>·})·{
+          8 │ + async·function·preparar(
+          9 │ + ··page:·Page,
+         10 │ + ··app:·{·abrir():·Promise<unknown>;·tarefaDeOntem(n:·string):·Promise<unknown>·},
+         11 │ + )·{
+       9 12 │     await app.abrir();
+      10 13 │     for (const nome of nomes) await app.tarefaDeOntem(nome);
+      ····· │
+      29 32 │     await cartao.click({ button: "right" });
+      30 33 │     await page.waitForTimeout(200);
+      31    │ - ··console.log(JSON.stringify({·caso:·"duplo",·foco:·await·page.evaluate(()·=>·document.activeElement?.outerHTML.slice(0,·120))·}));
+         34 │ + ··console.log(
+         35 │ + ····JSON.stringify({
+         36 │ + ······caso:·"duplo",
+         37 │ + ······foco:·await·page.evaluate(()·=>·document.activeElement?.outerHTML.slice(0,·120)),
+         38 │ + ····}),
+         39 │ + ··);
+      32 40 │     await page.keyboard.press("Escape");
+      33 41 │     for (const caixa of caixas) await expect(caixa).toBeChecked();
+      ····· │
+      57 65 │     await page.keyboard.press("Escape");
+      58 66 │     await page.waitForTimeout(400);
+      59    │ - ··console.log(JSON.stringify({·caso:·"acao",·janelas:·await·page.getByRole("dialog").count(),·foco:·await·page.evaluate(()·=>·document.activeElement?.outerHTML.slice(0,·120))·}));
+         67 │ + ··console.log(
+         68 │ + ····JSON.stringify({
+         69 │ + ······caso:·"acao",
+         70 │ + ······janelas:·await·page.getByRole("dialog").count(),
+         71 │ + ······foco:·await·page.evaluate(()·=>·document.activeElement?.outerHTML.slice(0,·120)),
+         72 │ + ····}),
+         73 │ + ··);
+      60 74 │   });
+      61 75 │
+  Checked 2460 files in 3s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
