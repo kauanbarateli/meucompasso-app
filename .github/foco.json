@@ -1,0 +1,1 @@
+{"testes": ["modules/biblioteca/tests", "apps/web/tests/ordem-da-exclusao.banco.test.ts", "apps/web/tests/eliminacao-com-dados.banco.test.ts", "infra/publicacao/tests/migracoes.test.ts", "apps/web/tests/capa-projeto.banco.test.ts"]}
