@@ -1,0 +1,1 @@
+{"roteiros": ["biblioteca.spec.ts", "movimento.spec.ts", "painel.spec.ts", "painel-inicial.spec.ts"], "projetos": ["memoria", "safari", "next"], "casos": "confirma a volta de páginas|alvo da caixa|segundo destino|ordem inicial|teclado, preferência|o atalho abre|linha de contexto"}
