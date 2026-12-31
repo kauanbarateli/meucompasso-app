@@ -1,4 +1,20 @@
-provas/so-mac-swift-ms53-antes (00150c7a5d07e962cc6b2a1ee42d1cb9618b8221): VERMELHO
-minutos: 0
+provas/so-mac-swift-ms53-antes (402f62ab0f98748ddbc3c8977fd00d8fa7f4ce5b): VERMELHO
+minutos: 5
 Só o Mac (swift): o Linux não rodou nesta rodada
-sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+swift: failure, 282 s, 517 passaram, 4 falharam, 1 pulados
+  CascaTests.TravaDaCopiaTests › testComInternetAChaveTrancadaApareceEAbrirAChaveResolve
+  CascaTests.TravaDaCopiaTests › testFalhaQueNaoEDaTrancaContinuaSendoFalha
+  CascaTests.TravaDaCopiaTests › testRecusarOPedidoDoMacDeixaOAvisoEPermiteTentarDeNovo
+  CascaTests.TravaDaCopiaTests › testSemNadaNaFilaATrancaDizQueNadaEspera
+  CopiaNoMacTests.swift:129: error: -[CascaTests.TravaDaCopiaTests testComInternetAChaveTrancadaApareceEAbrirAChaveResolve] : failed - trancada: a página precisa saber o motivo: veio falha(codigo: "falha_local", mensagem: "Não foi possível guardar a alteração neste Mac.")
+  CopiaNoMacTests.swift:131: error: -[CascaTests.TravaDaCopiaTests testComInternetAChaveTrancadaApareceEAbrirAChaveResolve] : XCTAssertEqual failed: ("Optional("ao_vivo")") is not equal to ("Optional("chave_bloqueada")") - trancada: o aviso vale com internet
+  CopiaNoMacTests.swift:132: error: -[CascaTests.TravaDaCopiaTests testComInternetAChaveTrancadaApareceEAbrirAChaveResolve] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(1)") - trancada: o que espera para sair precisa aparecer
+  CopiaNoMacTests.swift:136: error: -[CascaTests.TravaDaCopiaTests testComInternetAChaveTrancadaApareceEAbrirAChaveResolve] : XCTAssertEqual failed: ("0") is not equal to ("1") - abrir: uma pergunta por clique
+  CopiaNoMacTests.swift:138: error: -[CascaTests.TravaDaCopiaTests testComInternetAChaveTrancadaApareceEAbrirAChaveResolve] : failed - abrir: veio falha(codigo: "falha_local", mensagem: "Não foi possível guardar a alteração neste Mac.")
+  CopiaNoMacTests.swift:192: error: -[CascaTests.TravaDaCopiaTests testFalhaQueNaoEDaTrancaContinuaSendoFalha] : failed - outra falha: não vira tranca: veio dados(200 bytes)
+  CopiaNoMacTests.swift:170: error: -[CascaTests.TravaDaCopiaTests testRecusarOPedidoDoMacDeixaOAvisoEPermiteTentarDeNovo] : XCTAssertEqual failed: ("Optional("ao_vivo")") is not equal to ("Optional("chave_bloqueada")") - recusar: o botão continua
+  CopiaNoMacTests.swift:171: error: -[CascaTests.TravaDaCopiaTests testRecusarOPedidoDoMacDeixaOAvisoEPermiteTentarDeNovo] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(true)")
+  CopiaNoMacTests.swift:173: error: -[CascaTests.TravaDaCopiaTests testRecusarOPedidoDoMacDeixaOAvisoEPermiteTentarDeNovo] : failed - recusar: segue trancada: veio falha(codigo: "falha_local", mensagem: "Não foi possível guardar a alteração neste Mac.")
+  CopiaNoMacTests.swift:177: error: -[CascaTests.TravaDaCopiaTests testRecusarOPedidoDoMacDeixaOAvisoEPermiteTentarDeNovo] : XCTAssertEqual failed: ("0") is not equal to ("2")
+  CopiaNoMacTests.swift:153: error: -[CascaTests.TravaDaCopiaTests testSemNadaNaFilaATrancaDizQueNadaEspera] : failed - sem fila: a página pode salvar direto: veio falha(codigo: "falha_local", mensagem: "Não foi possível guardar a alteração neste Mac.")
+  CopiaNoMacTests.swift:154: error: -[CascaTests.TravaDaCopiaTests testSemNadaNaFilaATrancaDizQueNadaEspera] : XCTAssertEqual failed: ("nil") is not equal to ("Optional(0)")
