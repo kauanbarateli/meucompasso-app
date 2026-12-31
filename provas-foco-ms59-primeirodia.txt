@@ -1,0 +1,4 @@
+provas/foco-ms59-primeirodia (1cbdf169fe5f094f12e877e341d7815b4773cf5d): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 110 s, 2 passaram, 0 falharam, 0 pulados
