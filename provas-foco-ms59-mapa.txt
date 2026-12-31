@@ -1,0 +1,4 @@
+provas/foco-ms59-mapa (605a945f9079ed47f6d5897adc987d4f17edcf6b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 16 s, 12 passaram, 0 falharam, 0 pulados
