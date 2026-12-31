@@ -1,4 +1,4 @@
-provas/so-mac-swift-ajustes-01-l2 (38712424f7f319c4d421fd668e7b8cc9822f50a1): VERMELHO
-minutos: 0
+provas/so-mac-swift-ajustes-01-l2 (462ab720ff6a1ca32e0c859a03560ae7a31c265b): VERDE
+minutos: 5
 Só o Mac (swift): o Linux não rodou nesta rodada
-sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+swift: success, 251 s, 488 passaram, 0 falharam, 1 pulados
