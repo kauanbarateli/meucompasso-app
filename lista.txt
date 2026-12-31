@@ -1,0 +1,40 @@
+capturas: 24 · 2.9 MB
+roteiro: 1 passaram, 1 falharam, 0 pulados
+vermelho: [next] ms36-fotos.spec.ts › Sessão · teclado, pausar, fechar, voltar e registrar
+Error: expect(locator).not.toHaveText(expected) failed
+
+Locator:  getByRole('dialog', { name: 'Sessão de leitura' }).getByRole('timer')
+Expected: not "00:00:00"
+Received: "00:00:00"
+Timeout:  5000ms
+
+Call log:
+  - Expect "not toHaveText" getByRole('dialog', { name: 'Sessão de leitura' }).getByRole('timer') with timeout 5000ms
+  - waiting for getByRole('dialog', { name: 'Sessão de leitura' }).getByRole('timer')
+    14 × locator resolved to <span role="timer" class="biblioteca-relogio" aria-label="Tempo de leitura">00:00:00</span>
+       - unexpected value "00:00:00"
+
+escolha-claro-1024.png
+escolha-claro-1440.png
+escolha-claro-390.png
+escolha-grafite-1024.png
+escolha-grafite-1440.png
+escolha-grafite-390.png
+estante-claro-1024.png
+estante-claro-1440.png
+estante-claro-390.png
+estante-grafite-1024.png
+estante-grafite-1440.png
+estante-grafite-390.png
+livro-claro-1024.png
+livro-claro-1440.png
+livro-claro-390.png
+livro-grafite-1024.png
+livro-grafite-1440.png
+livro-grafite-390.png
+painel-claro-1024.png
+painel-claro-1440.png
+painel-claro-390.png
+painel-grafite-1024.png
+painel-grafite-1440.png
+painel-grafite-390.png
