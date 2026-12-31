@@ -1,0 +1,4 @@
+provas/foco-ms58 (f7ae745a6b2908a4910c78c59fe8c76964d8fd80): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 18 s, 404 passaram, 0 falharam, 0 pulados
