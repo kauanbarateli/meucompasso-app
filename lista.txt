@@ -1,0 +1,25 @@
+capturas: 23 · 2.8 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+MS-67/mac-janela-1440.png
+MS-67/mac-janela-320.png
+MS-67/mac-janela-390.png
+MS-67/mac-painel-aurora.png
+MS-67/mac-painel-baleia.png
+MS-67/mac-painel-baloes.png
+MS-67/mac-painel-casario.png
+MS-67/mac-painel-dunas.png
+MS-67/mac-painel-escolher.png
+MS-67/mac-painel-farol.png
+MS-67/mac-painel-garca.png
+MS-67/mac-painel-trem.png
+MS-67/mac-pasta-aurora.png
+MS-67/mac-pasta-baleia.png
+MS-67/mac-pasta-baloes.png
+MS-67/mac-pasta-casario.png
+MS-67/mac-pasta-dunas.png
+MS-67/mac-pasta-farol.png
+MS-67/mac-pasta-garca.png
+MS-67/mac-pasta-trem.png
+MS-67/mac-projeto-dunas.png
+MS-67/mac-projeto-farol.png
+MS-67/mac-sem-envio.png

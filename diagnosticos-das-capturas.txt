@@ -1,0 +1,68 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T19:06:22.937Z",
+    "duration": 40054.533,
+    "expected": 8,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "a capa aparece na lista e a troca não manda bytes pela página",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem armazenamento some Escolher capa, e a capa guardada continua removível",
+      "status": "expected"
+    },
+    {
+      "width": 1440,
+      "folga": 28,
+      "fundo": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "width": 390,
+      "folga": 28,
+      "fundo": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "width": 320,
+      "folga": 28,
+      "fundo": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a janela da imagem deixa espaço sob Cancelar e só destaca a escolha do arquivo",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "aplica as oito cenas do Painel no pacote sem armazenamento",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "aplica as oito cenas ao criar e editar a pasta no pacote sem armazenamento",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a capa usa recorte nativo e guarda a miniatura sem enviar bytes da página",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "a foto usa o mesmo seletor e associa somente o envio concluído",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "sem armazenamento ou sem internet, o envio some e a foto enviada continua removível",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
