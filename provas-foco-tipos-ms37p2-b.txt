@@ -1,0 +1,4 @@
+provas/foco-tipos-ms37p2-b (264fd5572dce454c485af2e1fa9064168931ecb8): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
