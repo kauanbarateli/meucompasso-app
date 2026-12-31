@@ -1,0 +1,4 @@
+provas/foco-lote8b-topo (ea0d9576b8697f059647fc4d5c11740d4907b2de): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 175 s, 8 passaram, 0 falharam, 8 pulados
