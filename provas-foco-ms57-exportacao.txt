@@ -1,0 +1,4 @@
+provas/foco-ms57-exportacao (58f490e78036e4043c6939992351d6367c456f94): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 35 s, 19 passaram, 0 falharam, 0 pulados
