@@ -1,0 +1,6 @@
+provas/so-mac-swift-ms53 (6b8c431774d7568f8c6b7844865f2191707c35a2): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 279 s, 525 passaram, 1 falharam, 1 pulados
+  CascaTests.TravaDaCopiaTests › testFalhaQueNaoEDaTrancaContinuaSendoFalha
+  CopiaNoMacTests.swift:193: error: -[CascaTests.TravaDaCopiaTests testFalhaQueNaoEDaTrancaContinuaSendoFalha] : failed - outra falha: não vira tranca: veio dados(200 bytes)
