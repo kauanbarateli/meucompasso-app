@@ -1,0 +1,20 @@
+capturas: 18 · 2.5 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+estante-claro-1024.png
+estante-claro-1440.png
+estante-claro-390.png
+estante-grafite-1024.png
+estante-grafite-1440.png
+estante-grafite-390.png
+livro-claro-1024.png
+livro-claro-1440.png
+livro-claro-390.png
+livro-grafite-1024.png
+livro-grafite-1440.png
+livro-grafite-390.png
+painel-claro-1024.png
+painel-claro-1440.png
+painel-claro-390.png
+painel-grafite-1024.png
+painel-grafite-1440.png
+painel-grafite-390.png

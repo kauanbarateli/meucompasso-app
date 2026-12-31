@@ -1,0 +1,517 @@
+{
+  "ligado": false,
+  "leitura": [
+    "resumoDaBiblioteca",
+    "estanteDaBiblioteca",
+    "estanteDaBiblioteca",
+    "resumoDaBiblioteca",
+    "historicoDeLeitura",
+    "leituraAtual"
+  ],
+  "medidas": [
+    {
+      "screen": "estante",
+      "theme": "claro",
+      "width": 1440,
+      "header": [
+        {
+          "caixa": {
+            "left": 184,
+            "top": 0,
+            "width": 1168,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": "",
+              "left": 940,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar livro",
+              "left": 992,
+              "top": 46,
+              "width": 145,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar filme ou série",
+              "left": 1149,
+              "top": 46,
+              "width": 203,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "estante",
+      "theme": "claro",
+      "width": 1024,
+      "header": [
+        {
+          "caixa": {
+            "left": 128,
+            "top": 0,
+            "width": 864,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": "",
+              "left": 580,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar livro",
+              "left": 632,
+              "top": 46,
+              "width": 145,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar filme ou série",
+              "left": 789,
+              "top": 46,
+              "width": 203,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "estante",
+      "theme": "claro",
+      "width": 390,
+      "header": [
+        {
+          "caixa": {
+            "left": 24,
+            "top": 96,
+            "width": 342,
+            "height": 197
+          },
+          "botoes": [
+            {
+              "acao": "",
+              "left": 326,
+              "top": 122,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar livro",
+              "left": 24,
+              "top": 184,
+              "width": 342,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar filme ou série",
+              "left": 24,
+              "top": 236,
+              "width": 342,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "estante",
+      "theme": "grafite",
+      "width": 1440,
+      "header": [
+        {
+          "caixa": {
+            "left": 184,
+            "top": 0,
+            "width": 1168,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": "",
+              "left": 940,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar livro",
+              "left": 992,
+              "top": 46,
+              "width": 145,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar filme ou série",
+              "left": 1149,
+              "top": 46,
+              "width": 203,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "estante",
+      "theme": "grafite",
+      "width": 1024,
+      "header": [
+        {
+          "caixa": {
+            "left": 128,
+            "top": 0,
+            "width": 864,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": "",
+              "left": 580,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar livro",
+              "left": 632,
+              "top": 46,
+              "width": 145,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar filme ou série",
+              "left": 789,
+              "top": 46,
+              "width": 203,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "estante",
+      "theme": "grafite",
+      "width": 390,
+      "header": [
+        {
+          "caixa": {
+            "left": 24,
+            "top": 96,
+            "width": 342,
+            "height": 197
+          },
+          "botoes": [
+            {
+              "acao": "",
+              "left": 326,
+              "top": 122,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar livro",
+              "left": 24,
+              "top": 184,
+              "width": 342,
+              "height": 40
+            },
+            {
+              "acao": " Adicionar filme ou série",
+              "left": 24,
+              "top": 236,
+              "width": 342,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "livro",
+      "theme": "claro",
+      "width": 1440,
+      "header": [
+        {
+          "caixa": {
+            "left": 184,
+            "top": 0,
+            "width": 1168,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": " Biblioteca",
+              "left": 184,
+              "top": 20,
+              "width": 92,
+              "height": 32
+            },
+            {
+              "acao": "",
+              "left": 1144,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Registrar leitura",
+              "left": 1196,
+              "top": 46,
+              "width": 156,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "livro",
+      "theme": "claro",
+      "width": 1024,
+      "header": [
+        {
+          "caixa": {
+            "left": 128,
+            "top": 0,
+            "width": 864,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": " Biblioteca",
+              "left": 128,
+              "top": 20,
+              "width": 92,
+              "height": 32
+            },
+            {
+              "acao": "",
+              "left": 784,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Registrar leitura",
+              "left": 836,
+              "top": 46,
+              "width": 156,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "livro",
+      "theme": "claro",
+      "width": 390,
+      "header": [
+        {
+          "caixa": {
+            "left": 24,
+            "top": 96,
+            "width": 342,
+            "height": 177
+          },
+          "botoes": [
+            {
+              "acao": " Biblioteca",
+              "left": 24,
+              "top": 112,
+              "width": 92,
+              "height": 32
+            },
+            {
+              "acao": "",
+              "left": 326,
+              "top": 138,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Registrar leitura",
+              "left": 24,
+              "top": 216,
+              "width": 342,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "livro",
+      "theme": "grafite",
+      "width": 1440,
+      "header": [
+        {
+          "caixa": {
+            "left": 184,
+            "top": 0,
+            "width": 1168,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": " Biblioteca",
+              "left": 184,
+              "top": 20,
+              "width": 92,
+              "height": 32
+            },
+            {
+              "acao": "",
+              "left": 1144,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Registrar leitura",
+              "left": 1196,
+              "top": 46,
+              "width": 156,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "livro",
+      "theme": "grafite",
+      "width": 1024,
+      "header": [
+        {
+          "caixa": {
+            "left": 128,
+            "top": 0,
+            "width": 864,
+            "height": 132
+          },
+          "botoes": [
+            {
+              "acao": " Biblioteca",
+              "left": 128,
+              "top": 20,
+              "width": 92,
+              "height": 32
+            },
+            {
+              "acao": "",
+              "left": 784,
+              "top": 46,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Registrar leitura",
+              "left": 836,
+              "top": 46,
+              "width": 156,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "livro",
+      "theme": "grafite",
+      "width": 390,
+      "header": [
+        {
+          "caixa": {
+            "left": 24,
+            "top": 96,
+            "width": 342,
+            "height": 177
+          },
+          "botoes": [
+            {
+              "acao": " Biblioteca",
+              "left": 24,
+              "top": 112,
+              "width": 92,
+              "height": 32
+            },
+            {
+              "acao": "",
+              "left": 326,
+              "top": 138,
+              "width": 40,
+              "height": 40
+            },
+            {
+              "acao": " Registrar leitura",
+              "left": 24,
+              "top": 216,
+              "width": 342,
+              "height": 40
+            }
+          ],
+          "gap": "12px"
+        }
+      ]
+    },
+    {
+      "screen": "painel",
+      "theme": "claro",
+      "width": 1440,
+      "header": []
+    },
+    {
+      "screen": "painel",
+      "theme": "claro",
+      "width": 1024,
+      "header": []
+    },
+    {
+      "screen": "painel",
+      "theme": "claro",
+      "width": 390,
+      "header": []
+    },
+    {
+      "screen": "painel",
+      "theme": "grafite",
+      "width": 1440,
+      "header": []
+    },
+    {
+      "screen": "painel",
+      "theme": "grafite",
+      "width": 1024,
+      "header": []
+    },
+    {
+      "screen": "painel",
+      "theme": "grafite",
+      "width": 390,
+      "header": []
+    }
+  ]
+}
