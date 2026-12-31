@@ -1,0 +1,36 @@
+capturas: 32 · 5.9 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] ms49-mac.spec.ts › MS-49 · pacote do Mac com a ponte simulada
+Error: {"faltam":[],"primeira":{"nome":"ms49telas","projeto":"mac-chromium","caso":"Capa no Mac · real · claro","linha":109,"detalhe":"Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"},"stats":{"startTime":"2026-12-31T07:24:10.869Z","duration":42062.543999999994,"expected":4,"skipped":0,"unexpected":8,"flaky":0}}
+chromium-real-estante-claro-1024.png
+chromium-real-estante-grafite-1024.png
+chromium-real-livro-claro-1024.png
+chromium-real-livro-grafite-1024.png
+chromium-sem-capa-estante-claro-1024.png
+chromium-sem-capa-estante-grafite-1024.png
+chromium-sem-capa-leitura-grafite-1024.png
+chromium-sem-capa-livro-claro-1024.png
+chromium-sem-capa-livro-grafite-1024.png
+chromium-sem-capa-painel-grafite-1024.png
+chromium-sem-internet-estante-claro-1024.png
+chromium-sem-internet-estante-grafite-1024.png
+chromium-sem-internet-leitura-grafite-1024.png
+chromium-sem-internet-livro-claro-1024.png
+chromium-sem-internet-livro-grafite-1024.png
+chromium-sem-internet-painel-grafite-1024.png
+webkit-real-estante-claro-1440.png
+webkit-real-estante-grafite-1440.png
+webkit-real-livro-claro-1440.png
+webkit-real-livro-grafite-1440.png
+webkit-sem-capa-estante-claro-1440.png
+webkit-sem-capa-estante-grafite-1440.png
+webkit-sem-capa-leitura-grafite-1440.png
+webkit-sem-capa-livro-claro-1440.png
+webkit-sem-capa-livro-grafite-1440.png
+webkit-sem-capa-painel-grafite-1440.png
+webkit-sem-internet-estante-claro-1440.png
+webkit-sem-internet-estante-grafite-1440.png
+webkit-sem-internet-leitura-grafite-1440.png
+webkit-sem-internet-livro-claro-1440.png
+webkit-sem-internet-livro-grafite-1440.png
+webkit-sem-internet-painel-grafite-1440.png

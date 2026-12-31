@@ -1,0 +1,416 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T07:24:10.869Z",
+    "duration": 42062.543999999994,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 8,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · real · claro",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · real · claro",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · real · grafite",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · real · grafite",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · sem-capa · claro",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · sem-capa · claro",
+      "status": "unexpected"
+    },
+    {
+      "tema": "grafite",
+      "modo": "sem-capa",
+      "motor": "chromium",
+      "width": 1024,
+      "pedidos": [],
+      "medidas": [
+        {
+          "tela": "estante",
+          "x": 136,
+          "y": 218,
+          "w": 149.265625,
+          "h": 229.625,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        },
+        {
+          "tela": "livro",
+          "x": 152,
+          "y": 196,
+          "w": 204.03125,
+          "h": 313.890625,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        },
+        {
+          "tela": "leitura",
+          "x": 431.359375,
+          "y": 137.953125,
+          "w": 161.265625,
+          "h": 248.09375,
+          "modelo": "3",
+          "contorno": "1px",
+          "cor": "rgba(255, 255, 255, 0.4)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        },
+        {
+          "tela": "painel",
+          "x": 148,
+          "y": 235,
+          "w": 129.875,
+          "h": 194.8125,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        }
+      ]
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · sem-capa · grafite",
+      "status": "expected"
+    },
+    {
+      "tema": "grafite",
+      "modo": "sem-capa",
+      "motor": "webkit",
+      "width": 1440,
+      "pedidos": [],
+      "medidas": [
+        {
+          "tela": "estante",
+          "x": 208,
+          "y": 218,
+          "w": 161.328125,
+          "h": 248.1875,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        },
+        {
+          "tela": "livro",
+          "x": 208,
+          "y": 196,
+          "w": 278.078125,
+          "h": 427.8125,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        },
+        {
+          "tela": "leitura",
+          "x": 627.84375,
+          "y": 186.21875,
+          "w": 184.3125,
+          "h": 283.546875,
+          "modelo": "3",
+          "contorno": "1px",
+          "cor": "rgba(255, 255, 255, 0.4)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        },
+        {
+          "tela": "painel",
+          "x": 584.65625,
+          "y": 533,
+          "w": 124.65625,
+          "h": 186.984375,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "visivel": "ausente",
+          "online": true
+        }
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · sem-capa · grafite",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · sem-internet · claro",
+      "status": "unexpected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · sem-internet · claro",
+      "status": "unexpected"
+    },
+    {
+      "tema": "grafite",
+      "modo": "sem-internet",
+      "motor": "chromium",
+      "width": 1024,
+      "pedidos": [
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727"
+      ],
+      "medidas": [
+        {
+          "tela": "estante",
+          "x": 136,
+          "y": 218,
+          "w": 149.265625,
+          "h": 229.625,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        },
+        {
+          "tela": "livro",
+          "x": 152,
+          "y": 196,
+          "w": 204.03125,
+          "h": 313.890625,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        },
+        {
+          "tela": "leitura",
+          "x": 431.359375,
+          "y": 137.953125,
+          "w": 161.265625,
+          "h": 248.09375,
+          "modelo": "3",
+          "contorno": "1px",
+          "cor": "rgba(255, 255, 255, 0.4)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        },
+        {
+          "tela": "painel",
+          "x": 148,
+          "y": 235,
+          "w": 129.875,
+          "h": 194.8125,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        }
+      ]
+    },
+    {
+      "projeto": "mac-chromium",
+      "teste": "Capa no Mac · sem-internet · grafite",
+      "status": "expected"
+    },
+    {
+      "tema": "grafite",
+      "modo": "sem-internet",
+      "motor": "webkit",
+      "width": 1440,
+      "pedidos": [
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727",
+        "GET /api/v1/capas/240727"
+      ],
+      "medidas": [
+        {
+          "tela": "estante",
+          "x": 208,
+          "y": 218,
+          "w": 161.328125,
+          "h": 248.1875,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        },
+        {
+          "tela": "livro",
+          "x": 208,
+          "y": 196,
+          "w": 278.078125,
+          "h": 427.8125,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        },
+        {
+          "tela": "leitura",
+          "x": 627.84375,
+          "y": 186.21875,
+          "w": 184.3125,
+          "h": 283.546875,
+          "modelo": "3",
+          "contorno": "1px",
+          "cor": "rgba(255, 255, 255, 0.4)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        },
+        {
+          "tela": "painel",
+          "x": 584.65625,
+          "y": 533,
+          "w": 124.65625,
+          "h": 186.984375,
+          "modelo": "3",
+          "contorno": "3px",
+          "cor": "rgb(245, 245, 242)",
+          "fundo": "rgb(51, 57, 65)",
+          "tema": "grafite",
+          "src": "/api/v1/capas/240727",
+          "pronta": "false",
+          "visivel": "hidden",
+          "online": false
+        }
+      ]
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "Capa no Mac · sem-internet · grafite",
+      "status": "expected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-chromium",
+      "caso": "Capa no Mac · real · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-webkit",
+      "caso": "Capa no Mac · real · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-chromium",
+      "caso": "Capa no Mac · real · grafite",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-webkit",
+      "caso": "Capa no Mac · real · grafite",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-chromium",
+      "caso": "Capa no Mac · sem-capa · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-webkit",
+      "caso": "Capa no Mac · sem-capa · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-chromium",
+      "caso": "Capa no Mac · sem-internet · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    },
+    {
+      "nome": "ms49telas",
+      "projeto": "mac-webkit",
+      "caso": "Capa no Mac · sem-internet · claro",
+      "linha": 109,
+      "detalhe": "Error: expect(received).toBe(expected) // Object.is equality Expected: \"0px\" Received: \"3px\" 107 | return {x:box.x,y:box.y,w:box.width,h:box.height,modelo:e.dataset.modelo,contorno:g.outlineWidth,cor:g.outlineColor,fundo:g.backgroundColor,tema:getComputedStyle(document.documentElement).getPropertyValue(\"--mc-capa-tema\").trim(),src:img?.getAttribute(\"src\"),pronta:img?.dataset.pronta,visivel:img?getComputedStyle(img).visibility:\"ausente\",online:navigator.onLine}; 108 | }); > 109 | if (tela===\"leitura\")expect(medida.contorno).toBe(tema===\"grafite\"&&!base&&!esperaFoto?\"1px\":\"0px\"); | ^ 110 | expect(medida.tema).toBe(tema); 111 | medidas.push({tela,...medida}); 112 | await page.screenshot({path:resolve(process.cwd(),\"../../test-results/fidelidade/\"+motor+"
+    }
+  ]
+}
