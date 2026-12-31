@@ -1,0 +1,4 @@
+provas/so-mac-testes-ms53 (c87c4f0b8aaf00defb7d00b427207621a61e1e23): VERDE
+minutos: 9
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 523 s, 442 passaram, 0 falharam, 73 pulados
