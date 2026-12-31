@@ -1,0 +1,46 @@
+{
+  "stats": {
+    "startTime": "2026-12-31T20:46:19.916Z",
+    "duration": 15290.733,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-claro-390 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-grafite-390 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-claro-900 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mac-grafite-900 preserva Este Mac e desconecta só os outros",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-casca",
+      "teste": "mostra a espera, a falha e a volta da rede sem enfileirar a desconexão",
+      "status": "unexpected"
+    }
+  ],
+  "falhas": [
+    {
+      "nome": "aparelhos",
+      "projeto": "mac-casca",
+      "caso": "mostra a espera, a falha e a volta da rede sem enfileirar a desconexão",
+      "linha": 84,
+      "detalhe": "Error: expect(locator).toBeVisible() failed Locator: getByText('Não foi possível carregar agora. Tente de novo.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect \"toBeVisible\" getByText('Não foi possível carregar agora. Tente de novo.') with timeout 5000ms - waiting for getByText('Não foi possível carregar agora. Tente de novo.') 82 | await foto(page, \"mac-carregando\"); 83 | liberar(); > 84 | await expect(page.getByText(\"Não foi possível carregar agora. Tente de novo.\")).toBeVisible(); | ^ 85 | await foto(page, \"mac-falha\"); 86 | await page.getByRole(\"button\", { name: \"Tentar de novo\" }).click(); 87 | await conferirRede(page, \"mac\"); at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/aparelhos.spec."
+    }
+  ]
+}
