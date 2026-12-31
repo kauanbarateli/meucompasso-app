@@ -1,0 +1,10 @@
+provas/so-mac-swift-m15-ms44-antes (55b33d17786214f403284a2ddf7436f3af2de231): VERMELHO
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 240 s, 486 passaram, 2 falharam, 3 pulados
+  CascaTests.CascaTests › testContinuarEEditarAntesDeVoltarAoMacNaoPrendeOProximoPedido
+  CascaTests.CascaTests › testDescartarDeImediatoSoLiberaOUltimoPedido
+  CascaTests.swift:783: error: -[CascaTests.CascaTests testContinuarEEditarAntesDeVoltarAoMacNaoPrendeOProximoPedido] : XCTAssertTrue failed
+  CascaTests.swift:68: error: -[CascaTests.CascaTests testContinuarEEditarAntesDeVoltarAoMacNaoPrendeOProximoPedido] : XCTAssertEqual failed: ("[]") is not equal to ("[Casca.Casca.Largada.fica]")
+  CascaTests.swift:783: error: -[CascaTests.CascaTests testDescartarDeImediatoSoLiberaOUltimoPedido] : XCTAssertTrue failed
+  CascaTests.swift:94: error: -[CascaTests.CascaTests testDescartarDeImediatoSoLiberaOUltimoPedido] : XCTAssertEqual failed: ("[Casca.Casca.Largada.fica]") is not equal to ("[Casca.Casca.Largada.fica, Casca.Casca.Largada.livre]")
