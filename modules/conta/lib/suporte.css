@@ -1,0 +1,31 @@
+.conta-suporte {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.conta-suporte p {
+  margin: 0;
+}
+.conta-suporte p:empty {
+  display: none;
+}
+.conta-suporte textarea {
+  width: 100%;
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-campo);
+  color: var(--mc-texto-principal);
+  font: inherit;
+  resize: vertical;
+}
+.conta-suporte button {
+  justify-self: start;
+}
+.conta-suporte a {
+  color: var(--mc-texto-principal);
+  line-height: var(--mc-size-44);
+}
+.conta-suporte a:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
