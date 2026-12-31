@@ -1,0 +1,50 @@
+/* Tarefa que vem de fora (12-32 e 6-53): a origem em cima, os dados em linhas. */
+.tarefas-origem > .dialogo-corpo .tarefas-origem-caminho {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-10);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+  overflow-wrap: anywhere;
+}
+
+.tarefas-origem > .dialogo-corpo .tarefas-origem-caminho[data-origem="ClickUp"] {
+  color: var(--mc-origem-clickup);
+}
+
+.tarefas-origem-caminho > .icone {
+  flex: none;
+}
+
+.tarefas-origem > .dialogo-corpo .tarefas-origem-dado {
+  padding-bottom: var(--mc-space-10);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  color: var(--mc-texto-principal);
+}
+
+.dialogo.tarefas-origem--estudo {
+  width: min(
+    calc(var(--mc-tamanho-dialogo) + var(--mc-space-28)),
+    calc(100vw - var(--mc-space-32))
+  );
+}
+
+.tarefas-origem > .dialogo-corpo .tarefas-origem-titulo {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+  overflow-wrap: anywhere;
+}
+
+.tarefas-origem-link {
+  justify-self: start;
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+/* Cada ação do tamanho do próprio texto, como as que a origem já entrega embrulhadas. */
+.tarefas-origem > .dialogo-corpo > .botao {
+  justify-self: start;
+}
