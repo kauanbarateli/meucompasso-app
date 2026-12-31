@@ -1,0 +1,13 @@
+provas/foco-ms48-offline-antes (ee5c49681ea8399349ed43b773ec7a5e631137e3): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 51 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/tarefas-edicao.spec.ts(418,38): error TS2339: Property 'cor6' does not exist on type 'Window & typeof globalThis'.
+  roteiro/tarefas-edicao.spec.ts(419,71): error TS2339: Property 'cor6' does not exist on type 'Window & typeof globalThis'.
+  roteiro/tarefas-edicao.spec.ts(420,38): error TS2339: Property 'cor6' does not exist on type 'Window & typeof globalThis'.
+  roteiro/tarefas-edicao.spec.ts(437,59): error TS2339: Property 'cor6' does not exist on type 'Window & typeof globalThis'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
