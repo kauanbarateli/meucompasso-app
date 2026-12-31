@@ -1,0 +1,9 @@
+provas/so-mac-navegador-ms58 (4ae0a7f242dd56e126b7eddd7725120bd7f13558): VERMELHO
+minutos: 43
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 375 s, 204 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/copia.spec.ts › com internet e a chave trancada, Ajustes mostra o serviço e oferece abrir a chave ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: getByText(/Não foi possível (carregar|ler)/) Expected: 0 Received: 4 Timeout: 5000ms Call log: - Expect "toHaveCount" getByText(/Não foi possível (carregar|ler)/) with timeout 5000ms - waiting for getByText(/Não foi possível (carregar|ler)/) 14 × locator resolved to 4 elements - unexpected value "4" 414 | // A ausência de um erro só vale depois de as leituras terem tido tempo de responder. 415 | await page.waitForTimeout(1_500); > 416 | await expect(falhas).toHaveCount(0); | ^ 417 | await expect(page.getByRole("button", { name: "Tentar perfis" })).toHaveCount(0); 418 | await abrir.click(); 419 | await expect(abrir).toHaveCount(0); at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/copia.spec.ts:416:24
+roteiro-mac-chromium: success, 700 s, 537 passaram, 0 falharam, 722 pulados
+roteiro-mac-webkit: success, 1423 s, 536 passaram, 0 falharam, 723 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
