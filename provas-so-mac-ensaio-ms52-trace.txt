@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms52-trace (fde0d1fdbf533bb19c8275ffac3b2a31dc2a9b11): VERMELHO
+minutos: 0
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+sem relatório: ensaio-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
