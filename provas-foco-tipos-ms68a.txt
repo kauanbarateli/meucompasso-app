@@ -1,0 +1,50 @@
+provas/foco-tipos-ms68a (ba43b8cc9074a6bfd16ab7f07e50875a9f467e74): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 41 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  packages/ui/estilos.css:323:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 1, 0)
+      321 │ }
+      322 │
+    > 323 │ .botao:where(:not(:disabled, [aria-disabled="true"])) {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      324 │   transition: scale var(--mc-duracao-retorno) var(--mc-curva-padrao);
+      325 │ }
+    i This selector specificity is (0, 3, 0)
+      276 │ }
+      277 │
+    > 278 │ .dialogo :is(.dialogo-rodape, .rascunho-acoes, .biblioteca-controles) .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      279 │   border-radius: var(--mc-radius-pilula);
+      280 │   min-height: var(--mc-size-40);
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  packages/ui/estilos.css:327:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      325 │ }
+      326 │
+    > 327 │ .botao:where(:not(:disabled, [aria-disabled="true"])):active {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      328 │   scale: var(--mc-escala-pressionado);
+      329 │   transition-duration: var(--mc-duracao-rapida);
+    i This selector specificity is (0, 3, 0)
+      276 │ }
+      277 │
+    > 278 │ .dialogo :is(.dialogo-rodape, .rascunho-acoes, .biblioteca-controles) .botao {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      279 │   border-radius: var(--mc-radius-pilula);
+      280 │   min-height: var(--mc-size-40);
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  packages/ui/estilos.css:344:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 0)
+      342 │ }
+      343 │
+    > 344 │ .botao:is(:disabled, [aria-disabled="true"]) {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      345 │   color: var(--mc-texto-discreto);
+      346 │   background: var(--mc-superficie-botao);
+    i This selector specificity is (0, 3, 0)
+      276 │ }
+      277 │
+    > 278 │ .dialogo :is(.dialogo-rodape, .rascunho-acoes, .biblioteca-controles) .botao {
