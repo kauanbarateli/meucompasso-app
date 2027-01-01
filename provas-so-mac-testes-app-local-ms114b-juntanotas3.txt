@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms114b-juntanotas3 (7cf2718e84f6a16b3ce8d89eff5c0b8283a8ed2f): VERDE
+minutos: 14
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 805 s, 495 passaram, 0 falharam, 74 pulados
