@@ -1,0 +1,184 @@
+import AppKit
+import DadosLocais
+import ShellKit
+import WebKit
+
+@MainActor
+final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+    private var window: NSWindow?
+    private var disk: LocalDisk?
+    private weak var page: WKWebView?
+    #if PROVA_LOCAL
+    var blockedNavigation = false
+    #endif
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        #if PROVA_LOCAL
+        proofMark("início")
+        #endif
+        let bundle = Bundle.main
+        guard let id = bundle.bundleIdentifier, id != Identidade.identificador,
+              let resources = bundle.resourceURL, let start = URL(string: Identidade.inicio),
+              let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return NSApp.terminate(nil) }
+        disk = LocalDisk(directory: base.appendingPathComponent(id + ".dados", isDirectory: true))
+        proofMark("menu")
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let files = LocalFiles(resources.appendingPathComponent("pagina"))
+        config.setURLSchemeHandler(files, forURLScheme: Identidade.esquemaDoPacote)
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "paginas")
+        let frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        proofMark("config")
+        let view = WKWebView(frame: frame, configuration: config)
+        page = view
+        view.navigationDelegate = self
+        view.configuration.userContentController.add(WindowTheme(view), name: "temaDaJanela")
+        // O processo do WebKit pode iniciar enquanto o AppKit monta o menu e a janela.
+        proofMark("load")
+        view.load(URLRequest(url: start))
+        proofMark("requested")
+
+        let name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "App"
+        let menu = NSMenu()
+        let application = NSMenu()
+        application.addItem(withTitle: "Encerrar \(name)", action: #selector(NSApplication.terminate(_:)),
+                            keyEquivalent: "q")
+        menu.addItem(NSMenuItem())
+        menu.items[0].submenu = application
+        NSApp.mainMenu = menu
+
+        proofMark("web")
+        let window = NSWindow(contentRect: frame,
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.contentMinSize = NSSize(width: 320, height: 300)
+        window.title = name
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.center()
+        self.window = window
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let window else { return }
+        window.makeKeyAndOrderFront(nil)
+        #if PROVA_LOCAL
+        proofMark("janela aberta")
+        if let page { prove(page) }
+        #endif
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard webView === page, action.targetFrame?.isMainFrame == true, !action.shouldPerformDownload,
+              action.request.url?.absoluteString == Identidade.inicio else {
+            #if PROVA_LOCAL
+            blockedNavigation = true
+            #endif
+            return .cancel
+        }
+        proofMark("allow")
+        return .allow
+    }
+
+    func userContentController(_ controller: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard trusted(message, page), let disk else { return (nil, "origem_recusada") }
+        guard case .success(.copia(.motor(let request))) = Ponte.ler(message.body)
+        else { return (Ponte.resposta(.falha(codigo: "pedido_recusado", mensagem: "Pedido indisponível.")), nil) }
+        // Mesmo contrato e mesma origem. Só a leitura aceita o transporte em JSON.
+        if message.name == "paginas" {
+            guard case .ler = request else { return (nil, "pedido_recusado") }
+        }
+        #if PROVA_LOCAL
+        proofMark("ponte")
+        #endif
+        let io = DispatchTime.now().uptimeNanoseconds
+        let result = await disk.process(request)
+        #if PROVA_LOCAL
+        proofMark("disco respondeu")
+        #endif
+        let processed = DispatchTime.now().uptimeNanoseconds
+        let response = reply(for: result, serialized: message.name == "paginas")
+        proofMark("us \((processed - io) / 1000) \((DispatchTime.now().uptimeNanoseconds - processed) / 1000)")
+        return (response, nil)
+    }
+
+    private func reply(for result: ResultadoDoServico, serialized: Bool) -> Any {
+        // A página já está em JSON autenticado. Evita montar milhares de objetos
+        // Foundation e transferi-los um a um. Uma linha excepcionalmente grande
+        // segue pelo caminho comum, que mede o envelope após normalizar os escapes.
+        if serialized, case .dados(let bytes) = result, bytes.count < Ponte.limite,
+           let json = String(data: bytes, encoding: .utf8) {
+            let text = #"{"contract":"\#(Ponte.contrato)","ok":true,"data":\#(json)}"#
+            if text.utf8.count <= Ponte.limite { return text }
+        }
+        return Ponte.resposta(result)
+    }
+}
+
+@MainActor
+private func trusted(_ message: WKScriptMessage, _ page: WKWebView?) -> Bool {
+    let origin = message.frameInfo.securityOrigin
+    return page != nil && message.webView === page && Origem.aceita(
+        esquema: origin.protocol, host: origin.host, porta: origin.port,
+        quadroPrincipal: message.frameInfo.isMainFrame)
+}
+
+@MainActor
+private final class WindowTheme: NSObject, WKScriptMessageHandler {
+    private weak var page: WKWebView?
+    init(_ page: WKWebView) { self.page = page }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard trusted(message, page) else { return }
+        let theme = (message.body as? [String: Any])?["theme"] as? String ?? message.body as? String
+        switch theme {
+        case "claro": page?.window?.appearance = NSAppearance(named: .aqua)
+        case "grafite": page?.window?.appearance = NSAppearance(named: .darkAqua)
+        case "sistema": page?.window?.appearance = nil
+        default: break
+        }
+    }
+}
+
+private final class LocalFiles: NSObject, WKURLSchemeHandler {
+    private let files: Pacote
+    init(_ resources: URL) { files = Pacote(raiz: resources) }
+
+    func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        guard let url = task.request.url, task.request.httpMethod == "GET",
+              let file = files.recurso(url),
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                             headerFields: file.cabecalhos) else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        proofMark("file " + url.pathExtension + " " + String(file.dados.count))
+        if CommandLine.arguments[1] == "control", file.tipo.hasPrefix("text/html") {
+            let data = Data("<!doctype html><meta charset=utf-8><p id=control>Controle</p>".utf8)
+            var headers = file.cabecalhos
+            headers["Content-Length"] = String(data.count)
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!)
+            task.didReceive(data)
+            task.didFinish()
+            return
+        }
+        task.didReceive(response)
+        task.didReceive(file.dados)
+        task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+}
+
+proofMark("entry")
+let app = NSApplication.shared
+proofMark("shared")
+let delegate = LocalApp()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+proofMark("run")
+withExtendedLifetime(delegate) { app.run() }
