@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms82a-filtro (1961a6cd4b0ff238d9895b7d49acab436838d023): VERDE
+minutos: 8
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 436 s, 231 passaram, 0 falharam, 0 pulados
