@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms81-janelad (64735bdf95c298e8d503c9e6f68657686b0622af): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 234 s, 539 passaram, 0 falharam, 2 pulados
