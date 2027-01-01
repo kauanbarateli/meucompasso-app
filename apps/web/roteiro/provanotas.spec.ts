@@ -40,8 +40,9 @@ int main(int argc, const char **argv) { @autoreleasepool {
 /** Tudo o que o Finder mostra de um arquivo, e os bytes. */
 function retrato(arquivo: string) {
   const s = lstatSync(arquivo);
-  // O macOS escreve com.apple.provenance por conta própria, com quem gravou por último.
-  const nomes = exec("xattr", [arquivo]).split("\n").map((n) => n.trim()).filter((n) => n && n !== "com.apple.provenance").sort();
+  // O macOS escreve estes dois por conta própria em todo arquivo que um app isolado grava ou move.
+  const doSistema = ["com.apple.provenance", "com.apple.quarantine"];
+  const nomes = exec("xattr", [arquivo]).split("\n").map((n) => n.trim()).filter((n) => n && !doSistema.includes(n)).sort();
   const attrs = nomes.map((n) => `${n}=${exec("xattr", ["-p", "-x", n, arquivo]).replace(/\s+/g, "")}`).join(";");
   return {
     soma: createHash("sha256").update(readFileSync(arquivo)).digest("hex"),
