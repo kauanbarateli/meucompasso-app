@@ -1,0 +1,40 @@
+OK first
+1 tarefa 1: app 2726 · vazia 2444
+1 tarefa 2: app 2568 · vazia 2448
+1 tarefa 3: app 2943 · vazia 2098
+1 tarefa 4: app 2704 · vazia 2111
+1 tarefa 5: app 2376 · vazia 1724
+1 tarefa 6: app 2022 · vazia 1666
+1 tarefa 7: app 2003 · vazia 1542
+1 tarefa 8: app 1905 · vazia 1797
+1 tarefa 9: app 2762 · vazia 1773
+1 tarefa 10: app 2813 · vazia 2953
+1 tarefa 11: app 2250 · vazia 1648
+1 tarefa 12: app 2255 · vazia 1970
+1 tarefa 13: app 2500 · vazia 1871
+1 tarefa 14: app 2848 · vazia 2251
+1 tarefa 15: app 2969 · vazia 2230
+RESUMO 1 tarefa app: mediana 2568 · mínimo 1905 · máximo 2969 · n 15
+RESUMO 1 tarefa vazia: mediana 1970 · mínimo 1542 · máximo 2953 · n 15
+RESUMO 1 tarefa diferença: mediana 593 · mínimo -140 · máximo 989 · n 15
+RESUMO 1 tarefa até o app nascer: mediana 182 · mínimo 95 · máximo 299 · n 15
+OK seed
+10 mil 1: app 3276 · vazia 1915
+10 mil 2: app 2861 · vazia 1921
+10 mil 3: app 3221 · vazia 1740
+10 mil 4: app 3143 · vazia 1826
+10 mil 5: app 3324 · vazia 1638
+10 mil 6: app 3430 · vazia 1929
+10 mil 7: app 3440 · vazia 1653
+10 mil 8: app 3162 · vazia 1669
+10 mil 9: app 3433 · vazia 1541
+10 mil 10: app 3195 · vazia 1957
+10 mil 11: app 3447 · vazia 1811
+10 mil 12: app 2915 · vazia 1892
+10 mil 13: app 3504 · vazia 1764
+10 mil 14: app 2808 · vazia 1737
+10 mil 15: app 3185 · vazia 1466
+RESUMO 10 mil app: mediana 3221 · mínimo 2808 · máximo 3504 · n 15
+RESUMO 10 mil vazia: mediana 1764 · mínimo 1466 · máximo 1957 · n 15
+RESUMO 10 mil diferença: mediana 1493 · mínimo 939 · máximo 1892 · n 15
+RESUMO 10 mil até o app nascer: mediana 146 · mínimo 114 · máximo 215 · n 15
