@@ -489,10 +489,15 @@ export function abrirDadosLocais({
       throw new FalhaNoDisco(erro);
     }
   };
-  const armazem = armazemPersistente(conta, {
-    carregar: () => disco(() => porta.carregar()),
-    gravar: (revisao, alteracoes) => disco(() => porta.gravar(revisao, alteracoes)),
-  });
+  // Sem `copiaRasa`, cada pedido percorreria também os registros das outras áreas.
+  const armazem = armazemPersistente(
+    conta,
+    {
+      carregar: () => disco(() => porta.carregar()),
+      gravar: (revisao, alteracoes) => disco(() => porta.gravar(revisao, alteracoes)),
+    },
+    { copiaRasa: true },
+  );
   const momento = (): Momento => ({ agora: relogio.agora(), fuso: fuso() });
 
   return {

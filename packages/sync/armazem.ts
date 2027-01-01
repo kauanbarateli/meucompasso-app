@@ -133,8 +133,24 @@ export function transacaoSobre(
   };
 }
 
-/** O armazém nativo aplica o conjunto de mudanças em uma única transação e confirma a revisão. */
-export function armazemPersistente(titular: string, porta: PortaDoArmazem): Armazem {
+/**
+ * O armazém nativo aplica o conjunto de mudanças em uma única transação e confirma a revisão.
+ *
+ * Por padrão cada transação trabalha sobre uma cópia inteira do que está salvo. Com `copiaRasa`,
+ * copia só as listas, para não percorrer a cada pedido o que ele nem lê: a transação entrega o
+ * próprio registro salvo, e quem a usa grava um novo, sem nunca mudar o que leu.
+ */
+export function armazemPersistente(
+  titular: string,
+  porta: PortaDoArmazem,
+  { copiaRasa = false } = {},
+): Armazem {
+  const rascunhar = ({ copia, carga, fila, marcos }: EstadoDoArmazem): EstadoDoArmazem => ({
+    copia: { ...copia },
+    carga: { ...carga },
+    fila: { ...fila },
+    marcos,
+  });
   let salvo: { estado: EstadoDoArmazem; revisao: string } | undefined;
   let anterior: Promise<unknown> = Promise.resolve();
   return {
@@ -145,7 +161,7 @@ export function armazemPersistente(titular: string, porta: PortaDoArmazem): Arma
           const { revisao, linhas } = await porta.carregar();
           salvo = { estado: restaurar(linhas), revisao };
         }
-        const rascunho = structuredClone(salvo.estado);
+        const rascunho = (copiaRasa ? rascunhar : structuredClone)(salvo.estado);
         const alteracoes: AlteracaoDoArmazem[] = [];
         const valor = trabalho(transacaoSobre(rascunho, (alteracao) => alteracoes.push(alteracao)));
         if (alteracoes.length) {

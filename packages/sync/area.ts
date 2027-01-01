@@ -19,6 +19,7 @@ export interface Momento {
 export type CamposDaArea = Record<string, unknown>;
 
 export interface LeituraDaArea {
+  /** O registro lido pode ser o próprio salvo: não mude o que leu, grave um novo. */
   registro(tipo: string, id: string): RegistroLocal | undefined;
   /** Percorre a cópia: leia uma vez por pedido, e não uma vez por linha. */
   registros(tipo: string): RegistroLocal[];

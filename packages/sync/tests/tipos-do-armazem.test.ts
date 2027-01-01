@@ -1,5 +1,6 @@
-import { estadoVazio, transacaoSobre } from "@app/sync/armazem";
+import { armazemPersistente, estadoVazio, transacaoSobre } from "@app/sync/armazem";
 import { expect, it } from "vitest";
+import { armazemDoMac } from "./armazem-do-mac.ts";
 
 it("separa registros de tipos diferentes com o mesmo identificador", () => {
   const tx = transacaoSobre(estadoVazio());
@@ -37,4 +38,21 @@ it("acha, troca e apaga a linha antiga, de antes de o tipo entrar na chave", () 
   expect(() => tx.registro(id, "tarefa")).toThrow("ambíguo");
   tx.apagar(id, "tarefa");
   expect(estado.copia).toEqual({});
+});
+
+it("com a cópia rasa, o pedido que falha não deixa nada no que está salvo", async () => {
+  const disco = armazemDoMac();
+  const armazem = armazemPersistente("conta", disco.porta, { copiaRasa: true });
+  const nota = (id: string) => ({ type: "nota", entity_id: id, version: 1, fields: {} });
+  await armazem.transacao((tx) => tx.gravar(nota("um")));
+
+  const falha = armazem.transacao((tx) => {
+    tx.gravar(nota("dois"));
+    tx.apagar("um", "nota");
+    throw new Error("no meio");
+  });
+  await expect(falha).rejects.toThrow("no meio");
+
+  expect(await armazem.transacao((tx) => tx.registros())).toEqual([nota("um")]);
+  expect(disco.gravacoes).toHaveLength(1);
 });
