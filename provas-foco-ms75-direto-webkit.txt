@@ -1,0 +1,4 @@
+provas/foco-ms75-direto-webkit (4ecf6c7a78c7da5a16e7216bfa6d4ce88116f16e): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 214 s, 30 passaram, 0 falharam, 0 pulados
