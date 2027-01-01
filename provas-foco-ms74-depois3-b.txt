@@ -1,0 +1,4 @@
+provas/foco-ms74-depois3-b (7cfec2af4021eea1b028f3a08e47b4ce3fa4aa9d): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 346 s, 80 passaram, 0 falharam, 0 pulados
