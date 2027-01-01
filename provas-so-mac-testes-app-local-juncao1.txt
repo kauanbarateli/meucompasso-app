@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-juncao1 (d633305bba9acf093f524dea8add7e456e526768): VERDE
+minutos: 11
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 651 s, 465 passaram, 0 falharam, 74 pulados
