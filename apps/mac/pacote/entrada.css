@@ -1,0 +1,35 @@
+/* O AppKit já começa o conteúdo abaixo da barra de título. Em janela
+   estreita ou com zoom, o botão ocupa uma linha antes do cartão. */
+.botao.entrada-navegador {
+  min-height: var(--mc-size-44);
+  border-radius: var(--mc-radius-pilula);
+  padding-inline: var(--mc-space-16);
+  justify-self: start;
+}
+
+.entrada-navegador:has(+ .moldura) {
+  margin: var(--mc-space-16) var(--mc-space-16) 0;
+  max-width: calc(100% - var(--mc-space-32));
+}
+
+.entrada-navegador + .moldura {
+  min-height: calc(100dvh - var(--mc-size-44) - var(--mc-space-16));
+}
+
+@media (min-width: 960px) {
+  .entrada-navegador:has(+ .moldura) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    max-width: calc(50% - 234px - var(--mc-space-32));
+  }
+
+  .entrada-navegador + .moldura {
+    min-height: 100dvh;
+  }
+}
+
+/* Na volta à sessão, a janela é o próprio diálogo. */
+.casca-entrar-de-novo .entrada-navegador {
+  order: -1;
+}
