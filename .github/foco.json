@@ -1,0 +1,1 @@
+{"roteiros": ["tarefas.spec.ts", "tarefas-edicao.spec.ts", "ux-02.spec.ts"], "projetos": ["next", "memoria"], "casos": "concluir, mudar prazo|Desfazer conclusão devolve|Desfazer conclusão respeita|filtro escolhido antes|tarefa criada pela lista|Lista e Painel|menu de contexto abre pelo teclado|na linha da tarefa, Espaço|uma tecla durante"}
