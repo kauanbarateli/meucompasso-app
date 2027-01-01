@@ -1,0 +1,74 @@
+provas/ms84a (6f9ca5cdf3a1507296a5278591156c92f33230c0): VERMELHO
+minutos: 137
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 31 s
+roteiro-1de4: success, 1645 s (preparo 67 s), 689 passaram, 0 falharam, 319 pulados
+roteiro-2de4: success, 1736 s (preparo 80 s), 635 passaram, 0 falharam, 432 pulados
+roteiro-3de4: success, 1447 s (preparo 66 s), 668 passaram, 0 falharam, 446 pulados
+roteiro-4de4: failure, 1815 s (preparo 81 s), 663 passaram, 1 falharam, 648 pulados
+  [drive-webkit] drive.spec.ts › navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB ⇒ Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Nova pasta' }) - locator resolved to <button type="button" class="botao botao--contorno ">Nova pasta</button> - attempting click action - waiting for eleme
+testes-1de2: failure, 653 s (preparo 23 s), 3787 passaram, 1 falharam, 104 pulados
+  packages/servidor/tests/fila-posse.banco.test.ts › posse com prazo a falha que o antigo registra tarde não sobrescreve o desfecho do novo ⇒ AssertionError: expected { …(17) } to match object { status: 'done', error_type: null } (15 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+testes-2de2: failure, 613 s (preparo 18 s), 4260 passaram, 15 falharam, 135 pulados
+  infra/publicacao/tests/workflows.test.ts › workflows provas.yml cumpre as regras ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:77:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti
+  infra/publicacao/tests/workflows.test.ts › workflows produção exige, juntos, evento manual, a branch principal e o nome escrito ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.event_name == 'workflow_dispatch' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar github.ref == 'refs/heads/main' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar inputs.confirmar == 'producao' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows tirar vars.PUBLICACAO_LIGADA == 'sim' da produção é percebido ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação comum não liga a folga de prazo, que é só do publicador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
+  infra/publicacao/tests/workflows.test.ts › workflows publicar só acontece depois de verificar ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio e produção nunca rodam juntos, e nada em curso é cancelado ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a produção exige o ensaio sem pendência, lido só com o segredo de lá ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows ensaio dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows producao dá ao comando tudo o que ele exige, do próprio ambiente ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at publicacao (/home/runner/wor
+  infra/publicacao/tests/workflows.test.ts › workflows a verificação olha o histórico inteiro, as migrações e o que vai ao navegador ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/verificar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompas
+  infra/publicacao/tests/workflows.test.ts › o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede ⇒ Error: ENOENT: no such file or directory, open '/home/runner/work/meucompasso-app/meucompasso-app/.github/workflows/publicar.yml' at readFileSync (node:fs:624:20) at ler (/home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/workflows.test.ts:73:34) at /home/runner/work/meucompass
+  modules/conta/tests/local.test.ts › Ajustes no aparelho grava nome, tema, menu e capa, e reabre com tudo ⇒ AssertionError: expected { …(6) } to match object { choice: 'farol', …(2) } (7 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.
+tipos: failure, 39 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/tarefas/tests/local-no-mac.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      250 250 │     });
+      251 251 │
+      252     │ - ··it("esvazia·10·mil·excluídas·com·posição·em·lotes·que·a·ponte·aceita",·{·timeout:·60_000·},·async·()·=>·{
+          252 │ + ··it("esvazia·10·mil·excluídas·com·posição·em·lotes·que·a·ponte·aceita",·{
+          253 │ + ····timeout:·60_000,
+          254 │ + ··},·async·()·=>·{
+      253 255 │       const { ids } = aparelho();
+      254 256 │       const em = "2026-03-01T12:00:00.000Z";
+  packages/cliente/tests/local.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      441 441 │       const porta = abrir([notas, lixo()]);
+      442 442 │       for (const extra of [{ observed_version: 1 }, { changes: { texto: { next: "x" } } }])
+      443     │ - ······expect(
+      444     │ - ········await·porta.enviar(operacao({·command:·"esvaziarNotas",·...extra·})),
+      445     │ - ······).toMatchObject({·result:·"rejected",·code:·"invalido"·});
+          443 │ + ······expect(await·porta.enviar(operacao({·command:·"esvaziarNotas",·...extra·}))).toMatchObject({
+          444 │ + ········result:·"rejected",
+          445 │ + ········code:·"invalido",
+          446 │ + ······});
+      446 447 │       expect(notasNoDisco()).toBe(3);
+      447 448 │     });
+  packages/sync/armazem.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       66  66 │       ).filter((chave) => {
+       67  67 │         const registro = estado[parte][chave];
+       68     │ - ······return·(
+       69     │ - ········registro?.entity_id·===·entityId·&&·(type·===·undefined·||·registro.type·===·type)
+       70     │ - ······);
+           68 │ + ······return·registro?.entity_id·===·entityId·&&·(type·===·undefined·||·registro.type·===·type);
+       71  69 │       });
+       72  70 │     const apagarRegistro = (parte: "copia" | "carga") => (entityId: string, type?: string) => {
+  Checked 2534 files in 2s. No fixes applied.
+  Found 3 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
