@@ -1,0 +1,9 @@
+provas/so-mac-swift-ms114-pasta (487885e9632a9724c9326d52bcb5bb10ff10cc54): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 279 s, 545 passaram, 1 falharam, 2 pulados
+  DadosLocaisTests.NotesPermissionTests › testFolderAcrossLocalSignatures
+  NotesPermissionTests.swift:21: error: -[DadosLocaisTests.NotesPermissionTests testFolderAcrossLocalSignatures] : XCTAssertEqual failed: ("1") is not equal to ("0") - local/Provas/Pasta/main.swift:31:16: error: call to main actor-isolated initializer 'init()' in a synchronous nonisolated context [#Ac
+  NotesPermissionTests.swift:22: error: -[DadosLocaisTests.NotesPermissionTests testFolderAcrossLocalSignatures] : XCTAssertTrue failed - Conferir a via da concessão
+  reaberto: local/Provas/Pasta/main.swift:31:16: error: call to main actor-isolated initializer 'init()' in a synchronous nonisolated context [#ActorIsolatedCall]
+  reaberto:    |                `- error: call to main actor-isolated initializer 'init()' in a synchronous nonisolated context [#ActorIsolatedCall]
