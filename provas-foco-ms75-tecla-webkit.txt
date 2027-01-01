@@ -1,0 +1,4 @@
+provas/foco-ms75-tecla-webkit (bd27c5938daa4703e79fad0f4a31f9f42d8e2f56): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 218 s, 30 passaram, 0 falharam, 0 pulados
