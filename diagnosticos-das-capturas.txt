@@ -1,0 +1,31 @@
+dentro da transação do comando 1 · pediu 1 · tela deu por salvos 0 · no disco 0 · com diário aberto
+dentro da transação do comando 2 · pediu 2 · tela deu por salvos 1 · no disco 1 · com diário aberto
+dentro da transação do comando 3 · pediu 3 · tela deu por salvos 2 · no disco 2 · com diário aberto
+dentro da transação do comando 4 · pediu 4 · tela deu por salvos 3 · no disco 3 · com diário aberto
+comando 1, 0 ms depois do pedido · pediu 1 · tela deu por salvos 0 · no disco 0 · com diário aberto
+comando 2, 0 ms depois do pedido · pediu 2 · tela deu por salvos 1 · no disco 1 · sem diário
+comando 3, 0 ms depois do pedido · pediu 3 · tela deu por salvos 2 · no disco 2 · sem diário
+comando 4, 0 ms depois do pedido · pediu 4 · tela deu por salvos 3 · no disco 3 · sem diário
+comando 1, 1 ms depois do pedido · pediu 1 · tela deu por salvos 0 · no disco 0 · com diário aberto
+comando 2, 1 ms depois do pedido · pediu 2 · tela deu por salvos 1 · no disco 2 · sem diário
+comando 3, 1 ms depois do pedido · pediu 3 · tela deu por salvos 2 · no disco 3 · sem diário
+comando 4, 1 ms depois do pedido · pediu 4 · tela deu por salvos 3 · no disco 3 · com diário aberto
+comando 1, 2 ms depois do pedido · pediu 1 · tela deu por salvos 0 · no disco 1 · sem diário
+comando 2, 2 ms depois do pedido · pediu 2 · tela deu por salvos 1 · no disco 2 · sem diário
+comando 3, 2 ms depois do pedido · pediu 3 · tela deu por salvos 2 · no disco 3 · sem diário
+comando 4, 2 ms depois do pedido · pediu 4 · tela deu por salvos 3 · no disco 4 · sem diário
+comando 1, 4 ms depois do pedido · pediu 1 · tela deu por salvos 0 · no disco 1 · sem diário
+comando 2, 4 ms depois do pedido · pediu 2 · tela deu por salvos 1 · no disco 2 · sem diário
+comando 3, 4 ms depois do pedido · pediu 3 · tela deu por salvos 2 · no disco 3 · sem diário
+comando 4, 4 ms depois do pedido · pediu 4 · tela deu por salvos 3 · no disco 4 · sem diário
+comando 1, 8 ms depois do pedido · pediu 1 · tela deu por salvos 0 · no disco 1 · sem diário
+comando 2, 8 ms depois do pedido · pediu 2 · tela deu por salvos 1 · no disco 2 · sem diário
+comando 3, 8 ms depois do pedido · pediu 3 · tela deu por salvos 2 · no disco 3 · sem diário
+comando 4, 8 ms depois do pedido · pediu 4 · tela deu por salvos 3 · no disco 4 · sem diário
+comando 1, 16 ms depois do pedido · pediu 1 · tela deu por salvos 0 · no disco 1 · sem diário
+comando 2, 16 ms depois do pedido · pediu 2 · tela deu por salvos 2 · no disco 2 · sem diário
+comando 3, 16 ms depois do pedido · pediu 3 · tela deu por salvos 2 · no disco 2 · com diário aberto
+comando 4, 16 ms depois do pedido · pediu 4 · tela deu por salvos 3 · no disco 4 · sem diário
+gravação sem interrupção: 3.6, 2.9, 6.3, 3.8 ms
+encerramentos: 28 · falhas: 0
+integridade do arquivo: ok
