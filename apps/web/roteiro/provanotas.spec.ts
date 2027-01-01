@@ -353,6 +353,40 @@ test("Junção de Notas no Mac descartável", async () => {
       const t = readFileSync(em("Viagem.md"), "utf8");
       conferir(codigo === 0 && t.includes("Digitado e fechado na hora"), `a última tecla chega ao arquivo: ${JSON.stringify(t)}`);
     });
+    await fase("identificador de nota que perde e recupera a permissão", async () => {
+      mkdirSync(em("Fechada"));
+      writeFileSync(em("Fechada/Interna.md"), "dentro\n");
+      writeFileSync(em("Trancada.md"), "fora\n");
+      const ver = async () => (await abrir("areaIds")).linhas.filter((l) => /^(ids|cadernos)/.test(l)).join(" · ");
+      const a = await ver();
+      chmodSync(em("Trancada.md"), 0);
+      chmodSync(em("Fechada"), 0);
+      const b = await ver();
+      chmodSync(em("Fechada"), 0o700);
+      chmodSync(em("Trancada.md"), 0o600);
+      const c = await ver();
+      conferir(a.includes("Trancada=") && a.includes("Interna=") && a === b && b === c, `mesmo identificador sem e com permissão: ${a === b} ${b === c}`);
+    });
+    await fase("nota bloqueada no Finder e pasta só de leitura", async () => {
+      writeFileSync(em("Travada.md"), "original\n");
+      mkdirSync(em("Protegida"));
+      writeFileSync(em("Protegida/SoLeitura.md"), "original\n");
+      exec("chflags", ["uchg", em("Travada.md")]);
+      chmodSync(em("Protegida"), 0o555);
+      const { linhas } = await abrir("areaTravada");
+      const sobras = (onde: string) => readdirSync(onde).filter((n) => /^\.(saving|deleting)-/.test(n));
+      nota(`disco ${JSON.stringify(readFileSync(em("Travada.md"), "utf8"))} ${JSON.stringify(readFileSync(em("Protegida/SoLeitura.md"), "utf8"))}`);
+      conferir(sobras(pasta).length === 0, `nota bloqueada não deixa temporário para trás: ${sobras(pasta).length}`);
+      conferir(readFileSync(em("Travada.md"), "utf8") === "original\n", "nota bloqueada não é trocada");
+      const respostas = linhas.filter((l) => l.startsWith("outra nota responde"));
+      conferir(respostas.length === 2 && respostas.every((l) => /\d+$/.test(l)), `as outras notas seguem abrindo: ${respostas.join(" | ")}`);
+      for (const n of sobras(pasta)) exec("chflags", ["nouchg", em(n)]);
+      exec("chflags", ["nouchg", em("Travada.md")]);
+      chmodSync(em("Protegida"), 0o700);
+      await abrir("areaDestravada");
+      const tudo = (readdirSync(pasta, { recursive: true }) as string[]).filter((n) => /Travada|SoLeitura/.test(n)).map((n) => `${n}: ${readFileSync(em(n), "utf8")}`).join(" | ");
+      conferir(tudo.includes("Travada com texto novo") && tudo.includes("SoLeitura com texto novo"), `o texto digitado chega depois de liberar: ${JSON.stringify(tudo)}`);
+    });
     await fase("disco externo que some e volta", async () => {
       const copia = join(dir, "disco", nome);
       mkdirSync(join(dir, "disco"));

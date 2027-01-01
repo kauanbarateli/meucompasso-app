@@ -124,6 +124,42 @@ export async function run(mode: string) {
     say(`trancada na lista ${!!card("Trancada")}`);
     return mode;
   }
+  if (mode === "areaIds") {
+    const ids = (await list()).filter((n) => /Trancada|Interna/.test(n.title)).map((n) => `${n.title}=${n.id}`);
+    say(`ids ${ids.sort().join(" ")}`);
+    say(`cadernos ${(await books()).map((b) => `${b.name}=${b.id}`).sort().join(" ")}`);
+    return mode;
+  }
+  if (mode === "areaTravada") {
+    await notes();
+    for (const title of ["Travada", "SoLeitura"]) {
+      await openNote(title);
+      await wait(() => editor()?.textContent?.includes("original"), title);
+      type(`${title} com texto novo`);
+      await pause(0);
+      say(`gravou ${title} ${await save()} · ${body().slice(-200)}`);
+      await pause(6500);
+      say(`outra nota responde ${await list().then((l) => l.length, why)}`);
+      say(`travada confere ${title}`);
+      await pause(300);
+      const other = card("Viagem");
+      other?.click();
+      await pause(1500);
+      say(`abriu Viagem ${!!other} ${editor()?.textContent?.slice(0, 40)} · ${body().slice(-200)}`);
+      await photo(`travada-${title.toLowerCase()}`);
+    }
+    say("tentar sair");
+    await pause(4000);
+    say("continua aberta");
+    return mode;
+  }
+  if (mode === "areaDestravada") {
+    await notes();
+    await wait(() => card("Viagem"), "lista", 200);
+    await pause(3000);
+    say(`lista ${(await files.listar()).map((f) => f.caminho).sort().join(" | ")}`);
+    return mode;
+  }
   if (mode === "areaSaiJa") {
     await notes();
     await openNote("Viagem");

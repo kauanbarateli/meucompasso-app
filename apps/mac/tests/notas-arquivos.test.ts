@@ -196,3 +196,71 @@ it("recusa horários inválidos, pastas ocultas e cursores repetidos", async () 
   await expect(api.pastas()).rejects.toMatchObject({ codigo: "sem_resposta" });
   expect(postMessage).toHaveBeenCalledTimes(4);
 });
+
+it("distingue Latin-1 e UTF-8 truncado de falha no transporte", async () => {
+  const postMessage = vi.fn();
+  const api = notasDoMac({ postMessage });
+  for (const bytes of ["Caf\xe9\n", "Caf\xc3"]) {
+    postMessage.mockResolvedValueOnce(ok({ soma, bytes: bytes.length, conteudo: btoa(bytes) }));
+    await expect(api.ler(caminho)).rejects.toMatchObject({ codigo: "invalido" });
+  }
+  postMessage
+    .mockResolvedValueOnce(ok({ soma, bytes: 1, conteudo: "!" }))
+    .mockResolvedValueOnce(ok({ soma, bytes: 2, conteudo: btoa("Caf\xe9\n") }))
+    .mockRejectedValueOnce(new Error("canal fechado"));
+  for (let i = 0; i < 3; i++) {
+    await expect(api.ler(caminho)).rejects.toMatchObject({ codigo: "sem_resposta" });
+  }
+});
+
+it("lê notas, pastas e caminhos sem acesso na mesma varredura paginada", async () => {
+  const cursor = "01990000-0000-7000-8000-000000000011";
+  const inicio = { arquivos: [], pastas: [], inacessiveis: ["Caderno/A.md"], proxima: cursor };
+  const fim = {
+    arquivos: [nota],
+    pastas: ["Caderno"],
+    inacessiveis: [".excluidas", "Outra"],
+    proxima: null,
+  };
+  const postMessage = vi
+    .fn()
+    .mockResolvedValueOnce(ok(inicio))
+    .mockResolvedValueOnce(ok(fim))
+    .mockResolvedValueOnce(ok(fim));
+  const api = notasDoMac({ postMessage });
+  expect(await api.inventario()).toEqual({
+    arquivos: [nota],
+    pastas: ["Caderno"],
+    inacessiveis: ["Caderno/A.md", ".excluidas", "Outra"],
+  });
+  expect(postMessage.mock.calls).toEqual(
+    [null, cursor].map((cursor) => [{ ...header, action: "listar", cursor }]),
+  );
+  expect(await api.listar()).toEqual([nota]);
+});
+
+it("recusa lacunas inválidas e páginas que mudam de formato", async () => {
+  const page = { arquivos: [nota], pastas: [], inacessiveis: [], proxima: null };
+  const postMessage = vi.fn();
+  const api = notasDoMac({ postMessage });
+  for (const inacessiveis of [["../Outra"], [".excluidas/../A"], Array(100).fill("A"), null]) {
+    postMessage.mockResolvedValueOnce(ok({ ...page, inacessiveis }));
+    await expect(api.inventario()).rejects.toMatchObject({ codigo: "sem_resposta" });
+  }
+  postMessage
+    .mockResolvedValueOnce(ok({ ...page, proxima: "01990000-0000-7000-8000-000000000011" }))
+    .mockResolvedValueOnce(ok({ arquivos: [], proxima: null }));
+  await expect(api.inventario()).rejects.toMatchObject({ codigo: "sem_resposta" });
+});
+
+it("lê cadernos separadamente só com o formato antigo", async () => {
+  const postMessage = vi
+    .fn()
+    .mockResolvedValueOnce(ok({ arquivos: [nota], proxima: null }))
+    .mockResolvedValueOnce(ok({ pastas: ["Caderno"], proxima: null }));
+  expect(await notasDoMac({ postMessage }).inventario()).toEqual({
+    arquivos: [nota],
+    pastas: ["Caderno"],
+    inacessiveis: [],
+  });
+});

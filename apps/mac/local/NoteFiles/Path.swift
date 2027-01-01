@@ -77,6 +77,7 @@ final class Directory {
         guard fd >= 0 else {
             if parent == AT_FDCWD { throw NoteError.folder }
             if errno == ENOENT { throw NoteError.missing }
+            if errno == EACCES || errno == EPERM { throw NoteError.readOnly }
             throw NoteError.invalid
         }
         var info = stat()
@@ -91,7 +92,8 @@ final class Directory {
         var parent = self
         for name in path.directories {
             let fd = parent.descriptor
-            if create && path.directories.count <= (path.trashed ? 2 : 1) {
+            // A lixeira espelha a árvore importada. Cadernos novos continuam na raiz.
+            if create && (path.trashed || path.directories.count <= 1) {
                 guard mkdirat(fd, name, 0o700) == 0 || errno == EEXIST else { throw NoteError.io }
             }
             let next = try withExtendedLifetime(parent) { try Directory(parent: fd, name: name) }
@@ -101,7 +103,8 @@ final class Directory {
         return parent
     }
 
-    func entries(forRemoval: Bool = false) throws -> [(String, stat)] {
+    func entries(forRemoval: Bool = false, inaccessible: ((String) -> Void)? = nil) throws -> [(String, stat)] {
+        guard faccessat(descriptor, ".", R_OK | X_OK, 0) == 0 else { throw NoteError.folder }
         let copy = openat(descriptor, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard copy >= 0 else { throw NoteError.folder }
         guard let stream = fdopendir(copy) else { close(copy); throw NoteError.folder }
@@ -124,6 +127,10 @@ final class Directory {
             var info = stat()
             guard fstatat(descriptor, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
                 if errno == ENOENT { continue }
+                if !forRemoval, let inaccessible, errno == EACCES || errno == EPERM {
+                    inaccessible(name)
+                    continue
+                }
                 throw NoteError.folder
             }
             if forRemoval {
@@ -139,6 +146,7 @@ final class Directory {
         let fd = openat(descriptor, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else {
             if errno == ENOENT { throw NoteError.missing }
+            if errno == EACCES || errno == EPERM { throw NoteError.readOnly }
             if errno == ELOOP || errno == EISDIR { throw NoteError.invalid }
             throw NoteError.io
         }

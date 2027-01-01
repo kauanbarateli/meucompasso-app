@@ -19,6 +19,15 @@ export interface ArquivoDeNota {
   modificado: number;
 }
 
+export interface InventarioDeNotas {
+  /** Como em `listar`. */
+  arquivos: ArquivoDeNota[];
+  /** Como em `pastas`. */
+  pastas: string[];
+  /** Arquivos e pastas que o Mac não conseguiu ler, relativos à pasta das notas. */
+  inacessiveis: string[];
+}
+
 /**
  * Toda falha lança `FalhaDeDados`: `arquivo_mudou` (a soma não confere ou o destino existe),
  * `nao_encontrado`, `pasta_ausente`, `invalido`, `somente_leitura` ou `sem_resposta`.
@@ -27,6 +36,11 @@ export interface PortaDeNotas {
   situacao(): Promise<PastaDeNotas>;
   /** Todos os `.md`, também os de `.excluidas/`. Pasta inacessível falha: nunca vem vazia. */
   listar(): Promise<ArquivoDeNota[]>;
+  /**
+   * A lista e as pastas numa leitura só, sem falhar por um item que não abre. O que vem em
+   * `inacessiveis`, e o que há dentro dele, não foi apagado.
+   */
+  inventario?(): Promise<InventarioDeNotas>;
   ler(caminho: string): Promise<{ texto: string; soma: string; bytes: number }>;
   /** Com soma nula, só cria. Troca o arquivo inteiro de uma vez. */
   gravar(caminho: string, texto: string, soma: string | null): Promise<{ soma: string }>;

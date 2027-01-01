@@ -640,6 +640,127 @@ describe("Notas em arquivos", () => {
   });
 });
 
+describe("Notas com parte da pasta sem acesso", () => {
+  const noMac = () => {
+    const pasta = pastaEmMemoria();
+    return aparelho({ ...pasta, porta: pasta.doMac });
+  };
+  const porTitulo = async (porta: PortaDeDados) =>
+    Object.fromEntries(
+      (await lista(porta)).map(({ title, id, version }) => [title, { id, version }]),
+    );
+  const nomesDosCadernos = async (porta: PortaDeDados) =>
+    (await cadernos(porta)).items.map((caderno) => caderno.name).sort();
+
+  it("guarda notas, cadernos e identificadores até o acesso voltar", async () => {
+    const { pasta, ids, abrir, enviar } = noMac();
+    pasta.porFora.escrever("Pai/Um.md", "Texto repetido\n");
+    pasta.porFora.escrever("Pai/Filho/Dois.md", "Dois\n");
+    pasta.porFora.escrever("Pai/Velha.md", "Velha\n");
+    pasta.porFora.escrever("Pai2/Três.md", "Três\n");
+    pasta.porFora.escrever("Solta.md", "Solta\n");
+    pasta.porFora.escrever("Fora.md", "Fora\n");
+    const porta = abrir();
+    for (const titulo of ["Velha", "Fora"]) {
+      const nota = (await porTitulo(porta))[titulo];
+      await enviar(porta, "excluirNota", nota?.id as string, 1);
+    }
+    const antes = await porTitulo(porta);
+    const guardadas = (await excluidas(porta)).map((nota) => nota.id);
+    const emCadernos = await cadernos(porta);
+
+    pasta.porFora.trancar("Pai");
+    pasta.porFora.trancar(".excluidas/Pai");
+    pasta.porFora.trancar("Solta.md");
+    // Uma remoção de verdade ao lado, e uma nota nova igual a uma das que não se leem.
+    pasta.porFora.apagar("Pai2/Três.md");
+    pasta.porFora.escrever("Pai2/Cópia.md", "Texto repetido\n");
+
+    const { Três: _, ...restantes } = antes;
+    const durante = await porTitulo(porta);
+    expect(durante).toMatchObject(restantes);
+    expect(Object.keys(durante).sort()).toEqual(["Cópia", "Dois", "Solta", "Um"]);
+    expect(durante.Cópia?.id).not.toBe(antes.Um?.id);
+    expect(await nomesDosCadernos(porta)).toEqual(["Pai", "Pai / Filho", "Pai2"]);
+    expect((await cadernos(porta)).items.map((c) => c.id).sort()).toEqual(
+      emCadernos.items.map((c) => c.id).sort(),
+    );
+    expect((await excluidas(porta)).map((nota) => nota.id).sort()).toEqual([...guardadas].sort());
+
+    // Abre só para leitura, sem texto e com o caminho.
+    const fechada = await ler(porta, antes.Um?.id as string);
+    expect(fechada).toMatchObject({ somente_leitura: "markdown", caminho: "Pai/Um.md" });
+    expect(fechada.content).toBeNull();
+
+    // Esvaziar leva só o que se alcança.
+    await enviar(porta, "esvaziarNotasExcluidas", ids.novo(), null);
+    expect((await excluidas(porta)).map((nota) => nota.title)).toEqual(["Velha"]);
+    expect(pasta.caminhos()).toContain(".excluidas/Pai/Velha.md");
+
+    pasta.porFora.destrancar("Pai");
+    pasta.porFora.destrancar(".excluidas/Pai");
+    pasta.porFora.destrancar("Solta.md");
+    pasta.porFora.escrever("Pai/Um.md", "Mudou por fora\n");
+    pasta.porFora.apagar("Pai/Filho/Dois.md");
+
+    const depois = await porTitulo(porta);
+    expect(depois.Um).toEqual({ id: antes.Um?.id, version: 2 });
+    expect(depois.Solta).toEqual(antes.Solta);
+    expect(depois.Dois).toBeUndefined();
+    const aberta = await ler(porta, antes.Um?.id as string);
+    expect(documento(aberta.content)).toEqual(texto("Mudou por fora"));
+    expect(aberta.somente_leitura).toBeUndefined();
+  });
+
+  it("não trava as outras notas com um texto pendente onde o acesso caiu", async () => {
+    const { pasta, abrir, enviar, criar, criarCaderno } = noMac();
+    const porta = abrir();
+    const casa = await criarCaderno(porta, "Casa");
+    const id = await criar(porta, "Tintas", "branco", casa);
+    await criar(porta, "Recado", "pilhas");
+
+    pasta.cair("gravar", "antes");
+    await expect(
+      enviar(porta, "salvarNota", id, 1, { content: documentoDoTexto("azul") }),
+    ).rejects.toMatchObject({ codigo: "sem_resposta" });
+    pasta.porFora.trancar("Casa");
+
+    expect(await titulos(porta)).toEqual(["Recado", "Tintas"]);
+    expect(await titulos(porta)).toEqual(["Recado", "Tintas"]);
+
+    pasta.porFora.destrancar("Casa");
+    expect(documento((await ler(porta, id)).content)).toEqual(texto("azul"));
+    expect(pasta.texto("Casa/Tintas.md")).toBe(arquivo(id, "azul"));
+  });
+
+  it("cria caderno ao lado de uma pasta sem acesso, sem tomar o nome dela", async () => {
+    const { pasta, abrir, criarCaderno } = noMac();
+    pasta.porFora.criarPasta("Casa");
+    pasta.porFora.trancar("Casa");
+    const porta = abrir();
+
+    await criarCaderno(porta, "Casa");
+
+    expect((await pasta.doMac.inventario?.())?.pastas).toEqual(["Casa 2"]);
+  });
+
+  it("renomeia o caderno sem mexer nas excluídas que não alcança", async () => {
+    const { pasta, abrir, enviar, criar, criarCaderno } = noMac();
+    const porta = abrir();
+    const casa = await criarCaderno(porta, "Casa");
+    const id = await criar(porta, "Velha", "antiga", casa);
+    await enviar(porta, "excluirNota", id, 1);
+    pasta.porFora.trancar(".excluidas/Casa");
+
+    const renomeado = await enviar(porta, "renomearCaderno", casa, 1, { name: "Lar" });
+
+    expect(renomeado).toMatchObject({ result: "applied" });
+    expect(await nomesDosCadernos(porta)).toEqual(["Lar"]);
+    expect((await excluidas(porta)).map((nota) => nota.id)).toEqual([id]);
+    expect(pasta.caminhos()).toEqual([".excluidas/Casa/Velha.md"]);
+  });
+});
+
 describe("Notas pela ponte do Mac", () => {
   it("lê em blocos, grava, vê a edição de fora, exclui e esvazia", async () => {
     const janela = new EventTarget();

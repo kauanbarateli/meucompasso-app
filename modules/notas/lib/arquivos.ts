@@ -183,6 +183,9 @@ const codigoDe = (erro: unknown) => {
   return typeof codigo === "string" ? codigo : null;
 };
 
+/** O arquivo está lá, mas não se lê. */
+const ilegivel = (erro: unknown) => ["invalido", "somente_leitura"].includes(codigoDe(erro) ?? "");
+
 const campo = (arquivo: Arquivo, nome: "id" | "criada" | "arquivada" | "titulo") =>
   campoDoCabecalho(arquivo, nome);
 
@@ -326,6 +329,16 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
   const ultimaCopia = new Map<string, string>();
   /** Os títulos do que sumiu da pasta, para a cópia de quem ainda estava escrevendo. */
   const sumidas = new Map<string, string>();
+  /** O que o Mac não conseguiu ler na última vez, pela chave do caminho. */
+  let fechados = new Set<string>();
+  const fechar = (caminhos: readonly string[]) => {
+    fechados = new Set(caminhos.map(chaveDoCaminho));
+  };
+  /** Ele mesmo ou uma pasta acima. Por componente: "Pai" não alcança "Pai2". */
+  const fechado = (caminho: string) => {
+    const partes = chaveDoCaminho(caminho).split("/");
+    return partes.some((_, i) => fechados.has(partes.slice(0, i + 1).join("/")));
+  };
   let observando = false;
   /** Só no primeiro pedido: quem não abre as Notas não faz o Mac percorrer a pasta. */
   function observar() {
@@ -426,8 +439,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     try {
       lido = await lerOuNulo(caminho);
     } catch (erro) {
-      const codigo = codigoDe(erro);
-      if (codigo === "invalido" || codigo === "somente_leitura") return semLeitura("markdown");
+      if (ilegivel(erro)) return semLeitura("markdown");
       throw erro;
     }
     if (!lido) return null;
@@ -450,14 +462,31 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     };
   }
 
+  /** A lista e as pastas. Sem o inventário, um item que não abre derruba a leitura. */
+  async function inventariar() {
+    if (porta.inventario) return porta.inventario();
+    const arquivos = await porta.listar();
+    return { arquivos, pastas: await porta.pastas(), inacessiveis: [] };
+  }
+
+  /** As pastas do Mac. O que não se lê conta como presente: não foi apagado. */
+  async function pastasNoMac(): Promise<string[]> {
+    if (!porta.inventario) return porta.pastas();
+    const { pastas, inacessiveis } = await porta.inventario();
+    fechar(inacessiveis);
+    return [...pastas, ...inacessiveis];
+  }
+
   /** Traz o índice para o que a pasta tem. Pasta inacessível falha antes de mexer em nada. */
   async function varrer(acesso: AcessoDaArea, momento: Momento) {
-    const arquivos = (await porta.listar()).sort(
+    const visto = await inventariar();
+    fechar(visto.inacessiveis);
+    const arquivos = visto.arquivos.sort(
       (a, b) =>
         Number(lugarDe(a.caminho).excluida) - Number(lugarDe(b.caminho).excluida) ||
         a.caminho.localeCompare(b.caminho),
     );
-    const pastas = await porta.pastas();
+    const { pastas } = visto;
     const indice = await carregar(acesso);
     const porCaminho = new Map(
       [...indice.notas.values()].map((n) => [chaveDoCaminho(n.caminho), n]),
@@ -470,8 +499,13 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     };
     const novos: typeof arquivos = [];
 
+    // O que não se lê fica como estava, antes de se procurar quem mudou de lugar.
+    for (const nota of indice.notas.values()) {
+      if (fechado(nota.caminho)) depois.set(nota.id, nota);
+    }
     for (const arquivo of arquivos) {
       const antes = porCaminho.get(chaveDoCaminho(arquivo.caminho));
+      if (antes && fechado(antes.caminho)) continue;
       if (!antes || depois.has(antes.id)) {
         novos.push(arquivo);
       } else if (antes.soma === arquivo.soma && antes.caminho === arquivo.caminho) {
@@ -532,7 +566,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const ocupados = new Set<string>();
     for (const caderno of indice.cadernos.values()) {
       const chave = chaveDoCaminho(caderno.pasta);
-      const pasta = noDisco.get(chave);
+      const pasta = noDisco.get(chave) ?? (fechado(caderno.pasta) ? caderno.pasta : undefined);
       if (pasta === undefined || comCaderno.has(chave)) {
         mudancas.push({ apagar: [CADERNO, caderno.id] });
         continue;
@@ -700,10 +734,20 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     }
   }
 
-  /** O que uma queda deixou pela metade, antes de qualquer outro pedido. */
-  async function concluir(acesso: AcessoDaArea, momento: Momento) {
-    for (const pendente of await pendentes(acesso)) {
+  /**
+   * O que uma queda deixou pela metade, antes de qualquer outro pedido. Falso: um texto espera o
+   * acesso ao arquivo voltar, sem travar o resto.
+   */
+  async function concluir(acesso: AcessoDaArea, momento: Momento): Promise<boolean> {
+    const porEscrever = await pendentes(acesso);
+    if (porEscrever.length && porta.inventario) fechar((await porta.inventario()).inacessiveis);
+    let esperando = false;
+    for (const pendente of porEscrever) {
       const { id, caminho, soma, destino, texto, inteiro } = pendente;
+      if (inteiro && (fechado(caminho) || fechado(destino))) {
+        esperando = true;
+        continue;
+      }
       if (inteiro) {
         const atual = await lerOuNulo(caminho);
         let escrito: { caminho: string; soma: string } | null = null;
@@ -745,6 +789,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       }
       sujo = true;
     }
+    return !esperando;
   }
 
   /** O texto que ficou pendente e perdeu a vez entra num arquivo ao lado. */
@@ -786,10 +831,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       sujo = true;
       concluido = false;
     }
-    if (!concluido) {
-      await concluir(acesso, momento);
-      concluido = true;
-    }
+    if (!concluido) concluido = await concluir(acesso, momento);
     if (sujo) {
       // Antes de ler: o que mudar durante a leitura marca de novo.
       sujo = false;
@@ -882,6 +924,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       if (nota.copia_de !== de || nota.excluida_em !== null || nota.soma !== nota.copia_soma) {
         continue;
       }
+      if (fechado(nota.caminho)) continue;
       const lido = await lerOuNulo(nota.caminho);
       if (lido && lerArquivo(lido.texto).corpo === corpo) return nota;
     }
@@ -1084,7 +1127,13 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const { note_id, title } = campos;
 
     const intacta = (n: Nota | undefined) =>
-      n && n.excluida_em === null && n.soma === n.copia_soma && !n.somente_leitura ? n : undefined;
+      n &&
+      n.excluida_em === null &&
+      n.soma === n.copia_soma &&
+      !n.somente_leitura &&
+      !fechado(n.caminho)
+        ? n
+        : undefined;
     const copia =
       [...indice.notas.values()].find((n) => n.copia_versao === pedido.entity_id && intacta(n)) ??
       intacta(indice.notas.get(ultimaCopia.get(note_id) ?? ""));
@@ -1268,7 +1317,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const indice = await carregar(acesso);
     const mudancas: Mudanca[] = [];
     for (const nota of indice.notas.values()) {
-      if (nota.excluida_em === null) continue;
+      if (nota.excluida_em === null || fechado(nota.caminho)) continue;
       try {
         await porta.apagar(nota.caminho, nota.soma);
       } catch (erro) {
@@ -1296,7 +1345,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     proprio?: Caderno,
   ): Promise<string> {
     const ocupadas = new Set(
-      [...(await porta.pastas()), ...[...indice.cadernos.values()].map((c) => c.pasta)].map(
+      [...(await pastasNoMac()), ...[...indice.cadernos.values()].map((c) => c.pasta)].map(
         chaveDoCaminho,
       ),
     );
@@ -1322,7 +1371,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       // Já criada antes de a confirmação se perder.
       const jaExiste =
         codigoDe(erro) === "arquivo_mudou" &&
-        (await porta.pastas()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
+        (await pastasNoMac()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
       if (!jaExiste) {
         if (recusou(erro)) await persistir(acesso, [{ apagar: [CRIANDO, id] }]);
         throw erro;
@@ -1364,8 +1413,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
 
   /** Renomeia a pasta, com tudo o que há nela. Só as maiúsculas passam por um nome do meio. */
   async function renomearPasta(de: string, para: string) {
-    const noDisco = new Set((await porta.pastas()).map((pasta) => pasta.normalize("NFC")));
-    const ha = (pasta: string) => noDisco.has(pasta.normalize("NFC"));
+    const noDisco = new Set((await pastasNoMac()).map((pasta) => pasta.normalize("NFC")));
+    const ha = (pasta: string) => noDisco.has(pasta.normalize("NFC")) || fechado(pasta);
     const soMaiusculas = chaveDoCaminho(de) === chaveDoCaminho(para);
     const meio = `${de} (renomeando)`;
     if (ha(de)) {
@@ -1413,6 +1462,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       const excluida = nota.excluida_em !== null;
       let caminho = caminhoDe(pasta, nomeDe(nota), excluida);
       if (excluida) {
+        // Sem acesso, fica onde está.
+        if (fechado(nota.caminho)) continue;
         // O Mac não separa maiúsculas: a pasta das excluídas é a mesma.
         if (chaveDoCaminho(caminho) === chaveDoCaminho(nota.caminho)) continue;
         try {
@@ -1499,8 +1550,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     } catch (erro) {
       if (codigoDe(erro) === "invalido") return false;
       // Já tinha saído.
-      const ainda = (await porta.pastas()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
-      if (ainda) throw erro;
+      const ainda = (await pastasNoMac()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
+      if (ainda || fechado(pasta)) throw erro;
     }
     return true;
   }
@@ -1519,6 +1570,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const chave = chaveDoCaminho(caderno.pasta);
     for (const nota of [...indice.notas.values()]) {
       if (chaveDoCaminho(pastaDe(nota)) !== chave) continue;
+      if (nota.excluida_em !== null && fechado(nota.caminho)) continue;
       const excluir = destino === "trash" || nota.excluida_em !== null;
       const saiAgora = excluir && nota.excluida_em === null;
       if (saiAgora) await datar(nota);
@@ -1552,19 +1604,32 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
   // ---------------------------------------------------------------------------------------------
   // Consultas
 
+  /**
+   * Como `comArquivo`, mas a nota que não se lê abre só para leitura. Um comando não: falha, e o
+   * texto dele espera.
+   */
+  async function paraMostrar(acesso: AcessoDaArea, momento: Momento, id: string) {
+    try {
+      return { ...(await comArquivo(acesso, momento, id)), fechada: false };
+    } catch (erro) {
+      const indice = await carregar(acesso);
+      const nota = indice.notas.get(id);
+      if (!nota || !(ilegivel(erro) || fechado(nota.caminho))) throw erro;
+      return { indice, nota, texto: null, fechada: true };
+    }
+  }
+
   async function nota(acesso: AcessoDaArea, momento: Momento, id: string) {
-    const { indice, nota: achada, texto } = await comArquivo(acesso, momento, id);
+    const { indice, nota: achada, texto, fechada } = await paraMostrar(acesso, momento, id);
     if (!achada || achada.excluida_em !== null) return null;
     let conteudo: string | null = null;
-    let motivo = achada.somente_leitura;
+    let motivo = achada.somente_leitura ?? (fechada ? "markdown" : null);
     let lido = texto;
     if (motivo) {
       try {
         lido = (await porta.ler(achada.caminho)).texto;
       } catch (erro) {
-        if (!["invalido", "somente_leitura", "nao_encontrado"].includes(codigoDe(erro) ?? "")) {
-          throw erro;
-        }
+        if (!ilegivel(erro) && codigoDe(erro) !== "nao_encontrado") throw erro;
       }
     }
     if (lido !== null) {

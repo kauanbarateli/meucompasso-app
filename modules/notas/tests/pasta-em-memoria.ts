@@ -1,7 +1,8 @@
 /**
  * A pasta das notas em memória, com o que a ponte do Mac recusa (`contracts/ponte-mac/v1/notas.md`):
  * soma que não confere, destino ocupado, caminho fora da forma, arquivo grande demais e pasta com
- * conteúdo. Também cai antes ou depois de fazer, e deixa o teste mexer nos arquivos "por fora".
+ * conteúdo. Também cai antes ou depois de fazer, e deixa o teste mexer nos arquivos "por fora" e
+ * tirar o acesso a um deles.
  * Como o Mac, não separa maiúsculas e guarda a grafia da pasta que já existe.
  */
 import { createHash } from "node:crypto";
@@ -53,6 +54,8 @@ export function pastaEmMemoria() {
   let estado: PastaDeNotas["estado"] = "disponivel";
   let quedas: { em: Operacao; quando: Queda; depoisDe: number } | null = null;
   const escritas: string[] = [];
+  /** Sem acesso: da chave ao caminho. */
+  const trancados = new Map<string, string>();
 
   const avisar = () => {
     for (const observador of observadores) observador();
@@ -61,6 +64,27 @@ export function pastaEmMemoria() {
     if (estado !== "disponivel") throw falha("pasta_ausente");
   };
   const achar = (caminho: string) => arquivos.get(chaveDoCaminho(caminho));
+  /** Ele mesmo ou uma pasta acima está sem acesso. */
+  const trancado = (caminho: string) =>
+    [...trancados.keys()].some((t) => chaveDoCaminho(caminho) === t || dentroDe(caminho, t));
+  const acessivel = (caminho: string, codigo = "invalido") => {
+    if (trancado(caminho)) throw falha(codigo);
+  };
+  /** Como a ponte sem o inventário: um item sem acesso derruba a lista inteira. */
+  const inteira = () => {
+    presente();
+    if (trancados.size) throw falha("sem_resposta");
+  };
+  const notas = () =>
+    [...arquivos.values()]
+      .filter((a) => /\.md$/i.test(a.caminho) && !oculto(a.caminho))
+      .map((a) => ({
+        caminho: a.caminho,
+        soma: somaDe(a.texto),
+        bytes: bytes(a.texto),
+        modificado: a.modificado,
+      }));
+  const cadernos = () => [...pastas.values()].filter((pasta) => !escondida(pasta)).sort();
   /** Cria o que faltar de uma pasta e devolve a grafia que ficou. */
   function abrirPasta(caminho: string) {
     let feita = "";
@@ -121,19 +145,12 @@ export function pastaEmMemoria() {
       };
     },
     async listar() {
-      presente();
-      return [...arquivos.values()]
-        .filter((a) => /\.md$/i.test(a.caminho) && !oculto(a.caminho))
-        .map((a) => ({
-          caminho: a.caminho,
-          soma: somaDe(a.texto),
-          bytes: bytes(a.texto),
-          modificado: a.modificado,
-        }));
+      inteira();
+      return notas();
     },
     async pastas() {
-      presente();
-      return [...pastas.values()].filter((pasta) => !escondida(pasta)).sort();
+      inteira();
+      return cadernos();
     },
     async criarPasta(nome) {
       if (!nomeDePasta(nome)) throw falha("invalido");
@@ -178,12 +195,14 @@ export function pastaEmMemoria() {
     async ler(caminho) {
       presente();
       conferir(caminho);
+      acessivel(caminho, "somente_leitura");
       const arquivo = achar(caminho);
       if (!arquivo) throw falha("nao_encontrado");
       return { texto: arquivo.texto, soma: somaDe(arquivo.texto), bytes: bytes(arquivo.texto) };
     },
     async gravar(caminho, texto, soma) {
       conferir(caminho);
+      acessivel(caminho);
       if (bytes(texto) > LIMITE_DO_ARQUIVO) throw falha("somente_leitura");
       fazer("gravar", () => {
         if (soma === null && achar(caminho)) throw falha("arquivo_mudou");
@@ -196,6 +215,8 @@ export function pastaEmMemoria() {
     async mover(caminho, destino, soma) {
       conferir(caminho);
       conferir(destino);
+      acessivel(caminho);
+      acessivel(destino);
       fazer("mover", () => {
         const { texto, modificado } = conferida(caminho, soma);
         if (achar(destino)) throw falha("arquivo_mudou");
@@ -207,6 +228,7 @@ export function pastaEmMemoria() {
     async apagar(caminho, soma) {
       conferir(caminho);
       if (!caminho.startsWith(`${PASTA_DE_EXCLUIDAS}/`)) throw falha("invalido");
+      acessivel(caminho);
       fazer("apagar", () => {
         conferida(caminho, soma);
         tirar(caminho);
@@ -220,8 +242,22 @@ export function pastaEmMemoria() {
     },
   };
 
+  /** Como a do Mac: lê o que dá, numa resposta só, e diz o que ficou de fora. */
+  const doMac: PortaDeNotas = {
+    ...porta,
+    async inventario() {
+      presente();
+      return {
+        arquivos: notas().filter((a) => !trancado(a.caminho)),
+        pastas: cadernos().filter((pasta) => !trancado(pasta)),
+        inacessiveis: [...trancados.values()],
+      };
+    },
+  };
+
   return {
     porta,
+    doMac,
     /** Os caminhos que o app gravou, na ordem. */
     escritas,
     /** Todos os arquivos, com os ocultos. */
@@ -253,6 +289,14 @@ export function pastaEmMemoria() {
       },
       apagarPasta(caminho: string) {
         apagarPasta(caminho);
+        avisar();
+      },
+      trancar(caminho: string) {
+        trancados.set(chaveDoCaminho(caminho), caminho);
+        avisar();
+      },
+      destrancar(caminho: string) {
+        trancados.delete(chaveDoCaminho(caminho));
         avisar();
       },
     },
