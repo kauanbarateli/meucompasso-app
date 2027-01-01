@@ -1,0 +1,10 @@
+provas/foco-ms85-acertos (84e8f0aa6805490d6ca39007517a87ef090368f1): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 14 s, 104 passaram, 2 falharam, 0 pulados
+  1x Notas: excluir, restaurar e esvaziar não regrava a nota que só abre para leitura: a data da exclusão fica no índice ⇒ AssertionError: expected null to be '<div>a</div>\n' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:939:53 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app
+  1x Notas: excluir, restaurar e esvaziar num caderno de dois níveis ⇒ AssertionError: expected [ '.excluidas/Dois.md', …(1) ] to deeply equal [ Array(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:967:30 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
+  diferença: -   ".excluidas/Pai/Filho/Dois.md",
+  diferença: -   ".excluidas/Pai/Filho/Um.md",
+  diferença: +   ".excluidas/Dois.md",
+  diferença: +   ".excluidas/Um.md",
