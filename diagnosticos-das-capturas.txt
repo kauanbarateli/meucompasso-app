@@ -1,0 +1,433 @@
+máquina: Apple M1 (Virtual)
+--- first
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 60
+consulta tarefasDeHoje 43
+consulta tarefasDoSeuDia 44
+consulta perfilDaConta 41
+consulta minhaConta 41
+consulta preferenciaDoMenu 41
+consulta capaDoPainel 41
+grava criarTarefa 53
+consulta tarefasDeHoje 1
+consulta tarefasDeHoje 9
+consulta detalheDaTarefa 1
+consulta detalheDaTarefa 2
+grava editarTarefa 61
+grava concluirTarefa 29
+OK first
+fim first: 0 em 6399 ms
+--- seed
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 22
+consulta tarefasDeHoje 11
+consulta tarefasDoSeuDia 22
+consulta perfilDaConta 24
+consulta minhaConta 24
+consulta preferenciaDoMenu 24
+consulta capaDoPainel 24
+OK seed
+fim seed: 0 em 3713 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 182
+consulta tarefasDeHoje 193
+consulta tarefasDoSeuDia 198
+consulta perfilDaConta 197
+consulta minhaConta 199
+consulta preferenciaDoMenu 200
+consulta capaDoPainel 199
+pede 1
+grava criarTarefa 652
+consulta tarefasDeHoje 20
+mostrou 1 723
+pede 3
+grava concluirTarefa 48
+mostrou 3 150
+consulta tarefasDeHoje 146
+pede 1
+grava criarTarefa 29
+consulta tarefasDeHoje 45
+mostrou 1 120
+pede 3
+grava concluirTarefa 79
+consulta tarefasDeHoje 59
+mostrou 3 128
+pede 1
+grava criarTarefa 25
+consulta tarefasDeHoje 16
+mostrou 1 67
+consulta tarefasDeHoje 24
+pede 3
+grava concluirTarefa 21
+mostrou 3 40
+pede 1
+grava criarTarefa 86
+consulta tarefasDeHoje 28
+mostrou 1 152
+consulta tarefasDeHoje 43
+pede 3
+grava concluirTarefa 26
+mostrou 3 70
+pede 1
+grava criarTarefa 61
+consulta tarefasDeHoje 20
+mostrou 1 121
+consulta tarefasDeHoje 42
+pede 3
+grava concluirTarefa 24
+mostrou 3 51
+OK tempo
+fim tempo: 0 em 5673 ms
+--- notas
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 223
+consulta tarefasDeHoje 230
+consulta tarefasDoSeuDia 235
+consulta perfilDaConta 236
+consulta minhaConta 239
+consulta preferenciaDoMenu 239
+consulta capaDoPainel 239
+OK notas
+fim notas: 0 em 6674 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 520
+consulta tarefasDeHoje 534
+consulta tarefasDoSeuDia 544
+consulta perfilDaConta 548
+consulta minhaConta 552
+consulta preferenciaDoMenu 554
+consulta capaDoPainel 555
+pede 1
+grava criarTarefa 546
+consulta tarefasDeHoje 33
+mostrou 1 623
+pede 3
+grava concluirTarefa 41
+mostrou 3 196
+consulta tarefasDeHoje 186
+pede 1
+grava criarTarefa 84
+consulta tarefasDeHoje 25
+mostrou 1 143
+consulta tarefasDeHoje 53
+pede 3
+grava concluirTarefa 87
+mostrou 3 130
+pede 1
+grava criarTarefa 112
+consulta tarefasDeHoje 27
+mostrou 1 168
+consulta tarefasDeHoje 48
+pede 3
+grava concluirTarefa 109
+mostrou 3 131
+pede 1
+grava criarTarefa 47
+consulta tarefasDeHoje 29
+mostrou 1 108
+consulta tarefasDeHoje 39
+pede 3
+grava concluirTarefa 96
+mostrou 3 117
+pede 1
+grava criarTarefa 29
+consulta tarefasDeHoje 18
+mostrou 1 67
+consulta tarefasDeHoje 30
+pede 3
+grava concluirTarefa 69
+mostrou 3 83
+OK tempo
+fim tempo: 0 em 7847 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 356
+consulta tarefasDeHoje 375
+consulta tarefasDoSeuDia 386
+consulta perfilDaConta 387
+consulta minhaConta 389
+consulta preferenciaDoMenu 391
+consulta capaDoPainel 391
+pede 1
+grava criarTarefa 465
+consulta tarefasDeHoje 40
+mostrou 1 548
+pede 3
+mostrou 3 10
+pede 1
+grava reabrirTarefa 140
+consulta tarefasDeHoje 70
+grava criarTarefa 139
+consulta tarefasDeHoje 28
+mostrou 1 198
+pede 3
+grava concluirTarefa 160
+consulta tarefasDeHoje 143
+mostrou 3 216
+pede 1
+grava criarTarefa 94
+consulta tarefasDeHoje 26
+mostrou 1 176
+pede 3
+mostrou 3 5
+pede 1
+grava reabrirTarefa 135
+consulta tarefasDeHoje 50
+grava criarTarefa 144
+consulta tarefasDeHoje 48
+mostrou 1 239
+pede 3
+grava concluirTarefa 114
+mostrou 3 185
+consulta tarefasDeHoje 252
+pede 1
+grava criarTarefa 26
+consulta tarefasDeHoje 36
+mostrou 1 160
+pede 3
+mostrou 3 16
+OK tempo
+fim tempo: 0 em 6545 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 398
+consulta tarefasDeHoje 413
+consulta tarefasDoSeuDia 425
+consulta perfilDaConta 426
+consulta minhaConta 426
+consulta preferenciaDoMenu 427
+consulta capaDoPainel 427
+pede 1
+grava criarTarefa 449
+consulta tarefasDeHoje 28
+mostrou 1 541
+pede 3
+mostrou 3 10
+pede 1
+grava reabrirTarefa 152
+consulta tarefasDeHoje 76
+grava criarTarefa 150
+consulta tarefasDeHoje 23
+mostrou 1 197
+pede 3
+grava concluirTarefa 135
+mostrou 3 201
+consulta tarefasDeHoje 158
+pede 1
+grava criarTarefa 31
+consulta tarefasDeHoje 19
+mostrou 1 84
+consulta tarefasDeHoje 49
+pede 3
+mostrou 3 9
+pede 1
+grava reabrirTarefa 220
+grava criarTarefa 147
+consulta tarefasDeHoje 28
+mostrou 1 220
+pede 3
+grava concluirTarefa 61
+mostrou 3 97
+consulta tarefasDeHoje 168
+pede 1
+grava criarTarefa 72
+consulta tarefasDeHoje 18
+mostrou 1 116
+pede 3
+mostrou 3 12
+OK tempo
+fim tempo: 0 em 6482 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 569
+consulta tarefasDeHoje 596
+consulta tarefasDoSeuDia 615
+consulta perfilDaConta 621
+consulta minhaConta 622
+consulta preferenciaDoMenu 623
+consulta capaDoPainel 622
+pede 1
+grava criarTarefa 226
+consulta tarefasDeHoje 30
+mostrou 1 325
+pede 3
+grava concluirTarefa 179
+consulta tarefasDeHoje 173
+mostrou 3 230
+pede 1
+grava criarTarefa 92
+consulta tarefasDeHoje 33
+mostrou 1 180
+pede 3
+mostrou 3 15
+pede 1
+grava reabrirTarefa 200
+consulta tarefasDeHoje 83
+grava criarTarefa 105
+consulta tarefasDeHoje 31
+mostrou 1 204
+consulta tarefasDeHoje 50
+pede 3
+grava concluirTarefa 96
+mostrou 3 112
+pede 1
+grava criarTarefa 52
+consulta tarefasDeHoje 20
+mostrou 1 101
+consulta tarefasDeHoje 48
+pede 3
+mostrou 3 4
+pede 1
+grava reabrirTarefa 148
+grava criarTarefa 73
+consulta tarefasDeHoje 20
+mostrou 1 141
+consulta tarefasDeHoje 28
+pede 3
+grava concluirTarefa 75
+mostrou 3 106
+OK tempo
+fim tempo: 0 em 7454 ms
+--- ajustes
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 459
+consulta tarefasDeHoje 470
+consulta tarefasDoSeuDia 486
+consulta perfilDaConta 488
+consulta minhaConta 493
+consulta preferenciaDoMenu 498
+consulta capaDoPainel 498
+grava mudarAparencia 38
+grava mudarAparencia 37
+grava mudarAparencia 124
+grava escolherCapaDoPainel 41
+grava escolherCapaDoPainel 178
+grava escolherCapaDoPainel 31
+OK ajustes
+fim ajustes: 0 em 4893 ms
+--- ajustes
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 763
+consulta tarefasDeHoje 784
+consulta tarefasDoSeuDia 796
+consulta perfilDaConta 798
+consulta minhaConta 799
+consulta preferenciaDoMenu 800
+consulta capaDoPainel 799
+grava mudarAparencia 66
+grava mudarAparencia 77
+grava escolherCapaDoPainel 65
+grava escolherCapaDoPainel 38
+grava escolherCapaDoPainel 55
+OK ajustes
+fim ajustes: 0 em 6372 ms
+--- apaga
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 544
+consulta tarefasDeHoje 557
+consulta tarefasDoSeuDia 568
+consulta perfilDaConta 575
+consulta minhaConta 578
+consulta preferenciaDoMenu 587
+consulta capaDoPainel 589
+OK apaga
+fim apaga: 0 em 8340 ms
+--- conta
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 507
+consulta tarefasDeHoje 499
+consulta tarefasDoSeuDia 509
+consulta perfilDaConta 514
+consulta minhaConta 519
+consulta preferenciaDoMenu 533
+consulta capaDoPainel 533
+disco {"deleted":10015,"active":10,"notes":10000,"places":10015}
+OK conta
+fim conta: 0 em 5172 ms
+--- golpe-2-9001
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 488
+consulta tarefasDeHoje 487
+consulta tarefasDoSeuDia 488
+consulta perfilDaConta 489
+consulta minhaConta 490
+consulta preferenciaDoMenu 491
+consulta capaDoPainel 491
+consulta listaDeTarefas 35
+aviso As 10015 tarefas serão apagadas de vez. Isso não tem volta.
+2 ACK, 3 antes de COMMIT
+fim golpe-2-9001: null em 6884 ms
+--- conta
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 415
+consulta tarefasDeHoje 412
+consulta tarefasDoSeuDia 415
+consulta perfilDaConta 418
+consulta minhaConta 423
+consulta preferenciaDoMenu 426
+consulta capaDoPainel 425
+disco {"deleted":6015,"active":10,"notes":10000,"places":6015}
+OK conta
+fim conta: 0 em 4472 ms
+--- esvazia
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 367
+consulta tarefasDeHoje 357
+consulta tarefasDoSeuDia 359
+consulta perfilDaConta 358
+consulta minhaConta 361
+consulta preferenciaDoMenu 362
+consulta capaDoPainel 362
+consulta listaDeTarefas 20
+aviso As 6015 tarefas serão apagadas de vez. Isso não tem volta.
+grava esvaziarTarefasExcluidas 376
+esvaziou 6015 em 392 ms
+consulta listaDeTarefas 2
+OK esvazia
+fim esvazia: 0 em 5692 ms
+--- conta
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 183
+consulta tarefasDeHoje 168
+consulta tarefasDoSeuDia 175
+consulta perfilDaConta 178
+consulta minhaConta 179
+consulta preferenciaDoMenu 179
+consulta capaDoPainel 179
+disco {"deleted":0,"active":10,"notes":10000,"places":0}
+OK conta
+fim conta: 0 em 3675 ms
