@@ -1,0 +1,50 @@
+provas/foco-tipos-ms115-fotos (93d2b9aba55b3a4e336a498ad597848bd0e30e28): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 38 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/tests/fotos-locais.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      114 114 │
+      115 115 │   it("na disputa informa o conflito e não pede remoção", async () => {
+      116     │ - ··const·postMessage·=·vi
+      117     │ - ····.fn()
+      118     │ - ····.mockResolvedValue({
+      119     │ - ······contract,
+      120     │ - ······ok:·false,
+      121     │ - ······error:·{·code:·"foto_mudou",·message:·"Confira·a·foto."·},
+      122     │ - ····});
+          116 │ + ··const·postMessage·=·vi.fn().mockResolvedValue({
+          117 │ + ····contract,
+          118 │ + ····ok:·false,
+          119 │ + ····error:·{·code:·"foto_mudou",·message:·"Confira·a·foto."·},
+          120 │ + ··});
+      123 121 │     const api = fotosDoMac(project, { postMessage });
+      124 122 │     await expect(api.aplicar(ready, owner)).rejects.toMatchObject({ codigo: "foto_mudou" });
+  Checked 2555 files in 2s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
