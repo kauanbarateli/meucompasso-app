@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms81e (c42c4af962cbec60745f7fbe56ffb49f6c03fe32): VERDE
+minutos: 13
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 742 s, 464 passaram, 0 falharam, 73 pulados
