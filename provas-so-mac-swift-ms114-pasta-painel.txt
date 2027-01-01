@@ -1,0 +1,11 @@
+provas/so-mac-swift-ms114-pasta-painel (0505756851c222b95ec82eddf16027d2b6286e6e): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 287 s, 554 passaram, 1 falharam, 2 pulados
+  NoteFilesTests.NotesPermissionTests › testFolderAcrossLocalSignatures
+  NotesPermissionTests.swift:22: error: -[NoteFilesTests.NotesPermissionTests testFolderAcrossLocalSignatures] : XCTAssertTrue failed - Conferir a via da concessão
+  reaberto: controle negado
+  reaberto: painel:16
+  reaberto: concessão Abrir Com
+  reaberto: v1 OK
+  reaberto: v2 OK
