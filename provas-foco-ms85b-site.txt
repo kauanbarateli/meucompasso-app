@@ -1,0 +1,4 @@
+provas/foco-ms85b-site (97e449f0b716d1dc403343f9a195712a1b822159): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 214 s, 267 passaram, 0 falharam, 27 pulados
