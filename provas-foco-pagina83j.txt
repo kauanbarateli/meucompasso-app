@@ -1,0 +1,4 @@
+provas/foco-pagina83j (a4831cc3540df2d6e4a74c94e104853814c73a71): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 36 s, 120 passaram, 0 falharam, 0 pulados
