@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-juntanotas3 (9c741407715db5fde2eaca877699b8d93945c975): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 218 s, 568 passaram, 0 falharam, 8 pulados
