@@ -118,6 +118,21 @@ export async function run(mode: string) {
     await photo("outra-codificacao");
     return mode;
   }
+  if (mode === "areaTrancada") {
+    await notes();
+    await wait(() => card("Simples"), "lista", 120);
+    say(`trancada na lista ${!!card("Trancada")}`);
+    return mode;
+  }
+  if (mode === "areaSaiJa") {
+    await notes();
+    await openNote("Viagem");
+    await wait(() => editor()?.textContent?.includes("Texto"), "viagem");
+    type("Digitado e fechado na hora");
+    say("sair");
+    await pause(20000);
+    throw Error("não encerrou");
+  }
   if (mode === "areaLimite") {
     const one = btoa("invasor");
     const sum = "0".repeat(64);
@@ -254,7 +269,8 @@ export async function run(mode: string) {
     await wait(() => get("dialog[open]"), "confirmação de novo");
     all("dialog[open] button").find((b) => /^Esvaziar/.test(b.textContent?.trim() ?? ""))?.click();
     await pause(3000);
-    say(`depois ${(await trash()).map((t) => t.title).join(" | ")}`);
+    // Ler por aqui usaria outra cópia do índice: a tela e o disco respondem.
+    say(`depois ${all("#notas button").filter((b) => b.textContent?.trim() === "Restaurar").length} na tela · ${body().slice(0, 120)}`);
     return mode;
   }
 
@@ -267,6 +283,8 @@ export async function run(mode: string) {
     for (let i = start + 1; i < start + 4000; i++) {
       type(`Parte ${i} ${"palavra ".repeat(400)}fim`);
       say(`digitou ${i}`);
+      // O pedido de fechar chega em outra volta da página, nunca dentro da própria tecla.
+      await pause(0);
       if (await save()) say(`salvo ${i}`);
     }
     throw Error("faltou a interrupção");

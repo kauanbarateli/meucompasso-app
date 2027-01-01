@@ -192,6 +192,18 @@ test("Junção de Notas no Mac descartável", async () => {
       conferir(retrato(em("Latino.md")).soma === soma, "arquivo em outra codificação intacto");
       renameSync(em("Latino.md"), join(dir, "passo-latino.md"));
     });
+    await fase("arquivo e pasta sem permissão de leitura", async () => {
+      writeFileSync(em("Trancada.md"), "sem permissão\n");
+      chmodSync(em("Trancada.md"), 0);
+      conferir((await abrir("areaTrancada")).codigo === 0, "um arquivo sem permissão não impede a lista das outras notas");
+      chmodSync(em("Trancada.md"), 0o600);
+      renameSync(em("Trancada.md"), join(dir, "passo-trancada.md"));
+      mkdirSync(em("Fechada"));
+      chmodSync(em("Fechada"), 0);
+      conferir((await abrir("areaTrancada")).codigo === 0, "uma pasta sem permissão não impede a lista das outras notas");
+      chmodSync(em("Fechada"), 0o700);
+      renameSync(em("Fechada"), join(dir, "passo-fechada"));
+    });
     await fase("só abrir e fechar", async () => {
       const { codigo, linhas } = await abrir("areaAbrir");
       conferir(codigo === 0, `abriu ${linhas.filter((l) => l.startsWith("abriu")).length} notas e fechou`);
@@ -247,6 +259,7 @@ test("Junção de Notas no Mac descartável", async () => {
       });
       nota(`restou em Excluídas: ${arvore(em(".excluidas"))}`);
       conferir(linhas.some((l) => l === "sem confirmar true") && linhas.some((l) => l === "cancelado true"), "só esvazia depois de confirmar");
+      conferir(linhas.some((l) => l.startsWith("depois 0 na tela")) && !["Antiga", "Plano", "Solta"].some((n) => arvore(em(".excluidas")).includes(n)), "depois de confirmar, as notas excluídas saem da tela e do disco");
       conferir(ativas() === previas, "notas ativas e anexo intactos ao esvaziar");
       conferir(existsSync(em(".excluidas/Foto.jpg")) && existsSync(em(".excluidas/Sobra/Leia.txt")), "o que não é nota continua em Excluídas");
       foraIntacto("depois de esvaziar");
@@ -334,6 +347,11 @@ test("Junção de Notas no Mac descartável", async () => {
       conferir(codigo === 0 && t.includes("Texto digitado sem a pasta"), `texto digitado sem a pasta chega ao arquivo: ${JSON.stringify(t)}`);
       nota(arvore(pasta));
       foraIntacto("no fim");
+    });
+    await fase("digitar e sair no mesmo instante", async () => {
+      const { codigo } = await abrir("areaSaiJa");
+      const t = readFileSync(em("Viagem.md"), "utf8");
+      conferir(codigo === 0 && t.includes("Digitado e fechado na hora"), `a última tecla chega ao arquivo: ${JSON.stringify(t)}`);
     });
     await fase("disco externo que some e volta", async () => {
       const copia = join(dir, "disco", nome);
