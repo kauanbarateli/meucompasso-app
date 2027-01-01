@@ -1,0 +1,127 @@
+.ajustes-locais {
+  margin-inline: auto;
+  padding: var(--mc-space-28) var(--mc-space-34) var(--mc-space-48);
+  max-width: 880px;
+  overflow-wrap: anywhere;
+}
+.ajustes-locais h1 {
+  margin: 0;
+  padding-bottom: var(--mc-space-16);
+  border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.ajustes-locais .aviso-local {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  align-items: center;
+  color: var(--mc-estado-erro);
+  margin-top: var(--mc-space-12);
+}
+.ajustes-linha,
+.ajustes-locais form,
+.capa-local {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 32%);
+  gap: var(--mc-space-24);
+  margin-block: var(--mc-space-24);
+}
+.ajustes-locais form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mc-space-8);
+  align-items: end;
+  margin: 0;
+}
+.ajustes-locais form .botao {
+  min-height: var(--mc-size-44);
+}
+.ajustes-locais :is(.campo, .campo-controle, input, select) {
+  min-width: 0;
+}
+.ajustes-locais legend {
+  padding: 0;
+  font: var(--mc-type-acao);
+}
+.ajustes-locais .menu-opcoes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ajustes-locais .menu-opcoes .selecao {
+  display: block;
+  min-width: 0;
+}
+.ajustes-locais .menu-opcoes strong {
+  font: var(--mc-type-linha);
+}
+.ajustes-locais .menu-opcoes .selecao:has(:checked) strong {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-linha-forte);
+}
+.ajustes-locais .menu-amostra {
+  background: var(--mc-superficie-painel);
+}
+.ajustes-locais .menu-amostra i {
+  background: var(--mc-superficie-menu);
+}
+.ajustes-locais .menu-amostra[data-tipo="borda"] i {
+  background: var(--mc-acao-horizonte);
+}
+.ajustes-locais .selecao:hover .menu-amostra {
+  border-color: var(--mc-acao-horizonte);
+}
+.ajustes-locais .selecao:has(input:focus-visible) .menu-amostra {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.capa-local {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mc-space-12);
+}
+.capa-local .campo {
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 32%);
+  align-items: center;
+}
+.capa-local img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 1;
+  object-fit: cover;
+  border-radius: var(--mc-radius-16);
+}
+@media (max-width: 1100px) {
+  .ajustes-locais {
+    padding-inline: var(--mc-space-24);
+  }
+}
+@media (max-width: 740px) {
+  .ajustes-locais {
+    padding: var(--mc-space-16);
+  }
+  .ajustes-linha {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mc-space-16);
+  }
+  .ajustes-locais .menu-opcoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .capa-local img {
+    aspect-ratio: 3 / 1;
+  }
+}
+
+/* Mantém o raio do campo em WebKit, com a seta dentro da área de clique. */
+.ajustes-locais .campo select {
+  appearance: none;
+  padding-inline-end: var(--mc-space-32);
+  text-overflow: ellipsis;
+}
+.ajustes-locais .campo-controle:has(select)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-end: var(--mc-space-16);
+  top: 50%;
+  width: var(--mc-space-6);
+  height: var(--mc-space-6);
+  transform: translateY(-75%) rotate(45deg);
+  border: solid var(--mc-texto-apoio);
+  border-width: 0 var(--mc-stroke-2) var(--mc-stroke-2) 0;
+}
