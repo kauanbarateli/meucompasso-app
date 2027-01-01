@@ -40,7 +40,9 @@ int main(int argc, const char **argv) { @autoreleasepool {
 /** Tudo o que o Finder mostra de um arquivo, e os bytes. */
 function retrato(arquivo: string) {
   const s = lstatSync(arquivo);
-  const attrs = exec("xattr", ["-l", "-x", arquivo]);
+  // O macOS escreve com.apple.provenance por conta própria, com quem gravou por último.
+  const nomes = exec("xattr", [arquivo]).split("\n").map((n) => n.trim()).filter((n) => n && n !== "com.apple.provenance").sort();
+  const attrs = nomes.map((n) => `${n}=${exec("xattr", ["-p", "-x", n, arquivo]).replace(/\s+/g, "")}`).join(";");
   return {
     soma: createHash("sha256").update(readFileSync(arquivo)).digest("hex"),
     bytes: s.size, modo: (s.mode & 0o777).toString(8), criado: Math.round(s.birthtimeMs / 1000),
