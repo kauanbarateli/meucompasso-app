@@ -1,0 +1,50 @@
+provas/foco-tipos-ms85a2 (5a10a74314b771de5bac992dc4425005b43d4b29): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/conta/tests/local.test.ts"]·}
+        │  +                                               +
+  modules/notas/arquivos.ts:46:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort the imported names.
+      44 │   primeiraLinha,
+      45 │ } from "./dominio.ts";
+    > 46 │ import {
+         │ ^^^^^^^^
+    > 47 │   cadernos as resumoDosCadernos,
+          ...
+    > 51 │   versoesDaNota,
+    > 52 │ } from "./local.ts";
+         │ ^^^^^^^^^^^^^^^^^^^^
+      53 │ import {
+      54 │   type Arquivo,
+    i Safe fix: Organize imports and exports (Biome)
+        45   45 │   } from "./dominio.ts";
+        46   46 │   import {
+        47      │ - ··cadernos·as·resumoDosCadernos,
+        48      │ - ··type·LinhasDeNotas,
+             47 │ + ··type·LinhasDeNotas,
+             48 │ + ··notas·as·listaDeNotas,
+        49   49 │     nota as notaLida,
+        50      │ - ··notas·as·listaDeNotas,
+             50 │ + ··cadernos·as·resumoDosCadernos,
+        51   51 │     versoesDaNota,
+        52   52 │   } from "./local.ts";
+  modules/notas/arquivos.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       212  212 │   const mesmoDocumento = (um: Documento, outro: Documento) => {
+       213  213 │     const [a, b] = [markdownDoDocumento(um), markdownDoDocumento(outro)];
+       214      │ - ··return·a·!==·null·&&·b·!==·null
+       215      │ - ····?·a·===·b
+       216      │ - ····:·impressaoDoComando(um)·===·impressaoDoComando(outro);
+            214 │ + ··return·a·!==·null·&&·b·!==·null·?·a·===·b·:·impressaoDoComando(um)·===·impressaoDoComando(outro);
+       217  215 │   };
+       218  216 │
+      ········· │
+       539  537 │       for (const [n, pedaco] of pedacos.entries()) {
+       540  538 │         await persistir(acesso, [
+       541      │ - ········{·gravar:·registro(PARTE,·derivarId(`parte:${id}:${n}`),·1,·{·nota:·id,·n,·texto:·pedaco·})·},
+            539 │ + ········{
