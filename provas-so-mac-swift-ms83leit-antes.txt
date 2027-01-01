@@ -1,0 +1,19 @@
+provas/so-mac-swift-ms83leit-antes (c917bbf83c9bdc5a10608d712b052e1c699c5e17): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 267 s, 539 passaram, 4 falharam, 2 pulados
+  DadosLocaisTests.PaginationTests › testByteLimitIncludesKeysAndPageMetadata
+  DadosLocaisTests.PaginationTests › testConnectedAppKeepsHundredRows
+  DadosLocaisTests.PaginationTests › testPartialLastLocalPage
+  DadosLocaisTests.PaginationTests › testTwoFullLocalPagesStopWithoutAnEmptyPage
+  PaginationTests.swift:32: error: -[DadosLocaisTests.PaginationTests testByteLimitIncludesKeysAndPageMetadata] : XCTAssertLessThanOrEqual failed: ("500156") is greater than ("500000")
+  PaginationTests.swift:36: error: -[DadosLocaisTests.PaginationTests testByteLimitIncludesKeysAndPageMetadata] : XCTAssertEqual failed: ("2") is not equal to ("1")
+  PaginationTests.swift:36: error: -[DadosLocaisTests.PaginationTests testByteLimitIncludesKeysAndPageMetadata] : XCTAssertEqual failed: ("1") is not equal to ("2")
+  PaginationTests.swift:39: error: -[DadosLocaisTests.PaginationTests testByteLimitIncludesKeysAndPageMetadata] : XCTAssertNil failed: "marcos"
+  PaginationTests.swift:39: error: -[DadosLocaisTests.PaginationTests testConnectedAppKeepsHundredRows] : XCTAssertNil failed: "marcos"
+  PaginationTests.swift:36: error: -[DadosLocaisTests.PaginationTests testPartialLastLocalPage] : XCTAssertEqual failed: ("100") is not equal to ("1000")
+  PaginationTests.swift:36: error: -[DadosLocaisTests.PaginationTests testPartialLastLocalPage] : XCTAssertEqual failed: ("100") is not equal to ("3")
+  PaginationTests.swift:39: error: -[DadosLocaisTests.PaginationTests testPartialLastLocalPage] : XCTAssertNil failed: "copia.tarefa~01990000-0000-7000-8000-000000000200"
+  PaginationTests.swift:45: error: -[DadosLocaisTests.PaginationTests testPartialLastLocalPage] : XCTAssertEqual failed: ("["copia.tarefa~01990000-0000-7000-8000-000000000001", "copia.tarefa~01990000-0000-7000-8000-000000000002", "copia.tarefa~01990000-0000-7000-8000-000000000003", "copia.tarefa~01990
+  PaginationTests.swift:36: error: -[DadosLocaisTests.PaginationTests testTwoFullLocalPagesStopWithoutAnEmptyPage] : XCTAssertEqual failed: ("100") is not equal to ("1000")
+  PaginationTests.swift:39: error: -[DadosLocaisTests.PaginationTests testTwoFullLocalPagesStopWithoutAnEmptyPage] : XCTAssertNil failed: "copia.tarefa~01990000-0000-7000-8000-000000000200"
