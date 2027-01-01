@@ -1,0 +1,4 @@
+provas/foco-ms81-local (4ccc874839ae356607d0933b680b6380f451984f): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 15 s, 7 passaram, 0 falharam, 7 pulados
