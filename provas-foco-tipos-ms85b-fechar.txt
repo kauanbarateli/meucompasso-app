@@ -1,0 +1,4 @@
+provas/foco-tipos-ms85b-fechar (598aaea5b52120982f997461cdd921ff12359edd): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 30 s
