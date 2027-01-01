@@ -1,0 +1,1 @@
+-- A função de perfil com a marca de separação é criada após a tabela na migração 1344.
