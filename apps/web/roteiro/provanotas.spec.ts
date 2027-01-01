@@ -127,7 +127,6 @@ test("Junção de Notas no Mac descartável", async () => {
       "Marca.md": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(tabela)]),
       "Windows.md": "# Título\r\n\r\nLinha um\r\nLinha dois\r\n\r\n- a\r\n- b\r\n",
       "Propriedades.md": '---\nalias: "x: y"\ntags: [a, b] # comentário\ndata: 2020-01-02\n---\n\nCorpo antigo\n',
-      "Latino.md": Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x0a]),
       "Grande.md": `# Grande\n\n${"linha comprida de texto\n".repeat(30_000)}`,
       "Vazio.md": "",
       "SemFim.md": "* item com asterisco\n* outro",
@@ -184,6 +183,14 @@ test("Junção de Notas no Mac descartável", async () => {
       conferir(readdirSync(dir).filter((n) => !n.startsWith("passo")).sort().join("|") === dirAntes, "nada criado ao lado da pasta");
       conferir(arvore(pasta) === arvoreAntes, `nada criado na pasta`);
       nota(arvore(pasta));
+    });
+    await fase("arquivo que não está em UTF-8", async () => {
+      writeFileSync(em("Latino.md"), Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x0a]));
+      const soma = retrato(em("Latino.md")).soma;
+      const { codigo } = await abrir("areaLatino");
+      conferir(codigo === 0, "um arquivo em outra codificação não impede a lista das outras notas");
+      conferir(retrato(em("Latino.md")).soma === soma, "arquivo em outra codificação intacto");
+      renameSync(em("Latino.md"), join(dir, "passo-latino.md"));
     });
     await fase("só abrir e fechar", async () => {
       const { codigo, linhas } = await abrir("areaAbrir");

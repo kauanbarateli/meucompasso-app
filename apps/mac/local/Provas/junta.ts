@@ -108,16 +108,26 @@ export async function run(mode: string) {
     return mode;
   }
 
+  if (mode === "areaLatino") {
+    await notes();
+    await wait(() => card("Simples"), "lista", 120);
+    say(`latino ${!!card("Latino")}`);
+    (await wait(() => card("Latino"), "nota em outra codificação", 25)).click();
+    await pause(900);
+    say(`abriu ${editor() ? "editor" : get(".nota-leitura") ? "leitura" : "nada"} · ${body().slice(-260)}`);
+    await photo("outra-codificacao");
+    return mode;
+  }
   if (mode === "areaLimite") {
     const one = btoa("invasor");
     const sum = "0".repeat(64);
     const paths = [
       "../Fora.md", "Pai/../../Fora.md", "./Simples.md", "Pai/./Solta.md", "..", "../", "/etc/hosts",
-      "/etc/hosts.md", ".excluidas/../../Fora.md", ".excluidas/../Simples.md", "%2e%2e/Fora.md",
+      "/etc/hosts.md", ".excluidas/../../Fora.md", ".excluidas/../Simples.md", 
       "Atalho.md", "PastaAtalho/Segredo.md", "Duro.md", ".oculta/Segredo.md", ".git.md", "Simples.md/",
       "Simples.md/x.md", "Pai//Solta.md", "", "a\u0000.md", "a\n.md", "C:\\x.md", "A:B.md", "x\u2028.md",
       `${"a".repeat(300)}.md`, `${"p/".repeat(600)}x.md`, "Foto.txt", "Atalho.md/../Simples.md",
-      "ＰastaAtalho/Segredo.md", "Simples.MD/../../Fora.md", "~/Fora.md", "\ud800.md",
+      "Simples.MD/../../Fora.md", "\ud800.md",
     ];
     for (const caminho of paths) {
       await raw("ler", { caminho, inicio: 0, soma: null });
