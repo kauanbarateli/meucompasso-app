@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms84b-final (5716fd9b8aab695e10cc98fc1c804083cc7eebdb): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
