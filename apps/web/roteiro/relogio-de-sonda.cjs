@@ -1,0 +1,15 @@
+// Sonda: o serviço de ensaio para em 2026-05-01T15:00:00Z.
+const DataOriginal = Date;
+const instante = DataOriginal.parse("2026-05-01T15:00:00Z");
+const DataSintetica = function (...argumentos) {
+  if (!new.target) return new DataOriginal(instante).toString();
+  return Reflect.construct(
+    DataOriginal,
+    argumentos.length ? argumentos : [instante],
+    new.target === DataSintetica ? DataOriginal : new.target,
+  );
+};
+Object.setPrototypeOf(DataSintetica, DataOriginal);
+DataSintetica.prototype = DataOriginal.prototype;
+DataSintetica.now = () => instante;
+globalThis.Date = DataSintetica;
