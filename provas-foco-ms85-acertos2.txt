@@ -1,0 +1,4 @@
+provas/foco-ms85-acertos2 (ab5c7bfe2decc71512604394558f0e0b3573677c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 13 s, 106 passaram, 0 falharam, 0 pulados
