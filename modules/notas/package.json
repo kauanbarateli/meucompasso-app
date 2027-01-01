@@ -1,0 +1,37 @@
+{
+  "name": "@app/notas",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./arquivos": "./arquivos.ts",
+    "./contrato": "./contrato.ts",
+    "./dominio": "./dominio.ts",
+    "./interface": "./interface.tsx",
+    "./local": "./local.ts",
+    "./servidor": "./servidor.ts"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "@app/sync": "workspace:*",
+    "@app/ui": "workspace:*",
+    "kysely": "0.29.10",
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-schema-list": "1.6.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.44.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@app/conta": "workspace:*",
+    "@app/testes": "workspace:*",
+    "@types/react": "19.3.4"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}
