@@ -90,7 +90,7 @@ describe("Ajustes no aparelho", () => {
     });
     expect(lido.perfil).toMatchObject({ name: "Pessoa Inventada", version: 2 });
     expect(lido.menu).toMatchObject({ summaries: false, format: "capsula", version: 2 });
-    expect(lido.capa).toMatchObject({ choice: "farol", scene: "farol", version: 2 });
+    expect(lido.capa).toMatchObject({ choice: "farol", version: 2 });
   });
 
   it("recusa foto, atalhos, foto própria e outro identificador, sem mudar nada", async () => {

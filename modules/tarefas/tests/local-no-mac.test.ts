@@ -249,7 +249,9 @@ describe("Tarefas no aparelho", () => {
     });
   });
 
-  it("esvazia 10 mil excluídas com posição em lotes que a ponte aceita", { timeout: 60_000 }, async () => {
+  it("esvazia 10 mil excluídas com posição em lotes que a ponte aceita", {
+    timeout: 60_000,
+  }, async () => {
     const { ids } = aparelho();
     const em = "2026-03-01T12:00:00.000Z";
     const linhas = Array.from({ length: 10_001 }, (_, indice) => {
@@ -340,7 +342,7 @@ describe("Tarefas no aparelho", () => {
     });
   });
 
-  it("abre e grava com 10 mil tarefas", { timeout: 60_000 }, async () => {
+  it("abre e grava com 10 mil tarefas e 10 mil notas", { timeout: 60_000 }, async () => {
     const { ids } = aparelho();
     const em = "2026-03-01T12:00:00.000Z";
     const inventadas = Array.from({ length: 10_000 }, (_, indice) => {
@@ -367,8 +369,17 @@ describe("Tarefas no aparelho", () => {
         },
       ] as const;
     });
-    const cheio = aparelho(armazemDoMac(inventadas));
-    const medidas: Record<string, number> = { tarefas: 10_000 };
+    // Registros de outra área: ocupam a mesma cópia e pesam em cada leitura e gravação.
+    const alheios = Array.from({ length: 10_000 }, () => {
+      const id = ids.novo();
+      const fields = {
+        title: "Nota inventada",
+        content: "Texto inventado para medir. ".repeat(20),
+      };
+      return [`copia.nota~${id}`, { type: "nota", entity_id: id, version: 1, fields }] as const;
+    });
+    const cheio = aparelho(armazemDoMac([...inventadas, ...alheios]));
+    const medidas: Record<string, number> = { tarefas: 10_000, notas: 10_000 };
     const medir = async <T>(nome: string, trabalho: () => Promise<T>) => {
       const inicio = performance.now();
       const resultado = await trabalho();

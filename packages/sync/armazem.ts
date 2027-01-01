@@ -65,9 +65,7 @@ export function transacaoSobre(
       : [chaveDoRegistro({ type, entity_id: entityId }), entityId]
     ).filter((chave) => {
       const registro = estado[parte][chave];
-      return (
-        registro?.entity_id === entityId && (type === undefined || registro.type === type)
-      );
+      return registro?.entity_id === entityId && (type === undefined || registro.type === type);
     });
   const apagarRegistro = (parte: "copia" | "carga") => (entityId: string, type?: string) => {
     for (const chave of chavesDe(parte, entityId, type)) {

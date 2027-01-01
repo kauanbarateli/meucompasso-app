@@ -440,9 +440,10 @@ describe("esvaziar", () => {
     const { abrir, operacao, notasNoDisco } = await comDuasExcluidas();
     const porta = abrir([notas, lixo()]);
     for (const extra of [{ observed_version: 1 }, { changes: { texto: { next: "x" } } }])
-      expect(
-        await porta.enviar(operacao({ command: "esvaziarNotas", ...extra })),
-      ).toMatchObject({ result: "rejected", code: "invalido" });
+      expect(await porta.enviar(operacao({ command: "esvaziarNotas", ...extra }))).toMatchObject({
+        result: "rejected",
+        code: "invalido",
+      });
     expect(notasNoDisco()).toBe(3);
   });
 });
