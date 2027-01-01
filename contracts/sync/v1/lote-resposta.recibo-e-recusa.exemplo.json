@@ -1,0 +1,31 @@
+{
+  "contract": "sync/v1",
+  "request_id": "01990000-0000-7000-8000-000000000010",
+  "server_time": "2026-03-16T14:06:00.000Z",
+  "epoch": "1",
+  "results": [
+    {
+      "operation_id": "01980000-0000-7000-8000-000000000001",
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "01980000-0000-7000-8000-000000000001",
+        "entity_id": "01970000-0000-7000-8000-000000000001",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 41,
+        "recorded_at": "2026-03-16T14:06:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    {
+      "operation_id": "01980000-0000-7000-8000-000000000002",
+      "error": {
+        "code": "operacao_anterior_desconhecida",
+        "message": "Envie antes a alteração anterior e tente de novo."
+      }
+    }
+  ]
+}
