@@ -1,0 +1,4 @@
+provas/foco-ms75-controle (4e404070093d74ca626156400e181203de3d396f): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 121 s, 18 passaram, 0 falharam, 2 pulados
