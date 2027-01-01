@@ -1,0 +1,4 @@
+provas/foco-tipos-ms115-medida (9c9767b583e939e3d7a05588e1ce8bc24a7cfcfe): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
