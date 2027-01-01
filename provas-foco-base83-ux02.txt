@@ -1,0 +1,4 @@
+provas/foco-base83-ux02 (7fa89c904a56802f6d4ed00db986e379d28c1afa): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 20 passaram, 0 falharam, 0 pulados
