@@ -1,0 +1,1 @@
+ALTER TABLE public.assistant_proposals VALIDATE CONSTRAINT assistant_proposals_state_check;
