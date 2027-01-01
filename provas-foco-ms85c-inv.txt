@@ -1,7 +1,4 @@
-provas/foco-ms85c-inv (df19718d9b9816723ca1f09cd3fe60ba9d174116): VERMELHO
+provas/foco-ms85c-inv (661714d88b2229b1234d711129a8293d026af114): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 15 s, 97 passaram, 1 falharam, 0 pulados
-  1x Notas com parte da pasta sem acesso cria caderno ao lado de uma pasta sem acesso, sem tomar o nome dela ⇒ AssertionError: expected [ 'Casa' ] to deeply equal [ 'Casa 2' ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:744:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompas
-  diferença: -   "Casa 2",
-  diferença: +   "Casa",
+foco: success, 15 s, 98 passaram, 0 falharam, 0 pulados
