@@ -1,0 +1,4 @@
+provas/foco-tipos-juncao1 (3ac1987d64d297e117add6a790a671885c70edaa): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
