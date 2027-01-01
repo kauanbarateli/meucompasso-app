@@ -1,0 +1,4 @@
+provas/foco-ms87a-safari (133e8f5086248af1588a055d36551f6cb6d7aa4c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 135 s, 6 passaram, 0 falharam, 0 pulados
