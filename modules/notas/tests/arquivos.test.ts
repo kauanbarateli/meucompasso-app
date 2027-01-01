@@ -741,7 +741,7 @@ describe("Notas com parte da pasta sem acesso", () => {
 
     await criarCaderno(porta, "Casa");
 
-    expect(await nomesDosCadernos(porta)).toEqual(["Casa 2"]);
+    expect((await pasta.doMac.inventario?.())?.pastas).toEqual(["Casa 2"]);
   });
 
   it("renomeia o caderno sem mexer nas excluídas que não alcança", async () => {
