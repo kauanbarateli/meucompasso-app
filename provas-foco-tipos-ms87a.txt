@@ -1,0 +1,50 @@
+provas/foco-tipos-ms87a (531946deb4baa3f9753fa4820d21a03fb79b29b6): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 47 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/habitos/tests/local-no-mac.test.ts"]·}
+        │  +                                                        +
+  modules/habitos/tests/local-no-mac.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      307 307 │       ["2026-03-15", "dia_sem_marca", "Este dia é anterior ao hábito."],
+      308 308 │       ["2026-02-30", "invalido", expect.any(String)],
+      309     │ - ··])(
+      310     │ - ····"sem·dizer·o·que·via,·o·dia·%s·é·recusado·e·nada·se·grava",
+      311     │ - ····async·(dia,·code,·message)·=>·{
+      312     │ - ······const·mac·=·aparelho();
+      313     │ - ······const·porta·=·mac.abrir();
+      314     │ - ······const·id·=·await·mac.criar(porta);
+          309 │ + ··])("sem·dizer·o·que·via,·o·dia·%s·é·recusado·e·nada·se·grava",·async·(dia,·code,·message)·=>·{
+          310 │ + ····const·mac·=·aparelho();
+          311 │ + ····const·porta·=·mac.abrir();
+          312 │ + ····const·id·=·await·mac.criar(porta);
+      315 313 │
+      316     │ - ······expect(await·mac.marcar(porta,·id,·dia,·null)).toMatchObject({
+      317     │ - ········result:·"rejected",
+      318     │ - ········code,
+      319     │ - ········message,
+      320     │ - ······});
+      321     │ - ······expect((await·primeiro(porta))?.marcas).toEqual([]);
+      322     │ - ····},
+      323     │ - ··);
+          314 │ + ····expect(await·mac.marcar(porta,·id,·dia,·null)).toMatchObject({
+          315 │ + ······result:·"rejected",
+          316 │ + ······code,
+          317 │ + ······message,
+          318 │ + ····});
+          319 │ + ····expect((await·primeiro(porta))?.marcas).toEqual([]);
+          320 │ + ··});
+      324 321 │
+      325 322 │     it("o pausado é recusado com o motivo, e a marca de antes da pausa fica e se tira", async () => {
+  Checked 2542 files in 4s. No fixes applied.
+  Found 2 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
