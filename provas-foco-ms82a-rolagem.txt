@@ -1,0 +1,8 @@
+provas/foco-ms82a-rolagem (8ad53e6a9df1d8b389ae6d69be67407584b63219): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 102 s, 4 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"tema":"claro","motor":"memoria","inicio":377,"distancia":2880,"p50":16,"p95":17,"max":17}
+  medida 1x passou {"tema":"claro","motor":"safari","inicio":861,"distancia":2880,"p50":16,"p95":17,"max":25}
+  medida 1x passou {"tema":"grafite","motor":"memoria","inicio":325,"distancia":2880,"p50":16,"p95":17,"max":17}
+  medida 1x passou {"tema":"grafite","motor":"safari","inicio":1943,"distancia":2880,"p50":16,"p95":19,"max":21}
