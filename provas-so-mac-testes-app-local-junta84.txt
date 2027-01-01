@@ -1,4 +1,4 @@
-provas/so-mac-testes-app-local-junta84 (b3501452b1da92b73b89ee925cd18170cc4f736b): VERMELHO
-minutos: 0
+provas/so-mac-testes-app-local-junta84 (81d8e3665959f6914162d9d55a90ea181c751c00): VERDE
+minutos: 11
 Só o Mac (testes-mac): o Linux não rodou nesta rodada
-sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+testes-mac: success, 622 s, 467 passaram, 0 falharam, 74 pulados
