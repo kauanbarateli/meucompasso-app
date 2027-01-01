@@ -1,0 +1,5 @@
+provas/so-mac-testes-ms81-chave (813eca781abdd10281074f556acb07291e893348): VERMELHO
+minutos: 9
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: failure, 530 s, 450 passaram, 1 falharam, 73 pulados
+  apps/mac/tests/chave-entre-versoes.test.ts › a segunda assinatura local lê o item da primeira sem interação ⇒ AssertionError: expected 1 to be +0 // Object.is equality at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/chave-entre-versoes.test.ts:18:51 at file:///Users/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
