@@ -1,0 +1,4 @@
+provas/foco-tipos-ms114bloqueada-a (d2d8af2ce31ad4fc14dd2380b6c70b90c560eb40): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 52 s
