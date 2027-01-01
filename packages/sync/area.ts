@@ -1,0 +1,98 @@
+/**
+ * O que uma área declara para gravar no aparelho. Quem executa (`packages/cliente/local.ts`) só
+ * conhece estes tipos; a área fica com a regra e não vê transação, recibo nem ponte.
+ *
+ * A área lê e grava registros da cópia. O registro principal de uma entidade tem o tipo dela, e
+ * excluir marca o registro em vez de apagá-lo: o identificador continua usado. O tipo `recibo` é
+ * de quem executa. Nada do que foi lido se altera no lugar: grava-se um registro novo.
+ */
+import type { Fuso, Instante } from "@app/base/tempo";
+import type { RegistroLocal } from "./motor.ts";
+import type { Valor } from "./protocolo.ts";
+
+/** A hora e o fuso de um pedido, os mesmos do começo ao fim dele. */
+export interface Momento {
+  agora: Instante;
+  fuso: Fuso;
+}
+
+export type CamposDaArea = Record<string, unknown>;
+
+export interface LeituraDaArea {
+  registro(tipo: string, id: string): RegistroLocal | undefined;
+  /** Percorre a cópia: leia uma vez por pedido, e não uma vez por linha. */
+  registros(tipo: string): RegistroLocal[];
+}
+
+export interface EscritaDaArea extends LeituraDaArea {
+  gravar(registro: RegistroLocal): void;
+  apagar(tipo: string, id: string): void;
+}
+
+/** O formato que um esquema do contrato da área já cumpre. */
+export interface Validador<T> {
+  safeParse(valor: unknown): { success: true; data: T } | { success: false };
+}
+
+export interface ConsultaLocal<Entrada = unknown, Linhas = unknown> {
+  entrada: Validador<Entrada>;
+  /** Dentro da transação e sem esperar nada; o que volta daqui é copiado. */
+  carregar(leitura: LeituraDaArea, entrada: Entrada, momento: Momento): Linhas;
+  /** Fora da transação. Nulo ou indefinido quer dizer que o registro não existe. */
+  montar(linhas: Linhas, entrada: Entrada, momento: Momento): unknown;
+}
+
+export interface RegistroDaArea {
+  versao: number;
+  campos: CamposDaArea;
+  alteradoEm: Instante;
+  canal: string;
+}
+
+export interface AlteracaoDaArea {
+  versao: number;
+  campos: CamposDaArea;
+  agora: Instante;
+  canal: string;
+}
+
+export interface EntidadeLocal {
+  /** O tipo do registro principal: é por ele que se sabe se o identificador já foi usado. */
+  tipo: string;
+  ler(leitura: LeituraDaArea, id: string, momento: Momento): RegistroDaArea | null;
+  inserir(escrita: EscritaDaArea, id: string, alteracao: AlteracaoDaArea): void;
+  atualizar(escrita: EscritaDaArea, id: string, alteracao: AlteracaoDaArea): void;
+  remover(escrita: EscritaDaArea, id: string, alteracao: AlteracaoDaArea): void;
+}
+
+export type Impedimento = { code: string; message: string } | { conflito: string };
+
+/** As mesmas opções do comando do serviço, sem o que só existe com conta. */
+export interface ComandoLocal {
+  operacao: "criar" | "editar" | "excluir";
+  entidade: EntidadeLocal;
+  campos?: Validador<CamposDaArea>;
+  regra?(campos: CamposDaArea): string | null;
+  /** Só vale sobre a versão que a pessoa via. */
+  versaoExata?: boolean;
+  /** Nunca junta com mudança que a pessoa não viu. */
+  semJuncao?: boolean;
+  jaCumprido?(atual: RegistroDaArea, campos: CamposDaArea): boolean;
+  exigeVersaoVista?(campos: CamposDaArea): boolean;
+  impedimento?(
+    leitura: LeituraDaArea,
+    id: string,
+    campos: CamposDaArea,
+    momento: Momento,
+  ): Impedimento | null;
+  conflitosAdicionais?(
+    atual: RegistroDaArea,
+    campos: CamposDaArea,
+  ): readonly { field: string; current?: Valor }[];
+}
+
+/** O que uma área entrega. Os nomes são os mesmos que a tela já pede ao serviço. */
+export interface AreaLocal {
+  consultas: Readonly<Record<string, ConsultaLocal>>;
+  comandos: Readonly<Record<string, ComandoLocal>>;
+}
