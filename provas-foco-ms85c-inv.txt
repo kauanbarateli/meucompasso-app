@@ -1,0 +1,5 @@
+provas/foco-ms85c-inv (661ec3c3ad2409a24d50cf56ee3d5686dc9c47a3): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 16 s, 96 passaram, 1 falharam, 0 pulados
+  1x Notas com parte da pasta sem acesso renomeia o caderno sem mexer nas excluídas que não alcança ⇒ FalhaDeDados: a pasta recusou: sem_resposta at falha (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:24:35) at inteira (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:76:31) at Object.pastas (/home/runner/work/meuc
