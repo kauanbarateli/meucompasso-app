@@ -1583,35 +1583,89 @@ export function notasDoMac(canal: CanalDaPonte = canalDoApp()) {
     if ((await pedir(action, fields)) !== null) falha();
   }
 
-  async function paginas<T>(
-    action: "listar" | "pastas",
-    ler: (item: unknown) => T | null,
-  ): Promise<T[]> {
-    const campo = action === "listar" ? "arquivos" : "pastas";
-    const lista: T[] = [];
+  async function paginas(action: "listar" | "pastas", ler: (pagina: Objeto) => number) {
     const vistos = new Set<string>();
     let cursor: string | null = null;
     do {
       const pagina: unknown = await pedir(action, { cursor });
-      if (!objeto(pagina) || !campos(pagina, [campo, "proxima"])) return falha();
-      const itens = pagina[campo];
-      if (!Array.isArray(itens) || itens.length > 100) return falha();
-      for (const item of itens) {
-        const lido = ler(item);
-        if (lido !== null) lista.push(lido);
-      }
+      if (!objeto(pagina)) return falha();
+      const total = ler(pagina);
+      if (total > 100) return falha();
       if (pagina.proxima === null) break;
       if (
         typeof pagina.proxima !== "string" ||
         !ID.test(pagina.proxima) ||
         vistos.has(pagina.proxima) ||
-        itens.length === 0
+        total === 0
       )
         return falha();
       vistos.add(pagina.proxima);
       cursor = pagina.proxima;
     } while (cursor !== null);
+  }
+
+  function arquivo(item: unknown): ArquivoDeNota | null {
+    if (!objeto(item)) return falha();
+    const { caminho, soma, bytes } = item;
+    // Só o formato anterior de três campos não conhecia o horário.
+    const antigo = campos(item, ["caminho", "soma", "bytes"]);
+    const modificado = antigo ? 0 : item.modificado;
+    if (
+      (!antigo && !campos(item, ["caminho", "soma", "bytes", "modificado"])) ||
+      typeof caminho !== "string" ||
+      !somaDaNota(soma) ||
+      !bytesDaNota(bytes) ||
+      typeof modificado !== "number" ||
+      !Number.isSafeInteger(modificado)
+    )
+      return falha();
+    if (nomeIncompativel.test(caminho)) return null;
+    if (!caminhoDeNota(caminho)) return falha();
+    return { caminho, soma, bytes, modificado };
+  }
+
+  function caminhos(itens: unknown, excluidas = false): string[] {
+    if (!Array.isArray(itens) || itens.length > 100) return falha();
+    return itens.map((item) => (caminhoRelativo(item, excluidas) ? item : falha()));
+  }
+
+  async function pastas(): Promise<string[]> {
+    const lista: string[] = [];
+    await paginas("pastas", (pagina) => {
+      if (!campos(pagina, ["pastas", "proxima"])) return falha();
+      const nomes = caminhos(pagina.pastas);
+      lista.push(...nomes);
+      return nomes.length;
+    });
     return lista;
+  }
+
+  async function inventario(incluirPastas: boolean) {
+    const arquivos: ArquivoDeNota[] = [];
+    const cadernos: string[] = [];
+    const inacessiveis: string[] = [];
+    let completo: boolean | undefined;
+    await paginas("listar", (pagina) => {
+      const atual = campos(pagina, ["arquivos", "pastas", "inacessiveis", "proxima"]);
+      if (!atual && !campos(pagina, ["arquivos", "proxima"])) return falha();
+      if (completo !== undefined && atual !== completo) return falha();
+      completo = atual;
+      const itens = pagina.arquivos;
+      if (!Array.isArray(itens) || itens.length > 100) return falha();
+      for (const item of itens) {
+        const nota = arquivo(item);
+        if (nota) arquivos.push(nota);
+      }
+      if (!atual) return itens.length;
+      const nomes = caminhos(pagina.pastas);
+      const bloqueados = caminhos(pagina.inacessiveis, true);
+      cadernos.push(...nomes);
+      inacessiveis.push(...bloqueados);
+      return itens.length + nomes.length + bloqueados.length;
+    });
+    // A ponte anterior entregava os cadernos em um segundo pedido.
+    if (incluirPastas && !completo) cadernos.push(...(await pastas()));
+    return { arquivos, pastas: cadernos, inacessiveis };
   }
 
   return {
@@ -1624,30 +1678,11 @@ export function notasDoMac(canal: CanalDaPonte = canalDoApp()) {
       return valor === null || pastaDeNotas(valor) ? valor : falha();
     },
     mostrar: () => confirmar("mostrar"),
-    listar(): Promise<ArquivoDeNota[]> {
-      return paginas("listar", (item) => {
-        if (!objeto(item)) return falha();
-        const { caminho, soma, bytes } = item;
-        // Só o formato anterior de três campos não conhecia o horário.
-        const antigo = campos(item, ["caminho", "soma", "bytes"]);
-        const modificado = antigo ? 0 : item.modificado;
-        if (
-          (!antigo && !campos(item, ["caminho", "soma", "bytes", "modificado"])) ||
-          typeof caminho !== "string" ||
-          !somaDaNota(soma) ||
-          !bytesDaNota(bytes) ||
-          typeof modificado !== "number" ||
-          !Number.isSafeInteger(modificado)
-        )
-          return falha();
-        if (nomeIncompativel.test(caminho)) return null;
-        if (!caminhoDeNota(caminho)) return falha();
-        return { caminho, soma, bytes, modificado };
-      });
+    inventario: () => inventario(true),
+    async listar(): Promise<ArquivoDeNota[]> {
+      return (await inventario(false)).arquivos;
     },
-    pastas(): Promise<string[]> {
-      return paginas("pastas", (nome) => (caminhoRelativo(nome) ? nome : falha()));
-    },
+    pastas,
     async criarPasta(nome: string) {
       if (!nomeDePasta(nome)) return invalido();
       await confirmar("criarPasta", { nome });
@@ -1687,13 +1722,18 @@ export function notasDoMac(canal: CanalDaPonte = canalDoApp()) {
         }
         soma = parte.soma;
         bytes = parte.bytes;
+        let bloco: Uint8Array;
         try {
-          const bloco = Uint8Array.from(atob(parte.conteudo), (char) => char.charCodeAt(0));
-          inicio += bloco.length;
-          if (inicio > bytes || (!bloco.length && inicio < bytes)) return falha();
-          conteudo += decoder.decode(bloco, { stream: inicio < bytes });
+          bloco = Uint8Array.from(atob(parte.conteudo), (char) => char.charCodeAt(0));
         } catch {
           return falha();
+        }
+        inicio += bloco.length;
+        if (inicio > bytes || (!bloco.length && inicio < bytes)) return falha();
+        try {
+          conteudo += decoder.decode(bloco, { stream: inicio < bytes });
+        } catch {
+          throw new FalhaDeDados("invalido", "O texto da nota não está em UTF-8.");
         }
       } while (inicio < bytes);
       if (soma === null) return falha();

@@ -7,7 +7,7 @@ extension NoteFolder {
         let base = try root()
         defer { withExtendedLifetime(base) {} }
         guard mkdirat(base.descriptor, name, 0o700) == 0 else {
-            throw errno == EEXIST ? NoteError.changed : NoteError.io
+            throw errno == EEXIST ? NoteError.changed : NoteError.system(errno)
         }
     }
 
@@ -39,30 +39,33 @@ extension NoteFolder {
         let fd = parent.descriptor
         guard renameatx_np(fd, name, fd, newName, UInt32(RENAME_EXCL)) == 0 else {
             if errno == EEXIST || errno == ENOTEMPTY || errno == ENOENT { throw NoteError.changed }
-            throw NoteError.io
+            throw NoteError.system(errno)
         }
-        guard (try? Directory(parent: fd, name: newName).identity) == folder.identity else {
+        do {
+            guard try Directory(parent: fd, name: newName).identity == folder.identity else { throw NoteError.changed }
+        } catch {
             _ = renameatx_np(fd, newName, fd, name, UInt32(RENAME_EXCL))
-            throw NoteError.changed
+            throw error as? NoteError == .readOnly ? NoteError.readOnly : NoteError.changed
         }
     }
 
     func removeFolder(_ path: String) throws {
         let (parent, name, folder) = try locate(path)
         defer { withExtendedLifetime((parent, folder)) {} }
+        try parent.requireWritable()
         let entries = try folder.entries(forRemoval: true)
         guard try locate(path).2.identity == folder.identity else { throw NoteError.changed }
         if let (metadata, info) = entries.first {
             let handle = try folder.openFile(metadata)
             defer { try? handle.close() }
             var checked = stat()
-            guard fstat(handle.fileDescriptor, &checked) == 0, FileIdentity(checked) == FileIdentity(info)
-            else { throw NoteError.changed }
-            guard unlinkat(folder.descriptor, metadata, 0) == 0 else { throw NoteError.io }
+            guard fstat(handle.fileDescriptor, &checked) == 0 else { throw NoteError.system(errno) }
+            guard FileIdentity(checked) == FileIdentity(info) else { throw NoteError.changed }
+            guard unlinkat(folder.descriptor, metadata, 0) == 0 else { throw NoteError.system(errno) }
         }
         // Jamais remover recursivamente. Se algo apareceu, o próprio sistema recusa.
         guard unlinkat(parent.descriptor, name, AT_REMOVEDIR) == 0 else {
-            throw errno == ENOTEMPTY || errno == EEXIST ? NoteError.invalid : NoteError.io
+            throw errno == ENOTEMPTY || errno == EEXIST ? NoteError.invalid : NoteError.system(errno)
         }
     }
 

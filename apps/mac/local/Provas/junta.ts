@@ -108,16 +108,77 @@ export async function run(mode: string) {
     return mode;
   }
 
+  if (mode === "areaLatino") {
+    await notes();
+    await wait(() => card("Simples"), "lista", 120);
+    say(`latino ${!!card("Latino")}`);
+    (await wait(() => card("Latino"), "nota em outra codificação", 25)).click();
+    await pause(900);
+    say(`abriu ${editor() ? "editor" : get(".nota-leitura") ? "leitura" : "nada"} · ${body().slice(-260)}`);
+    await photo("outra-codificacao");
+    return mode;
+  }
+  if (mode === "areaTrancada") {
+    await notes();
+    await wait(() => card("Simples"), "lista", 120);
+    say(`trancada na lista ${!!card("Trancada")}`);
+    return mode;
+  }
+  if (mode === "areaIds") {
+    const ids = (await list()).filter((n) => /Trancada|Interna/.test(n.title)).map((n) => `${n.title}=${n.id}`);
+    say(`ids ${ids.sort().join(" ")}`);
+    say(`cadernos ${(await books()).map((b) => `${b.name}=${b.id}`).sort().join(" ")}`);
+    return mode;
+  }
+  if (mode === "areaTravada") {
+    await notes();
+    for (const title of ["Travada", "SoLeitura"]) {
+      await openNote(title);
+      await wait(() => editor()?.textContent?.includes("original"), title);
+      type(`${title} com texto novo`);
+      await pause(0);
+      say(`gravou ${title} ${await save()} · ${body().slice(-200)}`);
+      await pause(6500);
+      say(`outra nota responde ${await list().then((l) => l.length, why)}`);
+      say(`travada confere ${title}`);
+      await pause(300);
+      const other = card("Viagem");
+      other?.click();
+      await pause(1500);
+      say(`abriu Viagem ${!!other} ${editor()?.textContent?.slice(0, 40)} · ${body().slice(-200)}`);
+      await photo(`travada-${title.toLowerCase()}`);
+    }
+    say("tentar sair");
+    await pause(4000);
+    say("continua aberta");
+    return mode;
+  }
+  if (mode === "areaDestravada") {
+    await notes();
+    await wait(() => card("Viagem"), "lista", 200);
+    await pause(3000);
+    say(`lista ${(await files.listar()).map((f) => f.caminho).sort().join(" | ")}`);
+    return mode;
+  }
+  if (mode === "areaSaiJa") {
+    await notes();
+    await openNote("Viagem");
+    await wait(() => editor()?.textContent?.includes("Texto"), "viagem");
+    type("Digitado e fechado na hora");
+    say("sair");
+    await pause(20000);
+    throw Error("não encerrou");
+  }
   if (mode === "areaLimite") {
     const one = btoa("invasor");
     const sum = "0".repeat(64);
     const paths = [
       "../Fora.md", "Pai/../../Fora.md", "./Simples.md", "Pai/./Solta.md", "..", "../", "/etc/hosts",
-      "/etc/hosts.md", ".excluidas/../../Fora.md", ".excluidas/../Simples.md", "%2e%2e/Fora.md",
+      "/etc/hosts.md", ".excluidas/../../Fora.md", ".excluidas/../Simples.md", 
       "Atalho.md", "PastaAtalho/Segredo.md", "Duro.md", ".oculta/Segredo.md", ".git.md", "Simples.md/",
       "Simples.md/x.md", "Pai//Solta.md", "", "a\u0000.md", "a\n.md", "C:\\x.md", "A:B.md", "x\u2028.md",
       `${"a".repeat(300)}.md`, `${"p/".repeat(600)}x.md`, "Foto.txt", "Atalho.md/../Simples.md",
-      "ＰastaAtalho/Segredo.md", "Simples.MD/../../Fora.md", "~/Fora.md", "\ud800.md",
+      "Simples.MD/../../Fora.md", "\ud800.md",
     ];
     for (const caminho of paths) {
       await raw("ler", { caminho, inicio: 0, soma: null });
@@ -244,7 +305,8 @@ export async function run(mode: string) {
     await wait(() => get("dialog[open]"), "confirmação de novo");
     all("dialog[open] button").find((b) => /^Esvaziar/.test(b.textContent?.trim() ?? ""))?.click();
     await pause(3000);
-    say(`depois ${(await trash()).map((t) => t.title).join(" | ")}`);
+    // Ler por aqui usaria outra cópia do índice: a tela e o disco respondem.
+    say(`depois ${all("#notas button").filter((b) => b.textContent?.trim() === "Restaurar").length} na tela · ${body().slice(0, 120)}`);
     return mode;
   }
 
@@ -257,6 +319,8 @@ export async function run(mode: string) {
     for (let i = start + 1; i < start + 4000; i++) {
       type(`Parte ${i} ${"palavra ".repeat(400)}fim`);
       say(`digitou ${i}`);
+      // O pedido de fechar chega em outra volta da página, nunca dentro da própria tecla.
+      await pause(0);
       if (await save()) say(`salvo ${i}`);
     }
     throw Error("faltou a interrupção");

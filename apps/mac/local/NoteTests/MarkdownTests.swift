@@ -246,3 +246,172 @@ final class MarkdownTests: XCTestCase {
         _ = try reopened.write("Nova.md", data: text, expected: nil)
     }
 }
+
+extension MarkdownTests {
+    private func assertReadOnly<T>(_ action: @autoclosure () throws -> T,
+                                   file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertThrowsError(try action(), file: file, line: line) {
+            XCTAssertEqual(($0 as? NoteError)?.rawValue, "somente_leitura", file: file, line: line)
+        }
+    }
+
+    func testFinderLockRejectsFourSavesMoveAndDeleteBeforeStaging() throws {
+        let active = "Travada.md"
+        let trashed = ".excluidas/Travada.md"
+        let hash = try folder.write(active, data: text, expected: nil)
+        _ = try folder.write(trashed, data: text, expected: nil)
+        let files = [active, trashed].map { url.appendingPathComponent($0) }
+        defer { for file in files { _ = chflags(file.path, 0) } }
+        for file in files {
+            XCTAssertEqual(chflags(file.path, UInt32(UF_IMMUTABLE)), 0)
+            // Até criar e retirar um temporário mudaria a data da pasta.
+            try manager.setAttributes([.modificationDate: Date(timeIntervalSince1970: 2_000_000_000)],
+                                      ofItemAtPath: file.deletingLastPathComponent().path)
+        }
+        let before = try folder.inventory()
+        for _ in 0..<4 {
+            assertReadOnly(try folder.write(active, data: Data("Depois".utf8), expected: hash))
+        }
+        assertReadOnly(try folder.write(active, data: Data(), expected: nil))
+        assertReadOnly(try folder.move(active, to: ".excluidas/Nova/A.md", expected: hash))
+        assertReadOnly(try folder.move(trashed, to: "Recuperada.md", expected: hash))
+        assertReadOnly(try folder.delete(trashed, expected: hash))
+        XCTAssertEqual(try folder.inventory(), before)
+        for file in files {
+            XCTAssertEqual(try Data(contentsOf: file), text)
+            var info = stat()
+            XCTAssertEqual(lstat(file.path, &info), 0)
+            XCTAssertNotEqual(info.st_flags & UInt32(UF_IMMUTABLE), 0)
+            XCTAssertEqual(lstat(file.deletingLastPathComponent().path, &info), 0)
+            XCTAssertEqual(info.st_mtimespec.tv_sec, 2_000_000_000)
+        }
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.path).sorted(), [".excluidas", active])
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.appendingPathComponent(".excluidas").path), [active])
+    }
+
+    func testSystemLockUsesTheSameRefusalWithoutPrivilegedChanges() {
+        var info = stat()
+        info.st_flags = UInt32(SF_IMMUTABLE | UF_HIDDEN)
+        assertReadOnly(try requireMutable(info))
+    }
+
+    func testFinderLockBetweenStatAndCopyDoesNotReachTemporary() throws {
+        let name = "Agora.md"
+        let file = url.appendingPathComponent(name)
+        let hash = try folder.write(name, data: text, expected: nil)
+        defer { _ = chflags(file.path, 0) }
+        var copied = false
+        assertReadOnly(try folder.write(name, data: Data("Edição".utf8), expected: hash) { source, output, flags in
+            XCTAssertEqual(chflags(file.path, UInt32(UF_IMMUTABLE)), 0)
+            XCTAssertEqual(flags & copyfile_flags_t(COPYFILE_STAT), 0)
+            let status = fcopyfile(source, output, nil, flags)
+            XCTAssertEqual(status, 0)
+            var info = stat()
+            XCTAssertEqual(fstat(output, &info), 0)
+            XCTAssertEqual(info.st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE), 0)
+            copied = true
+            return status
+        })
+        XCTAssertTrue(copied)
+        XCTAssertEqual(try folder.read(name).block, text)
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.path), [name])
+        var info = stat()
+        XCTAssertEqual(lstat(file.path, &info), 0)
+        XCTAssertNotEqual(info.st_flags & UInt32(UF_IMMUTABLE), 0)
+        XCTAssertEqual(chflags(file.path, 0), 0)
+        _ = try folder.write(name, data: Data("Edição".utf8), expected: hash)
+        XCTAssertEqual(try folder.read(name).block, Data("Edição".utf8))
+    }
+
+    func testReadOnlyParentRefusesWritesMovesInBothDirectionsAndDeletion() throws {
+        let name = ".excluidas/Protegida/A.md"
+        let locked = url.appendingPathComponent(".excluidas/Protegida")
+        let hash = try folder.write(name, data: text, expected: nil)
+        _ = try folder.write("B.md", data: text, expected: nil)
+        XCTAssertEqual(chmod(locked.path, 0o555), 0)
+        defer { _ = chmod(locked.path, 0o700) }
+        assertReadOnly(try folder.write(name, data: Data(), expected: hash))
+        assertReadOnly(try folder.write(".excluidas/Protegida/C.md", data: text, expected: nil))
+        assertReadOnly(try folder.move(name, to: "A.md", expected: hash))
+        assertReadOnly(try folder.move("B.md", to: ".excluidas/Protegida/B.md", expected: hash))
+        assertReadOnly(try folder.move("B.md", to: ".excluidas/Protegida/Nova/B.md", expected: hash))
+        assertReadOnly(try folder.delete(name, expected: hash))
+        XCTAssertEqual(try folder.read(name).block, text)
+        XCTAssertEqual(try folder.read("B.md").block, text)
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: locked.path), ["A.md"])
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.path).sorted(), [".excluidas", "B.md"])
+    }
+
+    func testReadOnlyRootStillListsAndRejectsNotebookChanges() throws {
+        try folder.createFolder("Antes")
+        XCTAssertEqual(chmod(url.path, 0o555), 0)
+        defer { _ = chmod(url.path, 0o700) }
+        assertReadOnly(try folder.createFolder("Nova"))
+        assertReadOnly(try folder.renameFolder("Antes", to: "Depois"))
+        assertReadOnly(try folder.removeFolder("Antes"))
+        assertReadOnly(try folder.write("Nota.md", data: text, expected: nil))
+        XCTAssertEqual(try folder.inventory().folders, ["Antes"])
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.path), ["Antes"])
+    }
+
+    func testPermissionFailuresAfterCreationCleanUpAndKeepOtherErrorsDistinct() throws {
+        let name = "Antes.md"
+        let hash = try folder.write(name, data: text, expected: nil)
+        for code in [EPERM, EACCES, EROFS, ENOSPC] {
+            let expected: NoteError = code == ENOSPC ? .io : .readOnly
+            var reachedCopy = false
+            XCTAssertThrowsError(try folder.write(name, data: Data(), expected: hash) { _, _, _ in
+                reachedCopy = true
+                errno = code
+                return -1
+            }) { XCTAssertEqual($0 as? NoteError, expected) }
+            XCTAssertTrue(reachedCopy)
+            XCTAssertEqual(try folder.read(name).block, text)
+            XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.path), [name])
+            let cause = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            let wrapped = CocoaError(.fileWriteUnknown, userInfo: [NSUnderlyingErrorKey: cause])
+            XCTAssertEqual(NoteError.handle(cause), expected)
+            XCTAssertEqual(NoteError.handle(wrapped), expected)
+        }
+        XCTAssertEqual(NoteError.handle(CocoaError(.fileWriteNoPermission)), .readOnly)
+        XCTAssertEqual(NoteError.handle(CocoaError(.fileWriteVolumeReadOnly)), .readOnly)
+    }
+
+    func testNoteFromAnotherGroupIsStillSaved() throws {
+        // O que nasce em /private/tmp leva o grupo do sistema, e mover não o troca.
+        let source = "/private/tmp/nota-" + UUID().uuidString
+        XCTAssertTrue(manager.createFile(atPath: source, contents: text))
+        let name = "Vinda.md"
+        let path = url.appendingPathComponent(name).path
+        let moved = rename(source, path) == 0
+        if !moved { unlink(source) }
+        try XCTSkipUnless(moved, "Outro volume")
+        var info = stat()
+        XCTAssertEqual(lstat(path, &info), 0)
+        let group = info.st_gid
+        try XCTSkipIf(chown(path, getuid(), group) == 0, "Quem testa é desse grupo")
+        XCTAssertEqual(chmod(path, 0o644), 0)
+        let hash = try folder.read(name).hash
+        _ = try folder.write(name, data: Data("Novo".utf8), expected: hash)
+        XCTAssertEqual(try folder.read(name).block, Data("Novo".utf8))
+        XCTAssertEqual(lstat(path, &info), 0)
+        XCTAssertEqual(info.st_mode & 0o777, 0o644)
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: url.path), [name])
+    }
+
+    func testMode0444AloneStillAllowsReplacementAndKeepsMode() throws {
+        let name = "Modo.md"
+        let path = url.appendingPathComponent(name).path
+        let hash = try folder.write(name, data: text, expected: nil)
+        XCTAssertEqual(chmod(path, 0o444), 0)
+        let newText = Data("Novo".utf8)
+        let next = try folder.write(name, data: newText, expected: hash)
+        var info = stat()
+        XCTAssertEqual(lstat(path, &info), 0)
+        XCTAssertEqual(info.st_mode & 0o777, 0o444)
+        XCTAssertEqual(try folder.read(name).block, newText)
+        try folder.move(name, to: ".excluidas/Modo.md", expected: next)
+        try folder.delete(".excluidas/Modo.md", expected: next)
+        XCTAssertTrue(try folder.list().isEmpty)
+    }
+}

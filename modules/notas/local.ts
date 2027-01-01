@@ -25,7 +25,12 @@ export type {
   NotaNoAparelho,
   VersaoNoAparelho,
 } from "./lib/linhas.ts";
-export type { ArquivoDeNota, PastaDeNotas, PortaDeNotas } from "./lib/pasta.ts";
+export type {
+  ArquivoDeNota,
+  InventarioDeNotas,
+  PastaDeNotas,
+  PortaDeNotas,
+} from "./lib/pasta.ts";
 
 export const catalogoLocalDeNotas: Catalogo = {
   criarNota: { type: "nota", acao: "criar", campos: ["title", "content", "notebook_id"] },

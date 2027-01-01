@@ -183,6 +183,9 @@ const codigoDe = (erro: unknown) => {
   return typeof codigo === "string" ? codigo : null;
 };
 
+/** O arquivo está lá, mas não se lê. */
+const ilegivel = (erro: unknown) => ["invalido", "somente_leitura"].includes(codigoDe(erro) ?? "");
+
 const campo = (arquivo: Arquivo, nome: "id" | "criada" | "arquivada" | "titulo") =>
   campoDoCabecalho(arquivo, nome);
 
@@ -248,7 +251,8 @@ const nomeDaPasta = (pasta: string) => pasta.split("/").join(" / ");
 const ultimaDe = (pasta: string) => pasta.slice(pasta.lastIndexOf("/") + 1);
 
 /** A pasta deixou renomear ou criar? Estas falhas não melhoram tentando de novo. */
-const recusou = (erro: unknown) => ["arquivo_mudou", "invalido"].includes(codigoDe(erro) ?? "");
+const recusou = (erro: unknown) =>
+  ["arquivo_mudou", "invalido", "somente_leitura"].includes(codigoDe(erro) ?? "");
 
 function cadernoDaPasta(indice: Indice, pasta: string): Caderno | undefined {
   const chave = chaveDoCaminho(pasta);
@@ -326,6 +330,20 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
   const ultimaCopia = new Map<string, string>();
   /** Os títulos do que sumiu da pasta, para a cópia de quem ainda estava escrevendo. */
   const sumidas = new Map<string, string>();
+  /** As notas com um texto que a pasta não deixou gravar. */
+  const recusadas = new Set<string>();
+  /** A soma do que esperava e acabou de entrar: é o texto desta tela, não uma mudança de fora. */
+  const entraram = new Set<string>();
+  /** O que o Mac não conseguiu ler na última vez, pela chave do caminho. */
+  let fechados = new Set<string>();
+  const fechar = (caminhos: readonly string[]) => {
+    fechados = new Set(caminhos.map(chaveDoCaminho));
+  };
+  /** Ele mesmo ou uma pasta acima. Por componente: "Pai" não alcança "Pai2". */
+  const fechado = (caminho: string) => {
+    const partes = chaveDoCaminho(caminho).split("/");
+    return partes.some((_, i) => fechados.has(partes.slice(0, i + 1).join("/")));
+  };
   let observando = false;
   /** Só no primeiro pedido: quem não abre as Notas não faz o Mac percorrer a pasta. */
   function observar() {
@@ -426,8 +444,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     try {
       lido = await lerOuNulo(caminho);
     } catch (erro) {
-      const codigo = codigoDe(erro);
-      if (codigo === "invalido" || codigo === "somente_leitura") return semLeitura("markdown");
+      if (ilegivel(erro)) return semLeitura("markdown");
       throw erro;
     }
     if (!lido) return null;
@@ -450,14 +467,31 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     };
   }
 
+  /** A lista e as pastas. Sem o inventário, um item que não abre derruba a leitura. */
+  async function inventariar() {
+    if (porta.inventario) return porta.inventario();
+    const arquivos = await porta.listar();
+    return { arquivos, pastas: await porta.pastas(), inacessiveis: [] };
+  }
+
+  /** As pastas do Mac. O que não se lê conta como presente: não foi apagado. */
+  async function pastasNoMac(): Promise<string[]> {
+    if (!porta.inventario) return porta.pastas();
+    const { pastas, inacessiveis } = await porta.inventario();
+    fechar(inacessiveis);
+    return [...pastas, ...inacessiveis];
+  }
+
   /** Traz o índice para o que a pasta tem. Pasta inacessível falha antes de mexer em nada. */
   async function varrer(acesso: AcessoDaArea, momento: Momento) {
-    const arquivos = (await porta.listar()).sort(
+    const visto = await inventariar();
+    fechar(visto.inacessiveis);
+    const arquivos = visto.arquivos.sort(
       (a, b) =>
         Number(lugarDe(a.caminho).excluida) - Number(lugarDe(b.caminho).excluida) ||
         a.caminho.localeCompare(b.caminho),
     );
-    const pastas = await porta.pastas();
+    const { pastas } = visto;
     const indice = await carregar(acesso);
     const porCaminho = new Map(
       [...indice.notas.values()].map((n) => [chaveDoCaminho(n.caminho), n]),
@@ -470,8 +504,13 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     };
     const novos: typeof arquivos = [];
 
+    // O que não se lê fica como estava, antes de se procurar quem mudou de lugar.
+    for (const nota of indice.notas.values()) {
+      if (fechado(nota.caminho)) depois.set(nota.id, nota);
+    }
     for (const arquivo of arquivos) {
       const antes = porCaminho.get(chaveDoCaminho(arquivo.caminho));
+      if (antes && fechado(antes.caminho)) continue;
       if (!antes || depois.has(antes.id)) {
         novos.push(arquivo);
       } else if (antes.soma === arquivo.soma && antes.caminho === arquivo.caminho) {
@@ -481,11 +520,12 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
         if (!lido) depois.set(antes.id, antes);
         else {
           const igual = antes.soma === lido.campos.soma;
+          const nosso = entraram.delete(lido.campos.soma);
           guardar({
             ...lido.campos,
             alterada: igual ? antes.alterada : momento.agora,
             id: antes.id,
-            versao: antes.versao + (igual ? 0 : 1),
+            versao: antes.versao + (igual || nosso ? 0 : 1),
           });
         }
       }
@@ -502,6 +542,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       if (antes) {
         faltando.delete(antes.id);
         const igual = antes.soma === lido.campos.soma;
+        const nosso = entraram.delete(lido.campos.soma);
         guardar({
           ...lido.campos,
           excluida_em: lido.campos.excluida_em && (antes.excluida_em ?? momento.agora),
@@ -511,7 +552,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
           copia_versao: antes.copia_versao,
           copia_soma: antes.copia_soma,
           id: antes.id,
-          versao: antes.versao + (igual ? 0 : 1),
+          versao: antes.versao + (igual || nosso ? 0 : 1),
         });
         continue;
       }
@@ -532,7 +573,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const ocupados = new Set<string>();
     for (const caderno of indice.cadernos.values()) {
       const chave = chaveDoCaminho(caderno.pasta);
-      const pasta = noDisco.get(chave);
+      const pasta = noDisco.get(chave) ?? (fechado(caderno.pasta) ? caderno.pasta : undefined);
       if (pasta === undefined || comCaderno.has(chave)) {
         mudancas.push({ apagar: [CADERNO, caderno.id] });
         continue;
@@ -683,6 +724,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
         sujo = true;
         await persistir(acesso, await semPendente(acesso, id));
       } else concluido = false;
+      if (codigoDe(erro) === "somente_leitura") recusadas.add(id);
       throw erro;
     }
     if (destino === caminho) return { caminho, soma: nova };
@@ -700,26 +742,32 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     }
   }
 
-  /** O que uma queda deixou pela metade, antes de qualquer outro pedido. */
-  async function concluir(acesso: AcessoDaArea, momento: Momento) {
-    for (const pendente of await pendentes(acesso)) {
-      const { id, caminho, soma, destino, texto, inteiro } = pendente;
+  /**
+   * O que uma queda ou uma recusa deixou pela metade, antes de qualquer outro pedido. Falso: um
+   * texto espera o arquivo voltar a ser lido ou gravado, sem travar o resto.
+   */
+  async function concluir(acesso: AcessoDaArea, momento: Momento): Promise<boolean> {
+    const porEscrever = await pendentes(acesso);
+    if (porEscrever.length && porta.inventario) fechar((await porta.inventario()).inacessiveis);
+    let esperando = false;
+    for (const pendente of porEscrever) {
+      const { id, caminho, destino, inteiro } = pendente;
+      if (inteiro && (fechado(caminho) || fechado(destino))) {
+        esperando = true;
+        continue;
+      }
       if (inteiro) {
-        const atual = await lerOuNulo(caminho);
-        let escrito: { caminho: string; soma: string } | null = null;
-        if (atual?.texto === texto) escrito = { caminho, soma: atual.soma };
-        else if (destino !== caminho && (await lerOuNulo(destino))?.texto === texto) {
-          // Já tinha trocado de nome.
-        } else if ((atual?.soma ?? null) === soma) {
-          escrito = { caminho, soma: (await porta.gravar(caminho, texto, soma)).soma };
-        } else await guardarAParte(acesso, momento, soma === null, caminho, destino, texto);
-        if (escrito && destino !== escrito.caminho) {
-          try {
-            await renomear(escrito.caminho, destino, escrito.soma);
-          } catch (erro) {
-            if (codigoDe(erro) !== "arquivo_mudou") throw erro;
-          }
+        let entrou: string | null;
+        try {
+          entrou = await escreverPendente(acesso, momento, pendente);
+        } catch (erro) {
+          // Recusa só daquele arquivo ou daquela pasta. A falha da pasta inteira para tudo.
+          if (codigoDe(erro) !== "somente_leitura") throw erro;
+          recusadas.add(id);
+          esperando = true;
+          continue;
         }
+        if (recusadas.delete(id) && entrou) entraram.add(entrou);
         sujo = true;
       }
       await persistir(acesso, await semPendente(acesso, id));
@@ -745,6 +793,31 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       }
       sujo = true;
     }
+    return !esperando;
+  }
+
+  /** A soma do arquivo da nota que ficou com o texto. Nulo: ele já estava lá ou foi para o lado. */
+  async function escreverPendente(
+    acesso: AcessoDaArea,
+    momento: Momento,
+    { caminho, soma, destino, texto }: Escrita,
+  ): Promise<string | null> {
+    const atual = await lerOuNulo(caminho);
+    let escrito: { caminho: string; soma: string } | null = null;
+    if (atual?.texto === texto) escrito = { caminho, soma: atual.soma };
+    else if (destino !== caminho && (await lerOuNulo(destino))?.texto === texto) {
+      // Já tinha trocado de nome.
+    } else if ((atual?.soma ?? null) === soma) {
+      escrito = { caminho, soma: (await porta.gravar(caminho, texto, soma)).soma };
+    } else await guardarAParte(acesso, momento, soma === null, caminho, destino, texto);
+    if (escrito && destino !== escrito.caminho) {
+      try {
+        await renomear(escrito.caminho, destino, escrito.soma);
+      } catch (erro) {
+        if (codigoDe(erro) !== "arquivo_mudou") throw erro;
+      }
+    }
+    return escrito?.soma ?? null;
   }
 
   /** O texto que ficou pendente e perdeu a vez entra num arquivo ao lado. */
@@ -786,10 +859,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       sujo = true;
       concluido = false;
     }
-    if (!concluido) {
-      await concluir(acesso, momento);
-      concluido = true;
-    }
+    if (!concluido) concluido = await concluir(acesso, momento);
     if (sujo) {
       // Antes de ler: o que mudar durante a leitura marca de novo.
       sujo = false;
@@ -802,14 +872,32 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     }
   }
 
-  /** A nota com o texto que está no arquivo agora. */
+  /**
+   * O texto que ainda espera a vez de entrar no arquivo desta nota. É o que a pessoa tem: mostrar
+   * ou regravar o do arquivo o perderia.
+   */
+  async function emEspera(acesso: AcessoDaArea, nota: Nota) {
+    return (await pendentes(acesso)).find(
+      (p) => p.inteiro && p.id === nota.id && p.caminho === nota.caminho && p.soma === nota.soma,
+    );
+  }
+
+  /** A nota com o texto que está no arquivo agora, ou com o que espera para entrar nele. */
   async function comArquivo(acesso: AcessoDaArea, momento: Momento, id: string) {
     for (let vez = 0; ; vez++) {
       const indice = await carregar(acesso);
       const nota = indice.notas.get(id);
       if (!nota || nota.somente_leitura) return { indice, nota, texto: null };
       const lido = await lerOuNulo(nota.caminho);
-      if (lido?.soma === nota.soma) return { indice, nota, texto: lido.texto };
+      if (lido?.soma === nota.soma) {
+        const espera = await emEspera(acesso, nota);
+        if (!espera) return { indice, nota, texto: lido.texto };
+        const guardado = campo(lerArquivo(espera.texto), "titulo");
+        const titulo = tituloDoArquivo(lugarDe(espera.destino).nome, guardado);
+        const comEspera = { ...nota, titulo };
+        indice.notas.set(id, comEspera);
+        return { indice, nota: comEspera, texto: espera.texto, destino: espera.destino };
+      }
       if (vez) throw mudouNaPasta();
       await varrer(acesso, momento);
     }
@@ -882,6 +970,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       if (nota.copia_de !== de || nota.excluida_em !== null || nota.soma !== nota.copia_soma) {
         continue;
       }
+      if (fechado(nota.caminho)) continue;
       const lido = await lerOuNulo(nota.caminho);
       if (lido && lerArquivo(lido.texto).corpo === corpo) return nota;
     }
@@ -980,7 +1069,10 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     }
     const corpoPedido = documento && markdownDoDocumento(documento);
     if (documento && corpoPedido === null) return documentoInvalido();
-    const { indice, nota, texto } = await comArquivo(acesso, momento, pedido.entity_id);
+    const achada = await comArquivo(acesso, momento, pedido.entity_id);
+    const { indice, nota, texto } = achada;
+    // Com texto esperando, nada "já está gravado": o pedido tenta o arquivo de novo.
+    const esperando = achada.destino !== undefined;
 
     if (!nota) {
       // Apagada por fora enquanto se escrevia: o texto não se perde.
@@ -1004,7 +1096,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const arquivo = texto === null ? null : lerArquivo(texto);
     const atual = arquivo && documentoDoMarkdown(arquivo.corpo);
     const mesmoCorpo = !documento || (atual !== null && mesmoDocumento(documento, atual));
-    if (mesmoCorpo && titulo === nota.titulo) return aplicado(nota.versao, false);
+    if (mesmoCorpo && titulo === nota.titulo && !esperando) return aplicado(nota.versao, false);
 
     if (pedido.observed_version !== nota.versao) {
       if (corpoPedido === null || mesmoCorpo) return desatualizado(nota.versao);
@@ -1040,7 +1132,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     });
     if (bytesDoTexto(conteudo) > LIMITE_DO_ARQUIVO) return notaGrande();
 
-    let destino = nota.caminho;
+    let destino = achada.destino ?? nota.caminho;
     if (titulo !== nota.titulo) {
       const ocupados = usados(indice, nota.id);
       const nome = nomeSeguro(titulo);
@@ -1049,7 +1141,9 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
         if (!ocupados.has(chaveDoCaminho(destino))) break;
       }
     }
-    if (destino === nota.caminho && conteudo === texto) return aplicado(nota.versao, false);
+    if (destino === nota.caminho && conteudo === texto && !esperando) {
+      return aplicado(nota.versao, false);
+    }
     const escrito = await gravarNota(acesso, momento, {
       id: nota.id,
       caminho: nota.caminho,
@@ -1084,7 +1178,13 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const { note_id, title } = campos;
 
     const intacta = (n: Nota | undefined) =>
-      n && n.excluida_em === null && n.soma === n.copia_soma && !n.somente_leitura ? n : undefined;
+      n &&
+      n.excluida_em === null &&
+      n.soma === n.copia_soma &&
+      !n.somente_leitura &&
+      !fechado(n.caminho)
+        ? n
+        : undefined;
     const copia =
       [...indice.notas.values()].find((n) => n.copia_versao === pedido.entity_id && intacta(n)) ??
       intacta(indice.notas.get(ultimaCopia.get(note_id) ?? ""));
@@ -1137,7 +1237,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
   async function organizarNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
     const campos = entradaDe(organizacaoDaNota, pedido);
     if (!campos) return invalido();
-    const { indice, nota, texto } = await comArquivo(acesso, momento, pedido.entity_id);
+    const achada = await comArquivo(acesso, momento, pedido.entity_id);
+    const { indice, nota, texto } = achada;
     if (!nota || nota.excluida_em !== null) return naoEncontrado();
 
     const caderno = campos.notebook_id ? indice.cadernos.get(campos.notebook_id) : undefined;
@@ -1165,12 +1266,13 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       const escrito = await gravarNota(acesso, momento, {
         id: nota.id,
         caminho: nota.caminho,
-        destino: nota.caminho,
+        destino: achada.destino ?? nota.caminho,
         soma: nota.soma,
         texto: conteudo,
       });
       depois = {
         ...depois,
+        caminho: escrito.caminho,
         soma: escrito.soma,
         bytes: bytesDoTexto(conteudo),
         arquivada: arquivar,
@@ -1199,10 +1301,11 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
 
   /**
    * Grava o mesmo texto de novo, para a data do arquivo passar a ser a da exclusão: mover depois
-   * não a muda. O que a pasta não deixa gravar vai com a data que tem.
+   * não a muda. A nota só de leitura nunca é regravada, e o que a pasta não deixa gravar vai com
+   * a data que tem: a da exclusão fica no índice.
    */
   async function datar(nota: Nota) {
-    if (nota.somente_leitura === "grande") return;
+    if (nota.somente_leitura) return;
     try {
       const lido = await porta.ler(nota.caminho);
       if (lido.soma !== nota.soma) throw mudouNaPasta();
@@ -1268,7 +1371,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const indice = await carregar(acesso);
     const mudancas: Mudanca[] = [];
     for (const nota of indice.notas.values()) {
-      if (nota.excluida_em === null) continue;
+      if (nota.excluida_em === null || fechado(nota.caminho)) continue;
       try {
         await porta.apagar(nota.caminho, nota.soma);
       } catch (erro) {
@@ -1277,6 +1380,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
           sujo = true;
           continue;
         }
+        // Bloqueada: fica, e não para as outras.
+        if (codigoDe(erro) === "somente_leitura") continue;
         if (codigoDe(erro) !== "nao_encontrado") throw erro;
       }
       mudancas.push({ apagar: [NOTA, nota.id] });
@@ -1296,7 +1401,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     proprio?: Caderno,
   ): Promise<string> {
     const ocupadas = new Set(
-      [...(await porta.pastas()), ...[...indice.cadernos.values()].map((c) => c.pasta)].map(
+      [...(await pastasNoMac()), ...[...indice.cadernos.values()].map((c) => c.pasta)].map(
         chaveDoCaminho,
       ),
     );
@@ -1322,7 +1427,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       // Já criada antes de a confirmação se perder.
       const jaExiste =
         codigoDe(erro) === "arquivo_mudou" &&
-        (await porta.pastas()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
+        (await pastasNoMac()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
       if (!jaExiste) {
         if (recusou(erro)) await persistir(acesso, [{ apagar: [CRIANDO, id] }]);
         throw erro;
@@ -1364,8 +1469,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
 
   /** Renomeia a pasta, com tudo o que há nela. Só as maiúsculas passam por um nome do meio. */
   async function renomearPasta(de: string, para: string) {
-    const noDisco = new Set((await porta.pastas()).map((pasta) => pasta.normalize("NFC")));
-    const ha = (pasta: string) => noDisco.has(pasta.normalize("NFC"));
+    const noDisco = new Set((await pastasNoMac()).map((pasta) => pasta.normalize("NFC")));
+    const ha = (pasta: string) => noDisco.has(pasta.normalize("NFC")) || fechado(pasta);
     const soMaiusculas = chaveDoCaminho(de) === chaveDoCaminho(para);
     const meio = `${de} (renomeando)`;
     if (ha(de)) {
@@ -1413,13 +1518,16 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       const excluida = nota.excluida_em !== null;
       let caminho = caminhoDe(pasta, nomeDe(nota), excluida);
       if (excluida) {
+        // Sem acesso, fica onde está.
+        if (fechado(nota.caminho)) continue;
         // O Mac não separa maiúsculas: a pasta das excluídas é a mesma.
         if (chaveDoCaminho(caminho) === chaveDoCaminho(nota.caminho)) continue;
         try {
           caminho = await moverPara(indice, nota, pasta, nomeDe(nota), true);
         } catch (erro) {
-          // Mudada por fora: fica onde está, e a próxima leitura a encontra.
-          if (!["arquivo_mudou", "nao_encontrado"].includes(codigoDe(erro) ?? "")) throw erro;
+          // Mudada por fora ou bloqueada: fica onde está, e a próxima leitura a encontra.
+          const fica = ["arquivo_mudou", "nao_encontrado", "somente_leitura"];
+          if (!fica.includes(codigoDe(erro) ?? "")) throw erro;
           sujo = true;
           continue;
         }
@@ -1499,8 +1607,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     } catch (erro) {
       if (codigoDe(erro) === "invalido") return false;
       // Já tinha saído.
-      const ainda = (await porta.pastas()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
-      if (ainda) throw erro;
+      const ainda = (await pastasNoMac()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
+      if (ainda || fechado(pasta)) throw erro;
     }
     return true;
   }
@@ -1519,6 +1627,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     const chave = chaveDoCaminho(caderno.pasta);
     for (const nota of [...indice.notas.values()]) {
       if (chaveDoCaminho(pastaDe(nota)) !== chave) continue;
+      if (nota.excluida_em !== null && fechado(nota.caminho)) continue;
       const excluir = destino === "trash" || nota.excluida_em !== null;
       const saiAgora = excluir && nota.excluida_em === null;
       if (saiAgora) await datar(nota);
@@ -1552,19 +1661,32 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
   // ---------------------------------------------------------------------------------------------
   // Consultas
 
+  /**
+   * Como `comArquivo`, mas a nota que não se lê abre só para leitura. Um comando não: falha, e o
+   * texto dele espera.
+   */
+  async function paraMostrar(acesso: AcessoDaArea, momento: Momento, id: string) {
+    try {
+      return { ...(await comArquivo(acesso, momento, id)), fechada: false };
+    } catch (erro) {
+      const indice = await carregar(acesso);
+      const nota = indice.notas.get(id);
+      if (!nota || !(ilegivel(erro) || fechado(nota.caminho))) throw erro;
+      return { indice, nota, texto: null, fechada: true };
+    }
+  }
+
   async function nota(acesso: AcessoDaArea, momento: Momento, id: string) {
-    const { indice, nota: achada, texto } = await comArquivo(acesso, momento, id);
+    const { indice, nota: achada, texto, fechada } = await paraMostrar(acesso, momento, id);
     if (!achada || achada.excluida_em !== null) return null;
     let conteudo: string | null = null;
-    let motivo = achada.somente_leitura;
+    let motivo = achada.somente_leitura ?? (fechada ? "markdown" : null);
     let lido = texto;
     if (motivo) {
       try {
         lido = (await porta.ler(achada.caminho)).texto;
       } catch (erro) {
-        if (!["invalido", "somente_leitura", "nao_encontrado"].includes(codigoDe(erro) ?? "")) {
-          throw erro;
-        }
+        if (!ilegivel(erro) && codigoDe(erro) !== "nao_encontrado") throw erro;
       }
     }
     if (lido !== null) {

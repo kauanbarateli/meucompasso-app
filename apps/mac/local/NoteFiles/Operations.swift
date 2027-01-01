@@ -26,8 +26,14 @@ private struct Pages<Row> {
     }
 }
 
+private enum InventoryRow {
+    case file(NoteInfo)
+    case folder(String)
+    case inaccessible(String)
+}
+
 actor NoteOperations {
-    private var files = Pages<NoteInfo>()
+    private var files = Pages<InventoryRow>()
     private var folders = Pages<String>()
     private var previous: Inventory?
     private var watching = false
@@ -51,11 +57,24 @@ actor NoteOperations {
     func run(_ request: NoteRequest, in folder: NoteFolder) throws -> ResultadoDoServico {
         switch request {
         case .list(let token):
-            let (page, next) = try files.page(token, in: folder) { try folder.list() }
-            let entries: [[String: Any]] = page.map {
-                ["caminho": $0.caminho, "soma": $0.soma, "bytes": $0.bytes, "modificado": $0.modificado]
+            let (page, next) = try files.page(token, in: folder) {
+                let snapshot = try folder.scan()
+                return snapshot.files.map(InventoryRow.file) + snapshot.folders.map(InventoryRow.folder)
+                    + snapshot.inaccessible.map(InventoryRow.inaccessible)
             }
-            return try response(["arquivos": entries, "proxima": next])
+            var entries = [[String: Any]]()
+            var names = [String]()
+            var blocked = [String]()
+            for row in page {
+                switch row {
+                case .file(let file):
+                    entries.append(["caminho": file.caminho, "soma": file.soma, "bytes": file.bytes,
+                                    "modificado": file.modificado])
+                case .folder(let path): names.append(path)
+                case .inaccessible(let path): blocked.append(path)
+                }
+            }
+            return try response(["arquivos": entries, "pastas": names, "inacessiveis": blocked, "proxima": next])
         case .folders(let token):
             let (page, next) = try folders.page(token, in: folder) {
                 try folder.inventory().folders.sorted()

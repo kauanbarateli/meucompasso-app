@@ -40,7 +40,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
 /** Tudo o que o Finder mostra de um arquivo, e os bytes. */
 function retrato(arquivo: string) {
   const s = lstatSync(arquivo);
-  const attrs = exec("xattr", ["-l", "-x", arquivo]);
+  // O macOS escreve estes dois por conta própria em todo arquivo que um app isolado grava ou move.
+  const doSistema = ["com.apple.provenance", "com.apple.quarantine"];
+  const nomes = exec("xattr", [arquivo]).split("\n").map((n) => n.trim()).filter((n) => n && !doSistema.includes(n)).sort();
+  const attrs = nomes.map((n) => `${n}=${exec("xattr", ["-p", "-x", n, arquivo]).replace(/\s+/g, "")}`).join(";");
   return {
     soma: createHash("sha256").update(readFileSync(arquivo)).digest("hex"),
     bytes: s.size, modo: (s.mode & 0o777).toString(8), criado: Math.round(s.birthtimeMs / 1000),
@@ -48,8 +51,10 @@ function retrato(arquivo: string) {
   };
 }
 type Retrato = ReturnType<typeof retrato>;
-const difere = (a: Retrato, b: Retrato) =>
-  (Object.keys(a) as (keyof Retrato)[]).filter((k) => a[k] !== b[k]).join(",") || "nada";
+const difere = (a: Retrato, b: Retrato) => {
+  if (a.etiquetas !== b.etiquetas) nota(`atributos antes ${a.etiquetas} · depois ${b.etiquetas}`);
+  return (Object.keys(a) as (keyof Retrato)[]).filter((k) => a[k] !== b[k]).join(",") || "nada";
+};
 
 test("Junção de Notas no Mac descartável", async () => {
   test.setTimeout(1_500_000);
@@ -127,7 +132,6 @@ test("Junção de Notas no Mac descartável", async () => {
       "Marca.md": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(tabela)]),
       "Windows.md": "# Título\r\n\r\nLinha um\r\nLinha dois\r\n\r\n- a\r\n- b\r\n",
       "Propriedades.md": '---\nalias: "x: y"\ntags: [a, b] # comentário\ndata: 2020-01-02\n---\n\nCorpo antigo\n',
-      "Latino.md": Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x0a]),
       "Grande.md": `# Grande\n\n${"linha comprida de texto\n".repeat(30_000)}`,
       "Vazio.md": "",
       "SemFim.md": "* item com asterisco\n* outro",
@@ -185,6 +189,26 @@ test("Junção de Notas no Mac descartável", async () => {
       conferir(arvore(pasta) === arvoreAntes, `nada criado na pasta`);
       nota(arvore(pasta));
     });
+    await fase("arquivo que não está em UTF-8", async () => {
+      writeFileSync(em("Latino.md"), Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x0a]));
+      const soma = retrato(em("Latino.md")).soma;
+      const { codigo } = await abrir("areaLatino");
+      conferir(codigo === 0, "um arquivo em outra codificação não impede a lista das outras notas");
+      conferir(retrato(em("Latino.md")).soma === soma, "arquivo em outra codificação intacto");
+      renameSync(em("Latino.md"), join(dir, "passo-latino.md"));
+    });
+    await fase("arquivo e pasta sem permissão de leitura", async () => {
+      writeFileSync(em("Trancada.md"), "sem permissão\n");
+      chmodSync(em("Trancada.md"), 0);
+      conferir((await abrir("areaTrancada")).codigo === 0, "um arquivo sem permissão não impede a lista das outras notas");
+      chmodSync(em("Trancada.md"), 0o600);
+      renameSync(em("Trancada.md"), join(dir, "passo-trancada.md"));
+      mkdirSync(em("Fechada"));
+      chmodSync(em("Fechada"), 0);
+      conferir((await abrir("areaTrancada")).codigo === 0, "uma pasta sem permissão não impede a lista das outras notas");
+      chmodSync(em("Fechada"), 0o700);
+      renameSync(em("Fechada"), join(dir, "passo-fechada"));
+    });
     await fase("só abrir e fechar", async () => {
       const { codigo, linhas } = await abrir("areaAbrir");
       conferir(codigo === 0, `abriu ${linhas.filter((l) => l.startsWith("abriu")).length} notas e fechou`);
@@ -240,6 +264,7 @@ test("Junção de Notas no Mac descartável", async () => {
       });
       nota(`restou em Excluídas: ${arvore(em(".excluidas"))}`);
       conferir(linhas.some((l) => l === "sem confirmar true") && linhas.some((l) => l === "cancelado true"), "só esvazia depois de confirmar");
+      conferir(linhas.some((l) => l.startsWith("depois 0 na tela")) && !["Antiga", "Plano", "Solta"].some((n) => arvore(em(".excluidas")).includes(n)), "depois de confirmar, as notas excluídas saem da tela e do disco");
       conferir(ativas() === previas, "notas ativas e anexo intactos ao esvaziar");
       conferir(existsSync(em(".excluidas/Foto.jpg")) && existsSync(em(".excluidas/Sobra/Leia.txt")), "o que não é nota continua em Excluídas");
       foraIntacto("depois de esvaziar");
@@ -327,6 +352,45 @@ test("Junção de Notas no Mac descartável", async () => {
       conferir(codigo === 0 && t.includes("Texto digitado sem a pasta"), `texto digitado sem a pasta chega ao arquivo: ${JSON.stringify(t)}`);
       nota(arvore(pasta));
       foraIntacto("no fim");
+    });
+    await fase("digitar e sair no mesmo instante", async () => {
+      const { codigo } = await abrir("areaSaiJa");
+      const t = readFileSync(em("Viagem.md"), "utf8");
+      conferir(codigo === 0 && t.includes("Digitado e fechado na hora"), `a última tecla chega ao arquivo: ${JSON.stringify(t)}`);
+    });
+    await fase("identificador de nota que perde e recupera a permissão", async () => {
+      mkdirSync(em("Fechada"));
+      writeFileSync(em("Fechada/Interna.md"), "dentro\n");
+      writeFileSync(em("Trancada.md"), "fora\n");
+      const ver = async () => (await abrir("areaIds")).linhas.filter((l) => /^(ids|cadernos)/.test(l)).join(" · ");
+      const a = await ver();
+      chmodSync(em("Trancada.md"), 0);
+      chmodSync(em("Fechada"), 0);
+      const b = await ver();
+      chmodSync(em("Fechada"), 0o700);
+      chmodSync(em("Trancada.md"), 0o600);
+      const c = await ver();
+      conferir(a.includes("Trancada=") && a.includes("Interna=") && a === b && b === c, `mesmo identificador sem e com permissão: ${a === b} ${b === c}`);
+    });
+    await fase("nota bloqueada no Finder e pasta só de leitura", async () => {
+      writeFileSync(em("Travada.md"), "original\n");
+      mkdirSync(em("Protegida"));
+      writeFileSync(em("Protegida/SoLeitura.md"), "original\n");
+      exec("chflags", ["uchg", em("Travada.md")]);
+      chmodSync(em("Protegida"), 0o555);
+      const { linhas } = await abrir("areaTravada");
+      const sobras = (onde: string) => readdirSync(onde).filter((n) => /^\.(saving|deleting)-/.test(n));
+      nota(`disco ${JSON.stringify(readFileSync(em("Travada.md"), "utf8"))} ${JSON.stringify(readFileSync(em("Protegida/SoLeitura.md"), "utf8"))}`);
+      conferir(sobras(pasta).length === 0, `nota bloqueada não deixa temporário para trás: ${sobras(pasta).length}`);
+      conferir(readFileSync(em("Travada.md"), "utf8") === "original\n", "nota bloqueada não é trocada");
+      const respostas = linhas.filter((l) => l.startsWith("outra nota responde"));
+      conferir(respostas.length === 2 && respostas.every((l) => /\d+$/.test(l)), `as outras notas seguem abrindo: ${respostas.join(" | ")}`);
+      for (const n of sobras(pasta)) exec("chflags", ["nouchg", em(n)]);
+      exec("chflags", ["nouchg", em("Travada.md")]);
+      chmodSync(em("Protegida"), 0o700);
+      await abrir("areaDestravada");
+      const tudo = (readdirSync(pasta, { recursive: true }) as string[]).filter((n) => /Travada|SoLeitura/.test(n)).map((n) => `${n}: ${readFileSync(em(n), "utf8")}`).join(" | ");
+      conferir(tudo.includes("Travada com texto novo") && tudo.includes("SoLeitura com texto novo"), `o texto digitado chega depois de liberar: ${JSON.stringify(tudo)}`);
     });
     await fase("disco externo que some e volta", async () => {
       const copia = join(dir, "disco", nome);

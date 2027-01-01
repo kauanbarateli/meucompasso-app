@@ -88,7 +88,7 @@ extension NoteError {
         case .missing: message = "A nota não está mais na pasta."
         case .changed: message = "A nota mudou ou o destino já existe. Leia de novo."
         case .invalid: message = "Confira o caminho e o pedido da nota."
-        case .readOnly: message = "Uma nota acima de 512 KiB abre só para leitura."
+        case .readOnly: message = "Confira a permissão de acesso e o limite de 512 KiB para editar notas."
         case .io: message = "O Mac não confirmou a operação nas notas. Confira a pasta."
         }
         return .falha(codigo: rawValue, mensagem: message)
