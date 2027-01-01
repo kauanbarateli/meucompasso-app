@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms114-janela (fdca64c8dbefeef01a2caba84e8528c3f4addf00): VERDE
+minutos: 11
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 652 s, 476 passaram, 0 falharam, 74 pulados
