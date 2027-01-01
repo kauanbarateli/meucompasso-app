@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms82b (137dfbbd7f041c96d67fe766ab2da9fc9d8d7a72): VERDE
+minutos: 8
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 423 s, 231 passaram, 0 falharam, 0 pulados
