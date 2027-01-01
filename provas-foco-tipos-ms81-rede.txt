@@ -1,0 +1,4 @@
+provas/foco-tipos-ms81-rede (96adc6799c92b04e5444a4f52ecdf9a764be61c0): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 44 s
