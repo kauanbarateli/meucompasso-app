@@ -1,0 +1,6 @@
+com a rede do Mac ligada: criar, editar, concluir, excluir e reabrir, passou
+desligar "Ethernet": sem aviso
+sem rede, um pedido para fora falha
+com a rede do Mac desligada: criar, editar, concluir, excluir e reabrir, passou
+conexões do app e do WebKit em 237 amostras (210 com três processos ou mais): 0
+processos vistos: AppLocal, , com.apple
