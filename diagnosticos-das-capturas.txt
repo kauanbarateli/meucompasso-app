@@ -1,0 +1,33 @@
+single · processo até lista: 2450 ms · primeira leitura até lista: 104 ms · 1 páginas
+single · processo até lista: 2220 ms · primeira leitura até lista: 123 ms · 1 páginas
+single · processo até lista: 2371 ms · primeira leitura até lista: 115 ms · 1 páginas
+single · processo até lista: 2263 ms · primeira leitura até lista: 95 ms · 1 páginas
+single · processo até lista: 2131 ms · primeira leitura até lista: 114 ms · 1 páginas
+many · processo até lista: 3615 ms · primeira leitura até lista: 1404 ms · 11 páginas
+many · processo até lista: 3278 ms · primeira leitura até lista: 1184 ms · 11 páginas
+many · processo até lista: 3647 ms · primeira leitura até lista: 1485 ms · 11 páginas
+many · processo até lista: 3246 ms · primeira leitura até lista: 1205 ms · 11 páginas
+many · processo até lista: 3174 ms · primeira leitura até lista: 1153 ms · 11 páginas
+Montagem arm64 com identidade .prova
+Abre photo-vazio-claro
+Abre photo-vazio-grafite
+Inicia first
+OK first
+Abre photo-detalhe-claro
+Abre photo-detalhe-grafite
+Inicia update
+OK update
+Abre photo-excluidas-claro
+Abre photo-excluidas-grafite
+Inicia network
+OK network
+Abre photo-lista-claro
+Abre photo-lista-grafite
+Abre photo-quadro-claro
+Abre photo-quadro-grafite
+Abre single
+Inicia seed
+OK seed
+Abre many
+Abre photo-cheia-claro
+Abre photo-cheia-grafite

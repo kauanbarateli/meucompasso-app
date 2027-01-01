@@ -1,0 +1,14 @@
+capturas: 12 · 0.8 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+tarefas/cheia-claro.png
+tarefas/cheia-grafite.png
+tarefas/detalhe-claro.png
+tarefas/detalhe-grafite.png
+tarefas/excluidas-claro.png
+tarefas/excluidas-grafite.png
+tarefas/lista-claro.png
+tarefas/lista-grafite.png
+tarefas/quadro-claro.png
+tarefas/quadro-grafite.png
+tarefas/vazio-claro.png
+tarefas/vazio-grafite.png
