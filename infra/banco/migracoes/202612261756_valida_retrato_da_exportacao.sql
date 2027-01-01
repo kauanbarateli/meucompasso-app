@@ -1,0 +1,1 @@
+ALTER TABLE account_exports VALIDATE CONSTRAINT account_exports_file_snapshot;
