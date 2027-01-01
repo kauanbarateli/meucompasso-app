@@ -1,9 +1,7 @@
-/** A entrada de produção de Tarefas, Notas e Ajustes. Só o disco e o transporte são de teste. */
+/** A entrada de produção com as duas partes do MS-84. Só o disco e o transporte são de teste. */
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { build } from "vite";
-import { pastaEmMemoria } from "../../../../modules/notas/tests/pasta-em-memoria.ts";
-import { ponteEmMemoria } from "../../../../modules/notas/tests/ponte-em-memoria.ts";
 import { armazemDoMac } from "../../../../packages/sync/tests/armazem-do-mac.ts";
 
 const origem = "https://moldura.invalid";
@@ -30,11 +28,7 @@ const radio = (p: Page, name: string) => p.getByRole("radio", { name, exact: tru
 const nome = (p: Page) => p.getByRole("textbox", { name: "Nome", exact: true });
 const erros: string[] = [];
 
-async function abrir(
-  page: Page,
-  tema: "claro" | "grafite" = "claro",
-  pasta?: ReturnType<typeof pastaDeTeste>,
-) {
+async function abrir(page: Page, tema: "claro" | "grafite" = "claro") {
   erros.length = 0;
   const disco = armazemDoMac();
   await page.setViewportSize({ width: 1100, height: 720 });
@@ -62,14 +56,11 @@ async function abrir(
   await page.exposeFunction(
     "pedido",
     async (mensagem: {
-      type: string;
-      caminho?: string;
       action: string;
       revisao: string;
       mudancas: Parameters<typeof disco.porta.gravar>[1];
     }) => {
       const contract = "ponte-mac/v1";
-      if (mensagem.type === "notas" && pasta) return pasta.responder(mensagem);
       if (mensagem.action === "motorLer")
         return { contract, ok: true, data: { ...(await disco.porta.carregar()), proxima: null } };
       if (mensagem.action !== "motorGravar") {
@@ -142,8 +133,6 @@ test("Somente teclado · abrir, navegar, escrever, escolher o menu, fechar e vol
   await tecla("Space");
   await tecla("ArrowDown");
   await expect(link(page, "Tarefas")).toBeFocused();
-  await tecla("ArrowDown");
-  await expect(link(page, "Notas")).toBeFocused();
   await tecla("ArrowDown");
   await expect(link(page, "Ajustes")).toBeFocused();
   await tecla("Enter");
@@ -220,7 +209,7 @@ for (const tema of ["claro", "grafite"] as const) {
     await criar(page, "Revisar o roteiro da oficina");
     await criar(page, "Separar os livros para doação");
     await criar(page, "Escolher o papel do convite");
-    await expect(page.locator("aside a")).toHaveText(["Tarefas", "Notas", "Ajustes"]);
+    await expect(page.locator("aside a")).toHaveText(["Tarefas", "Ajustes"]);
     await foto(page, `${tema}-tarefas`);
     await botao(page, "Quadro").click();
     await link(page, "Ajustes").click();
@@ -327,268 +316,4 @@ test("Excluídas · o aviso de uma tarefa exige confirmação mesmo sem falha", 
   await page.reload();
   await expect(page.getByText("Nenhuma tarefa excluída.")).toBeVisible();
   await expect(botao(page, "Esvaziar")).toHaveCount(0);
-});
-
-function pastaDeTeste() {
-  const pasta = pastaEmMemoria();
-  const ponte = ponteEmMemoria(pasta, new EventTarget());
-  const abertos: string[] = [];
-  let cancelar = true;
-  let mostradas = 0;
-  return {
-    ...pasta,
-    abertos,
-    mostradas: () => mostradas,
-    async responder(pedido: { action: string; caminho?: string }) {
-      const ok = (data: unknown = null) => ({ contract: "ponte-mac/v1", ok: true, data });
-      switch (pedido.action) {
-        case "escolher":
-          if (cancelar) {
-            cancelar = false;
-            return ok();
-          }
-          pasta.situar("disponivel");
-          return ok(await pasta.porta.situacao());
-        case "mostrar":
-          mostradas++;
-          return ok();
-        case "abrirFora":
-          abertos.push(pedido.caminho ?? "");
-          return ok();
-        case "parar":
-          return ok();
-        default:
-          return ponte.canal.postMessage(pedido);
-      }
-    },
-  };
-}
-
-const avisarMudanca = (page: Page) =>
-  page.evaluate(() => {
-    window.dispatchEvent(new Event("casca:notasAlteradas"));
-  });
-const fecharJanela = (page: Page) =>
-  page.evaluate(async () => {
-    const fechar = Reflect.get(window, "salvarAntesDeFechar");
-    if (typeof fechar !== "function") throw new Error("A janela não encontrou a gravação de Notas");
-    return await fechar();
-  });
-const cartao = (page: Page, titulo: string) =>
-  page.locator(".notas-cartao").filter({ hasText: titulo });
-const texto = (page: Page) => page.getByRole("textbox", { name: "Texto da nota" });
-const original =
-  "Levar o caderno de campo.\n\n## Materiais\n\n- Papel de algodão\n- Lápis de cor\n- Pincel\n";
-const tabela = "| Cor | Mistura |\n| --- | --- |\n| Verde | Azul e amarelo |\n";
-
-for (const tema of ["claro", "grafite"] as const) {
-  test(`Notas · ${tema} · escolha, cancelamento e perda de acesso`, async ({ page }) => {
-    const pasta = pastaDeTeste();
-    pasta.situar("sem_pasta");
-    pasta.porFora.escrever("Passeio.md", original);
-    await abrir(page, tema, pasta);
-    await link(page, "Notas").click();
-    const escolher = botao(page, "Escolher pasta");
-    await expect(page.getByText(/Escolha uma pasta ou crie/)).toBeVisible();
-    await expect(page.getByText(/não são cifrados/)).toBeVisible();
-    await foto(page, `${tema}-primeiro-uso`);
-    await escolher.click();
-    await expect(escolher).toBeEnabled();
-    await escolher.click();
-    await expect(cartao(page, "Passeio")).toBeVisible();
-    pasta.situar("ausente");
-    await avisarMudanca(page);
-    await expect(page.getByText("A pasta das notas não foi encontrada")).toBeVisible();
-    await expect(page.getByText("Nenhuma nota aqui.")).toHaveCount(0);
-    await expect(botao(page, "Nova nota")).toHaveCount(0);
-    await foto(page, `${tema}-pasta-ausente`);
-    await escolher.click();
-    await expect(cartao(page, "Passeio")).toBeVisible();
-    expect(pasta.texto("Passeio.md")).toBe(original);
-  });
-
-  test(`Notas · ${tema} · alteração de fora mantém o lugar. Conflito guarda os dois textos`, async ({
-    page,
-  }) => {
-    const pasta = pastaDeTeste();
-    pasta.porFora.escrever("Passeio.md", original);
-    pasta.porFora.escrever("Ateliê/Cores.md", "Testar a aquarela na varanda.");
-    pasta.porFora.escrever("Livros.md", "Procurar o guia das aves.");
-    await abrir(page, tema, pasta);
-    await link(page, "Notas").click();
-    await cartao(page, "Passeio").click();
-    const editor = texto(page);
-    await expect(editor).toContainText("Pincel");
-    await foto(page, `${tema}-nota`);
-    await editor.focus();
-    await page.keyboard.press("Home");
-    await page.keyboard.press("ArrowRight");
-    const posicao = () => editor.evaluate((el) => [getSelection()?.anchorOffset, el.scrollTop]);
-    const antes = await posicao();
-    pasta.porFora.escrever("Passeio.md", original.replace("Pincel", "Pincel macio"));
-    await avisarMudanca(page);
-    await expect(editor).toContainText("Pincel macio");
-    await expect(editor).toBeFocused();
-    expect(await posicao()).toEqual(antes);
-    await page.keyboard.press("End");
-    await page.keyboard.insertText(" Trazer o mapa.");
-    await expect(editor).toContainText("Trazer o mapa.");
-    pasta.porFora.escrever("Passeio.md", "Encontrar o grupo na ponte.\n");
-    await avisarMudanca(page);
-    await expect(editor).toContainText("Trazer o mapa.");
-    expect(await fecharJanela(page)).toBe(true);
-    await expect(page.getByText(/As duas versões foram guardadas/)).toBeVisible();
-    await expect(editor).toContainText("Encontrar o grupo");
-    expect(pasta.texto("Passeio.md")).toBe("Encontrar o grupo na ponte.\n");
-    expect(pasta.texto("Passeio (cópia de conflito).md")).toContain("Trazer o mapa.");
-    await foto(page, `${tema}-conflito`);
-    await cartao(page, "Livros").click();
-    await expect(editor).toContainText("Procurar o guia das aves");
-    await expect(page.getByText(/As duas versões foram guardadas/)).toHaveCount(0);
-  });
-
-  test(`Notas · ${tema} · arquivo só para leitura e Finder`, async ({ page }) => {
-    const pasta = pastaDeTeste();
-    pasta.porFora.escrever("Ateliê/Paleta.md", tabela);
-    await abrir(page, tema, pasta);
-    await link(page, "Notas").click();
-    await cartao(page, "Paleta").click();
-    await expect(page.locator(".nota-leitura pre")).toContainText("Azul e amarelo");
-    await expect(texto(page)).toHaveCount(0);
-    await expect(botao(page, "Abrir em outro app")).toBeEnabled();
-    await foto(page, `${tema}-leitura`);
-    await botao(page, "Mostrar no Finder").click();
-    await expect.poll(pasta.mostradas).toBe(1);
-    expect(pasta.texto("Ateliê/Paleta.md")).toBe(tabela);
-  });
-
-  test(`Notas · ${tema} · confirmar é obrigatório e só esvazia as excluídas`, async ({ page }) => {
-    const pasta = pastaDeTeste();
-    pasta.porFora.escrever("Passeio.md", original);
-    pasta.porFora.escrever(".excluidas/Ensaios.md", "Pensar em outra composição.");
-    await abrir(page, tema, pasta);
-    await link(page, "Notas").click();
-    await cartao(page, "Passeio").click();
-    await expect(texto(page)).toContainText("Pincel");
-    await botao(page, "Excluídas").click();
-    await expect(texto(page)).toHaveCount(0);
-    const esvaziar = botao(page, "Esvaziar");
-    await expect(page.locator(".notas-excluida")).toContainText("Ensaios");
-    await foto(page, `${tema}-excluidas-notas`);
-    await esvaziar.click();
-    const dialogo = page.getByRole("dialog");
-    await expect(dialogo).toContainText("Isso não tem volta.");
-    await expect(botao(dialogo, "Cancelar")).toBeFocused();
-    await foto(page, `${tema}-esvaziar-notas`);
-    await page.keyboard.press("Escape");
-    await expect(dialogo).toBeHidden();
-    expect(pasta.caminhos()).toHaveLength(2);
-    await esvaziar.click();
-    await botao(dialogo, "Esvaziar").click();
-    await expect(page.getByText("Nada em Excluídas.")).toBeVisible();
-    await expect(page.locator("#notas-recentes")).toBeFocused();
-    expect(pasta.caminhos()).toEqual(["Passeio.md"]);
-    expect(pasta.texto("Passeio.md")).toBe(original);
-  });
-}
-
-test("Notas · fechar aguarda o último texto antes do prazo automático", async ({ page }) => {
-  const pasta = pastaDeTeste();
-  await abrir(page, "claro", pasta);
-  await link(page, "Notas").click();
-  await botao(page, "Nova nota").click();
-  await page.getByRole("textbox", { name: "Título" }).fill("Encontro");
-  await texto(page).fill("Passar na feira.");
-  expect(pasta.caminhos()).toHaveLength(0);
-  expect(await fecharJanela(page)).toBe(true);
-  expect(pasta.texto("Encontro.md")).toContain("Passar na feira.");
-  await page.reload();
-  await link(page, "Notas").click();
-  await cartao(page, "Encontro").click();
-  await expect(texto(page)).toContainText("Passar na feira.");
-});
-
-test("Notas · com falha no disco, a janela espera outra tentativa", async ({ page }) => {
-  const pasta = pastaDeTeste();
-  pasta.porFora.escrever("Passeio.md", original);
-  await abrir(page, "claro", pasta);
-  await link(page, "Notas").click();
-  await cartao(page, "Passeio").click();
-  await expect(texto(page)).toContainText("Pincel");
-  pasta.cair("gravar", "antes");
-  await texto(page).fill("Texto de reserva");
-  expect(await fecharJanela(page)).toBe(false);
-  await expect(page.locator(".notas-saida")).toContainText("A janela continua aberta.");
-  expect(pasta.texto("Passeio.md")).toBe(original);
-  await expect(texto(page)).toContainText("Texto de reserva");
-  await botao(page, "Tentar salvar").click();
-  await expect(page.locator(".notas-saida")).toHaveCount(0);
-  expect(pasta.texto("Passeio.md")).toContain("Texto de reserva");
-});
-
-test("Notas · fechar com uma nota rápida ainda no diálogo guarda só uma cópia", async ({
-  page,
-}) => {
-  const pasta = pastaDeTeste();
-  await abrir(page, "grafite", pasta);
-  await link(page, "Notas").click();
-  await botao(page, "Nova nota rápida").click();
-  await page.getByRole("dialog").getByLabel("Anotação").fill("Buscar papel amanhã");
-  expect(pasta.caminhos()).toHaveLength(0);
-  expect(await fecharJanela(page)).toBe(true);
-  const [arquivo] = pasta.caminhos();
-  expect(pasta.caminhos()).toHaveLength(1);
-  expect(arquivo && pasta.texto(arquivo)).toContain("Buscar papel amanhã");
-});
-
-test("Notas · desconectar o disco durante a escrita mantém o texto pendente", async ({ page }) => {
-  const pasta = pastaDeTeste();
-  pasta.porFora.escrever("Passeio.md", original);
-  await abrir(page, "claro", pasta);
-  await link(page, "Notas").click();
-  await cartao(page, "Passeio").click();
-  await texto(page).fill("Caminhar pela margem");
-  pasta.situar("ausente");
-  await avisarMudanca(page);
-  await expect(botao(page, "Escolher pasta")).toBeVisible();
-  expect(await fecharJanela(page)).toBe(false);
-  expect(pasta.texto("Passeio.md")).toBe(original);
-  pasta.situar("disponivel");
-  await botao(page, "Tentar de novo").click();
-  await expect(cartao(page, "Passeio")).toBeVisible();
-  expect(await fecharJanela(page)).toBe(true);
-  expect(pasta.texto("Passeio.md")).toContain("Caminhar pela margem");
-});
-
-test("Notas · arquivo acima de 512 KiB abre sem edição e fica intacto", async ({ page }) => {
-  const pasta = pastaDeTeste();
-  const grande = "Anotação de campo\n\n".repeat(30_000);
-  pasta.porFora.escrever("Inventário.md", grande);
-  await abrir(page, "grafite", pasta);
-  await link(page, "Notas").click();
-  await cartao(page, "Inventário").click();
-  await expect(page.getByText(/O arquivo passa de 512 KiB/)).toBeVisible();
-  await expect(texto(page)).toHaveCount(0);
-  expect(await fecharJanela(page)).toBe(true);
-  expect(pasta.texto("Inventário.md")).toBe(grande);
-});
-
-test("Notas · edição em outro app preserva a rolagem de uma nota longa", async ({ page }) => {
-  const pasta = pastaDeTeste();
-  const longa = Array.from({ length: 80 }, (_, n) => `Página ${n + 1} do diário.`).join("\n\n");
-  pasta.porFora.escrever("Diário.md", longa);
-  await abrir(page, "claro", pasta);
-  await link(page, "Notas").click();
-  await cartao(page, "Diário").click();
-  await expect(texto(page)).toContainText("Página 80");
-  const painel = page.locator("main#notas");
-  await painel.evaluate((el) => {
-    el.scrollTop = 650;
-  });
-  const antes = await painel.evaluate((el) => el.scrollTop);
-  expect(antes).toBeGreaterThan(0);
-  pasta.porFora.escrever("Diário.md", longa + "\n\nFim do diário.");
-  await avisarMudanca(page);
-  await expect(texto(page)).toContainText("Fim do diário.");
-  expect(await painel.evaluate((el) => el.scrollTop)).toBe(antes);
 });

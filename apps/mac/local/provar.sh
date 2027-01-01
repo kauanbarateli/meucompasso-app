@@ -21,10 +21,6 @@ diagnose() {
 trap 'diagnose $LINENO' ERR
 pnpm --filter @app/mac exec vite build --config vite.local.ts > "$log" 2>&1
 test -s dist/mac/local/licencas.txt
-if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114b* ]]; then
-  pnpm --filter @app/mac exec vite build --config vite.prova-notas.ts --outDir "$work/roteiro" > "$log" 2>&1
-  test -s "$work/roteiro/note-area.js"
-fi
 app="$work/prova/$name.app"
 binary="$app/Contents/MacOS/AppLocal"
 run() { python3 apps/mac/local/Provas/window.py "$binary" "$1" >> "$work/steps"; }
@@ -35,12 +31,7 @@ verify() {
   python3 - "$work/rights" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
-    if plistlib.load(f) != {
-        "com.apple.security.app-sandbox": True,
-        "com.apple.security.network.client": True,
-        "com.apple.security.files.user-selected.read-write": True,
-        "com.apple.security.files.bookmarks.app-scope": True,
-    }:
+    if plistlib.load(f) != {"com.apple.security.app-sandbox": True, "com.apple.security.network.client": True}:
         raise SystemExit("permissões inesperadas")
 PY
 }
@@ -51,52 +42,10 @@ for v in 1 2; do
   grep '^CDHash=' "$work/sig" >> "$work/hashes"
   if [[ $v = 1 ]]; then
     run first
-    if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114* ]]; then
-      mkdir "$work/Notas"
-      # O macOS concede a pasta à versão 1. A versão 2 só recebe o marcador salvo.
-      python3 - "$app" "$work/Notas" "$log" <<'PYOPEN'
-import pathlib, subprocess, sys
-app, folder, log = sys.argv[1:]
-subprocess.run(["open", "-W", "-n", "-a", app, folder, "--stdout", log,
-                "--args", "notes1", "0"], check=True, timeout=55)
-if "OK notes1" not in pathlib.Path(log).read_text() or (pathlib.Path(folder) / "Oficina/Janela.md").read_bytes() != b"# Janela":
-    raise SystemExit("Falha na primeira abertura. " + pathlib.Path(log).read_text()[-120:])
-PYOPEN
-      echo 'OK notes1' >> "$work/steps"
-    fi
     mv "$app" "$work/Anterior.app"
   else
     [[ $(sort -u "$work/hashes" | wc -l) -eq 2 ]]
     run update
-    if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114* ]]; then
-      run notes2
-      if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms114b* ]]; then
-        printf 'anexo' > "$work/Notas/Oficina/Foto.txt"
-        printf 'ignorar' > "$work/Notas/A:B.md"
-        run areaFlow
-        [[ $(cat "$work/Notas/Materiais/Foto.txt") == anexo && ! -e "$work/Notas/Vazia" ]]
-        [[ $(cat "$work/Notas/A:B.md") == ignorar ]]
-        [[ ! -e "$work/Notas/Recorte.md" && ! -e "$work/Notas/.excluidas/Recorte.md" ]]
-        grep -q '^Externo$' "$work/Notas/Carta.md"
-        grep -q '^Local$' "$work/Notas/Carta (cópia de conflito).md"
-        run areaCrash
-        grep -q '^Antes da queda$' "$work/Notas/Retomar.md"
-        run areaRecover
-        grep -q '^Depois da queda$' "$work/Notas/Retomar.md"
-        printf 'Caderno recuperado\n' > "$work/Notas/Materiais/Projeto.md"
-        (cd "$work/Notas" && shasum -a 256 ./*.md Materiais/* > "$work/inventario")
-        run areaRebuild
-        (cd "$work/Notas" && shasum -a 256 -c "$work/inventario" > "$work/conferencia")
-      fi
-      mv "$work/Notas" "$work/Movida"
-      run notesMissing
-      [[ ! -e "$work/Notas" ]]
-    fi
-    if [[ $GITHUB_REF_NAME == provas/so-mac-testes-app-local-ms85b* ]]; then
-      run saveButton
-      run saveQuit
-      run saveAbsent
-    fi
     run network
     run interrupt
     run recover
@@ -105,7 +54,7 @@ done
 bash apps/mac/local/montar.sh "$work" 2 release >"$log" 2>&1
 release="$work/release/$name.app"
 verify "$release"
-[[ ! -e "$release/Contents/Resources/check.js" && ! -e "$release/Contents/Resources/note-area.js" ]]
+[[ ! -e "$release/Contents/Resources/check.js" ]]
 cmp apps/mac/identidade.json "$work/before.json"
 diff -qr "$app/Contents/Resources/pagina" "$release/Contents/Resources/pagina"
 ditto -c -k --keepParent "$release" "$work/$name.zip"

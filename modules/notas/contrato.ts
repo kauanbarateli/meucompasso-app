@@ -105,13 +105,6 @@ export const respostaNota = notaNaLista.omit({ first_line: true }).extend({
   /** Nulo quando o guardado não passa na conferência: a tela não tenta mostrar. */
   content: z.string().nullable(),
   created_at: z.string(),
-  /**
-   * Só no app local: o arquivo não se edita aqui. `markdown` tem o que o editor não representa;
-   * `grande` passa de 512 KiB. O conteúdo vem como um bloco de código.
-   */
-  somente_leitura: z.enum(["markdown", "grande"]).optional(),
-  /** Só com `somente_leitura`: o arquivo, a partir da pasta das notas. É o que `abrirFora` recebe. */
-  caminho: z.string().optional(),
   /** Só no Mac: há envio desta nota na fila deste aparelho. */
   fila: z.object({ ultima: z.string(), parada: z.boolean() }).optional(),
 });

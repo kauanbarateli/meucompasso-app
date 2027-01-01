@@ -5,14 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { Assinatura } from "../../../web/telas/assinatura.tsx";
 import "./menu.css";
 
-export const titulos = { tarefas: "Tarefas", notas: "Notas", ajustes: "Ajustes" };
-export type Area = keyof typeof titulos;
+export type Area = "tarefas" | "ajustes";
 
 const Link: LinkNavegacao = ({ destino, children, onClick, ...props }) => (
   <a
     {...props}
     href={destino}
-    title={titulos[destino.slice(1) as Area]}
+    title={destino === "#tarefas" ? "Tarefas" : "Ajustes"}
     onClick={(evento) => {
       evento.preventDefault();
       onClick?.();
@@ -138,13 +137,6 @@ export function MenuLocal({
             icone: "tarefas",
             atual: area === "tarefas",
             onClick: () => escolher("tarefas"),
-          },
-          {
-            href: "#notas",
-            rotulo: "Notas",
-            icone: "nota",
-            atual: area === "notas",
-            onClick: () => escolher("notas"),
           },
         ]}
         conta={

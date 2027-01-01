@@ -143,28 +143,3 @@
     display: none;
   }
 }
-
-@media (max-width: 800px) {
-  .menu-local .menu nav {
-    display: flex;
-    flex-direction: row;
-  }
-}
-@media (max-width: 500px) {
-  .menu-local[data-aberto="true"] .menu-marca .assinatura,
-  .menu-local[data-aberto="true"] .menu-marca img {
-    display: none;
-  }
-  .menu-local[data-formato] .menu-item span {
-    position: absolute;
-    clip-path: inset(50%);
-    width: var(--mc-stroke-1);
-    height: var(--mc-stroke-1);
-    overflow: hidden;
-  }
-  .tarefas-locais .menu-local[data-formato] .menu .menu-item {
-    width: var(--mc-size-44);
-    min-height: var(--mc-size-44);
-    justify-content: center;
-  }
-}

@@ -38,14 +38,3 @@
   width: var(--mc-size-39);
   height: var(--mc-size-39);
 }
-
-/* WebKit desenha dois traços no foco automático de um título. */
-.tarefas-locais .tarefas-topo h1[tabindex="-1"],
-.tarefas-locais .notas :is(h1, h2)[tabindex="-1"] {
-  width: fit-content;
-  border-radius: var(--mc-radius-4);
-}
-.tarefas-locais :is(h1, h2)[tabindex="-1"]:focus-visible {
-  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
-  outline-offset: var(--mc-foco-distancia);
-}

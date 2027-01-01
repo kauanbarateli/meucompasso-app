@@ -9,15 +9,7 @@ import { keymap } from "prosemirror-keymap";
 import type { Slice } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type Documento, escreverDocumento, linkPermitido } from "../dominio.ts";
 import { type AcaoDoEditor, BarraDoEditor } from "./barra.tsx";
 import { ativos, COMANDOS, TECLAS } from "./comandos-do-editor.ts";
@@ -49,7 +41,6 @@ export function Editor({
   rotulo,
   descritoPor,
   parado = false,
-  atualizar = false,
   enderecoDoLink,
   aoMudar,
 }: {
@@ -59,7 +50,6 @@ export function Editor({
   descritoPor?: string | undefined;
   /** O texto está à vista e não se edita. */
   parado?: boolean;
-  atualizar?: boolean;
   enderecoDoLink: RefObject<string>;
   aoMudar: (conteudo: string) => void;
 }) {
@@ -69,7 +59,6 @@ export function Editor({
   const ouvir = useRef(aoMudar);
   ouvir.current = aoMudar;
   const inicial = useRef({ documento, rotulo, descritoPor });
-  const recebido = useRef(documento);
   const [estado, setEstado] = useState<EditorState | null>(null);
   const [link, setLink] = useState<{ valor: string; erro: string | null } | null>(null);
   const campoDoLink = useRef<HTMLDivElement>(null);
@@ -127,40 +116,10 @@ export function Editor({
     vista.current = editor;
     setEstado(editor.state);
     return () => {
-      if (atualizar) inicial.current.documento = paraOGuardado(editor.state.doc);
       vista.current = null;
       editor.destroy();
     };
   }, []);
-
-  // Uma edição externa confirmada troca o documento sem desmontar a folha, roubar
-  // o foco ou deixar o Desfazer escrever o arquivo anterior sobre o novo.
-  useLayoutEffect(() => {
-    const editor = vista.current;
-    if (!atualizar || !editor || documento === recebido.current) return;
-    recebido.current = documento;
-    inicial.current.documento = documento;
-    const { doc: anterior, selection, plugins } = editor.state;
-    const doc = paraOEditor(documento);
-    const inicio = anterior.content.findDiffStart(doc.content);
-    if (inicio === null) return;
-    const fim = anterior.content.findDiffEnd(doc.content);
-    const destino = (posicao: number) => {
-      const depois =
-        fim && posicao > inicio && posicao >= fim.a ? posicao + fim.b - fim.a : posicao;
-      return doc.resolve(Math.max(0, Math.min(depois, doc.content.size)));
-    };
-    const proximo = EditorState.create({
-      doc,
-      plugins,
-      selection: TextSelection.between(destino(selection.anchor), destino(selection.head)),
-    });
-    const painel = editor.dom.closest(".casca-conteudo");
-    const topo = painel?.scrollTop;
-    editor.updateState(proximo);
-    setEstado(proximo);
-    if (painel && topo !== undefined) painel.scrollTop = topo;
-  }, [atualizar, documento]);
 
   useEffect(() => {
     vista.current?.setProps({ editable: () => !parado });

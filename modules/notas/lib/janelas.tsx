@@ -11,15 +11,7 @@ import {
   DialogoRodape,
   Icone,
 } from "@app/ui";
-import {
-  type FormEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { LIMITES } from "../contrato.ts";
 import { documentoDoTexto, emUmaLinha } from "../dominio.ts";
 import { criarCaderno, excluirCaderno, renomearCaderno, useComando } from "./comandos.ts";
@@ -148,9 +140,7 @@ export function JanelaDeNotaRapida({
   edicoes,
   aoFechar,
   aoCriar,
-  antesDeFechar,
 }: {
-  antesDeFechar?: RefObject<(() => Promise<boolean>) | null> | undefined;
   edicoes: ReturnType<typeof useEdicoes>;
   aoFechar: () => void;
   aoCriar?: (id: string) => void;
@@ -184,16 +174,6 @@ export function JanelaDeNotaRapida({
     if (!problema) aoCriar?.(id);
     return !problema;
   }
-
-  const aoSair = useRef(salvar);
-  aoSair.current = salvar;
-  useEffect(() => {
-    if (!antesDeFechar) return;
-    antesDeFechar.current = async () => !campo.current?.value.trim() || aoSair.current();
-    return () => {
-      antesDeFechar.current = null;
-    };
-  }, [antesDeFechar]);
 
   return (
     <Janela
@@ -319,13 +299,11 @@ export function JanelaDeNome({
 }
 
 export function JanelaDeExclusao({
-  local = false,
   caderno,
   outros,
   aoFeito,
   aoFechar,
 }: {
-  local?: boolean;
   caderno: CadernoVisto;
   outros: readonly CadernoVisto[];
   aoFeito: () => void;
@@ -364,7 +342,7 @@ export function JanelaDeExclusao({
             {outro.name}
           </option>
         ))}
-        <option value="trash">{local ? "Excluídas" : "Excluídas, por 30 dias"}</option>
+        <option value="trash">Excluídas, por 30 dias</option>
       </CampoEscolha>
       {erro && (
         <p className="nota-erro" role="alert">

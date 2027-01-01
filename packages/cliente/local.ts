@@ -6,19 +6,14 @@
 import { MENSAGENS_DO_RECIBO as MENSAGENS } from "@app/base/recibo";
 import type { Relogio } from "@app/base/relogio";
 import { type Fuso, instante } from "@app/base/tempo";
-import {
-  type AcessoDaArea,
-  type AreaDeFora,
-  type AreaLocal,
-  type CamposDaArea,
-  type ComandoDeFora,
-  type ComandoLocal,
-  type ConsultaDeFora,
-  type ConsultaLocal,
-  type EscritaDaArea,
-  FalhaDaArea,
-  type Momento,
-  type RegistroDaArea,
+import type {
+  AreaLocal,
+  CamposDaArea,
+  ComandoLocal,
+  ConsultaLocal,
+  EscritaDaArea,
+  Momento,
+  RegistroDaArea,
 } from "@app/sync/area";
 import { armazemPersistente, type PortaDoArmazem } from "@app/sync/armazem";
 import type { Transacao } from "@app/sync/motor";
@@ -98,10 +93,6 @@ const iguais = (a: unknown, b: unknown) =>
 
 const objeto = (valor: unknown): valor is Record<string, unknown> =>
   typeof valor === "object" && valor !== null && !Array.isArray(valor);
-
-/** A área de fora não conhece a falha da tela: aqui a recusa dela passa a ser uma. */
-const paraATela = (erro: unknown) =>
-  erro instanceof FalhaDaArea ? new FalhaDeDados(erro.codigo, erro.message) : erro;
 
 /** As regras do envelope de `sync/v1`, como o serviço as aplica antes de olhar o comando. */
 function envelopeDe(operacao: Operacao): Comando {
@@ -240,7 +231,6 @@ function decidir(
     versao,
     campos,
     agora: momento.agora,
-    fuso: momento.fuso,
     canal: CANAL,
   });
   const aplicado = (version: number, campos: CamposDaArea, gravar: () => void): Decisao => ({
@@ -368,18 +358,12 @@ function comJuntos(
   const { gravar, campos } = decisao;
   if (!gravar || !comando.junto) return decisao;
   const gravacoes = [gravar];
-  // Cada um lê o que estava antes: no mesmo registro, o último apagaria o que veio antes.
-  const registros = new Set([`${comando.entidade.tipo}~${id}`]);
   for (const pedido of comando.junto(escrita, id, campos ?? {}, momento)) {
     const outro = comandos.get(pedido.command);
     // Em cadeia, um comando poderia voltar a si mesmo.
     // Nem esvaziar, que pode pedir mais de uma transação.
     if (!outro || outro.junto || outro.operacao === "esvaziar")
       throw new Error(`"${pedido.command}" não pode gravar junto de outro comando.`);
-    const registro = `${outro.entidade.tipo}~${pedido.entity_id}`;
-    if (registros.has(registro))
-      throw new Error(`"${pedido.command}" grava o mesmo registro duas vezes.`);
-    registros.add(registro);
     const dele = decidir(
       escrita,
       emJson<Pick<Comando, "changes" | "entity_id">>(pedido),
@@ -435,36 +419,10 @@ function executar(
   if (decisao.gravar) {
     // Um lote de esvaziar fica gravado sem recibo; o último leva o recibo do pedido inteiro.
     if (decisao.gravar() === true) return null;
-    numero = numerar(transacao);
+    const { metadados } = transacao.marcos();
+    numero = Number(metadados?.mudanca ?? 0) + 1;
+    transacao.marcar({ metadados: { ...metadados, mudanca: numero } });
   }
-  return guardarRecibo(
-    transacao,
-    envelope,
-    resumo,
-    momento,
-    decisao,
-    numero,
-    comando.entidade.tipo,
-  );
-}
-
-/** O número da mudança, um a mais que o último gravado. */
-function numerar(transacao: Transacao): number {
-  const { metadados } = transacao.marcos();
-  const numero = Number(metadados?.mudanca ?? 0) + 1;
-  transacao.marcar({ metadados: { ...metadados, mudanca: numero } });
-  return numero;
-}
-
-function guardarRecibo(
-  transacao: Transacao,
-  envelope: Comando,
-  resumo: string,
-  momento: Momento,
-  decisao: Decisao,
-  numero: number | null,
-  tipo: string,
-): Recibo {
   const recibo = emJson<Recibo>({
     contract: CONTRATO,
     operation_id: envelope.operation_id,
@@ -480,7 +438,7 @@ function guardarRecibo(
   });
   const guardado: ReciboGuardado = {
     resumo,
-    tipo,
+    tipo: comando.entidade.tipo,
     registro: envelope.entity_id,
     partiuDoVisto: decisao.partiuDoVisto ?? false,
     recibo,
@@ -494,38 +452,6 @@ function guardarRecibo(
     fields: guardado as unknown as Record<string, Valor>,
   });
   return recibo;
-}
-
-/**
- * A versão sobre a qual a área de fora decide: a que a tela viu, ou a que a operação anterior
- * deixou. Anterior sem efeito recusa a seguinte, como nas áreas da cópia.
- */
-function versaoDeFora(
-  transacao: Transacao,
-  envelope: Comando,
-  tipo: string,
-): { observada: number | null } | { decisao: Decisao } {
-  if (envelope.after === null) return { observada: envelope.observed_version };
-  const previa = reciboGuardado(transacao, envelope.after);
-  if (!previa) {
-    throw new FalhaDeDados(
-      "operacao_anterior_desconhecida",
-      MENSAGENS.operacao_anterior_desconhecida,
-    );
-  }
-  if (previa.tipo !== tipo || previa.registro !== envelope.entity_id)
-    return { decisao: recusado("invalido") };
-  if (previa.recibo.result !== "applied") {
-    return {
-      decisao: {
-        result: "conflict",
-        code: "operacao_anterior_sem_efeito",
-        message: MENSAGENS.operacao_anterior_sem_efeito,
-        version: null,
-      },
-    };
-  }
-  return { observada: previa.recibo.version };
 }
 
 /** Junta o que as áreas declaram. Nome repetido é erro de montagem, e não a última que vence. */
@@ -544,7 +470,6 @@ export function abrirDadosLocais({
   conta,
   armazem: porta,
   areas,
-  deFora = [],
   relogio,
   fuso,
 }: {
@@ -552,17 +477,11 @@ export function abrirDadosLocais({
   conta: string;
   armazem: PortaDoArmazem;
   areas: readonly AreaLocal[];
-  /** As que guardam o dado fora da cópia, como as notas em arquivos. */
-  deFora?: readonly AreaDeFora[];
   relogio: Relogio;
   fuso: () => Fuso;
 }): PortaDeDados {
   const consultas = porNome<ConsultaLocal>(areas.map((area) => area.consultas));
   const comandos = porNome<ComandoLocal>(areas.map((area) => area.comandos));
-  const consultasDeFora = porNome<ConsultaDeFora>(deFora.map((area) => area.consultas));
-  const comandosDeFora = porNome<ComandoDeFora>(deFora.map((area) => area.comandos));
-  porNome<unknown>([Object.fromEntries(consultas), Object.fromEntries(consultasDeFora)]);
-  porNome<unknown>([Object.fromEntries(comandos), Object.fromEntries(comandosDeFora)]);
   const disco = async <T>(pedido: () => Promise<T>) => {
     try {
       return await pedido();
@@ -580,65 +499,11 @@ export function abrirDadosLocais({
     { copiaRasa: true },
   );
   const momento = (): Momento => ({ agora: relogio.agora(), fuso: fuso() });
-  const acesso: AcessoDaArea = {
-    async transacao(trabalho) {
-      try {
-        return await armazem.transacao((transacao) => trabalho(escritaSobre(transacao)));
-      } catch (erro) {
-        if (!(erro instanceof FalhaNoDisco)) throw erro;
-        throw new FalhaDeDados("falha_no_disco", "Não foi possível acessar os dados deste Mac.");
-      }
-    },
-  };
-  /** Um envio de fora por vez: entre perguntar pelo recibo e guardá-lo há espera. */
-  let filaDeFora: Promise<unknown> = Promise.resolve();
-  async function enviarDeFora(
-    envelope: Comando,
-    comando: ComandoDeFora,
-    resumo: string,
-  ): Promise<Recibo> {
-    const agora = momento();
-    const antes = await armazem.transacao((transacao) => {
-      const anterior = repetido(transacao, envelope.operation_id, resumo);
-      return anterior ? { anterior } : { versao: versaoDeFora(transacao, envelope, comando.tipo) };
-    });
-    if (antes.anterior) return antes.anterior;
-    const { versao } = antes;
-    const decisao: Decisao & { mudou?: boolean } =
-      "decisao" in versao
-        ? versao.decisao
-        : await comando.executar(
-            acesso,
-            {
-              entity_id: envelope.entity_id,
-              observed_version: versao.observada,
-              changes: envelope.changes,
-            },
-            agora,
-          );
-    return armazem.transacao((transacao) => {
-      const numero = decisao.mudou ? numerar(transacao) : null;
-      return guardarRecibo(transacao, envelope, resumo, agora, decisao, numero, comando.tipo);
-    });
-  }
 
   return {
     conta,
     async consultar(nome, parametros = {}, opcoes) {
       opcoes?.sinal?.throwIfAborted();
-      const externa = consultasDeFora.get(nome);
-      if (externa) {
-        const entrada = externa.entrada.safeParse(parametros);
-        if (!entrada.success) throw new FalhaDeDados("invalido", MENSAGENS.invalido);
-        const resposta = await externa
-          .responder(acesso, entrada.data, momento())
-          .catch((erro: unknown) => {
-            throw paraATela(erro);
-          });
-        if (resposta === null || resposta === undefined)
-          throw new FalhaDeDados("nao_encontrado", MENSAGENS.nao_encontrado);
-        return resposta;
-      }
       const consulta = consultas.get(nome);
       if (!consulta) throw new FalhaDeDados("nao_encontrado", MENSAGENS.nao_encontrado);
       const entrada = consulta.entrada.safeParse(parametros);
@@ -660,23 +525,9 @@ export function abrirDadosLocais({
     },
     async enviar(operacao) {
       const envelope = envelopeDe(operacao);
-      const externo = comandosDeFora.get(envelope.command);
       const comando = comandos.get(envelope.command);
-      if (!comando && !externo) throw new FalhaDeDados("invalido", MENSAGENS.invalido);
+      if (!comando) throw new FalhaDeDados("invalido", MENSAGENS.invalido);
       const resumo = resumoDe(impressaoDoComando(envelope));
-      if (externo) {
-        const envio = filaDeFora.then(() => enviarDeFora(envelope, externo, resumo));
-        filaDeFora = envio.catch(() => undefined);
-        try {
-          return await envio;
-        } catch (erro) {
-          if (!(erro instanceof FalhaNoDisco)) throw paraATela(erro);
-          throw new FalhaDeDados(
-            "falha_no_disco",
-            "Não foi possível salvar neste Mac. Tente de novo.",
-          );
-        }
-      }
       // A hora do pedido vale para todos os lotes: o que se excluir depois dele fica.
       let pedidoEm: Momento | undefined;
       try {
@@ -684,14 +535,7 @@ export function abrirDadosLocais({
         while (!recibo) {
           recibo = await armazem.transacao((transacao) => {
             pedidoEm ??= momento();
-            return executar(
-              transacao,
-              envelope,
-              comandos,
-              comando as ComandoLocal,
-              resumo,
-              pedidoEm,
-            );
+            return executar(transacao, envelope, comandos, comando, resumo, pedidoEm);
           });
         }
         return recibo;

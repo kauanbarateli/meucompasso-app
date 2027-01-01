@@ -7,8 +7,7 @@ import { Activity, useCallback, useLayoutEffect, useMemo, useState } from "react
 import type { LocalIssue } from "../pagina/armazem.ts";
 import { ids, relogio } from "../pagina/dados.ts";
 import { AjustesLocais, useAjustes } from "./ajustes.tsx";
-import { type Area, MenuLocal, titulos } from "./menu.tsx";
-import { NotasLocais } from "./notas.tsx";
+import { type Area, MenuLocal } from "./menu.tsx";
 import "@app/ui/estilos.css";
 import "./tela.css";
 
@@ -27,7 +26,6 @@ function portaLocal(porta: PortaDeDados): PortaDeDados {
     conta: porta.conta,
     consultar: (nome, parametros, opcoes) => porta.consultar(nome, parametros, opcoes),
     async enviar(operacao) {
-      if (!operacao.command.includes("Tarefa")) return porta.enviar(operacao);
       try {
         const recibo = await porta.enviar(operacao);
         if (recibo.result === "applied") return recibo;
@@ -45,14 +43,12 @@ function focar(area: Area) {
 
 function Moldura({ porta }: { porta: PortaDeDados }) {
   const [area, escolher] = useState<Area>("tarefas");
-  const [abriuNotas, registrarNotas] = useState(false);
   const [navegou, marcar] = useState(false);
   const dados = useMemo(() => portaLocal(porta), [porta]);
   const ajustes = useAjustes(porta);
   const irPara = useCallback(
     (destino: string) => {
-      if (destino !== "ajustes" && destino !== "tarefas" && destino !== "notas") return;
-      if (destino === "notas") registrarNotas(true);
+      if (destino !== "ajustes" && destino !== "tarefas") return;
       if (destino === area) focar(area);
       else {
         marcar(true);
@@ -63,7 +59,7 @@ function Moldura({ porta }: { porta: PortaDeDados }) {
   );
   const navegacao = useMemo(() => ({ endereco: area, irPara }), [area, irPara]);
   useLayoutEffect(() => {
-    document.title = titulos[area];
+    document.title = area === "tarefas" ? "Tarefas" : "Ajustes";
     if (navegou) focar(area);
   }, [area, navegou]);
 
@@ -79,7 +75,6 @@ function Moldura({ porta }: { porta: PortaDeDados }) {
             </ProvedorDeTarefas>
           </main>
         </Activity>
-        {abriuNotas && <NotasLocais visivel={area === "notas"} />}
         {area === "ajustes" && (
           <main id="ajustes" className="casca-conteudo">
             <AjustesLocais {...ajustes} />

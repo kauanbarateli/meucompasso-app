@@ -3,13 +3,7 @@ import { randomFillSync } from "node:crypto";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { relogioControlado } from "@app/base/relogio";
 import { fuso, instante } from "@app/base/tempo";
-import type {
-  AreaLocal,
-  CamposDaArea,
-  ComandoLocal,
-  EntidadeLocal,
-  Validador,
-} from "@app/sync/area";
+import type { AreaLocal, CamposDaArea, EntidadeLocal, Validador } from "@app/sync/area";
 import type { Recibo } from "@app/sync/protocolo";
 import { describe, expect, it } from "vitest";
 import { armazemDoMac } from "../../sync/tests/armazem-do-mac.ts";
@@ -292,20 +286,6 @@ const marca: EntidadeLocal = {
 };
 
 /** Duas áreas inventadas: anotar grava a nota e, na outra, uma marca. */
-/** Um comando que grava junto os comandos pedidos, todos no mesmo identificador. */
-const juntando = (...commands: string[]): ComandoLocal => ({
-  operacao: "criar",
-  entidade: nota,
-  campos: texto,
-  junto: (_leitura, id, campos) =>
-    commands.map((command) => ({
-      command,
-      entity_id: id,
-      observed_version: null,
-      changes: { texto: { next: String(campos.texto) } },
-    })),
-});
-
 const marcas: AreaLocal = {
   consultas: {
     listaDeMarcas: {
@@ -329,8 +309,6 @@ const marcas: AreaLocal = {
         },
       ],
     },
-    anotarComMarcaRepetida: juntando("criarMarca", "criarMarca"),
-    anotarSobreSi: juntando("criarNota"),
   },
 };
 
@@ -370,17 +348,6 @@ describe("comando que grava em duas áreas", () => {
     expect(await lidas(porta)).toEqual([]);
     expect(await marcadas(porta)).toEqual([]);
   });
-
-  it.each(["anotarComMarcaRepetida", "anotarSobreSi"])(
-    "recusa o mesmo registro duas vezes, sem gravar nada: %s",
-    async (command) => {
-      const { disco, abrir, operacao } = aparelho();
-      const porta = abrir(duas);
-      const pedido = operacao({ command, changes: { texto: { next: "x" } } });
-      await expect(porta.enviar(pedido)).rejects.toThrow("o mesmo registro duas vezes");
-      expect(disco.conteudo()).toEqual([]);
-    },
-  );
 
   it("a falha no meio não deixa nada pela metade", async () => {
     const { disco, abrir, operacao } = aparelho();

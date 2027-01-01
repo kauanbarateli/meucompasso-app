@@ -134,7 +134,7 @@ export function diasDaSemana(segunda: DiaCivil): DiaCivil[] {
 const parado = (habito: Habito, dia: DiaCivil) =>
   habito.paradas.some(({ de, ate }) => dia >= de && (ate === null || dia < ate));
 
-const paradoPor = (habito: Pick<Habito, "paradas">, motivo: Parada["motivo"]) =>
+const paradoPor = (habito: Habito, motivo: Parada["motivo"]) =>
   habito.paradas.some((parada) => parada.motivo === motivo && parada.ate === null);
 
 /** A marca feita continua valendo, mesmo que o hábito pare depois, no mesmo dia. */
@@ -430,108 +430,6 @@ export function montarRotina({ hoje, fuso, habitos }: LinhasDaRotina): Rotina {
     habitosHoje: comecados.filter((habito) => deHoje(habito) || marcado(habito)).length,
     meta: { feitos, total, percentual: total ? Math.round((feitos / total) * 100) : null },
     mes: { registros: dias.reduce((soma, dia) => soma + dia.registros, 0), dias },
-  };
-}
-
-/** O que um comando lê e muda num hábito, sobre o dia de hoje. */
-export function estadoDoHabito(habito: HabitoGuardado, hoje: DiaCivil) {
-  return {
-    name: habito.nome,
-    icon: habito.icone,
-    weekly_target: metaEm(habito, hoje),
-    week_days: diasEm(habito, hoje),
-    paused: paradoPor(habito, "pausa"),
-    archived: paradoPor(habito, "arquivo"),
-  };
-}
-
-const comMarcas = (habito: HabitoGuardado): Habito => ({
-  ...habito,
-  marcas: new Set(habito.marcas),
-});
-
-/**
- * Cada dia que a pessoa pode ter visto: da semana da estreia até hoje, e toda marca já gravada,
- * mesmo a que ficou no futuro porque a conta mudou de fuso. O parado vale "paused". O futuro e o
- * anterior ao hábito sem marca não entram. Quem recusa a marca nova é `recusaDaMarca`.
- */
-export function valoresDosDias(habito: HabitoGuardado, hoje: DiaCivil) {
-  const lido = comMarcas(habito);
-  const valores = new Map<DiaCivil, boolean | "paused">();
-  for (let dia = segundaDaSemana(habito.inicio); dia <= hoje; dia = somarDias(dia, 1)) {
-    const situacao = situacaoDoDia(lido, dia, hoje);
-    valores.set(dia, situacao === "pausado" ? "paused" : situacao === "marcado");
-  }
-  for (const dia of habito.marcas) valores.set(dia, true);
-  return valores;
-}
-
-const SEM_MARCA = {
-  pausado: "Este dia está pausado e não recebe marca.",
-  futuro: "Este dia ainda não chegou.",
-  antes: "Este dia é anterior ao hábito.",
-} as const;
-
-/**
- * Só dia livre recebe marca nova, mesmo que o comando tenha visto outra situação. Tirar uma marca
- * continua permitido, e marcar o que já está marcado não muda nada.
- */
-export function recusaDaMarca(habito: HabitoGuardado, dias: readonly DiaCivil[], hoje: DiaCivil) {
-  const lido = comMarcas(habito);
-  for (const dia of dias) {
-    const situacao = situacaoDoDia(lido, dia, hoje);
-    if (situacao === "livre" || situacao === "marcado") continue;
-    return { code: "dia_sem_marca", message: SEM_MARCA[situacao] };
-  }
-  return null;
-}
-
-/**
- * A meta que um pedido deixa, sobre a que vale hoje, e a segunda de que ela passa a valer: a semana
- * corrente inteira já conta com ela, e as passadas ficam como estavam. Com dias escolhidos, o
- * número é o de dias. Só o número, sem os dias, vem de quem não os conhece ou escolheu "vezes por
- * semana": os dias saem.
- */
-export function metaPedida(
-  pedido: { weekly_target?: number | undefined; week_days?: number | undefined },
-  habito: Pick<Habito, "inicio" | "metas">,
-  hoje: DiaCivil,
-): Meta & { escolhidos: number } {
-  const { weekly_target, week_days } = pedido;
-  const escolhidos = week_days ?? (weekly_target === undefined ? diasEm(habito, hoje) : 0);
-  return {
-    desde: semanaAplicavel(habito.inicio, hoje),
-    vezes: escolhidos ? quantosDias(escolhidos) : (weekly_target ?? metaEm(habito, hoje)),
-    escolhidos,
-  };
-}
-
-/** O que muda nos períodos parados de um motivo. Cada um se identifica pelo dia em que começou. */
-export interface MudancaDeParada {
-  /** Começa hoje um período sem fim. */
-  abre: boolean;
-  apaga: DiaCivil[];
-  /** Os que terminam hoje. */
-  encerra: DiaCivil[];
-}
-
-/** Já parado pelo motivo, o período aberto continua. Parar e voltar no mesmo dia não deixa período. */
-export function mudancaDeParada(
-  paradas: readonly Parada[],
-  motivo: Parada["motivo"],
-  parar: boolean,
-  hoje: DiaCivil,
-): MudancaDeParada {
-  const doMotivo = paradas.filter((parada) => parada.motivo === motivo);
-  const abertas = doMotivo.filter((parada) => parada.ate === null);
-  if (parar) {
-    const abre = abertas.length === 0 && !doMotivo.some(({ de }) => de === hoje);
-    return { abre, apaga: [], encerra: [] };
-  }
-  return {
-    abre: false,
-    apaga: abertas.filter(({ de }) => de >= hoje).map(({ de }) => de),
-    encerra: abertas.filter(({ de }) => de < hoje).map(({ de }) => de),
   };
 }
 

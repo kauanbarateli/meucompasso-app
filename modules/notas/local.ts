@@ -15,17 +15,6 @@ import {
   vinculoDaNota,
 } from "./contrato.ts";
 import { type Documento, lerDocumento, primeiraLinha, textoDoDocumento } from "./dominio.ts";
-import { montarArea } from "./lib/arquivos.ts";
-import type { LinhasDeNotas, NotaNoAparelho, VersaoNoAparelho } from "./lib/linhas.ts";
-import type { PortaDeNotas } from "./lib/pasta.ts";
-
-export type {
-  CadernoNoAparelho,
-  LinhasDeNotas,
-  NotaNoAparelho,
-  VersaoNoAparelho,
-} from "./lib/linhas.ts";
-export type { ArquivoDeNota, PastaDeNotas, PortaDeNotas } from "./lib/pasta.ts";
 
 export const catalogoLocalDeNotas: Catalogo = {
   criarNota: { type: "nota", acao: "criar", campos: ["title", "content", "notebook_id"] },
@@ -53,9 +42,42 @@ export const ehDeNota = (comando: string) => Object.hasOwn(catalogoLocalDeNotas,
 /** O serviço já respondeu que não: sozinha, a operação não sai mais. */
 const RECUSADAS = new Set(["conflito", "corrigir", "atencao", "defeito"]);
 
-/** As notas em arquivos `.md`: a mesma leitura desta porta, sobre a pasta escolhida. */
-export const montarAreaDeNotas = (porta: PortaDeNotas) =>
-  montarArea(porta, { cadernos, notas, nota, versoesDaNota });
+export interface NotaNoAparelho {
+  id: string;
+  version: number;
+  title: string;
+  /** Nulo quando o documento não cabe na cópia: abre com internet. */
+  content: string | null;
+  first_line: string;
+  notebook_id: string | null;
+  archived: boolean;
+  created_at: string;
+  changed_at: string;
+}
+
+export interface CadernoNoAparelho {
+  id: string;
+  version: number;
+  name: string;
+  created_at: string;
+}
+
+/** Um texto que espera escolha: o da cópia, ou o que ainda vai sair daqui. */
+export interface VersaoNoAparelho {
+  id: string;
+  version: number;
+  note_id: string;
+  title: string;
+  content: string | null;
+  written_channel: string;
+  created_at: string;
+}
+
+export interface LinhasDeNotas {
+  cadernos: CadernoNoAparelho[];
+  notas: NotaNoAparelho[];
+  versoes: VersaoNoAparelho[];
+}
 
 type Pendente = Visao["pendencias"][number];
 

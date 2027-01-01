@@ -1,6 +1,6 @@
 /** As que saíram da lista: arquivadas, que abrem como as outras, e Excluídas, por 30 dias. */
 import { useCliente, useConsulta, useRevalidar } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape, Esqueleto } from "@app/ui";
+import { Botao, Esqueleto } from "@app/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type NotaNaLista, respostaExcluidas, respostaNotas, respostaSobras } from "../contrato.ts";
 import { escolherVersao, restaurarNota, useComando } from "./comandos.ts";
@@ -44,14 +44,12 @@ export function Arquivadas({
 }
 
 export function Excluidas({
-  local = false,
   agora,
   fuso,
   aoRestaurar,
 }: {
   agora: () => string;
   fuso: string | undefined;
-  local?: boolean;
   aoRestaurar: (aviso: string) => void;
 }) {
   const revalidar = useRevalidar();
@@ -60,34 +58,6 @@ export function Excluidas({
     validar: (valor) => respostaExcluidas.parse(valor),
   });
   const { enviar, enviando } = useComando();
-  const { ids } = useCliente();
-  const [acionador, abrir] = useState<HTMLElement | null>(null);
-  const [falha, avisar] = useState(false);
-  const cancelar = useRef<HTMLButtonElement>(null);
-  const dialogo = useRef<HTMLDialogElement>(null);
-  const emCurso = useRef(false);
-  useEffect(() => {
-    if (acionador && !dialogo.current?.open) dialogo.current?.showModal();
-  }, [acionador]);
-  async function esvaziar() {
-    if (emCurso.current || !dialogo.current?.open) return;
-    emCurso.current = true;
-    const motivo = await enviar({
-      command: "esvaziarNotasExcluidas",
-      entity_id: ids.novo(),
-      observed_version: null,
-      changes: {},
-    });
-    emCurso.current = false;
-    revalidar(["notasExcluidas", "cadernos", "notas"]);
-    if (motivo) {
-      avisar(true);
-      return;
-    }
-    dialogo.current?.close();
-    aoRestaurar("Exclusão concluída.");
-    requestAnimationFrame(() => document.getElementById("notas-recentes")?.focus());
-  }
 
   if (!dados) {
     return erro ? (
@@ -104,65 +74,7 @@ export function Excluidas({
 
   return (
     <>
-      {!local && <p>Ficam aqui por 30 dias e depois são apagadas.</p>}
-      {local && dados.items.length > 0 && (
-        <Botao
-          className="notas-esvaziar"
-          variante="contorno"
-          onClick={(evento) => {
-            avisar(false);
-            abrir(evento.currentTarget);
-          }}
-        >
-          Esvaziar
-        </Botao>
-      )}
-      {local && acionador && (
-        <Dialogo
-          ref={dialogo}
-          focoInicialRef={cancelar}
-          acionador={acionador}
-          aria-labelledby="notas-esvaziar"
-          aria-describedby="notas-efeito"
-          onCancel={(evento) => {
-            if (emCurso.current) evento.preventDefault();
-          }}
-          onClose={() => abrir(null)}
-        >
-          <DialogoCabecalho>
-            <h2 id="notas-esvaziar">Esvaziar Excluídas?</h2>
-          </DialogoCabecalho>
-          <DialogoCorpo>
-            <p id="notas-efeito">
-              {dados.mais
-                ? "Todas as notas excluídas serão apagadas de vez."
-                : dados.items.length === 1
-                  ? "A nota será apagada de vez."
-                  : `As ${dados.items.length} notas serão apagadas de vez.`}{" "}
-              Isso não tem volta.
-            </p>
-            {falha && (
-              <p role="alert">
-                Não foi possível concluir. Confira as notas que restaram e tente de novo.
-              </p>
-            )}
-          </DialogoCorpo>
-          <DialogoRodape>
-            <Botao
-              ref={cancelar}
-              variante="texto"
-              className="dialogo-cancelar"
-              disabled={enviando}
-              onClick={() => dialogo.current?.close()}
-            >
-              Cancelar
-            </Botao>
-            <Botao variante="perigo" carregando={enviando} onClick={esvaziar}>
-              {falha ? "Tentar de novo" : "Esvaziar"}
-            </Botao>
-          </DialogoRodape>
-        </Dialogo>
-      )}
+      <p>Ficam aqui por 30 dias e depois são apagadas.</p>
       {!dados.items.length && <p>Nada em Excluídas.</p>}
       <ul className="notas-cartoes" aria-label="Notas excluídas">
         {dados.items.map((nota) => {
@@ -197,7 +109,7 @@ export function Excluidas({
         })}
       </ul>
       {dados.mais && <p>Aparecem as excluídas há menos tempo.</p>}
-      {!local && <Sobras agora={agora} fuso={fuso} aoRecuperar={aoRestaurar} />}
+      <Sobras agora={agora} fuso={fuso} aoRecuperar={aoRestaurar} />
     </>
   );
 }

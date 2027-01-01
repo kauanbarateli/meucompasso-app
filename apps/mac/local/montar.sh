@@ -26,12 +26,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/pt-BR.lproj"
 swift build "${flags[@]}" --product AppLocal
 bin="$(swift build "${flags[@]}" --show-bin-path)/AppLocal"
 cp "$bin" "$app/Contents/MacOS/AppLocal"
-if [[ $mode = prova ]]; then
-  cp apps/mac/local/Provas/check.js "$app/Contents/Resources/"
-  if [[ -f "$target/roteiro/note-area.js" ]]; then
-    cp "$target/roteiro/note-area.js" "$app/Contents/Resources/"
-  fi
-fi
+if [[ $mode = prova ]]; then cp apps/mac/local/Provas/check.js "$app/Contents/Resources/"; fi
 cp -R dist/mac/local "$app/Contents/Resources/pagina"
 icons=$(mktemp -d "$target/icon.XXXXXX")
 mkdir "$icons/icone.iconset"
@@ -60,8 +55,5 @@ putText CFBundleIconFile icone
 putText CFBundleDevelopmentRegion pt-BR
 putText LSMinimumSystemVersion 13.3
 plutil -insert NSHighResolutionCapable -bool YES "$plist"
-if [[ "$mode" == prova ]]; then
-  plutil -insert CFBundleDocumentTypes -json '[{"CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":["public.folder"]}]' "$plist"
-fi
 plutil -lint "$plist"
 IDENTIDADE_DE_ASSINATURA=- bash apps/mac/scripts/assinar.sh "$app" "$id" apps/mac/local/janela.plist

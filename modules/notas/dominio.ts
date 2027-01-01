@@ -38,7 +38,7 @@ export interface Documento {
 export type Leitura = { documento: Documento } | { motivo: "grande" | "invalido" };
 
 /** Controle que não seja quebra de linha ou tabulação, e metade solta de um par substituto. */
-export const PROIBIDO = /[^\P{Cc}\n\t]|\p{Cs}/u;
+const PROIBIDO = /[^\P{Cc}\n\t]|\p{Cs}/u;
 const LINK = /^(?:https?:\/\/[^/?#]+|mailto:[^@]+@.+)/i;
 
 const texto = (valor: unknown): valor is string =>

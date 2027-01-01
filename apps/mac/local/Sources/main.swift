@@ -1,6 +1,5 @@
 import AppKit
 import DadosLocais
-import NoteFiles
 import ShellKit
 import WebKit
 
@@ -8,17 +7,9 @@ import WebKit
 final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     private var window: NSWindow?
     private var disk: LocalDisk?
-    private var notes: NoteBridge?
     private weak var page: WKWebView?
-    private(set) var saveAttempt: UUID?
     #if PROVA_LOCAL
     var blockedNavigation = false
-    func application(_ sender: NSApplication, open urls: [URL]) {
-        guard Bundle.main.bundleIdentifier?.hasSuffix(".prova") == true,
-              CommandLine.arguments.dropFirst().first == "notes1",
-              urls.count == 1, let url = urls.first, url.lastPathComponent == "Notas" else { return }
-        NoteBridge.receiveTestFolder(url)
-    }
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -30,14 +21,7 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
               let resources = bundle.resourceURL, let start = URL(string: Identidade.inicio),
               let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         else { return NSApp.terminate(nil) }
-        var directory = base.appendingPathComponent(id + ".dados", isDirectory: true)
-        #if PROVA_LOCAL
-        // A mesma permissão de pasta, agora com um banco que nunca viu as notas.
-        if CommandLine.arguments.dropFirst().first == "areaRebuild" {
-            directory = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        }
-        #endif
-        disk = LocalDisk(directory: directory)
+        disk = LocalDisk(directory: base.appendingPathComponent(id + ".dados", isDirectory: true))
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -54,11 +38,6 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
         view.load(URLRequest(url: start))
 
         let name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "App"
-        notes = NoteBridge(base: base, name: name) { [weak view] in
-            guard let view, view.url?.absoluteString == Identidade.inicio else { return }
-            view.evaluateJavaScript("window.dispatchEvent(new Event('casca:notasAlteradas'))",
-                                    completionHandler: nil)
-        }
         let menu = NSMenu()
         let application = NSMenu()
         application.addItem(withTitle: "Encerrar \(name)", action: #selector(NSApplication.terminate(_:)),
@@ -73,7 +52,6 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
         window.contentMinSize = NSSize(width: 320, height: 300)
         window.title = name
         window.isReleasedWhenClosed = false
-        window.delegate = self
         window.contentView = view
         window.center()
         self.window = window
@@ -100,11 +78,6 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
     func userContentController(_ controller: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard trusted(message, page), let disk else { return (nil, "origem_recusada") }
-        if message.name == "ponte", let fields = message.body as? [String: Any],
-           fields["type"] as? String == "notas", let notes {
-            let result = await notes.reply(fields, window: window)
-            return (Ponte.resposta(result), nil)
-        }
         guard case .success(.copia(.motor(let request))) = Ponte.ler(message.body)
         else { return (Ponte.resposta(.falha(codigo: "pedido_recusado", mensagem: "Pedido indisponível.")), nil) }
         // Mesmo contrato e mesma origem. Só a leitura aceita o transporte em JSON.
@@ -131,51 +104,6 @@ final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKS
             if text.utf8.count <= Ponte.limite { return text }
         }
         return Ponte.resposta(result)
-    }
-}
-
-// Há uma só janela. O botão pede o mesmo encerramento de ⌘Q, sem desmontar a página.
-extension LocalApp: NSWindowDelegate {
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard sender === window else { return true }
-        if saveAttempt == nil { NSApp.terminate(sender) }
-        return false
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard saveAttempt == nil else { return .terminateLater }
-        guard let page, let url = page.url else { return .terminateNow }
-        guard url.scheme == Identidade.esquemaDoPacote, url.host == Identidade.hostDoPacote,
-              url.port == nil, url.user == nil, url.password == nil else { return .terminateCancel }
-
-        let attempt = UUID()
-        saveAttempt = attempt
-        // Se a página parar de responder, cancele a saída. Uma resposta tardia
-        // não pode autorizar outra tentativa, mesmo que a pessoa já tenha voltado a editar.
-        let deadline = Timer(timeInterval: 30, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.finishSave(attempt, allow: false) }
-        }
-        RunLoop.main.add(deadline, forMode: .common)
-        page.callAsyncJavaScript(
-            "return await (window.salvarAntesDeFechar?.() ?? true)",
-            arguments: [:], in: nil, in: .page
-        ) { [weak self, weak page] result in
-            deadline.invalidate()
-            guard let self, let page, self.page === page,
-                  case .success(let value) = result, let flag = value as? NSNumber,
-                  CFGetTypeID(flag) == CFBooleanGetTypeID() else {
-                self?.finishSave(attempt, allow: false)
-                return
-            }
-            self.finishSave(attempt, allow: flag.boolValue)
-        }
-        return .terminateLater
-    }
-
-    private func finishSave(_ attempt: UUID, allow: Bool) {
-        guard saveAttempt == attempt else { return }
-        saveAttempt = nil
-        NSApp.reply(toApplicationShouldTerminate: allow)
     }
 }
 

@@ -187,9 +187,3 @@ A foto de participante é pedida por conexão, evento e posição, sem endereço
 As consultas `respostaProntaDeHoje` e `respostaProntaDeAvisos` passam pela ponte com o formato de resposta pronta, sem cópia local; sem rede, o assistente informa que precisa de internet.
 
 O envio privado usa o mesmo comando do serviço sem passar pela fila de cópia. A autorização do passe é opcional no envelope: quando fornecida, deve ter o formato previsto; a exigência de passe ou de outra prova é sempre decidida pelo comando no servidor. O exemplo sem passe é sintético e exercita a mesma porta em Swift e TypeScript.
-
-## Arquivos do app sem conta
-
-O [contrato das notas locais](notas.md) descreve a extensão exclusiva da janela
-local, inclusive a inscrição no aviso de alterações. A janela conectada continua
-recusando esses pedidos.

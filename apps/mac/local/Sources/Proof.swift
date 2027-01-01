@@ -18,12 +18,9 @@ private final class ProofMarks: NSObject, WKScriptMessageHandler {
 extension LocalApp {
     func prove(_ webView: WKWebView) {
         guard Bundle.main.bundleIdentifier?.hasSuffix(".prova") == true,
+              let url = Bundle.main.url(forResource: "check", withExtension: "js"),
               CommandLine.arguments.count == 3 else { exit(64) }
         let mode = CommandLine.arguments[1]
-        let area = mode.hasPrefix("area")
-        let script = area ? "note-area" : "check"
-        let call = area ? "NoteProof.run(mode)" : "_check(mode, port)"
-        guard let url = Bundle.main.url(forResource: script, withExtension: "js") else { exit(64) }
         webView.configuration.userContentController.add(ProofMarks(), name: "prova")
         Task { @MainActor in
             do {
@@ -38,13 +35,9 @@ extension LocalApp {
                     exit(68)
                 }
                 proofMark("página pronta")
-                if mode == "saveButton" || mode == "saveQuit" || mode == "saveAbsent" {
-                    try await CloseProof.run(mode, webView: webView, app: self)
-                    return
-                }
                 let body = try String(contentsOf: url, encoding: .utf8)
                 let result = try await webView.callAsyncJavaScript(
-                    body + "\ntry { return await \(call); } catch (e) { return String(e); }", arguments: ["mode": mode, "port": CommandLine.arguments[2]],
+                    body + "\ntry { return await _check(mode, port); } catch (e) { return String(e); }", arguments: ["mode": mode, "port": CommandLine.arguments[2]],
                     in: nil, contentWorld: .page)
                 guard let mark = result as? String, mark == mode else {
                     print("Prova \(mode): \(result as? String ?? "sem retorno")")

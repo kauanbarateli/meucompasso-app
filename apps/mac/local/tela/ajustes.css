@@ -106,22 +106,3 @@
     aspect-ratio: 3 / 1;
   }
 }
-
-/* Mantém o raio do campo em WebKit, com a seta dentro da área de clique. */
-.ajustes-locais .campo select {
-  appearance: none;
-  padding-inline-end: var(--mc-space-32);
-  text-overflow: ellipsis;
-}
-.ajustes-locais .campo-controle:has(select)::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  inset-inline-end: var(--mc-space-16);
-  top: 50%;
-  width: var(--mc-space-6);
-  height: var(--mc-space-6);
-  transform: translateY(-75%) rotate(45deg);
-  border: solid var(--mc-texto-apoio);
-  border-width: 0 var(--mc-stroke-2) var(--mc-stroke-2) 0;
-}

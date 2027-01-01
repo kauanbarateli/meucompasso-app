@@ -17,28 +17,3 @@ Em `pagina/principal.tsx`, conserve o aviso de tema e substitua o exemplo pela `
 Use uma fotografia do commit por `enviar-provas` com rótulo `so-mac-testes-app-local-...` no Mac do GitHub. O teste em `apps/mac/tests/app-local.test.ts` executa `provar.sh`. O passo posterior confere novamente o manifesto e a soma antes de entregar o artefato `app-local` por três dias. Descompacte o artefato para obter `MindSail.zip`, `SHA256.txt` e `provas.txt`. Confira com `shasum -a 256 -c SHA256.txt`. A assinatura é local, sem notarização.
 
 O roteiro `Provas/check.js` só entra na montagem com `PROVA_LOCAL`, de identidade terminada em `.prova`. Para o MS-82, adapte ali a criação e a leitura do exemplo à nova página. O teste usa o mesmo caminho para as duas versões. A interrupção força a escrita das páginas alteradas antes de SIGKILL, depois de 40 confirmações e antes do COMMIT seguinte. A versão de entrega é recompilada sem o roteiro e sem o ponto de interrupção. O ZIP é extraído, comparado e a assinatura é verificada de novo.
-
-## Notas em arquivos
-
-O alvo `NoteFiles` pertence ao app sem conta. A página usa
-[`notasDoMac()`](../../../contracts/ponte-mac/v1/notas.md). Leia o
-[ADR MS-114](ADR-MS-114-notas.md) antes de alterar permissões ou o tratamento
-de conflitos. Em uma rodada `so-mac-swift-ms114-...`, os testes de arquivos
-incluem duas interrupções de processo. O rótulo `so-mac-swift-ms114-pasta`
-também habilita a medição de uma pasta externa entre assinaturas locais.
-A prova do pacote em `so-mac-testes-app-local-ms114-...` confere a ponte da
-janela em duas versões no mesmo caminho. Use só o Mac descartável.
-
-Para testar a área de Notas com arquivos reais, use uma fotografia
-`so-mac-testes-app-local-ms114b-...`. A versão 1 recebe a pasta inventada por
-“Abrir com”. A versão 2 usa o acesso salvo. A escolha no painel do macOS fica
-para o roteiro manual do piloto.
-
-A montagem de prova executa `Provas/area.ts` dentro do WebKit, pela mesma
-`abrirDadosDoMac` que a tela usa. Não depende dos controles do editor. A janela
-grava uma nota e um processo externo a altera. O roteiro confere os dois textos
-após o conflito, a passagem por Excluídas e a permanência das notas ativas.
-Em outra abertura, o processo termina com SIGKILL após sincronizar metade do
-temporário. A versão anterior precisa estar inteira antes de retomar o texto
-pendente. Por último, um banco novo reindexa a mesma pasta, sem alterar os
-arquivos. O script confere que o pacote de entrega não inclui os roteiros.

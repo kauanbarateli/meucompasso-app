@@ -29,7 +29,6 @@ import { BarraDeLote, contagemDoLote, useSelecaoMultipla } from "@app/ui/selecao
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { type NotaNaLista, respostaCadernos, respostaNota, respostaNotas } from "../contrato.ts";
 import { escreverDocumento, lerDocumento, primeiraLinha } from "../dominio.ts";
-import { ArquivoEmLeitura, type ArquivosLocais, type Previa } from "./arquivo-local.tsx";
 import { excluirNota, restaurarNota, useComando } from "./comandos.ts";
 import { Comparacao } from "./comparacao.tsx";
 import { useEdicoes } from "./edicoes.ts";
@@ -76,11 +75,9 @@ function linhaDoRascunho(conteudo: string) {
 export function TelaNotas({
   fuso,
   extras = [],
-  arquivos,
 }: {
   fuso?: string | undefined;
   extras?: readonly ExtraDaNota[];
-  arquivos?: ArquivosLocais;
 }) {
   const { dados: porta, ids, relogio, semInternet, navegacao } = useCliente();
   const navegacaoAtual = useRef(navegacao);
@@ -138,32 +135,12 @@ export function TelaNotas({
   /** A nota cujas versões estão lado a lado no painel. */
   const [comparando, setComparando] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<{
-    texto: string;
-    desfazer?: () => void;
-    nota?: string;
-  } | null>(null);
-  // O aviso da cópia pertence à nota que foi editada, sem interferir no Desfazer de uma exclusão.
-  useEffect(() => {
-    if (aviso?.nota && aviso.nota !== aberta) setAviso(null);
-  }, [aviso, aberta]);
+  const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void } | null>(null);
   const janela = useJanelaAberta<Janela>();
   const [recorte, setRecorte] = useState<{ filtro: Filtro; itens: NotaNaLista[] } | null>(null);
   const cartoes = useRef(new Map<string, HTMLButtonElement>());
   const anterior = useRef<string | null>(null);
   const pedida = useRef<string | null>(null);
-  const leitura = useRef(0);
-  const [previa, mostrarPrevia] = useState<Previa | null>(null);
-  const somenteLeitura = previa && previa.id === aberta ? previa : null;
-  const revisao = arquivos?.revisao;
-  const arquivosAtuais = useRef(arquivos);
-  arquivosAtuais.current = arquivos;
-  const pastaAusente = [cadernos.erro, todas.erro].some(
-    (erro) => erro instanceof FalhaDeDados && ["pasta_ausente", "sem_pasta"].includes(erro.codigo),
-  );
-  useEffect(() => {
-    if (pastaAusente) arquivosAtuais.current?.indisponivel();
-  }, [pastaAusente]);
 
   // Passado o que a primeira lista traz, o caderno é pedido ao serviço.
   const truncada = todas.dados?.mais ?? false;
@@ -241,8 +218,7 @@ export function TelaNotas({
   }
 
   /** O que ainda não foi salvo vale mais que o que está no serviço. */
-  async function abrir(id: string, verNota = false, relendo = false) {
-    const vez = ++leitura.current;
+  async function abrir(id: string, verNota = false) {
     setFalha(null);
     pedida.current = id;
     if (edicoes.notas.get(id)?.salvamento.pendente()) {
@@ -251,37 +227,11 @@ export function TelaNotas({
       return;
     }
     try {
-      const resposta = await porta.consultar("nota", { id });
-      const nota = respostaNota.nullable().parse(resposta);
+      const nota = respostaNota.nullable().parse(await porta.consultar("nota", { id }));
       // Outra foi pedida enquanto esta era lida.
-      if (pedida.current !== id || vez !== leitura.current) return;
-      if (arquivos) {
-        const anterior = edicoes.notas.get(id)?.salvamento;
-        // A pessoa pode voltar a escrever enquanto o disco responde.
-        if (anterior?.pendente() || anterior?.situacao() === "salvando") return;
-        if (!nota && relendo) {
-          edicoes.descartar(id);
-          fechar();
-          setAviso({ texto: "Esta nota saiu da pasta." });
-          return;
-        }
-        if (nota?.somente_leitura) {
-          const caminho =
-            resposta &&
-            typeof resposta === "object" &&
-            "caminho" in resposta &&
-            typeof resposta.caminho === "string"
-              ? resposta.caminho
-              : null;
-          edicoes.descartar(id);
-          mostrarPrevia(caminho ? { ...nota, caminho } : nota);
-          setAberta(id);
-          return;
-        }
-        mostrarPrevia(null);
-      }
+      if (pedida.current !== id) return;
       // Com versões esperando, a nota abre na comparação.
-      if (!arquivos && nota && nota.versoes > 0 && !verNota) {
+      if (nota && nota.versoes > 0 && !verNota) {
         edicoes.descartar(id);
         setComparando(id);
         setAberta(id);
@@ -291,7 +241,7 @@ export function TelaNotas({
         setFalha(
           nota
             ? // Com o serviço no ar, a nota que não vem não é serviço parado.
-              !arquivos && (semInternet || !servicoDesteMac())
+              semInternet || !servicoDesteMac()
               ? avisoSemServico(
                   "Esta nota não abre sem internet ou não pôde ser lida.",
                   undefined,
@@ -306,37 +256,10 @@ export function TelaNotas({
       edicoes.abrir({ ...nota, content: nota.content }, nota.changed_at, nota.archived);
       setComparando(null);
       setAberta(id);
-    } catch (erro) {
-      if (
-        arquivos &&
-        erro instanceof FalhaDeDados &&
-        ["pasta_ausente", "sem_pasta"].includes(erro.codigo)
-      )
-        arquivos.indisponivel();
-      else if (pedida.current === id && vez === leitura.current)
-        setFalha("Não foi possível abrir a nota.");
+    } catch {
+      if (pedida.current === id) setFalha("Não foi possível abrir a nota.");
     }
   }
-
-  // O observador também avisa sobre as gravações do próprio app. Nunca substituir um rascunho.
-  const revisaoAnterior = useRef(revisao);
-  const reler = useRef(abrir);
-  reler.current = abrir;
-  useEffect(() => {
-    if (revisaoAnterior.current === revisao) return;
-    revisaoAnterior.current = revisao;
-    if (revisao === undefined || !aberta || pedida.current !== aberta) return;
-    const atual = edicoes.notas.get(aberta)?.salvamento;
-    if (
-      atual &&
-      (atual.versao() === null ||
-        atual.pendente() ||
-        atual.situacao() === "salvando" ||
-        atual.aParte())
-    )
-      return;
-    void reler.current(aberta, false, true);
-  }, [revisao, aberta, edicoes.notas]);
 
   // Quem chega por uma ligação traz a nota no endereço; lida, ela sai dele.
   // biome-ignore lint/correctness/useExhaustiveDependencies: só na chegada à tela.
@@ -408,7 +331,7 @@ export function TelaNotas({
     revalidar(["cadernos", "notas", "notasExcluidas"]);
     if (versao === null) return;
     setAviso({
-      texto: arquivos ? "Nota em Excluídas." : "Nota em Excluídas por 30 dias.",
+      texto: "Nota em Excluídas por 30 dias.",
       desfazer: () => {
         void enviar(restaurarNota(salvamento.id, versao + 1)).then((motivo) => {
           setAviso({ texto: motivo ?? "Nota restaurada." });
@@ -602,7 +525,7 @@ export function TelaNotas({
       <div className="notas">
         <header className="notas-topo">
           <div>
-            <h1 tabIndex={arquivos ? -1 : undefined}>Notas</h1>
+            <h1>Notas</h1>
           </div>
           <AcaoDoCabecalho />
           <Botao data-comando="notas.nova" disabled>
@@ -639,13 +562,9 @@ export function TelaNotas({
   const alteracoes = [...edicoes.notas.values()].some(
     ({ salvamento }) => salvamento.pendente() || salvamento.situacao() === "neste_mac",
   );
-  const emComparacao = !arquivos && comparando !== null && comparando === aberta;
+  const emComparacao = comparando !== null && comparando === aberta;
   const versoesDaAberta = lidas.find(({ id }) => id === aberta)?.versoes ?? 0;
-  const escolher = (novo: Filtro) => () => {
-    // A folha de uma nota ativa ao lado de Esvaziar dá a impressão de que ela também será apagada.
-    if (arquivos && novo === "excluidas") fechar();
-    setFiltro(novo);
-  };
+  const escolher = (novo: Filtro) => () => setFiltro(novo);
   const linhaDeCaderno = (id: Filtro, nome: string, total: number | null, icone: NomeIcone) => (
     <li key={id}>
       <button
@@ -717,21 +636,21 @@ export function TelaNotas({
             <span title={alerta ? undefined : detalhe}>{alerta ?? detalhe.split(",")[0]}</span>
           </span>
           <Icone nome="avancar" tamanho={14} className="notas-seta" />
-          {!arquivos && versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
+          {versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
         </button>
       </MenuDeContexto>
     </li>
   );
 
   return (
-    <div className="notas" data-aberta={edicao || somenteLeitura || emComparacao ? "" : undefined}>
+    <div className="notas" data-aberta={edicao || emComparacao ? "" : undefined}>
       <header className="notas-topo">
         <div>
           <h1 tabIndex={-1}>Notas</h1>
           <p>
             {total} {total === 1 ? "nota" : "notas"}
-            {!arquivos && alteracoes && " · Alterações locais"}
-            {!arquivos && semInternet && ` · ${tituloSemServico("Sem internet")}`}
+            {alteracoes && " · Alterações locais"}
+            {semInternet && ` · ${tituloSemServico("Sem internet")}`}
           </p>
         </div>
         <AcaoDoCabecalho />
@@ -838,7 +757,7 @@ export function TelaNotas({
       <div className="notas-colunas">
         <div className="notas-indice">
           <section aria-labelledby="notas-recentes">
-            <h2 id="notas-recentes" tabIndex={arquivos ? -1 : undefined}>
+            <h2 id="notas-recentes">
               {filtro === "excluidas"
                 ? "Excluídas"
                 : filtro === "arquivadas"
@@ -848,12 +767,7 @@ export function TelaNotas({
                     : nomeDoCaderno(filtro === "quick" ? null : filtro)}
             </h2>
             {filtro === "excluidas" ? (
-              <Excluidas
-                local={!!arquivos}
-                agora={agora}
-                fuso={fuso}
-                aoRestaurar={(texto) => setAviso({ texto })}
-              />
+              <Excluidas agora={agora} fuso={fuso} aoRestaurar={(texto) => setAviso({ texto })} />
             ) : filtro === "arquivadas" ? (
               <Arquivadas
                 marca={todas.dados}
@@ -945,12 +859,7 @@ export function TelaNotas({
         </div>
 
         <section className="notas-painel" tabIndex={-1} aria-label="Nota aberta">
-          {somenteLeitura && arquivos ? (
-            <>
-              {estreita && <VoltaDaNota aoFechar={fecharSeEstreita} />}
-              <ArquivoEmLeitura key={somenteLeitura.id} nota={somenteLeitura} arquivos={arquivos} />
-            </>
-          ) : emComparacao ? (
+          {emComparacao ? (
             <>
               {estreita && <VoltaDaNota aoFechar={fecharSeEstreita} />}
               <Comparacao
@@ -969,8 +878,7 @@ export function TelaNotas({
           ) : edicao ? (
             <NotaAberta
               aoVoltar={estreita ? fecharSeEstreita : undefined}
-              key={arquivos ? edicao.salvamento.id : edicao.numero}
-              local={!!arquivos}
+              key={edicao.numero}
               edicao={edicao}
               rascunhoOcupado={
                 edicao.salvamento.versao() === null &&
@@ -999,22 +907,11 @@ export function TelaNotas({
               }}
               aoGuardarAParte={() => {
                 if (!aberta) return;
-                if (arquivos) {
-                  setAviso({
-                    nota: aberta,
-                    texto: "As duas versões foram guardadas. Seu texto está na cópia de conflito.",
-                  });
-                  revalidar(["cadernos", "notas"]);
-                  void abrir(aberta, false, true);
-                  return;
-                }
                 edicoes.descartar(aberta);
                 setComparando(aberta);
                 revalidar(["notas"]);
               }}
-              aoComparar={
-                !arquivos && versoesDaAberta > 0 ? () => aberta && setComparando(aberta) : undefined
-              }
+              aoComparar={versoesDaAberta > 0 ? () => aberta && setComparando(aberta) : undefined}
             />
           ) : (
             <TelaEstado titulo="Nenhuma nota aberta" icone="nota" />
@@ -1026,7 +923,6 @@ export function TelaNotas({
         <>
           {pedida.tipo === "rapida" && (
             <JanelaDeNotaRapida
-              antesDeFechar={arquivos?.rapida}
               edicoes={edicoes}
               aoFechar={() => {
                 fechar();
@@ -1049,7 +945,6 @@ export function TelaNotas({
           )}
           {pedida.tipo === "excluir" && (
             <JanelaDeExclusao
-              local={!!arquivos}
               caderno={pedida.caderno}
               outros={lista.filter(({ id }) => id !== pedida.caderno.id)}
               aoFeito={() => {

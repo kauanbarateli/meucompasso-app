@@ -77,7 +77,7 @@ A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.
 
-No aparelho, `areaDeTarefas` responde como o serviço, com a mesma validação e as mesmas regras. Nela, a excluída some da lista depois de 30 dias e não pode mais ser restaurada, mas continua no disco até alguém esvaziar as excluídas. No app local do Mac não há esse prazo (`montarAreaDeTarefas({ excluidasVencem: false })`): a excluída fica em Excluídas e pode ser restaurada até a pessoa esvaziar.
+No aparelho, `areaDeTarefas` responde como o serviço, com a mesma validação e as mesmas regras. A excluída some da lista depois de 30 dias e não pode mais ser restaurada, mas continua no disco: o aparelho ainda não a apaga.
 
 As janelas de criação e edição usam a peça comum de rascunho protegido da casca web. A edição preserva os valores vistos para comparação quando a tarefa muda; uma gravação sem confirmação não é anunciada como protegida. Senhas e confirmações ficam fora.
 

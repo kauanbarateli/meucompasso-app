@@ -63,9 +63,7 @@ export function NotaAberta({
   aoGuardarAParte,
   aoComparar,
   rascunhoOcupado = false,
-  local = false,
 }: {
-  local?: boolean;
   edicao: Edicao;
   /** O nome do caderno em que ela está. */
   nome: string;
@@ -102,14 +100,12 @@ export function NotaAberta({
   const tituloRef = useRef<HTMLInputElement>(null);
   const enderecoDoLink = useRef("");
   // O editor lê o documento ao montar; o que se digita depois é dele.
-  function inicial() {
+  const [partida, setPartida] = useState(() => {
     const lido = lerDocumento(rascunho.content);
     const documento =
       "documento" in lido ? lido.documento : (JSON.parse(rascunho.content) as Documento);
-    return { numero: 0, documento, origem: salvamento };
-  }
-  const [partida, setPartida] = useState(inicial);
-  if (local && partida.origem !== salvamento) setPartida(inicial());
+    return { numero: 0, documento };
+  });
   const { dados } = useCliente();
   /** Enquanto a escolha do rascunho espera o serviço, nada se digita: seria substituído. */
   const [conferindo, setConferindo] = useState(false);
@@ -117,11 +113,7 @@ export function NotaAberta({
   function mostrar(texto: Rascunho) {
     const lido = lerDocumento(texto.content);
     if ("documento" in lido) {
-      setPartida(({ numero }) => ({
-        numero: numero + 1,
-        documento: lido.documento,
-        origem: salvamento,
-      }));
+      setPartida(({ numero }) => ({ numero: numero + 1, documento: lido.documento }));
     }
   }
   const protegido = useRascunhoDaNota({
@@ -182,18 +174,10 @@ export function NotaAberta({
     if (guardadaAParte) comparar.current();
   }, [guardadaAParte]);
 
-  const ultima = useRef<string | null>(null);
   useEffect(() => {
-    if (local && ultima.current === salvamento.id) return;
-    ultima.current = salvamento.id;
     if (salvamento.versao() === null) tituloRef.current?.focus();
-    else {
-      const painel = tituloRef.current?.closest<HTMLElement>(".notas-painel");
-      if (!painel) return;
-      const topo = painel.getBoundingClientRect().top;
-      painel.focus({ preventScroll: local && topo >= 0 && topo < window.innerHeight / 2 });
-    }
-  }, [salvamento, local]);
+    else tituloRef.current?.closest<HTMLElement>(".notas-painel")?.focus();
+  }, [salvamento]);
 
   async function copiar() {
     try {
@@ -208,7 +192,6 @@ export function NotaAberta({
     <div className="nota-aberta">
       <Editor
         key={partida.numero}
-        atualizar={local}
         enderecoDoLink={enderecoDoLink}
         documento={partida.documento}
         rotulo="Texto da nota"
@@ -264,7 +247,7 @@ export function NotaAberta({
             })
           }
         />
-        {problema && !(local && guardadaAParte) && (
+        {problema && (
           <div className="nota-problema" role="alert">
             <p>{problema.mensagem}</p>
             {["sem_resposta", "recusado", "mudou"].includes(problema.tipo) && (
@@ -275,7 +258,7 @@ export function NotaAberta({
             <Botao variante="contorno" onClick={() => void copiar()}>
               Copiar tudo
             </Botao>
-            {!local && problema.tipo === "mudou" && (
+            {problema.tipo === "mudou" && (
               <Botao variante="texto" onClick={aoVerAtual}>
                 Descartar o meu e ver a atual
               </Botao>

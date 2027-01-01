@@ -646,32 +646,6 @@
   gap: var(--mc-space-8);
 }
 
-.nota-leitura {
-  padding-block: var(--mc-space-32);
-  overflow-wrap: anywhere;
-}
-.nota-leitura h2 {
-  margin: 0;
-  font: var(--mc-type-secao);
-}
-.nota-leitura p {
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-linha);
-}
-.nota-leitura .icone {
-  vertical-align: text-bottom;
-}
-.nota-leitura pre {
-  margin-block: var(--mc-space-24) 0;
-  padding-block-start: var(--mc-space-24);
-  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
-  font: var(--mc-type-corpo);
-  white-space: pre-wrap;
-}
-.notas-esvaziar {
-  margin-block-start: var(--mc-space-12);
-}
-
 .nota-versoes h2:focus-visible {
   outline: var(--mc-stroke-2) solid var(--mc-controle-foco);
   outline-offset: var(--mc-stroke-1);

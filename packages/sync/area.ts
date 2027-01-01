@@ -54,8 +54,6 @@ export interface AlteracaoDaArea {
   versao: number;
   campos: CamposDaArea;
   agora: Instante;
-  /** O do pedido: é com a hora dele que se sabe que dia é para quem grava. */
-  fuso: Fuso;
   canal: string;
 }
 
@@ -123,62 +121,4 @@ export interface ComandoLocal {
 export interface AreaLocal {
   consultas: Readonly<Record<string, ConsultaLocal>>;
   comandos: Readonly<Record<string, ComandoLocal>>;
-}
-
-/*
- * Área de fora: o dado mora fora da cópia (arquivos numa pasta) e o pedido espera entre uma
- * transação e outra. A cópia guarda só o que a área quiser lembrar. O envelope, a repetição e o
- * recibo continuam com quem executa.
- */
-
-export interface AcessoDaArea {
-  /** Uma gravação da cópia. O que `trabalho` grava vai junto, e nada fica pela metade. */
-  transacao<T>(trabalho: (escrita: EscritaDaArea) => T): Promise<T>;
-}
-
-/** Recusa da área de fora. Quem executa a entrega à tela como falha de dados. */
-export class FalhaDaArea extends Error {
-  readonly codigo: string;
-
-  constructor(codigo: string, mensagem: string) {
-    super(mensagem);
-    this.name = "FalhaDaArea";
-    this.codigo = codigo;
-  }
-}
-
-export interface PedidoDeFora {
-  entity_id: string;
-  observed_version: number | null;
-  changes: Alteracoes;
-}
-
-export interface DecisaoDeFora {
-  result: "applied" | "conflict" | "rejected";
-  code: string | null;
-  message: string | null;
-  version: number | null;
-  /** Alguma coisa foi gravada: o recibo leva o número da mudança. */
-  mudou?: boolean;
-}
-
-export interface ConsultaDeFora<Entrada = unknown> {
-  entrada: Validador<Entrada>;
-  /** Nulo ou indefinido quer dizer que o registro não existe. */
-  responder(acesso: AcessoDaArea, entrada: Entrada, momento: Momento): Promise<unknown>;
-}
-
-export interface ComandoDeFora {
-  /** O tipo do registro principal, para a operação seguinte se encadear nesta. */
-  tipo: string;
-  /**
-   * Repetir o mesmo pedido, depois de uma queda sem recibo, não pode fazer duas vezes: quem
-   * executa só reconhece o que chegou a ter recibo.
-   */
-  executar(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento): Promise<DecisaoDeFora>;
-}
-
-export interface AreaDeFora {
-  consultas: Readonly<Record<string, ConsultaDeFora>>;
-  comandos: Readonly<Record<string, ComandoDeFora>>;
 }
