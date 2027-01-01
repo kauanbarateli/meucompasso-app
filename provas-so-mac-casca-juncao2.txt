@@ -1,0 +1,4 @@
+provas/so-mac-casca-juncao2 (ecc2e892eb66161a197a873eeddc1670adf2bdd5): VERDE
+minutos: 8
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 434 s, 234 passaram, 0 falharam, 1 pulados
