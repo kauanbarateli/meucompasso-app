@@ -1,0 +1,4 @@
+provas/foco-tipos-ms82a-painel (f6dbaaeab8cde532754a61757ece4d570d5eac5f): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
