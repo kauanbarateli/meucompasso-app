@@ -1,0 +1,37 @@
+areaStart início
+areaStart janela aberta
+areaStart página pronta
+areaStart foto inicio-claro
+areaStart foto inicio-grafite
+areaStart OK areaStart
+areaWrite início
+areaWrite janela aberta
+areaWrite página pronta
+areaWrite encerrar
+areaWrite pendente ao sair
+areaRead início
+areaRead janela aberta
+areaRead página pronta
+areaRead OK areaRead
+areaNotes início
+areaNotes janela aberta
+areaNotes página pronta
+areaNotes foto nota-claro
+areaNotes foto nota-grafite
+areaNotes editar por fora
+areaNotes releu o arquivo
+areaNotes editar ao mesmo tempo
+areaNotes foto conflito-claro
+areaNotes foto conflito-grafite
+areaNotes foto leitura-claro
+areaNotes foto leitura-grafite
+areaNotes foto excluidas-claro
+areaNotes foto excluidas-grafite
+areaNotes OK areaNotes
+OK textos interno e externo, tabela intacta
+areaLost início
+areaLost janela aberta
+areaLost página pronta
+areaLost foto ausente-claro
+areaLost foto ausente-grafite
+areaLost OK areaLost
