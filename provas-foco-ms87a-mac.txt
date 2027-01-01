@@ -1,0 +1,4 @@
+provas/foco-ms87a-mac (8a1e9071e3871ecdd1fd7b62ab98a678f368e41a): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 49 s, 382 passaram, 0 falharam, 224 pulados
