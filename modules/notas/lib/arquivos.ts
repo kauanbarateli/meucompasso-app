@@ -1,0 +1,1503 @@
+/**
+ * Cadernos e notas em arquivos `.md` numa pasta. O arquivo é a verdade; a cópia deste Mac guarda
+ * um índice, que se refaz a partir da pasta, e o texto que ainda não chegou ao disco. Os nomes
+ * das consultas e dos comandos são os que a tela já usa. Não há escolha entre versões: o texto
+ * que perderia a vez vira um arquivo "(cópia de conflito)".
+ */
+import { MENSAGENS_DO_RECIBO as MENSAGENS } from "@app/base/recibo";
+import {
+  type AcessoDaArea,
+  type AreaDeFora,
+  type ComandoDeFora,
+  type ConsultaDeFora,
+  type DecisaoDeFora,
+  FalhaDaArea,
+  type Momento,
+  type PedidoDeFora,
+  type Validador,
+} from "@app/sync/area";
+import type { RegistroLocal } from "@app/sync/motor";
+import { type Campos, impressaoDoComando } from "@app/sync/protocolo";
+import {
+  CODIGOS,
+  exclusaoDeCaderno,
+  filtroDeNotas,
+  LIMITES,
+  type NotasExcluidas,
+  notaPedida,
+  novaNota,
+  novaVersaoDaNota,
+  novoCaderno,
+  organizacaoDaNota,
+  restauracaoDeNota,
+  semEntrada,
+  textoDaNota,
+} from "../contrato.ts";
+import {
+  bytesDoTexto,
+  type Documento,
+  documentoVazio,
+  escreverDocumento,
+  LIMITES_DO_DOCUMENTO,
+  lerDocumento,
+  PROIBIDO,
+  primeiraLinha,
+} from "../dominio.ts";
+import type { Leituras, LinhasDeNotas } from "./linhas.ts";
+import {
+  type Arquivo,
+  campoDoCabecalho,
+  comCampos,
+  documentoDoMarkdown,
+  escreverArquivo,
+  lerArquivo,
+  markdownDoDocumento,
+} from "./markdown.ts";
+import {
+  caminhoDe,
+  chaveDoCaminho,
+  derivarId,
+  ehId,
+  LIMITE_DO_ARQUIVO,
+  lugarDe,
+  nomeSeguro,
+  numerado,
+  type PortaDeNotas,
+  SUFIXO_DA_COPIA,
+  tituloDoArquivo,
+  tituloNoCabecalho,
+} from "./pasta.ts";
+
+const NOTA = "nota_em_arquivo";
+const CADERNO = "caderno_em_pasta";
+const PENDENTE = "nota_pendente";
+const PARTE = "nota_pendente_parte";
+const RENOME = "caderno_renomeando";
+
+/** A ponte recusa mensagem grande: o texto pendente vai aos pedaços, e o índice aos lotes. */
+const PEDACO_DO_TEXTO = 200_000;
+const LOTE_DO_INDICE = 100;
+const TENTATIVAS_DE_NOME = 1_000;
+
+interface CamposDaNota {
+  caminho: string;
+  soma: string;
+  bytes: number;
+  titulo: string;
+  primeira_linha: string;
+  criada: string;
+  alterada: string;
+  arquivada: boolean;
+  somente_leitura: "markdown" | "grande" | null;
+  excluida_em: string | null;
+  /** Da cópia de conflito: de qual nota saiu, qual envio a escreve e como o app a deixou. */
+  copia_de: string | null;
+  copia_versao: string | null;
+  copia_soma: string | null;
+}
+type Nota = CamposDaNota & { id: string; versao: number };
+
+interface CamposDoCaderno {
+  /** Caminho da subpasta, com `/`. */
+  pasta: string;
+  nome: string;
+  criado: string;
+  /** Criado aqui, ou esvaziado por aqui: aparece mesmo sem arquivo nenhum. */
+  do_app: boolean;
+}
+type Caderno = CamposDoCaderno & { id: string; versao: number };
+
+interface Indice {
+  notas: Map<string, Nota>;
+  cadernos: Map<string, Caderno>;
+}
+
+type Mudanca = { gravar: RegistroLocal } | { apagar: [tipo: string, id: string] };
+
+interface Escrita {
+  id: string;
+  caminho: string;
+  /** Nula: o arquivo ainda não existe. */
+  soma: string | null;
+  destino: string;
+  texto: string;
+}
+
+const registro = (type: string, id: string, version: number, fields: object): RegistroLocal => ({
+  type,
+  entity_id: id,
+  version,
+  fields: fields as Campos,
+});
+const daNota = ({ id, versao, ...campos }: Nota) => registro(NOTA, id, versao, campos);
+const doCaderno = ({ id, versao, ...campos }: Caderno) => registro(CADERNO, id, versao, campos);
+
+const aplicado = (version: number | null, mudou = true): DecisaoDeFora => ({
+  result: "applied",
+  code: null,
+  message: null,
+  version,
+  mudou,
+});
+const recusado = (code: string, message: string): DecisaoDeFora => ({
+  result: "rejected",
+  code,
+  message,
+  version: null,
+});
+const desatualizado = (version: number): DecisaoDeFora => ({
+  result: "conflict",
+  code: CODIGOS.versaoAntiga,
+  message: MENSAGENS.versao_antiga,
+  version,
+});
+const invalido = () => recusado("invalido", MENSAGENS.invalido);
+const naoEncontrado = () => recusado("nao_encontrado", MENSAGENS.nao_encontrado);
+const somenteLeitura = () =>
+  recusado("somente_leitura", "Esta nota abre só para leitura. Edite o arquivo em outro app.");
+const cadernoIndisponivel = () =>
+  recusado(CODIGOS.cadernoIndisponivel, "Este caderno não existe mais.");
+const notaGrande = () =>
+  recusado(CODIGOS.notaGrande, "A nota passou do limite. Divida o texto em mais de uma nota.");
+const documentoInvalido = () =>
+  recusado(CODIGOS.documentoInvalido, "Não foi possível guardar esta formatação.");
+
+const mudouNaPasta = () =>
+  new FalhaDaArea(
+    "arquivo_mudou",
+    "A pasta mudou enquanto o app gravava. Tente de novo em instantes.",
+  );
+
+/** O código de uma falha da porta de arquivos ou da própria área. */
+const codigoDe = (erro: unknown) => {
+  const codigo = (erro as { codigo?: unknown } | null)?.codigo;
+  return typeof codigo === "string" ? codigo : null;
+};
+
+const campo = (arquivo: Arquivo, nome: "id" | "criada" | "arquivada" | "titulo") =>
+  campoDoCabecalho(arquivo, nome);
+
+const idDoCabecalho = (arquivo: Arquivo) => {
+  const valor = campo(arquivo, "id")?.toLowerCase() ?? "";
+  return ehId(valor) ? valor : null;
+};
+
+function dataValida(valor: string | null): string | null {
+  const momento = valor ? Date.parse(valor) : Number.NaN;
+  return Number.isNaN(momento) ? null : new Date(momento).toISOString();
+}
+
+const arquivada = (arquivo: Arquivo) =>
+  !["", "false", "no"].includes((campo(arquivo, "arquivada") ?? "").toLowerCase());
+
+/** A primeira linha de um markdown que o editor não abre, sem os sinais do começo. */
+const linhaDoCorpo = (corpo: string) =>
+  corpo
+    .split("\n")
+    .map((linha) => linha.replace(/^[\s#>*+|`-]+/, "").trim())
+    .find(Boolean)
+    ?.slice(0, LIMITES.titulo) ?? "";
+
+/** O documento de um texto que a tela mandou, ou a recusa que explica por que não entra. */
+function documentoDaTela(conteudo: string): { documento: Documento } | DecisaoDeFora {
+  const lido = lerDocumento(conteudo);
+  if ("documento" in lido) return lido;
+  return lido.motivo === "grande" ? notaGrande() : documentoInvalido();
+}
+
+const mesmoDocumento = (um: Documento, outro: Documento) => {
+  const [a, b] = [markdownDoDocumento(um), markdownDoDocumento(outro)];
+  return a !== null && b !== null ? a === b : impressaoDoComando(um) === impressaoDoComando(outro);
+};
+
+/** Como documento, ou o corpo inteiro num bloco de código quando só se lê. */
+function conteudoDe(arquivo: Arquivo, documento: Documento | null): string {
+  if (documento) return escreverDocumento(documento.blocks);
+  let corrido = arquivo.corpo;
+  for (;;) {
+    const limpo = corrido.replace(new RegExp(PROIBIDO.source, "gu"), "");
+    const conteudo = escreverDocumento([{ type: "code", text: limpo }]);
+    if (bytesDoTexto(conteudo) <= LIMITES_DO_DOCUMENTO.bytes) return conteudo;
+    corrido = corrido.slice(0, Math.floor(corrido.length * 0.8));
+  }
+}
+
+/** Só a forma do que veio, com o `next` de cada campo. */
+const proximos = (pedido: PedidoDeFora) =>
+  Object.fromEntries(Object.entries(pedido.changes).map(([nome, { next }]) => [nome, next]));
+
+function entradaDe<T>(esquema: Validador<T>, pedido: PedidoDeFora): T | null {
+  const lido = esquema.safeParse(proximos(pedido));
+  return lido.success ? lido.data : null;
+}
+
+const pastaDe = (nota: Nota) => lugarDe(nota.caminho).pasta;
+const nomeDe = (nota: Nota) => lugarDe(nota.caminho).nome;
+
+function cadernoDaPasta(indice: Indice, pasta: string): Caderno | undefined {
+  const chave = chaveDoCaminho(pasta);
+  return [...indice.cadernos.values()].find((c) => chaveDoCaminho(c.pasta) === chave);
+}
+
+const usados = (indice: Indice, menos?: string) =>
+  new Set(
+    [...indice.notas.values()].filter((n) => n.id !== menos).map((n) => chaveDoCaminho(n.caminho)),
+  );
+
+const idLivre = (indice: Indice, semente: string) => {
+  let id = derivarId(semente);
+  for (let vez = 2; indice.notas.has(id); vez++) id = derivarId(`${semente}:${vez}`);
+  return id;
+};
+
+function emPedacos(texto: string): string[] {
+  const pedacos: string[] = [];
+  for (let de = 0; de < texto.length; ) {
+    let ate = Math.min(de + PEDACO_DO_TEXTO, texto.length);
+    // Sem partir ao meio um caractere de dois códigos.
+    if (ate < texto.length && /[\uD800-\uDBFF]/.test(texto[ate - 1] as string)) ate -= 1;
+    pedacos.push(texto.slice(de, ate));
+    de = ate;
+  }
+  return pedacos.length ? pedacos : [""];
+}
+
+const linhas = (indice: Indice, conteudos = new Map<string, string | null>()): LinhasDeNotas => {
+  const porPasta = new Map(
+    [...indice.cadernos.values()].map((c) => [chaveDoCaminho(c.pasta), c.id]),
+  );
+  return {
+    cadernos: [...indice.cadernos.values()]
+      .sort((a, b) => a.criado.localeCompare(b.criado) || a.nome.localeCompare(b.nome, "pt-BR"))
+      .map(({ id, versao, nome, criado }) => ({
+        id,
+        version: versao,
+        name: nome,
+        created_at: criado,
+      })),
+    notas: [...indice.notas.values()]
+      .filter((n) => n.excluida_em === null)
+      .map((n) => ({
+        id: n.id,
+        version: n.versao,
+        title: n.titulo,
+        content: conteudos.get(n.id) ?? null,
+        first_line: n.primeira_linha,
+        notebook_id: porPasta.get(chaveDoCaminho(pastaDe(n))) ?? null,
+        archived: n.arquivada,
+        created_at: n.criada,
+        changed_at: n.alterada,
+      })),
+    versoes: [],
+  };
+};
+
+export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora {
+  /** A pasta pode ter mudado desde a última leitura. */
+  let sujo = true;
+  /** Nada ficou pela metade. */
+  let concluido = false;
+  let pastaVista: string | null = null;
+  /** A cópia que o último conflito de cada nota escreveu, para o texto que ainda vem. */
+  const ultimaCopia = new Map<string, string>();
+  /** Os títulos do que sumiu da pasta, para a cópia de quem ainda estava escrevendo. */
+  const sumidas = new Map<string, string>();
+  porta.observar(() => {
+    sujo = true;
+  });
+
+  let fila: Promise<unknown> = Promise.resolve();
+  /** Um pedido por vez: dois na mesma pasta se atropelariam. */
+  function naFila<T>(trabalho: () => Promise<T>): Promise<T> {
+    const feito = fila.then(trabalho);
+    fila = feito.catch(() => undefined);
+    return feito;
+  }
+
+  const carregar = (acesso: AcessoDaArea): Promise<Indice> =>
+    acesso.transacao((escrita) => ({
+      notas: new Map(
+        escrita
+          .registros(NOTA)
+          .map((r) => [
+            r.entity_id,
+            { ...(r.fields as unknown as CamposDaNota), id: r.entity_id, versao: r.version },
+          ]),
+      ),
+      cadernos: new Map(
+        escrita
+          .registros(CADERNO)
+          .map((r) => [
+            r.entity_id,
+            { ...(r.fields as unknown as CamposDoCaderno), id: r.entity_id, versao: r.version },
+          ]),
+      ),
+    }));
+
+  async function persistir(acesso: AcessoDaArea, mudancas: readonly Mudanca[]) {
+    for (let de = 0; de < mudancas.length; de += LOTE_DO_INDICE) {
+      await acesso.transacao((escrita) => {
+        for (const mudanca of mudancas.slice(de, de + LOTE_DO_INDICE)) {
+          if ("gravar" in mudanca) escrita.gravar(mudanca.gravar);
+          else escrita.apagar(...mudanca.apagar);
+        }
+      });
+    }
+  }
+
+  async function lerOuNulo(caminho: string) {
+    try {
+      return await porta.ler(caminho);
+    } catch (erro) {
+      if (codigoDe(erro) === "nao_encontrado") return null;
+      throw erro;
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Índice
+
+  /** O que o índice diz de um arquivo. Nulo: ele sumiu entre a lista e a leitura. */
+  async function ler(
+    arquivo: { caminho: string; soma: string; bytes: number },
+    momento: Momento,
+    antes: Nota | undefined,
+  ): Promise<{ campos: CamposDaNota; id: string | null } | null> {
+    const { caminho, soma, bytes } = arquivo;
+    const lugar = lugarDe(caminho);
+    const comum = {
+      caminho,
+      soma,
+      bytes,
+      excluida_em: lugar.excluida ? (antes?.excluida_em ?? momento.agora) : null,
+      copia_de: antes?.copia_de ?? null,
+      copia_versao: antes?.copia_versao ?? null,
+      copia_soma: antes?.copia_soma ?? null,
+    };
+    const semLeitura = (motivo: "markdown" | "grande") => ({
+      id: null,
+      campos: {
+        ...comum,
+        titulo: lugar.nome,
+        primeira_linha: "",
+        criada: antes?.criada ?? momento.agora,
+        alterada: momento.agora,
+        arquivada: antes?.arquivada ?? false,
+        somente_leitura: motivo,
+      },
+    });
+    if (bytes > LIMITE_DO_ARQUIVO) return semLeitura("grande");
+    let lido: { texto: string; soma: string; bytes: number } | null;
+    try {
+      lido = await lerOuNulo(caminho);
+    } catch (erro) {
+      const codigo = codigoDe(erro);
+      if (codigo === "invalido" || codigo === "somente_leitura") return semLeitura("markdown");
+      throw erro;
+    }
+    if (!lido) return null;
+    const partes = lerArquivo(lido.texto);
+    const documento = documentoDoMarkdown(partes.corpo);
+    const criada = dataValida(campo(partes, "criada"));
+    return {
+      id: idDoCabecalho(partes),
+      campos: {
+        ...comum,
+        soma: lido.soma,
+        bytes: lido.bytes,
+        titulo: tituloDoArquivo(lugar.nome, campo(partes, "titulo")),
+        primeira_linha: documento ? primeiraLinha(documento) : linhaDoCorpo(partes.corpo),
+        criada: criada ?? antes?.criada ?? momento.agora,
+        alterada: antes ? momento.agora : (criada ?? momento.agora),
+        arquivada: arquivada(partes),
+        somente_leitura: documento ? null : "markdown",
+      },
+    };
+  }
+
+  /** Traz o índice para o que a pasta tem. Pasta inacessível falha antes de mexer em nada. */
+  async function varrer(acesso: AcessoDaArea, momento: Momento) {
+    const arquivos = (await porta.listar()).sort(
+      (a, b) =>
+        Number(lugarDe(a.caminho).excluida) - Number(lugarDe(b.caminho).excluida) ||
+        a.caminho.localeCompare(b.caminho),
+    );
+    const indice = await carregar(acesso);
+    const porCaminho = new Map(
+      [...indice.notas.values()].map((n) => [chaveDoCaminho(n.caminho), n]),
+    );
+    const depois = new Map<string, Nota>();
+    const mudancas: Mudanca[] = [];
+    const guardar = (nota: Nota) => {
+      depois.set(nota.id, nota);
+      mudancas.push({ gravar: daNota(nota) });
+    };
+    const novos: typeof arquivos = [];
+
+    for (const arquivo of arquivos) {
+      const antes = porCaminho.get(chaveDoCaminho(arquivo.caminho));
+      if (!antes || depois.has(antes.id)) {
+        novos.push(arquivo);
+      } else if (antes.soma === arquivo.soma && antes.caminho === arquivo.caminho) {
+        depois.set(antes.id, antes);
+      } else {
+        const lido = await ler(arquivo, momento, antes);
+        if (!lido) depois.set(antes.id, antes);
+        else {
+          const igual = antes.soma === lido.campos.soma;
+          guardar({
+            ...lido.campos,
+            alterada: igual ? antes.alterada : momento.agora,
+            id: antes.id,
+            versao: antes.versao + (igual ? 0 : 1),
+          });
+        }
+      }
+    }
+
+    const faltando = new Map([...indice.notas].filter(([id]) => !depois.has(id)));
+    for (const arquivo of novos) {
+      const lido = await ler(arquivo, momento, undefined);
+      if (!lido) continue;
+      // Movido ou renomeado por fora: é a mesma nota, pelo cabeçalho ou pelo conteúdo.
+      const antes =
+        (lido.id ? faltando.get(lido.id) : undefined) ??
+        [...faltando.values()].find((n) => n.soma === lido.campos.soma);
+      if (antes) {
+        faltando.delete(antes.id);
+        const igual = antes.soma === lido.campos.soma;
+        guardar({
+          ...lido.campos,
+          excluida_em: lido.campos.excluida_em && (antes.excluida_em ?? momento.agora),
+          criada: antes.criada,
+          alterada: igual ? antes.alterada : momento.agora,
+          copia_de: antes.copia_de,
+          copia_versao: antes.copia_versao,
+          copia_soma: antes.copia_soma,
+          id: antes.id,
+          versao: antes.versao + (igual ? 0 : 1),
+        });
+        continue;
+      }
+      const livre = (id: string) => !depois.has(id) && !faltando.has(id);
+      let id = lido.id && livre(lido.id) ? lido.id : derivarId(arquivo.caminho);
+      for (let vez = 2; !livre(id); vez++) id = derivarId(`${arquivo.caminho}:${vez}`);
+      guardar({ ...lido.campos, id, versao: 1 });
+    }
+
+    for (const nota of faltando.values()) {
+      sumidas.set(nota.id, nota.titulo);
+      mudancas.push({ apagar: [NOTA, nota.id] });
+    }
+
+    // Cadernos: um por subpasta com nota, e os que o app criou.
+    const pastasDe = (notas: Iterable<Nota>) =>
+      new Map(
+        [...notas]
+          .filter((n) => n.excluida_em === null && pastaDe(n))
+          .map((n) => [chaveDoCaminho(pastaDe(n)), pastaDe(n)]),
+      );
+    const antesHavia = pastasDe(indice.notas.values());
+    const agoraHa = pastasDe(depois.values());
+    const comCaderno = new Set<string>();
+    for (const caderno of indice.cadernos.values()) {
+      const chave = chaveDoCaminho(caderno.pasta);
+      // Teve notas e não tem mais, sem ter sido por aqui: a pasta saiu ou mudou de nome.
+      if (!agoraHa.has(chave) && (!caderno.do_app || antesHavia.has(chave))) {
+        mudancas.push({ apagar: [CADERNO, caderno.id] });
+      } else comCaderno.add(chave);
+    }
+    for (const [chave, pasta] of agoraHa) {
+      if (comCaderno.has(chave)) continue;
+      const id = derivarId(`caderno:${chave}`);
+      mudancas.push({
+        gravar: doCaderno({
+          id,
+          versao: 1,
+          pasta,
+          nome: pasta.split("/").join(" / "),
+          criado: momento.agora,
+          do_app: false,
+        }),
+      });
+    }
+    await persistir(acesso, mudancas);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Texto pendente
+
+  async function guardarPendente(acesso: AcessoDaArea, momento: Momento, escrita: Escrita) {
+    const { id, texto, ...resto } = escrita;
+    const pedacos = emPedacos(texto);
+    for (const [n, pedaco] of pedacos.entries()) {
+      await persistir(acesso, [
+        {
+          gravar: registro(PARTE, derivarId(`parte:${id}:${n}`), 1, { nota: id, n, texto: pedaco }),
+        },
+      ]);
+    }
+    // A cabeça vai por último: sem ela, os pedaços não são um texto.
+    await persistir(acesso, [
+      {
+        gravar: registro(PENDENTE, id, 1, { ...resto, partes: pedacos.length, em: momento.agora }),
+      },
+    ]);
+  }
+
+  const semPendente = async (acesso: AcessoDaArea, id: string): Promise<Mudanca[]> =>
+    acesso.transacao((escrita) => [
+      { apagar: [PENDENTE, id] },
+      ...escrita
+        .registros(PARTE)
+        .filter((r) => r.fields.nota === id)
+        .map((r): Mudanca => ({ apagar: [PARTE, r.entity_id] })),
+    ]);
+
+  async function pendentes(acesso: AcessoDaArea) {
+    return acesso.transacao((escrita) => {
+      const partes = Map.groupBy(escrita.registros(PARTE), (r) => r.fields.nota as string);
+      return escrita.registros(PENDENTE).map((cabeca) => {
+        const campos = cabeca.fields as unknown as Omit<Escrita, "id" | "texto"> & {
+          partes: number;
+          em: string;
+        };
+        const pedacos = (partes.get(cabeca.entity_id) ?? [])
+          .sort((a, b) => Number(a.fields.n) - Number(b.fields.n))
+          .slice(0, campos.partes);
+        return {
+          ...campos,
+          id: cabeca.entity_id,
+          texto: pedacos.map((r) => r.fields.texto as string).join(""),
+          inteiro: pedacos.length === campos.partes,
+        };
+      });
+    });
+  }
+
+  /** Cria num nome livre: "Nome", "Nome 2"… */
+  async function criarArquivo(
+    indice: Indice,
+    pasta: string,
+    nome: string,
+    gravar: (caminho: string) => Promise<string>,
+  ) {
+    const ocupados = usados(indice);
+    for (let vez = 1; vez <= TENTATIVAS_DE_NOME; vez++) {
+      const caminho = caminhoDe(pasta, numerado(nome, vez));
+      if (ocupados.has(chaveDoCaminho(caminho))) continue;
+      try {
+        return { caminho, soma: await gravar(caminho) };
+      } catch (erro) {
+        if (codigoDe(erro) !== "arquivo_mudou") throw erro;
+      }
+    }
+    throw mudouNaPasta();
+  }
+
+  /** Move para um nome livre na pasta pedida. */
+  async function moverPara(
+    indice: Indice,
+    nota: { caminho: string; soma: string; id: string },
+    pasta: string,
+    nome: string,
+    excluida: boolean,
+  ): Promise<string> {
+    const ocupados = usados(indice, nota.id);
+    for (let vez = 1; vez <= TENTATIVAS_DE_NOME; vez++) {
+      const destino = caminhoDe(pasta, numerado(nome, vez), excluida);
+      if (ocupados.has(chaveDoCaminho(destino))) continue;
+      try {
+        await porta.mover(nota.caminho, destino, nota.soma);
+        return destino;
+      } catch (erro) {
+        if (codigoDe(erro) !== "arquivo_mudou") throw erro;
+        // Destino ocupado tenta o próximo; origem mudada não adianta.
+        if ((await lerOuNulo(nota.caminho))?.soma !== nota.soma) throw erro;
+      }
+    }
+    throw mudouNaPasta();
+  }
+
+  /** Mudar só maiúsculas passa por um nome do meio: o Mac não veria dois arquivos. */
+  async function renomear(caminho: string, destino: string, soma: string) {
+    if (chaveDoCaminho(caminho) !== chaveDoCaminho(destino)) {
+      await porta.mover(caminho, destino, soma);
+      return;
+    }
+    const meio = caminho.replace(/\.md$/i, " (renomeando).md");
+    await porta.mover(caminho, meio, soma);
+    await porta.mover(meio, destino, soma);
+  }
+
+  /** Grava o texto pendente, o arquivo e o nome novo. Quem chama limpa o pendente no índice. */
+  async function gravarNota(acesso: AcessoDaArea, momento: Momento, escrita: Escrita) {
+    const { id, caminho, soma, destino, texto } = escrita;
+    await guardarPendente(acesso, momento, escrita);
+    let nova: string;
+    try {
+      nova = (await porta.gravar(caminho, texto, soma)).soma;
+    } catch (erro) {
+      if (codigoDe(erro) === "arquivo_mudou") {
+        // Nada foi gravado: o que está lá é de fora.
+        sujo = true;
+        await persistir(acesso, await semPendente(acesso, id));
+      } else concluido = false;
+      throw erro;
+    }
+    if (destino === caminho) return { caminho, soma: nova };
+    try {
+      await renomear(caminho, destino, nova);
+      return { caminho: destino, soma: nova };
+    } catch (erro) {
+      sujo = true;
+      if (codigoDe(erro) !== "arquivo_mudou") {
+        concluido = false;
+        throw erro;
+      }
+      // Apareceu um arquivo com o nome novo: a nota fica com o antigo.
+      return { caminho, soma: nova };
+    }
+  }
+
+  /** O que uma queda deixou pela metade, antes de qualquer outro pedido. */
+  async function concluir(acesso: AcessoDaArea, momento: Momento) {
+    for (const pendente of await pendentes(acesso)) {
+      const { id, caminho, soma, destino, texto, inteiro } = pendente;
+      if (inteiro) {
+        const atual = await lerOuNulo(caminho);
+        let escrito: { caminho: string; soma: string } | null = null;
+        if (atual?.texto === texto) escrito = { caminho, soma: atual.soma };
+        else if (destino !== caminho && (await lerOuNulo(destino))?.texto === texto) {
+          // Já tinha trocado de nome.
+        } else if ((atual?.soma ?? null) === soma) {
+          escrito = { caminho, soma: (await porta.gravar(caminho, texto, soma)).soma };
+        } else await guardarAParte(acesso, momento, soma === null, caminho, destino, texto);
+        if (escrito && destino !== escrito.caminho) {
+          try {
+            await renomear(escrito.caminho, destino, escrito.soma);
+          } catch (erro) {
+            if (codigoDe(erro) !== "arquivo_mudou") throw erro;
+          }
+        }
+        sujo = true;
+      }
+      await persistir(acesso, await semPendente(acesso, id));
+    }
+    const renomes = await acesso.transacao((escrita) => escrita.registros(RENOME));
+    for (const renome of renomes) {
+      const { de, para, nome } = renome.fields as unknown as {
+        de: string;
+        para: string;
+        nome: string;
+      };
+      await varrer(acesso, momento);
+      await moverCaderno(acesso, renome.entity_id, de, para, nome);
+    }
+  }
+
+  /** O texto que ficou pendente e perdeu a vez entra num arquivo ao lado. */
+  async function guardarAParte(
+    acesso: AcessoDaArea,
+    momento: Momento,
+    nova: boolean,
+    caminho: string,
+    destino: string,
+    texto: string,
+  ) {
+    await varrer(acesso, momento);
+    const indice = await carregar(acesso);
+    const lugar = lugarDe(nova ? caminho : destino);
+    const id = idLivre(indice, `pendente:${destino}:${texto}`);
+    const arquivo = comCampos(lerArquivo(texto), { id });
+    await criarArquivo(
+      indice,
+      lugar.pasta,
+      nova ? lugar.nome : `${lugar.nome}${SUFIXO_DA_COPIA}`,
+      async (novo) => (await porta.gravar(novo, escreverArquivo(arquivo), null)).soma,
+    );
+  }
+
+  /** Antes de cada pedido: a pasta está lá, nada ficou pela metade e o índice está em dia. */
+  async function preparar(acesso: AcessoDaArea, momento: Momento) {
+    const pasta = await porta.situacao();
+    if (pasta.estado === "sem_pasta") {
+      throw new FalhaDaArea("sem_pasta", "Escolha a pasta das notas.");
+    }
+    if (pasta.estado !== "disponivel") {
+      throw new FalhaDaArea(
+        "pasta_ausente",
+        "A pasta das notas não foi encontrada. Reconecte o disco ou escolha a pasta.",
+      );
+    }
+    if (pasta.nome !== pastaVista) {
+      pastaVista = pasta.nome;
+      sujo = true;
+      concluido = false;
+    }
+    if (!concluido) {
+      await concluir(acesso, momento);
+      concluido = true;
+    }
+    if (sujo) {
+      // Antes de ler: o que mudar durante a leitura marca de novo.
+      sujo = false;
+      try {
+        await varrer(acesso, momento);
+      } catch (erro) {
+        sujo = true;
+        throw erro;
+      }
+    }
+  }
+
+  /** A nota com o texto que está no arquivo agora. */
+  async function comArquivo(acesso: AcessoDaArea, momento: Momento, id: string) {
+    for (let vez = 0; ; vez++) {
+      const indice = await carregar(acesso);
+      const nota = indice.notas.get(id);
+      if (!nota || nota.somente_leitura) return { indice, nota, texto: null };
+      const lido = await lerOuNulo(nota.caminho);
+      if (lido?.soma === nota.soma) return { indice, nota, texto: lido.texto };
+      if (vez) throw mudouNaPasta();
+      await varrer(acesso, momento);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Cópia de conflito
+
+  /** Um arquivo novo ao lado da nota, com o texto que não pôde entrar nela. */
+  async function criarCopia(
+    acesso: AcessoDaArea,
+    momento: Momento,
+    indice: Indice,
+    {
+      de,
+      versao,
+      titulo,
+      pasta,
+      corpo,
+    }: { de: string; versao: string | null; titulo: string; pasta: string; corpo: string },
+  ): Promise<Nota | DecisaoDeFora> {
+    const tituloDaCopia = `${titulo || "Sem título"}${SUFIXO_DA_COPIA}`;
+    const id = idLivre(indice, `copia:${de}:${momento.agora}:${corpo}`);
+    const noCabecalho = tituloNoCabecalho(tituloDaCopia);
+    const texto = escreverArquivo({
+      cabecalho: [
+        `id: ${id}`,
+        `criada: ${momento.agora}`,
+        ...(noCabecalho ? [`titulo: ${noCabecalho}`] : []),
+      ],
+      corpo,
+      bom: false,
+      crlf: false,
+    });
+    if (bytesDoTexto(texto) > LIMITE_DO_ARQUIVO) return notaGrande();
+    const criado = await criarArquivo(
+      indice,
+      pasta,
+      `${nomeSeguro(titulo)}${SUFIXO_DA_COPIA}`,
+      async (caminho) =>
+        (await gravarNota(acesso, momento, { id, caminho, destino: caminho, soma: null, texto }))
+          .soma,
+    );
+    const documento = documentoDoMarkdown(corpo) as Documento;
+    const copia: Nota = {
+      id,
+      versao: 1,
+      caminho: criado.caminho,
+      soma: criado.soma,
+      bytes: bytesDoTexto(texto),
+      titulo: tituloDoArquivo(lugarDe(criado.caminho).nome, noCabecalho ? tituloDaCopia : null),
+      primeira_linha: primeiraLinha(documento),
+      criada: momento.agora,
+      alterada: momento.agora,
+      arquivada: false,
+      somente_leitura: null,
+      excluida_em: null,
+      copia_de: de,
+      copia_versao: versao,
+      copia_soma: criado.soma,
+    };
+    await persistir(acesso, [{ gravar: daNota(copia) }, ...(await semPendente(acesso, id))]);
+    indice.notas.set(id, copia);
+    return copia;
+  }
+
+  /** A cópia desta nota que já tem exatamente este corpo: o pedido repetido não faz outra. */
+  async function copiaIgual(indice: Indice, de: string, corpo: string) {
+    for (const nota of indice.notas.values()) {
+      if (nota.copia_de !== de || nota.excluida_em !== null || nota.soma !== nota.copia_soma) {
+        continue;
+      }
+      const lido = await lerOuNulo(nota.caminho);
+      if (lido && lerArquivo(lido.texto).corpo === corpo) return nota;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Comandos
+
+  const conflitoGuardado = (copia: Nota, version: number | null): DecisaoDeFora => ({
+    result: "conflict",
+    code: "guardada_a_parte",
+    message: `A nota foi mudada em outro programa. O seu texto foi guardado em "${nomeDe(copia)}".`,
+    version,
+    mudou: true,
+  });
+
+  async function criarNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const campos = entradaDe(novaNota, pedido);
+    if (!campos) return invalido();
+    const lido = documentoDaTela(campos.content);
+    if (!("documento" in lido)) return lido;
+    const { title, notebook_id } = campos;
+    if (!title.trim() && documentoVazio(lido.documento)) {
+      return recusado(CODIGOS.notaVazia, "Escreva alguma coisa para guardar a nota.");
+    }
+    const corpo = markdownDoDocumento(lido.documento);
+    if (corpo === null) return documentoInvalido();
+
+    const { indice, nota: existente, texto } = await comArquivo(acesso, momento, pedido.entity_id);
+    if (existente) {
+      // Gravada antes de uma queda que levou o recibo.
+      const igual = texto !== null && lerArquivo(texto).corpo === corpo;
+      return igual ? aplicado(existente.versao, false) : invalido();
+    }
+    const caderno = notebook_id ? indice.cadernos.get(notebook_id) : undefined;
+    if (notebook_id && !caderno) return cadernoIndisponivel();
+
+    const id = pedido.entity_id;
+    const noCabecalho = tituloNoCabecalho(title);
+    const arquivo = escreverArquivo({
+      cabecalho: [
+        `id: ${id}`,
+        `criada: ${momento.agora}`,
+        ...(noCabecalho ? [`titulo: ${noCabecalho}`] : []),
+      ],
+      corpo,
+      bom: false,
+      crlf: false,
+    });
+    if (bytesDoTexto(arquivo) > LIMITE_DO_ARQUIVO) return notaGrande();
+    const criado = await criarArquivo(
+      indice,
+      caderno?.pasta ?? "",
+      nomeSeguro(title),
+      async (caminho) =>
+        (
+          await gravarNota(acesso, momento, {
+            id,
+            caminho,
+            destino: caminho,
+            soma: null,
+            texto: arquivo,
+          })
+        ).soma,
+    );
+    const nota: Nota = {
+      id,
+      versao: 1,
+      caminho: criado.caminho,
+      soma: criado.soma,
+      bytes: bytesDoTexto(arquivo),
+      titulo: tituloDoArquivo(lugarDe(criado.caminho).nome, noCabecalho ? title : null),
+      primeira_linha: primeiraLinha(lido.documento),
+      criada: momento.agora,
+      alterada: momento.agora,
+      arquivada: false,
+      somente_leitura: null,
+      excluida_em: null,
+      copia_de: null,
+      copia_versao: null,
+      copia_soma: null,
+    };
+    await persistir(acesso, [{ gravar: daNota(nota) }, ...(await semPendente(acesso, id))]);
+    return aplicado(1);
+  }
+
+  async function salvarNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const campos = entradaDe(textoDaNota, pedido);
+    if (!campos) return invalido();
+    let documento: Documento | null = null;
+    if (campos.content !== undefined) {
+      const lido = documentoDaTela(campos.content);
+      if (!("documento" in lido)) return lido;
+      documento = lido.documento;
+    }
+    const corpoPedido = documento && markdownDoDocumento(documento);
+    if (documento && corpoPedido === null) return documentoInvalido();
+    const { indice, nota, texto } = await comArquivo(acesso, momento, pedido.entity_id);
+
+    if (!nota) {
+      // Apagada por fora enquanto se escrevia: o texto não se perde.
+      if (corpoPedido === null) return naoEncontrado();
+      const repetida = await copiaIgual(indice, pedido.entity_id, corpoPedido);
+      if (repetida) return conflitoGuardado(repetida, null);
+      const copia = await criarCopia(acesso, momento, indice, {
+        de: pedido.entity_id,
+        versao: null,
+        titulo: campos.title ?? sumidas.get(pedido.entity_id) ?? "",
+        pasta: "",
+        corpo: corpoPedido,
+      });
+      if (!("caminho" in copia)) return copia;
+      ultimaCopia.set(pedido.entity_id, copia.id);
+      return conflitoGuardado(copia, null);
+    }
+    if (nota.excluida_em !== null) return naoEncontrado();
+
+    const titulo = campos.title ?? nota.titulo;
+    const arquivo = texto === null ? null : lerArquivo(texto);
+    const atual = arquivo && documentoDoMarkdown(arquivo.corpo);
+    const mesmoCorpo = !documento || (atual !== null && mesmoDocumento(documento, atual));
+    if (mesmoCorpo && titulo === nota.titulo) return aplicado(nota.versao, false);
+
+    if (pedido.observed_version !== nota.versao) {
+      if (corpoPedido === null || mesmoCorpo) return desatualizado(nota.versao);
+      const repetida = await copiaIgual(indice, nota.id, corpoPedido);
+      if (repetida) return conflitoGuardado(repetida, nota.versao);
+      const copia = await criarCopia(acesso, momento, indice, {
+        de: nota.id,
+        versao: null,
+        titulo,
+        pasta: pastaDe(nota),
+        corpo: corpoPedido,
+      });
+      if (!("caminho" in copia)) return copia;
+      ultimaCopia.set(nota.id, copia.id);
+      return conflitoGuardado(copia, nota.versao);
+    }
+    if (!arquivo || !atual) return somenteLeitura();
+
+    // O cabeçalho só ganha o que falta: o que é de outro programa passa como está.
+    const guardado = campo(arquivo, "titulo");
+    const nosso = guardado !== null && tituloDoArquivo(nomeDe(nota), guardado) === guardado;
+    const noCabecalho = campos.title === undefined ? undefined : tituloNoCabecalho(titulo);
+    const novo = comCampos(arquivo, {
+      ...(campo(arquivo, "id") === null && { id: nota.id }),
+      ...(campo(arquivo, "criada") === null && { criada: nota.criada }),
+      ...(noCabecalho !== undefined && (noCabecalho !== null || nosso)
+        ? { titulo: noCabecalho }
+        : {}),
+    });
+    const conteudo = escreverArquivo({
+      ...novo,
+      corpo: mesmoCorpo ? arquivo.corpo : (corpoPedido as string),
+    });
+    if (bytesDoTexto(conteudo) > LIMITE_DO_ARQUIVO) return notaGrande();
+
+    let destino = nota.caminho;
+    if (titulo !== nota.titulo) {
+      const ocupados = usados(indice, nota.id);
+      const nome = nomeSeguro(titulo);
+      for (let vez = 1; vez <= TENTATIVAS_DE_NOME; vez++) {
+        destino = caminhoDe(pastaDe(nota), numerado(nome, vez));
+        if (!ocupados.has(chaveDoCaminho(destino))) break;
+      }
+    }
+    if (destino === nota.caminho && conteudo === texto) return aplicado(nota.versao, false);
+    const escrito = await gravarNota(acesso, momento, {
+      id: nota.id,
+      caminho: nota.caminho,
+      soma: nota.soma,
+      destino,
+      texto: conteudo,
+    });
+    const partes = lerArquivo(conteudo);
+    const depois: Nota = {
+      ...nota,
+      versao: nota.versao + 1,
+      caminho: escrito.caminho,
+      soma: escrito.soma,
+      bytes: bytesDoTexto(conteudo),
+      titulo: tituloDoArquivo(lugarDe(escrito.caminho).nome, campo(partes, "titulo")),
+      primeira_linha: primeiraLinha(documento ?? atual),
+      alterada: momento.agora,
+    };
+    await persistir(acesso, [{ gravar: daNota(depois) }, ...(await semPendente(acesso, nota.id))]);
+    return aplicado(depois.versao);
+  }
+
+  /** O texto que a tela ainda tinha depois de um conflito: vai para a mesma cópia. */
+  async function guardarVersaoDaNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const campos = entradaDe(novaVersaoDaNota, pedido);
+    if (!campos) return invalido();
+    const lido = documentoDaTela(campos.content);
+    if (!("documento" in lido)) return lido;
+    const corpo = markdownDoDocumento(lido.documento);
+    if (corpo === null) return documentoInvalido();
+    const indice = await carregar(acesso);
+    const { note_id, title } = campos;
+
+    const intacta = (n: Nota | undefined) =>
+      n && n.excluida_em === null && n.soma === n.copia_soma && !n.somente_leitura ? n : undefined;
+    const copia =
+      [...indice.notas.values()].find((n) => n.copia_versao === pedido.entity_id && intacta(n)) ??
+      intacta(indice.notas.get(ultimaCopia.get(note_id) ?? ""));
+
+    if (!copia) {
+      if (await copiaIgual(indice, note_id, corpo)) return aplicado(1, false);
+      const origem = indice.notas.get(note_id);
+      const criada = await criarCopia(acesso, momento, indice, {
+        de: note_id,
+        versao: pedido.entity_id,
+        titulo: title,
+        pasta: origem ? pastaDe(origem) : "",
+        corpo,
+      });
+      return "caminho" in criada ? aplicado(1) : criada;
+    }
+
+    const atual = await lerOuNulo(copia.caminho);
+    if (atual?.soma !== copia.soma) {
+      sujo = true;
+      throw mudouNaPasta();
+    }
+    const arquivo = lerArquivo(atual.texto);
+    const texto = escreverArquivo({ ...arquivo, corpo });
+    if (bytesDoTexto(texto) > LIMITE_DO_ARQUIVO) return notaGrande();
+    const mudou = arquivo.corpo !== corpo;
+    const escrito = mudou
+      ? await gravarNota(acesso, momento, {
+          id: copia.id,
+          caminho: copia.caminho,
+          destino: copia.caminho,
+          soma: copia.soma,
+          texto,
+        })
+      : { soma: copia.soma };
+    const depois: Nota = {
+      ...copia,
+      versao: copia.versao + (mudou ? 1 : 0),
+      soma: escrito.soma,
+      copia_soma: escrito.soma,
+      copia_versao: pedido.entity_id,
+      bytes: bytesDoTexto(texto),
+      primeira_linha: primeiraLinha(lido.documento),
+      alterada: mudou ? momento.agora : copia.alterada,
+    };
+    await persistir(acesso, [{ gravar: daNota(depois) }, ...(await semPendente(acesso, copia.id))]);
+    return aplicado(1, mudou);
+  }
+
+  /** O caderno que fica sem arquivo porque o app os levou continua existindo. */
+  function seguraCaderno(indice: Indice, pasta: string): Mudanca[] {
+    const caderno = pasta ? cadernoDaPasta(indice, pasta) : undefined;
+    return caderno && !caderno.do_app ? [{ gravar: doCaderno({ ...caderno, do_app: true }) }] : [];
+  }
+
+  async function organizarNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const campos = entradaDe(organizacaoDaNota, pedido);
+    if (!campos) return invalido();
+    const { indice, nota, texto } = await comArquivo(acesso, momento, pedido.entity_id);
+    if (!nota || nota.excluida_em !== null) return naoEncontrado();
+
+    const caderno = campos.notebook_id ? indice.cadernos.get(campos.notebook_id) : undefined;
+    if (campos.notebook_id && !caderno) return cadernoIndisponivel();
+    const pasta = campos.notebook_id === undefined ? pastaDe(nota) : (caderno?.pasta ?? "");
+    const vaiMudar = chaveDoCaminho(pasta) !== chaveDoCaminho(pastaDe(nota));
+    const arquivar = campos.archived ?? nota.arquivada;
+    if (!vaiMudar && arquivar === nota.arquivada) return aplicado(nota.versao, false);
+    if (pedido.observed_version !== nota.versao) return desatualizado(nota.versao);
+
+    let depois = nota;
+    if (arquivar !== nota.arquivada) {
+      if (texto === null) return somenteLeitura();
+      const arquivo = lerArquivo(texto);
+      const novo = comCampos(arquivo, {
+        ...(campo(arquivo, "id") === null && { id: nota.id }),
+        ...(campo(arquivo, "criada") === null && { criada: nota.criada }),
+        arquivada: arquivar ? "true" : null,
+      });
+      const conteudo = escreverArquivo({
+        ...novo,
+        cabecalho: novo.cabecalho?.length ? novo.cabecalho : null,
+      });
+      if (bytesDoTexto(conteudo) > LIMITE_DO_ARQUIVO) return notaGrande();
+      const escrito = await gravarNota(acesso, momento, {
+        id: nota.id,
+        caminho: nota.caminho,
+        destino: nota.caminho,
+        soma: nota.soma,
+        texto: conteudo,
+      });
+      depois = {
+        ...depois,
+        soma: escrito.soma,
+        bytes: bytesDoTexto(conteudo),
+        arquivada: arquivar,
+      };
+      // O pendente sai antes da mudança de pasta: se ela falhar, o texto já está no arquivo.
+      await persistir(acesso, [
+        { gravar: daNota({ ...depois, versao: nota.versao + 1, alterada: momento.agora }) },
+        ...(await semPendente(acesso, nota.id)),
+      ]);
+    }
+    if (vaiMudar) {
+      const caminho = await moverPara(indice, depois, pasta, nomeDe(depois), false);
+      depois = {
+        ...depois,
+        caminho,
+        titulo: tituloDoArquivo(
+          lugarDe(caminho).nome,
+          depois.titulo === nomeDe(nota) ? null : depois.titulo,
+        ),
+      };
+    }
+    depois = { ...depois, versao: nota.versao + 1, alterada: momento.agora };
+    await persistir(acesso, [
+      { gravar: daNota(depois) },
+      ...(vaiMudar ? seguraCaderno(indice, pastaDe(nota)) : []),
+    ]);
+    return aplicado(depois.versao);
+  }
+
+  /** Excluir move para `.excluidas/`, na mesma pasta. Nada é apagado sozinho. */
+  async function excluirNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const indice = await carregar(acesso);
+    const nota = indice.notas.get(pedido.entity_id);
+    if (!nota) return naoEncontrado();
+    if (nota.excluida_em !== null) return aplicado(nota.versao, false);
+    if (pedido.observed_version !== nota.versao) return desatualizado(nota.versao);
+    const caminho = await moverPara(indice, nota, pastaDe(nota), nomeDe(nota), true);
+    const depois = { ...nota, caminho, excluida_em: momento.agora, versao: nota.versao + 1 };
+    await persistir(acesso, [{ gravar: daNota(depois) }, ...seguraCaderno(indice, pastaDe(nota))]);
+    return aplicado(depois.versao);
+  }
+
+  async function restaurarNota(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    if (!entradaDe(restauracaoDeNota, pedido)) return invalido();
+    const indice = await carregar(acesso);
+    const nota = indice.notas.get(pedido.entity_id);
+    if (!nota) return naoEncontrado();
+    if (nota.excluida_em === null) return aplicado(nota.versao, false);
+    if (pedido.observed_version !== nota.versao) return desatualizado(nota.versao);
+    const pasta = pastaDe(nota);
+    const caminho = await moverPara(indice, nota, pasta, nomeDe(nota), false);
+    const depois = {
+      ...nota,
+      caminho,
+      excluida_em: null,
+      titulo: nota.titulo === nomeDe(nota) ? lugarDe(caminho).nome : nota.titulo,
+      versao: nota.versao + 1,
+      alterada: momento.agora,
+    };
+    const semCaderno = pasta && !cadernoDaPasta(indice, pasta);
+    await persistir(acesso, [
+      { gravar: daNota(depois) },
+      ...(semCaderno
+        ? [
+            {
+              gravar: doCaderno({
+                id: derivarId(`caderno:${chaveDoCaminho(pasta)}`),
+                versao: 1,
+                pasta,
+                nome: pasta.split("/").join(" / "),
+                criado: momento.agora,
+                do_app: false,
+              }),
+            },
+          ]
+        : []),
+    ]);
+    return aplicado(depois.versao);
+  }
+
+  /** O único apagar de verdade, e só do que já estava excluído quando se pediu. */
+  async function esvaziarNotasExcluidas(acesso: AcessoDaArea) {
+    const indice = await carregar(acesso);
+    const mudancas: Mudanca[] = [];
+    for (const nota of indice.notas.values()) {
+      if (nota.excluida_em === null) continue;
+      try {
+        await porta.apagar(nota.caminho, nota.soma);
+      } catch (erro) {
+        // Mudado por fora depois de excluído: fica.
+        if (codigoDe(erro) === "arquivo_mudou") {
+          sujo = true;
+          continue;
+        }
+        if (codigoDe(erro) !== "nao_encontrado") throw erro;
+      }
+      mudancas.push({ apagar: [NOTA, nota.id] });
+    }
+    await persistir(acesso, mudancas);
+    return aplicado(null, mudancas.length > 0);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Cadernos
+
+  /** A primeira pasta livre entre os cadernos: "Nome", "Nome 2"… */
+  function pastaLivre(indice: Indice, pai: string, nome: string, menos?: string): string {
+    const ocupadas = new Set(
+      [...indice.cadernos.values()]
+        .filter((c) => c.id !== menos)
+        .map((c) => chaveDoCaminho(c.pasta)),
+    );
+    let pasta = "";
+    for (let vez = 1; vez <= TENTATIVAS_DE_NOME; vez++) {
+      pasta = [...(pai ? [pai] : []), numerado(nome, vez)].join("/");
+      if (!ocupadas.has(chaveDoCaminho(pasta))) break;
+    }
+    return pasta;
+  }
+
+  async function criarCaderno(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const campos = entradaDe(novoCaderno, pedido);
+    if (!campos) return invalido();
+    const indice = await carregar(acesso);
+    const existente = indice.cadernos.get(pedido.entity_id);
+    if (existente) {
+      return existente.nome === campos.name ? aplicado(existente.versao, false) : invalido();
+    }
+    const caderno: Caderno = {
+      id: pedido.entity_id,
+      versao: 1,
+      pasta: pastaLivre(indice, "", nomeSeguro(campos.name, "Caderno")),
+      nome: campos.name,
+      criado: momento.agora,
+      do_app: true,
+    };
+    await persistir(acesso, [{ gravar: doCaderno(caderno) }]);
+    return aplicado(1);
+  }
+
+  /** A ponte não renomeia pasta: as notas mudam uma a uma, e uma queda retoma daqui. */
+  async function moverCaderno(
+    acesso: AcessoDaArea,
+    id: string,
+    de: string,
+    para: string,
+    nome: string,
+  ): Promise<number> {
+    const indice = await carregar(acesso);
+    const chave = chaveDoCaminho(de);
+    for (const nota of [...indice.notas.values()]) {
+      if (chaveDoCaminho(pastaDe(nota)) !== chave) continue;
+      const excluida = nota.excluida_em !== null;
+      const caminho = await moverPara(indice, nota, para, nomeDe(nota), excluida);
+      const depois = { ...nota, caminho };
+      indice.notas.set(nota.id, depois);
+      await persistir(acesso, [{ gravar: daNota(depois) }]);
+    }
+    // Uma leitura no meio do caminho pode ter achado a pasta nova como outro caderno.
+    const velhos = [...indice.cadernos.values()].filter(
+      (c) => c.id === id || chaveDoCaminho(c.pasta) === chaveDoCaminho(para),
+    );
+    const antes = velhos.find((c) => c.id === id) ?? velhos[0];
+    const versao = (antes?.versao ?? 0) + 1;
+    await persistir(acesso, [
+      ...velhos.filter((c) => c.id !== id).map((c): Mudanca => ({ apagar: [CADERNO, c.id] })),
+      {
+        gravar: doCaderno({
+          id,
+          versao,
+          pasta: para,
+          nome,
+          criado: antes?.criado ?? new Date(0).toISOString(),
+          do_app: true,
+        }),
+      },
+      { apagar: [RENOME, id] },
+    ]);
+    return versao;
+  }
+
+  async function renomearCaderno(acesso: AcessoDaArea, pedido: PedidoDeFora) {
+    const campos = entradaDe(novoCaderno, pedido);
+    if (!campos) return invalido();
+    const indice = await carregar(acesso);
+    const caderno = indice.cadernos.get(pedido.entity_id);
+    if (!caderno) return naoEncontrado();
+    if (caderno.nome === campos.name) return aplicado(caderno.versao, false);
+    if (pedido.observed_version !== caderno.versao) return desatualizado(caderno.versao);
+
+    // "Pai / Filho" renomeado dentro do mesmo pai muda só a última pasta.
+    const pai = caderno.pasta.split("/").slice(0, -1).join("/");
+    const prefixo = `${pai.split("/").join(" / ")} / `;
+    const dentro = pai !== "" && campos.name.startsWith(prefixo);
+    const pasta = pastaLivre(
+      indice,
+      dentro ? pai : "",
+      nomeSeguro(dentro ? campos.name.slice(prefixo.length) : campos.name, "Caderno"),
+      caderno.id,
+    );
+    if (chaveDoCaminho(pasta) === chaveDoCaminho(caderno.pasta)) {
+      const depois = { ...caderno, nome: campos.name, versao: caderno.versao + 1 };
+      await persistir(acesso, [{ gravar: doCaderno(depois) }]);
+      return aplicado(depois.versao);
+    }
+    await persistir(acesso, [
+      {
+        gravar: registro(RENOME, caderno.id, 1, {
+          de: caderno.pasta,
+          para: pasta,
+          nome: campos.name,
+        }),
+      },
+    ]);
+    try {
+      return aplicado(await moverCaderno(acesso, caderno.id, caderno.pasta, pasta, campos.name));
+    } catch (erro) {
+      concluido = false;
+      throw erro;
+    }
+  }
+
+  async function excluirCaderno(acesso: AcessoDaArea, pedido: PedidoDeFora, momento: Momento) {
+    const campos = entradaDe(exclusaoDeCaderno, pedido);
+    if (!campos) return invalido();
+    const indice = await carregar(acesso);
+    const caderno = indice.cadernos.get(pedido.entity_id);
+    if (!caderno) return aplicado(null, false);
+    const destino = campos.notes_to;
+    const outro = indice.cadernos.get(destino);
+    if (destino !== "quick" && destino !== "trash" && (!outro || outro.id === caderno.id)) {
+      return cadernoIndisponivel();
+    }
+    const chave = chaveDoCaminho(caderno.pasta);
+    for (const nota of [...indice.notas.values()]) {
+      if (chaveDoCaminho(pastaDe(nota)) !== chave) continue;
+      const excluir = destino === "trash" || nota.excluida_em !== null;
+      const caminho = await moverPara(indice, nota, outro?.pasta ?? "", nomeDe(nota), excluir);
+      const saiAgora = excluir && nota.excluida_em === null;
+      const depois = {
+        ...nota,
+        caminho,
+        excluida_em: excluir ? (nota.excluida_em ?? momento.agora) : null,
+        versao: nota.versao + (saiAgora ? 1 : 0),
+      };
+      indice.notas.set(nota.id, depois);
+      await persistir(acesso, [{ gravar: daNota(depois) }]);
+    }
+    await persistir(acesso, [{ apagar: [CADERNO, caderno.id] }]);
+    return aplicado(caderno.versao + 1);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Consultas
+
+  async function nota(acesso: AcessoDaArea, momento: Momento, id: string) {
+    const { indice, nota: achada, texto } = await comArquivo(acesso, momento, id);
+    if (!achada || achada.excluida_em !== null) return null;
+    let conteudo: string | null = null;
+    let motivo = achada.somente_leitura;
+    let lido = texto;
+    if (motivo) {
+      try {
+        lido = (await porta.ler(achada.caminho)).texto;
+      } catch (erro) {
+        if (!["invalido", "somente_leitura", "nao_encontrado"].includes(codigoDe(erro) ?? "")) {
+          throw erro;
+        }
+      }
+    }
+    if (lido !== null) {
+      const arquivo = lerArquivo(lido);
+      const documento = motivo ? null : documentoDoMarkdown(arquivo.corpo);
+      motivo ??= documento ? null : "markdown";
+      conteudo = conteudoDe(arquivo, documento);
+    }
+    const resposta = leituras.nota(linhas(indice, new Map([[id, conteudo]])), { id });
+    return resposta && { ...resposta, ...(motivo && { somente_leitura: motivo }) };
+  }
+
+  function excluidas(indice: Indice): NotasExcluidas {
+    const todas = [...indice.notas.values()]
+      .flatMap((n) => (n.excluida_em === null ? [] : [{ ...n, excluida_em: n.excluida_em }]))
+      .sort((a, b) => b.excluida_em.localeCompare(a.excluida_em) || a.id.localeCompare(b.id));
+    return {
+      items: todas.slice(0, LIMITES.lista).map((n) => ({
+        id: n.id,
+        version: n.versao,
+        title: n.titulo,
+        first_line: n.primeira_linha,
+        deleted_at: n.excluida_em,
+        notebook_name: pastaDe(n)
+          ? (cadernoDaPasta(indice, pastaDe(n))?.nome ?? pastaDe(n).split("/").join(" / "))
+          : null,
+        notebook_deleted: false,
+      })),
+      mais: todas.length > LIMITES.lista,
+    };
+  }
+
+  function consulta<T>(
+    entrada: Validador<T>,
+    responder: (acesso: AcessoDaArea, entrada: T, momento: Momento) => Promise<unknown>,
+  ): ConsultaDeFora {
+    return {
+      entrada,
+      responder: (acesso, lida, momento) =>
+        naFila(async () => {
+          await preparar(acesso, momento);
+          return responder(acesso, lida as T, momento);
+        }),
+    };
+  }
+
+  function comando(
+    tipo: string,
+    executar: (
+      acesso: AcessoDaArea,
+      pedido: PedidoDeFora,
+      momento: Momento,
+    ) => Promise<DecisaoDeFora>,
+  ): ComandoDeFora {
+    return {
+      tipo,
+      executar: (acesso, pedido, momento) =>
+        naFila(async () => {
+          await preparar(acesso, momento);
+          try {
+            return await executar(acesso, pedido, momento);
+          } catch (erro) {
+            const codigo = codigoDe(erro);
+            if (codigo !== "arquivo_mudou" && codigo !== "nao_encontrado") throw erro;
+            // A pasta mudou no meio: o reenvio encontra o índice em dia.
+            sujo = true;
+            throw mudouNaPasta();
+          }
+        }),
+    };
+  }
+
+  return {
+    consultas: {
+      cadernos: consulta(semEntrada, async (acesso) =>
+        leituras.cadernos(linhas(await carregar(acesso))),
+      ),
+      notas: consulta(filtroDeNotas, async (acesso, filtro) =>
+        leituras.notas(linhas(await carregar(acesso)), filtro as Record<string, string>),
+      ),
+      nota: consulta(notaPedida, (acesso, { id }, momento) => nota(acesso, momento, id)),
+      notasExcluidas: consulta(semEntrada, async (acesso) => excluidas(await carregar(acesso))),
+      versoesDaNota: consulta(notaPedida, async (acesso, { id }, momento) => {
+        const lida = (await nota(acesso, momento, id)) as { content: string | null } | null;
+        const indice = await carregar(acesso);
+        return leituras.versoesDaNota(linhas(indice, new Map([[id, lida?.content ?? null]])), {
+          id,
+        });
+      }),
+      sobrasDeVersoes: consulta(semEntrada, async () => ({ items: [] })),
+    },
+    comandos: {
+      criarNota: comando("nota", criarNota),
+      salvarNota: comando("nota", salvarNota),
+      organizarNota: comando("nota", organizarNota),
+      excluirNota: comando("nota", excluirNota),
+      // Desfazer a criação também só move: o arquivo fica em Excluídas.
+      desfazerCriacaoDeNota: comando("nota", excluirNota),
+      restaurarNota: comando("nota", restaurarNota),
+      esvaziarNotasExcluidas: comando("nota", esvaziarNotasExcluidas),
+      criarCaderno: comando("caderno", criarCaderno),
+      renomearCaderno: comando("caderno", renomearCaderno),
+      excluirCaderno: comando("caderno", excluirCaderno),
+      guardarVersaoDaNota: comando("versao_de_nota", guardarVersaoDaNota),
+    },
+  };
+}
