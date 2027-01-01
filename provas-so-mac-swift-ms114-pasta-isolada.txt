@@ -1,0 +1,11 @@
+provas/so-mac-swift-ms114-pasta-isolada (8fb05ee5aec6de065f63c43c5740eb7a9f59ff46): VERMELHO
+minutos: 6
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 324 s, 545 passaram, 1 falharam, 2 pulados
+  DadosLocaisTests.NotesPermissionTests › testFolderAcrossLocalSignatures
+  NotesPermissionTests.swift:22: error: -[DadosLocaisTests.NotesPermissionTests testFolderAcrossLocalSignatures] : XCTAssertTrue failed - Conferir a via da concessão
+  reaberto: controle negado
+  reaberto: painel:134
+  reaberto: concessão Abrir Com
+  reaberto: v1 OK
+  reaberto: v2 OK
