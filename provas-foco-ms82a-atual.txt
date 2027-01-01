@@ -1,0 +1,6 @@
+provas/foco-ms82a-atual (241c130f9a25529b488cd61bf338bd760d613249): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 309 s, 285 passaram, 0 falharam, 78 pulados
+  medida 1x passou {"resposta":"entregue","contagem":{"pedido de documento":1,"início de documento":1,"pedido RSC":1,"pedido detalheDaTarefa":2,"montagem da folha":1},"eventos":["pedido de documento","início de documento","popstate","montagem da folha","pedido detalheDaTarefa","descrição escrita","pedido detalheDaTarefa","popstate","pedido RSC"]}
+  medida 1x passou {"resposta":"falha","contagem":{"pedido de documento":1,"início de documento":1,"pedido RSC":1,"pedido detalheDaTarefa":2,"montagem da folha":1},"eventos":["pedido de documento","início de documento","popstate","montagem da folha","pedido detalheDaTarefa","descrição escrita","pedido detalheDaTarefa","popstate","pedido RSC"]}
