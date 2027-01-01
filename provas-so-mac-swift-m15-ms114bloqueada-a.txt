@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms114bloqueada-a (1b546b726a320606961a821da39f8caae8b1e03b): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
