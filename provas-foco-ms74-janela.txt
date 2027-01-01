@@ -1,0 +1,4 @@
+provas/foco-ms74-janela (f1682b2122684bc655b9971eb46a49945161901b): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 243 s, 80 passaram, 0 falharam, 0 pulados
