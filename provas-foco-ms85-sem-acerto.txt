@@ -1,0 +1,15 @@
+provas/foco-ms85-sem-acerto (51f33793ef60e0a3b0bd25fcf04a9707f325e895): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 14 s, 33 passaram, 6 falharam, 0 pulados
+  1x Notas com arquivo ou pasta que não aceita gravação guarda o texto da nota bloqueada, segue com as outras e grava quando liberada ⇒ FalhaDeDados: a pasta recusou: somente_leitura at falha (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:24:35) at gravavel (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:77:63) at Object.gravar (/home/runner/work/
+  1x Notas com arquivo ou pasta que não aceita gravação reaberto o app, mostra o texto que espera e não o troca pelo do arquivo ⇒ FalhaDeDados: a pasta recusou: somente_leitura at falha (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:24:35) at gravavel (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:77:63) at Object.gravar (/home/runner/work/
+  1x Notas com arquivo ou pasta que não aceita gravação espera a pasta sem permissão de gravação, com nota velha e nova ⇒ FalhaDeDados: a pasta recusou: somente_leitura at falha (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:24:35) at gravavel (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:77:63) at Object.gravar (/home/runner/work/
+  1x Notas com arquivo ou pasta que não aceita gravação tira da fila o caderno que a pasta não deixa criar ou renomear ⇒ FalhaDeDados: a pasta recusou: somente_leitura at falha (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:24:35) at gravavel (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:77:63) at Object.renomearPasta (/home/runne
+  1x Notas com arquivo ou pasta que não aceita gravação renomeia o caderno e esvazia sem parar na excluída bloqueada ⇒ FalhaDeDados: a pasta recusou: somente_leitura at falha (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:24:35) at gravavel (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/pasta-em-memoria.ts:77:63) at Object.mover (/home/runner/work/m
+  1x Notas: excluir, restaurar e esvaziar não regrava a nota que só abre para leitura: a data da exclusão fica no índice ⇒ AssertionError: expected [ 'Tabela.md', 'Casa/Marca.md' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:937:28 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-a
+  diferença: - []
+  diferença: + [
+  diferença: +   "Tabela.md",
+  diferença: +   "Casa/Marca.md",
+  diferença: + ]
