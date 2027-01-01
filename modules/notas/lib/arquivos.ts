@@ -469,6 +469,14 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     return { arquivos, pastas: await porta.pastas(), inacessiveis: [] };
   }
 
+  /** As pastas do Mac. O que não se lê conta como presente: não foi apagado. */
+  async function pastasNoMac(): Promise<string[]> {
+    if (!porta.inventario) return porta.pastas();
+    const { pastas, inacessiveis } = await porta.inventario();
+    fechar(inacessiveis);
+    return [...pastas, ...inacessiveis];
+  }
+
   /** Traz o índice para o que a pasta tem. Pasta inacessível falha antes de mexer em nada. */
   async function varrer(acesso: AcessoDaArea, momento: Momento) {
     const visto = await inventariar();
@@ -1337,7 +1345,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     proprio?: Caderno,
   ): Promise<string> {
     const ocupadas = new Set(
-      [...(await porta.pastas()), ...[...indice.cadernos.values()].map((c) => c.pasta)].map(
+      [...(await pastasNoMac()), ...[...indice.cadernos.values()].map((c) => c.pasta)].map(
         chaveDoCaminho,
       ),
     );
@@ -1363,7 +1371,7 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
       // Já criada antes de a confirmação se perder.
       const jaExiste =
         codigoDe(erro) === "arquivo_mudou" &&
-        (await porta.pastas()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
+        (await pastasNoMac()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
       if (!jaExiste) {
         if (recusou(erro)) await persistir(acesso, [{ apagar: [CRIANDO, id] }]);
         throw erro;
@@ -1405,8 +1413,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
 
   /** Renomeia a pasta, com tudo o que há nela. Só as maiúsculas passam por um nome do meio. */
   async function renomearPasta(de: string, para: string) {
-    const noDisco = new Set((await porta.pastas()).map((pasta) => pasta.normalize("NFC")));
-    const ha = (pasta: string) => noDisco.has(pasta.normalize("NFC"));
+    const noDisco = new Set((await pastasNoMac()).map((pasta) => pasta.normalize("NFC")));
+    const ha = (pasta: string) => noDisco.has(pasta.normalize("NFC")) || fechado(pasta);
     const soMaiusculas = chaveDoCaminho(de) === chaveDoCaminho(para);
     const meio = `${de} (renomeando)`;
     if (ha(de)) {
@@ -1542,8 +1550,8 @@ export function montarArea(porta: PortaDeNotas, leituras: Leituras): AreaDeFora 
     } catch (erro) {
       if (codigoDe(erro) === "invalido") return false;
       // Já tinha saído.
-      const ainda = (await porta.pastas()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
-      if (ainda) throw erro;
+      const ainda = (await pastasNoMac()).some((p) => chaveDoCaminho(p) === chaveDoCaminho(pasta));
+      if (ainda || fechado(pasta)) throw erro;
     }
     return true;
   }

@@ -733,6 +733,17 @@ describe("Notas com parte da pasta sem acesso", () => {
     expect(pasta.texto("Casa/Tintas.md")).toBe(arquivo(id, "azul"));
   });
 
+  it("cria caderno ao lado de uma pasta sem acesso, sem tomar o nome dela", async () => {
+    const { pasta, abrir, criarCaderno } = noMac();
+    pasta.porFora.criarPasta("Casa");
+    pasta.porFora.trancar("Casa");
+    const porta = abrir();
+
+    await criarCaderno(porta, "Casa");
+
+    expect(await nomesDosCadernos(porta)).toEqual(["Casa 2"]);
+  });
+
   it("renomeia o caderno sem mexer nas excluídas que não alcança", async () => {
     const { pasta, abrir, enviar, criar, criarCaderno } = noMac();
     const porta = abrir();
