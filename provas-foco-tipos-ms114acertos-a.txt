@@ -1,0 +1,4 @@
+provas/foco-tipos-ms114acertos-a (87e4b6ef091ab7d3a8bdb0dbea665d579291eeff): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
