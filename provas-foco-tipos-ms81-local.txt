@@ -1,0 +1,50 @@
+provas/foco-tipos-ms81-local (2bdd832806273d1839f96b73eb32151478c6cfcf): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 31 s
+  $ tsc -b
+  apps/mac/local/Provas/check.js(1,23): error TS7006: Parameter 'mode' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(1,29): error TS7006: Parameter 'port' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(3,23): error TS7006: Parameter 'condition' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(3,34): error TS7006: Parameter 'step' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(10,19): error TS7006: Parameter 'ok' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(10,23): error TS7006: Parameter 'step' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(14,17): error TS7006: Parameter 'action' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(15,12): error TS2339: Property 'webkit' does not exist on type 'Window & typeof globalThis'.
+  apps/mac/local/Provas/check.js(22,18): error TS7006: Parameter 'revisao' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(22,27): error TS7006: Parameter 'mudancas' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(23,16): error TS7006: Parameter 'i' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(30,5): error TS2531: Object is possibly 'null'.
+  apps/mac/local/Provas/check.js(41,20): error TS2339: Property 'webkit' does not exist on type 'Window & typeof globalThis'.
+  apps/mac/local/Provas/check.js(66,54): error TS2339: Property 'transferSize' does not exist on type 'PerformanceEntry'.
+  apps/mac/local/Provas/check.js(86,42): error TS7006: Parameter 'line' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(88,41): error TS7006: Parameter 'line' implicitly has an 'any' type.
+  apps/mac/local/Provas/check.js(88,47): error TS7006: Parameter 'i' implicitly has an 'any' type.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1   │ - {"testes":·["apps/mac/tests/porta-local.test.ts",·"apps/mac/tests/app-local.test.ts",·"apps/mac/tests/chave-entre-versoes.test.ts"]}
+        1 │ + {
+        2 │ + ··"testes":·[
+        3 │ + ····"apps/mac/tests/porta-local.test.ts",
+        4 │ + ····"apps/mac/tests/app-local.test.ts",
+        5 │ + ····"apps/mac/tests/chave-entre-versoes.test.ts"
+        6 │ + ··]
+        7 │ + }
+      2 8 │
+  Checked 2517 files in 2s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
