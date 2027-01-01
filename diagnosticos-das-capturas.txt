@@ -1,0 +1,25 @@
+areaHabitos início
+areaHabitos janela aberta
+areaHabitos página pronta
+areaHabitos foto inicio-claro
+areaHabitos foto inicio-grafite
+areaHabitos foto editar-claro
+areaHabitos foto editar-grafite
+areaHabitos foto pausa-claro
+areaHabitos foto pausa-grafite
+areaHabitos criou editou marcou desmarcou pausou retomou arquivou
+areaHabitos OK areaHabitos
+areaRetomar início
+areaRetomar janela aberta
+areaRetomar página pronta
+areaRetomar foto personagem-claro
+areaRetomar foto personagem-grafite
+areaRetomar releu arquivo desarquivou e marcou dois dias
+areaRetomar OK areaRetomar
+areaReabrirHabitos início
+areaReabrirHabitos janela aberta
+areaReabrirHabitos página pronta
+areaReabrirHabitos foto semana-claro
+areaReabrirHabitos foto semana-grafite
+areaReabrirHabitos reabriu com quatro hábitos duas marcas e visual escolhido
+areaReabrirHabitos OK areaReabrirHabitos

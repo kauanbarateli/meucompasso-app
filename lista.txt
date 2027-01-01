@@ -1,0 +1,12 @@
+capturas: 10 · 1.3 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+habitos/editar-claro.png
+habitos/editar-grafite.png
+habitos/inicio-claro.png
+habitos/inicio-grafite.png
+habitos/pausa-claro.png
+habitos/pausa-grafite.png
+habitos/personagem-claro.png
+habitos/personagem-grafite.png
+habitos/semana-claro.png
+habitos/semana-grafite.png
