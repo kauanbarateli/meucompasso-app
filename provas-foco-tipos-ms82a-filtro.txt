@@ -1,0 +1,4 @@
+provas/foco-tipos-ms82a-filtro (41eff9a5d85f63c82c3503ab65c3932ff036986c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 30 s
