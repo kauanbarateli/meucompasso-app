@@ -1,0 +1,8 @@
+capturas: 6 · 0.3 MB
+roteiro: 3 passaram, 0 falharam, 0 pulados
+abertura/banco_ilegivel-claro.png
+abertura/banco_ilegivel-grafite.png
+abertura/chave_perdida-claro.png
+abertura/chave_perdida-grafite.png
+abertura/versao_mais_nova-claro.png
+abertura/versao_mais_nova-grafite.png
