@@ -1,0 +1,4 @@
+provas/foco-ms75-alvos (6868a09bf4f6eae0fb27c242e22edc578bef335a): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 228 s, 36 passaram, 0 falharam, 0 pulados
