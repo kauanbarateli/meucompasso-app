@@ -1,0 +1,4 @@
+provas/foco-ms114-avisos (7a44b050d3deeda52245f67e2f6f3fb8c00ea123): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 15 passaram, 0 falharam, 0 pulados
