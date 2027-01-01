@@ -1,0 +1,50 @@
+provas/foco-tipos-ms85a3 (702c0387ebe74e4add61a680330ae92296e1c361): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 38 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/conta/tests/local.test.ts"]·}
+        │  +                                               +
+  modules/notas/arquivos.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       814  814 │         soma: criado.soma,
+       815  815 │         bytes: bytesDoTexto(texto),
+       816      │ - ······titulo:·tituloDoArquivo(
+       817      │ - ········lugarDe(criado.caminho).nome,
+       818      │ - ········noCabecalho·?·tituloDaCopia·:·null,
+       819      │ - ······),
+            816 │ + ······titulo:·tituloDoArquivo(lugarDe(criado.caminho).nome,·noCabecalho·?·tituloDaCopia·:·null),
+       820  817 │         primeira_linha: primeiraLinha(documento),
+       821  818 │         criada: momento.agora,
+      ········· │
+      1030 1027 │
+      1031 1028 │     /** O texto que a tela ainda tinha depois de um conflito: vai para a mesma cópia. */
+      1032      │ - ··async·function·guardarVersaoDaNota(
+      1033      │ - ····acesso:·AcessoDaArea,
+      1034      │ - ····pedido:·PedidoDeFora,
+      1035      │ - ····momento:·Momento,
+      1036      │ - ··)·{
+           1029 │ + ··async·function·guardarVersaoDaNota(acesso:·AcessoDaArea,·pedido:·PedidoDeFora,·momento:·Momento)·{
+      1037 1030 │       const campos = entradaDe(novaVersaoDaNota, pedido);
+      1038 1031 │       if (!campos) return invalido();
+      ········· │
+      1176 1169 │       const caminho = await moverPara(indice, nota, pastaDe(nota), nomeDe(nota), true);
+      1177 1170 │       const depois = { ...nota, caminho, excluida_em: momento.agora, versao: nota.versao + 1 };
+      1178      │ - ····await·persistir(acesso,·[
+      1179      │ - ······{·gravar:·daNota(depois)·},
+      1180      │ - ······...seguraCaderno(indice,·pastaDe(nota)),
+      1181      │ - ····]);
+           1171 │ + ····await·persistir(acesso,·[{·gravar:·daNota(depois)·},·...seguraCaderno(indice,·pastaDe(nota))]);
+      1182 1172 │       return aplicado(depois.versao);
+      1183 1173 │     }
+  modules/notas/markdown.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      724 724 │     const linhas = escreverCorrido(trechos, estilo).split("\n");
+      725 725 │     return linhas.map((linha) =>
+      726     │ - ····!linha·&&·linhas.length·>·1
+      727     │ - ······?·"<br>"
+      728     │ - ······:·semFormula(escaparComeco(semPerderRecuo(linha))),
+          726 │ + ····!linha·&&·linhas.length·>·1·?·"<br>"·:·semFormula(escaparComeco(semPerderRecuo(linha))),
