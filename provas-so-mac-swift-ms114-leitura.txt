@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms114-leitura (a91628049ec09e1da433065e1cd4ac1c9d88b2e8): VERDE
+minutos: 6
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 303 s, 553 passaram, 0 falharam, 3 pulados
