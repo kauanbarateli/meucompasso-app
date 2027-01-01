@@ -1,0 +1,4 @@
+provas/foco-ms115-cliente (caa31faadd130e40c0a5a0c444570307ec460e8e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 13 s, 21 passaram, 0 falharam, 0 pulados
