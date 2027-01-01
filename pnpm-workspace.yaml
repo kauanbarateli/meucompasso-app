@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - modules/*
+  - packages/*
+
+# Versão exata sempre. Quem instala recebe o que foi verificado.
+saveExact: true
+
+# `pnpm verificar` em um clone limpo instala antes de rodar.
+verifyDepsBeforeRun: install
+
+# O editor de notas precisa de uma cópia só do modelo; duas quebram em execução. As duas
+# versões tinham mais de uma semana quando entraram.
+overrides:
+  prosemirror-model: 1.25.13
+  prosemirror-transform: 1.13.0
