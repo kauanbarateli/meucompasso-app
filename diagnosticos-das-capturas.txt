@@ -1,0 +1,42 @@
+{
+  "stats": {
+    "startTime": "2027-01-01T01:38:08.234Z",
+    "duration": 32021.531000000003,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "dados": [
+    {
+      "nomes": [
+        "troca",
+        "sair-pagina",
+        "troca",
+        "entrar-pagina"
+      ],
+      "menu": true
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "a troca mantém o menu e aceita o segundo destino durante a transição",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "teclado, preferência do sistema e preferência do app trocam sem movimento",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "o atalho abre a janela sem escala e a preferência também impede o deslocamento dos cartões",
+      "status": "expected"
+    },
+    {
+      "projeto": "mac-webkit",
+      "teste": "uma tecla durante a saída abre Tarefas sem esperar a animação",
+      "status": "expected"
+    }
+  ],
+  "falhas": []
+}
