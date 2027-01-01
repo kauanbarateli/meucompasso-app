@@ -29,7 +29,6 @@ import {
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { BarraDeLote, contagemDoLote, useSelecaoMultipla } from "@app/ui/selecao-multipla";
-
 import {
   type MouseEvent,
   type ReactNode,
@@ -63,6 +62,7 @@ import { AvisoDaOrigem } from "./aviso-de-origem.tsx";
 import { Detalhe } from "./detalhe.tsx";
 import { DetalheDeOrigem } from "./detalhe-origem.tsx";
 import type { EscritaDeTarefasNoPainel } from "./escrita-local.ts";
+import { ConfirmarEsvaziamento } from "./esvaziar.tsx";
 import { MovimentoConflito, MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { useSemConta } from "./sem-conta.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
@@ -280,6 +280,7 @@ export function ListaDeTarefas({
   const [conclusao, setConclusao] = useState<Conclusao | null>(null);
   const [loteEmCurso, setLoteEmCurso] = useState(false);
   const [destinoDoLote, setDestinoDoLote] = useState<ColunaDoQuadro | "">("");
+  const esvaziamento = useJanelaAberta<{ acionador: HTMLElement; quantidade: number }>();
   const exclusaoEmLote = useJanelaAberta<HTMLElement>();
   const [resultadoDoLote, setResultadoDoLote] = useState<{
     texto: string;
@@ -877,7 +878,8 @@ export function ListaDeTarefas({
     if (detailWithoutFocus.current === vez) detailWithoutFocus.current = null;
     if (vez === abertura.current) fechar(fechada);
   };
-  const quadroVisivel = visao === "quadro";
+  const excluidasLocais = semConta && filtro === "deleted";
+  const quadroVisivel = visao === "quadro" && !excluidasLocais;
   const dia = hoje?.hoje;
   const dataExtensa = dia ? escreverDia.format(new Date(`${dia}T00:00:00Z`)) : "";
   const ativo = filtro === "done" ? "done" : periodo;
@@ -917,13 +919,15 @@ export function ListaDeTarefas({
           )
       : [];
   const filtradas = periodo ? colecao.flatMap((grupo) => grupo.tarefas) : daOrigem;
-  const ordemSelecionavel = quadroVisivel
-    ? (["open", "in_progress", "done"] as const).flatMap((coluna) =>
-        ordenarColunaDoQuadro(filtradas ?? [], coluna).map((tarefa) => tarefa.id),
-      )
-    : colecao.flatMap(({ tarefas: itens }) =>
-        itens.slice(0, quantidade).map((tarefa) => tarefa.id),
-      );
+  const ordemSelecionavel = excluidasLocais
+    ? []
+    : quadroVisivel
+      ? (["open", "in_progress", "done"] as const).flatMap((coluna) =>
+          ordenarColunaDoQuadro(filtradas ?? [], coluna).map((tarefa) => tarefa.id),
+        )
+      : colecao.flatMap(({ tarefas: itens }) =>
+          itens.slice(0, quantidade).map((tarefa) => tarefa.id),
+        );
   const selecao = useSelecaoMultipla(ordemSelecionavel);
   function executarLoteDaTela<T, R>(
     trabalhos: readonly TrabalhoDeLote<T>[],
@@ -1201,7 +1205,7 @@ export function ListaDeTarefas({
     ? "Você não tem permissão para ver estas tarefas."
     : (erroDeLeitura ?? (!hoje && erroDoDia ? "Não foi possível carregar as tarefas." : null));
   return (
-    <section className="tarefas-lista" data-visao={visao} ref={lista}>
+    <section className="tarefas-lista" data-visao={excluidasLocais ? "lista" : visao} ref={lista}>
       <div className="tarefas-topo">
         <div>
           <h1 ref={cabecalho} tabIndex={-1}>
@@ -1228,18 +1232,53 @@ export function ListaDeTarefas({
           </div>
         </div>
         <AcaoDoCabecalho />
-        <Botao
-          variante="principal"
-          data-comando="tarefas.nova"
-          onClick={criar}
-          disabled={!hoje || bloqueada || semPermissao}
-          aria-describedby={bloqueada ? motivoIndisponivel : undefined}
-          ref={botaoDeNova}
-          {...antesDaCarga}
-        >
-          <Icone nome="mais" /> Nova tarefa
-        </Botao>
+        {excluidasLocais ? (
+          tarefas &&
+          tarefas.length > 0 &&
+          !falhaDaLeitura && (
+            <Botao
+              variante="contorno"
+              disabled={bloqueada || loteEmCurso || semRecibo.length > 0}
+              onClick={(evento) => {
+                if (emEnvio.current.size || pendentes.current.size) return;
+                esvaziamento.abrir({ acionador: evento.currentTarget, quantidade: tarefas.length });
+              }}
+            >
+              <Icone nome="excluir" /> Esvaziar
+            </Botao>
+          )
+        ) : (
+          <Botao
+            variante="principal"
+            data-comando="tarefas.nova"
+            onClick={criar}
+            disabled={!hoje || bloqueada || semPermissao}
+            aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+            ref={botaoDeNova}
+            {...antesDaCarga}
+          >
+            <Icone nome="mais" /> Nova tarefa
+          </Botao>
+        )}
       </div>
+      {esvaziamento.montar(({ acionador, quantidade }, fechar) => (
+        <ConfirmarEsvaziamento
+          acionador={acionador}
+          quantidade={quantidade}
+          retorno={cabecalho}
+          aoFechar={fechar}
+          aoEsvaziar={() => {
+            gravacoes.current++;
+            setExcluida(null);
+            setConclusao(null);
+            setResultadoDoLote(null);
+            selecao.limpar();
+            setTarefas([]);
+            setErro(null);
+            setRevisao((valor) => valor + 1);
+          }}
+        />
+      ))}
       {somenteLeitura && !semPermissao && (
         <p role="status" className="tarefas-rede">
           {podeEscreverLocal ? "Alterações salvas neste Mac" : "Somente leitura"}
@@ -1278,19 +1317,21 @@ export function ListaDeTarefas({
             ))}
           </CampoEscolha>
         </div>
-        <fieldset aria-label="Visualização" className="tarefas-visualizacao">
-          {(["lista", "quadro"] as const).map((modo) => (
-            <BotaoDeVisao
-              key={modo}
-              modo={modo}
-              ativa={visao === modo}
-              escolher={() => {
-                alterarEndereco(navegacao, "visualizacao", modo === "quadro" ? modo : null);
-                setVisao(modo);
-              }}
-            />
-          ))}
-        </fieldset>
+        {!excluidasLocais && (
+          <fieldset aria-label="Visualização" className="tarefas-visualizacao">
+            {(["lista", "quadro"] as const).map((modo) => (
+              <BotaoDeVisao
+                key={modo}
+                modo={modo}
+                ativa={visao === modo}
+                escolher={() => {
+                  alterarEndereco(navegacao, "visualizacao", modo === "quadro" ? modo : null);
+                  setVisao(modo);
+                }}
+              />
+            ))}
+          </fieldset>
+        )}
         <div ref={filtros} className="tarefas-filtros">
           <Botao
             className="tarefas-filtros-abrir"
@@ -1591,7 +1632,11 @@ export function ListaDeTarefas({
             />
           ) : (
             <div className="tarefas-painel">
-              {colecao.length === 0 && <p className="tarefas-vazia">Nenhuma tarefa nesta lista.</p>}
+              {colecao.length === 0 && (
+                <p className="tarefas-vazia" role={excluidasLocais ? "status" : undefined}>
+                  {excluidasLocais ? "Nenhuma tarefa excluída." : "Nenhuma tarefa nesta lista."}
+                </p>
+              )}
               {colecao.map(({ grupo, tarefas: itens }) => (
                 <section className="tarefas-grupo" key={grupo}>
                   <h2>
@@ -1614,22 +1659,24 @@ export function ListaDeTarefas({
                               evento.preventDefault();
                           }}
                         >
-                          <span className="tarefas-selecionar">
-                            <Selecao
-                              somenteCaixa
-                              data-selecao-lote=""
-                              rotulo={`Selecionar ${tarefa.title}`}
-                              checked={selecao.escolhidos.has(tarefa.id)}
-                              onChange={() => {}}
-                              onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
-                              onClick={(evento) =>
-                                selecao.escolher(tarefa.id, {
-                                  intervalo: evento.shiftKey,
-                                  adicionar: true,
-                                })
-                              }
-                            />
-                          </span>
+                          {!excluidasLocais && (
+                            <span className="tarefas-selecionar">
+                              <Selecao
+                                somenteCaixa
+                                data-selecao-lote=""
+                                rotulo={`Selecionar ${tarefa.title}`}
+                                checked={selecao.escolhidos.has(tarefa.id)}
+                                onChange={() => {}}
+                                onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+                                onClick={(evento) =>
+                                  selecao.escolher(tarefa.id, {
+                                    intervalo: evento.shiftKey,
+                                    adicionar: true,
+                                  })
+                                }
+                              />
+                            </span>
+                          )}
                           {filtro !== "deleted" &&
                             tarefa.status !== "cancelled" &&
                             !tarefa.source && (
@@ -1784,16 +1831,18 @@ export function ListaDeTarefas({
                   )}
                 </section>
               ))}
-              <Botao
-                ref={retorno}
-                className="tarefas-adicionar"
-                variante="texto"
-                onClick={criar}
-                disabled={bloqueada}
-                aria-describedby={bloqueada ? motivoIndisponivel : undefined}
-              >
-                <Icone nome="mais" /> Adicionar tarefa
-              </Botao>
+              {!excluidasLocais && (
+                <Botao
+                  ref={retorno}
+                  className="tarefas-adicionar"
+                  variante="texto"
+                  onClick={criar}
+                  disabled={bloqueada}
+                  aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+                >
+                  <Icone nome="mais" /> Adicionar tarefa
+                </Botao>
+              )}
             </div>
           )}
           {levada &&

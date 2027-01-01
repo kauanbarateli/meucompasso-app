@@ -141,7 +141,7 @@ test("Tarefas na janela nativa, reabertura e dez mil no disco", async () => {
     step("network");
     await photos("lista");
     await photos("quadro");
-    for (let i = 0; i < 3; i++) await open(binary, finder, "single");
+    for (let i = 0; i < 5; i++) await open(binary, finder, "single");
     step("seed");
     for (let i = 0; i < 5; i++) await open(binary, finder, "many");
     await photos("cheia");

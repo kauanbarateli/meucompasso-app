@@ -22,11 +22,32 @@ export function abrirDadosDoMac(
   avisar?: (motivo: LocalIssue) => void,
   canal?: CanalDaPonte,
 ): PortaDeDados {
-  return abrirDadosLocais({
+  return medida(abrirDadosLocais({
     conta: ESTE_MAC,
     armazem: localStore(canal, avisar),
     areas: [montarAreaDeTarefas({ excluidasVencem: false }), areaDeAjustes(ESTE_MAC)],
     relogio,
     fuso: () => fuso(Intl.DateTimeFormat().resolvedOptions().timeZone),
-  });
+  }));
+}
+
+/** Só na fotografia de medida: do pedido à confirmação do disco. */
+function medida(porta: PortaDeDados): PortaDeDados {
+  const prova = Reflect.get(globalThis, "webkit")?.messageHandlers?.prova;
+  if (!prova) return porta;
+  const marcar = async <T>(rotulo: string, trabalho: () => Promise<T>) => {
+    const inicio = performance.now();
+    const resultado = await trabalho();
+    prova.postMessage(`${rotulo} ${Math.round(performance.now() - inicio)}`);
+    return resultado;
+  };
+  return {
+    ...porta,
+    consultar: (nome, parametros, opcoes) =>
+      marcar(`consulta ${nome}`, () => porta.consultar(nome, parametros, opcoes)),
+    enviar: (operacao) =>
+      marcar(`grava ${/"command":"(\w+)"/.exec(JSON.stringify(operacao))?.[1]}`, () =>
+        porta.enviar(operacao),
+      ),
+  };
 }

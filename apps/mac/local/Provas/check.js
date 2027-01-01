@@ -197,6 +197,109 @@ const _check = async (mode, port) => {
     assert(done()?.querySelector(".tarefas-abrir")?.textContent === edited, "restaurada na lista");
     return ready();
   }
+  const disk = async () => {
+    const rows = await everything();
+    const tasks = rows.filter((item) => item.id.startsWith("copia.tarefa~"));
+    const deleted = tasks.filter((item) => Object(item.valor).fields.deleted_at).length;
+    const notes = rows.filter((item) => item.id.startsWith("copia.nota~")).length;
+    const places = rows.filter((item) => item.id.startsWith("copia.posicao-da-tarefa~")).length;
+    return { deleted, active: tasks.length - deleted, notes, places };
+  };
+  if (mode === "conta") {
+    await wait(() => !!document.querySelector(".tarefas-abrir"), "lista");
+    mark(`disco ${JSON.stringify(await disk())}`);
+    await read();
+    return mode;
+  }
+  if (mode === "ajustes") {
+    await wait(() => document.querySelectorAll(".tarefas-abrir").length > 100, "lista cheia");
+    const link = document.querySelector('a[href="#ajustes"]');
+    if (!(link instanceof HTMLElement)) throw Error("menu");
+    link.click();
+    const free = () =>
+      document.querySelector("#tema-local")?.getAttribute("aria-disabled") !== "true" &&
+      !!document.querySelector("#tema-local");
+    await wait(free, "ajustes");
+    for (const [selector, value] of [
+      ["#tema-local", "grafite"],
+      ["#tema-local", "claro"],
+      ["#tema-local", "grafite"],
+      ["#capa-local", "farol"],
+      ["#capa-local", "sem_imagem"],
+      ["#capa-local", "gravura_2"],
+    ]) {
+      const field = document.querySelector(selector ?? "");
+      if (!(field instanceof HTMLSelectElement)) throw Error("escolha");
+      field.value = value ?? "";
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await wait(free, "salvar");
+      assert(field.value === value && !document.querySelector('[role="alert"]'), `salvo ${value}`);
+    }
+    return mode;
+  }
+  if (mode === "apaga") {
+    await wait(() => document.querySelectorAll(".tarefas-abrir").length > 100, "lista cheia");
+    let revision = (await read()).data.revisao;
+    const rows = (await everything()).filter((item) => item.id.startsWith("copia.tarefa~"));
+    const when = new Date(Date.now() - 1000).toISOString();
+    for (let start = 10; start < rows.length; start += 250) {
+      const batch = rows.slice(start, start + 250).flatMap((item) => {
+        const value = Object(item.valor);
+        return [
+          {
+            tipo: "gravar",
+            id: item.id,
+            valor: { ...value, version: 2, fields: { ...value.fields, deleted_at: when } },
+          },
+          {
+            tipo: "gravar",
+            id: `copia.posicao-da-tarefa~${value.entity_id}`,
+            valor: {
+              type: "posicao-da-tarefa",
+              entity_id: value.entity_id,
+              version: 1,
+              fields: { position: "a0" },
+            },
+          },
+        ];
+      });
+      const result = await write(revision, batch);
+      if (!result.ok) throw Error(`apaga ${start} ${result.error?.code}`);
+      revision = result.data.revisao;
+    }
+    return mode;
+  }
+  if (mode === "esvazia" || mode === "golpe-2-9001") {
+    await wait(() => !!document.querySelector(".tarefas-abrir"), "lista");
+    const before = await disk();
+    filter("deleted");
+    await wait(() => !!document.querySelector(".tarefas-excluida"), "excluídas");
+    const ask = async () => {
+      await click("Esvaziar");
+      await wait(() => !!document.querySelector("dialog[open] #esvaziar-efeito"), "confirmação");
+    };
+    await ask();
+    mark(`aviso ${document.querySelector("#esvaziar-efeito")?.textContent}`);
+    assert(document.activeElement?.textContent === "Cancelar", "foco em Cancelar");
+    await click("Cancelar");
+    await wait(closed, "cancelar");
+    assert(JSON.stringify(await disk()) === JSON.stringify(before), "cancelar mudou o disco");
+    await ask();
+    const start = performance.now();
+    button("Esvaziar")?.click();
+    await shown(() => closed() && !!document.querySelector(".tarefas-vazia"), "esvaziar");
+    mark(`esvaziou ${before.deleted} em ${Math.round(performance.now() - start)} ms`);
+    const after = await disk();
+    assert(
+      after.deleted === 0 &&
+        after.places === 0 &&
+        after.active === before.active &&
+        after.notes === before.notes,
+      `sobrou ${JSON.stringify(after)}`,
+    );
+    return mode;
+  }
   // Os quatro comandos reais, na tela: criar, editar, concluir e excluir. `comandos-<quantos>-<n>`
   // vai até o fim; em `golpe-<k>-<n>`, o banco encerra o processo antes do COMMIT do comando k+1.
   if (/^(comandos|golpe)-\d+-\d+$/.test(mode)) {
@@ -228,9 +331,42 @@ const _check = async (mode, port) => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     return mode;
   }
-  // Tempo de cada comando com a lista cheia.
-  if (mode === "tempo") {
+  if (mode === "notas") {
     await wait(() => document.querySelectorAll(".tarefas-abrir").length > 100, "lista cheia");
+    let revision = (await read()).data.revisao;
+    for (let start = 0; start < 10000; start += 100) {
+      const batch = Array.from({ length: 100 }, (_, offset) => {
+        const number = start + offset;
+        const id = `01990002-0000-7000-8000-${String(number).padStart(12, "0")}`;
+        return {
+          tipo: "gravar",
+          id: `copia.nota~${id}`,
+          valor: {
+            type: "nota",
+            entity_id: id,
+            version: 1,
+            fields: {
+              title: `Anotação inventada ${number}`,
+              content: "Texto inventado para medir. ".repeat(20),
+            },
+          },
+        };
+      });
+      const result = await write(revision, batch);
+      if (!result.ok || result.data.revisao === revision) throw Error(`notas ${start}`);
+      revision = result.data.revisao;
+    }
+    return mode;
+  }
+  // Tempo de cada comando com a lista cheia.
+  if (mode === "tempo" || mode === "calma") {
+    await wait(() => document.querySelectorAll(".tarefas-abrir").length > 100, "lista cheia");
+    mark("lista na página");
+    const drawn = frame().then(() => mark("dois quadros"));
+    if (mode === "calma") {
+      await drawn;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
     for (let i = 1; i <= 5; i++) {
       await click("Nova tarefa");
       await fill('dialog[open] input[id$="-titulo"]', `Medir a prateleira ${i}`);
@@ -365,6 +501,36 @@ const _check = async (mode, port) => {
     }
   }
   if (mode === "network") {
+    const pages = Reflect.get(window, "webkit").messageHandlers.paginas;
+    const header = { contract: "ponte-mac/v1", type: "copia" };
+    const text = await pages.postMessage({
+      ...header,
+      action: "motorLer",
+      depois: null,
+      revisao: null,
+    });
+    assert(typeof text === "string", "transporte da página");
+    const copy = JSON.parse(text);
+    assert(
+      copy.contract === header.contract &&
+        copy.ok &&
+        copy.data.revisao === snapshot.revisao &&
+        copy.data.linhas.length === snapshot.linhas.length &&
+        copy.data.proxima === snapshot.proxima,
+      "leitura pelos dois canais",
+    );
+    const refused = await pages
+      .postMessage({
+        ...header,
+        action: "motorGravar",
+        revisao: snapshot.revisao,
+        mudancas: [row(1)],
+      })
+      .then(
+        () => false,
+        () => true,
+      );
+    assert(refused && (await read()).data.revisao === snapshot.revisao, "leitura sem escrita");
     for (const response of [
       await send("situacao"),
       await send("motorReceber", {

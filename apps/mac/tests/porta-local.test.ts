@@ -73,3 +73,33 @@ describe("porta do app sem conta", () => {
     });
   });
 });
+
+describe("páginas locais em JSON", () => {
+  it("lê o texto, preserva os escapes e grava só pela ponte comum", async () => {
+    const item = { ...row, valor: { title: 'Hoje "às dez"\n🌱' } };
+    const page = { revisao: revision, linhas: [item], proxima: null };
+    const paginas = { postMessage: vi.fn().mockResolvedValue(JSON.stringify(data(page))) };
+    const ponte = { postMessage: vi.fn().mockResolvedValue(data({ revisao: other })) };
+    vi.stubGlobal("webkit", { messageHandlers: { paginas, ponte } });
+    try {
+      const store = localStore();
+      expect(await store.carregar()).toEqual({ revisao: revision, linhas: [item] });
+      expect(await store.gravar(revision, [{ tipo: "gravar", ...row }])).toBe(other);
+      expect(paginas.postMessage).toHaveBeenCalledTimes(1);
+      expect(ponte.postMessage).toHaveBeenCalledTimes(1);
+      expect(ponte.postMessage.mock.calls[0]?.[0].action).toBe("motorGravar");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("interrompe a leitura se uma página estiver incompleta", async () => {
+    const paginas = { postMessage: vi.fn().mockResolvedValue('{"ok":') };
+    vi.stubGlobal("webkit", { messageHandlers: { paginas } });
+    try {
+      await expect(localStore().carregar()).rejects.toMatchObject({ codigo: "sem_resposta" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

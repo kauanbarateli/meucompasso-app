@@ -1275,6 +1275,7 @@ export function aplicarAparencia(raiz: HTMLElement, escolha: import("./dominio.t
 }
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { gravuraDaConta } from "./lib/capa-gravuras.ts";
 export { ProvedorDeCapaDoPainel, useImagemDaCapa } from "./lib/capa-interface.tsx";
 export type { PortaDeRecorteNativo } from "./lib/recorte-nativo.tsx";
 export { SecaoDeAparencia };

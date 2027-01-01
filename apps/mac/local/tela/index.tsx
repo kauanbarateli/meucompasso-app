@@ -2,10 +2,12 @@ import { lerProduto } from "@app/base/produto";
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { ProvedorDoCliente } from "@app/cliente/interface";
 import { ListaDeTarefas, ProvedorDeTarefas } from "@app/tarefas/interface";
-import { Icone, type LinkNavegacao, MenuLateral } from "@app/ui";
-import { useMemo } from "react";
+import { Icone } from "@app/ui";
+import { Activity, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import type { LocalIssue } from "../pagina/armazem.ts";
 import { ids, relogio } from "../pagina/dados.ts";
+import { AjustesLocais, useAjustes } from "./ajustes.tsx";
+import { type Area, MenuLocal } from "./menu.tsx";
 import "@app/ui/estilos.css";
 import "./tela.css";
 
@@ -17,24 +19,6 @@ const problemas = {
 
 type Entrada =
   { dados: PortaDeDados; falha?: never } | { falha: keyof typeof problemas; dados?: never };
-
-function focarTarefas() {
-  document.querySelector<HTMLElement>("#tarefas h1")?.focus();
-}
-const navegacao = { endereco: "tarefas", irPara: focarTarefas };
-
-const Link: LinkNavegacao = ({ destino, children, ...props }) => (
-  <a
-    {...props}
-    href={destino}
-    onClick={(evento) => {
-      evento.preventDefault();
-      focarTarefas();
-    }}
-  >
-    {children}
-  </a>
-);
 
 // Não expõe uma mensagem técnica da ponte nem oferece recursos da casca com conta.
 function portaLocal(porta: PortaDeDados): PortaDeDados {
@@ -53,22 +37,50 @@ function portaLocal(porta: PortaDeDados): PortaDeDados {
   };
 }
 
-function Tarefas({ porta }: { porta: PortaDeDados }) {
+function focar(area: Area) {
+  document.querySelector<HTMLElement>(`#${area} h1`)?.focus();
+}
+
+function Moldura({ porta }: { porta: PortaDeDados }) {
+  const [area, escolher] = useState<Area>("tarefas");
+  const [navegou, marcar] = useState(false);
   const dados = useMemo(() => portaLocal(porta), [porta]);
+  const ajustes = useAjustes(porta);
+  const irPara = useCallback(
+    (destino: string) => {
+      if (destino !== "ajustes" && destino !== "tarefas") return;
+      if (destino === area) focar(area);
+      else {
+        marcar(true);
+        escolher(destino);
+      }
+    },
+    [area],
+  );
+  const navegacao = useMemo(() => ({ endereco: area, irPara }), [area, irPara]);
+  useLayoutEffect(() => {
+    document.title = area === "tarefas" ? "Tarefas" : "Ajustes";
+    if (navegou) focar(area);
+  }, [area, navegou]);
+
   return (
     <ProvedorDoCliente dados={dados} ids={ids} relogio={relogio} navegacao={navegacao}>
-      <ProvedorDeTarefas semConta>
-        <div className="tarefas-locais">
-          <MenuLateral
-            titulo={lerProduto().nomeCurto}
-            navegacao={Link}
-            itens={[{ href: "#tarefas", rotulo: "Tarefas", icone: "tarefas", atual: true }]}
-          />
+      <div className="tarefas-locais">
+        <MenuLocal area={area} formato={ajustes.valor?.menu.format} irPara={irPara} />
+        {/* Suspende os atalhos de Tarefas sem perder a visualização e os filtros. */}
+        <Activity mode={area === "tarefas" ? "visible" : "hidden"}>
           <main id="tarefas" className="casca-conteudo">
-            <ListaDeTarefas />
+            <ProvedorDeTarefas semConta>
+              <ListaDeTarefas />
+            </ProvedorDeTarefas>
           </main>
-        </div>
-      </ProvedorDeTarefas>
+        </Activity>
+        {area === "ajustes" && (
+          <main id="ajustes" className="casca-conteudo">
+            <AjustesLocais {...ajustes} />
+          </main>
+        )}
+      </div>
     </ProvedorDoCliente>
   );
 }
@@ -84,5 +96,5 @@ export function TelaLocal(entrada: Entrada) {
         </div>
       </main>
     );
-  return <Tarefas porta={entrada.dados} />;
+  return <Moldura porta={entrada.dados} />;
 }

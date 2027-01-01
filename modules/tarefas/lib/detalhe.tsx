@@ -676,7 +676,11 @@ export function Detalhe({
                 {confirmarExclusao && (
                   <section className="tarefa-alerta" aria-labelledby={`${nome}-exclusao`}>
                     <h3 id={`${nome}-exclusao`}>Excluir tarefa?</h3>
-                    <p>Você pode restaurar a tarefa por 30 dias.</p>
+                    <p>
+                      {semConta
+                        ? "Você pode restaurar a tarefa em Excluídas."
+                        : "Você pode restaurar a tarefa por 30 dias."}
+                    </p>
                     <div className="tarefa-acoes">
                       <Botao
                         ref={manterTarefa}
