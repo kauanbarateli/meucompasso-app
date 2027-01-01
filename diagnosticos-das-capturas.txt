@@ -1,0 +1,275 @@
+máquina: Apple M1 (Virtual)
+--- first
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 156
+consulta tarefasDeHoje 136
+consulta tarefasDoSeuDia 137
+grava criarTarefa 52
+consulta tarefasDeHoje 1
+consulta tarefasDeHoje 5
+consulta detalheDaTarefa 2
+consulta detalheDaTarefa 9
+grava editarTarefa 35
+grava concluirTarefa 32
+OK first
+fim first: 0 em 8788 ms
+--- seed
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 32
+consulta tarefasDeHoje 20
+consulta tarefasDoSeuDia 27
+OK seed
+fim seed: 0 em 5916 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 690
+consulta tarefasDeHoje 709
+consulta tarefasDoSeuDia 722
+pede 1
+grava criarTarefa 210
+consulta tarefasDeHoje 52
+mostrou 1 320
+pede 3
+grava concluirTarefa 107
+consulta tarefasDeHoje 95
+mostrou 3 155
+pede 1
+grava criarTarefa 67
+consulta tarefasDeHoje 25
+mostrou 1 123
+consulta tarefasDeHoje 49
+pede 3
+grava concluirTarefa 87
+mostrou 3 114
+pede 1
+grava criarTarefa 44
+consulta tarefasDeHoje 36
+mostrou 1 136
+consulta tarefasDeHoje 48
+pede 3
+grava concluirTarefa 47
+mostrou 3 68
+pede 1
+grava criarTarefa 45
+consulta tarefasDeHoje 27
+mostrou 1 113
+consulta tarefasDeHoje 146
+pede 3
+grava concluirTarefa 24
+mostrou 3 38
+pede 1
+grava criarTarefa 61
+consulta tarefasDeHoje 23
+mostrou 1 116
+consulta tarefasDeHoje 47
+pede 3
+grava concluirTarefa 22
+mostrou 3 62
+OK tempo
+fim tempo: 0 em 6629 ms
+--- notas
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 1026
+consulta tarefasDeHoje 1053
+consulta tarefasDoSeuDia 1072
+OK notas
+fim notas: 0 em 6456 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 1457
+consulta tarefasDeHoje 1485
+consulta tarefasDoSeuDia 1494
+pede 1
+grava criarTarefa 182
+consulta tarefasDeHoje 30
+mostrou 1 259
+pede 3
+grava concluirTarefa 77
+consulta tarefasDeHoje 73
+mostrou 3 114
+pede 1
+grava criarTarefa 53
+consulta tarefasDeHoje 47
+mostrou 1 128
+pede 3
+grava concluirTarefa 131
+consulta tarefasDeHoje 126
+mostrou 3 158
+pede 1
+grava criarTarefa 72
+consulta tarefasDeHoje 21
+mostrou 1 124
+consulta tarefasDeHoje 88
+pede 3
+grava concluirTarefa 92
+mostrou 3 130
+pede 1
+grava criarTarefa 62
+consulta tarefasDeHoje 46
+mostrou 1 143
+pede 3
+grava concluirTarefa 76
+consulta tarefasDeHoje 70
+mostrou 3 170
+pede 1
+grava criarTarefa 40
+consulta tarefasDeHoje 27
+mostrou 1 96
+consulta tarefasDeHoje 40
+pede 3
+grava concluirTarefa 70
+mostrou 3 99
+OK tempo
+fim tempo: 0 em 7165 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 1331
+consulta tarefasDeHoje 1342
+consulta tarefasDoSeuDia 1355
+pede 1
+grava criarTarefa 171
+consulta tarefasDeHoje 35
+mostrou 1 245
+pede 3
+mostrou 3 17
+pede 1
+grava reabrirTarefa 186
+consulta tarefasDeHoje 97
+grava criarTarefa 178
+consulta tarefasDeHoje 48
+mostrou 1 252
+pede 3
+grava concluirTarefa 45
+mostrou 3 95
+consulta tarefasDeHoje 102
+pede 1
+grava criarTarefa 35
+consulta tarefasDeHoje 37
+mostrou 1 104
+consulta tarefasDeHoje 61
+pede 3
+mostrou 3 8
+pede 1
+grava reabrirTarefa 104
+grava criarTarefa 165
+consulta tarefasDeHoje 43
+mostrou 1 251
+pede 3
+grava concluirTarefa 91
+consulta tarefasDeHoje 88
+mostrou 3 156
+pede 1
+grava criarTarefa 32
+consulta tarefasDeHoje 56
+mostrou 1 117
+consulta tarefasDeHoje 91
+pede 3
+mostrou 3 7
+OK tempo
+fim tempo: 0 em 7306 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 1342
+consulta tarefasDeHoje 1387
+consulta tarefasDoSeuDia 1403
+pede 1
+grava criarTarefa 182
+consulta tarefasDeHoje 32
+mostrou 1 264
+pede 3
+mostrou 3 18
+pede 1
+grava reabrirTarefa 180
+consulta tarefasDeHoje 119
+grava criarTarefa 76
+consulta tarefasDeHoje 31
+mostrou 1 203
+consulta tarefasDeHoje 54
+pede 3
+grava concluirTarefa 38
+mostrou 3 86
+pede 1
+grava criarTarefa 30
+consulta tarefasDeHoje 60
+mostrou 1 138
+consulta tarefasDeHoje 49
+pede 3
+mostrou 3 3
+pede 1
+grava reabrirTarefa 102
+grava criarTarefa 85
+consulta tarefasDeHoje 35
+mostrou 1 151
+consulta tarefasDeHoje 50
+pede 3
+grava concluirTarefa 61
+mostrou 3 79
+pede 1
+grava criarTarefa 41
+consulta tarefasDeHoje 21
+mostrou 1 87
+pede 3
+mostrou 3 15
+OK tempo
+fim tempo: 0 em 6839 ms
+--- tempo
+início
+janela aberta
+página pronta
+consulta listaDeTarefas 1431
+consulta tarefasDeHoje 1490
+consulta tarefasDoSeuDia 1507
+pede 1
+grava criarTarefa 202
+consulta tarefasDeHoje 38
+mostrou 1 290
+pede 3
+mostrou 3 17
+pede 1
+grava reabrirTarefa 172
+consulta tarefasDeHoje 93
+grava criarTarefa 48
+consulta tarefasDeHoje 26
+mostrou 1 212
+consulta tarefasDeHoje 76
+pede 3
+grava concluirTarefa 50
+mostrou 3 79
+pede 1
+grava criarTarefa 46
+consulta tarefasDeHoje 49
+mostrou 1 145
+consulta tarefasDeHoje 64
+pede 3
+mostrou 3 5
+pede 1
+grava reabrirTarefa 100
+grava criarTarefa 40
+consulta tarefasDeHoje 20
+mostrou 1 93
+pede 3
+grava concluirTarefa 40
+mostrou 3 93
+consulta tarefasDeHoje 162
+pede 1
+grava criarTarefa 35
+consulta tarefasDeHoje 49
+mostrou 1 126
+pede 3
+mostrou 3 6
+OK tempo
+fim tempo: 0 em 7672 ms
