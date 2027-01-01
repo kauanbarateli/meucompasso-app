@@ -1,0 +1,4 @@
+provas/foco-tipos-ms82a-testes (731e21f312374a637b83bc4625b1601832f81e60): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
