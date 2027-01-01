@@ -1,0 +1,1988 @@
+máquina: Apple M1 (Virtual)
+--- first
+969 início
+2467 janela aberta
+4433 página pronta
+4967 ponte
+4994 disco respondeu
+4997 consulta listaDeTarefas 72
+5000 consulta tarefasDeHoje 54
+5006 consulta tarefasDoSeuDia 58
+5007 consulta perfilDaConta 57
+5014 consulta minhaConta 57
+5014 consulta preferenciaDoMenu 58
+5014 consulta capaDoPainel 58
+5148 ponte
+5168 disco respondeu
+5970 grava criarTarefa 831
+5975 consulta tarefasDeHoje 0
+6154 consulta tarefasDeHoje 7
+6184 consulta detalheDaTarefa 1
+6244 consulta detalheDaTarefa 2
+6244 ponte
+6257 disco respondeu
+6294 grava editarTarefa 50
+6325 ponte
+6327 disco respondeu
+6328 grava concluirTarefa 6
+6400 ponte
+6401 disco respondeu
+6427 OK first
+fim first: 0 em 6431 ms
+--- seed
+160 início
+409 janela aberta
+1891 página pronta
+2205 ponte
+2208 disco respondeu
+2213 consulta listaDeTarefas 21
+2213 consulta tarefasDeHoje 13
+2215 consulta tarefasDoSeuDia 14
+2216 consulta perfilDaConta 14
+2216 consulta minhaConta 14
+2217 consulta preferenciaDoMenu 14
+2217 consulta capaDoPainel 13
+2290 ponte
+2290 disco respondeu
+2307 ponte
+2314 disco respondeu
+2337 ponte
+2345 disco respondeu
+2356 ponte
+2375 disco respondeu
+2388 ponte
+2399 disco respondeu
+2412 ponte
+2423 disco respondeu
+2437 ponte
+2447 disco respondeu
+2456 ponte
+2463 disco respondeu
+2473 ponte
+2491 disco respondeu
+2503 ponte
+2512 disco respondeu
+2521 ponte
+2557 disco respondeu
+2571 ponte
+2592 disco respondeu
+2598 ponte
+2618 disco respondeu
+2630 ponte
+2641 disco respondeu
+2649 ponte
+2661 disco respondeu
+2672 ponte
+2680 disco respondeu
+2694 ponte
+2705 disco respondeu
+2712 ponte
+2729 disco respondeu
+2735 ponte
+2749 disco respondeu
+2755 ponte
+2774 disco respondeu
+2782 ponte
+2798 disco respondeu
+2812 ponte
+2825 disco respondeu
+2872 ponte
+2895 disco respondeu
+2903 ponte
+2908 disco respondeu
+2914 ponte
+2923 disco respondeu
+2934 ponte
+2940 disco respondeu
+2952 ponte
+2980 disco respondeu
+2992 ponte
+2999 disco respondeu
+3007 ponte
+3011 disco respondeu
+3019 ponte
+3025 disco respondeu
+3037 ponte
+3045 disco respondeu
+3052 ponte
+3056 disco respondeu
+3070 ponte
+3081 disco respondeu
+3093 ponte
+3100 disco respondeu
+3111 ponte
+3120 disco respondeu
+3126 ponte
+3131 disco respondeu
+3143 ponte
+3148 disco respondeu
+3155 ponte
+3171 disco respondeu
+3187 ponte
+3202 disco respondeu
+3209 ponte
+3216 disco respondeu
+3222 ponte
+3234 disco respondeu
+3245 ponte
+3253 disco respondeu
+3260 ponte
+3264 disco respondeu
+3271 ponte
+3276 disco respondeu
+3285 ponte
+3294 disco respondeu
+3299 ponte
+3306 disco respondeu
+3313 ponte
+3321 disco respondeu
+3331 ponte
+3339 disco respondeu
+3346 ponte
+3356 disco respondeu
+3369 ponte
+3382 disco respondeu
+3392 ponte
+3403 disco respondeu
+3412 ponte
+3416 disco respondeu
+3429 ponte
+3449 disco respondeu
+3459 ponte
+3466 disco respondeu
+3473 ponte
+3478 disco respondeu
+3489 ponte
+3493 disco respondeu
+3505 ponte
+3511 disco respondeu
+3521 ponte
+3525 disco respondeu
+3535 ponte
+3539 disco respondeu
+3547 ponte
+3552 disco respondeu
+3558 ponte
+3562 disco respondeu
+3572 ponte
+3583 disco respondeu
+3595 ponte
+3603 disco respondeu
+3609 ponte
+3614 disco respondeu
+3624 ponte
+3629 disco respondeu
+3639 ponte
+3643 disco respondeu
+3649 ponte
+3654 disco respondeu
+3663 ponte
+3668 disco respondeu
+3674 ponte
+3683 disco respondeu
+3694 ponte
+3700 disco respondeu
+3706 ponte
+3711 disco respondeu
+3716 ponte
+3721 disco respondeu
+3731 ponte
+3740 disco respondeu
+3751 ponte
+3757 disco respondeu
+3763 ponte
+3770 disco respondeu
+3776 ponte
+3782 disco respondeu
+3794 ponte
+3801 disco respondeu
+3808 ponte
+3819 disco respondeu
+3830 ponte
+3834 disco respondeu
+3843 ponte
+3860 disco respondeu
+3866 ponte
+3881 disco respondeu
+3889 ponte
+3894 disco respondeu
+3901 ponte
+3910 disco respondeu
+3918 ponte
+3927 disco respondeu
+3937 ponte
+3942 disco respondeu
+3950 ponte
+3955 disco respondeu
+3965 ponte
+3974 disco respondeu
+3981 ponte
+3985 disco respondeu
+3999 ponte
+4010 disco respondeu
+4019 ponte
+4024 disco respondeu
+4030 ponte
+4036 disco respondeu
+4045 ponte
+4050 disco respondeu
+4057 ponte
+4061 disco respondeu
+4067 ponte
+4085 disco respondeu
+4099 ponte
+4110 disco respondeu
+4116 ponte
+4123 disco respondeu
+4131 ponte
+4138 disco respondeu
+4151 ponte
+4165 disco respondeu
+4174 ponte
+4182 disco respondeu
+4190 ponte
+4195 disco respondeu
+4204 ponte
+4211 disco respondeu
+4221 OK seed
+fim seed: 0 em 4227 ms
+--- notas
+130 início
+327 janela aberta
+1747 página pronta
+2191 ponte
+2206 disco respondeu
+2262 ponte
+2272 disco respondeu
+2320 ponte
+2325 disco respondeu
+2370 ponte
+2381 disco respondeu
+2427 ponte
+2432 disco respondeu
+2476 ponte
+2481 disco respondeu
+2520 ponte
+2527 disco respondeu
+2572 ponte
+2582 disco respondeu
+2638 ponte
+2646 disco respondeu
+2707 ponte
+2742 disco respondeu
+2798 ponte
+2799 disco respondeu
+2885 consulta listaDeTarefas 714
+2926 consulta tarefasDeHoje 743
+2937 consulta tarefasDoSeuDia 752
+2939 consulta perfilDaConta 752
+2954 consulta minhaConta 766
+2954 consulta preferenciaDoMenu 767
+2954 consulta capaDoPainel 766
+3109 ponte
+3120 disco respondeu
+3261 ponte
+3279 disco respondeu
+3549 ponte
+3565 disco respondeu
+3685 ponte
+3698 disco respondeu
+3707 ponte
+3716 disco respondeu
+3722 ponte
+3731 disco respondeu
+3740 ponte
+3751 disco respondeu
+3761 ponte
+3769 disco respondeu
+3778 ponte
+3784 disco respondeu
+3792 ponte
+3809 disco respondeu
+3814 ponte
+3820 disco respondeu
+3831 ponte
+3837 disco respondeu
+3842 ponte
+3847 disco respondeu
+3862 ponte
+3892 disco respondeu
+3900 ponte
+3909 disco respondeu
+3917 ponte
+3924 disco respondeu
+3934 ponte
+3939 disco respondeu
+3944 ponte
+3950 disco respondeu
+3957 ponte
+3964 disco respondeu
+3972 ponte
+3977 disco respondeu
+3981 ponte
+3989 disco respondeu
+3993 ponte
+3998 disco respondeu
+4003 ponte
+4008 disco respondeu
+4012 ponte
+4017 disco respondeu
+4023 ponte
+4029 disco respondeu
+4035 ponte
+4044 disco respondeu
+4050 ponte
+4055 disco respondeu
+4062 ponte
+4077 disco respondeu
+4087 ponte
+4093 disco respondeu
+4100 ponte
+4112 disco respondeu
+4116 ponte
+4121 disco respondeu
+4129 ponte
+4135 disco respondeu
+4139 ponte
+4145 disco respondeu
+4150 ponte
+4159 disco respondeu
+4163 ponte
+4169 disco respondeu
+4177 ponte
+4183 disco respondeu
+4190 ponte
+4198 disco respondeu
+4207 ponte
+4214 disco respondeu
+4221 ponte
+4229 disco respondeu
+4236 ponte
+4240 disco respondeu
+4249 ponte
+4259 disco respondeu
+4264 ponte
+4269 disco respondeu
+4273 ponte
+4279 disco respondeu
+4294 ponte
+4307 disco respondeu
+4315 ponte
+4323 disco respondeu
+4328 ponte
+4340 disco respondeu
+4347 ponte
+4353 disco respondeu
+4357 ponte
+4364 disco respondeu
+4369 ponte
+4376 disco respondeu
+4380 ponte
+4386 disco respondeu
+4393 ponte
+4397 disco respondeu
+4401 ponte
+4408 disco respondeu
+4414 ponte
+4419 disco respondeu
+4428 ponte
+4433 disco respondeu
+4441 ponte
+4448 disco respondeu
+4452 ponte
+4457 disco respondeu
+4461 ponte
+4465 disco respondeu
+4470 ponte
+4477 disco respondeu
+4486 ponte
+4491 disco respondeu
+4497 ponte
+4502 disco respondeu
+4506 ponte
+4511 disco respondeu
+4515 ponte
+4519 disco respondeu
+4526 ponte
+4531 disco respondeu
+4538 ponte
+4555 disco respondeu
+4559 ponte
+4565 disco respondeu
+4570 ponte
+4587 disco respondeu
+4597 ponte
+4602 disco respondeu
+4606 ponte
+4611 disco respondeu
+4620 ponte
+4626 disco respondeu
+4635 ponte
+4640 disco respondeu
+4644 ponte
+4653 disco respondeu
+4659 ponte
+4664 disco respondeu
+4670 ponte
+4678 disco respondeu
+4684 ponte
+4692 disco respondeu
+4701 ponte
+4707 disco respondeu
+4714 ponte
+4720 disco respondeu
+4726 ponte
+4739 disco respondeu
+4744 ponte
+4749 disco respondeu
+4753 ponte
+4759 disco respondeu
+4766 ponte
+4780 disco respondeu
+4790 ponte
+4809 disco respondeu
+4813 ponte
+4829 disco respondeu
+4836 ponte
+4844 disco respondeu
+4849 ponte
+4861 disco respondeu
+4867 ponte
+4904 disco respondeu
+4911 ponte
+4914 disco respondeu
+4920 ponte
+4928 disco respondeu
+4936 ponte
+4941 disco respondeu
+4945 ponte
+4952 disco respondeu
+4958 ponte
+4962 disco respondeu
+4967 ponte
+4972 disco respondeu
+4976 ponte
+4980 disco respondeu
+4986 ponte
+4996 disco respondeu
+5006 ponte
+5013 disco respondeu
+5021 ponte
+5030 disco respondeu
+5035 ponte
+5044 disco respondeu
+5053 ponte
+5063 disco respondeu
+5068 ponte
+5072 disco respondeu
+5078 ponte
+5084 disco respondeu
+5089 ponte
+5096 disco respondeu
+5109 ponte
+5125 disco respondeu
+5147 OK notas
+fim notas: 0 em 5160 ms
+--- tempo
+228 início
+569 janela aberta
+2093 página pronta
+2534 ponte
+2543 disco respondeu
+2568 ponte
+2575 disco respondeu
+2589 ponte
+2594 disco respondeu
+2617 ponte
+2626 disco respondeu
+2652 ponte
+2659 disco respondeu
+2679 ponte
+2689 disco respondeu
+2710 ponte
+2715 disco respondeu
+2739 ponte
+2745 disco respondeu
+2767 ponte
+2771 disco respondeu
+2795 ponte
+2798 disco respondeu
+2815 ponte
+2818 disco respondeu
+2831 ponte
+2835 disco respondeu
+2861 ponte
+2869 disco respondeu
+2892 ponte
+2900 disco respondeu
+2917 ponte
+2923 disco respondeu
+2942 ponte
+2948 disco respondeu
+2987 ponte
+2994 disco respondeu
+3049 ponte
+3053 disco respondeu
+3095 ponte
+3106 disco respondeu
+3147 ponte
+3158 disco respondeu
+3193 ponte
+3198 disco respondeu
+3249 ponte
+3254 disco respondeu
+3299 ponte
+3306 disco respondeu
+3350 ponte
+3354 disco respondeu
+3398 ponte
+3402 disco respondeu
+3439 ponte
+3440 disco respondeu
+3517 consulta listaDeTarefas 1019
+3543 consulta tarefasDeHoje 1025
+3553 consulta tarefasDoSeuDia 1034
+3556 consulta perfilDaConta 1033
+3558 consulta minhaConta 1035
+3559 consulta preferenciaDoMenu 1035
+3559 consulta capaDoPainel 1034
+3644 lista na página
+3841 pede 1
+3873 ponte
+3882 disco respondeu
+4173 grava criarTarefa 264
+4173 consulta tarefasDeHoje 23
+4181 mostrou 1 339
+4278 dois quadros
+4365 pede 3
+4370 ponte
+4377 disco respondeu
+4486 grava concluirTarefa 127
+4489 consulta tarefasDeHoje 111
+4531 mostrou 3 172
+4637 pede 1
+4647 ponte
+4651 disco respondeu
+4720 grava criarTarefa 67
+4736 consulta tarefasDeHoje 25
+4756 mostrou 1 119
+4887 pede 3
+4908 ponte
+4927 disco respondeu
+4997 grava concluirTarefa 112
+4999 consulta tarefasDeHoje 89
+5017 mostrou 3 132
+5094 pede 1
+5099 ponte
+5104 disco respondeu
+5128 grava criarTarefa 27
+5158 consulta tarefasDeHoje 32
+5173 mostrou 1 79
+5311 consulta tarefasDeHoje 39
+5385 pede 3
+5399 ponte
+5402 disco respondeu
+5416 grava concluirTarefa 36
+5435 mostrou 3 57
+5529 pede 1
+5539 ponte
+5542 disco respondeu
+5585 grava criarTarefa 47
+5621 consulta tarefasDeHoje 39
+5651 mostrou 1 120
+5790 consulta tarefasDeHoje 50
+5869 pede 3
+5871 ponte
+5875 disco respondeu
+5880 grava concluirTarefa 18
+5895 mostrou 3 35
+5975 pede 1
+5981 ponte
+5984 disco respondeu
+6008 grava criarTarefa 30
+6039 consulta tarefasDeHoje 29
+6064 mostrou 1 89
+6204 consulta tarefasDeHoje 42
+6284 pede 3
+6286 ponte
+6290 disco respondeu
+6292 grava concluirTarefa 17
+6314 mostrou 3 39
+6332 OK tempo
+fim tempo: 0 em 6336 ms
+--- calma
+217 início
+837 janela aberta
+2124 página pronta
+2640 ponte
+2650 disco respondeu
+2681 ponte
+2693 disco respondeu
+2702 ponte
+2708 disco respondeu
+2733 ponte
+2742 disco respondeu
+2777 ponte
+2781 disco respondeu
+2798 ponte
+2813 disco respondeu
+2832 ponte
+2842 disco respondeu
+2859 ponte
+2902 disco respondeu
+2933 ponte
+2942 disco respondeu
+2959 ponte
+2970 disco respondeu
+2992 ponte
+2996 disco respondeu
+3025 ponte
+3035 disco respondeu
+3056 ponte
+3064 disco respondeu
+3082 ponte
+3088 disco respondeu
+3106 ponte
+3109 disco respondeu
+3133 ponte
+3139 disco respondeu
+3196 ponte
+3206 disco respondeu
+3269 ponte
+3274 disco respondeu
+3333 ponte
+3339 disco respondeu
+3387 ponte
+3396 disco respondeu
+3439 ponte
+3450 disco respondeu
+3498 ponte
+3503 disco respondeu
+3561 ponte
+3571 disco respondeu
+3633 ponte
+3638 disco respondeu
+3690 ponte
+3697 disco respondeu
+3740 ponte
+3748 disco respondeu
+3864 consulta listaDeTarefas 1252
+3907 consulta tarefasDeHoje 1275
+3922 consulta tarefasDoSeuDia 1289
+3927 consulta perfilDaConta 1293
+3930 consulta minhaConta 1295
+3930 consulta preferenciaDoMenu 1296
+3930 consulta capaDoPainel 1295
+4075 lista na página
+4523 dois quadros
+5715 pede 1
+5736 ponte
+5763 disco respondeu
+5821 grava criarTarefa 94
+5863 consulta tarefasDeHoje 40
+5881 mostrou 1 166
+6091 pede 3
+6092 ponte
+6094 disco respondeu
+6175 grava concluirTarefa 101
+6183 consulta tarefasDeHoje 92
+6206 mostrou 3 134
+6302 pede 1
+6309 ponte
+6320 disco respondeu
+6371 grava criarTarefa 46
+6387 consulta tarefasDeHoje 37
+6409 mostrou 1 108
+6501 pede 3
+6509 ponte
+6515 disco respondeu
+6584 grava concluirTarefa 79
+6585 consulta tarefasDeHoje 69
+6706 mostrou 3 173
+6763 pede 1
+6768 ponte
+6770 disco respondeu
+6802 grava criarTarefa 33
+6813 consulta tarefasDeHoje 15
+6847 mostrou 1 84
+7022 consulta tarefasDeHoje 79
+7086 pede 3
+7090 ponte
+7093 disco respondeu
+7098 grava concluirTarefa 15
+7112 mostrou 3 29
+7202 pede 1
+7206 ponte
+7208 disco respondeu
+7252 grava criarTarefa 27
+7261 consulta tarefasDeHoje 30
+7288 mostrou 1 86
+7422 consulta tarefasDeHoje 31
+7483 pede 3
+7493 ponte
+7497 disco respondeu
+7503 grava concluirTarefa 19
+7551 mostrou 3 47
+7597 pede 1
+7606 ponte
+7609 disco respondeu
+7636 grava criarTarefa 38
+7666 consulta tarefasDeHoje 25
+7705 mostrou 1 108
+7863 consulta tarefasDeHoje 46
+7948 pede 3
+7952 ponte
+7955 disco respondeu
+7967 grava concluirTarefa 22
+7981 mostrou 3 39
+8005 OK calma
+fim calma: 0 em 8017 ms
+--- tempo
+236 início
+802 janela aberta
+2170 página pronta
+2581 ponte
+2584 disco respondeu
+2615 ponte
+2632 disco respondeu
+2648 ponte
+2653 disco respondeu
+2673 ponte
+2678 disco respondeu
+2706 ponte
+2711 disco respondeu
+2733 ponte
+2753 disco respondeu
+2772 ponte
+2781 disco respondeu
+2803 ponte
+2811 disco respondeu
+2843 ponte
+2850 disco respondeu
+2912 ponte
+2917 disco respondeu
+2936 ponte
+2948 disco respondeu
+3180 ponte
+3187 disco respondeu
+3205 ponte
+3209 disco respondeu
+3226 ponte
+3233 disco respondeu
+3246 ponte
+3253 disco respondeu
+3274 ponte
+3285 disco respondeu
+3333 ponte
+3350 disco respondeu
+3397 ponte
+3411 disco respondeu
+3482 ponte
+3500 disco respondeu
+3558 ponte
+3563 disco respondeu
+3609 ponte
+3614 disco respondeu
+3672 ponte
+3683 disco respondeu
+3736 ponte
+3746 disco respondeu
+3781 ponte
+3787 disco respondeu
+3824 ponte
+3832 disco respondeu
+3872 ponte
+3873 disco respondeu
+3959 consulta listaDeTarefas 1410
+3984 consulta tarefasDeHoje 1419
+4001 consulta tarefasDoSeuDia 1434
+4002 consulta perfilDaConta 1433
+4004 consulta minhaConta 1434
+4005 consulta preferenciaDoMenu 1435
+4005 consulta capaDoPainel 1434
+4118 lista na página
+4376 pede 1
+4396 ponte
+4408 disco respondeu
+4784 grava criarTarefa 307
+4784 consulta tarefasDeHoje 37
+4784 mostrou 1 398
+4884 pede 3
+4894 mostrou 3 10
+4894 ponte
+4897 disco respondeu
+5036 pede 1
+5099 grava reabrirTarefa 213
+5110 ponte
+5110 consulta tarefasDeHoje 102
+5111 dois quadros
+5121 disco respondeu
+5228 grava criarTarefa 180
+5265 consulta tarefasDeHoje 43
+5326 mostrou 1 270
+5398 pede 3
+5414 ponte
+5417 disco respondeu
+5533 grava concluirTarefa 120
+5576 mostrou 3 172
+5751 consulta tarefasDeHoje 224
+5769 pede 1
+5781 ponte
+5786 disco respondeu
+5861 grava criarTarefa 72
+5876 consulta tarefasDeHoje 27
+5897 mostrou 1 128
+6106 consulta tarefasDeHoje 110
+6177 pede 3
+6177 mostrou 3 5
+6177 ponte
+6179 disco respondeu
+6271 pede 1
+6293 grava reabrirTarefa 121
+6293 ponte
+6300 disco respondeu
+6312 grava criarTarefa 39
+6341 consulta tarefasDeHoje 27
+6412 mostrou 1 141
+6573 pede 3
+6605 ponte
+6606 disco respondeu
+6677 grava concluirTarefa 92
+6724 mostrou 3 138
+6842 consulta tarefasDeHoje 138
+6842 pede 1
+6843 ponte
+6849 disco respondeu
+6863 grava criarTarefa 26
+6887 consulta tarefasDeHoje 33
+6907 mostrou 1 81
+7110 consulta tarefasDeHoje 61
+7110 pede 3
+7110 mostrou 3 11
+7111 ponte
+7164 OK tempo
+fim tempo: 0 em 7167 ms
+--- calma
+310 início
+745 janela aberta
+2373 página pronta
+2863 ponte
+2868 disco respondeu
+2896 ponte
+2900 disco respondeu
+2920 ponte
+2926 disco respondeu
+2945 ponte
+2954 disco respondeu
+2974 ponte
+2978 disco respondeu
+3001 ponte
+3006 disco respondeu
+3026 ponte
+3030 disco respondeu
+3050 ponte
+3054 disco respondeu
+3071 ponte
+3074 disco respondeu
+3090 ponte
+3095 disco respondeu
+3112 ponte
+3119 disco respondeu
+3140 ponte
+3148 disco respondeu
+3172 ponte
+3177 disco respondeu
+3202 ponte
+3208 disco respondeu
+3233 ponte
+3240 disco respondeu
+3261 ponte
+3271 disco respondeu
+3310 ponte
+3317 disco respondeu
+3372 ponte
+3378 disco respondeu
+3427 ponte
+3435 disco respondeu
+3481 ponte
+3491 disco respondeu
+3538 ponte
+3545 disco respondeu
+3591 ponte
+3598 disco respondeu
+3641 ponte
+3647 disco respondeu
+3691 ponte
+3701 disco respondeu
+3746 ponte
+3756 disco respondeu
+3786 ponte
+3787 disco respondeu
+3882 consulta listaDeTarefas 1042
+3915 consulta tarefasDeHoje 1061
+3929 consulta tarefasDoSeuDia 1076
+3931 consulta perfilDaConta 1075
+3933 consulta minhaConta 1075
+3934 consulta preferenciaDoMenu 1075
+3934 consulta capaDoPainel 1075
+4050 lista na página
+4533 dois quadros
+5785 pede 1
+5796 ponte
+5814 disco respondeu
+5873 grava criarTarefa 82
+5913 consulta tarefasDeHoje 37
+5956 mostrou 1 171
+6142 pede 3
+6151 mostrou 3 15
+6151 ponte
+6158 disco respondeu
+6269 pede 1
+6305 grava reabrirTarefa 165
+6311 ponte
+6314 consulta tarefasDeHoje 64
+6316 disco respondeu
+6375 grava criarTarefa 101
+6392 consulta tarefasDeHoje 19
+6438 mostrou 1 169
+6662 pede 3
+6674 ponte
+6676 disco respondeu
+6781 grava concluirTarefa 117
+6783 consulta tarefasDeHoje 108
+6816 mostrou 3 146
+6892 pede 1
+6901 ponte
+6906 disco respondeu
+6978 grava criarTarefa 62
+6996 consulta tarefasDeHoje 34
+7013 mostrou 1 122
+7096 pede 3
+7112 mostrou 3 7
+7113 ponte
+7124 disco respondeu
+7224 pede 1
+7259 grava reabrirTarefa 163
+7264 ponte
+7265 consulta tarefasDeHoje 67
+7269 disco respondeu
+7372 grava criarTarefa 125
+7410 consulta tarefasDeHoje 39
+7439 mostrou 1 213
+7663 pede 3
+7675 ponte
+7677 disco respondeu
+7719 grava concluirTarefa 50
+7762 mostrou 3 98
+7889 consulta tarefasDeHoje 168
+7898 pede 1
+7913 ponte
+7920 disco respondeu
+7955 grava criarTarefa 52
+7985 consulta tarefasDeHoje 30
+8004 mostrou 1 103
+8166 consulta tarefasDeHoje 36
+8167 pede 3
+8176 mostrou 3 9
+8176 ponte
+8225 OK calma
+fim calma: 0 em 8233 ms
+--- tempo
+279 início
+884 janela aberta
+2289 página pronta
+2759 ponte
+2769 disco respondeu
+2839 ponte
+2846 disco respondeu
+2874 ponte
+2878 disco respondeu
+2903 ponte
+2916 disco respondeu
+2949 ponte
+2959 disco respondeu
+2993 ponte
+3000 disco respondeu
+3018 ponte
+3022 disco respondeu
+3045 ponte
+3054 disco respondeu
+3068 ponte
+3076 disco respondeu
+3089 ponte
+3093 disco respondeu
+3113 ponte
+3117 disco respondeu
+3133 ponte
+3137 disco respondeu
+3162 ponte
+3171 disco respondeu
+3193 ponte
+3196 disco respondeu
+3211 ponte
+3214 disco respondeu
+3227 ponte
+3232 disco respondeu
+3261 ponte
+3266 disco respondeu
+3303 ponte
+3308 disco respondeu
+3346 ponte
+3353 disco respondeu
+3389 ponte
+3394 disco respondeu
+3431 ponte
+3440 disco respondeu
+3482 ponte
+3519 disco respondeu
+3558 ponte
+3568 disco respondeu
+3604 ponte
+3613 disco respondeu
+3651 ponte
+3657 disco respondeu
+3699 ponte
+3700 disco respondeu
+3784 consulta listaDeTarefas 1052
+3823 consulta tarefasDeHoje 1072
+3834 consulta tarefasDoSeuDia 1083
+3836 consulta perfilDaConta 1083
+3838 consulta minhaConta 1085
+3839 consulta preferenciaDoMenu 1084
+3839 consulta capaDoPainel 1085
+3972 lista na página
+4262 pede 1
+4284 ponte
+4289 disco respondeu
+4593 grava criarTarefa 295
+4633 consulta tarefasDeHoje 34
+4633 mostrou 1 371
+4770 dois quadros
+4888 pede 3
+4890 mostrou 3 9
+4890 ponte
+4902 disco respondeu
+5028 pede 1
+5063 grava reabrirTarefa 179
+5076 ponte
+5077 consulta tarefasDeHoje 107
+5079 disco respondeu
+5205 grava criarTarefa 168
+5234 consulta tarefasDeHoje 31
+5263 mostrou 1 230
+5325 pede 3
+5340 ponte
+5342 disco respondeu
+5511 grava concluirTarefa 184
+5513 consulta tarefasDeHoje 122
+5555 mostrou 3 229
+5676 pede 1
+5688 ponte
+5691 disco respondeu
+5737 grava criarTarefa 42
+5757 consulta tarefasDeHoje 21
+5786 mostrou 1 111
+5942 consulta tarefasDeHoje 54
+6023 pede 3
+6035 mostrou 3 14
+6035 ponte
+6060 disco respondeu
+6119 pede 1
+6134 grava reabrirTarefa 115
+6135 ponte
+6139 disco respondeu
+6153 grava criarTarefa 31
+6178 consulta tarefasDeHoje 26
+6255 mostrou 1 137
+6360 pede 3
+6366 ponte
+6368 disco respondeu
+6407 grava concluirTarefa 46
+6461 mostrou 3 87
+6572 consulta tarefasDeHoje 163
+6582 pede 1
+6588 ponte
+6590 disco respondeu
+6619 grava criarTarefa 33
+6641 consulta tarefasDeHoje 23
+6659 mostrou 1 76
+6797 consulta tarefasDeHoje 51
+6886 pede 3
+6887 mostrou 3 7
+6888 ponte
+6915 OK tempo
+fim tempo: 0 em 6918 ms
+--- calma
+253 início
+840 janela aberta
+2067 página pronta
+2489 ponte
+2498 disco respondeu
+2594 ponte
+2605 disco respondeu
+2631 ponte
+2639 disco respondeu
+2659 ponte
+2664 disco respondeu
+2683 ponte
+2690 disco respondeu
+2709 ponte
+2713 disco respondeu
+2735 ponte
+2744 disco respondeu
+2758 ponte
+2764 disco respondeu
+2783 ponte
+2791 disco respondeu
+2818 ponte
+2821 disco respondeu
+2837 ponte
+2841 disco respondeu
+2857 ponte
+2865 disco respondeu
+2885 ponte
+2890 disco respondeu
+2908 ponte
+2918 disco respondeu
+2958 ponte
+2970 disco respondeu
+2996 ponte
+3015 disco respondeu
+3066 ponte
+3075 disco respondeu
+3210 ponte
+3226 disco respondeu
+3279 ponte
+3287 disco respondeu
+3344 ponte
+3352 disco respondeu
+3419 ponte
+3450 disco respondeu
+3486 ponte
+3491 disco respondeu
+3548 ponte
+3557 disco respondeu
+3629 ponte
+3634 disco respondeu
+3683 ponte
+3692 disco respondeu
+3755 ponte
+3757 disco respondeu
+3905 consulta listaDeTarefas 1426
+3934 consulta tarefasDeHoje 1447
+3950 consulta tarefasDoSeuDia 1466
+3953 consulta perfilDaConta 1467
+3956 consulta minhaConta 1469
+3956 consulta preferenciaDoMenu 1470
+3956 consulta capaDoPainel 1470
+4122 lista na página
+4563 dois quadros
+5759 pede 1
+5795 ponte
+5814 disco respondeu
+5855 grava criarTarefa 81
+5886 consulta tarefasDeHoje 35
+5930 mostrou 1 173
+6150 pede 3
+6166 mostrou 3 19
+6166 ponte
+6172 disco respondeu
+6336 pede 1
+6378 grava reabrirTarefa 229
+6394 consulta tarefasDeHoje 98
+6394 ponte
+6397 disco respondeu
+6412 grava criarTarefa 75
+6439 consulta tarefasDeHoje 25
+6546 mostrou 1 207
+6705 consulta tarefasDeHoje 39
+6773 pede 3
+6776 ponte
+6777 disco respondeu
+6804 grava concluirTarefa 28
+6848 mostrou 3 87
+6933 pede 1
+6947 ponte
+6950 disco respondeu
+6998 grava criarTarefa 55
+7031 consulta tarefasDeHoje 36
+7061 mostrou 1 128
+7240 consulta tarefasDeHoje 32
+7241 pede 3
+7245 mostrou 3 5
+7246 ponte
+7251 disco respondeu
+7408 pede 1
+7417 grava reabrirTarefa 175
+7417 ponte
+7419 disco respondeu
+7484 grava criarTarefa 64
+7510 consulta tarefasDeHoje 36
+7540 mostrou 1 132
+7725 consulta tarefasDeHoje 66
+7727 pede 3
+7740 ponte
+7744 disco respondeu
+7860 grava concluirTarefa 122
+7882 mostrou 3 154
+8003 pede 1
+8016 ponte
+8024 disco respondeu
+8079 grava criarTarefa 69
+8128 consulta tarefasDeHoje 51
+8162 mostrou 1 159
+8390 consulta tarefasDeHoje 45
+8392 pede 3
+8404 mostrou 3 12
+8405 ponte
+8406 OK calma
+fim calma: 0 em 8461 ms
+--- tempo
+331 início
+867 janela aberta
+2165 página pronta
+2589 ponte
+2599 disco respondeu
+2622 ponte
+2629 disco respondeu
+2653 ponte
+2663 disco respondeu
+2687 ponte
+2693 disco respondeu
+2709 ponte
+2716 disco respondeu
+2736 ponte
+2740 disco respondeu
+2763 ponte
+2769 disco respondeu
+2783 ponte
+2793 disco respondeu
+2814 ponte
+2817 disco respondeu
+2829 ponte
+2833 disco respondeu
+2852 ponte
+2856 disco respondeu
+2869 ponte
+2880 disco respondeu
+2906 ponte
+2911 disco respondeu
+2931 ponte
+2950 disco respondeu
+2985 ponte
+2989 disco respondeu
+3014 ponte
+3023 disco respondeu
+3053 ponte
+3060 disco respondeu
+3096 ponte
+3100 disco respondeu
+3136 ponte
+3143 disco respondeu
+3182 ponte
+3187 disco respondeu
+3225 ponte
+3230 disco respondeu
+3266 ponte
+3277 disco respondeu
+3319 ponte
+3324 disco respondeu
+3368 ponte
+3374 disco respondeu
+3410 ponte
+3414 disco respondeu
+3461 ponte
+3464 disco respondeu
+3541 consulta listaDeTarefas 980
+3581 consulta tarefasDeHoje 1003
+3594 consulta tarefasDoSeuDia 1014
+3596 consulta perfilDaConta 1013
+3598 consulta minhaConta 1013
+3598 consulta preferenciaDoMenu 1013
+3598 consulta capaDoPainel 1013
+3717 lista na página
+3984 pede 1
+4005 ponte
+4016 disco respondeu
+4281 grava criarTarefa 252
+4281 consulta tarefasDeHoje 22
+4312 mostrou 1 328
+4443 dois quadros
+4535 pede 3
+4540 mostrou 3 8
+4541 ponte
+4546 disco respondeu
+4671 pede 1
+4723 grava reabrirTarefa 192
+4733 consulta tarefasDeHoje 95
+4734 ponte
+4736 disco respondeu
+4839 grava criarTarefa 168
+4867 consulta tarefasDeHoje 22
+4926 mostrou 1 256
+5089 pede 3
+5091 ponte
+5095 disco respondeu
+5267 grava concluirTarefa 181
+5269 consulta tarefasDeHoje 172
+5297 mostrou 3 207
+5393 pede 1
+5399 ponte
+5402 disco respondeu
+5469 grava criarTarefa 58
+5479 consulta tarefasDeHoje 27
+5517 mostrou 1 124
+5683 pede 3
+5683 mostrou 3 9
+5684 ponte
+5687 disco respondeu
+5792 pede 1
+5835 grava reabrirTarefa 166
+5839 ponte
+5841 consulta tarefasDeHoje 82
+5844 disco respondeu
+5946 grava criarTarefa 107
+5946 consulta tarefasDeHoje 30
+5971 mostrou 1 181
+6084 pede 3
+6099 ponte
+6101 disco respondeu
+6143 grava concluirTarefa 45
+6200 mostrou 3 115
+6327 consulta tarefasDeHoje 192
+6348 pede 1
+6349 ponte
+6361 disco respondeu
+6395 grava criarTarefa 44
+6421 consulta tarefasDeHoje 28
+6455 mostrou 1 111
+6643 consulta tarefasDeHoje 53
+6643 pede 3
+6647 mostrou 3 4
+6648 ponte
+6649 OK tempo
+fim tempo: 0 em 6676 ms
+--- calma
+162 início
+491 janela aberta
+2003 página pronta
+2303 ponte
+2311 disco respondeu
+2338 ponte
+2351 disco respondeu
+2372 ponte
+2376 disco respondeu
+2399 ponte
+2404 disco respondeu
+2421 ponte
+2430 disco respondeu
+2453 ponte
+2463 disco respondeu
+2493 ponte
+2496 disco respondeu
+2518 ponte
+2526 disco respondeu
+2541 ponte
+2550 disco respondeu
+2573 ponte
+2578 disco respondeu
+2600 ponte
+2605 disco respondeu
+2629 ponte
+2638 disco respondeu
+2664 ponte
+2670 disco respondeu
+2688 ponte
+2696 disco respondeu
+2723 ponte
+2729 disco respondeu
+2748 ponte
+2760 disco respondeu
+2804 ponte
+2811 disco respondeu
+2856 ponte
+2863 disco respondeu
+2898 ponte
+2905 disco respondeu
+2953 ponte
+2958 disco respondeu
+2998 ponte
+3003 disco respondeu
+3051 ponte
+3063 disco respondeu
+3102 ponte
+3111 disco respondeu
+3148 ponte
+3156 disco respondeu
+3208 ponte
+3217 disco respondeu
+3262 ponte
+3264 disco respondeu
+3377 consulta listaDeTarefas 1094
+3408 consulta tarefasDeHoje 1111
+3442 consulta tarefasDoSeuDia 1143
+3446 consulta perfilDaConta 1143
+3446 consulta minhaConta 1145
+3447 consulta preferenciaDoMenu 1146
+3447 consulta capaDoPainel 1145
+3623 lista na página
+4103 dois quadros
+5328 pede 1
+5338 ponte
+5349 disco respondeu
+5388 grava criarTarefa 47
+5438 consulta tarefasDeHoje 42
+5469 mostrou 1 141
+5625 pede 3
+5640 mostrou 3 15
+5641 ponte
+5644 disco respondeu
+5769 pede 1
+5812 grava reabrirTarefa 169
+5813 ponte
+5818 disco respondeu
+5853 consulta tarefasDeHoje 116
+5859 grava criarTarefa 86
+5880 consulta tarefasDeHoje 23
+5994 mostrou 1 226
+6213 consulta tarefasDeHoje 48
+6213 pede 3
+6214 ponte
+6216 disco respondeu
+6289 grava concluirTarefa 93
+6314 mostrou 3 121
+6404 pede 1
+6410 ponte
+6419 disco respondeu
+6460 grava criarTarefa 42
+6494 consulta tarefasDeHoje 45
+6529 mostrou 1 124
+6754 consulta tarefasDeHoje 35
+6754 pede 3
+6754 mostrou 3 3
+6755 ponte
+6797 disco respondeu
+6826 pede 1
+6858 grava reabrirTarefa 166
+6861 ponte
+6882 disco respondeu
+7006 grava criarTarefa 137
+7006 consulta tarefasDeHoje 25
+7040 mostrou 1 213
+7265 consulta tarefasDeHoje 48
+7267 pede 3
+7283 ponte
+7285 disco respondeu
+7353 grava concluirTarefa 82
+7377 mostrou 3 110
+7470 pede 1
+7475 ponte
+7477 disco respondeu
+7532 grava criarTarefa 55
+7556 consulta tarefasDeHoje 27
+7608 mostrou 1 136
+7803 consulta tarefasDeHoje 47
+7803 pede 3
+7803 mostrou 3 15
+7803 ponte
+7825 OK calma
+fim calma: 0 em 7835 ms
+--- tempo
+214 início
+549 janela aberta
+1988 página pronta
+2393 ponte
+2407 disco respondeu
+2421 ponte
+2430 disco respondeu
+2448 ponte
+2457 disco respondeu
+2470 ponte
+2506 disco respondeu
+2521 ponte
+2534 disco respondeu
+2563 ponte
+2570 disco respondeu
+2590 ponte
+2601 disco respondeu
+2621 ponte
+2627 disco respondeu
+2645 ponte
+2649 disco respondeu
+2670 ponte
+2675 disco respondeu
+2692 ponte
+2696 disco respondeu
+2718 ponte
+2723 disco respondeu
+2737 ponte
+2744 disco respondeu
+2760 ponte
+2764 disco respondeu
+2788 ponte
+2795 disco respondeu
+2818 ponte
+2829 disco respondeu
+2884 ponte
+2892 disco respondeu
+2945 ponte
+2956 disco respondeu
+3010 ponte
+3023 disco respondeu
+3077 ponte
+3086 disco respondeu
+3128 ponte
+3133 disco respondeu
+3173 ponte
+3184 disco respondeu
+3225 ponte
+3233 disco respondeu
+3273 ponte
+3282 disco respondeu
+3386 ponte
+3396 disco respondeu
+3449 ponte
+3451 disco respondeu
+3559 consulta listaDeTarefas 1198
+3609 consulta tarefasDeHoje 1215
+3626 consulta tarefasDoSeuDia 1246
+3630 consulta perfilDaConta 1249
+3632 consulta minhaConta 1251
+3633 consulta preferenciaDoMenu 1252
+3633 consulta capaDoPainel 1251
+3735 lista na página
+3977 pede 1
+3989 ponte
+3995 disco respondeu
+4170 grava criarTarefa 171
+4213 consulta tarefasDeHoje 19
+4221 mostrou 1 232
+4488 dois quadros
+4581 pede 3
+4581 mostrou 3 16
+4582 ponte
+4598 disco respondeu
+4687 pede 1
+4712 grava reabrirTarefa 169
+4725 ponte
+4727 disco respondeu
+4752 consulta tarefasDeHoje 94
+4756 grava criarTarefa 73
+4784 consulta tarefasDeHoje 27
+4890 mostrou 1 209
+5148 consulta tarefasDeHoje 42
+5149 pede 3
+5153 ponte
+5157 disco respondeu
+5274 grava concluirTarefa 123
+5303 mostrou 3 151
+5477 pede 1
+5486 ponte
+5488 disco respondeu
+5527 grava criarTarefa 40
+5547 consulta tarefasDeHoje 24
+5569 mostrou 1 94
+5760 consulta tarefasDeHoje 49
+5760 pede 3
+5763 mostrou 3 5
+5764 ponte
+5766 disco respondeu
+5925 pede 1
+6018 grava reabrirTarefa 180
+6023 ponte
+6028 disco respondeu
+6089 grava criarTarefa 118
+6139 consulta tarefasDeHoje 62
+6139 mostrou 1 214
+6386 consulta tarefasDeHoje 50
+6386 pede 3
+6387 ponte
+6390 disco respondeu
+6491 grava concluirTarefa 117
+6508 mostrou 3 142
+6676 pede 1
+6676 ponte
+6679 disco respondeu
+6707 grava criarTarefa 35
+6727 consulta tarefasDeHoje 21
+6771 mostrou 1 103
+6954 consulta tarefasDeHoje 57
+6955 pede 3
+6960 mostrou 3 4
+6960 ponte
+6984 OK tempo
+fim tempo: 0 em 6993 ms
+--- calma
+181 início
+556 janela aberta
+1885 página pronta
+2356 ponte
+2361 disco respondeu
+2377 ponte
+2381 disco respondeu
+2396 ponte
+2399 disco respondeu
+2412 ponte
+2417 disco respondeu
+2430 ponte
+2434 disco respondeu
+2448 ponte
+2451 disco respondeu
+2467 ponte
+2471 disco respondeu
+2490 ponte
+2494 disco respondeu
+2518 ponte
+2523 disco respondeu
+2537 ponte
+2540 disco respondeu
+2554 ponte
+2559 disco respondeu
+2574 ponte
+2578 disco respondeu
+2596 ponte
+2601 disco respondeu
+2622 ponte
+2626 disco respondeu
+2640 ponte
+2645 disco respondeu
+2658 ponte
+2669 disco respondeu
+2703 ponte
+2710 disco respondeu
+2758 ponte
+2763 disco respondeu
+2795 ponte
+2803 disco respondeu
+2841 ponte
+2848 disco respondeu
+2895 ponte
+2905 disco respondeu
+2946 ponte
+2956 disco respondeu
+2994 ponte
+3000 disco respondeu
+3049 ponte
+3057 disco respondeu
+3096 ponte
+3105 disco respondeu
+3145 ponte
+3147 disco respondeu
+3236 consulta listaDeTarefas 918
+3268 consulta tarefasDeHoje 937
+3282 consulta tarefasDoSeuDia 952
+3286 consulta perfilDaConta 955
+3288 consulta minhaConta 957
+3289 consulta preferenciaDoMenu 958
+3289 consulta capaDoPainel 958
+3416 lista na página
+3836 dois quadros
+5060 pede 1
+5075 ponte
+5079 disco respondeu
+5132 grava criarTarefa 62
+5161 consulta tarefasDeHoje 32
+5189 mostrou 1 128
+5374 pede 3
+5381 mostrou 3 10
+5382 ponte
+5386 disco respondeu
+5502 pede 1
+5525 grava reabrirTarefa 151
+5557 ponte
+5560 consulta tarefasDeHoje 81
+5562 disco respondeu
+5620 grava criarTarefa 117
+5651 consulta tarefasDeHoje 26
+5675 mostrou 1 173
+5720 pede 3
+5727 ponte
+5732 disco respondeu
+5910 grava concluirTarefa 188
+5915 consulta tarefasDeHoje 120
+5962 mostrou 3 242
+6121 pede 1
+6127 ponte
+6132 disco respondeu
+6172 grava criarTarefa 43
+6195 consulta tarefasDeHoje 28
+6220 mostrou 1 100
+6382 consulta tarefasDeHoje 43
+6472 pede 3
+6474 mostrou 3 6
+6475 ponte
+6479 disco respondeu
+6563 pede 1
+6567 grava reabrirTarefa 97
+6569 ponte
+6572 disco respondeu
+6600 grava criarTarefa 36
+6626 consulta tarefasDeHoje 25
+6672 mostrou 1 108
+6816 pede 3
+6826 ponte
+6832 disco respondeu
+6870 grava concluirTarefa 45
+6909 mostrou 3 93
+7060 consulta tarefasDeHoje 192
+7077 pede 1
+7079 ponte
+7082 disco respondeu
+7109 grava criarTarefa 30
+7133 consulta tarefasDeHoje 26
+7164 mostrou 1 90
+7378 consulta tarefasDeHoje 66
+7378 pede 3
+7378 mostrou 3 4
+7379 ponte
+7394 OK calma
+fim calma: 0 em 7402 ms
+--- tempo
+147 início
+406 janela aberta
+1822 página pronta
+2231 ponte
+2237 disco respondeu
+2253 ponte
+2262 disco respondeu
+2276 ponte
+2280 disco respondeu
+2293 ponte
+2297 disco respondeu
+2313 ponte
+2322 disco respondeu
+2342 ponte
+2346 disco respondeu
+2358 ponte
+2363 disco respondeu
+2382 ponte
+2386 disco respondeu
+2401 ponte
+2409 disco respondeu
+2424 ponte
+2430 disco respondeu
+2443 ponte
+2451 disco respondeu
+2464 ponte
+2473 disco respondeu
+2490 ponte
+2494 disco respondeu
+2511 ponte
+2516 disco respondeu
+2532 ponte
+2535 disco respondeu
+2559 ponte
+2567 disco respondeu
+2610 ponte
+2618 disco respondeu
+2658 ponte
+2669 disco respondeu
+2715 ponte
+2723 disco respondeu
+2771 ponte
+2779 disco respondeu
+2812 ponte
+2820 disco respondeu
+2852 ponte
+2859 disco respondeu
+2893 ponte
+2898 disco respondeu
+2933 ponte
+2938 disco respondeu
+2983 ponte
+2989 disco respondeu
+3037 ponte
+3039 disco respondeu
+3134 consulta listaDeTarefas 925
+3173 consulta tarefasDeHoje 948
+3197 consulta tarefasDoSeuDia 970
+3198 consulta perfilDaConta 971
+3200 consulta minhaConta 972
+3200 consulta preferenciaDoMenu 972
+3201 consulta capaDoPainel 972
+3358 lista na página
+3612 pede 1
+3644 ponte
+3648 disco respondeu
+3885 grava criarTarefa 232
+3895 consulta tarefasDeHoje 22
+3899 mostrou 1 288
+4062 dois quadros
+4160 pede 3
+4169 mostrou 3 20
+4170 ponte
+4174 disco respondeu
+4302 pede 1
+4325 grava reabrirTarefa 170
+4330 ponte
+4334 consulta tarefasDeHoje 86
+4335 disco respondeu
+4405 grava criarTarefa 92
+4453 consulta tarefasDeHoje 57
+4487 mostrou 1 184
+4625 pede 3
+4642 ponte
+4645 disco respondeu
+4766 grava concluirTarefa 143
+4768 consulta tarefasDeHoje 123
+4801 mostrou 3 172
+4910 pede 1
+4921 ponte
+4925 disco respondeu
+4972 grava criarTarefa 51
+4987 consulta tarefasDeHoje 22
+5010 mostrou 1 101
+5136 pede 3
+5142 mostrou 3 5
+5142 ponte
+5145 disco respondeu
+5253 pede 1
+5275 grava reabrirTarefa 138
+5278 ponte
+5281 consulta tarefasDeHoje 59
+5286 disco respondeu
+5331 grava criarTarefa 60
+5346 consulta tarefasDeHoje 28
+5383 mostrou 1 129
+5558 consulta tarefasDeHoje 47
+5559 pede 3
+5565 ponte
+5568 disco respondeu
+5670 grava concluirTarefa 110
+5687 mostrou 3 128
+5786 pede 1
+5790 ponte
+5792 disco respondeu
+5828 grava criarTarefa 32
+5844 consulta tarefasDeHoje 23
+5891 mostrou 1 105
+6115 consulta tarefasDeHoje 52
+6117 pede 3
+6122 mostrou 3 5
+6122 ponte
+6144 OK tempo
+fim tempo: 0 em 6154 ms
+--- calma
+245 início
+843 janela aberta
+2010 página pronta
+2421 ponte
+2427 disco respondeu
+2450 ponte
+2459 disco respondeu
+2485 ponte
+2488 disco respondeu
+2507 ponte
+2511 disco respondeu
+2532 ponte
+2539 disco respondeu
+2554 ponte
+2562 disco respondeu
+2599 ponte
+2601 disco respondeu
+2620 ponte
+2626 disco respondeu
+2645 ponte
+2651 disco respondeu
+2673 ponte
+2677 disco respondeu
+2699 ponte
+2704 disco respondeu
+2717 ponte
+2721 disco respondeu
+2737 ponte
+2744 disco respondeu
+2760 ponte
+2766 disco respondeu
+2785 ponte
+2792 disco respondeu
+2816 ponte
+2827 disco respondeu
+2866 ponte
+2874 disco respondeu
+2923 ponte
+2930 disco respondeu
+2966 ponte
+2970 disco respondeu
+3015 ponte
+3020 disco respondeu
+3057 ponte
+3063 disco respondeu
+3114 ponte
+3119 disco respondeu
+3156 ponte
+3164 disco respondeu
+3212 ponte
+3217 disco respondeu
+3261 ponte
+3268 disco respondeu
+3303 ponte
+3305 disco respondeu
+3419 consulta listaDeTarefas 1031
+3465 consulta tarefasDeHoje 1059
+3484 consulta tarefasDoSeuDia 1077
+3486 consulta perfilDaConta 1078
+3488 consulta minhaConta 1079
+3489 consulta preferenciaDoMenu 1080
+3489 consulta capaDoPainel 1079
+3648 lista na página
+4070 dois quadros
+5312 pede 1
+5326 ponte
+5329 disco respondeu
+5407 grava criarTarefa 82
+5440 consulta tarefasDeHoje 33
+5494 mostrou 1 182
+5692 pede 3
+5700 mostrou 3 14
+5700 ponte
+5704 disco respondeu
+6055 pede 1
+6055 grava reabrirTarefa 331
+6055 consulta tarefasDeHoje 176
+6055 ponte
+6058 disco respondeu
+6152 grava criarTarefa 203
+6188 consulta tarefasDeHoje 40
+6231 mostrou 1 303
+6337 pede 3
+6350 ponte
+6354 disco respondeu
+6490 grava concluirTarefa 143
+6586 mostrou 3 251
+6783 consulta tarefasDeHoje 288
+6820 pede 1
+6829 ponte
+6834 disco respondeu
+6883 grava criarTarefa 51
+6922 consulta tarefasDeHoje 44
+6989 mostrou 1 168
+7306 consulta tarefasDeHoje 67
+7310 pede 3
+7343 mostrou 3 17
+7343 ponte
+7347 disco respondeu
+7590 pede 1
+7608 grava reabrirTarefa 296
+7608 ponte
+7612 disco respondeu
+7681 grava criarTarefa 89
+7702 consulta tarefasDeHoje 19
+7738 mostrou 1 148
+7967 pede 3
+7968 ponte
+7972 disco respondeu
+8079 grava concluirTarefa 117
+8079 consulta tarefasDeHoje 115
+8097 mostrou 3 141
+8255 pede 1
+8266 ponte
+8272 disco respondeu
+8312 grava criarTarefa 51
+8340 consulta tarefasDeHoje 30
+8384 mostrou 1 130
+8567 pede 3
+8577 mostrou 3 15
+8578 ponte
+8603 OK calma
+fim calma: 0 em 8609 ms
