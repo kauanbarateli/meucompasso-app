@@ -1,0 +1,4 @@
+provas/so-mac-casca-juntanotas (dc70e703ed3e3db03fc7ca3497d56323b36f3a92): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
