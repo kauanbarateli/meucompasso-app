@@ -1,0 +1,290 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 24 falharam, 0 pulados
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › claro · menu, lista, detalhe, quadro e movimento por teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › claro · menu, lista, detalhe, quadro e movimento por teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › claro · erro ao criar, repetir, concluir, reabrir, excluir e restaurar
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › claro · erro ao criar, repetir, concluir, reabrir, excluir e restaurar
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › claro · preserva título e descrição na edição · erro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › claro · preserva título e descrição na edição · erro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › claro · preserva título e descrição na edição · antiga
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › claro · preserva título e descrição na edição · antiga
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › claro · vazio, carregando e três impedimentos
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › claro · vazio, carregando e três impedimentos
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › claro · 10 mil tarefas, rolagem e expansão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › claro · 10 mil tarefas, rolagem e expansão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › grafite · menu, lista, detalhe, quadro e movimento por teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › grafite · menu, lista, detalhe, quadro e movimento por teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › grafite · erro ao criar, repetir, concluir, reabrir, excluir e restaurar
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › grafite · erro ao criar, repetir, concluir, reabrir, excluir e restaurar
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › grafite · preserva título e descrição na edição · erro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › grafite · preserva título e descrição na edição · erro
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › grafite · preserva título e descrição na edição · antiga
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › grafite · preserva título e descrição na edição · antiga
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › grafite · vazio, carregando e três impedimentos
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › grafite · vazio, carregando e três impedimentos
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [memoria] mc30-01ms82ainicio.spec.ts › grafite · 10 mil tarefas, rolagem e expansão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
+vermelho: [safari] mc30-01ms82ainicio.spec.ts › grafite · 10 mil tarefas, rolagem e expansão
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('h1')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" locator('h1') with timeout 5000ms
+  - waiting for locator('h1')
+
