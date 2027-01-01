@@ -1,0 +1,9 @@
+{
+  "access_token": "acesso_sintetico_exemplo",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "renovacao_sintetica_exemplo",
+  "scope": "openid offline_access",
+  "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+  "device_id": "Xt-Smw98E6djYbPIq29D3kfy5rcWG2NXs0Uf_c3Bii4"
+}
