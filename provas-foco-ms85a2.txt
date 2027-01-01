@@ -1,0 +1,14 @@
+provas/foco-ms85a2 (3d779a157855cadc3d66d75006695e415f29c7a2): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 15 s, 119 passaram, 1 falharam, 0 pulados
+  1x o que o editor tem vai e volta com documentos sorteados, do jeito que o editor os guarda ⇒ AssertionError: expected [ …(5) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/markdown.test.ts:193:20 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
+  diferença: - []
+  diferença: + [
+  diferença: +   "[{\"type\":\"quote\",\"content\":[{\"text\":\"~]%\"},{\"text\":\".`:a\\\"\",\"link\":\"https://exemplo.test/pagina\",\"bold\":true},{\"text\":\"a)< \"}]},{\"type\":\"ordered_list\",\"items\":[[{\
+  diferença: +   "[{\"type\":\"bullet_list\",\"items\":[[{\"text\":\"\\n\"},{\"text\":\"<a\\thttps://a.b/c_d]\",\"bold\":true},{\"text\":\"\\n\"}]]},{\"type\":\"bullet_list\",\"items\":[[{\"text\":\"😀+-\\\\https:
+  diferença: +   "[{\"type\":\"bullet_list\",\"items\":[[{\"text\":\"$*-%\",\"bold\":true},{\"text\":\"\\n\"},{\"text\":\"$_\",\"bold\":true},{\"text\":\"\\n\"}],[],[{\"text\":\"\\t%>%\\t(😀<`;\"},{\"text\":\"a!😀
+  diferença: +   "[{\"type\":\"quote\",\"content\":[{\"text\":\"https://a.b/c_d-\",\"link\":\"https://exemplo.test/pagina\",\"bold\":true},{\"text\":\"\\n\"},{\"text\":\"a'\",\"link\":\"https://exemplo.test/pagina
+  diferença: +   "[{\"type\":\"quote\",\"content\":[]},{\"type\":\"heading\",\"level\":2,\"content\":[{\"text\":\"%]a*-\\t=+<_&&#32;\"},{\"text\":\";a\",\"bold\":true},{\"text\":\"<br>:-)((a~)&1\"}]},{\"type\":\"p
+  diferença: + ]
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":86,"hoje_ms":26,"criar_ms":13,"editar_ms":14,"mover_ms":59}
