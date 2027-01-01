@@ -1,0 +1,202 @@
+/* Medidas do quadro "Painel · Primeiro painel" e das janelas de tarefa. */
+.tarefas-de-hoje {
+  min-height: 332px;
+}
+
+.tarefas-de-hoje .item-lista-origem:empty {
+  display: none;
+}
+
+.tarefas-vazio {
+  display: grid;
+  justify-items: start;
+  gap: var(--mc-space-4);
+}
+
+.tarefas-vazio p {
+  color: var(--mc-texto-apoio);
+}
+
+.tarefas-desatualizadas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+
+.dialogo-corpo p.tarefa-contexto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-13);
+  margin-top: var(--mc-space-4);
+  margin-bottom: var(--mc-space-4);
+}
+
+/*
+ * O vão que a janela já tem até o rodapé pela altura mínima, guardado para quando um aviso ou um
+ * erro a faz crescer. Sem eles, nada muda.
+ */
+.dialogo-corpo.tarefa-nova {
+  padding-bottom: calc(var(--mc-space-28) + var(--mc-space-2));
+}
+
+/* O texto do seletor alinha com o começo do campo. */
+.tarefa-contexto .campo--linha {
+  margin-left: calc(-1 * var(--mc-space-4));
+}
+
+.dialogo-corpo.tarefa-salva {
+  gap: calc(var(--mc-space-24) + var(--mc-space-2));
+  margin-top: calc(-1 * var(--mc-space-15));
+  padding-bottom: calc(var(--mc-space-28) + var(--mc-space-2));
+}
+
+/* Título sem espaço nenhum quebra onde precisar, sem alargar a janela. */
+.dialogo-corpo.tarefa-salva {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tarefa-salva p {
+  overflow-wrap: anywhere;
+}
+
+.botao.tarefa-voltar {
+  justify-content: flex-start;
+  gap: var(--mc-space-13);
+  min-height: 54px;
+  margin-right: calc(-1 * var(--mc-space-11));
+  margin-left: calc(-1 * var(--mc-space-11));
+  /* O contorno transparente do botão conta 1 em cada lado: o check cai em 12 e a seta, em 416. */
+  padding: 0 var(--mc-size-16) 0 var(--mc-space-11);
+  border-radius: var(--mc-radius-10);
+  color: var(--mc-estado-confirmado);
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+  line-height: var(--mc-size-20);
+}
+
+.tarefa-avancar {
+  margin-left: auto;
+  color: var(--mc-texto-discreto);
+}
+
+/* A tarefa de antes existe: é notícia, e não erro. */
+.tarefa-aviso {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-explicacao);
+  letter-spacing: var(--mc-type-explicacao-tracking);
+}
+
+/* Quadro 5-162: 8 entre rótulo e campo, 25 até as ações, 22 entre elas. */
+.primeira-tarefa {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+
+.primeira-tarefa .campo {
+  gap: var(--mc-space-8);
+}
+
+/* 25 depois do campo: os 8 do vão e mais 17. */
+.primeira-tarefa-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-22);
+  margin-top: calc(var(--mc-space-16) + var(--mc-stroke-1));
+}
+
+.primeira-tarefa-acoes .botao[type="submit"] {
+  min-width: 167px;
+  min-height: calc(var(--mc-size-40) + var(--mc-space-3));
+}
+
+.botao.primeira-tarefa-pular {
+  min-width: 136px;
+  color: var(--mc-texto-apoio);
+}
+
+.menu-contador {
+  margin-left: auto;
+  margin-right: var(--mc-space-2);
+  flex: 0 0 auto;
+  min-width: var(--mc-size-19);
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-legenda-forte);
+  letter-spacing: var(--mc-type-legenda-forte-tracking);
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .tarefas-de-hoje .bloco-cabecalho:has(.bloco-contador) {
+    display: grid;
+    grid-template-areas:
+      "icone titulo acao"
+      ". contador progresso";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--mc-space-4) var(--mc-space-12);
+    height: auto;
+    min-height: var(--mc-size-61);
+    padding: var(--mc-space-8) 0;
+  }
+  .tarefas-de-hoje .bloco-cabecalho > .icone {
+    grid-area: icone;
+  }
+  .tarefas-de-hoje .bloco-cabecalho > h3 {
+    grid-area: titulo;
+    white-space: nowrap;
+  }
+  .tarefas-de-hoje .bloco-contador {
+    grid-area: contador;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .tarefas-de-hoje .bloco-cabecalho progress {
+    grid-area: progresso;
+    margin: 0;
+    justify-self: end;
+  }
+  .tarefas-de-hoje .bloco-acao {
+    grid-area: acao;
+    margin: 0;
+  }
+}
+
+.resumo-tarefas-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-space-3);
+}
+.resumo-tarefas-lista .botao {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--mc-space-12);
+  min-height: 54px;
+  text-align: left;
+}
+.resumo-tarefas-lista .botao span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.resumo-tarefas-lista .botao .icone:last-child {
+  color: var(--mc-texto-discreto);
+}
+.tarefas-sugestao-reserva {
+  margin: var(--mc-space-24) var(--mc-space-8) 0;
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-superficie-botao);
+}
+.tarefas-sugestao-reserva p {
+  margin: 0 0 var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.tarefas-sugestao-reserva p:first-child {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+}
