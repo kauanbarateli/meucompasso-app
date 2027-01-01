@@ -1,0 +1,11 @@
+.prova-local {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: var(--mc-space-32);
+}
+
+.prova-local > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+}
