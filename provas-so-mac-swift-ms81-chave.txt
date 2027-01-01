@@ -1,0 +1,9 @@
+provas/so-mac-swift-ms81-chave (6d1a4ccee40ba79cb0783bb1aab494c5a4699005): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 295 s, 535 passaram, 1 falharam, 1 pulados
+  AcessoTests.LocalSigningTests › testReadAcrossTwoLocalSignatures
+  LocalSigningTests.swift:22: error: -[AcessoTests.LocalSigningTests testReadAcrossTwoLocalSignatures] : XCTAssertEqual failed: ("v1 gravou e conferiu
+  reaberto: v1 gravou e conferiu
+  reaberto: v1 leu sem interação
+  reaberto: v2 OSStatus=-25293 interação necessária=false
