@@ -1,0 +1,50 @@
+provas/foco-tipos-ms85a5 (031d3b9efab7570cc9e500b82f035423a1f4c479): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 39 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/notas/local.ts:20:3 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Several of these imports are unused.
+      18 │ import { montarArea } from "./lib/arquivos.ts";
+      19 │ import type {
+    > 20 │   CadernoNoAparelho,
+         │   ^^^^^^^^^^^^^^^^^
+      21 │   LinhasDeNotas,
+      22 │   NotaNoAparelho,
+    i Unused imports might be the result of an incomplete refactoring.
+    i Unsafe fix: Remove the unused imports.
+       18  18 │   import { montarArea } from "./lib/arquivos.ts";
+       19  19 │   import type {
+       20     │ - ··CadernoNoAparelho,
+       21  20 │     LinhasDeNotas,
+       22  21 │     NotaNoAparelho,
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/conta/tests/local.test.ts"]·}
+        │  +                                               +
+  modules/notas/lib/arquivos.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1480 1480 │           const lida = (await nota(acesso, momento, id)) as { content: string | null } | null;
+      1481 1481 │           const indice = await carregar(acesso);
+      1482      │ - ········return·leituras.versoesDaNota(linhas(indice,·new·Map([[id,·lida?.content·??·null]])),·{·id·});
+           1482 │ + ········return·leituras.versoesDaNota(linhas(indice,·new·Map([[id,·lida?.content·??·null]])),·{
+           1483 │ + ··········id,
+           1484 │ + ········});
+      1483 1485 │         }),
+      1484 1486 │         sobrasDeVersoes: consulta(semEntrada, async () => ({ items: [] })),
+  modules/notas/tests/arquivos.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+        4   4 │   import { relogioControlado } from "@app/base/relogio";
+        5   5 │   import { fuso, instante } from "@app/base/tempo";
+        6     │ - import·{
+        7     │ - ··type·Comando,
+        8     │ - ··criarOperacao,
+        9     │ - ··FalhaDeDados,
+       10     │ - ··type·PortaDeDados,
+       11     │ - }·from·"@app/cliente/dados";
+            6 │ + import·{·type·Comando,·criarOperacao,·FalhaDeDados,·type·PortaDeDados·}·from·"@app/cliente/dados";
+       12   7 │   import { abrirDadosLocais } from "@app/cliente/local";
+       13   8 │   import { describe, expect, it } from "vitest";
+  Checked 2542 files in 2s. No fixes applied.
+  Found 3 errors.
