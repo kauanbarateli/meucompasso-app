@@ -1,4 +1,4 @@
-provas/so-mac-swift-junta84 (56b1d27d91676cd22338fb66842be38ba41e265c): VERMELHO
-minutos: 0
+provas/so-mac-swift-junta84 (411a810715765bc963e13339cb7cf45d31816fdd): VERDE
+minutos: 5
 Só o Mac (swift): o Linux não rodou nesta rodada
-sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+swift: success, 277 s, 545 passaram, 0 falharam, 2 pulados
