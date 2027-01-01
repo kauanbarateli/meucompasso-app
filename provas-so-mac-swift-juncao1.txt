@@ -1,0 +1,4 @@
+provas/so-mac-swift-juncao1 (71f44488a697cc41e0eb3194e44c59ac47141889): VERDE
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 273 s, 539 passaram, 0 falharam, 2 pulados
