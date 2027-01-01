@@ -1,0 +1,4 @@
+provas/foco-tipos-ms114b-area (c40f12ada8e91542621e230f9e91315966ec83ec): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
