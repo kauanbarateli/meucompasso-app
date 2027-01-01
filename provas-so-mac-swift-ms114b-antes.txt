@@ -1,0 +1,8 @@
+provas/so-mac-swift-ms114b-antes (e0e105ea75feaa00834795db3ba2153d0047d13b): VERMELHO
+minutos: 6
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 303 s, 554 passaram, 2 falharam, 3 pulados
+  NoteFilesTests.MarkdownTests › testNeverEntersAnUnsupportedDirectory
+  NoteFilesTests.MarkdownTests › testUnsupportedNamesDoNotHideValidNotes
+  MarkdownTests.swift:37: error: -[NoteFilesTests.MarkdownTests testNeverEntersAnUnsupportedDirectory] : XCTAssertEqual failed: threw error "invalid"
+  MarkdownTests.swift:28: error: -[NoteFilesTests.MarkdownTests testUnsupportedNamesDoNotHideValidNotes] : XCTAssertEqual failed: ("["A B.md", "Sol.md"]") is not equal to ("["Sol.md"]")
