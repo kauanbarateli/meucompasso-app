@@ -1,0 +1,4 @@
+provas/so-mac-casca-ms85b-menu (367d53e0ea3eb041ea6081a226228b4b0cbafa06): VERDE
+minutos: 6
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 316 s, 234 passaram, 0 falharam, 4 pulados
