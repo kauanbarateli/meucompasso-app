@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms114acertos-a (070f1d4068806af75bd54f25de737d597703a3cd): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
