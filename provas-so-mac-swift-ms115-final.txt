@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms115-final (2b853dd301632edf6327099eb1116e41a1feb347): VERDE
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 292 s, 565 passaram, 0 falharam, 3 pulados
