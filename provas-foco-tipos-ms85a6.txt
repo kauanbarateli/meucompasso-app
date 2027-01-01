@@ -1,0 +1,50 @@
+provas/foco-tipos-ms85a6 (7a058bf37fa265bc3e8821fdfa6fadc721be3414): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/conta/tests/local.test.ts"]·}
+        │  +                                               +
+  modules/notas/lib/arquivos.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1481 1481 │           const indice = await carregar(acesso);
+      1482 1482 │           return leituras.versoesDaNota(linhas(indice, new Map([[id, lida?.content ?? null]])), {
+      1483      │ - ············id,
+      1484      │ - ··········});
+           1483 │ + ··········id,
+           1484 │ + ········});
+      1485 1485 │         }),
+      1486 1486 │         sobrasDeVersoes: consulta(semEntrada, async () => ({ items: [] })),
+  modules/notas/local.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       17  17 │   import { type Documento, lerDocumento, primeiraLinha, textoDoDocumento } from "./dominio.ts";
+       18  18 │   import { montarArea } from "./lib/arquivos.ts";
+       19     │ - import·type·{
+       20     │ - ··LinhasDeNotas,
+       21     │ - ··NotaNoAparelho,
+       22     │ - ··VersaoNoAparelho,
+       23     │ - }·from·"./lib/linhas.ts";
+           19 │ + import·type·{·LinhasDeNotas,·NotaNoAparelho,·VersaoNoAparelho·}·from·"./lib/linhas.ts";
+       24  20 │   import type { PortaDeNotas } from "./lib/pasta.ts";
+       25  21 │
+  Checked 2542 files in 1972ms. No fixes applied.
+  Found 3 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
