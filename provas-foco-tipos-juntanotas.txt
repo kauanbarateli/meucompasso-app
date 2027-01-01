@@ -1,0 +1,4 @@
+provas/foco-tipos-juntanotas (315cbfc2ba39d367bdeba0023b0d2baf1801b23c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 34 s
