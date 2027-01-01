@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-ms73-inteiro (f0ed70f28057c3c31701df13328e244813414ee8): VERDE
+minutos: 6
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 347 s, 19 passaram, 0 falharam, 1 pulados
