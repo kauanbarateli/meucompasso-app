@@ -1,0 +1,93 @@
+// @vitest-environment node
+import { notasDoMac } from "@app/cliente/mac";
+import { expect, it, vi } from "vitest";
+
+const header = { contract: "ponte-mac/v1", type: "notas" };
+const ok = (data: unknown) => ({ contract: header.contract, ok: true, data });
+const soma = "a".repeat(64);
+const caminho = "Caderno/Sol.md";
+const nota = { caminho, bytes: 4, soma };
+
+it("consulta, escolhe e mostra sem indicar uma pasta do Mac", async () => {
+  const pasta = { estado: "disponivel", nome: "Notas", interna: false };
+  const postMessage = vi.fn().mockResolvedValueOnce(ok(pasta)).mockResolvedValue(ok(null));
+  const api = notasDoMac({ postMessage });
+  expect(await api.situacao()).toEqual(pasta);
+  expect(await api.escolher()).toBeNull();
+  await api.mostrar();
+  expect(postMessage.mock.calls).toEqual(
+    ["situacao", "escolher", "mostrar"].map((action) => [{ ...header, action }]),
+  );
+});
+
+it("lê a última página e preserva uma letra dividida entre dois blocos", async () => {
+  const id = "01990000-0000-7000-8000-000000000011";
+  const outra = { ...nota, caminho: ".excluidas/Outra.md" };
+  const postMessage = vi
+    .fn()
+    .mockResolvedValueOnce(ok({ arquivos: [nota], proxima: id }))
+    .mockResolvedValueOnce(ok({ arquivos: [outra], proxima: null }))
+    .mockResolvedValueOnce(ok({ soma, bytes: 4, conteudo: "8J8=" }))
+    .mockResolvedValueOnce(ok({ soma, bytes: 4, conteudo: "jIo=" }));
+  const api = notasDoMac({ postMessage });
+  expect(await api.listar()).toEqual([nota, outra]);
+  expect(await api.ler(caminho)).toEqual({ texto: "🌊", soma, bytes: 4 });
+  expect(postMessage.mock.calls.at(-1)).toEqual([
+    { ...header, action: "ler", caminho, inicio: 2, soma },
+  ]);
+});
+
+it("só cria com soma nula, move e apaga com a soma que viu", async () => {
+  const postMessage = vi.fn().mockResolvedValueOnce(ok({ soma })).mockResolvedValue(ok(null));
+  const api = notasDoMac({ postMessage });
+  const destino = ".excluidas/Sol.md";
+  expect(await api.gravar(caminho, "🌊", null)).toEqual({ soma });
+  await api.mover(caminho, destino, soma);
+  await api.apagar(destino, soma);
+  expect(postMessage.mock.calls).toEqual([
+    [{ ...header, action: "gravar", caminho, conteudo: "8J+Mig==", soma: null }],
+    [{ ...header, action: "mover", caminho, destino, soma }],
+    [{ ...header, action: "apagar", caminho: destino, soma }],
+  ]);
+});
+
+it("recusa caminho externo, exclusão de ativa e escrita acima de 512 KiB antes da ponte", async () => {
+  const postMessage = vi.fn();
+  const api = notasDoMac({ postMessage });
+  for (const path of ["../A.md", "/A.md", "a/../A.md", "c//A.md", "a.txt", ".obsidian/A.md"]) {
+    await expect(api.ler(path)).rejects.toMatchObject({ codigo: "invalido" });
+    await expect(api.mover(caminho, path, soma)).rejects.toMatchObject({ codigo: "invalido" });
+  }
+  await expect(api.apagar(caminho, soma)).rejects.toMatchObject({ codigo: "invalido" });
+  await expect(api.gravar(caminho, "á".repeat(262145), soma)).rejects.toMatchObject({
+    codigo: "somente_leitura",
+  });
+  expect(postMessage).not.toHaveBeenCalled();
+});
+
+it("não converte pasta ausente em lista vazia nem repete a gravação em conflito", async () => {
+  const postMessage = vi.fn();
+  const api = notasDoMac({ postMessage });
+  for (const code of ["pasta_ausente", "arquivo_mudou"]) {
+    postMessage.mockResolvedValueOnce({
+      contract: header.contract,
+      ok: false,
+      error: { code, message: "Aviso" },
+    });
+    await expect(
+      code === "pasta_ausente" ? api.listar() : api.gravar(caminho, "Outra", soma),
+    ).rejects.toMatchObject({ codigo: code });
+  }
+  expect(postMessage).toHaveBeenCalledTimes(2);
+});
+
+it("descarta lista inválida e blocos de duas versões", async () => {
+  const postMessage = vi
+    .fn()
+    .mockResolvedValueOnce(ok({ arquivos: [{ ...nota, caminho: "/A.md" }], proxima: null }))
+    .mockResolvedValueOnce(ok({ soma, bytes: 4, conteudo: "8J8=" }))
+    .mockResolvedValueOnce(ok({ soma: "b".repeat(64), bytes: 4, conteudo: "jIo=" }));
+  const api = notasDoMac({ postMessage });
+  await expect(api.listar()).rejects.toMatchObject({ codigo: "sem_resposta" });
+  await expect(api.ler(caminho)).rejects.toMatchObject({ codigo: "arquivo_mudou" });
+});
