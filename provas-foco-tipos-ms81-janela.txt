@@ -1,0 +1,4 @@
+provas/foco-tipos-ms81-janela (17a185834bd69cf846af129d522acdf768d25757): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 28 s
