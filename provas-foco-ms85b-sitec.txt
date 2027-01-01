@@ -1,0 +1,4 @@
+provas/foco-ms85b-sitec (cfd0483a56654d6c86c3832ddb46be1f0a634b0b): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 252 s, 267 passaram, 0 falharam, 27 pulados
