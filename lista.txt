@@ -1,0 +1,102 @@
+capturas: 44 · 4.4 MB
+roteiro: 8 passaram, 4 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms84bgui.spec.ts › Excluídas · claro · cancelar, falhar, repetir e conferir o disco
+Error: expect(locator).toBeFocused() failed
+
+Locator:  locator('#tarefas h1')
+Expected: focused
+Received: inactive
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeFocused" locator('#tarefas h1') with timeout 5000ms
+  - waiting for locator('#tarefas h1')
+    14 × locator resolved to <h1 tabindex="-1">Tarefas</h1>
+       - unexpected value "inactive"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms84bgui.spec.ts › Excluídas · claro · cancelar, falhar, repetir e conferir o disco
+Error: expect(locator).toBeFocused() failed
+
+Locator:  locator('#tarefas h1')
+Expected: focused
+Received: inactive
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeFocused" locator('#tarefas h1') with timeout 5000ms
+  - waiting for locator('#tarefas h1')
+    14 × locator resolved to <h1 tabindex="-1">Tarefas</h1>
+       - unexpected value "inactive"
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms84bgui.spec.ts › Excluídas · grafite · cancelar, falhar, repetir e conferir o disco
+Error: expect(locator).toBeFocused() failed
+
+Locator:  locator('#tarefas h1')
+Expected: focused
+Received: inactive
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeFocused" locator('#tarefas h1') with timeout 5000ms
+  - waiting for locator('#tarefas h1')
+    14 × locator resolved to <h1 tabindex="-1">Tarefas</h1>
+       - unexpected value "inactive"
+
+vermelho: [safari] tarefas-moldura-mc30-01ms84bgui.spec.ts › Excluídas · grafite · cancelar, falhar, repetir e conferir o disco
+Error: expect(locator).toBeFocused() failed
+
+Locator:  locator('#tarefas h1')
+Expected: focused
+Received: inactive
+Timeout:  5000ms
+
+Call log:
+  - Expect "toBeFocused" locator('#tarefas h1') with timeout 5000ms
+  - waiting for locator('#tarefas h1')
+    14 × locator resolved to <h1 tabindex="-1">Tarefas</h1>
+       - unexpected value "inactive"
+
+moldura/memoria-claro-borda-aberto.png
+moldura/memoria-claro-borda.png
+moldura/memoria-claro-capsula.png
+moldura/memoria-claro-confirmar.png
+moldura/memoria-claro-estreita.png
+moldura/memoria-claro-excluidas.png
+moldura/memoria-claro-indice.png
+moldura/memoria-claro-tarefas.png
+moldura/memoria-claro-veleiro-aberto.png
+moldura/memoria-claro-veleiro.png
+moldura/memoria-falha.png
+moldura/memoria-grafite-borda-aberto.png
+moldura/memoria-grafite-borda.png
+moldura/memoria-grafite-capsula.png
+moldura/memoria-grafite-confirmar.png
+moldura/memoria-grafite-estreita.png
+moldura/memoria-grafite-excluidas.png
+moldura/memoria-grafite-indice.png
+moldura/memoria-grafite-tarefas.png
+moldura/memoria-grafite-veleiro-aberto.png
+moldura/memoria-grafite-veleiro.png
+moldura/memoria-teclado.png
+moldura/safari-claro-borda-aberto.png
+moldura/safari-claro-borda.png
+moldura/safari-claro-capsula.png
+moldura/safari-claro-confirmar.png
+moldura/safari-claro-estreita.png
+moldura/safari-claro-excluidas.png
+moldura/safari-claro-indice.png
+moldura/safari-claro-tarefas.png
+moldura/safari-claro-veleiro-aberto.png
+moldura/safari-claro-veleiro.png
+moldura/safari-falha.png
+moldura/safari-grafite-borda-aberto.png
+moldura/safari-grafite-borda.png
+moldura/safari-grafite-capsula.png
+moldura/safari-grafite-confirmar.png
+moldura/safari-grafite-estreita.png
+moldura/safari-grafite-excluidas.png
+moldura/safari-grafite-indice.png
+moldura/safari-grafite-tarefas.png
+moldura/safari-grafite-veleiro-aberto.png
+moldura/safari-grafite-veleiro.png
+moldura/safari-teclado.png
