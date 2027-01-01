@@ -1,0 +1,4 @@
+provas/foco-ms85c (639a23ad0ae7b0894523af16ff80a5a5b5f754ba): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 22 s, 611 passaram, 0 falharam, 7 pulados
