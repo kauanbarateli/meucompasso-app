@@ -1,0 +1,30 @@
+{
+  "name": "@app/clickup",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dominio": "./dominio.ts",
+    "./servidor": "./servidor.ts",
+    "./contrato": "./contrato.ts",
+    "./interface": "./interface.tsx"
+  },
+  "dependencies": {
+    "@app/conectores": "workspace:*",
+    "@app/base": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "@app/projetos": "workspace:*",
+    "kysely": "0.29.10",
+    "zod": "4.6.7",
+    "@app/tarefas": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@app/conta": "workspace:*",
+    "@app/testes": "workspace:*",
+    "@types/react": "19.3.4"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}
