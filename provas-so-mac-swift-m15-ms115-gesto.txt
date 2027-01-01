@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms115-gesto (d282de380cc99974e7c167622727ef2c4e4c5385): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
