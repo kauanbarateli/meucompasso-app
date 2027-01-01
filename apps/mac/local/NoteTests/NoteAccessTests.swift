@@ -133,6 +133,40 @@ final class NoteAccessTests: XCTestCase {
         }
     }
 
+    func testReadOnlyAPFSVolumeAllowsReadingButRefusesChanges() throws {
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else {
+            throw XCTSkip("Volume sintético só no Mac do GitHub")
+        }
+        let base = try fixture()
+        let source = base.appendingPathComponent("Origem")
+        let mount = base.appendingPathComponent("Montagem")
+        let image = base.appendingPathComponent("Leitura.dmg").path
+        for dir in [source, mount] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        }
+        let text = Data("Sem alteração".utf8)
+        let origin = try NoteFolder(source)
+        let hash = try origin.write("A.md", data: text, expected: nil)
+        _ = try origin.write(".excluidas/B.md", data: text, expected: nil)
+        let tool = "/usr/bin/hdiutil"
+        try runTool(tool, ["create", "-quiet", "-fs", "APFS", "-size", "128m", "-volname", "Leitura",
+                           "-srcfolder", source.path, "-format", "UDRO", image])
+        try runTool(tool, ["attach", "-quiet", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount.path, image])
+        defer { _ = try? runTool(tool, ["detach", "-quiet", mount.path]) }
+        let folder = try NoteFolder(mount)
+        XCTAssertThrowsError(try folder.write("A.md", data: Data(), expected: hash)) {
+            XCTAssertEqual($0 as? NoteError, .readOnly)
+        }
+        XCTAssertThrowsError(try folder.move("A.md", to: "C.md", expected: hash)) {
+            XCTAssertEqual($0 as? NoteError, .readOnly)
+        }
+        XCTAssertThrowsError(try folder.delete(".excluidas/B.md", expected: hash)) {
+            XCTAssertEqual($0 as? NoteError, .readOnly)
+        }
+        XCTAssertEqual(try folder.read("A.md").block, text)
+        XCTAssertEqual(try folder.read(".excluidas/B.md").block, text)
+    }
+
     func testSavedSelectionOnlyAcceptsADeviceChangeWithTheSameVolumeUUID() throws {
         let id = UUID()
         var info = stat()

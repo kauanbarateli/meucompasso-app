@@ -50,8 +50,10 @@ function retrato(arquivo: string) {
   };
 }
 type Retrato = ReturnType<typeof retrato>;
-const difere = (a: Retrato, b: Retrato) =>
-  (Object.keys(a) as (keyof Retrato)[]).filter((k) => a[k] !== b[k]).join(",") || "nada";
+const difere = (a: Retrato, b: Retrato) => {
+  if (a.etiquetas !== b.etiquetas) nota(`atributos antes ${a.etiquetas} · depois ${b.etiquetas}`);
+  return (Object.keys(a) as (keyof Retrato)[]).filter((k) => a[k] !== b[k]).join(",") || "nada";
+};
 
 test("Junção de Notas no Mac descartável", async () => {
   test.setTimeout(1_500_000);

@@ -88,7 +88,7 @@ async function foto(page: Page, tema: string, nome: string) {
 for (const tema of ["claro", "grafite"]) {
   test(`${tema} · menu, lista, detalhe, quadro e movimento por teclado`, async ({ page }) => {
     await abrir(page, "lista", tema);
-    await expect(page.locator("nav a")).toHaveCount(1);
+    await expect(page.locator("nav a")).toHaveText(["Tarefas", "Notas"]);
     await expect(botao(page, titulo)).toBeVisible();
     await foto(page, tema, "lista");
     await page.getByRole("link", { name: "Tarefas" }).click();

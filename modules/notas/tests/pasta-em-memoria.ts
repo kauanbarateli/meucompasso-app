@@ -1,8 +1,8 @@
 /**
  * A pasta das notas em memória, com o que a ponte do Mac recusa (`contracts/ponte-mac/v1/notas.md`):
  * soma que não confere, destino ocupado, caminho fora da forma, arquivo grande demais e pasta com
- * conteúdo. Também cai antes ou depois de fazer, e deixa o teste mexer nos arquivos "por fora" e
- * tirar o acesso a um deles.
+ * conteúdo. Também cai antes ou depois de fazer, e deixa o teste mexer nos arquivos "por fora",
+ * tirar o acesso a um deles e proteger um arquivo ou uma pasta contra gravação.
  * Como o Mac, não separa maiúsculas e guarda a grafia da pasta que já existe.
  */
 import { createHash } from "node:crypto";
@@ -56,6 +56,8 @@ export function pastaEmMemoria() {
   const escritas: string[] = [];
   /** Sem acesso: da chave ao caminho. */
   const trancados = new Map<string, string>();
+  /** Só se leem: arquivo bloqueado no Finder ou pasta sem permissão de gravação. */
+  const protegidos = new Set<string>();
 
   const avisar = () => {
     for (const observador of observadores) observador();
@@ -64,9 +66,16 @@ export function pastaEmMemoria() {
     if (estado !== "disponivel") throw falha("pasta_ausente");
   };
   const achar = (caminho: string) => arquivos.get(chaveDoCaminho(caminho));
+  /** Ele mesmo ou uma pasta acima está entre as chaves. */
+  const alcancado = (chaves: Iterable<string>, caminho: string) =>
+    [...chaves].some((t) => chaveDoCaminho(caminho) === t || dentroDe(caminho, t));
   /** Ele mesmo ou uma pasta acima está sem acesso. */
-  const trancado = (caminho: string) =>
-    [...trancados.keys()].some((t) => chaveDoCaminho(caminho) === t || dentroDe(caminho, t));
+  const trancado = (caminho: string) => alcancado(trancados.keys(), caminho);
+  /** Quem muda um caminho pergunta antes; ler e listar continuam valendo. */
+  const gravavel = (...caminhos: string[]) => {
+    presente();
+    if (caminhos.some((c) => alcancado(protegidos, c))) throw falha("somente_leitura");
+  };
   const acessivel = (caminho: string, codigo = "invalido") => {
     if (trancado(caminho)) throw falha(codigo);
   };
@@ -154,6 +163,7 @@ export function pastaEmMemoria() {
     },
     async criarPasta(nome) {
       if (!nomeDePasta(nome)) throw falha("invalido");
+      gravavel(nome);
       fazer("criarPasta", () => {
         if (existe(nome)) throw falha("arquivo_mudou");
         abrirPasta(nome);
@@ -161,6 +171,7 @@ export function pastaEmMemoria() {
     },
     async renomearPasta(nome, novo) {
       if (escondida(nome) || !nomeDePasta(novo)) throw falha("invalido");
+      gravavel(nome);
       fazer("renomearPasta", () => {
         const corte = nome.lastIndexOf("/");
         const destino = corte < 0 ? novo : `${nome.slice(0, corte)}/${novo}`;
@@ -179,6 +190,7 @@ export function pastaEmMemoria() {
     },
     async removerPasta(nome) {
       if (escondida(nome)) throw falha("invalido");
+      gravavel(nome);
       fazer("removerPasta", () => {
         if (!pastas.has(chaveDoCaminho(nome))) throw falha("nao_encontrado");
         const sobra =
@@ -204,6 +216,7 @@ export function pastaEmMemoria() {
       conferir(caminho);
       acessivel(caminho);
       if (bytes(texto) > LIMITE_DO_ARQUIVO) throw falha("somente_leitura");
+      gravavel(caminho);
       fazer("gravar", () => {
         if (soma === null && achar(caminho)) throw falha("arquivo_mudou");
         if (soma !== null) conferida(caminho, soma);
@@ -217,9 +230,14 @@ export function pastaEmMemoria() {
       conferir(destino);
       acessivel(caminho);
       acessivel(destino);
+      gravavel(caminho, destino);
       fazer("mover", () => {
         const { texto, modificado } = conferida(caminho, soma);
         if (achar(destino)) throw falha("arquivo_mudou");
+        // Como a ponte: só cria o caderno na raiz e o espelho das excluídas.
+        const pasta = destino.split("/").slice(0, -1);
+        const cria = destino.startsWith(`${PASTA_DE_EXCLUIDAS}/`) || pasta.length <= 1;
+        if (!cria && !pastas.has(chaveDoCaminho(pasta.join("/")))) throw falha("nao_encontrado");
         tirar(caminho);
         // Mover guarda a data do conteúdo.
         por(destino, texto, modificado);
@@ -229,6 +247,7 @@ export function pastaEmMemoria() {
       conferir(caminho);
       if (!caminho.startsWith(`${PASTA_DE_EXCLUIDAS}/`)) throw falha("invalido");
       acessivel(caminho);
+      gravavel(caminho);
       fazer("apagar", () => {
         conferida(caminho, soma);
         tirar(caminho);
@@ -297,6 +316,14 @@ export function pastaEmMemoria() {
       },
       destrancar(caminho: string) {
         trancados.delete(chaveDoCaminho(caminho));
+        avisar();
+      },
+      proteger(caminho: string) {
+        protegidos.add(chaveDoCaminho(caminho));
+        avisar();
+      },
+      liberar(caminho: string) {
+        protegidos.delete(chaveDoCaminho(caminho));
         avisar();
       },
     },

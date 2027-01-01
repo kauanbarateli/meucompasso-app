@@ -8,6 +8,32 @@ enum NoteError: String, Error {
     case folder = "pasta_ausente"
     case readOnly = "somente_leitura"
     case io = "sem_resposta"
+
+    static func system(_ code: Int32, otherwise fallback: NoteError = .io) -> NoteError {
+        switch code {
+        case EPERM, EACCES, EROFS: return .readOnly
+        default: return fallback
+        }
+    }
+
+    // FileHandle pode envolver o erro POSIX em um erro de leitura ou escrita.
+    static func handle(_ error: Error) -> NoteError {
+        let issue = error as NSError
+        if issue.domain == NSPOSIXErrorDomain { return system(Int32(clamping: issue.code)) }
+        if let cocoa = error as? CocoaError,
+           [.fileReadNoPermission, .fileWriteNoPermission, .fileWriteVolumeReadOnly].contains(cocoa.code) {
+            return .readOnly
+        }
+        if let cause = issue.userInfo[NSUnderlyingErrorKey] as? NSError, cause.domain == NSPOSIXErrorDomain {
+            return system(Int32(clamping: cause.code))
+        }
+        return .io
+    }
+}
+
+func requireMutable(_ info: stat) throws {
+    let protected = UInt32(UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)
+    guard info.st_flags & protected == 0 else { throw NoteError.readOnly }
 }
 
 struct NotePath {
@@ -77,16 +103,28 @@ final class Directory {
         guard fd >= 0 else {
             if parent == AT_FDCWD { throw NoteError.folder }
             if errno == ENOENT { throw NoteError.missing }
-            if errno == EACCES || errno == EPERM { throw NoteError.readOnly }
-            throw NoteError.invalid
+            throw NoteError.system(errno, otherwise: .invalid)
         }
         var info = stat()
-        guard fstat(fd, &info) == 0 else { close(fd); throw NoteError.io }
+        guard fstat(fd, &info) == 0 else {
+            let issue = NoteError.system(errno)
+            close(fd)
+            throw issue
+        }
         descriptor = fd
         identity = FileIdentity(info)
     }
 
     deinit { close(descriptor) }
+
+    // A troca altera a entrada na pasta. Um .md 0444 pode ser substituído
+    // nela, desde que a nota não esteja bloqueada pelo Finder.
+    func requireWritable() throws {
+        var info = stat()
+        guard fstat(descriptor, &info) == 0 else { throw NoteError.system(errno) }
+        try requireMutable(info)
+        guard faccessat(descriptor, ".", W_OK | X_OK, 0) == 0 else { throw NoteError.system(errno) }
+    }
 
     func parent(of path: NotePath, create: Bool = false) throws -> Directory {
         var parent = self
@@ -94,7 +132,7 @@ final class Directory {
             let fd = parent.descriptor
             // A lixeira espelha a árvore importada. Cadernos novos continuam na raiz.
             if create && (path.trashed || path.directories.count <= 1) {
-                guard mkdirat(fd, name, 0o700) == 0 || errno == EEXIST else { throw NoteError.io }
+                guard mkdirat(fd, name, 0o700) == 0 || errno == EEXIST else { throw NoteError.system(errno) }
             }
             let next = try withExtendedLifetime(parent) { try Directory(parent: fd, name: name) }
             guard next.identity.volume == identity.volume else { throw NoteError.invalid }
@@ -104,16 +142,23 @@ final class Directory {
     }
 
     func entries(forRemoval: Bool = false, inaccessible: ((String) -> Void)? = nil) throws -> [(String, stat)] {
-        guard faccessat(descriptor, ".", R_OK | X_OK, 0) == 0 else { throw NoteError.folder }
+        func failure(_ code: Int32) -> NoteError {
+            forRemoval ? NoteError.system(code, otherwise: .folder) : .folder
+        }
+        guard faccessat(descriptor, ".", R_OK | X_OK, 0) == 0 else { throw failure(errno) }
         let copy = openat(descriptor, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
-        guard copy >= 0 else { throw NoteError.folder }
-        guard let stream = fdopendir(copy) else { close(copy); throw NoteError.folder }
+        guard copy >= 0 else { throw failure(errno) }
+        guard let stream = fdopendir(copy) else {
+            let issue = failure(errno)
+            close(copy)
+            throw issue
+        }
         defer { closedir(stream) }
         var result: [(String, stat)] = []
         while true {
             errno = 0
             guard let entry = readdir(stream) else {
-                if errno != 0 { throw NoteError.folder }
+                if errno != 0 { throw failure(errno) }
                 return result
             }
             let name = withUnsafeBytes(of: entry.pointee.d_name) {
@@ -131,7 +176,7 @@ final class Directory {
                     inaccessible(name)
                     continue
                 }
-                throw NoteError.folder
+                throw failure(errno)
             }
             if forRemoval {
                 guard info.st_dev == identity.volume, info.st_mode & S_IFMT == S_IFREG,
@@ -146,17 +191,18 @@ final class Directory {
         let fd = openat(descriptor, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else {
             if errno == ENOENT { throw NoteError.missing }
-            if errno == EACCES || errno == EPERM { throw NoteError.readOnly }
             if errno == ELOOP || errno == EISDIR { throw NoteError.invalid }
-            throw NoteError.io
+            throw NoteError.system(errno)
         }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var info = stat()
-        guard fstat(fd, &info) == 0, info.st_dev == identity.volume,
+        guard fstat(fd, &info) == 0 else { throw NoteError.system(errno) }
+        guard info.st_dev == identity.volume,
               info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { throw NoteError.invalid }
         // kIsAlias nos flags do Finder. Um alias é arquivo comum para openat.
         var finder = [UInt8](repeating: 0, count: 32)
         let size = fgetxattr(fd, "com.apple.FinderInfo", &finder, 32, 0, 0)
+        if size < 0, NoteError.system(errno) == .readOnly { throw NoteError.readOnly }
         if size >= 10 && finder[8] & 0x80 != 0 { throw NoteError.invalid }
         return handle
     }

@@ -106,11 +106,13 @@ struct NoteFolder: Sendable {
         let block: Data
     }
 
-    private func inspect(_ directory: Directory, _ name: String, offset: Int? = nil) throws -> Content {
+    private func inspect(_ directory: Directory, _ name: String, offset: Int? = nil,
+                         forMutation: Bool = false) throws -> Content {
         let handle = try directory.openFile(name)
         defer { try? handle.close() }
         var info = stat()
-        guard fstat(handle.fileDescriptor, &info) == 0 else { throw NoteError.io }
+        guard fstat(handle.fileDescriptor, &info) == 0 else { throw NoteError.system(errno) }
+        if forMutation { try requireMutable(info) }
         let first = Stamp(info)
         var hash = SHA256()
         var count = 0
@@ -121,7 +123,7 @@ struct NoteFolder: Sendable {
                 guard let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty else { break }
                 data = chunk
             } catch {
-                throw NoteError.io
+                throw NoteError.handle(error)
             }
             hash.update(data: data)
             if let offset {
@@ -131,8 +133,9 @@ struct NoteFolder: Sendable {
             }
             count += data.count
         }
-        guard fstat(handle.fileDescriptor, &info) == 0, Stamp(info) == first,
-              count == first.size else { throw NoteError.changed }
+        guard fstat(handle.fileDescriptor, &info) == 0 else { throw NoteError.system(errno) }
+        if forMutation { try requireMutable(info) }
+        guard Stamp(info) == first, count == first.size else { throw NoteError.changed }
         let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
         return Content(hash: digest, stamp: first, block: block)
     }
@@ -148,24 +151,55 @@ struct NoteFolder: Sendable {
 
     private func match(_ directory: Directory, _ name: String, _ expected: String) throws -> Content {
         do {
-            let content = try inspect(directory, name)
+            let content = try inspect(directory, name, forMutation: true)
             guard content.hash == expected else { throw NoteError.changed }
             return content
         } catch NoteError.missing { throw NoteError.changed }
     }
 
-    // Copiar só metadados, entre descritores. O caminho pode ser trocado por
-    // outro editor enquanto gravamos. A data de edição é a do texto novo.
+    private func verifyMoved(_ directory: Directory, _ name: String, original: Content) throws {
+        do {
+            let moved = try match(directory, name, original.hash)
+            guard moved.stamp.file == original.stamp.file else { throw NoteError.changed }
+        } catch NoteError.readOnly {
+            throw NoteError.readOnly
+        } catch {
+            throw NoteError.changed
+        }
+    }
+
+    typealias CopyAttributes = (Int32, Int32, copyfile_flags_t) -> Int32
+
+    // O bloqueio muda também o ctime. Ele deve suspender a escrita pendente,
+    // sem levar a área a criar uma cópia de conflito.
+    private func checkOriginal(_ info: stat, expected: Stamp) throws {
+        try requireMutable(info)
+        guard Stamp(info) == expected else { throw NoteError.changed }
+    }
+
     private func preserveMetadata(in parent: Directory, name: String, expected: Stamp,
-                                  destination: Int32) throws {
+                                  destination: Int32, copyAttributes: CopyAttributes) throws {
         let source = try parent.openFile(name)
         defer { try? source.close() }
         var original = stat()
         var written = stat()
-        guard fstat(source.fileDescriptor, &original) == 0, Stamp(original) == expected,
-              fstat(destination, &written) == 0 else { throw NoteError.changed }
-        guard fcopyfile(source.fileDescriptor, destination, nil, copyfile_flags_t(COPYFILE_METADATA)) == 0
-        else { throw NoteError.io }
+        guard fstat(source.fileDescriptor, &original) == 0, fstat(destination, &written) == 0
+        else { throw NoteError.system(errno) }
+        try checkOriginal(original, expected: expected)
+
+        // COPYFILE_STAT também copiaria uchg/schg se o Finder bloqueasse a
+        // nota agora. Só a ACL e os atributos estendidos vêm de fcopyfile.
+        let flags = copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL)
+        guard copyAttributes(source.fileDescriptor, destination, flags) == 0 else { throw NoteError.system(errno) }
+        // Nota vinda de outra pasta pode ter um grupo que não é da pessoa. Sem
+        // permissão para repeti-lo, fica o grupo da pasta: isso não impede gravar.
+        if original.st_uid != written.st_uid || original.st_gid != written.st_gid,
+           fchown(destination, original.st_uid, original.st_gid) != 0, errno != EPERM {
+            throw NoteError.system(errno)
+        }
+        guard fchmod(destination, original.st_mode & 0o777) == 0 else { throw NoteError.system(errno) }
+        let hints = original.st_flags & UInt32(UF_HIDDEN | UF_NODUMP)
+        if hints != 0, fchflags(destination, written.st_flags | hints) != 0 { throw NoteError.system(errno) }
 
         var attributes = attrlist()
         attributes.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
@@ -174,16 +208,18 @@ struct NoteFolder: Sendable {
         let status = times.withUnsafeMutableBytes { bytes in
             fsetattrlist(destination, &attributes, bytes.baseAddress!, bytes.count, 0)
         }
+        guard status == 0 else { throw NoteError.system(errno) }
         var copied = stat()
-        guard status == 0, fstat(destination, &copied) == 0,
-              (copied.st_mode & 0o777) == (original.st_mode & 0o777) else { throw NoteError.io }
-        guard fstat(source.fileDescriptor, &original) == 0, Stamp(original) == expected
-        else { throw NoteError.changed }
+        guard fstat(destination, &copied) == 0, fstat(source.fileDescriptor, &original) == 0
+        else { throw NoteError.system(errno) }
+        try checkOriginal(original, expected: expected)
+        guard (copied.st_mode & 0o777) == (original.st_mode & 0o777) else { throw NoteError.io }
     }
 
     // O temporário é irmão da nota e nunca aparece no inventário. Não há gravação
     // sobre o arquivo aberto. A troca atômica mantém o anterior até a conferência.
-    func write(_ path: String, data: Data, expected: String?) throws -> String {
+    func write(_ path: String, data: Data, expected: String?,
+               copyAttributes: CopyAttributes = { fcopyfile($0, $1, nil, $2) }) throws -> String {
         guard data.count <= Self.limit else { throw NoteError.readOnly }
         guard String(data: data, encoding: .utf8) != nil else { throw NoteError.invalid }
         let note = try NotePath(path)
@@ -192,9 +228,21 @@ struct NoteFolder: Sendable {
         catch NoteError.missing { throw NoteError.changed }
         defer { withExtendedLifetime(parent) {} }
         let dir = parent.descriptor
+        try parent.requireWritable()
+        let previous = try expected.map { try match(parent, note.file, $0) }
+        if let previous {
+            guard previous.stamp.size <= Self.limit else { throw NoteError.readOnly }
+        } else {
+            var existing = stat()
+            if fstatat(dir, note.file, &existing, AT_SYMLINK_NOFOLLOW) == 0 {
+                try requireMutable(existing)
+                throw NoteError.changed
+            }
+            guard errno == ENOENT else { throw NoteError.system(errno) }
+        }
         let temporary = ".saving-" + UUID().uuidString
         let fd = openat(dir, temporary, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw NoteError.io }
+        guard fd >= 0 else { throw NoteError.system(errno) }
         let output = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var cleanup = true
         defer {
@@ -214,38 +262,41 @@ struct NoteFolder: Sendable {
         try output.synchronize()
         kill(getpid(), SIGKILL)
         #else
-        try output.write(contentsOf: data)
+        do { try output.write(contentsOf: data) }
+        catch { throw NoteError.handle(error) }
         #endif
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let previous = try expected.map { try match(parent, note.file, $0) }
         if let previous {
-            guard previous.stamp.size <= Self.limit else { throw NoteError.readOnly }
-            try preserveMetadata(in: parent, name: note.file, expected: previous.stamp, destination: fd)
+            try preserveMetadata(in: parent, name: note.file, expected: previous.stamp,
+                                 destination: fd, copyAttributes: copyAttributes)
         }
-        try output.synchronize()
+        do { try output.synchronize() }
+        catch { throw NoteError.handle(error) }
         guard try root().parent(of: note).identity == parent.identity else { throw NoteError.changed }
         if let previous {
             var current = stat()
-            guard fstatat(dir, note.file, &current, AT_SYMLINK_NOFOLLOW) == 0, Stamp(current) == previous.stamp
-            else { throw NoteError.changed }
+            guard fstatat(dir, note.file, &current, AT_SYMLINK_NOFOLLOW) == 0
+            else { throw NoteError.system(errno, otherwise: .changed) }
+            try checkOriginal(current, expected: previous.stamp)
         }
         let flag = UInt32(previous == nil ? RENAME_EXCL : RENAME_SWAP)
         guard renameatx_np(dir, temporary, dir, note.file, flag) == 0 else {
             if errno == EEXIST || errno == ENOENT { throw NoteError.changed }
-            throw NoteError.io
+            throw NoteError.system(errno)
         }
         cleanup = false
         if let previous {
             // Uma edição externa entre a última leitura e a troca também fica protegida.
-            let old = try? inspect(parent, temporary)
-            guard old?.hash == previous.hash, old?.stamp.file == previous.stamp.file else {
+            do {
+                try verifyMoved(parent, temporary, original: previous)
+                guard unlinkat(dir, temporary, 0) == 0 else { throw NoteError.system(errno) }
+            } catch {
                 if (try? inspect(parent, note.file).hash) == digest,
                    renameatx_np(dir, temporary, dir, note.file, UInt32(RENAME_SWAP)) == 0 {
                     cleanup = true
                 }
-                throw NoteError.changed
+                throw error
             }
-            cleanup = true
         }
         return digest
     }
@@ -254,18 +305,21 @@ struct NoteFolder: Sendable {
         let note = try NotePath(path)
         let target = try NotePath(destination)
         let from = try root().parent(of: note)
+        try from.requireWritable()
         let before = try match(from, note.file, expected)
         let to = try root().parent(of: target, create: true)
+        try to.requireWritable()
         guard try root().parent(of: note).identity == from.identity,
               try root().parent(of: target).identity == to.identity else { throw NoteError.changed }
         guard renameatx_np(from.descriptor, note.file, to.descriptor, target.file, UInt32(RENAME_EXCL)) == 0 else {
             if errno == EEXIST || errno == ENOENT { throw NoteError.changed }
-            throw NoteError.io
+            throw NoteError.system(errno)
         }
-        let moved = try? inspect(to, target.file)
-        guard moved?.hash == expected, moved?.stamp.file == before.stamp.file else {
+        do {
+            try verifyMoved(to, target.file, original: before)
+        } catch {
             _ = renameatx_np(to.descriptor, target.file, from.descriptor, note.file, UInt32(RENAME_EXCL))
-            throw NoteError.changed
+            throw error
         }
     }
 
@@ -273,16 +327,20 @@ struct NoteFolder: Sendable {
         let note = try NotePath(path)
         guard note.trashed else { throw NoteError.invalid }
         let parent = try root().parent(of: note)
+        try parent.requireWritable()
         let before = try match(parent, note.file, expected)
         guard try root().parent(of: note).identity == parent.identity else { throw NoteError.changed }
         let hidden = ".deleting-" + UUID().uuidString
         guard renameatx_np(parent.descriptor, note.file, parent.descriptor, hidden, UInt32(RENAME_EXCL)) == 0
-        else { throw NoteError.changed }
-        let staged = try? inspect(parent, hidden)
-        guard staged?.hash == expected, staged?.stamp.file == before.stamp.file,
-              unlinkat(parent.descriptor, hidden, 0) == 0 else {
+        else { throw NoteError.system(errno, otherwise: .changed) }
+        do {
+            try verifyMoved(parent, hidden, original: before)
+            guard unlinkat(parent.descriptor, hidden, 0) == 0 else {
+                throw NoteError.system(errno, otherwise: .changed)
+            }
+        } catch {
             _ = renameatx_np(parent.descriptor, hidden, parent.descriptor, note.file, UInt32(RENAME_EXCL))
-            throw NoteError.changed
+            throw error
         }
     }
 }
