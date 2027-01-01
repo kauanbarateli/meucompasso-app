@@ -1,0 +1,4 @@
+provas/foco-ms75-tecla-chromium (d6c11aa27be178418d37bf6fde326b74925affec): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 156 s, 30 passaram, 0 falharam, 0 pulados
