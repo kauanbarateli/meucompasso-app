@@ -1,0 +1,4 @@
+provas/foco-ms112-fila (13a81eb4de0c1fa5f6c3f7231dd640d9f8ae52de): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 157 s, 130 passaram, 0 falharam, 0 pulados
