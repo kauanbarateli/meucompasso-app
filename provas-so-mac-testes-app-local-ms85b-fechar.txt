@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms85b-fechar (3ee41e366c9e8bb72b6d716c79573184285e95f5): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
