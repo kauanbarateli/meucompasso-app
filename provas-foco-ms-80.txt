@@ -1,0 +1,5 @@
+provas/foco-ms-80 (bdf97793a57b2aebfdae89f006919133bb36f3b9): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 31 s, 23 passaram, 0 falharam, 0 pulados
+  medida 1x {"tarefas":10000,"abrir_ms":161,"hoje_ms":58,"criar_ms":52,"editar_ms":70,"mover_ms":146}
