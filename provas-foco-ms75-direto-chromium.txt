@@ -1,0 +1,4 @@
+provas/foco-ms75-direto-chromium (d5684152b3c5fd1bf4bf2f5f58d66c0dfaed17f3): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 30 passaram, 0 falharam, 0 pulados
