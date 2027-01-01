@@ -1,0 +1,5 @@
+provas/foco-ms114b-antes (2664920ffc1f9a95086d6309fa4eb6e54a07402d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 13 s, 8 passaram, 1 falharam, 0 pulados
+  1x um nome incompatível na resposta antiga não impede a leitura das outras notas ⇒ FalhaDeDados: O Mac não confirmou a operação nas notas. at falha (/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/mac.ts:1565:11) at Object.listar (/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/mac.ts:1610:18) at process.processTicksAndRejections (node:interna
