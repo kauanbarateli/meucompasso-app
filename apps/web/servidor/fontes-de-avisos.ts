@@ -65,6 +65,7 @@ const contas: FonteDeAvisos = {
   },
   itensComAviso: contasParaAvisos.comAviso,
   titulos: contasParaAvisos.nomes,
+  valoresAVista: contasParaAvisos.valoresAVista,
 };
 
 /** A proposta do assistente ou de um agente avisa na hora, enquanto espera a confirmação. */

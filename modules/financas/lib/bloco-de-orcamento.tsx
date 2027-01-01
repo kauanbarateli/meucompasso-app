@@ -1,5 +1,7 @@
 /** O bloco "Orçamento" do Painel (quadro 3-359): quanto do mês já foi usado. */
+
 import type { Fuso } from "@app/base/tempo";
+import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { respostaDoOrcamento } from "../contrato.ts";
@@ -18,8 +20,9 @@ const useDoMes = () => useConsulta(CONSULTA, { validar: validar(respostaDoOrcame
 export function OrcamentoDoPainel() {
   const { dados, erro, tentarDeNovo } = useDoMes();
   const { navegacao } = useCliente();
-  const mostrar = dados && !semInternet(erro) ? dados : null;
-  const orcamento = mostrar?.orcamento;
+  const acessoNegado = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
+  const mostrar = dados && !semInternet(erro) && !acessoNegado ? dados : null;
+  const orcamento = mostrar?.oculto ? null : mostrar?.orcamento;
 
   return (
     <Bloco
@@ -47,7 +50,7 @@ export function OrcamentoDoPainel() {
           {!orcamento ? (
             <Coberto />
           ) : orcamento.porcentagem === null ? (
-            <p>Defina um limite para acompanhar o mês.</p>
+            <p>Sem limite definido.</p>
           ) : (
             <>
               <p className="orcamento-resumo">

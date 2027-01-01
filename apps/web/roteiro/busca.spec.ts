@@ -92,6 +92,7 @@ test("pelo teclado: acha sem acento, anda com as setas e abre a nota com Enter",
 
   await expect(janela(page)).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Título" })).toHaveValue("Tipografia da capa");
+  await expect(page).toHaveURL(new RegExp(`${ENDERECOS.notas}$`));
 
   // Com a nota aberta, o atalho é do texto dela: a busca não abre por cima.
   await page.getByRole("textbox", { name: "Texto da nota" }).click();
@@ -108,6 +109,7 @@ test("o que foi aberto aparece nos recentes, e abre dali", async ({ page, app })
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${ENDERECOS.tarefas}$`));
 
   await page.keyboard.press(await atalho(page));
   await expect(opcao(page, /Revisar tipografia/)).toBeVisible();
@@ -156,6 +158,63 @@ test("acha o filme da Biblioteca e leva o foco até ele", async ({ page, app }) 
 
   await expect(page).toHaveURL(new RegExp(`${ENDERECOS.biblioteca}$`));
   await expect(page.locator(`[data-obra="${filme}"]`)).toBeFocused();
+});
+
+test("obra criada depois da estante em cache recebe foco quando a releitura chega", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await expect(page.locator("html[data-vigia]")).toBeAttached();
+  await criar(page, app, "criarFilme", {
+    title: "Filme anterior",
+    release_year: null,
+    duration_minutes: 90,
+    initial_minute: null,
+  });
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
+  await expect(page.getByRole("button", { name: "Adicionar filme ou série" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Filmes e séries" })).toBeVisible();
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  const filme = await criar(page, app, "criarFilme", {
+    title: "Filme da estante atrasada",
+    release_year: null,
+    duration_minutes: 108,
+    initial_minute: null,
+  });
+  let liberar = () => {};
+  let iniciou = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const consulta = new Promise<void>((resolver) => {
+    iniciou = resolver;
+  });
+  await page.route("**/api/v1/consultas/estanteDaBiblioteca*", async (rota) => {
+    iniciou();
+    await espera;
+    await rota.continue();
+  });
+  try {
+    await botao(page).click();
+    await campo(page).fill("estante atrasada");
+    await expect(opcao(page, /Filme da estante atrasada/)).toBeVisible(DEPOIS_DA_FILA);
+    await page.keyboard.press("Enter");
+    await consulta;
+    await expect(page.locator(".biblioteca-titulo h1")).toBeVisible();
+    await expect(page.locator(`[data-obra="${filme}"]`)).toHaveCount(0);
+  } finally {
+    liberar();
+  }
+  await expect(page.locator(`[data-obra="${filme}"]`)).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`${ENDERECOS.biblioteca}$`));
+  await page.reload();
+  await expect(page.locator(`[data-obra="${filme}"]`)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${ENDERECOS.biblioteca}$`));
 });
 
 test("antes da resposta do texto novo, Enter não abre o achado do anterior", async ({

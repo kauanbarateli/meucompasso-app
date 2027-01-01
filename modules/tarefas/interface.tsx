@@ -49,10 +49,16 @@ import {
   type ColunaRegistradaDaTarefa,
   LimiteDaAcaoRegistrada,
 } from "./lib/acoes-registradas.tsx";
+import { AvisoDaOrigem } from "./lib/aviso-de-origem.tsx";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
-import { type AcoesDaOrigem, ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
+import {
+  type AcoesDaOrigem,
+  ListaDeTarefas as ListaDeTarefasInterna,
+  resumoDeHoje,
+} from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
+import { SemConta } from "./lib/sem-conta.tsx";
 import "./lib/tarefas.css";
 
 export type {
@@ -279,10 +285,11 @@ function useEstadoDeTarefas(
       ),
     }));
     guardadasDoSeuDia.current.set(tarefa.id, tarefa);
-    alterar(({ hoje, fuso, tarefas }) =>
+    alterar(({ hoje, fuso, tarefas, indisponiveis }) =>
       montarTarefasDeHoje({
         hoje,
         fuso,
+        indisponiveis,
         tarefas: [...tarefas.filter((outra) => outra.id !== tarefa.id), tarefa],
       }),
     );
@@ -382,6 +389,7 @@ function useEstadoDeTarefas(
     montarTarefasDeHoje({
       hoje: diaDoRelogio && diaDoRelogio > dados.hoje ? diaDoRelogio : dados.hoje,
       fuso: dados.fuso,
+      indisponiveis: dados.indisponiveis,
       tarefas: dados.tarefas.map((tarefa) => {
         const querida = queridas.get(tarefa.id);
         return querida && querida !== tarefa.status ? comSituacao(tarefa, querida) : tarefa;
@@ -428,6 +436,7 @@ const ContextoDeTarefas = createContext<
 export function ProvedorDeTarefas({
   children,
   retomar = true,
+  semConta = false,
   somenteLeitura = false,
   motivoIndisponivel,
   acoesExtras,
@@ -438,15 +447,16 @@ export function ProvedorDeTarefas({
   children: ReactNode;
   escrita?: EscritaDeTarefasNoPainel | undefined;
   retomar?: boolean;
+  semConta?: boolean;
   somenteLeitura?: boolean;
   motivoIndisponivel?: string | undefined;
 } & AcoesExtras) {
-  const estado = useEstadoDeTarefas(retomar, somenteLeitura, escrita);
+  const estado = useEstadoDeTarefas(retomar && !semConta, somenteLeitura, escrita);
   return (
     <ContextoDeTarefas.Provider
       value={{ ...estado, acoesExtras, acoesDaBarra, colunaExtra, motivoIndisponivel }}
     >
-      {children}
+      <SemConta.Provider value={semConta}>{children}</SemConta.Provider>
     </ContextoDeTarefas.Provider>
   );
 }
@@ -510,7 +520,7 @@ export function JanelaDeTarefasDoPainel({
   const { navegacao } = useCliente();
   const { prioridades, dados, escrita, somenteLeitura, motivoIndisponivel, mostrar, revalidar } =
     useTarefasDeHoje();
-  const lista = useConsulta<{ tarefas: Tarefa[] }>("listaDeTarefas");
+  const lista = useConsulta<{ tarefas: Tarefa[]; indisponiveis?: string[] }>("listaDeTarefas");
   const dialogo = useRef<HTMLDialogElement>(null);
   const nome = useId();
   const retorno = useRef<HTMLButtonElement | null>(acionador);
@@ -573,16 +583,16 @@ export function JanelaDeTarefasDoPainel({
         </Botao>
       </DialogoCabecalho>
       <DialogoCorpo>
-        <p>Tarefas do ClickUp e próximos prazos.</p>
         {!lista.dados && !lista.erro && <Esqueleto rotulo="Carregando tarefas…" />}
         {lista.erro && (
-          <p role="status">
-            Não foi possível atualizar as tarefas.{" "}
+          <p className="tarefas-aviso">
+            <span role="status">Não foi possível atualizar as tarefas.</span>
             <Botao variante="texto" onClick={lista.tentarDeNovo}>
               Tentar de novo
             </Botao>
           </p>
         )}
+        <AvisoDaOrigem indisponiveis={lista.dados?.indisponiveis} tentar={lista.tentarDeNovo} />
         <ul className="resumo-tarefas-lista">
           {externas.map((tarefa) => (
             <li key={tarefa.id}>
@@ -661,6 +671,7 @@ export function TarefasDeHoje({
     somenteLeitura,
     motivoIndisponivel,
     acoesExtras,
+    prioridades,
   } = useTarefasDeHoje();
   const bloqueada = somenteLeitura && !escrita;
   const antesDaCarga = useCliqueAntesDaCarga(adicionar, "adicionar-tarefa");
@@ -727,11 +738,11 @@ export function TarefasDeHoje({
         aoAbrirTitulo={aoAbrir}
         acao={botaoAdicionar}
         {...(tarefas.length > 0 && {
-          contador: `${concluidas} de ${tarefas.length} concluídas`,
+          contador: resumoDeHoje(concluidas, tarefas.length),
           progresso: {
             valor: concluidas,
             total: tarefas.length,
-            rotulo: `${concluidas} de ${tarefas.length} concluídas`,
+            rotulo: resumoDeHoje(concluidas, tarefas.length),
           },
         })}
       >
@@ -749,6 +760,13 @@ export function TarefasDeHoje({
             </p>
           )
         )}
+        <AvisoDaOrigem
+          indisponiveis={hoje.indisponiveis}
+          tentar={() => {
+            tentarDeNovo();
+            void prioridades.revalidar();
+          }}
+        />
         {tarefas.length === 0 ? (
           <div className="tarefas-vazio">
             <p>Nenhuma tarefa para hoje.</p>
@@ -823,8 +841,7 @@ export function TarefasDeHoje({
           paraReserva &&
           reserva && (
             <div className="tarefas-sugestao-reserva">
-              <p>Quer reservar um horário para essa tarefa?</p>
-              <p>Separe 30 minutos na sua agenda pessoal.</p>
+              <p>Reservar 30 minutos na agenda pessoal?</p>
               <LimiteDaAcaoRegistrada>
                 <reserva.Acao tarefa={paraReserva} contexto="painel" />
               </LimiteDaAcaoRegistrada>

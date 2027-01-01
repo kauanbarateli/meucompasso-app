@@ -105,6 +105,60 @@ describe("sessão de quem só abre a página", () => {
     }
   });
 
+  it("sair revoga o cookie anterior no próximo pedido e preserva a outra sessão", async () => {
+    const a = await entrando();
+    const b = await entrando(false);
+    const cookieAnterior = a.cookie();
+    expect((await consultarNaPagina("tarefasDeHoje", cookieAnterior)).situacao).toBe("pronta");
+    expect((await consultarNaPagina("tarefasDeHoje", b.cookie())).situacao).toBe("pronta");
+    const corpo = new FormData();
+    corpo.set("conta", a.titular);
+    const saida = await sairPelaRota(
+      new Request(`${ORIGEM}/api/sair`, {
+        method: "POST",
+        headers: { origin: ORIGEM, cookie: cookieAnterior },
+        body: corpo,
+      }),
+    );
+    expect(saida.status).toBe(303);
+    expect((await consultarNaPagina("tarefasDeHoje", cookieAnterior)).situacao).toBe("sem_sessao");
+    expect((await consultarNaPagina("tarefasDeHoje", b.cookie())).situacao).toBe("pronta");
+  });
+
+  it("a sessão que some no meio da renovação pede entrada, e não responde serviço fora", async () => {
+    const aba = await entrando();
+    depoisDe(2);
+    const consultar = () =>
+      montagem().api.tratar(
+        new Request(`${ORIGEM}/api/v1/consultas/tarefasDeHoje`, {
+          headers: { cookie: aba.cookie(), "x-app-account": aba.titular, origin: ORIGEM },
+        }),
+      );
+    // O banco responde à renovação como responde a quem perdeu a linha para uma troca de senha
+    // ou uma saída no mesmo instante: a leitura a viu, a gravação não a encontra mais.
+    const naRenovacao = async (corpo: string) => {
+      await ambiente.comoAdmin(
+        `CREATE OR REPLACE FUNCTION identity.ensaio_renovacao() RETURNS trigger LANGUAGE plpgsql
+         AS $$ BEGIN ${corpo}; END $$`,
+      );
+      await ambiente.comoAdmin(
+        'CREATE OR REPLACE TRIGGER ensaio_renovacao BEFORE UPDATE ON identity."session" FOR EACH ROW EXECUTE FUNCTION identity.ensaio_renovacao()',
+      );
+    };
+    try {
+      await naRenovacao("RETURN NULL");
+      const perdida = await consultar();
+      expect([perdida.status, (await perdida.json()).error?.code]).toEqual([401, "sem_sessao"]);
+
+      // Falha de verdade do banco continua sendo serviço fora: a pessoa não é posta para fora.
+      await naRenovacao("RAISE EXCEPTION 'falha sintética'");
+      expect((await consultar()).status).toBe(503);
+    } finally {
+      await ambiente.comoAdmin('DROP TRIGGER IF EXISTS ensaio_renovacao ON identity."session"');
+      await ambiente.comoAdmin("DROP FUNCTION IF EXISTS identity.ensaio_renovacao()");
+    }
+  });
+
   it("a primeira pintura só lê a sessão. A abertura da página é que renova o prazo", async () => {
     const aba = await entrando();
     depoisDe(2);
@@ -247,7 +301,7 @@ describe("sessão de quem só abre a página", () => {
         email,
         senha,
         fuso: "UTC",
-        aceite: { privacidade: 1, termos: 1 },
+        aceite: textosAtuais(),
       }),
     );
     expect(cadastro.status).toBe(200);

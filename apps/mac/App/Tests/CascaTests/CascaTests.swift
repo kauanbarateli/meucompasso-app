@@ -54,6 +54,75 @@ final class CascaTests: XCTestCase {
         try FileManager.default.removeItem(at: pasta)
     }
 
+    func testContinuarEEditarAntesDeVoltarAoMacNaoPrendeOProximoPedido() async throws {
+        // A escolha pode vir antes de o Swift receber a primeira resposta do WebKit.
+        _ = try await js("""
+            window.addEventListener('casca:largar', e => {
+                e.preventDefault();
+                queueMicrotask(() => window.dispatchEvent(new CustomEvent('casca:decidido', { detail: false })));
+            }, { once: true });
+            """)
+        var respostas: [Casca.Largada] = []
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { !respostas.isEmpty }
+        XCTAssertEqual(respostas, [.fica])
+
+        // Sem texto na próxima saída, a decisão anterior não deve voltar.
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { respostas.count == 2 }
+        XCTAssertEqual(respostas, [.fica, .livre])
+    }
+
+    func testDescartarDeImediatoSoLiberaOUltimoPedido() async throws {
+        _ = try await js("""
+            window.addEventListener('casca:largar', e => {
+                e.preventDefault();
+                window.primeiroPedido = true;
+            }, { once: true });
+            """)
+        var respostas: [Casca.Largada] = []
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperar("window.primeiroPedido")
+        _ = try await js("""
+            window.addEventListener('casca:largar', e => {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('casca:decidido', { detail: true }));
+            }, { once: true });
+            """)
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { respostas.count == 2 }
+        XCTAssertEqual(respostas, [.fica, .livre])
+    }
+
+    func testPaginaQueFalhaAoResponderNaoPrendeASaida() async throws {
+        _ = try await js("window.dispatchEvent = () => { throw new Error('caiu') };")
+        var respostas: [Casca.Largada] = []
+        casca.pedirParaLargar { respostas.append($0) }
+        try await esperarNativo { !respostas.isEmpty }
+        XCTAssertEqual(respostas, [.travada])
+
+        // ⌘R continua sendo a saída: a página volta em outra janela web.
+        let caida = casca.webView
+        casca.recarregar()
+        try await esperarNativo { casca.webView !== caida }
+        try await esperar("window.pronto === true")
+    }
+
+    func testProcessoDaPaginaEncerradoNaoPrendeASaida() async throws {
+        let encerrar = Selector(("_killWebContentProcess"))
+        try XCTSkipUnless(casca.webView.responds(to: encerrar), "este WebKit não encerra a página a pedido")
+        _ = casca.webView.perform(encerrar)
+        var respostas: [Casca.Largada] = []
+        for vez in 1...2 {
+            casca.pedirParaLargar { respostas.append($0) }
+            try await esperarNativo { respostas.count == vez }
+        }
+        XCTAssertFalse(respostas.contains(.fica), "\(respostas)")
+
+        casca.recarregar()
+        try await esperar("window.pronto === true")
+    }
+
     func testTextoDoGmailApareceSemInterpretarMarcacao() async throws {
         _ = try await js(
             """
@@ -247,6 +316,16 @@ final class CascaTests: XCTestCase {
         XCTAssertEqual(abertos.map(\.absoluteString), ["https://servico.exemplo.invalid/criar-conta?origem=app"])
     }
 
+    func testAChaveAbreNoNavegadorAsConexoesDoServico() async throws {
+        _ = try await postar(["contract": Ponte.contrato, "type": "abrirConexoes"])
+        XCTAssertEqual(abertos.map(\.absoluteString), ["https://servico.exemplo.invalid/ajustes/conexoes?conectar=chave"])
+    }
+
+    func testConfirmarOEmailAbreNoNavegadorMeuPerfilDoServico() async throws {
+        _ = try await postar(["contract": Ponte.contrato, "type": "abrirConfirmacaoDeEmail"])
+        XCTAssertEqual(abertos.map(\.absoluteString), ["https://servico.exemplo.invalid/ajustes/perfil"])
+    }
+
     func testOAceiteAbreNoNavegadorOEnderecoDoAppENaoOQueAPaginaDiz() async throws {
         _ = try await postar(["contract": Ponte.contrato, "type": "abrirAceite"])
         let recusa = try await recusaDe(
@@ -429,14 +508,23 @@ final class CascaTests: XCTestCase {
               window.webkit.messageHandlers.ponte.postMessage({ contract: 'ponte-mac/v1', ...mensagem })
                 .then((r) => chegou.push(JSON.stringify(r)), (e) => chegou.push('recusa: ' + e.message));
             pedir({ type: 'conta' });
-            pedir({ type: 'consultar', name: 'tarefasDeHoje' });
+            pedir({ type: 'consultar', name: 'detalheDaTarefa', params: { id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13' } });
+            pedir({ type: 'consultarLote', queries: [{ name: 'detalheDaTarefa', params: { id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13' } }] });
+            pedir({ type: 'privada', name: 'bloquearCofre', input: { id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13' } });
+            pedir({ type: 'enviarPrivado', operation: {
+              contract: 'sync/v1', command: 'editarTarefa', observed_version: 1, after: null,
+              operation_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14',
+              entity_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13',
+              created_at: '2026-12-26T03:04:05Z', changes: { title: { next: 'texto sintético' } } } });
             pedir({ type: 'enviar', operation: {
               contract: 'sync/v1', command: 'criarTarefa', observed_version: null, after: null,
               operation_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12',
               entity_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13',
               created_at: '2026-12-26T03:04:05Z', changes: { title: { next: 'texto de A' } } } });
             """)
-        for _ in 0..<200 where await servico.emVoo < 3 { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in 0..<200 where await servico.emVoo < 6 { try await Task.sleep(for: .milliseconds(25)) }
+        let emVoo = await servico.emVoo
+        XCTAssertEqual(emVoo, 6)
         await servico.segurar(false)
         await servico.passarASer("conta-b")
         _ = try await js(
@@ -450,14 +538,15 @@ final class CascaTests: XCTestCase {
         await servico.soltar()
 
         var chegou: [String] = []
-        for _ in 0..<200 where chegou.count < 4 {
+        for _ in 0..<200 where chegou.count < 7 {
             try await Task.sleep(for: .milliseconds(25))
             chegou = try await deA.callAsyncJavaScript("return window.chegou", contentWorld: .page) as? [String] ?? []
         }
+        XCTAssertEqual(chegou.count, 7, "cada pedido precisa chegar a uma resposta ou recusa")
         XCTAssertEqual(chegou.filter { !$0.hasPrefix("recusa: ") }, [], "a janela descartada recebeu resposta")
         XCTAssertTrue(casca.webView === deB, "a resposta atrasada desfez a troca")
         let enviados = await servico.enviados
-        XCTAssertEqual(enviados.count, 1)
+        XCTAssertEqual(enviados.count, 2)
     }
 
     /// Entrar de novo não recarrega a página: é a pergunta sobre o acesso que descobre a volta.
@@ -494,13 +583,147 @@ final class CascaTests: XCTestCase {
     }
 
     private func pedidoDaPonte(_ tipo: String) -> String {
-        "window.webkit.messageHandlers.ponte.postMessage({contract: '\(Ponte.contrato)', type: '\(tipo)'})"
+        let documento = tipo == "abrirDocumento" ? ", document: 'termos'" : ""
+        return "window.webkit.messageHandlers.ponte.postMessage({contract: '\(Ponte.contrato)', type: '\(tipo)'\(documento)})"
     }
 
     /// Toda resposta sobre a entrada confere a conta: com outra, a janela antiga sai antes de a
     /// resposta chegar a ela; com a mesma, a página fica como está.
-    func testAsQuatroRespostasDaEntradaConferemAConta() async throws {
-        for tipo in ["acesso", "entrar", "cancelarEntrada", "abrirAceite"] {
+    /// Com a conta aberta, a janela que tinha a senha sai inteira, e a nova vai para o destino.
+    func testEntrarECriarContaTrocamAJanelaPeloDestino() async throws {
+        for (tipo, entrada, pedido, destino, conta) in [
+            ("entrarComSenha", "{email: 'pessoa@exemplo.invalid', senha: 'sintetica'}",
+             "entrada com senha", "/", "conta-a"),
+            ("criarConta",
+             "{nome: 'Pessoa', email: 'pessoa@exemplo.invalid', senha: 'sintetica', aceite: {termos: 1}}",
+             "conta nova com senha", "/primeiro-acesso", "conta-b"),
+        ] {
+            await self.entrada.desconectar()
+            await self.entrada.aceitarSenha(de: conta)
+            let antiga = casca.webView
+
+            let recusa = try await recusaDe(
+                "window.webkit.messageHandlers.ponte.postMessage({contract: '\(Ponte.contrato)', type: '\(tipo)', input: \(entrada)})")
+
+            XCTAssertEqual(recusa, "janela_descartada", tipo)
+            XCTAssertFalse(casca.webView === antiga, tipo)
+            try await esperar("window.pronto === true", tipo)
+            XCTAssertEqual(casca.webView.url?.path, destino, tipo)
+            let ultimo = await self.entrada.pedidos.last
+            XCTAssertEqual(ultimo, pedido, tipo)
+        }
+        let quantos = await entrada.pedidos.count
+        XCTAssertEqual(quantos, 2)
+    }
+
+    private var pedirComSenha: String {
+        "window.webkit.messageHandlers.ponte.postMessage({contract: '\(Ponte.contrato)', type: 'entrarComSenha', input: {email: 'pessoa@exemplo.invalid', senha: 'sintetica'}})"
+    }
+
+    /// Acesso pausado: a mesma conta volta, e o que estava escrito fica, como pelo navegador.
+    func testSenhaDaMesmaContaNaoTrocaAJanelaNemPerdeOTexto() async throws {
+        let janela = try await janelaDe("conta-a")
+        await entrada.aceitarSenha(de: "conta-a")
+
+        let resposta = try await recusaDe(pedirComSenha)
+
+        XCTAssertEqual(resposta, "aceita")
+        XCTAssertTrue(casca.webView === janela)
+        let escrito = try await js("return document.body.dataset.escrito ?? ''")
+        XCTAssertEqual(escrito as? String, "texto de conta-a")
+    }
+
+    /// A primeira fica segurada, a segunda entra, a pessoa escreve, e só então a primeira volta.
+    func testRespostaAtrasadaDeUmaEntradaNaoDescartaAJanelaNova() async throws {
+        await entrada.aceitarSenha(de: "conta-a")
+        await entrada.segurarAProxima()
+        _ = try await js("\(pedirComSenha).catch(() => {}); return true")
+        try await esperarAPrimeira()
+
+        _ = try await recusaDe(pedirComSenha)
+        try await esperar("window.pronto === true")
+        try await escreverNumaTela("texto da pessoa")
+        let nova = casca.webView
+        await entrada.soltar()
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertTrue(casca.webView === nova)
+        let escrito = try await js("return document.body.dataset.escrito ?? ''")
+        XCTAssertEqual(escrito as? String, "texto da pessoa")
+    }
+
+    /// A janela trocou antes de a conta ser dita: só a guarda de quem perguntou segura a resposta.
+    func testEntradaQueVoltaDepoisDeAJanelaTrocarNaoATrocaDeNovo() async throws {
+        await entrada.aceitarSenha(de: "conta-a")
+        await entrada.segurarAProxima()
+        _ = try await js("\(pedirComSenha).catch(() => {}); return true")
+        try await esperarAPrimeira()
+
+        casca.descartarAPagina()
+        try await esperar("window.pronto === true")
+        try await escreverNumaTela("texto da pessoa")
+        let nova = casca.webView
+        await entrada.soltar()
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertTrue(casca.webView === nova)
+        let escrito = try await js("return document.body.dataset.escrito ?? ''")
+        XCTAssertEqual(escrito as? String, "texto da pessoa")
+    }
+
+    private func esperarAPrimeira() async throws {
+        for _ in 0..<200 {
+            if await entrada.segurada { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("a primeira entrada não chegou")
+    }
+
+    func testSenhaRecusadaNaoTrocaATelaEContaOPorque() async throws {
+        let antiga = casca.webView
+
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "entrarComSenha",
+            "input": ["email": "pessoa@exemplo.invalid", "senha": "sintetica"],
+        ]) as? [String: Any]
+
+        XCTAssertEqual((resposta?["error"] as? [String: Any])?["code"] as? String, "credenciais")
+        XCTAssertTrue(casca.webView === antiga)
+        XCTAssertTrue(abertos.isEmpty)
+    }
+
+    /// A chave colada no app segue para o serviço e nada é aberto fora dele (ADR 0145).
+    func testAChaveColadaVaiAoServicoSemAbrirONavegador() async throws {
+        let resposta = try await postar([
+            "contract": Ponte.contrato, "type": "conectarPorChave",
+            "input": [
+                "servico": "clickup", "chave": "pk_1_CHAVESINTETICA000",
+                "permissoes": ["consultar_tarefas"], "trazer": true,
+            ] as [String: Any],
+        ]) as? [String: Any]
+
+        XCTAssertEqual((resposta?["data"] as? [String: Any])?["conexao"] as? String, "sintetica")
+        let chaves = await servico.chaves
+        XCTAssertEqual(chaves, [
+            PedidoComChave(
+                servico: "clickup", chave: "pk_1_CHAVESINTETICA000",
+                permissoes: ["consultar_tarefas"], trazer: true)
+        ])
+        XCTAssertEqual("\(chaves)", "[conexão por chave]")
+        XCTAssertTrue(abertos.isEmpty)
+    }
+
+    func testODocumentoDoAceiteAbreNoNavegadorNoEnderecoDoServico() async throws {
+        for documento in ["termos", "privacidade"] {
+            _ = try await postar(["contract": Ponte.contrato, "type": "abrirDocumento", "document": documento])
+        }
+        XCTAssertEqual(
+            abertos.map(\.absoluteString),
+            ["https://servico.exemplo.invalid/termos", "https://servico.exemplo.invalid/privacidade"])
+    }
+
+    func testRespostasDaEntradaConferemAConta() async throws {
+        for tipo in ["acesso", "entrar", "cancelarEntrada", "abrirAceite", "abrirDriveGoogle", "abrirAgendaGoogle", "abrirCriacaoDeConta", "abrirConfirmacaoDeEmail", "abrirConexoes", "abrirDocumento"] {
             for (antes, depois) in [("conta-a", "conta-b"), ("conta-b", "conta-a"), ("conta-a", "conta-a")] {
                 let caso = "\(tipo), \(antes) para \(depois)"
                 let janela = try await janelaDe(antes)
@@ -576,12 +799,12 @@ final class CascaTests: XCTestCase {
         try await js("try { await \(expressao); return 'aceita' } catch (e) { return e.message }") as? String
     }
 
-    private func esperar(_ condicao: String) async throws {
+    private func esperar(_ condicao: String, _ caso: String = "") async throws {
         for _ in 0..<200 {
             if (try? await js("return \(condicao)")) as? Bool == true { return }
             try await Task.sleep(for: .milliseconds(25))
         }
-        XCTFail("não aconteceu: \(condicao)")
+        XCTFail("não aconteceu: \(condicao) \(caso)")
     }
 
     private func esperarNativo(_ condicao: () -> Bool) async throws {
@@ -634,6 +857,12 @@ actor ServicoFalso: Servico {
         return RespostaDoServico(.dados(Data(#"{"data":"resultado-sintetico"}"#.utf8)))
     }
 
+    private(set) var chaves: [PedidoComChave] = []
+    func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico {
+        chaves.append(pedido)
+        return RespostaDoServico(.dados(Data(#"{"conexao":"sintetica"}"#.utf8)))
+    }
+
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
         enviados.append(operacao)
         await talvezEsperar()
@@ -646,6 +875,31 @@ actor EntradaFalsa: PortaDeEntrada {
     private var conectada: String?
 
     func conectar(_ conta: String) { conectada = conta }
+    func desconectar() { conectada = nil }
+    private var contaDaSenha: String?
+    /// A próxima senha é aceita, e abre esta conta. Sem isso, é recusada.
+    func aceitarSenha(de conta: String) { contaDaSenha = conta }
+    private var aSegurar = false
+    private var presa: CheckedContinuation<Void, Never>?
+    var segurada: Bool { presa != nil }
+    /// A próxima entrada com senha só responde quando for solta.
+    func segurarAProxima() { aSegurar = true }
+    func soltar() {
+        presa?.resume()
+        presa = nil
+    }
+    func entrarComSenha(_ pedido: PedidoComSenha) async -> FimDaEntrada {
+        pedidos.append("\(pedido)")
+        if aSegurar {
+            aSegurar = false
+            await withCheckedContinuation { presa = $0 }
+        }
+        guard let contaDaSenha else {
+            return .recusa(RecusaDaEntrada(codigo: "credenciais", mensagem: "E-mail ou senha incorretos."))
+        }
+        conectada = contaDaSenha
+        return .acesso(situacao())
+    }
     func conta() -> String? { conectada }
     func situacao() -> SituacaoDoAcesso { SituacaoDoAcesso(conectada == nil ? .entrada : .conectado) }
     func entrar() -> SituacaoDoAcesso {

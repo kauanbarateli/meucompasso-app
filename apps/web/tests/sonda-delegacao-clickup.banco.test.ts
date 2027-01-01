@@ -33,10 +33,11 @@ let conexoes: ReturnType<typeof criarConexoes>;
 let clickup: ModuloDeclarado;
 let modulos: ModuloDeclarado[];
 const simulado = criarClickUpSimulado();
-let falhaDaIdentidade: "mudo" | "500" | null = null;
+let falhaDaIdentidade: "mudo" | "500" | "429" | null = null;
 const transporteDaOperacao = (pedido: Request) => {
   if (falhaDaIdentidade && new URL(pedido.url).pathname.endsWith("/user")) {
-    if (falhaDaIdentidade === "500") return Promise.resolve(new Response(null, { status: 500 }));
+    if (falhaDaIdentidade !== "mudo")
+      return Promise.resolve(new Response(null, { status: Number(falhaDaIdentidade) }));
     return new Promise<Response>((_resolver, rejeitar) => {
       if (pedido.signal.aborted) rejeitar(pedido.signal.reason);
       else
@@ -94,12 +95,7 @@ beforeAll(async () => {
     transportar: simulado.transportar,
     alteracao: { operacoes: ligacao.operacoes, contaQueAltera: ligacao.contaQueAltera },
   });
-  const origem = origemDeTarefasClickUp(
-    autorizadas,
-    (conta, consulta) =>
-      ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
-    ligacao.operacoes,
-  );
+  const origem = origemDeTarefasClickUp(autorizadas, ligacao.operacoes);
 
   const projetos = criarProjetosNoServidor({
     modulos: () => modulos,
@@ -322,6 +318,22 @@ it("[defeito] quem entrou na tarefa depois da proposta não é retirado por ela"
   expect(retirados).not.toContain(3);
 });
 
+it("[defeito] quem entrou depois que a pessoa olhou não é retirado pela proposta dela", async () => {
+  const { p, token, conferir, propor } = await cena();
+  await conferir();
+  // A janela da pessoa mostra só ela. Alguém entra na origem, e outra aba relê a tarefa.
+  simulado.mudar(token, TAREFA, { assignees: { add: [3], rem: [] } });
+  await conferir();
+  const { id, recibo } = await propor({
+    responsaveis: ["1", "2"],
+    responsaveis_vistos: ["1"],
+  });
+  expect(recibo.result).toBe("applied");
+  expect((await detalhe(p, id)).content.changes).toMatchObject([
+    { field: "responsaveis", before: '["1","3"]', after: '{"add":["2"],"rem":[]}' },
+  ]);
+});
+
 it("[defeito] uma cópia ilegível do ClickUp não derruba os projetos nem a tarefa própria", async () => {
   const { p, tarefa } = await cena();
   const projeto = await criarProjeto(p);
@@ -389,7 +401,7 @@ it("[guarda] duas propostas da mesma tarefa: a segunda não delega por cima da p
 });
 
 it("[volta] propõe acrescentar só a própria pessoa e exige confirmação", async () => {
-  const { p, token, tarefa, conferir, propor } = await cena();
+  const { p, conexao, token, tarefa, conferir, propor } = await cena();
   const projeto = await criarProjeto(p);
   expect(await ligar(p, tarefa, projeto)).toBe("applied");
   await conferir();
@@ -454,9 +466,17 @@ it("[volta] propõe acrescentar só a própria pessoa e exige confirmação", as
   expect(new Date(carga.run_at).getTime()).toBeGreaterThanOrEqual(
     Date.parse(ambiente.relogio.agora()) + 60_000,
   );
+  // A releitura que marcamos para depois não é o ClickUp pedindo para esperar.
+  const catalogo = async () => (await p.consulta("catalogoClickUp", { conexao })).corpo.data;
+  expect(await catalogo()).toMatchObject({
+    esperando: false,
+    semResposta: false,
+    cargas: [{ adiada: true }],
+  });
   ambiente.relogio.avancar(60_001);
   try {
     await executarFila();
+    expect((await catalogo()).cargas).toEqual([]);
     expect((await listar(p)).some((item: { id: string }) => item.id === tarefa)).toBe(true);
   } finally {
     ambiente.relogio.avancar(-60_001);
@@ -473,10 +493,14 @@ it("[volta] propõe acrescentar só a própria pessoa e exige confirmação", as
   expect(historicoSemAcesso.data.itens[0].retorno).toBeNull();
 });
 
-it.each(["mudo", "500"] as const)(
+it.each([
+  ["mudo", "no_response"],
+  ["500", "no_response"],
+  ["429", "rate_limited"],
+] as const)(
   "[volta] /user %s volta à proposta sem escrever",
   { timeout: 25_000 },
-  async (falha) => {
+  async (falha, motivo) => {
     const { p, token, tarefa, conferir, propor } = await cena();
     const projeto = await criarProjeto(p);
     expect(await ligar(p, tarefa, projeto)).toBe("applied");
@@ -517,7 +541,7 @@ it.each(["mudo", "500"] as const)(
     } finally {
       falhaDaIdentidade = null;
     }
-    expect(await detalhe(p, id)).toMatchObject({ status: "proposed", reason: "rate_limited" });
+    expect(await detalhe(p, id)).toMatchObject({ status: "proposed", reason: motivo });
     expect(simulado.escritas).toHaveLength(escritas);
     expect(simulado.ler(token, TAREFA)?.assignees.map((pessoa) => String(pessoa.id))).toEqual([
       "2",

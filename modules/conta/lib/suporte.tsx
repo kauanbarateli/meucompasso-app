@@ -46,10 +46,6 @@ export function SecaoDeSuporte({
 
   return (
     <Bloco titulo="Ajuda e suporte" icone="informacao" className="conta-suporte">
-      <p>
-        Quando algo der errado, a mensagem traz um código do pedido. Com ele dá para achar a falha
-        sem captura de tela e sem ver o que você escreveu.
-      </p>
       <Campo
         id="suporte-codigo"
         rotulo="Código do pedido (se apareceu)"

@@ -66,6 +66,27 @@ describe("imagem no Mac", () => {
       project: projeto,
     });
   });
+  it("manda o livro como a tela o via só na capa de livro", async () => {
+    const pedir = vi.fn(async (mensagem: unknown) => {
+      const tipo = (mensagem as { type: string }).type;
+      const data =
+        tipo === "recortarImagem"
+          ? transferencia
+          : { stage: "concluida", bytes: 1, total: 1, object_id: id };
+      return { contract: "ponte-mac/v1", ok: true, data };
+    });
+    const porta = criarRecorteDoMac({ postMessage: pedir }, "capa_livro");
+    const livro = { id: transferencia, version: 3, photo_id: null, pending_photo_id: null };
+    await porta.enviar(id, recorte, new AbortController().signal, () => {}, livro);
+    expect(pedir.mock.calls[0]?.[0]).toEqual({
+      contract: "ponte-mac/v1",
+      type: "recortarImagem",
+      selection_id: id,
+      ...recorte,
+      purpose: "capa_livro",
+      book: livro,
+    });
+  });
   it("descarta a seleção nativa ao sair antes do envio", async () => {
     const pedir = vi.fn(async () => ({ contract: "ponte-mac/v1", ok: true, data: null }));
     const porta = criarRecorteDoMac({ postMessage: pedir }, "foto_perfil");
@@ -143,5 +164,51 @@ describe("interrupção da imagem", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("imagem que parou", () => {
+  function pontePorEstados(estados: unknown[]) {
+    return vi.fn(async (mensagem: unknown) => {
+      const tipo = (mensagem as { type: string }).type;
+      const data =
+        tipo === "recortarImagem" || tipo === "iniciarEnvio"
+          ? transferencia
+          : tipo === "estadoDaTransferencia"
+            ? estados.shift()
+            : null;
+      return { contract: "ponte-mac/v1", ok: true, data };
+    });
+  }
+  const falhou = (code: string, message: string) => ({
+    stage: "falhou",
+    bytes: 0,
+    total: 1,
+    error: { code, message },
+  });
+  const concluida = { stage: "concluida", bytes: 1, total: 1, object_id: id };
+  const tipos = (pedir: ReturnType<typeof pontePorEstados>) =>
+    pedir.mock.calls.map(([mensagem]) => (mensagem as { type: string }).type);
+  // Capa de livro só sai com o livro como a tela o via.
+  const livro = { id, version: 1, photo_id: null, pending_photo_id: null };
+  const enviar = (porta: ReturnType<typeof criarRecorteDoMac>) =>
+    porta.enviar(id, recorte, new AbortController().signal, () => {}, livro);
+
+  it("diz conflito com a palavra que a tela do livro entende", async () => {
+    const pedir = pontePorEstados([falhou("conflito", "Mudou em outro aparelho.")]);
+    const porta = criarRecorteDoMac({ postMessage: pedir }, "capa_livro");
+    await expect(enviar(porta)).rejects.toThrow(/^conflito$/);
+  });
+  it("ao tentar de novo, retoma a mesma transferência", async () => {
+    const pedir = pontePorEstados([falhou("indisponivel", "Serviço indisponível."), concluida]);
+    const porta = criarRecorteDoMac({ postMessage: pedir }, "capa_livro");
+    await expect(enviar(porta)).rejects.toThrow("Serviço indisponível.");
+    await expect(enviar(porta)).resolves.toEqual({ id, transferencia });
+    expect(tipos(pedir)).toEqual([
+      "recortarImagem",
+      "estadoDaTransferencia",
+      "iniciarEnvio",
+      "estadoDaTransferencia",
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 /** A prévia recebe bytes sintéticos por POST e só lê os dados do titular. */
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { criarRotaDaPreviaDeExtrato } from "../servidor/previa-de-extrato.ts";
 
@@ -41,26 +41,43 @@ it("confere no serviço, sem gravar nem revelar a conta para outra pessoa", asyn
       primeiraLinha: "cabecalho",
     },
   };
-  const enviar = (pessoa: Pessoa) =>
-    criarRotaDaPreviaDeExtrato(ambiente.fontes)(
-      new Request(`${ORIGEM}/api/v1/extratos/previa`, {
-        method: "POST",
-        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
-        body: JSON.stringify(dados),
-      }),
-    );
-  const previa = await enviar(a);
-  expect(previa.status).toBe(200);
-  expect((await previa.json()).data.linhas).toMatchObject([
-    { linha: 2, descricao: "Compra sintética", centavos: -300, situacao: "nova" },
-  ]);
-  expect((await enviar(b)).status).toBe(404);
-  expect(
-    await ambiente.comoAdmin("SELECT * FROM statement_import_batches WHERE owner_id = $1", [
-      a.titular,
-    ]),
-  ).toEqual([]);
-  expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("Compra sintética");
+  const estado = () =>
+    ambiente.comoAdmin("SELECT * FROM bank_accounts WHERE owner_id = $1 ORDER BY id", [a.titular]);
+  const antes = await estado();
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    montagem: () => ({ fontes: ambiente.fontes }),
+  }));
+  try {
+    const { POST } = await import("../app/api/v1/extratos/previa/route.ts");
+    const enviar = (pessoa: Pessoa, account_id = conta) =>
+      POST(
+        new Request(`${ORIGEM}/api/v1/extratos/previa`, {
+          method: "POST",
+          headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({ ...dados, account_id }),
+        }),
+      );
+    const previa = await enviar(a);
+    expect(previa.status).toBe(200);
+    expect((await previa.json()).data.linhas).toMatchObject([
+      { linha: 2, descricao: "Compra sintética", centavos: -300, situacao: "nova" },
+    ]);
+    const alheia = await enviar(b);
+    const ausente = await enviar(b, ambiente.novoId());
+    expect(alheia.status).toBe(404);
+    expect(ausente.status).toBe(alheia.status);
+    expect(await alheia.json()).toEqual(await ausente.json());
+    expect(await estado()).toEqual(antes);
+    expect(
+      await ambiente.comoAdmin("SELECT * FROM statement_import_batches WHERE owner_id = $1", [
+        a.titular,
+      ]),
+    ).toEqual([]);
+    expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("Compra sintética");
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
 });
 
 it("recusa arquivo maior que dois milhões de bytes, origem alheia e conta trocada", async () => {

@@ -3,6 +3,7 @@ import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { escreverDocumento } from "@app/notas/dominio";
 import { respostaDeTranscricaoDaOcorrencia } from "@app/reunioes/contrato";
+import { transcricaoMaisRecente } from "@app/reunioes/dominio";
 import { Botao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 
@@ -61,7 +62,7 @@ function AcaoDaOcorrencia({ evento }: { evento: EventoParaAcao }) {
         if (vigente)
           setLida({
             chave,
-            documento: respostas.find((item) => item.document_id)?.document_id ?? null,
+            documento: transcricaoMaisRecente(respostas),
           });
       })
       .catch(() => {

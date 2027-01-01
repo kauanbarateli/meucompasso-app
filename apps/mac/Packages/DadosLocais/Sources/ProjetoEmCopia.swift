@@ -1,9 +1,10 @@
 import Foundation
+import ShellKit
 
 private let identificadorDoProjeto = #"\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"#
 
 private func ehIdentificador(_ valor: String) -> Bool {
-    valor.range(of: identificadorDoProjeto, options: .regularExpression) != nil
+    Expressao.casa(valor, identificadorDoProjeto)
 }
 
 /// Um projeto na cópia: o nome, se está arquivado e a data em que nasceu.
@@ -12,11 +13,13 @@ public struct ProjetoEmCopia: Codable, Sendable {
     public let archived: Bool
     /// Os identificadores da capa: a imagem não vai para a cópia.
     public let cover_id: String?
+    public let cover_scene: String?
     public let pending_cover_id: String?
     public let created_at: String
 
     var valido: Bool {
         !name.isEmpty && name.unicodeScalars.count <= 200 && !created_at.isEmpty
+            && cover_scene.map(CenasDeCapa.todas.contains) != false
             && cover_id.map(ehIdentificador) != false && pending_cover_id.map(ehIdentificador) != false
     }
 }
@@ -51,7 +54,7 @@ public struct VinculoEmCopia: Codable, Sendable {
     // Tipo que este app não conhece é aceito e guardado: a tela o mostra sem nome.
     var valido: Bool {
         ehIdentificador(project) && ehIdentificador(target)
-            && kind.range(of: #"\A[a-z][a-z_]{0,39}\z"#, options: .regularExpression) != nil
+            && Expressao.casa(kind, #"\A[a-z][a-z_]{0,39}\z"#)
             && !created_at.isEmpty
     }
 }

@@ -389,7 +389,7 @@ describe("cópia completa", () => {
   });
 });
 
-it("recupera a imagem privada e o foco do Painel na cópia completa", async () => {
+it("recupera a imagem privada, o foco e a escolha do topo do Painel na cópia completa", async () => {
   const origem = await cenario.origem();
   const [titular] = await titulares(origem.servidor);
   if (!titular) throw new Error("Conta sintética ausente.");
@@ -403,7 +403,8 @@ it("recupera a imagem privada e o foco do Painel na cópia completa", async () =
   });
   await cenario.sql(
     origem.base,
-    "UPDATE account_profiles SET panel_cover_id = $1, panel_focus_x = 2500, panel_focus_y = 7500 WHERE owner_id = $2",
+    `UPDATE account_profiles SET panel_cover_id = $1, panel_focus_x = 2500, panel_focus_y = 7500,
+       panel_cover_choice = 'sem_imagem' WHERE owner_id = $2`,
     [imagem.objeto, titular],
   );
   const { armazem } = destino();
@@ -417,10 +418,18 @@ it("recupera a imagem privada e o foco do Painel na cópia completa", async () =
   expect(
     await cenario.sql(
       alvo,
-      "SELECT panel_cover_id, panel_focus_x, panel_focus_y FROM account_profiles WHERE owner_id = $1",
+      `SELECT panel_cover_id, panel_focus_x, panel_focus_y, panel_cover_choice
+         FROM account_profiles WHERE owner_id = $1`,
       [titular],
     ),
-  ).toEqual([{ panel_cover_id: imagem.objeto, panel_focus_x: 2500, panel_focus_y: 7500 }]);
+  ).toEqual([
+    {
+      panel_cover_id: imagem.objeto,
+      panel_focus_x: 2500,
+      panel_focus_y: 7500,
+      panel_cover_choice: "sem_imagem",
+    },
+  ]);
   expect(
     await cenario.sql(
       alvo,

@@ -139,7 +139,6 @@ export function criarArmazenamentoDaWeb(
         bucket: valores.ARMAZENAMENTO_BUCKET,
         agora,
         enviar: (pedido) => fetch(pedido, { redirect: "error" }),
-        cabecalhosSeguros: true,
       }),
     };
   }

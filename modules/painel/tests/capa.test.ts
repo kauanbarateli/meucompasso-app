@@ -1,13 +1,32 @@
+import { escolhasDoTopo } from "@app/conta/dominio";
 import { describe, expect, it } from "vitest";
 import { calcularVeu, contrasteSobreVeu, enquadrarCapa, escolherCapa } from "../dominio.ts";
 
 describe("capa do Painel", () => {
-  it("prefere a imagem do perfil, depois a da conta e por fim a paisagem", () => {
-    expect(escolherCapa("perfil", "conta")).toEqual({ origem: "perfil", imagem: "perfil" });
-    expect(escolherCapa(null, "conta")).toEqual({ origem: "conta", imagem: "conta" });
-    expect(escolherCapa(null, null)).toEqual({ origem: "paisagem", imagem: null });
-    expect(escolherCapa("perfil", "outra conta").imagem).toBe("perfil");
+  const foto = { image_id: "foto", focus_x: 2500, focus_y: 7500 };
+
+  it("mostra a foto só quando ela foi escolhida e o serviço consegue guardá-la", () => {
+    expect(escolherCapa({ choice: "foto_propria", photo: foto, photo_available: true })).toEqual({
+      escolha: "foto_propria",
+      foto,
+    });
+    for (const topo of [
+      { choice: "foto_propria" as const, photo: foto, photo_available: false },
+      { choice: "foto_propria" as const, photo: null, photo_available: true },
+    ]) {
+      expect(escolherCapa(topo)).toEqual({ escolha: "gravura_1", foto: null });
+    }
   });
+
+  it("gravura e sem imagem não mostram a foto guardada", () => {
+    for (const choice of escolhasDoTopo.filter((escolha) => escolha !== "foto_propria")) {
+      expect(escolherCapa({ choice, photo: foto, photo_available: true })).toEqual({
+        escolha: choice,
+        foto: null,
+      });
+    }
+  });
+
   it("aplica o mesmo foco à faixa larga e estreita, sem sair da imagem", () => {
     const foco = { x: 0.5, y: 0.5 };
     for (const largura of [1224, 320]) {

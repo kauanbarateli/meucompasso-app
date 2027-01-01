@@ -193,3 +193,40 @@ it("a limpeza diária não cruza com quem segura o contador e pede a operação"
   );
   expect(linha?.status).toBe("canceled");
 });
+
+it("a desistência da fila não cruza com quem segura o contador e pede a operação", {
+  timeout: 60_000,
+}, async () => {
+  cena.simulador.programar("grava_sem_responder");
+  cena.simulador.programarConferencia("nao_sabe");
+  const id = await nova();
+  await cena.executar();
+  // A conferência passa a falhar em toda tentativa: na oitava, a fila desiste.
+  await cena.ambiente.comoAdmin(`
+    CREATE FUNCTION quebrar() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'quebrado de propósito'; END $$;
+    CREATE TRIGGER quebrar BEFORE UPDATE ON external_operations
+      FOR EACH ROW WHEN (NEW.status = 'uncertain' AND NEW.claim_until IS NOT NULL)
+      EXECUTE FUNCTION quebrar();
+  `);
+  try {
+    for (let vez = 0; vez < 7; vez++) {
+      cena.ambiente.relogio.avancar(DIA);
+      await cena.executar();
+    }
+    cena.ambiente.relogio.avancar(DIA);
+    const outra = await segurarContador(pedirOperacao(id));
+    const fila = cena.executar();
+    // A primeira transação da tentativa desiste do contador em 5 s; a da falha vem em seguida.
+    await pausar(ALEM_DO_PRAZO_DA_TRAVA);
+    await filaParadaNaTrava();
+
+    await expect(outra.soltar()).resolves.toBeUndefined();
+    await fila;
+    expect((await detalhe(a, id)).status).toBe("manual_review");
+  } finally {
+    await cena.ambiente.comoAdmin(
+      "DROP TRIGGER quebrar ON external_operations; DROP FUNCTION quebrar",
+    );
+  }
+});

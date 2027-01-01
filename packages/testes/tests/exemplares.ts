@@ -27,6 +27,7 @@ export function entradaSinteticaDaConsulta(
           plan_id: null,
         }),
       };
+    case "mesDaAgenda":
     case "semanaDaAgenda":
       return { date: "2026-03-16" };
     case "previaDosAvisos":
@@ -313,7 +314,11 @@ export async function semearExemplares(sql: Executar, titular: string) {
     `INSERT INTO study_preferences (owner_id, selected, version, changed_at, changed_channel)
        SELECT owner_id, id, 2, now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO study_plans (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
-       SELECT owner_id, id, 1, '{}', false, now(), now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
+       SELECT owner_id, id, 1, jsonb_build_object(
+         'course_id', id, 'subject_id', gen_random_uuid(), 'exam_on', '2026-03-20',
+         'minutes_per_day', 30, 'weekdays', jsonb_build_array(1), 'from', 540, 'to', 600,
+         'removed', jsonb_build_array(), 'sessions', jsonb_build_array()
+       )::text, false, now(), now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO projects (owner_id, id, name, description, created_at, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'Projeto sintético', 'Descrição sintética', now(), now(), 'web'
          FROM tasks ORDER BY owner_id, id LIMIT 1`,
@@ -570,6 +575,14 @@ export async function semearExemplares(sql: Executar, titular: string) {
     `INSERT INTO appearance
        (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
      VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,
+    `INSERT INTO menu_preferences
+       (owner_id, format, menu_shortcuts, collapsed_groups, summaries, version, changed_at,
+        changed_channel)
+     VALUES ($1, 'borda', ARRAY['painel', 'cofre'], ARRAY['pessoal'], false, 2, now(), 'web')`,
+    `INSERT INTO habit_characters
+       (owner_id, haircut, hair_color, glasses, tone, shirt, visible, version, changed_at,
+        changed_channel)
+     VALUES ($1, 'cachos', 'ruivo', 'sem', 'tom_3', 'verde', false, 2, now(), 'web')`,
     ...EXEMPLARES_DO_ESTUDO,
     // A recuperação recebe um titular específico, que pode não ser o dono da primeira tarefa.
     `INSERT INTO projects (owner_id, id, name, description, created_at, changed_at, changed_channel)

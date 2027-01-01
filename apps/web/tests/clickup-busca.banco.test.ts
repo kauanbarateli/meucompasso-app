@@ -12,7 +12,7 @@ import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import type { Contexto, Ler } from "@app/servidor/modulo";
 import { criarSegredos } from "@app/servidor/segredos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 let ambiente: Ambiente;
 let conexoes: ReturnType<typeof criarConexoes>;
@@ -265,8 +265,49 @@ describe("encontrar sem trazer", () => {
     const a = await pessoa();
     const b = await pessoa();
     await conectar(a, conta([tarefa(1)]));
-    expect(await procurar(b, "etapa")).toMatchObject({ tarefas: [], semEspacos: true });
-    expect((await abrir(b, "t1")).status).toBe(404);
+    // B também tem o ClickUp ligado: a recusa não pode vir só de falta de conexão.
+    await conectar(b, conta([tarefa(2, { name: "Item de B" })]));
+    expect(await procurar(b, "etapa")).toMatchObject({
+      tarefas: [],
+      semEspacos: false,
+      falhas: [],
+    });
+    expect((await procurar(b, "item")).tarefas).toEqual([expect.objectContaining({ id: "t2" })]);
+    const estado = () =>
+      ambiente.comoAdmin("SELECT * FROM connections WHERE owner_id = $1 ORDER BY id", [a.titular]);
+    vi.doMock("../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../servidor/montagem.ts")>()),
+      api: () => ambiente.api,
+    }));
+    try {
+      const { POST } = await import("../app/api/v1/consultas/[nome]/route.ts");
+      const abrirPelaRota = async (p: Pessoa, identificador: string) => {
+        const resposta = await POST(
+          new Request(`${ORIGEM}/api/v1/consultas/tarefaNoClickUp`, {
+            method: "POST",
+            headers: { ...p.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+            body: JSON.stringify({ identificador }),
+          }),
+        );
+        return { status: resposta.status, corpo: await resposta.json() };
+      };
+      const propria = await abrirPelaRota(a, "t1");
+      expect(propria.status).toBe(200);
+      expect(JSON.stringify(propria.corpo)).toContain("Etapa 1");
+      const antes = await estado();
+      const alheia = await abrirPelaRota(b, "t1");
+      const ausente = await abrirPelaRota(b, "t999-inexistente");
+      expect([alheia.status, alheia.corpo.error?.code]).toEqual([404, "nao_encontrado"]);
+      expect([ausente.status, ausente.corpo.error?.code]).toEqual([404, "nao_encontrado"]);
+      const semEco = (corpo: unknown, id: string) =>
+        (JSON.stringify(corpo) ?? "")
+          .replaceAll(id, "<id>")
+          .replace(/"request_id":"[^"]*"/g, '"request_id":"<pedido>"');
+      expect(semEco(alheia.corpo, "t1")).toBe(semEco(ausente.corpo, "t999-inexistente"));
+      expect(await estado()).toEqual(antes);
+    } finally {
+      vi.doUnmock("../servidor/montagem.ts");
+    }
   });
 
   it("desativado pela pessoa, o ClickUp não busca nem aceita comando", async () => {

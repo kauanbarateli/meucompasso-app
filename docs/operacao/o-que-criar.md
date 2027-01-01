@@ -49,6 +49,8 @@ Só uma conta de verdade confirma estes pontos: até aqui, a Vercel foi imitada 
 
 O tempo de publicar, promover e voltar na Vercel ainda não foi medido.
 
+As chaves das conexões e a configuração do cadastro, e o que depende do dono, estão em [A primeira publicação](primeira-publicacao.md).
+
 ## Proteção da branch principal em repositório privado
 
 - **GitHub Free não protege.** A proteção de branch em repositório privado está na lista dos planos [Pro e Team](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), e os [conjuntos de regras](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) falam em Team e Enterprise.

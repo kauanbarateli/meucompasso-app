@@ -68,6 +68,23 @@ public final class ArmazemDoMotor {
         banco = try geracao.abrirArmazemDoMotor(criar: criar)
     }
 
+    init(local banco: BancoLocal, novo: Bool) throws {
+        self.banco = banco
+        if novo {
+            let inicio = MarcosIniciais(restaurando: false, paginas: 0)
+            try banco.transacao {
+                try banco.gravar(JSONEncoder().encode(inicio), id: LinhasDoMotor.marcos)
+                _ = try mudarRevisao()
+            }
+        }
+        try banco.leituraConsistente {
+            _ = try revisao()
+            guard let dados = try banco.procurar(id: LinhasDoMotor.marcos),
+                  try JSONSerialization.jsonObject(with: dados) is [String: Any]
+            else { throw FalhaDoBancoLocal.cifra }
+        }
+    }
+
     private func iniciar(geracao: GeracaoDaCopia) throws {
         guard try banco.procurar(id: LinhasDoMotor.revisao) == nil else { return }
         let anterior = try? ArmazemDaCopia(banco: geracao.abrirCopia()).lerParaOPainel()
@@ -88,7 +105,12 @@ public final class ArmazemDoMotor {
                 if let campos = lido.caderno { try semear(lido, campos) }
                 if let campos = lido.nota { try semear(lido, campos) }
                 if let campos = lido.perfisDoPainel { try semear(lido, campos) }
+                if let campos = lido.onboarding { try semear(lido, campos) }
+                if let campos = lido.perfilDaConta { try semear(lido, campos) }
                 if let campos = lido.preferenciaDeEstudos { try semear(lido, campos) }
+                if let campos = lido.preferenciaDoMenu { try semear(lido, campos) }
+                if let campos = lido.personagemDeHabitos { try semear(lido, campos) }
+                if let campos = lido.capaDoPainel { try semear(lido, campos) }
                 if let campos = lido.habitoDoCurso { try semear(lido, campos) }
                 if let campos = lido.versaoDeNota { try semear(lido, campos) }
                 if let campos = lido.agenda { try semear(lido, campos) }
@@ -107,29 +129,58 @@ public final class ArmazemDoMotor {
 
     public func ler(geracao: GeracaoDaCopia, depois: String?, revisao esperada: String?, fuso: String) throws -> Data {
         try iniciar(geracao: geracao)
-        return try banco.leituraConsistente {
+        return try pagina(depois: depois, revisao: esperada, fuso: fuso)
+    }
+
+    func pagina(depois: String?, revisao esperada: String?, fuso: String, maximo: Int = 100) throws -> Data {
+        try banco.leituraConsistente {
             let atual = try revisao()
             if let esperada, esperada != atual { throw FalhaDoArmazemDoMotor.revisaoAntiga }
-            let pagina = try banco.lerPagina(depois: depois, maximo: 100)
+            // A revisão já foi lida. Só uma linha visível a mais indica continuação.
+            let pagina = try banco.lerPagina(depois: depois, excluindo: LinhasDoMotor.revisao,
+                                             maximo: maximo + 1, limiteDeBytes: Self.pageBytes)
             guard pagina.ilegiveis == 0 else { throw FalhaDoBancoLocal.cifra }
-            var retorno: [[String: Any]] = []
-            var bytes = 0
-            for linha in pagina.registros {
-                if linha.id == LinhasDoMotor.revisao { continue }
-                if bytes + linha.dados.count > 500_000 && !retorno.isEmpty { break }
-                bytes += linha.dados.count + linha.id.utf8.count
-                let valor = try JSONSerialization.jsonObject(with: linha.dados, options: [.fragmentsAllowed])
-                retorno.append(["id": linha.id, "valor": valor])
-            }
-            var proxima: Any = NSNull()
-            if let ultima = retorno.last?["id"] as? String,
-               retorno.count < pagina.registros.count || pagina.registros.count == 100 {
-                proxima = ultima
-            }
-            return try JSONSerialization.data(withJSONObject: [
-                "revisao": atual, "linhas": retorno, "proxima": proxima, "fuso": fuso,
-            ], options: [.withoutEscapingSlashes])
+            return try Self.encodePage(pagina.registros, limit: maximo, revision: atual, zone: fuso)
         }
+    }
+
+    // A resposta ainda recebe contrato, estado e, no app conectado, hora do serviço.
+    private static let pageBytes = 500_000 - 128
+
+    // Os valores já são objetos JSON gravados pelo motor e autenticados pelo banco.
+    // Reutilizar esses bytes evita decodificar e recodificar cada tarefa. O cursor
+    // e os demais textos são codificados aqui, inclusive para contar os escapes.
+    private static func encodePage(_ rows: [RegistroCifradoLido], limit: Int, revision: String, zone: String) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        var page = Data(#"{"revisao":"#.utf8)
+        page.append(try encoder.encode(revision))
+        page.append(contentsOf: #","fuso":"#.utf8)
+        page.append(try encoder.encode(zone))
+        page.append(contentsOf: #","linhas":["#.utf8)
+
+        let end = Data(#"],"proxima":"#.utf8)
+        let null = Data("null".utf8)
+        var next = null
+        for (index, row) in rows.prefix(limit).enumerated() {
+            let id = try encoder.encode(row.id)
+            let cursor = index + 1 < rows.count ? id : null
+            let start = index == 0 ? #"{"id":"# : #",{"id":"#
+            let value = #","valor":"#
+            let size = start.utf8.count + id.count + value.utf8.count + row.dados.count + 1
+            // A primeira linha sempre avança o cursor, mesmo se ocupar a página sozinha.
+            if index > 0 && page.count + size + end.count + cursor.count + 1 > pageBytes { break }
+            page.append(contentsOf: start.utf8)
+            page.append(id)
+            page.append(contentsOf: value.utf8)
+            page.append(row.dados)
+            page.append(contentsOf: "}".utf8)
+            next = cursor
+        }
+        page.append(end)
+        page.append(next)
+        page.append(contentsOf: "}".utf8)
+        return page
     }
 
     public func aplicar(_ dados: Data, revisao esperada: String) throws -> Data {

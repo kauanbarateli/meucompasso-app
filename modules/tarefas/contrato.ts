@@ -118,6 +118,8 @@ export const respostaTarefasDeHoje = z.object({
   ),
   abertas: z.number().int().nonnegative(),
   concluidas: z.number().int().nonnegative(),
+  /** Só quando uma origem de fora não respondeu; o Mac anterior ignora o campo. */
+  indisponiveis: z.array(z.string()).optional(),
 });
 
 /** Leitura limitada de tarefas abertas com prazo para Seu dia. */

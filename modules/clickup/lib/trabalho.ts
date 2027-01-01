@@ -16,6 +16,8 @@ import {
 } from "./persistencia.ts";
 
 export const CARREGAR = "carregarTarefasClickUp";
+/** Entre uma lista publicada e a próxima carga que nós mesmos pedimos, na mesma conexão. */
+export const INTERVALO_ENTRE_CARGAS_MS = 60_000;
 export interface PortasDaCarga extends AutorizarPersistencia {
   comAcessoDoConector(
     ler: Ler,
@@ -29,6 +31,7 @@ type Preparo =
   | { situacao: "ignorar" }
   | { situacao: "aguardar"; conexao: Id; segundos: number }
   | { situacao: "revogada"; conexao: Id; geracao: number }
+  | { situacao: "sem_acesso"; conexao: Id; geracao: number; workspace: string }
   | {
       situacao: "pagina";
       conexao: Id;
@@ -93,7 +96,13 @@ export function trabalhoDaCarga(
             return;
           }
           if (pagina.situacao === "revogada") {
-            resposta.valor = { situacao: "revogada", conexao, geracao };
+            // A chave acabou de responder quem é: a recusa é só deste espaço de trabalho.
+            resposta.valor = {
+              situacao: "sem_acesso",
+              conexao,
+              geracao,
+              workspace: carga.workspace_id,
+            };
             return;
           }
           resposta.valor = {
@@ -132,6 +141,24 @@ export function trabalhoDaCarga(
       if (preparado.situacao === "revogada") {
         await abandonarCarga(contexto, alvo.id);
         await portas.informarRevogacao(contexto, preparado.conexao, preparado.geracao);
+        return;
+      }
+      if (preparado.situacao === "sem_acesso") {
+        await abandonarCarga(contexto, alvo.id);
+        // Sem `publicarConteudo`: nada chegou, e a "Última atualização" não pode andar.
+        const geracao = await portas.geracaoDoConteudo(contexto, {
+          conexao: preparado.conexao,
+          permissao: CONSULTAR_TAREFAS,
+        });
+        if (geracao === preparado.geracao)
+          await contexto.banco
+            .updateTable("clickup_catalog")
+            .set({ no_access: true })
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", preparado.conexao)
+            .where("workspace_id", "=", preparado.workspace)
+            .where("kind", "=", "workspace")
+            .execute();
         return;
       }
       const gravada = await gravarPaginaPersistida(

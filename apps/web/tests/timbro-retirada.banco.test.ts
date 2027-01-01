@@ -169,17 +169,20 @@ it("a correção parada sem rede é recusada de vez depois de outra retirada", a
   });
 });
 
-it("o que sobra na fila depois de esvaziar a lixeira é só da busca, e não guarda nada", async () => {
-  // O caso de timbro.banco.test.ts:462: os dois trabalhos são busca/itemDoDrive.
+it("os trabalhos de Busca e Reuniões após esvaziar a lixeira não guardam conteúdo", async () => {
+  // Cada mudança do item avisa os dois módulos.
   const dados = texto("erva-doce");
   const documento = await receber(dados);
   await apagarNoDrive(documento);
   expect(
     await ambiente.comoAdmin(
-      "SELECT DISTINCT kind, entity_type FROM jobs WHERE owner_id = $1 AND entity_id = $2",
+      "SELECT DISTINCT kind, entity_type FROM jobs WHERE owner_id = $1 AND entity_id = $2 ORDER BY kind, entity_type",
       [a.titular, documento],
     ),
-  ).toEqual([{ kind: "busca", entity_type: "itemDoDrive" }]);
+  ).toEqual([
+    { kind: "busca", entity_type: "itemDoDrive" },
+    { kind: "reunioes", entity_type: "itemDoDrive" },
+  ]);
   await fila("busca", "reunioes");
   for (const consulta of [
     "SELECT entity_id FROM search_entries WHERE owner_id = $1 AND entity_id = $2",
@@ -189,4 +192,142 @@ it("o que sobra na fila depois de esvaziar a lixeira é só da busca, e não gua
     expect(await ambiente.comoAdmin(consulta, [a.titular, documento]), consulta).toEqual([]);
   }
   expect((await publicar(dados)).status).toBe(410);
+});
+
+it.each([
+  ["busca", "reunioes"],
+  ["reunioes", "busca"],
+] as const)("a retirada não volta ao índice com %s antes de %s", async (primeiro, segundo) => {
+  const dados = texto("falaunicaaprova", { title: "TituloUnicoDaProva" });
+  const documento = await receber(dados);
+  await fila("reunioes");
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, documento],
+    ),
+  ).not.toEqual([]);
+  await ambiente.comoAdmin(
+    `INSERT INTO search_entries (owner_id, entity_type, entity_id, title_words, words, changed_at)
+       VALUES ($1, 'arquivo', $2, ' titulounicodaprova', ' titulounicodaprova', $3)
+       ON CONFLICT (owner_id, entity_type, entity_id) DO UPDATE
+       SET title_words=excluded.title_words, words=excluded.words, changed_at=excluded.changed_at`,
+    [a.titular, documento, ambiente.relogio.agora()],
+  );
+  await apagarNoDrive(documento);
+  const trabalhos = await ambiente.comoAdmin<{ kind: string; entity_type: string; dados: unknown }>(
+    `SELECT kind, entity_type, to_jsonb(j) AS dados FROM jobs j
+       WHERE owner_id=$1 AND entity_id=$2 AND entity_type='itemDoDrive'
+         AND kind IN ('busca','reunioes')
+       ORDER BY kind, id`,
+    [a.titular, documento],
+  );
+  expect(trabalhos.map(({ kind, entity_type }) => ({ kind, entity_type }))).toEqual([
+    { kind: "busca", entity_type: "itemDoDrive" },
+    { kind: "busca", entity_type: "itemDoDrive" },
+    { kind: "reunioes", entity_type: "itemDoDrive" },
+    { kind: "reunioes", entity_type: "itemDoDrive" },
+  ]);
+  const conteudoDaFila = JSON.stringify(trabalhos);
+  expect(conteudoDaFila).not.toContain(dados.title);
+  expect(conteudoDaFila).not.toContain("falaunicaaprova");
+  const semTrechos = () =>
+    ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, documento],
+    );
+  const arquivos = () =>
+    ambiente.comoAdmin("SELECT entity_id FROM search_entries WHERE owner_id=$1 AND entity_id=$2", [
+      a.titular,
+      documento,
+    ]);
+  const buscar = async (termo: string) => {
+    const resposta = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/buscar`, {
+        method: "POST",
+        headers: { ...a.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({ termo }),
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return JSON.stringify(await resposta.json());
+  };
+  const naoAparece = async () => {
+    for (const termo of ["falaunicaaprova", "titulounicodaprova"]) {
+      expect(await buscar(termo)).not.toContain(documento);
+    }
+  };
+  expect(await semTrechos()).toEqual([]);
+  await naoAparece();
+  await fila(primeiro);
+  expect(await semTrechos()).toEqual([]);
+  await naoAparece();
+  if (primeiro === "busca") expect(await arquivos()).toEqual([]);
+  await fila(segundo);
+  expect(await semTrechos()).toEqual([]);
+  expect(await arquivos()).toEqual([]);
+  await naoAparece();
+  const finais = await ambiente.comoAdmin<{ kind: string; status: string; attempts: number }>(
+    `SELECT kind, status, attempts FROM jobs
+       WHERE owner_id=$1 AND entity_id=$2 AND entity_type='itemDoDrive'
+         AND kind IN ('busca','reunioes') ORDER BY kind, id`,
+    [a.titular, documento],
+  );
+  expect(finais).toHaveLength(4);
+  for (const trabalho of finais) expect(trabalho).toMatchObject({ status: "done", attempts: 1 });
+  expect((await publicar(dados)).status).toBe(410);
+});
+
+it("a fila de Reuniões conclui sem repetição ao receber pasta ou arquivo comum", async () => {
+  const pasta = ambiente.novoId();
+  const arquivo = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO stored_objects(owner_id,id,purpose,original_name,created_at)
+     VALUES ($1,$2,'drive_comum','Arquivo sintético',now())`,
+    [a.titular, arquivo],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO drive_entries(owner_id,id,object_id,name,origin,modified_at,channel)
+     VALUES ($1,$2,NULL,'Pasta sintética',NULL,now(),'web'),
+            ($1,$3,$3,'Arquivo sintético','web',now(),'web')`,
+    [a.titular, pasta, arquivo],
+  );
+  for (const [id, anterior, novo] of [
+    [pasta, "Pasta sintética", "Pasta renomeada"],
+    [arquivo, "Arquivo sintético", "Arquivo renomeado"],
+  ]) {
+    const { corpo } = await a.comando("editarItemDoDrive", {
+      entity_id: id,
+      observed_version: 1,
+      changes: { name: { seen: anterior, next: novo } },
+    });
+    expect(corpo.receipt.result).toBe("applied");
+  }
+  await fila("reunioes");
+  const trabalhos = await ambiente.comoAdmin<{
+    entity_id: string;
+    status: string;
+    attempts: number;
+    error_type: string | null;
+    error_code: string | null;
+  }>(
+    `SELECT entity_id,status,attempts,error_type,error_code FROM jobs
+     WHERE owner_id=$1 AND kind='reunioes' AND entity_id = ANY($2::uuid[]) ORDER BY entity_id`,
+    [a.titular, [pasta, arquivo]],
+  );
+  expect(trabalhos).toHaveLength(2);
+  for (const trabalho of trabalhos) {
+    expect(trabalho).toMatchObject({
+      status: "done",
+      attempts: 1,
+      error_type: null,
+      error_code: null,
+    });
+  }
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=ANY($2::uuid[])",
+      [a.titular, [pasta, arquivo]],
+    ),
+  ).toEqual([]);
 });

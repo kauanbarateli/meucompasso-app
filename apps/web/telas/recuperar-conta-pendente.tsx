@@ -1,8 +1,10 @@
 "use client";
 
-import { Bloco, Botao, Campo, CampoSenha, Selecao } from "@app/ui";
+import { lerProduto } from "@app/base/produto";
+import { MolduraDaEntrada, PAINEL_DA_ENTRADA, RodapeLegal } from "@app/conta/interface";
+import { Botao, Campo, CampoSenha, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { CascaDaEntrada } from "./entrada.tsx";
+import { Assinatura } from "./assinatura.tsx";
 
 type Textos = Record<string, number>;
 export function RecuperarContaPendente({ nome, textos }: { nome: string; textos: Textos }) {
@@ -84,60 +86,65 @@ export function RecuperarContaPendente({ nome, textos }: { nome: string; textos:
     }
   }
   return (
-    <CascaDaEntrada nome={nome}>
-      <Bloco titulo="Recuperar acesso">
-        {outra ? (
-          <form ref={formulario} className="entrada-formulario" onSubmit={criar}>
-            <p>Você começará uma conta nova.</p>
-            <Campo id="nome-da-conta" name="nome" rotulo="Nome" autoComplete="name" required />
-            <CampoSenha
-              id="senha-da-conta"
-              name="senha"
-              rotulo="Senha"
-              autoComplete="new-password"
-              required
-            />
-            <Campo
-              id="fuso-da-conta"
-              name="fuso"
-              rotulo="Fuso horário"
-              defaultValue="UTC"
-              required
-            />
-            <Selecao
-              required
-              rotulo="Li e aceito os termos de uso e a política de privacidade."
-              conteudo={
-                <>
-                  Li e aceito os <a href="/termos">termos de uso</a> e a{" "}
-                  <a href="/privacidade">política de privacidade</a>.
-                </>
-              }
-            />
-            {falha && <p role="alert">{falha}</p>}
-            <Botao type="submit" variante="horizonte" carregando={enviando}>
-              Criar outra conta
+    <MolduraDaEntrada
+      marca={<Assinatura nome={nome} endereco={lerProduto().marca.assinatura} />}
+      painel={PAINEL_DA_ENTRADA}
+      rodape={<RodapeLegal emOutraAba />}
+      titulo="Recuperar acesso"
+      chave={outra ? "outra" : "escolha"}
+      explicacao={
+        outra ? "Você começará uma conta nova." : "Escolha como continuar com este endereço."
+      }
+    >
+      {falha && <p role="alert">{falha}</p>}
+      {outra ? (
+        <form method="post" ref={formulario} className="entrada-formulario" onSubmit={criar}>
+          <Campo id="nome-da-conta" name="nome" rotulo="Nome" autoComplete="name" required />
+          <CampoSenha
+            id="senha-da-conta"
+            name="senha"
+            rotulo="Senha"
+            autoComplete="new-password"
+            required
+          />
+          <Campo id="fuso-da-conta" name="fuso" rotulo="Fuso horário" defaultValue="UTC" required />
+          <Selecao
+            required
+            rotulo="Li e aceito os termos de uso e a política de privacidade."
+            conteudo={
+              <>
+                Li e aceito os{" "}
+                <a href="/termos" target="_blank" rel="noopener">
+                  termos de uso
+                </a>{" "}
+                e a{" "}
+                <a href="/privacidade" target="_blank" rel="noopener">
+                  política de privacidade
+                </a>
+                .
+              </>
+            }
+          />
+          <Botao type="submit" variante="horizonte" carregando={enviando}>
+            Criar outra conta
+          </Botao>
+        </form>
+      ) : (
+        <div className="moldura-acoes">
+          {minha ? (
+            <p role="status">
+              Confirme o e-mail no aparelho onde a conta está aberta e peça a recuperação novamente.
+            </p>
+          ) : (
+            <Botao variante="contorno" onClick={() => escolherMinha(true)}>
+              Esta conta é minha
             </Botao>
-          </form>
-        ) : (
-          <>
-            <p>Escolha como continuar com este endereço.</p>
-            {minha ? (
-              <p role="status">
-                Confirme o e-mail no aparelho onde a conta está aberta e peça a recuperação
-                novamente.
-              </p>
-            ) : (
-              <Botao variante="contorno" onClick={() => escolherMinha(true)}>
-                Esta conta é minha
-              </Botao>
-            )}
-            <Botao variante="contorno" onClick={() => escolherOutra(true)}>
-              Não reconheço esta conta
-            </Botao>
-          </>
-        )}
-      </Bloco>
-    </CascaDaEntrada>
+          )}
+          <Botao variante="contorno" onClick={() => escolherOutra(true)}>
+            Não reconheço esta conta
+          </Botao>
+        </div>
+      )}
+    </MolduraDaEntrada>
   );
 }

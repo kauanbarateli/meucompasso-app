@@ -235,15 +235,23 @@ final class SondaDoDriveTests: XCTestCase {
             if p.campo("command") == "alterarCapaDoProjeto" {
                 return .json(200, Roteiro.recibo(p.campo("entity_id"), versao: 4, tipo: "projeto"))
             }
+            if p.campo("command") == "alterarCapaDoLivro" {
+                return .json(200, Roteiro.recibo(p.campo("entity_id"), versao: 4, tipo: "obra"))
+            }
             return .semRede
         }
-        let projeto = CapaDoProjeto(id: try XCTUnwrap(UUID(uuidString: v)), versao: 3, capa: nil, pendente: nil)
+        let item = try XCTUnwrap(UUID(uuidString: v))
+        let donos: [String: DonoDaCapa] = [
+            "capa_projeto": DonoDaCapa(tipo: .projeto, id: item, versao: 3, capa: nil, pendente: nil),
+            "capa_livro": DonoDaCapa(tipo: .livro, id: item, versao: 3, capa: nil, pendente: nil),
+        ]
         for (opaca, nome) in [(false, "imagem.png"), (true, "imagem.jpg")] {
-            for (finalidade, largura) in [("foto_perfil", 0.5), ("capa_painel", 1.0), ("capa_projeto", 0.625)] {
+            for (finalidade, largura) in [("foto_perfil", 0.5), ("capa_painel", 1.0), ("capa_projeto", 0.625),
+                ("capa_livro", 1.0 / 3)] {
                 let selecao = UUID()
                 drive.imagemEscolhida = (selecao, try imagemSintetica(opaca: opaca))
                 let resposta = await drive.responder(.recortarImagem(selecao: selecao, x: 0, y: 0, largura: largura,
-                    altura: 1, finalidade: finalidade, projeto: finalidade == "capa_projeto" ? projeto : nil),
+                    altura: 1, finalidade: finalidade, dono: donos[finalidade]),
                     tela: 1, janela: nil)
                 guard case .dados(let dados) = resposta.resultado,
                     let id = try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed) as? String,
@@ -257,13 +265,16 @@ final class SondaDoDriveTests: XCTestCase {
         }
     }
 
-    private func recortarCapa(_ drive: DriveNoMac, capaAtual: String) async throws -> UUID {
+    private func recortarCapa(_ drive: DriveNoMac, capaAtual: String, de tipo: DonoDaCapa.Tipo = .projeto)
+        async throws -> UUID {
         let selecao = UUID()
         drive.imagemEscolhida = (selecao, try imagemSintetica())
-        let visto = CapaDoProjeto(id: try XCTUnwrap(UUID(uuidString: v)), versao: 3,
+        let visto = DonoDaCapa(tipo: tipo, id: try XCTUnwrap(UUID(uuidString: v)), versao: 3,
             capa: UUID(uuidString: capaAtual), pendente: nil)
-        let resposta = await drive.responder(.recortarImagem(selecao: selecao, x: 0, y: 0, largura: 0.625, altura: 1,
-            finalidade: "capa_projeto", projeto: visto), tela: 1, janela: nil)
+        let livro = tipo == .livro
+        let resposta = await drive.responder(.recortarImagem(selecao: selecao, x: 0, y: 0,
+            largura: livro ? 1.0 / 3 : 0.625, altura: 1,
+            finalidade: livro ? "capa_livro" : "capa_projeto", dono: visto), tela: 1, janela: nil)
         guard case .dados(let dados) = resposta.resultado,
             let texto = try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed) as? String
         else { XCTFail("recorte não iniciou"); throw CancellationError() }
@@ -271,8 +282,8 @@ final class SondaDoDriveTests: XCTestCase {
     }
 
     /// Cada comando da capa: a versão vista e o par de cada campo, com "-" no lugar de nulo.
-    private func comandosDaCapa() -> [String] {
-        Roteiro.vistos.filter { $0.campo("command") == "alterarCapaDoProjeto" }.map { pedido in
+    private func comandosDaCapa(_ comando: String = "alterarCapaDoProjeto") -> [String] {
+        Roteiro.vistos.filter { $0.campo("command") == comando }.map { pedido in
             let mudancas = pedido.objeto["changes"] as? [String: [String: Any]] ?? [:]
             let campos = mudancas.keys.sorted().map { nome in
                 let par = mudancas[nome] ?? [:]
@@ -312,6 +323,56 @@ final class SondaDoDriveTests: XCTestCase {
             return p.campo("command").isEmpty ? nil : "comando"
         }
         XCTAssertEqual(ordem, ["comando", "finalizar", "comando"])
+    }
+
+    func testCapaDeLivroSai800x1200ETrocaPeloComandoDoLivro() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        Roteiro.padrao = { p in
+            if p.caminho.hasSuffix("/pedir") { return .json(200, #"{"data":{"id":"\#(self.n1)","version_id":"\#(self.v)"}}"#) }
+            if p.caminho.hasSuffix("/finalizar") { return .json(200, #"{"data":{}}"#) }
+            guard p.campo("command") == "alterarCapaDoLivro" else { return .semRede }
+            let versao = (p.objeto["observed_version"] as? Int ?? 0) + 1
+            return .json(200, Roteiro.recibo(p.campo("entity_id"), versao: versao, tipo: "obra"))
+        }
+        let transferencia = try await recortarCapa(drive, capaAtual: n2, de: .livro)
+        let terminou = await esperar(10) { drive.transferencias[transferencia]?.etapa == .concluida }
+        XCTAssertTrue(terminou, drive.transferencias[transferencia]?.falha?.codigo ?? "sem conclusão")
+        XCTAssertEqual(comandosDaCapa("alterarCapaDoLivro"), [
+            "3 pending_photo_id ->\(n1)",
+            "4 pending_photo_id \(n1)>- photo_id \(n2)>\(n1)",
+        ])
+        XCTAssertEqual(Roteiro.vistos.first { $0.caminho.hasSuffix("/pedir") }?.campo("purpose"), "capa_livro")
+        XCTAssertEqual(Roteiro.vistos.filter { $0.campo("command") == "alterarCapaDoLivro" }.map { $0.campo("entity_id") },
+            [v, v])
+    }
+
+    func testCapaDeLivroGuardadaParaRepetirTem800x1200() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        Roteiro.padrao = { _ in .semRede }
+        let transferencia = try await recortarCapa(drive, capaAtual: n2, de: .livro)
+        _ = await esperar(10) { drive.transferencias[transferencia]?.etapa == .falhou }
+        XCTAssertEqual(drive.transferencias[transferencia]?.falha?.codigo, "sem_internet")
+        let arquivo = try XCTUnwrap(drive.transferencias[transferencia]?.escolha.url)
+        let origem = try XCTUnwrap(CGImageSourceCreateWithURL(arquivo as CFURL, nil))
+        let lados = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(origem, 0, nil) as? [CFString: Any])
+        XCTAssertEqual(lados[kCGImagePropertyPixelWidth] as? Int, 800)
+        XCTAssertEqual(lados[kCGImagePropertyPixelHeight] as? Int, 1200)
+    }
+
+    func testCapaDeLivroTrocadaEmOutroAparelhoViraConflito() async throws {
+        let drive = try await drive()
+        defer { drive.encerrar() }
+        Roteiro.padrao = { p in
+            if p.caminho.hasSuffix("/pedir") { return .json(200, #"{"data":{"id":"\#(self.n1)","version_id":"\#(self.v)"}}"#) }
+            guard p.campo("command") == "alterarCapaDoLivro" else { return .semRede }
+            return .json(200, Roteiro.conflito(p.campo("entity_id"), tipo: "obra"))
+        }
+        let transferencia = try await recortarCapa(drive, capaAtual: n2, de: .livro)
+        _ = await esperar(10) { drive.transferencias[transferencia]?.etapa == .falhou }
+        XCTAssertEqual(drive.transferencias[transferencia]?.falha?.codigo, "conflito")
+        XCTAssertFalse(Roteiro.vistos.contains { $0.caminho.hasSuffix("/finalizar") })
     }
 
     func testRepetirDepoisDeConcluirSoTrocaACapaSemReenviar() async throws {
@@ -434,6 +495,7 @@ private final class Roteiro: URLProtocol {
         montar("applied", nil, id, versao: versao, tipo: tipo)
     }
     static func recusado(_ c: String, _ id: String) -> String { montar("rejected", c, id) }
+    static func conflito(_ id: String, tipo: String) -> String { montar("conflict", nil, id, tipo: tipo) }
     private static func montar(
         _ resultado: String, _ codigo: String?, _ id: String, versao aplicada: Int = 1, tipo: String = "itemDoDrive"
     ) -> String {

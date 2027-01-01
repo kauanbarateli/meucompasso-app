@@ -53,4 +53,12 @@ describe("conteúdo da página pública", () => {
       minimo: "macOS 13.3",
     });
   });
+
+  it("não oferece pacote sem destino ou sem os dados necessários", () => {
+    const pacote = { href: "/app.dmg", versao: "1.0", tamanho: "10 MB", minimo: "macOS 13.3" };
+    for (const campo of Object.keys(pacote)) {
+      const download = { ...pacote, [campo]: " " };
+      expect(prepararConteudo([], { ...vazio, download }).download).toBeNull();
+    }
+  });
 });

@@ -48,20 +48,26 @@ extension DriveNoMac {
     }
 
     func recortarImagem(_ id: UUID, x: Double, y: Double, largura: Double, altura: Double,
-        finalidade: String, projeto: CapaDoProjeto?, tela: Int, geracao atual: UUID) async throws -> String {
+        finalidade: String, dono: DonoDaCapa?, tela: Int, geracao atual: UUID) async throws -> String {
         guard let escolhida = imagemEscolhida, escolhida.id == id, transferencias.count < 40,
-            ["foto_perfil", "capa_painel", "capa_projeto"].contains(finalidade),
-            (finalidade == "capa_projeto") == (projeto != nil),
+            ["foto_perfil", "capa_painel", "capa_projeto", "capa_livro"].contains(finalidade),
+            ["capa_projeto", "capa_livro"].contains(finalidade) == (dono != nil),
+            dono.map({ $0.tipo.finalidade == finalidade }) ?? true,
             finalidade != "foto_perfil" ||
                 abs(largura * Double(escolhida.imagem.largura) - altura * Double(escolhida.imagem.altura)) <= 1
         else { throw FalhaDoDrive.invalido }
         guard finalidade != "capa_painel" || largura * Double(escolhida.imagem.largura) >= 1224 else {
             throw FalhaDoDrive.escolha
         }
-        // Os lados e a largura mínima de cada finalidade no serviço; a capa de projeto sai no
-        // tamanho que o site manda.
+        // Os lados e a largura mínima de cada finalidade no serviço; as capas de projeto e de
+        // livro saem no tamanho que o site manda.
+        let saida: (Int, Int)? = switch dono?.tipo {
+        case .projeto: (1000, 800)
+        case .livro: (800, 1200)
+        case nil: nil
+        }
         let dados = try escolhida.imagem.recortar(x: x, y: y, largura: largura, altura: altura,
-            saida: finalidade == "capa_projeto" ? (1000, 800) : nil,
+            saida: saida,
             ladoMaximo: finalidade == "foto_perfil" ? 1024 : 4096,
             larguraMinima: finalidade == "capa_painel" ? 1224 : 1)
         guard dados.count <= ImagemParaRecorte.limiteDeBytes else { throw FalhaDoDrive.escolha }
@@ -77,7 +83,7 @@ extension DriveNoMac {
                 identidade: try CopiaDoDrive.identificar(reserva.arquivo), vence: relogio.now + .seconds(600))
             let envio = EnvioNativoDoDrive(escolha: escolha, pasta: nil, item: nil, nome: nil)
             envio.finalidade = finalidade
-            envio.capa = projeto.map(CapaEmTroca.init)
+            envio.capa = dono.map(CapaEmTroca.init)
             if finalidade == "capa_painel" { envio.miniatura = try ImagemParaRecorte(dados: dados).miniatura }
             envio.copia = (cota, reserva, SHA256.hash(data: dados).map { String(format: "%02x", $0) }.joined())
             transferencias[envio.id] = envio

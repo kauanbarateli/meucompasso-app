@@ -4,7 +4,11 @@ import { criarIdentidade } from "@app/servidor/identidade";
 import { type Ambiente, abrirAmbiente, apagarLinhaDaConta, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
+
+/** As versões que o cadastro pede hoje. */
+const ATUAIS = textosAtuais() as { privacidade: number; termos: number };
 
 let ambiente: Ambiente;
 let POST: (pedido: Request) => Promise<Response>;
@@ -33,7 +37,7 @@ const nova = () => ({
   email: `${sorteado()}@exemplo.invalid`,
   senha: `correta-${sorteado()}`,
   fuso: "America/Manaus",
-  aceite: { privacidade: 1, termos: 1 },
+  aceite: ATUAIS,
 });
 
 async function pedir(corpo: unknown, cabecalhos: Record<string, string> = {}) {
@@ -433,8 +437,8 @@ describe("o aceite dos textos", () => {
 
     const aceites = await aceitesDe(dados.email);
     expect(aceites.map((a) => [a.document, a.text_version])).toEqual([
-      ["privacidade", 1],
-      ["termos", 1],
+      ["privacidade", ATUAIS.privacidade],
+      ["termos", ATUAIS.termos],
     ]);
     const [iguais] = await ambiente.comoAdmin<{ iguais: boolean; agora: boolean }>(
       // A mesma transação: o `xmin` é o número dela, e `now()` é o começo dela.
@@ -462,8 +466,9 @@ describe("o aceite dos textos", () => {
   });
 
   it.each([
-    ["versão que ainda não existe", { privacidade: 2, termos: 1 }],
-    ["texto que não existe", { privacidade: 1, termos: 1, outro: 1 }],
+    ["versão que ainda não existe", { ...ATUAIS, privacidade: ATUAIS.privacidade + 1 }],
+    ["a política anterior", { ...ATUAIS, privacidade: 1 }],
+    ["texto que não existe", { ...ATUAIS, outro: 1 }],
   ])("recusa %s sem criar nada", async (_caso, aceite) => {
     const dados = { ...nova(), aceite };
 
@@ -492,8 +497,8 @@ describe("o aceite dos textos", () => {
 
     const linhas = registro.mock.calls.map(([linha]) => JSON.parse(String(linha)));
     expect(linhas.filter((linha) => linha.evento === "aceite")).toEqual([
-      { evento: "aceite", documento: "privacidade", versao: 1, contagem: 1 },
-      { evento: "aceite", documento: "termos", versao: 1, contagem: 1 },
+      { evento: "aceite", documento: "privacidade", versao: ATUAIS.privacidade, contagem: 1 },
+      { evento: "aceite", documento: "termos", versao: ATUAIS.termos, contagem: 1 },
     ]);
   });
 

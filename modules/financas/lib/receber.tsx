@@ -19,7 +19,7 @@ export function Previsao({
         <Coberto />
       ) : (
         <>
-          <p>É previsão: não entra no saldo nem no resultado antes de acontecer.</p>
+          <p>Previsões não entram no saldo nem no resultado.</p>
           <h4>A receber</h4>
           {dados.receber.length ? (
             <Linhas

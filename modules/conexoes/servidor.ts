@@ -22,6 +22,7 @@ import {
   consultaDeCalendariosDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./lib/calendarios-google.ts";
+import { conectarPorChave, type FimPorChave, type PedidoPorChave } from "./lib/chave.ts";
 import {
   informarOcorrencia,
   type OcorrenciaDoConector,
@@ -56,7 +57,7 @@ import {
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
 import { comandoDesligarDrive } from "./lib/desligar-drive.ts";
-import { comandoDesligarGmail } from "./lib/desligar-gmail.ts";
+import { comandoDesligarEnvioDoGmail, comandoDesligarGmail } from "./lib/desligar-gmail.ts";
 import { travarDiario } from "./lib/diario-google.ts";
 import { acessoEmDia } from "./lib/drive-na-origem.ts";
 import { limparEventosVencidos } from "./lib/eventos-google.ts";
@@ -76,16 +77,24 @@ import { abrirSeletorDrive, concluirSeletorDrive } from "./lib/seletor-drive.ts"
 
 export type { Fim, Pedido, Retorno } from "./lib/autorizacao.ts";
 export { provedorDoGoogle } from "./lib/calendarios-google.ts";
+export type { FimPorChave, PedidoPorChave } from "./lib/chave.ts";
 export type { OcorrenciaDoConector } from "./lib/ciclo.ts";
 export type { AlvoDoConteudo } from "./lib/conteudo.ts";
 export type { FontesDasConexoes } from "./lib/fontes.ts";
 export { inicioDaJanela as inicioDaJanelaDeEventosGoogle } from "./lib/janela-google.ts";
 export type { Provedor, Registrar, Registro } from "./lib/provedor.ts";
+export {
+  FORMATO_DA_CHAVE_DO_CLICKUP,
+  PERMISSOES_DO_CLICKUP,
+  provedorDoClickUp,
+} from "./lib/provedor-clickup.ts";
 
 export interface Conexoes {
   modulo: ReturnType<typeof definirModulo>;
   /** Abre uma autorização. O endereço é o que o navegador deve abrir. */
   iniciar(pedido: Pedido): ReturnType<typeof iniciar>;
+  /** A pessoa colou a chave do serviço. */
+  conectarPorChave(pedido: PedidoPorChave): Promise<FimPorChave>;
   /** O navegador voltou do provedor. */
   concluir(retorno: Retorno): Promise<Fim>;
   abrirSeletorDrive(
@@ -224,7 +233,8 @@ function definirModulo(fontes: FontesDoModulo) {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda(fontes),
       desligarGmailDoGoogle: comandoDesligarGmail,
-      desligarFotosDoGoogle: comandoDesligarFotos,
+      desligarEnvioDoGmailDoGoogle: comandoDesligarEnvioDoGmail,
+      desligarFotosDoGoogle: comandoDesligarFotos(fontes),
       desligarDriveDoGoogle: comandoDesligarDrive(fontes),
       registrarArquivoGoogle: registrarArquivoGoogle(fontes),
       escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle(fontes),
@@ -269,6 +279,7 @@ export function criarConexoes(dados: FontesDasConexoes): Conexoes {
     modulo: definirModulo(fontes),
     iniciar: (pedido) => iniciar(fontes, pedido),
     concluir: (retorno) => concluir(fontes, retorno),
+    conectarPorChave: (pedido) => conectarPorChave(fontes, pedido),
     abrirSeletorDrive: (pedido) => abrirSeletorDrive(fontes, pedido),
     concluirSeletorDrive: (pedido) => concluirSeletorDrive(fontes, pedido),
     prepararExclusao: (contexto) => prepararExclusao(fontes, contexto),

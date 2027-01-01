@@ -79,10 +79,17 @@ it("troca a base do projeto pelas aulas e volta às tarefas quando não há curs
   expect(fraseDoProgresso(progressoDoProjeto(["done", "open"], null))).toBe("1 de 2 tarefas");
 });
 
-it("as folhas mostram até duas tarefas em aberto por prazo e não alteram a lista", () => {
+it("as folhas mostram até três tarefas em aberto por prazo e não alteram a lista", () => {
   const tarefas = [
     { id: "sem-prazo", title: "Sem prazo", status: "open" as const, due_on: null, due_time: null },
     { id: "feita", title: "Feita", status: "done" as const, due_on: "2026-03-15", due_time: null },
+    {
+      id: "pausada",
+      title: "Pausada",
+      status: "paused" as const,
+      due_on: "2026-03-17",
+      due_time: null,
+    },
     {
       id: "depois",
       title: "Depois",
@@ -105,7 +112,13 @@ it("as folhas mostram até duas tarefas em aberto por prazo e não alteram a lis
       due_time: null,
     },
   ];
-  expect(selecionarFolhas(tarefas).map((tarefa) => tarefa.id)).toEqual(["antes", "depois"]);
+  expect(selecionarFolhas(tarefas).map((tarefa) => tarefa.id)).toEqual([
+    "antes",
+    "pausada",
+    "depois",
+  ]);
   expect(tarefas[0]?.id).toBe("sem-prazo");
+  expect(selecionarFolhas(tarefas.slice(0, 2)).map((tarefa) => tarefa.id)).toEqual(["sem-prazo"]);
+  expect(selecionarFolhas([])).toEqual([]);
   expect(selecionarFolhas(tarefas.filter((tarefa) => tarefa.status === "done"))).toEqual([]);
 });

@@ -38,6 +38,7 @@ import {
   venceu,
 } from "./lib/operacoes-tabela.ts";
 import { Recusa } from "./lib/recusa.ts";
+import { abaixo } from "./lib/versao.ts";
 import {
   agendar,
   type Canal,
@@ -420,13 +421,26 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   };
 
   const comandos = {
-    confirmarOperacao: editar(
-      z.object({
-        status: z.literal("confirmed"),
-        seal: texto(100),
-        expired: z.literal(false),
-      }),
-    ),
+    confirmarOperacao: {
+      ...editar(
+        z.object({
+          status: z.literal("confirmed"),
+          seal: texto(100),
+          expired: z.literal(false),
+        }),
+      ),
+      // O app que não sabe dizer o que vai acontecer não confirma. Só a recusa por versão chega
+      // ao app já instalado com a frase de atualizar: a de um recibo ele troca por uma dele.
+      async impedimento(contexto, id) {
+        const { versaoDoApp } = contexto;
+        const linha = versaoDoApp ? await lerOperacao(contexto, id) : null;
+        const minimo =
+          linha && fontes.conectores.find((c) => c.provedor === linha.provider)?.appMinimo;
+        if (versaoDoApp && minimo && abaixo(versaoDoApp, minimo))
+          throw new Recusa("app_desatualizado");
+        return null;
+      },
+    } satisfies ComandoComImpedimento,
     cancelarOperacao: editar(z.object({ status: z.literal("canceled") })),
     encerrarOperacao: editar(z.object({ status: z.literal("done") })),
     reproporOperacao: repropor,

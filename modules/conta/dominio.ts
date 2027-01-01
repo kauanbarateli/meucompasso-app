@@ -125,6 +125,89 @@ export function movimentoReduzido(escolha: Aparencia, sistemaReduz: boolean): bo
   return escolha.reduzirMovimento || sistemaReduz;
 }
 
+/*
+ * O menu (ADR 0142). As listas são fechadas e os códigos ficam gravados na conta: acrescentar,
+ * renomear ou tirar um pede migração.
+ */
+export const formatosDoMenu = ["indice", "capsula", "veleiro", "borda"] as const;
+export type FormatoDoMenu = (typeof formatosDoMenu)[number];
+
+/** Para onde o menu leva. Qualquer um deles pode ser um atalho do menu. */
+export const destinosDoMenu = [
+  "painel",
+  "tarefas",
+  "agenda",
+  "habitos",
+  "projetos",
+  "notas",
+  "drive",
+  "reunioes",
+  "biblioteca",
+  "estudos",
+  "financas",
+  "cofre",
+  "capturas",
+  "ajustes",
+] as const;
+export type DestinoDoMenu = (typeof destinosDoMenu)[number];
+
+export const gruposDoMenu = ["meu_dia", "trabalho", "pessoal"] as const;
+export type GrupoDoMenu = (typeof gruposDoMenu)[number];
+
+/** Capturas e Ajustes ficam fora dos grupos: o menu os mostra à parte. */
+export const destinosDoGrupo: Readonly<Record<GrupoDoMenu, readonly DestinoDoMenu[]>> = {
+  meu_dia: ["painel", "tarefas", "agenda", "habitos"],
+  trabalho: ["projetos", "notas", "drive", "reunioes"],
+  pessoal: ["biblioteca", "estudos", "financas", "cofre"],
+};
+
+export const MAXIMO_DE_ATALHOS_DO_MENU = 5;
+
+/** O que vale enquanto a conta não grava uma escolha. */
+export const PREFERENCIA_INICIAL_DO_MENU: {
+  readonly format: FormatoDoMenu;
+  readonly menu_shortcuts: readonly DestinoDoMenu[];
+  readonly collapsed_groups: readonly GrupoDoMenu[];
+  readonly summaries: boolean;
+} = {
+  format: "capsula",
+  menu_shortcuts: ["painel", "tarefas", "agenda", "projetos", "habitos"],
+  collapsed_groups: [],
+  summaries: true,
+};
+
+/** O módulo de cada destino, como as áreas o chamam; nulo para o que não se oculta. */
+const moduloDoDestino: Readonly<Record<DestinoDoMenu, string | null>> = {
+  painel: "painel",
+  tarefas: "tarefas",
+  agenda: "agenda",
+  habitos: "habitos",
+  projetos: "projetos",
+  notas: "notas",
+  drive: "arquivos",
+  reunioes: "reunioes",
+  biblioteca: "biblioteca",
+  estudos: "estudos",
+  financas: "financas",
+  cofre: "cofre",
+  capturas: "captura",
+  ajustes: null,
+};
+
+/**
+ * O que o menu mostra dos destinos, na mesma ordem: a área oculta ou desativada é pulada, e a
+ * escolha gravada não muda (ADR 0095).
+ */
+export function destinosVisiveis(
+  destinos: readonly DestinoDoMenu[],
+  foraDoMenu: ReadonlySet<string>,
+): DestinoDoMenu[] {
+  return destinos.filter((destino) => {
+    const modulo = moduloDoDestino[destino];
+    return modulo === null || !foraDoMenu.has(modulo);
+  });
+}
+
 /** Os três atalhos do perfil têm nomes fixos, mas a ordem é escolhida pela pessoa. */
 export const tiposDeAtalho = ["portfolio", "linkedin", "instagram"] as const;
 export type TipoDeAtalho = (typeof tiposDeAtalho)[number];
@@ -162,4 +245,59 @@ export function enderecoDoAtalho(entrada: string, tipo: TipoDeAtalho): string | 
   } catch {
     return null;
   }
+}
+
+/*
+ * A imagem do topo do Painel (ADR 0143). A lista é fechada e o código fica gravado na conta:
+ * acrescentar, renomear ou tirar um pede migração.
+ */
+export const cenasDoTopo = [
+  "farol",
+  "dunas",
+  "aurora",
+  "trem",
+  "garca",
+  "baloes",
+  "casario",
+  "baleia",
+] as const;
+export type CenaDoTopo = (typeof cenasDoTopo)[number];
+export const nomesDasCenas = {
+  farol: "Farol",
+  dunas: "Dunas",
+  aurora: "Aurora",
+  trem: "Trem",
+  garca: "Garça",
+  baloes: "Balões",
+  casario: "Casario",
+  baleia: "Baleia",
+} as const satisfies Record<CenaDoTopo, string>;
+export const escolhasDoTopo = [
+  "gravura_1",
+  "gravura_2",
+  "sem_imagem",
+  "foto_propria",
+  ...cenasDoTopo,
+] as const;
+export type EscolhaDoTopo = (typeof escolhasDoTopo)[number];
+
+/** O que a conta grava. Escolha nula é a de quem nunca escolheu. */
+export interface TopoGuardado {
+  choice: EscolhaDoTopo | null;
+  photo_id: string | null;
+  focus_x: number;
+  focus_y: number;
+}
+
+/**
+ * O que aparece. Quem nunca escolheu fica com a própria foto ou, sem ela, com a gravura 1. Com
+ * outra escolha em uso, a foto continua guardada com o enquadramento.
+ */
+export function capaEscolhida({ choice, photo_id, focus_x, focus_y }: TopoGuardado) {
+  const photo = photo_id ? { image_id: photo_id, focus_x, focus_y } : null;
+  const pedida = choice ?? (photo ? "foto_propria" : "gravura_1");
+  const efetiva: EscolhaDoTopo = pedida === "foto_propria" && !photo ? "gravura_1" : pedida;
+  const cover =
+    efetiva === "foto_propria" && photo ? photo : { image_id: null, focus_x: 5000, focus_y: 5000 };
+  return { choice: efetiva, cover, photo };
 }

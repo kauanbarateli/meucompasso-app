@@ -10,6 +10,7 @@ interface Tabelas {
     description: string;
     archived: boolean;
     cover_id: string | null;
+    cover_scene: string | null;
     pending_cover_id: string | null;
     deleted_at: Date | string | null;
     created_at: Date | string;

@@ -34,7 +34,7 @@ Com o texto já revisado, crie `legal/termos-2.ts` (ou `privacidade-2.ts`), regi
 
 Fora do endereço local, o cadastro só abre com `CADASTRO_ABERTO=sim`, textos sem rascunho e sem pendências de publicação, `RESPONSAVEL_PELOS_DADOS` e `CONTATO_PARA_DADOS`.
 
-Ao revisar um texto, preencha os campos indicados em `pendenciasDePublicacao` e retire os marcadores correspondentes. O build padrão bloqueia a publicação enquanto houver pendências nas versões atuais. Com `COMPILACAO_DE_PROVA=1`, a verificação lista as pendências e permite concluir a compilação para ensaios. As conferências de segurança do compilado valem nos dois modos. O instalador local do Mac declara a compilação de prova junto com `SERVICO_AUTONOMO=1`.
+Ao revisar um texto, preencha os campos indicados em `pendenciasDePublicacao` e retire os marcadores correspondentes. O build padrão bloqueia a publicação enquanto a versão atual de um texto for rascunho ou tiver pendências. Com `COMPILACAO_DE_PROVA=1`, a verificação lista as pendências e permite concluir a compilação para ensaios. As conferências de segurança do compilado valem nos dois modos. O instalador local do Mac declara a compilação de prova junto com `SERVICO_AUTONOMO=1`.
 
 ## Sessão
 
@@ -67,6 +67,8 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde e o e-mail ou endereço `https` de contato. Sem os dois, as páginas dizem que serão definidos |
 | `SESSAO_SEGREDO` | segredo das sessões, com 32 caracteres ou mais |
 | `RECIBO_CHAVE` | chave dos recibos e, com rótulo separado, do desafio simulado |
+| `CADASTRO_SO_PARA` | opcional: resumo do único e-mail que pode criar conta; os outros recebem a resposta de cadastro fechado |
+| `CONEXOES_CHAVES` | chaves que cifram o que as conexões guardam. Sem elas não há o que conectar |
 | `ABUSO_LIMITES_ATIVOS` | opcional: `sim` ativa os limites já implementados; desligado por padrão até as provas e a revisão |
 | `TETO_CADASTROS_24H` | opcional: teto global de contas novas em 24 horas; zero, o padrão, desliga |
 | `LIMITE_CADASTRO_REDE_HORA` | opcional: tentativas sem desafio por rede e hora; padrão 10 |
@@ -84,7 +86,10 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `DESAFIO_SIMULADO` | opcional: `sim` liga o simulador sintético para provas; ele não protege produção |
 | `EMAIL_REMETENTE` | opcional sem provedor: quem envia os e-mails da conta. Vazio ou inválido desliga só o e-mail |
 | `EMAIL_SEGREDO` | `1:` e 32 caracteres ou mais: a cifra da fila de e-mail. Exigido só com envio de verdade ([E-mail](../../docs/operacao/email.md)) |
+| `BUSCA_DE_CAPAS` | opcional: `ligada` liga a busca de capas na Open Library ([ADR 0147](../../docs/adr/0147-capas-e-leitura-em-andamento.md)), com `OPEN_LIBRARY_CONTATO`. Só depois da versão 3 da política de privacidade |
+| `OPEN_LIBRARY_CONTATO` | opcional: o e-mail que a Open Library pede no cabeçalho dos pedidos. Sem ele, a busca fica desligada |
 | `ARQUIVOS_SIMULADOS` | só no computador, com endereço e banco desta máquina: `1` liga o armazenamento de mentira, para o roteiro de navegador. A compilação de produção recusa a variável |
+| `EMAIL_SIMULADO` | só no computador, com endereço e banco desta máquina: `1` liga o e-mail de faz de conta, para o roteiro provar recuperação e confirmação. A compilação de produção recusa a variável |
 | `USO_LOCAL` | o [ambiente de uso](../../infra/uso/README.md): arquivos, e-mail e serviços simulados e o Cofre aberto, com a mesma trava e a mesma recusa |
 | `CRON_SECRET` | segredo do agendador, com 16 caracteres ou mais. Sem ele, `/api/trabalhos` se recusa |
 | `EXCLUSOES_ARQUIVO` | só no computador, para testar a exclusão de conta inteira: o arquivo onde cada exclusão é anotada. Com endereço que não é local, o serviço se recusa a subir. Sem ele, "Excluir minha conta" não aparece, o pedido é recusado e o caminho é o contato |

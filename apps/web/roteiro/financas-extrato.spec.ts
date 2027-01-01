@@ -1,4 +1,5 @@
 /** Importar e reverter extratos nas duas cascas de navegador do serviço. */
+import { abrirDestino } from "./abrir-destino.ts";
 import { capturarVariantes } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
@@ -6,8 +7,10 @@ test.skip(({ casca }) => casca !== "next", "A conferência precisa do serviço a
 
 test("CSV com erro: confirma, reconhece repetição e desfaz", async ({ page, app }) => {
   await app.abrir();
-  await page.locator('nav a[href="/financas"]').first().click();
-  const mesDoResumo = await page.locator(".financas-cabecalho p").textContent();
+  await abrirDestino(page, "/financas");
+  const mes = page.locator('.financas-cabecalho p:not([aria-hidden="true"])');
+  await expect(mes).toHaveText(/\S/);
+  const mesDoResumo = await mes.textContent();
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Banco sintético");
@@ -66,7 +69,7 @@ test("prepara a prévia vazia, valores ocultos e falhas de acesso", async ({ pag
   test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
   const dados = { ticket: "MC20-01", titulo: "Prévia do extrato", tela: "extrato" } as const;
   await app.abrir();
-  await page.locator('nav a[href="/financas"]').first().click();
+  await abrirDestino(page, "/financas");
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Conta sintética");
@@ -118,7 +121,7 @@ test("prepara a prévia vazia, valores ocultos e falhas de acesso", async ({ pag
 
 test("OFX abre a prévia, confirma a identidade e importa", async ({ page, app }) => {
   await app.abrir();
-  await page.locator('nav a[href="/financas"]').first().click();
+  await abrirDestino(page, "/financas");
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Banco sintético");
@@ -147,7 +150,7 @@ test("mostra aviso de identidade divergente antes de qualquer confirmação", as
   app,
 }) => {
   await app.abrir();
-  await page.locator('nav a[href="/financas"]').first().click();
+  await abrirDestino(page, "/financas");
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Banco sintético");
@@ -184,7 +187,7 @@ test("mostra aviso de identidade divergente antes de qualquer confirmação", as
 
 test("explica quando o OFX não está em real", async ({ page, app }) => {
   await app.abrir();
-  await page.locator('nav a[href="/financas"]').first().click();
+  await abrirDestino(page, "/financas");
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Banco sintético");
@@ -250,12 +253,25 @@ test("conta em aberto exige escolha explícita, acessível em tela estreita e Gr
 
 test("resposta perdida é conferida na lista sem duplicar o lote", async ({ page, app }) => {
   await app.abrir();
+  const resposta = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      command: "criarContaBancaria",
+      operation_id: crypto.randomUUID(),
+      entity_id: crypto.randomUUID(),
+      observed_version: null,
+      after: null,
+      created_at: new Date().toISOString(),
+      changes: {
+        name: { next: "Conta sintética" },
+        kind: { next: "corrente" },
+        initial_cents: { next: 0 },
+      },
+    },
+  });
+  expect((await resposta.json()).receipt.result).toBe("applied");
   await page.goto("/financas");
-  await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
-  const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
-  await banco.getByLabel("Nome da conta bancária").fill("Conta sintética");
-  await banco.getByLabel("Saldo inicial em R$").fill("0");
-  await banco.getByRole("button", { name: "Salvar" }).click();
   await page.getByRole("button", { name: "Importar extrato" }).click();
   const janela = page.getByRole("dialog", { name: "Importar extrato" });
   await janela.getByLabel("Arquivo do extrato").setInputFiles({
@@ -432,4 +448,80 @@ test("outra compra igual oferece vínculo com o lançamento já importado", asyn
   await expect(anterior).toBeEnabled();
   await expect(anterior).toContainText(/já importad/i);
   await expect(anterior).toContainText("Corrente sintética");
+});
+
+test("a conta que chega depois da abertura é usada para conferir o extrato", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.goto("/financas");
+  await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
+  const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
+  await banco.getByLabel("Nome da conta bancária").fill("Conta sintética tardia");
+  await banco.getByLabel("Saldo inicial em R$").fill("0");
+  let liberar = () => {};
+  let pedidos = 0;
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  await page.route("**/api/v1/consultas/extratoDoMes**", async (rota) => {
+    pedidos++;
+    await espera;
+    await rota.continue().catch(() => {});
+  });
+  try {
+    await banco.getByRole("button", { name: "Salvar" }).click();
+    await expect(banco).toBeHidden();
+    await expect.poll(() => pedidos).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Importar extrato" }).click();
+    const janela = page.getByRole("dialog", { name: "Importar extrato" });
+    await expect(
+      janela.getByText("Adicione uma conta bancária para conferir um extrato."),
+    ).toBeVisible();
+    liberar();
+    const conta = janela.getByLabel("Conta bancária");
+    await expect(conta).toHaveValue(/.+/);
+    await janela.getByLabel("Arquivo do extrato").setInputFiles({
+      name: "tardio.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Data;Descrição;Valor\n16/03/2026;Compra sintética;-3,00\n"),
+    });
+    await janela.getByRole("button", { name: "Ver prévia" }).click();
+    await expect(janela.getByText("Compra sintética")).toBeVisible();
+    await expect(janela.getByRole("alert")).toHaveCount(0);
+  } finally {
+    liberar();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});
+
+test("o lugar reservado ao mês não aparece ao leitor de tela enquanto carrega", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  let liberar = () => {};
+  let pedidos = 0;
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  await page.route("**/api/v1/consultas/contasDoMes**", async (rota) => {
+    pedidos++;
+    await espera;
+    await rota.continue().catch(() => {});
+  });
+  try {
+    await page.goto("/financas");
+    await expect.poll(() => pedidos).toBeGreaterThan(0);
+    const mes = page.locator(".financas-cabecalho p");
+    await expect(mes).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator('.financas-cabecalho p:not([aria-hidden="true"])')).toHaveCount(0);
+    liberar();
+    await expect(mes).not.toHaveAttribute("aria-hidden", "true");
+    await expect(mes).toHaveText(/\S/);
+  } finally {
+    liberar();
+    await page.unrouteAll({ behavior: "wait" });
+  }
 });

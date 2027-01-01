@@ -30,10 +30,21 @@ final class PonteDeAparencia: NSObject, WKScriptMessageHandler {
         let tema = guardada.tema == .sistema ? "" : "r.setAttribute('data-mc-theme', '\(guardada.tema.rawValue)');"
         let transparencia = guardada.transparencia ? "" : "r.setAttribute('data-mc-sem-transparencia', '');"
         let movimento = guardada.movimento ? "r.setAttribute('data-mc-reduzir-movimento', '');" : ""
-        let trecho = "(function(){var r=document.documentElement;if(r){\(tema)\(transparencia)\(movimento)}})();"
+        // O WebKit pode desconhecer a redução de transparência. O estado
+        // do sistema é independente da escolha persistida da conta.
+        let vidro = Self.marcarVidro(aparencia.permiteVidro)
+        aparencia.aoMudarDisponibilidade = { [weak pagina] permitido in
+            pagina?.evaluateJavaScript(Self.marcarVidro(permitido), completionHandler: nil)
+        }
+        let trecho = "(function(){var r=document.documentElement;if(r){\(tema)\(transparencia)\(movimento)\(vidro)}})();"
         pagina.configuration.userContentController.addUserScript(
             WKUserScript(source: trecho, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         pagina.configuration.userContentController.add(self, name: Self.canal)
+    }
+
+    private static func marcarVidro(_ permitido: Bool) -> String {
+        let estado = permitido ? "" : "solido"
+        return "document.documentElement?.setAttribute('data-mc-vidro','\(estado)');"
     }
 
     private static func preferenciaSalva() -> (tema: TemaDaJanela, transparencia: Bool, movimento: Bool) {
@@ -48,6 +59,9 @@ final class PonteDeAparencia: NSObject, WKScriptMessageHandler {
             Origem.aceita(esquema: origem.protocol, host: origem.host, porta: origem.port,
                           quadroPrincipal: mensagem.frameInfo.isMainFrame)
         else { return }
+        // A página avisa a cada carga. O roteiro injetado guarda o estado do sistema de quando a
+        // página foi instalada; sem isto, recarregar depois de uma mudança traria o estado antigo.
+        atual.evaluateJavaScript(Self.marcarVidro(aparencia.permiteVidro), completionHandler: nil)
         // A mensagem anterior de tema continua aceita para pacotes da versão anterior.
         if let texto = mensagem.body as? String, let tema = TemaDaJanela(rawValue: texto) {
             aparencia.seguir(tema)

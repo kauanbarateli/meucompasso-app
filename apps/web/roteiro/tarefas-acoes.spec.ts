@@ -90,13 +90,60 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
   expect(vazia).toEqual(ausentes);
   if (!capturaVazia || !capturaAusente)
     throw new Error("Faltam as capturas de ações vazias e ausentes.");
-  await conferirPixelsDaCaptura(page, capturaVazia, capturaAusente, "Detalhes sem ações extras");
+  await conferirPixelsDaCaptura(
+    page,
+    capturaVazia,
+    capturaAusente,
+    "Detalhes sem ações extras",
+    1,
+    true,
+  );
   const { medidas: comAcao } = await medir("uma");
   const nomeDaAcao = `Primeira ação: ${tituloDaTarefa}`;
   expect(comAcao.geometria).toEqual(ausentes.geometria);
   expect(comAcao.botoes.filter((nome) => nome === nomeDaAcao)).toHaveLength(1);
   expect(comAcao.botoes.filter((nome) => nome !== nomeDaAcao)).toEqual(ausentes.botoes);
   expect(comAcao.elementosComCaixa).toBe(ausentes.elementosComCaixa + 1);
+});
+
+test("a comparação ignora um nível e limita as diferenças maiores a oito pixels", async ({
+  page,
+}) => {
+  const imagens = await page.evaluate(() => {
+    function gerar(variacoes: number[]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 32;
+      canvas.height = 1;
+      const contexto = canvas.getContext("2d");
+      if (!contexto) throw new Error("Canvas indisponível.");
+      const pixels = contexto.createImageData(32, 1);
+      for (let i = 0; i < 32; i++) {
+        pixels.data[i * 4] = 100 + (variacoes[i] ?? 0);
+        pixels.data[i * 4 + 1] = 100;
+        pixels.data[i * 4 + 2] = 100;
+        pixels.data[i * 4 + 3] = 255;
+      }
+      contexto.putImageData(pixels, 0, 0);
+      return canvas.toDataURL("image/png").split(",")[1] ?? "";
+    }
+    return {
+      base: gerar([]),
+      tolerada: gerar([...Array(14).fill(1), ...Array(8).fill(2)]),
+      excessiva: gerar([...Array(14).fill(1), ...Array(9).fill(2)]),
+    };
+  });
+  const base = Buffer.from(imagens.base, "base64");
+  await conferirPixelsDaCaptura(
+    page,
+    Buffer.from(imagens.tolerada, "base64"),
+    base,
+    "Até oito",
+    1,
+    true,
+  );
+  await expect(
+    conferirPixelsDaCaptura(page, Buffer.from(imagens.excessiva, "base64"), base, "Nove", 1, true),
+  ).rejects.toThrow();
 });
 
 const SAIDAS = ["cancelar", "enviar", "Esc", "Voltar"];

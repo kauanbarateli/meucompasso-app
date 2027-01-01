@@ -8,7 +8,7 @@ import { documentoDoTexto } from "@app/notas/dominio";
 import { criarExportacao } from "@app/servidor/exportacao";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
-import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
+import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -19,8 +19,8 @@ import {
 } from "../../../packages/testes/tests/exemplares.ts";
 import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { textosAtuais } from "../legal/textos.ts";
-import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
+import { abrirAmbienteComClickup } from "./montagem-clickup-simulada.ts";
 
 const TAREFA_DA_RESERVA = "0190c3f4-7b1a-7000-8000-000000000042";
 const horarioDaReserva = {
@@ -42,7 +42,7 @@ const ENTIDADES = [
     campo: "title",
     valor: (titulo: string) => titulo,
     parametrosDaLista: {},
-    listaVazia: { tarefas: [] },
+    listaVazia: { tarefas: [], sources: [{ id: "clickup", name: "ClickUp" }] },
     camposDeExclusao: {},
     /** O que a criação exige além do campo de exemplo. */
     resto: { description: { next: "" }, due_on: { next: null } },
@@ -306,7 +306,7 @@ const ENTIDADES_BIBLIOTECA = [
   "registro_assistido",
   "nota_da_obra",
 ] as const;
-const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
+const ENTIDADES_DA_CONTA = ["perfilDaConta", "onboarding_conta", "preferencia_do_menu"] as const;
 // Não tem detalhe nem edição comum: A e B se provam em versoes-de-nota.banco.test.ts, e a
 // linha de A entra na conferência das tabelas.
 const ENTIDADES_DE_VERSAO = ["versao_de_nota"] as const;
@@ -329,10 +329,13 @@ const ENTIDADES_DO_DINHEIRO = [
 ] as const;
 
 let ambiente: Ambiente;
+let modulos: Awaited<ReturnType<typeof abrirAmbienteComClickup>>["modulos"];
 let a: Pessoa;
 let b: Pessoa;
 beforeAll(async () => {
-  ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+  const cenario = await abrirAmbienteComClickup();
+  ambiente = cenario.ambiente;
+  modulos = cenario.modulos;
   a = await ambiente.pessoa();
   b = await ambiente.pessoa();
   // Tabela que só o cadastro preenche: sem uma linha de cada, a suíte não a confere.
@@ -352,8 +355,8 @@ beforeAll(async () => {
 });
 afterAll(() => ambiente?.fechar());
 
-const comandos = () => MODULOS.flatMap((modulo) => Object.values(modulo.comandos));
-const consultas = () => Object.assign({}, ...MODULOS.map((modulo) => modulo.consultas));
+const comandos = () => modulos.flatMap((modulo) => Object.values(modulo.comandos));
+const consultas = () => Object.assign({}, ...modulos.map((modulo) => modulo.consultas));
 const linhasDe = (tabela: string, titular: string) =>
   ambiente.comoAdmin(`SELECT * FROM ${tabela} WHERE owner_id = $1 ORDER BY 1, 2`, [titular]);
 
@@ -377,10 +380,22 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "alteracaoAgendaSemDescricao",
       "criacaoAgendaGoogle",
       "aparencia",
+      // As entradas configuradas são exercitadas em acesso-cruzado-clickup.banco.test.ts.
+      "agrupamentoClickUp",
+      "alteracaoClickUp",
+      "cargaClickUp",
+      "comentarioClickUp",
+      "conferenciaClickUp",
+      "criacaoTarefaClickUp",
+      "descobertaClickUp",
+      "escolhaClickUp",
       // Isolada entre contas em clickup-anotacao.banco.test.ts.
       "anotacaoClickUp",
       // O arquivo escolhido no Google se prova em conexoes/drive-seletor.banco.test.ts.
       "arquivoGoogle",
+      // Desconectar os outros aparelhos se prova em modules/conta/tests/aparelhos.banco.test.ts,
+      // com duas pessoas.
+      "encerramentoDeAparelhos",
       // Os atalhos e a revogação de agente têm os casos deles abaixo.
       "atalhos_do_teclado",
       "encerramentoDeAgente",
@@ -426,11 +441,15 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // Procurar, aceitar e recusar sugestões de reunião são isolados no caso abaixo.
       "procuraDeTarefas",
       "sugestaoDeTarefa",
+      // O personagem de Hábitos é uma linha por conta, provada no caso abaixo.
+      "personagem_de_habitos",
       // O vínculo com o evento se prova em leitura-transcricao.banco.test.ts, com duas pessoas.
       "vinculoDeTranscricao",
       "preferencia_estudos",
       // A ligação do curso com o hábito é isolada em estudo-no-habito.banco.test.ts.
       "habito_do_curso",
+      // A leitura em andamento se prova em leitura-em-andamento.banco.test.ts, com duas pessoas.
+      "sessao_de_leitura",
       // O plano de estudos é isolado junto do curso, no caso abaixo.
       "plano_de_estudos",
       // Sessões de estudo verificam leitura e escrita entre A e B em sessoes.banco.test.ts.
@@ -718,6 +737,55 @@ it("B não altera a aparência de A nem obtém seu recibo", async () => {
   expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("sistema");
 });
 
+it("B não lê nem altera o menu de A", async () => {
+  const mudanca = a.envelope("mudarPreferenciaDoMenu", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { format: { seen: "capsula", next: "veleiro" } },
+  });
+  expect((await a.enviar(mudanca)).corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("menu_preferences", a.titular);
+  expect(antes).toHaveLength(1);
+  for (const id of [a.titular, ambiente.novoId()]) {
+    const resposta = await b.comando("mudarPreferenciaDoMenu", {
+      entity_id: id,
+      observed_version: 2,
+      changes: { format: { seen: "veleiro", next: "borda" } },
+    });
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  }
+  expect(await linhasDe("menu_preferences", a.titular)).toEqual(antes);
+  expect((await b.consulta("preferenciaDoMenu")).corpo.data).toMatchObject({
+    id: b.titular,
+    format: "capsula",
+  });
+});
+
+it("B não lê nem altera o personagem de Hábitos de A", async () => {
+  const gravado = await a.comando("mudarPersonagemDeHabitos", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { tone: { seen: "tom_1", next: "tom_3" } },
+  });
+  expect(gravado.corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("habit_characters", a.titular);
+  expect(antes).toHaveLength(1);
+  for (const id of [a.titular, ambiente.novoId()]) {
+    const resposta = await b.comando("mudarPersonagemDeHabitos", {
+      entity_id: id,
+      observed_version: 2,
+      changes: { tone: { seen: "tom_3", next: "tom_4" } },
+    });
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  }
+  expect(await linhasDe("habit_characters", a.titular)).toEqual(antes);
+  expect((await b.consulta("personagemDeHabitos")).corpo.data).toMatchObject({
+    id: b.titular,
+    version: 1,
+    tone: "tom_1",
+  });
+});
+
 it("B não lê nem troca os atalhos de A", async () => {
   const trocas = '{"captura.capturar":"Alt+Shift+KeyV"}';
   const gravado = await a.comando("salvarAtalhos", {
@@ -748,6 +816,19 @@ it("B não lê nem altera o perfil de A", async () => {
   expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
   expect(await linhasDe("account_profiles", a.titular)).toEqual(antes);
   expect((await b.consulta("perfilDaConta")).corpo.data.id).toBe(b.titular);
+});
+
+it("B não lê nem altera o primeiro acesso de A", async () => {
+  const antes = await linhasDe("account_onboarding", a.titular);
+  expect(antes).toHaveLength(1);
+  const resposta = await b.comando("salvarOnboarding", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { current_step: { seen: "boas_vindas", next: "contas" } },
+  });
+  expect(resposta.corpo.receipt.result).toBe("rejected");
+  expect(await linhasDe("account_onboarding", a.titular)).toEqual(antes);
+  expect((await b.consulta("onboarding")).corpo.data.id).toBe(b.titular);
 });
 
 it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {

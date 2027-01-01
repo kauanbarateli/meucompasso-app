@@ -638,6 +638,33 @@ describe("depósito de rascunhos", () => {
     expect(await atual.ler("nova-tarefa", null)).toEqual(novo);
   });
 
+  it("reconhece a remoção por outra aba sem recriar ou apagar edições posteriores", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chave = await gerarChave();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const atual = criar();
+    const antiga = criar();
+    expect(await atual.gravar(rascunho)).toBe(true);
+    expect(await antiga.ler("nova-tarefa", null)).toEqual(rascunho);
+    expect(await atual.remover("nova-tarefa", null)).toBe(true);
+    expect(await antiga.remover("nova-tarefa", null)).toBe(true);
+    expect(await antiga.gravar(rascunho)).toBe(false);
+    expect(await atual.ler("nova-tarefa", null)).toBeNull();
+    const novo = { ...rascunho, titulo: "Nova edição sintética" };
+    expect(await atual.gravar(novo)).toBe(true);
+    expect(await antiga.remover("nova-tarefa", null)).toBe(false);
+    expect(await atual.ler("nova-tarefa", null)).toEqual(novo);
+  });
+
   it("texto escrito depois de outra aba salvar a mesma gaveta continua protegido", async () => {
     const memoria = armazenamento();
     const chave = await gerarChave();

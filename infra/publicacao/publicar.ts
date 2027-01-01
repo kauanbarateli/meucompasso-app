@@ -7,10 +7,11 @@
  *
  * Os segredos vêm do ambiente, nunca de arquivo. Ver docs/operacao.
  */
-import type { Alvo } from "./alvo.ts";
+import { type Alvo, CONFIGURACAO_DO_SERVICO, ENDERECO_DO_ARMAZENAMENTO } from "./alvo.ts";
 import { aprovar, passouEm, reconciliar } from "./lib/aprovar.ts";
 import { type Migrador, tomarPublicacao } from "./lib/banco-do-alvo.ts";
 import { executar, preparar } from "./lib/comando.ts";
+import { conferirGoogle } from "./lib/google.ts";
 import {
   atendeAprovada,
   type Candidata,
@@ -57,9 +58,20 @@ function exigirSemSegredo(achados: Achado[]) {
 
 /** Os valores que não podem aparecer em arquivo, histórico nem no que vai ao navegador. */
 function valoresDe({ migrador, servico }: Alvo): string[] {
-  const { APP_ORIGEM: _origem, EMAIL_REMETENTE: _remetente, ...secretos } = servico;
-  // O segredo do e-mail leva o número da versão na frente, e cada parte não pode aparecer só.
-  const versoes = secretos.EMAIL_SEGREDO?.split(",").map((v) => v.replace(/^\d+:/, "")) ?? [];
+  // O que aparece na tela do serviço ou é escrito no repositório não é segredo.
+  const publicas = new Set([
+    "APP_ORIGEM",
+    "EMAIL_REMETENTE",
+    ...CONFIGURACAO_DO_SERVICO,
+    ...ENDERECO_DO_ARMAZENAMENTO,
+  ]);
+  const secretos = Object.fromEntries(
+    Object.entries(servico).filter(([nome]) => !publicas.has(nome)),
+  );
+  // Os segredos com versão levam o número na frente, e cada parte não pode aparecer só.
+  const versoes = [secretos.EMAIL_SEGREDO, secretos.CONEXOES_CHAVES].flatMap(
+    (valor) => valor?.split(",").map((v) => v.replace(/^\d+:/, "")) ?? [],
+  );
   return [migrador, ...Object.values(secretos), ...versoes].flatMap((valor) =>
     URL.canParse(valor) ? [valor, decodeURIComponent(new URL(valor).password)] : [valor],
   );
@@ -257,6 +269,10 @@ export async function publicar(opcoes: Publicar): Promise<{ versao: string }> {
   const { alvo, oficina, hospedagem, dizer } = opcoes;
   const { nome, depoisDe } = alvo.ambiente;
   const valores = valoresDe(alvo);
+  // Antes de tudo: variável do Google pela metade subiria desligada sem ninguém saber.
+  await passo(dizer, "variáveis do Google", async () =>
+    conferirGoogle([...(await hospedagem.nomesDasVariaveis()), ...Object.keys(alvo.servico)]),
+  );
   const migrador = await passo(dizer, "alvo", () =>
     (opcoes.tomarTrava ?? tomarPublicacao)(alvo.migrador),
   );

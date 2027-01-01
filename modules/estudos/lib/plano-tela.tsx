@@ -15,6 +15,7 @@ import {
   useDiaDeHoje,
   useHistoricoDoDialogo,
   useJanelaAberta,
+  useProtegerRascunho,
 } from "@app/cliente/interface";
 import {
   avisoSemServico,
@@ -136,6 +137,8 @@ function Caixa({
   fecharAoConcluir,
   pedirAcaoRef,
   comRodape = false,
+  botaoDaSessao,
+  ocupado = false,
   children,
 }: {
   titulo: string;
@@ -147,6 +150,8 @@ function Caixa({
   pedirAcaoRef?: { current: (acao: () => void) => void } | undefined;
   /** O conteúdo traz o corpo e o rodapé: o cabeçalho e as ações ficam parados, o corpo rola. */
   comRodape?: boolean;
+  botaoDaSessao?: HTMLElement | undefined;
+  ocupado?: boolean;
   children: ReactNode | ((cancelar: () => void) => ReactNode);
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -155,8 +160,9 @@ function Caixa({
   const concluida = useRef(false);
   const { fechar: fecharNoHistorico, finalizar } = useHistoricoDoDialogo({
     dialogoRef: ref,
-    segurar: () => !autorizado.current && (temRascunho?.() ?? false),
+    segurar: () => !autorizado.current && (ocupado || (temRascunho?.() ?? false)),
     aoImpedirVolta: () =>
+      !ocupado &&
       descarte.perguntar(temRascunho?.() ?? false, () => {
         autorizado.current = true;
         fecharNoHistorico();
@@ -167,6 +173,7 @@ function Caixa({
     },
   });
   const pedirFechar = () =>
+    !ocupado &&
     descarte.perguntar(temRascunho?.() ?? false, () => {
       autorizado.current = true;
       fecharNoHistorico();
@@ -188,16 +195,36 @@ function Caixa({
       if (pedirAcaoRef) pedirAcaoRef.current = (acao) => acao();
     };
   }, [concluirRef, pedirAcaoRef]);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  // Ver sessão é outro passo. O plano sai da camada modal, mas seus formulários
+  // permanecem montados. O close dessa pausa não deve consumir o histórico do plano.
+  const retorno = useRef<HTMLElement | null>(null);
+  const pausa = useRef(false);
+  useLayoutEffect(() => {
+    const dialogo = ref.current;
+    if (!dialogo) return;
+    if (botaoDaSessao) {
+      retorno.current = botaoDaSessao;
+      if (dialogo.open) {
+        pausa.current = true;
+        dialogo.close();
+      }
+    } else if (!dialogo.open) {
+      dialogo.showModal();
+      const botao = retorno.current;
+      if (botao?.isConnected) botao.focus();
+    }
+  }, [botaoDaSessao]);
   return (
     <Dialogo
       ref={ref}
+      focoInicialRef={retorno}
       aria-label={titulo}
       className={`plano-janela${comRodape ? " plano-criar" : ""}`}
       acionador={acionador}
-      onClose={finalizar}
+      onClose={() => {
+        if (pausa.current) pausa.current = false;
+        else finalizar();
+      }}
       onCancel={(evento) => {
         evento.preventDefault();
         pedirFechar();
@@ -214,7 +241,7 @@ function Caixa({
           <Icone nome="fechar" tamanho={18} />
         </Botao>
       </Cabecalho>
-      <div className="plano-conteudo-da-janela" inert={descarte.perguntando}>
+      <div className="plano-conteudo-da-janela" inert={descarte.perguntando || ocupado}>
         {typeof children === "function" ? children(pedirFechar) : children}
       </div>
       {descarte.pergunta}
@@ -410,7 +437,7 @@ interface NaExclusao {
   leaving: number;
   staying: Horario[];
 }
-const NAO_VOLTA = "Desfazer a exclusão do curso não traz o plano de estudos de volta.";
+const NAO_VOLTA = "Desfazer não recupera o plano de estudos.";
 
 /** Na confirmação de excluir o curso: o que sai da agenda e o que fica. */
 export function AvisoDoPlanoNaExclusao({ cursoId }: { cursoId: string }) {
@@ -431,8 +458,8 @@ export function AvisoDoPlanoNaExclusao({ cursoId }: { cursoId: string }) {
   if ("causa" in lido)
     return (
       <p>
-        {avisoSemServico("Sem internet não dá para contar.", lido.causa)} Saem da agenda as sessões
-        de estudo futuras que não estão fixadas. {NAO_VOLTA}
+        {avisoSemServico("Sem internet para contar as sessões.", lido.causa)} Sessões futuras não
+        fixadas saem da agenda. {NAO_VOLTA}
       </p>
     );
   const { plans, leaving, staying } = lido;
@@ -521,6 +548,9 @@ export function PlanoDaMateria({
     plano: string;
   }>();
   const [janela, setJanela] = useState<Janela>(() => janelaInicial(materia, null));
+  const inicial = useRef(janela);
+  const alterouJanela = () => JSON.stringify(inicial.current) !== JSON.stringify(janela);
+  useProtegerRascunho((caixa.aberta === "janela" || caixa.aberta === "previa") && alterouJanela());
   const [replanejando, setReplanejando] = useState(false);
   const [previa, setPrevia] = useState<{ lida: Calculada; plano: string; ids: string[] } | null>(
     null,
@@ -544,7 +574,8 @@ export function PlanoDaMateria({
     fechar();
     abrirAjustes(false);
     setReplanejando(replanejar);
-    setJanela(janelaInicial(materia, replanejar ? (atual?.plano ?? null) : null));
+    inicial.current = janelaInicial(materia, replanejar ? (atual?.plano ?? null) : null);
+    setJanela(inicial.current);
     caixa.abrir("janela");
   }
   const dados = (usada: Janela) => ({
@@ -759,6 +790,8 @@ export function PlanoDaMateria({
               titulo={replanejando ? "Replanejar" : "Criar plano de estudos"}
               acionador={acionadorDaCaixa.current}
               fechar={() => fecharSeAtual("janela")}
+              temRascunho={alterouJanela}
+              ocupado={calculando}
               comRodape
             >
               {(cancelar) => (
@@ -805,6 +838,7 @@ export function PlanoDaMateria({
           {aberta === "previa" && previa && (
             <Caixa
               titulo="Prévia do plano"
+              ocupado={ocupado || calculando}
               concluirRef={concluirCaixa}
               fecharAoConcluir={() => fecharSeAtual("previa")}
               acionador={acionadorDaCaixa.current}
@@ -898,6 +932,7 @@ export function PlanoDaMateria({
           {aberta === "ver" && (
             <Caixa
               titulo={`Plano de ${materia.name}`}
+              botaoDaSessao={janelaDaSessao.aberta?.acionador}
               pedirAcaoRef={pedirAcao}
               acionador={acionadorDaCaixa.current}
               fechar={() => fecharSeAtual("ver")}
@@ -935,7 +970,8 @@ export function PlanoDaMateria({
                     const alvo = new Set(sessoes.map((sessao) => sessao.date)).size;
                     return (
                       <p>
-                        {resumo.dias} de {alvo} dias · {resumo.minutos} min estudados
+                        {resumo.dias} de {alvo} {alvo === 1 ? "dia" : "dias"} · {resumo.minutos} min
+                        estudados
                       </p>
                     );
                   }}
@@ -1002,10 +1038,10 @@ export function PlanoDaMateria({
               </p>
               {falhas}
               <div className="plano-acoes">
-                <Botao variante="contorno" onClick={() => voltarPara("remover")}>
+                <Botao variante="texto" onClick={() => voltarPara("remover")}>
                   Cancelar
                 </Botao>
-                <Botao carregando={ocupado} onClick={() => void remover()}>
+                <Botao variante="perigo" carregando={ocupado} onClick={() => void remover()}>
                   Remover plano
                 </Botao>
               </div>

@@ -2,7 +2,7 @@ import { avisoSemConcluir, Botao, Campo, Dialogo, DialogoCabecalho, DialogoCorpo
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { CapaNoMac } from "./capa-no-mac.tsx";
-import type { ProjetoLido } from "./consultar.ts";
+import type { ProjetoNaLista } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { usePortaDaCapa } from "./imagem.tsx";
 
@@ -12,7 +12,7 @@ export function JanelaDaCapa({
   fechar,
   reler,
 }: {
-  projeto: ProjetoLido["projeto"];
+  projeto: ProjetoNaLista;
   acionador: HTMLElement;
   fechar(): void;
   reler(): void;

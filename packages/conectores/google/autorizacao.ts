@@ -4,6 +4,7 @@ import { ESCOPO_DE_CALENDARIOS_GOOGLE } from "./calendarios.ts";
 import { ESCOPO_DE_ARQUIVOS_SELECIONADOS, ESCOPO_DE_DRIVE_INTEIRO } from "./drive.ts";
 import { ESCOPO_DE_ENVIO_GMAIL } from "./envio-gmail.ts";
 import { ESCOPO_DE_ESCRITA_PROPRIA_GOOGLE, ESCOPO_DE_EVENTOS_GOOGLE } from "./eventos.ts";
+import { ESCOPO_DE_CONTATOS_GOOGLE } from "./fotos-api.ts";
 import { ESCOPO_DE_LEITURA_GMAIL } from "./gmail.ts";
 
 const CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -50,6 +51,7 @@ async function codigoDoErro(resposta: Response) {
   }
 }
 
+/** Escopo que não está aqui nunca é pedido: cada um novo entra na lista e na prova. */
 export function escoposDeAutorizacaoGoogle(escopos: readonly string[]) {
   const agenda = escopos.includes(ESCOPO_DE_CALENDARIOS_GOOGLE);
   const eventos = escopos.includes(ESCOPO_DE_EVENTOS_GOOGLE);
@@ -64,6 +66,7 @@ export function escoposDeAutorizacaoGoogle(escopos: readonly string[]) {
     ...(escopos.includes(ESCOPO_DE_LEITURA_GMAIL) ? [ESCOPO_DE_LEITURA_GMAIL] : []),
     ...(escopos.includes(ESCOPO_DE_ARQUIVOS_SELECIONADOS) ? [ESCOPO_DE_ARQUIVOS_SELECIONADOS] : []),
     ...(escopos.includes(ESCOPO_DE_DRIVE_INTEIRO) ? [ESCOPO_DE_DRIVE_INTEIRO] : []),
+    ...(escopos.includes(ESCOPO_DE_CONTATOS_GOOGLE) ? [ESCOPO_DE_CONTATOS_GOOGLE] : []),
   ];
 }
 

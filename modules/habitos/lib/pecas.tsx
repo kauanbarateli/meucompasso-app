@@ -27,18 +27,23 @@ const ORIGENS = {
 
 /**
  * A marca se percebe pela forma: check, mais, menos, pausa ou nada. O estudo troca o check pelo
- * capelo, e com as duas origens o capelo vai num selo ao lado do check. O texto diz o mesmo.
+ * capelo, e com as duas origens o capelo vai num selo ao lado do check. O dia fora dos escolhidos,
+ * sem marca, tem o contorno tracejado. O texto diz o mesmo.
  */
 function Circulo({
   situacao,
   origem,
   ehHoje,
+  fora,
 }: {
   situacao: Dia["situacao"];
   origem: Dia["origem"];
   ehHoje: boolean;
+  fora: boolean;
 }) {
-  const desenho = situacao === "livre" ? (ehHoje ? "hoje" : "passado") : situacao;
+  const vazio = situacao === "livre" || situacao === "futuro";
+  const desenho =
+    fora && vazio ? "fora" : situacao === "livre" ? (ehHoje ? "hoje" : "passado") : situacao;
   return (
     <span className={`habito-circulo habito-circulo--${desenho}`} aria-hidden="true">
       {desenho === "marcado" && (
@@ -62,19 +67,30 @@ export function CaixaDoDia({
   dia,
   hoje,
   podeMudar,
+  aoEstudo,
   marcar,
 }: {
   habito: HabitoNaRotina;
   dia: Dia;
   hoje: DiaCivil;
   podeMudar: boolean;
+  aoEstudo?: (acionador: HTMLElement) => void;
   marcar: Marcar;
 }) {
   const marcado = dia.situacao === "marcado";
   // O clique age sobre a marca à mão: o que o estudo contou só sai desfazendo a sessão.
   const aMao = dia.origem === "manual" || dia.origem === "ambos";
-  const nome = `${habito.nome}, ${nomeDoDia(dia.dia)}${dia.dia === hoje ? ", hoje" : ""}`;
-  const circulo = <Circulo situacao={dia.situacao} origem={dia.origem} ehHoje={dia.dia === hoje} />;
+  const nome = `${habito.nome}, ${nomeDoDia(dia.dia)}${dia.fora ? ", fora dos dias escolhidos" : ""}${
+    dia.dia === hoje ? ", hoje" : ""
+  }`;
+  const circulo = (
+    <Circulo
+      situacao={dia.situacao}
+      origem={dia.origem}
+      ehHoje={dia.dia === hoje}
+      fora={Boolean(dia.fora)}
+    />
+  );
   const dito = dia.origem ? ORIGENS[dia.origem] : SITUACOES[dia.situacao];
   if (!podeMudar || (!marcado && dia.situacao !== "livre")) {
     return (
@@ -92,13 +108,19 @@ export function CaixaDoDia({
       className="habito-caixa"
       aria-label={
         dia.origem === "estudo"
-          ? `${nome}: ${dito}. Marcar também à mão`
+          ? aoEstudo
+            ? `${nome}: ${dito}. Ver registro de Estudos`
+            : `${nome}: ${dito}. Marcar também à mão`
           : dia.origem === "ambos"
             ? `${nome}: ${dito}`
             : nome
       }
       aria-pressed={aMao}
-      onClick={() => marcar(habito.id, dia.dia, !aMao)}
+      onClick={(evento) =>
+        dia.origem === "estudo" && aoEstudo
+          ? aoEstudo(evento.currentTarget)
+          : marcar(habito.id, dia.dia, !aMao)
+      }
     >
       {circulo}
     </button>
@@ -113,6 +135,17 @@ export function LegendaDoEstudo({ habitos }: { habitos: readonly HabitoNaRotina[
     <p className="habitos-legenda">
       <Icone nome="capelo" tamanho={14} /> O capelo mostra o que o estudo contou. Com o check, o dia
       também foi marcado à mão.
+    </p>
+  );
+}
+
+/** Só aparece quando há hábito com dia fora dos escolhidos na semana. */
+export function LegendaDosDias({ habitos }: { habitos: readonly HabitoNaRotina[] }) {
+  if (!habitos.some(({ dias }) => dias.some(({ fora }) => fora))) return null;
+  return (
+    <p className="habitos-legenda">
+      <span className="habito-circulo habito-circulo--fora" aria-hidden="true" /> Dia fora dos
+      escolhidos. A marca nele conta como extra.
     </p>
   );
 }
@@ -214,15 +247,18 @@ export function Pendencias({
   itens,
   tentar,
   descartar,
-}: { itens: readonly Pendencia[] } & Resolver) {
-  // A linha resolvida leva os botões embora: o foco fica onde ela estava.
+  devolverFoco,
+}: { itens: readonly Pendencia[]; devolverFoco?: () => void } & Resolver) {
+  // A tela tem um título estável mesmo quando a última linha desaparece.
+  // No bloco do Painel o foco permanece na posição original.
   const aqui = useRef<HTMLDivElement>(null);
   const ficando = (resolver: (chave: string) => void) => (chave: string) => {
-    aqui.current?.focus();
+    if (devolverFoco) devolverFoco();
+    else aqui.current?.focus();
     resolver(chave);
   };
   return (
-    <div ref={aqui} tabIndex={-1} className="habitos-pendencias">
+    <div ref={aqui} tabIndex={devolverFoco ? undefined : -1} className="habitos-pendencias">
       {itens.length > 0 && (
         <ul aria-label="Marcas sem confirmação">
           {itens.map((item) => (
@@ -244,17 +280,19 @@ export function Avisos({
   desatualizado,
   tentarDeNovo,
   mudancas,
+  devolverFoco,
 }: {
+  devolverFoco?: () => void;
   falha: string | null;
   desatualizado: boolean;
   tentarDeNovo: () => void;
   mudancas: { textos: readonly string[]; entendi: () => void };
 }) {
-  // O aviso dispensado leva o botão embora: o foco fica onde ele estava.
+  // Um aviso dispensado também leva o próprio botão embora.
   const aqui = useRef<HTMLDivElement>(null);
   return (
     <>
-      <div ref={aqui} tabIndex={-1} className="habitos-pendencias">
+      <div ref={aqui} tabIndex={devolverFoco ? undefined : -1} className="habitos-pendencias">
         {mudancas.textos.length > 0 && (
           <div role="status" className="habitos-desatualizados">
             {mudancas.textos.map((texto) => (
@@ -263,7 +301,8 @@ export function Avisos({
             <Botao
               variante="texto"
               onClick={() => {
-                aqui.current?.focus();
+                if (devolverFoco) devolverFoco();
+                else aqui.current?.focus();
                 mudancas.entendi();
               }}
             >

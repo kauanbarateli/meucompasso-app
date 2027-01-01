@@ -6,12 +6,13 @@ Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titu
 |---|---|
 | `dominio.ts` | o tipo `Tarefa`, o que se recusa, a ordem da lista, o bloco de hoje e as escolhas de prazo |
 | `contrato.ts` | campos aceitos por comando e consulta, e os limites |
+| `local.ts` | o catálogo e as leituras da cópia; `areaDeTarefas`, os comandos e as quatro consultas gravando só no aparelho |
 | `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`, `moverTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
 | `interface.tsx` | `JanelaDeTarefasDoPainel`, resumo com abertura para tarefas reais e criação; `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
 
-- A composição pode registrar origens de tarefas pela porta `servidor.ts`. Cada origem lê em sua própria transação, e falha ou demora não impede a lista própria. A origem marcada com `naTransacao` lê na transação do pedido, sem prazo do registro: ela mesma isola o que puder falhar, e um erro do banco que escape dela recusa a consulta inteira. Itens externos são identificados por origem e situação original e são somente de leitura na origem. A composição pode fornecer o comando de ordem pessoal e a gravação das posições de uma origem; o Quadro usa a mesma regra de posição para itens próprios e externos.
+- A composição pode registrar origens de tarefas pela porta `servidor.ts`. Cada origem lê em sua própria transação, e falha ou demora não impede a lista própria. A origem marcada com `naTransacao` lê na transação do pedido, sem prazo do registro: ela mesma isola o que puder falhar ou demorar, e um erro do banco que escape dela recusa a consulta inteira. As origens marcadas assim são lidas uma de cada vez. Itens externos são identificados por origem e situação original e são somente de leitura na origem. A composição pode fornecer o comando de ordem pessoal e a gravação das posições de uma origem; o Quadro usa a mesma regra de posição para itens próprios e externos.
 `interface.tsx` entrega as duas telas do que a fila do Mac deixa para a pessoa, `ResolverConflito` e `RascunhoRecuperado`, com os tipos de `@app/cliente/envio`: quem lê a fila é a casca. Nenhum lado vem marcado, e nada se descarta antes da escolha.
 
 - `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe identificador e título; ações podem ocupar o rodapé, limitar-se a tarefas concluídas e pedir uma ação após o detalhe sair do histórico.
@@ -75,6 +76,8 @@ Uma redistribuição toca no máximo 500 cartões da coluna de destino e publica
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.
+
+No aparelho, `areaDeTarefas` responde como o serviço, com a mesma validação e as mesmas regras. Nela, a excluída some da lista depois de 30 dias e não pode mais ser restaurada, mas continua no disco até alguém esvaziar as excluídas. No app local do Mac não há esse prazo (`montarAreaDeTarefas({ excluidasVencem: false })`): a excluída fica em Excluídas e pode ser restaurada até a pessoa esvaziar.
 
 As janelas de criação e edição usam a peça comum de rascunho protegido da casca web. A edição preserva os valores vistos para comparação quando a tarefa muda; uma gravação sem confirmação não é anunciada como protegida. Senhas e confirmações ficam fora.
 

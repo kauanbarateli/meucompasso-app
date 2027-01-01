@@ -418,7 +418,11 @@ export function escolhasDosProjetos(visao: Visao): ConflitoParaResolver[] {
   };
 
   return filaDosProjetos(visao).flatMap(({ type, id, porSair }): ConflitoParaResolver[] => {
-    const primeira = porSair.find(({ estado }) => PARADAS.has(estado));
+    // O guardado que ainda não foi solto só espera o envio: a fila o solta sozinha, e não há o que
+    // escolher. De cópia refeita, quem decide é a pessoa.
+    const primeira = porSair.find(
+      (p) => PARADAS.has(p.estado) && (p.estado !== "conferir" || deCopiaRefeita(p)),
+    );
     if (!primeira) return [];
     const comum = {
       id,

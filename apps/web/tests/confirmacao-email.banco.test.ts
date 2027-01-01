@@ -9,6 +9,8 @@ import { POST as entrar } from "../app/api/entrar/route.ts";
 import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
 import { POST as reenviar } from "../app/api/reenviar-confirmacao/route.ts";
 import { POST as trocar } from "../app/api/trocar-email/route.ts";
+import { POST as trocarSenha } from "../app/api/trocar-senha/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -49,7 +51,7 @@ async function criarContaSintetica() {
     email,
     senha: "trilha-sintetica-original",
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   expect(resposta.status).toBe(200);
   const titular = (await resposta.json()).data.conta as string;
@@ -88,6 +90,48 @@ it("só a sessão titular confirma o link, mesmo em dois cliques", async () => {
   expect(estados.find((estado) => estado.id === b.titular)?.confirmado).toBe(false);
 });
 
+it.each([
+  ["reenviar confirmação", "/api/reenviar-confirmacao", reenviar, {}],
+  [
+    "trocar e-mail",
+    "/api/trocar-email",
+    trocar,
+    { email: "destino-sintetico@exemplo.invalid", senhaAtual: "trilha-sintetica-original" },
+  ],
+  [
+    "trocar senha",
+    "/api/trocar-senha",
+    trocarSenha,
+    { senhaAtual: "trilha-sintetica-original", senha: "outra-senha-sintetica" },
+  ],
+] as const)("%s não usa a conta de outra sessão", async (_nome, caminho, rota, corpo) => {
+  const a = await criarContaSintetica();
+  const b = await criarContaSintetica();
+  const estado = () =>
+    ambiente.comoAdmin('SELECT id, email, "emailVerified" FROM identity."user" WHERE id = $1', [
+      b.titular,
+    ]);
+  const antes = await estado();
+  const pedir = (conta: string) =>
+    rota(
+      new Request(`${ORIGEM}${caminho}`, {
+        method: "POST",
+        headers: {
+          origin: ORIGEM,
+          "content-type": "application/json",
+          cookie: a.cookie,
+          "x-app-account": conta,
+        },
+        body: JSON.stringify(corpo),
+      }),
+    );
+  const alheia = await pedir(b.titular);
+  const ausente = await pedir(ambiente.novoId());
+  expect(alheia.status).toBe(ausente.status);
+  expect(await alheia.json()).toEqual(await ausente.json());
+  expect(await estado()).toEqual(antes);
+});
+
 it("troca exige senha e só aplica o novo endereço depois de confirmado", async () => {
   const antigo = `${crypto.randomUUID()}@exemplo.invalid`;
   const novo = `${crypto.randomUUID()}@exemplo.invalid`;
@@ -97,7 +141,7 @@ it("troca exige senha e só aplica o novo endereço depois de confirmado", async
     email: antigo,
     senha,
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   expect(criada.status).toBe(200);
   const conta = (await criada.json()).data.conta as string;
@@ -153,7 +197,7 @@ it("pedido de troca responde igual para endereço livre ou ocupado", async () =>
     email,
     senha,
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   const conta = (await criada.json()).data.conta as string;
   const cookie = criada.headers
@@ -229,7 +273,7 @@ it("a disputa cria uma só conta vazia e conserva a conta e a sessão anteriores
     nome: "Nova pessoa sintética",
     senha: "outra-trilha-sintetica",
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   };
   const respostas = await Promise.all([enviar(comecarOutra, pedido), enviar(comecarOutra, pedido)]);
   expect(respostas.map((r) => r.status).sort()).toEqual([200, 400]);
@@ -332,7 +376,7 @@ it.each(["confirmado", "trocado"] as const)(
       nome: "Pessoa sintética",
       senha: "outra-trilha-sintetica",
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     });
     expect(resposta.status).toBe(400);
     const [marca] = await ambiente.comoAdmin(
@@ -366,7 +410,7 @@ it("interrupção entre identidade e conta se retoma pelo cadastro comum", async
     email: antiga.email,
     senha,
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   expect(retomada.status).toBe(200);
   expect((await retomada.json()).data.conta).toBe(identidade.titular);
@@ -423,7 +467,7 @@ it("recusa endereço reservado no cadastro e na troca", async () => {
     email: reservado,
     senha: "trilha-sintetica-original",
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   expect(cadastro.status).toBe(400);
   const troca = await enviar(
@@ -455,7 +499,7 @@ it("orienta a retomada quando falha a criação da conta após a identidade", as
       nome: "Pessoa sintética",
       senha: "outra-trilha-sintetica",
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     });
     expect(resposta.status).toBe(503);
     expect(JSON.stringify(await resposta.json())).toContain("entrar com o endereço e a senha");
@@ -471,7 +515,7 @@ it("orienta a retomada quando falha a criação da conta após a identidade", as
     email: antiga.email,
     senha: "outra-trilha-sintetica",
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   expect(resposta.status).toBe(200);
 });
@@ -491,7 +535,7 @@ it("cadastro fechado recusa a disputa antes de separar a conta", async () => {
       nome: "Pessoa sintética",
       senha: "outra-trilha-sintetica",
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     });
     expect(resposta.status).toBe(404);
   } finally {

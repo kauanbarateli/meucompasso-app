@@ -2,7 +2,7 @@ import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarApi } from "@app/servidor/api";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { mac } from "../../../packages/servidor/tests/aparelhos-apoio.ts";
 import { exigidos, textosAtuais } from "../../web/legal/textos.ts";
 
@@ -73,6 +73,35 @@ it("a carga e o diário obedecem a conta, a capacidade e a situação do aparelh
     corpo: { status: "ok", snapshot: true, changes: [{ entity_id: idB }] },
   });
   expect((await receber(acessoB.acesso, cargaA.corpo.cursor)).corpo.status).toBe("cursor_expired");
+  const tarefasDeA = () =>
+    ambiente.comoAdmin("SELECT * FROM tasks WHERE owner_id = $1 ORDER BY id", [a.titular]);
+  const antes = await tarefasDeA();
+  vi.doMock("../../web/servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../../web/servidor/montagem.ts")>()),
+    api: () => apiComAceite,
+  }));
+  try {
+    const { POST } = await import("../../web/app/api/v1/sync/recebimento/route.ts");
+    const request_id = ambiente.novoId();
+    const pedir = (cursor: string) =>
+      POST(
+        new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${acessoB.acesso}`,
+          },
+          body: JSON.stringify({ contract: "sync/v1", request_id, cursor }),
+        }),
+      );
+    const alheio = await pedir(cargaA.corpo.cursor as string);
+    const ausente = await pedir("cursor-inexistente");
+    expect(alheio.status).toBe(ausente.status);
+    expect(await alheio.json()).toEqual(await ausente.json());
+    expect(await tarefasDeA()).toEqual(antes);
+  } finally {
+    vi.doUnmock("../../web/servidor/montagem.ts");
+  }
 
   const novo = await criar(a, "Criada depois da fotografia");
   expect(await receber(acessoA.acesso, cargaA.corpo.cursor)).toMatchObject({

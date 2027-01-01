@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { chromium, expect, webkit } from "@playwright/test";
+import { chromium, expect, type Route, webkit } from "@playwright/test";
 
 const [pasta, motor = "chromium"] = process.argv.slice(2);
 if (!pasta) throw new Error("Informe a pasta.");
@@ -44,7 +44,8 @@ let pedidosDeBloqueio = 0;
 let conflitoNoProximo = false;
 let perderRespostaDaTroca = false;
 let falharAntesDaTroca = false;
-let falhaDoItem: "recusado" | "perdido" | null = null;
+let recusarTroca = false;
+let falhaDoItem: "recusado" | "perdido" | "cota" | "cota-local" | null = null;
 const listagemDeProva: { segurar: boolean; liberar: (() => void) | null } = {
   segurar: false,
   liberar: null,
@@ -149,6 +150,27 @@ await pagina.context().route("**/api/v1/comandos", async (rota) => {
     const falha = falhaDoItem;
     falhaDoItem = null;
     if (falha === "perdido") return rota.abort();
+    if (falha === "cota-local")
+      return rota.fulfill({
+        status: 429,
+        json: {
+          error: {
+            code: "limite_gravacoes_conta_nova",
+            message: "O limite de gravações desta conta foi atingido. Tente novamente amanhã.",
+          },
+        },
+      });
+    if (falha === "cota")
+      return rota.fulfill({
+        status: 429,
+        json: {
+          error: {
+            code: "limite_gravacoes_conta_nova",
+            message:
+              "O limite diário de gravações desta conta foi atingido. Tente novamente em até 42 minutos.",
+          },
+        },
+      });
     if (falha === "recusado")
       return rota.fulfill({ json: { receipt: { result: "rejected", version: null } } });
   }
@@ -178,6 +200,13 @@ await pagina.context().route("**/api/v1/comandos", async (rota) => {
     if (falharAntesDaTroca) {
       falharAntesDaTroca = false;
       return rota.abort();
+    }
+    if (recusarTroca) {
+      recusarTroca = false;
+      return rota.fulfill({
+        status: 403,
+        json: { error: { code: "sem_permissao", message: "Não." } },
+      });
     }
     enviosDeTroca.push(operation_id);
     const anterior = recibosDeTroca.get(operation_id);
@@ -300,6 +329,66 @@ for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).a
 }
 await botao("Confirmar chave").click();
 await expect(pagina.getByText("Chave confirmada")).toBeVisible();
+
+await provar("a cota de conta nova informa o limite e o tempo de espera", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Item sintético de cota");
+  await pagina.getByLabel("Senha", { exact: true }).fill("segredo-sintetico");
+  falhaDoItem = "cota";
+  await botao("Guardar").click();
+  await expect(
+    pagina.getByText(
+      "O limite diário de gravações desta conta foi atingido. Tente novamente em até 42 minutos.",
+    ),
+  ).toBeVisible();
+  await expect(pagina.getByText("A conexão foi interrompida. Tente de novo.")).toHaveCount(0);
+  await expect(botao("Tentar mesmo envio")).toHaveCount(0);
+  await expect(pagina.getByLabel("Título")).toBeEnabled();
+  await pagina.getByLabel("Título").fill("Item corrigido após cota");
+  const antes = envios.length;
+  await botao("Guardar").click();
+  await expect(item("Item corrigido após cota")).toBeVisible();
+  expect(envios[antes]).not.toBe(envios[antes - 1]);
+});
+
+await provar("a mensagem local da ponte também estima a espera da cota", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Item sintético de cota local");
+  await pagina.getByLabel("Senha", { exact: true }).fill("segredo-sintetico");
+  falhaDoItem = "cota-local";
+  await botao("Guardar").click();
+  await expect(
+    pagina.getByText(
+      /limite diário de gravações desta conta.*em cerca de [1-9][0-9]* (minutos?|horas?)\./,
+    ),
+  ).toBeVisible();
+});
+
+await provar("a cota ao excluir libera nova tentativa sem apagar o item", async () => {
+  await abrir();
+  await guardar("Item sintético para exclusão");
+  falhaDoItem = "cota";
+  await botao("Excluir").click();
+  await pagina
+    .getByRole("region", { name: "Excluir este item?" })
+    .getByRole("button", { name: "Excluir" })
+    .click();
+  await expect(
+    pagina.getByText(/limite diário de gravações desta conta.*42 minutos/),
+  ).toBeVisible();
+  await expect(item("Item sintético para exclusão")).toBeVisible();
+  await expect(botao("Tentar mesmo envio")).toHaveCount(0);
+  const antes = envios.length;
+  await botao("Excluir").click();
+  await pagina
+    .getByRole("region", { name: "Excluir este item?" })
+    .getByRole("button", { name: "Excluir" })
+    .click();
+  await expect(pagina.getByText("Item excluído.")).toBeVisible();
+  expect(envios[antes]).not.toBe(envios[antes - 1]);
+});
 
 await provar("o item aberto explica o bloqueio e abre a proteção por teclado", async () => {
   await abrir();
@@ -682,7 +771,11 @@ await provar(
     await pagina.getByLabel("Nova senha do Cofre").fill("Senha ainda não enviada ☆ 42");
     await pagina.clock.fastForward(301_000);
     await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
-    await expect(pagina.getByText("A troca não foi feita por este aparelho.")).toBeVisible();
+    await expect(
+      pagina.getByText(
+        "Esta troca não foi feita. Se você trocou em outra aba, vale a chave de lá.",
+      ),
+    ).toBeVisible();
     await abrir();
   },
 );
@@ -713,7 +806,11 @@ for (const motivo of ["casca", "outra aba"] as const) {
       }
     }
     await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
-    await expect(pagina.getByText("A troca não foi feita por este aparelho.")).toBeVisible();
+    await expect(
+      pagina.getByText(
+        "Esta troca não foi feita. Se você trocou em outra aba, vale a chave de lá.",
+      ),
+    ).toBeVisible();
     const temCampo = await pagina.evaluate(
       () => (window as unknown as { __cofreTemCampoLembrado: boolean }).__cofreTemCampoLembrado,
     );
@@ -1323,10 +1420,155 @@ await provar(
   },
 );
 
+/** Desbloqueia e leva a troca até o botão que envia, sem enviar. */
+async function chegarAoEnvioDaTroca(senhaAtual: string) {
+  await botao("Desbloquear").first().click();
+  await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(senhaAtual);
+  await botao("Desbloquear").click();
+  await expect(pagina.getByRole("heading", { name: "Itens privados" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await botao("Trocar senha e chave").click();
+  await pagina.getByLabel("Senha atual do Cofre").fill(senhaAtual);
+  await botao("Continuar").click();
+  await pagina.getByLabel("Nova senha do Cofre").fill("Senha sintética da troca recusada ☆ 32");
+  await botao("Gerar nova chave").click();
+  const chave = pagina.getByLabel("Nova chave de recuperação");
+  await expect(chave).toBeVisible({ timeout: 30_000 });
+  const grupos = ((await chave.textContent()) ?? "").split("-");
+  await pagina.getByRole("checkbox", { name: /Anotei a nova chave/ }).check();
+  await botao("Continuar").click();
+  for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).all()) {
+    const rotulo = await pagina
+      .locator(`label[for="${await campo.getAttribute("id")}"]`)
+      .textContent();
+    await campo.fill(grupos[Number(rotulo?.split(" ").at(-1)) - 1] ?? "");
+  }
+}
+
+await provar("a cota na troca mostra horas sem deixar incerteza", async () => {
+  await chegarAoEnvioDaTroca("Senha sintética da troca seguinte ☆ 31");
+  const recusarCota = async (rota: Route) => {
+    if (!String(rota.request().postDataJSON().command).startsWith("trocarCofre"))
+      return rota.fallback();
+    return rota.fulfill({
+      status: 429,
+      json: {
+        error: {
+          code: "limite_gravacoes_conta_nova",
+          message: "texto não exibido em até 61 minutos.",
+        },
+      },
+    });
+  };
+  await pagina.context().route("**/api/v1/comandos", recusarCota);
+  try {
+    await botao("Confirmar troca").click();
+    await expect(pagina.getByRole("alert")).toContainText("em até 2 horas");
+    await expect(pagina.getByRole("alert")).not.toContainText("texto não exibido");
+    await expect(botao("Confirmar troca")).toBeEnabled();
+    await botao("Cancelar").click();
+    await expect(
+      pagina.getByRole("heading", { name: /A troca pode ter sido concluída/ }),
+    ).toHaveCount(0);
+    await botao("Bloquear").click();
+  } finally {
+    await pagina.context().unroute("**/api/v1/comandos", recusarCota);
+  }
+});
+
+await provar("[defeito] primeiro envio recusado não deixa a troca como incerta", async () => {
+  await chegarAoEnvioDaTroca("Senha sintética da troca seguinte ☆ 31");
+  recusarTroca = true;
+  await botao("Confirmar troca").click();
+  await expect(pagina.getByText(/Não foi possível conferir/)).toBeVisible();
+  await expect(botao("Confirmar troca")).toBeEnabled();
+  await expect(botao("Voltar")).toBeEnabled();
+  await pagina.clock.fastForward(301_000);
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect(
+    pagina.getByText("Esta troca não foi feita. Se você trocou em outra aba, vale a chave de lá."),
+  ).toBeVisible();
+  await expect(pagina.getByText(/tente primeiro a senha nova/)).toHaveCount(0);
+});
+
+await provar("recusa depois de um envio sem resposta mantém a troca incerta", async () => {
+  await chegarAoEnvioDaTroca("Senha sintética da troca seguinte ☆ 31");
+  falharAntesDaTroca = true;
+  await botao("Confirmar troca").click();
+  await expect(botao("Tentar de novo")).toBeVisible();
+  recusarTroca = true;
+  await botao("Tentar de novo").click();
+  await expect(pagina.getByText(/Não foi possível conferir/)).toBeVisible();
+  await expect(botao("Tentar de novo")).toBeEnabled();
+  await botao("Cancelar").click();
+  await expect(
+    pagina.getByRole("heading", { name: /A troca pode ter sido concluída/ }),
+  ).toBeVisible();
+  await botao("Sair").click();
+  await botao("Bloquear").click();
+});
+
+// No app do Mac a recusa pode ser de outro pedido, e chegar no lugar do recibo da troca gravada.
+await provar("[defeito] sem sessão depois de gravar a troca mantém a marca", async () => {
+  const gravarERecusar = async (rota: Route) => {
+    const { command, changes } = rota.request().postDataJSON();
+    if (!String(command).startsWith("trocarCofre")) return rota.fallback();
+    for (const nome of [
+      "password_salt",
+      "password_envelope",
+      "password_verifier_hash",
+      "recovery_envelope",
+      "recovery_verifier_hash",
+    ])
+      configuracao[nome] = changes[nome].next;
+    situacao = {
+      ...situacao,
+      password_salt: configuracao.password_salt,
+      generation: Number(situacao.generation) + 1,
+      revision: Number(situacao.revision) + 1,
+    };
+    passeVale = false;
+    return rota.fulfill({
+      status: 401,
+      json: { error: { code: "sem_sessao", message: "Entre de novo." } },
+    });
+  };
+  await chegarAoEnvioDaTroca("Senha sintética da troca seguinte ☆ 31");
+  await pagina.context().route("**/api/v1/comandos", gravarERecusar);
+  try {
+    await botao("Confirmar troca").click();
+    await expect(botao("Tentar de novo")).toBeVisible();
+    await pagina.clock.fastForward(301_000);
+    await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+    await expect(pagina.getByText(/tente primeiro a senha nova/)).toBeVisible();
+  } finally {
+    await pagina.context().unroute("**/api/v1/comandos", gravarERecusar);
+  }
+});
+
 await provar("recomeço pede senha da conta e avisa sobre a perda definitiva", async () => {
   await botao("Desbloquear").first().click();
   await botao("Perdi a senha e a chave").click();
   await expect(pagina.getByText(/apagados definitivamente/)).toBeVisible();
+  const recusarCota = async (rota: Route) => {
+    if (rota.request().postDataJSON().command !== "recomecarCofre") return rota.fallback();
+    return rota.fulfill({
+      status: 429,
+      json: { error: { code: "limite_gravacoes_conta_nova", message: "em até 61 minutos." } },
+    });
+  };
+  await pagina.context().route("**/api/v1/comandos", recusarCota);
+  try {
+    await pagina.getByLabel("Senha da conta").fill("senha sintética da conta");
+    await pagina.getByRole("checkbox", { name: /itens serão apagados/ }).check();
+    await botao("Apagar o Cofre").click();
+    await expect(pagina.getByRole("alert")).toContainText("em até 2 horas");
+    await expect(botao("Tentar de novo")).toHaveCount(0);
+    await expect(pagina.getByLabel("Senha da conta")).toBeEnabled();
+  } finally {
+    await pagina.context().unroute("**/api/v1/comandos", recusarCota);
+  }
   await pagina.getByLabel("Senha da conta").fill("incorreta");
   await pagina.getByRole("checkbox", { name: /itens serão apagados/ }).check();
   await botao("Apagar o Cofre").click();

@@ -19,6 +19,13 @@ export const LIMITES = {
   esperasMs: [1, 5, 15, 30, 60, 180, 360].map((minutos) => minutos * MINUTO),
   porModulo: 5,
   porConta: 1,
+  /**
+   * No módulo cujo trabalho chama serviço de fora, quantas das vagas uma pessoa toma quando
+   * outra também espera, para o serviço mudo de uma não parar as demais. Sozinha, toma até
+   * uma a menos que o módulo, e a que sobra é de quem chegar.
+   */
+  porPessoa: 2,
+  porPessoaSozinha: 4,
   concluidosDias: 30,
   comFalhaDias: 90,
   recibosDias: 90,

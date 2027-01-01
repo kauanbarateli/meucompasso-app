@@ -19,7 +19,7 @@ import { gravarConexao, lerConexao, travarContas } from "./linhas.ts";
 import { lerCredencial } from "./provedor.ts";
 
 /** Desligar só afeta fotos e invalida respostas ainda em curso. */
-export const comandoDesligarFotos: Comando = {
+export const comandoDesligarFotos = (fontes: Pick<FontesDoModulo, "provedores">): Comando => ({
   operacao: "editar",
   soNoAplicativo: true,
   campos: desligarFotos,
@@ -62,6 +62,7 @@ export const comandoDesligarFotos: Comando = {
         .where("finalidade", "=", "fotos")
         .execute();
       await gravarConexao(contexto, id, conexao, canal);
+      fontes.provedores.get(GOOGLE)?.esquecerFotos?.();
     },
     async inserir() {
       throw new Error("Use a autorização de fotos.");
@@ -70,7 +71,7 @@ export const comandoDesligarFotos: Comando = {
       throw new Error("Use a desconexão.");
     },
   },
-};
+});
 
 const participante = z.object({ name: z.string().nullable(), email: z.string().nullable() });
 const semFoto = { foto: null };

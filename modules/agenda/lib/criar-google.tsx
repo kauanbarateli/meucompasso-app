@@ -21,6 +21,7 @@ import { ConfirmacaoDeOperacao, type SituacaoDaConfirmacao } from "@app/ui/confi
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { fimExclusivo, mostrarCampoGoogle } from "./campos-google.ts";
+import { motivoDaProposta, motivoDaRecusa } from "./falhas-de-envio.ts";
 import { useAgendaNoMac } from "./no-mac.tsx";
 import "@app/ui/confirmacao.css";
 
@@ -178,11 +179,14 @@ export function CriarGoogle({
     if (estado?.status === "done" && estado.reason !== "closed_by_person") avisarMudanca.current();
   }, [estado?.status, estado?.reason]);
   useEffect(() => {
-    if (!operacaoId || !["confirmed", "executing", "uncertain"].includes(estado?.status ?? ""))
+    if (
+      !operacaoId ||
+      (!estado?.checking && !["confirmed", "executing", "uncertain"].includes(estado?.status ?? ""))
+    )
       return;
     const timer = setInterval(() => void ler(operacaoId).catch(() => {}), 2000);
     return () => clearInterval(timer);
-  }, [operacaoId, estado?.status, ler]);
+  }, [operacaoId, estado?.status, estado?.checking, ler]);
   async function autorizar() {
     if (!escolhida || semRede) return;
     if (autorizarNoNavegador) {
@@ -198,7 +202,9 @@ export function CriarGoogle({
     }
     const popup = window.open("about:blank", "_blank");
     if (!popup) {
-      setErro("Não foi possível abrir a autorização.");
+      setErro(
+        "O navegador bloqueou a janela de autorização. Permita janelas deste site e tente de novo.",
+      );
       return;
     }
     try {
@@ -232,7 +238,9 @@ export function CriarGoogle({
       );
     } catch {
       popup.close();
-      setErro("Não foi possível abrir a autorização. A leitura continua disponível.");
+      setErro(
+        "Não foi possível abrir a autorização. Tente de novo. A leitura continua disponível.",
+      );
     }
   }
   async function propor() {
@@ -332,12 +340,13 @@ export function CriarGoogle({
                       }),
                   }
                 : estado.status === "refused"
-                  ? { tipo: "recusada" }
+                  ? { tipo: "recusada", motivo: motivoDaRecusa(estado.reason) }
                   : {
                       tipo: "proposta",
                       verbo: c?.action ?? "Criar evento",
-                      vencida: estado.expired,
-                      enviando: ocupado || estado.status !== "proposed",
+                      vencida: estado.expired || estado.reason === "confirmation_expired",
+                      motivo: motivoDaProposta(estado.reason, estado.checking),
+                      enviando: ocupado || estado.checking || estado.status !== "proposed",
                       aoConfirmar: () =>
                         void agir("confirmarOperacao", {
                           status: { seen: "proposed", next: "confirmed" },

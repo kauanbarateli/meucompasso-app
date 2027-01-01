@@ -576,12 +576,28 @@ it("acha a fala da revisão atual, respeita a lixeira e apaga o índice com a tr
   expect(item).toMatchObject({ id: fala, documento, origem: "Pessoa sintética · 12:04" });
   expect(item?.trecho.map(({ texto }) => texto).join("")).toContain("custos lado a lado");
   expect(await achados("custos lado", b)).toEqual([]);
+  expect(await achados("reuniao sintetica", a)).toContain(fala);
+  expect(await achados("reuniao custos", a)).toContain(fala);
+  expect(await achados("reuniao sintetica", b)).toEqual([]);
+  await aplicar("editarItemDoDrive", {
+    entity_id: documento,
+    observed_version: 1,
+    changes: { name: { seen: "Reunião sintética", next: "Encontro de planejamento" } },
+  });
+  await criarExecutor({
+    ...ambiente.fontes,
+    modulos: MODULOS.filter(({ id }) => id === "reunioes"),
+  }).executar();
+  expect(await achados("planejamento", a)).toContain(fala);
+  expect(await achados("reuniao sintetica", a)).not.toContain(fala);
+  expect(await achados("planejamento", b)).toEqual([]);
 
   await ambiente.comoAdmin(
     `UPDATE drive_entries SET trash_id=$3, deleted_at=now() WHERE owner_id=$1 AND id=$2`,
     [a.titular, documento, ambiente.novoId()],
   );
   expect(await achados("custos lado", a)).toEqual([]);
+  expect(await achados("planejamento", a)).toEqual([]);
   await ambiente.comoAdmin(
     `UPDATE drive_entries SET trash_id=NULL, deleted_at=NULL WHERE owner_id=$1 AND id=$2`,
     [a.titular, documento],
@@ -598,6 +614,7 @@ it("acha a fala da revisão atual, respeita a lixeira e apaga o índice com a tr
   ]);
   expect((await abrir("fala_reuniao", fala)).corpo.receipt.result).toBe("applied");
   await desativar("arquivos");
+  expect(await achados("planejamento", a)).not.toContain(fala);
   expect(await achados("custos lado", a)).not.toContain(fala);
   expect((await recentes(a)).map(({ id }) => id)).not.toContain(fala);
   expect((await abrir("fala_reuniao", fala)).corpo.receipt.result).not.toBe("applied");

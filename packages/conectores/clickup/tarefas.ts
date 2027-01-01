@@ -69,6 +69,19 @@ const lista = (v: unknown): unknown[] => {
 const id = (v: unknown) =>
   typeof v === "number" && Number.isSafeInteger(v) ? String(v) : texto(v);
 
+/*
+ * A especificação não promete estes campos, e a falta de um deles não pode prender a lista.
+ */
+const situacaoDe = (v: unknown) => (typeof v === "string" && v ? v : "Sem situação");
+const espacoDe = (v: unknown) =>
+  v && typeof v === "object" && "id" in v ? id(v.id) : "sem-espaco";
+const POR_PAGINA = 100;
+/** `last_page` pode não vir: sem ele, a última página é a que traz menos de 100 da origem. */
+function proximaPagina(ultima: unknown, recebidas: number, pagina: number) {
+  if (ultima !== undefined && typeof ultima !== "boolean") throw new Error();
+  return (ultima ?? recebidas < POR_PAGINA) ? null : pagina + 1;
+}
+
 async function obter<T>(
   pedido: Pedido,
   url: URL,
@@ -108,6 +121,29 @@ async function obter<T>(
 
 export function lerIdentidadeClickUp(pedido: Pedido) {
   return obter(pedido, new URL(`${API}/user`), (resposta) => id(objeto(objeto(resposta).user).id));
+}
+
+/**
+ * A conta por trás da chave: o número que a identifica e o nome que a pessoa reconhece. Só ao
+ * conferir o 403 se distingue do 401: a chave existe, mas não pode ler.
+ */
+export async function lerContaClickUp(
+  pedido: Pedido,
+): Promise<ResultadoClickUp<{ id: string; rotulo: string }> | { situacao: "proibida" }> {
+  let proibida = false;
+  const transportar: TransporteClickUp = async (requisicao) => {
+    const resposta = await pedido.transportar(requisicao);
+    proibida = resposta.status === 403;
+    return resposta;
+  };
+  const conta = await obter({ ...pedido, transportar }, new URL(`${API}/user`), (resposta) => {
+    const usuario = objeto(objeto(resposta).user);
+    const nome = [usuario.username, usuario.email].find(
+      (valor): valor is string => typeof valor === "string" && valor !== "",
+    );
+    return { id: id(usuario.id), rotulo: (nome ?? "Conta do ClickUp").slice(0, 254) };
+  });
+  return proibida ? { situacao: "proibida" } : conta;
 }
 
 export function listarWorkspacesClickUp(pedido: Pedido) {
@@ -178,7 +214,8 @@ export function lerPaginaClickUp(
   const limite = Date.parse(pedido.fechadasDesde);
   return obter(pedido, url, (resposta): PaginaClickUp => {
     const dados = objeto(resposta);
-    const tarefas = lista(dados.tasks).flatMap((item): TarefaClickUp[] => {
+    const recebidas = lista(dados.tasks);
+    const tarefas = recebidas.flatMap((item): TarefaClickUp[] => {
       const linha = objeto(item);
       const responsaveis = lista(linha.assignees).map((pessoa) => id(objeto(pessoa).id));
       const fechadaEm = linha.date_closed == null ? null : texto(linha.date_closed);
@@ -190,16 +227,15 @@ export function lerPaginaClickUp(
         throw new Error();
       if (fechadaEm !== null && Number(fechadaEm) < limite) return [];
       const estado = objeto(linha.status);
-      const espaco = objeto(linha.space);
       const pasta = objeto(linha.list);
       return [
         {
           id: id(linha.id),
           titulo: texto(linha.name),
           descricao: typeof linha.description === "string" ? linha.description : "",
-          espaco: id(espaco.id),
+          espaco: espacoDe(linha.space),
           lista: id(pasta.id),
-          situacao: texto(estado.status),
+          situacao: situacaoDe(estado.status),
           tipo: typeof estado.type === "string" ? estado.type : "unknown",
           prazo: typeof linha.due_date === "string" ? linha.due_date : null,
           fechadaEm,
@@ -208,8 +244,7 @@ export function lerPaginaClickUp(
         },
       ];
     });
-    if (typeof dados.last_page !== "boolean") throw new Error();
-    return { tarefas, proxima: dados.last_page ? null : pedido.pagina + 1 };
+    return { tarefas, proxima: proximaPagina(dados.last_page, recebidas.length, pedido.pagina) };
   });
 }
 
@@ -221,13 +256,13 @@ function lerEncontrada(valor: unknown, workspace: string): TarefaEncontradaClick
     id: id(linha.id),
     titulo: texto(linha.name),
     workspace,
-    espaco: id(objeto(linha.space).id),
+    espaco: espacoDe(linha.space),
     lista: { id: id(pasta.id), nome: typeof pasta.name === "string" ? pasta.name : "" },
     responsaveis: lista(linha.assignees).flatMap((item) => {
       const pessoa = objeto(item);
       return typeof pessoa.username === "string" && pessoa.username ? [pessoa.username] : [];
     }),
-    situacao: texto(estado.status),
+    situacao: situacaoDe(estado.status),
     tipo: typeof estado.type === "string" ? estado.type : "unknown",
     prazo: typeof linha.due_date === "string" ? linha.due_date : null,
     url: typeof linha.url === "string" ? linha.url : null,
@@ -258,8 +293,7 @@ export function procurarPaginaClickUp(
   return obter(pedido, url, (resposta): PaginaEncontradaClickUp => {
     const dados = objeto(resposta);
     const tarefas = lista(dados.tasks).map((item) => lerEncontrada(item, pedido.workspace));
-    if (typeof dados.last_page !== "boolean") throw new Error();
-    return { tarefas, proxima: dados.last_page ? null : pedido.pagina + 1 };
+    return { tarefas, proxima: proximaPagina(dados.last_page, tarefas.length, pedido.pagina) };
   });
 }
 

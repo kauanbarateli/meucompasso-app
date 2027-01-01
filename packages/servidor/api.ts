@@ -256,6 +256,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         agora: relogio.agora(),
         ...(sessao.sessao && { sessao: sessao.sessao }),
         doAplicativo: sessao.doAplicativo,
+        ...(sessao.aparelho && { aparelho: { cliente: sessao.cliente, id: sessao.aparelho } }),
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
         alcanca: (acesso) => podeAlcancar(sessao, acesso),
       });
@@ -399,6 +400,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       }
     }
 
+    const versaoDoApp = pedido.headers.get("x-app-version");
     let gravado = false;
     const recibo = await comConta(
       sessao,
@@ -417,7 +419,7 @@ export function criarApi(fontes: FontesDaApi): Api {
           {
             envelope,
             comando,
-            contexto,
+            contexto: versaoDoApp ? { ...contexto, versaoDoApp } : contexto,
             canal: sessao.canal,
             cliente: sessao.cliente,
             conferido,

@@ -15,6 +15,8 @@ const segredos = Object.fromEntries(
   SEGREDOS_SORTEADOS.map((nome) => [nome, randomBytes(32).toString("base64url")]),
 );
 
+const chave = randomBytes(32).toString("base64");
+
 let pasta: string;
 beforeAll(() => {
   pasta = mkdtempSync(join(tmpdir(), "comando-"));
@@ -27,7 +29,7 @@ beforeAll(() => {
       projetoNaVercel: "prj_ensaio",
       impressaoDoBanco: impressaoDoBanco(banco),
       impressoesDosSegredos: Object.fromEntries(
-        Object.entries(segredos).map(([nome, valor]) => [
+        Object.entries({ ...segredos, CONEXOES_CHAVES: chave }).map(([nome, valor]) => [
           nome,
           impressaoDoSegredo(nome, "ensaio", valor),
         ]),
@@ -53,6 +55,7 @@ const publicar = (versao: string, hospedagem = "local", variaveis: Record<string
         BANCO_MIGRADOR_URL: banco,
         BANCO_SERVICO_URL: banco,
         ...segredos,
+        CONEXOES_CHAVES: `1:${chave}`,
         ...variaveis,
       },
     },

@@ -22,7 +22,8 @@ const escrito = (texto: string, title = "Reunião") => ({ title, content: docume
 function servico() {
   const pedidos: Operacao[] = [];
   let versoes = 0;
-  const soltar: ((fim: Recibo["result"] | "sem_resposta") => void)[] = [];
+  type Fim = Recibo["result"] | "sem_resposta" | "recusado";
+  const soltar: ((fim: Fim) => void)[] = [];
   return {
     pedidos,
     novaVersao: () => `versao-${++versoes}`,
@@ -41,6 +42,10 @@ function servico() {
             recusar(new FalhaDeDados("sem_resposta", "Sem conexão."));
             return;
           }
+          if (fim === "recusado") {
+            recusar(new FalhaDeDados("copia_trancada_com_fila", "Há alterações esperando."));
+            return;
+          }
           resolver({
             operation_id: operacao.operation_id,
             entity_id: operacao.entity_id,
@@ -52,7 +57,7 @@ function servico() {
         });
       });
     },
-    async responder(fim: Recibo["result"] | "sem_resposta" = "applied") {
+    async responder(fim: Fim = "applied") {
       soltar.shift()?.(fim);
       await vi.advanceTimersByTimeAsync(0);
     },
@@ -132,7 +137,8 @@ describe("um envio de cada vez", () => {
     salvamento.digitar(escrito("Um"));
     await vi.advanceTimersByTimeAsync(5_000);
     await remoto.responder("sem_resposta");
-    expect(salvamento.situacao()).toBe("nao_salvo");
+    // O pedido pode ter chegado: a nota não afirma que não foi salva.
+    expect(salvamento.situacao()).toBe("sem_confirmacao");
     expect(salvamento.pendente()).toBe(true);
 
     salvamento.digitar(escrito("Um e dois"));
@@ -318,6 +324,16 @@ describe("reaberta com envio na fila do Mac", () => {
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(remoto.pedidos[0]).toMatchObject({ after: "operacao-antiga" });
+  });
+
+  it("com a recusa certa, diz que não foi salvo", async () => {
+    const { remoto, salvamento } = abrir(guardada);
+    salvamento.digitar(escrito("Um"));
+    await vi.advanceTimersByTimeAsync(5_000);
+    await remoto.responder("recusado");
+
+    expect(salvamento.situacao()).toBe("nao_salvo");
+    expect(salvamento.pendente()).toBe(true);
   });
 
   it("com envio recusado, diz que não foi salvo e não manda por cima", async () => {

@@ -29,3 +29,14 @@ Como o app de Mac, e depois o Timbro e os agentes, ganham acesso a uma conta: c�
 - Código, tokens, verificadores e `installation_id` não entram em diagnóstico.
 
 Os exemplos usam só valores sintéticos. A resposta da troca segue o provedor OAuth 2.1 da versão fixada.
+
+## Entrar dentro do aplicativo (ADR 0141)
+
+Só o app chama. Todo pedido leva `content-type: application/json` (nos `POST`), `x-app-version` e `x-app-contract`; com `Origin`, `Cookie`, `Authorization` ou `Sec-Fetch-*`, é recusado.
+
+- `GET /api/aplicativo/entrada` → `{ data: { cadastro: "aberto"|"fechado", textos: [{ documento, versao }] } }`
+- `POST /api/aplicativo/entrar` `{ email, senha, code_challenge, fuso, aceite?, desafio?: { token, resposta } }`
+- `POST /api/aplicativo/criar-conta` `{ nome, email, senha, code_challenge, fuso, aceite, desafio? }`
+- 200 dos dois: `{ data: { codigo, conta } }`. A troca é a de sempre, com `redirect_uri=http://127.0.0.1:49152/retorno` (fixo, ninguém ouve).
+- `POST /api/aplicativo/recuperar-senha` `{ email, desafio? }` → `{ data: {} }`
+- Recusa: `{ error: { code, message, campo?, desafio?, textos? } }`, com `invalido`, `senha_fraca`, `credenciais`, `sem_permissao`, `conta_suspensa`, `email_em_uso`, `aceite`, `versao_antiga`, `limite`, `desafio_necessario`, `cadastro_fechado` ou `indisponivel`.

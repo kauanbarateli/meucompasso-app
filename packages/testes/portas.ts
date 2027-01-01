@@ -23,11 +23,16 @@ export function portas(raiz = RAIZ) {
     vitrineIsolada: bloco + 4,
     pagina: bloco + 5,
     roteiroMac: bloco + 6,
+    roteiroComEnvio: bloco + 7,
   };
 }
 
 /** A origem que o serviço aceita no roteiro. Quem sobe o servidor e quem abre a sessão a leem. */
 export const origemDoRoteiro = (raiz = RAIZ) => `http://localhost:${portas(raiz).roteiroNext}`;
+
+/** A origem do segundo serviço do roteiro, o que envia e-mail de faz de conta. */
+export const origemDoRoteiroComEnvio = (raiz = RAIZ) =>
+  `http://localhost:${portas(raiz).roteiroComEnvio}`;
 
 const atende = (porta: number, host: string) =>
   new Promise<boolean>((pronto) => {

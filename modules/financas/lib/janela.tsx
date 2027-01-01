@@ -13,7 +13,7 @@ import {
   Icone,
   PerguntaDeDescarte,
 } from "@app/ui";
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { type RepeticaoLida, respostaDaConta } from "../contrato.ts";
 import {
   CATEGORIAS,
@@ -25,7 +25,7 @@ import {
 import { useCamposDoRascunho } from "./campos-do-rascunho.ts";
 import { useEnvio } from "./envio.ts";
 import { motivoDaFalha } from "./leitura-da-tela.ts";
-import { Quantia } from "./quantia.tsx";
+import { Coberto, Quantia } from "./quantia.tsx";
 import type { Frequencia } from "./repeticao.ts";
 import {
   type Alcance,
@@ -35,6 +35,7 @@ import {
   ResumoDaRepeticao,
 } from "./repeticao-na-janela.tsx";
 import { nomeDoMes, situacao, vencimentoPorExtenso } from "./textos.ts";
+import { ProtecaoDaJanela } from "./valores.tsx";
 
 const MANUAL = "O registro é manual. Nenhum dinheiro será transferido.";
 
@@ -57,6 +58,7 @@ export function JanelaDaConta({
   acionador,
   aoFechar,
   aoMudar,
+  aoSalvarConta,
   reler: relerTela,
   sentido: sentidoNovo = "pagar",
   mesDeReferencia,
@@ -71,7 +73,9 @@ export function JanelaDaConta({
   acionador: HTMLElement;
   aoFechar: () => void;
   aoMudar: (desfazivel?: Desfazivel) => void;
+  aoSalvarConta?: (vencimento: string) => void;
 }) {
+  const protecaoDosValores = useContext(ProtecaoDaJanela);
   const base = useId();
   const { dados: porta, ids } = useCliente();
   const { enviar, enviando, falha, noAr } = useEnvio();
@@ -217,6 +221,7 @@ export function JanelaDaConta({
       });
     }
     if (!feito) return;
+    if (!conta && !receber) aoSalvarConta?.(vencimento);
     aoMudar();
     salvo();
   }
@@ -381,6 +386,7 @@ export function JanelaDaConta({
   /** Enter num campo faz o que o passo à vista faria. */
   function aoEnviar(evento: FormEvent) {
     evento.preventDefault();
+    if (protecaoDosValores) return;
     if (passo === "pagar") void pagar();
     else if (passo === "editar") void salvar();
     else if (passo === "ver" && conta && !conta.pagaEm) void salvarAviso(conta);
@@ -425,7 +431,7 @@ export function JanelaDaConta({
       >
         <DialogoCabecalho>
           <h2 id={`${base}-titulo`} ref={titulo} tabIndex={-1}>
-            {nomeDaJanela}
+            {protecaoDosValores && id ? "Detalhes da conta" : nomeDaJanela}
           </h2>
           <Botao
             variante="texto"
@@ -446,7 +452,9 @@ export function JanelaDaConta({
           </DialogoCorpo>
         )}
         <DialogoCorpo hidden={perguntando}>
-          {erro && !conta ? (
+          {protecaoDosValores ? (
+            <Coberto />
+          ) : erro && !conta ? (
             <p role="alert" className="erro">
               {erro}
             </p>
@@ -663,14 +671,21 @@ export function JanelaDaConta({
               </div>
             )
           )}
-          {falha && (
+          {!protecaoDosValores && falha && (
             <p role="alert" className="erro">
               {falha}
             </p>
           )}
         </DialogoCorpo>
         <DialogoRodape hidden={perguntando}>
-          {id && (passo === "pagar" || passo === "excluir" || passo === "editar") ? (
+          {protecaoDosValores ? (
+            <>
+              <Botao variante="texto" onClick={fechar}>
+                Cancelar
+              </Botao>
+              {protecaoDosValores}
+            </>
+          ) : id && (passo === "pagar" || passo === "excluir" || passo === "editar") ? (
             <Botao
               key="voltar"
               variante="texto"
@@ -685,51 +700,52 @@ export function JanelaDaConta({
               Cancelar
             </Botao>
           )}
-          {erro ? (
-            <Botao key="tentar" variante="contorno" onClick={() => void carregar()}>
-              Tentar de novo
-            </Botao>
-          ) : passo === "editar" ? (
-            <Botao key="salvar" type="submit" variante="principal" carregando={enviando}>
-              {receber ? "Salvar valor" : "Salvar conta"}
-            </Botao>
-          ) : conta && passo === "pagar" ? (
-            <Botao key="confirmar" type="submit" variante="principal" carregando={enviando}>
-              {receber ? "Confirmar recebimento" : "Confirmar pagamento"}
-            </Botao>
-          ) : conta && passo === "excluir" ? (
-            <Botao
-              key="excluir"
-              variante="principal"
-              carregando={enviando}
-              onClick={() => void excluir(conta)}
-            >
-              Excluir mesmo assim
-            </Botao>
-          ) : conta?.pagaEm ? (
-            <Botao
-              key="desfazer"
-              variante="contorno"
-              carregando={enviando}
-              onClick={() => void desfazer(conta)}
-            >
-              {receber ? "Desfazer recebimento" : "Desfazer pagamento"}
-            </Botao>
-          ) : (
-            conta && (
-              // A chave impede o clique de cair no botão de envio que entra no lugar.
-              <Botao
-                key="pagar"
-                variante="principal"
-                onClick={() => {
-                  setPagaEm((atual) => atual || conta.hoje);
-                  setPasso("pagar");
-                }}
-              >
-                {receber ? "Registrar recebimento" : "Registrar pagamento"}
+          {!protecaoDosValores &&
+            (erro ? (
+              <Botao key="tentar" variante="contorno" onClick={() => void carregar()}>
+                Tentar de novo
               </Botao>
-            )
-          )}
+            ) : passo === "editar" ? (
+              <Botao key="salvar" type="submit" variante="principal" carregando={enviando}>
+                {receber ? "Salvar valor" : "Salvar conta"}
+              </Botao>
+            ) : conta && passo === "pagar" ? (
+              <Botao key="confirmar" type="submit" variante="principal" carregando={enviando}>
+                {receber ? "Confirmar recebimento" : "Confirmar pagamento"}
+              </Botao>
+            ) : conta && passo === "excluir" ? (
+              <Botao
+                key="excluir"
+                variante="perigo"
+                carregando={enviando}
+                onClick={() => void excluir(conta)}
+              >
+                Excluir mesmo assim
+              </Botao>
+            ) : conta?.pagaEm ? (
+              <Botao
+                key="desfazer"
+                variante="contorno"
+                carregando={enviando}
+                onClick={() => void desfazer(conta)}
+              >
+                {receber ? "Desfazer recebimento" : "Desfazer pagamento"}
+              </Botao>
+            ) : (
+              conta && (
+                // A chave impede o clique de cair no botão de envio que entra no lugar.
+                <Botao
+                  key="pagar"
+                  variante="principal"
+                  onClick={() => {
+                    setPagaEm((atual) => atual || conta.hoje);
+                    setPasso("pagar");
+                  }}
+                >
+                  {receber ? "Registrar recebimento" : "Registrar pagamento"}
+                </Botao>
+              )
+            ))}
         </DialogoRodape>
       </form>
     </Dialogo>

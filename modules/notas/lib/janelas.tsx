@@ -11,7 +11,15 @@ import {
   DialogoRodape,
   Icone,
 } from "@app/ui";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { LIMITES } from "../contrato.ts";
 import { documentoDoTexto, emUmaLinha } from "../dominio.ts";
 import { criarCaderno, excluirCaderno, renomearCaderno, useComando } from "./comandos.ts";
@@ -23,6 +31,7 @@ function Janela({
   sujo,
   enviando,
   acao,
+  perigo = false,
   aoEnviar,
   aoFechar,
   className,
@@ -33,6 +42,7 @@ function Janela({
   sujo: boolean;
   enviando: boolean;
   acao: string;
+  perigo?: boolean;
   /** Devolve verdadeiro quando entrou, e a janela fecha. */
   aoEnviar: () => Promise<boolean>;
   aoFechar: () => void;
@@ -125,7 +135,7 @@ function Janela({
           <Botao variante="texto" onClick={voltar}>
             Cancelar
           </Botao>
-          <Botao type="submit" carregando={enviando}>
+          <Botao type="submit" variante={perigo ? "perigo" : "principal"} carregando={enviando}>
             {acao}
           </Botao>
         </DialogoRodape>
@@ -138,7 +148,9 @@ export function JanelaDeNotaRapida({
   edicoes,
   aoFechar,
   aoCriar,
+  antesDeFechar,
 }: {
+  antesDeFechar?: RefObject<(() => Promise<boolean>) | null> | undefined;
   edicoes: ReturnType<typeof useEdicoes>;
   aoFechar: () => void;
   aoCriar?: (id: string) => void;
@@ -172,6 +184,16 @@ export function JanelaDeNotaRapida({
     if (!problema) aoCriar?.(id);
     return !problema;
   }
+
+  const aoSair = useRef(salvar);
+  aoSair.current = salvar;
+  useEffect(() => {
+    if (!antesDeFechar) return;
+    antesDeFechar.current = async () => !campo.current?.value.trim() || aoSair.current();
+    return () => {
+      antesDeFechar.current = null;
+    };
+  }, [antesDeFechar]);
 
   return (
     <Janela
@@ -215,6 +237,7 @@ export function JanelaDeTextoPorSalvar({
   return (
     <Janela
       titulo="Excluir nota"
+      perigo
       acao="Excluir mesmo assim"
       sujo={false}
       enviando={false}
@@ -296,11 +319,13 @@ export function JanelaDeNome({
 }
 
 export function JanelaDeExclusao({
+  local = false,
   caderno,
   outros,
   aoFeito,
   aoFechar,
 }: {
+  local?: boolean;
   caderno: CadernoVisto;
   outros: readonly CadernoVisto[];
   aoFeito: () => void;
@@ -314,6 +339,7 @@ export function JanelaDeExclusao({
   return (
     <Janela
       titulo="Excluir caderno"
+      perigo
       acao="Excluir"
       sujo={false}
       enviando={enviando}
@@ -338,7 +364,7 @@ export function JanelaDeExclusao({
             {outro.name}
           </option>
         ))}
-        <option value="trash">Excluídas, por 30 dias</option>
+        <option value="trash">{local ? "Excluídas" : "Excluídas, por 30 dias"}</option>
       </CampoEscolha>
       {erro && (
         <p className="nota-erro" role="alert">

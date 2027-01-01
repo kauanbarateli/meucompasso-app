@@ -84,6 +84,7 @@ describe("publicação confirmada no ClickUp", () => {
       assignees: [2],
       due_date: 1773748800000,
       custom_fields: [{ id: "campo-1", value: "sim" }],
+      check_required_custom_fields: true,
     });
   });
   it("recusa campos desconhecidos e não chama a origem", async () => {
@@ -631,6 +632,14 @@ it("respeita a espera de 429 tanto na releitura quanto no POST", async () => {
   }
 });
 
+it("uma queda antes do envio adia como o limite, mas diz que não houve resposta", async () => {
+  const transportar = vi.fn(async () => new Response(null, { status: 500 }));
+  await expect(
+    executarPublicacaoClickUp({ acesso: "sintetico", pedido: base, sinal: sinal(), transportar }),
+  ).resolves.toEqual({ situacao: "limite_de_uso", esperarSegundos: 60, semResposta: true });
+  expect(transportar).toHaveBeenCalledTimes(1);
+});
+
 it("revalidar lê a origem e nunca faz POST", async () => {
   const { criarConectorClickUp } = await import("../clickup/escrita.ts");
   const pedidos: Request[] = [];
@@ -659,4 +668,30 @@ it("revalidar lê a origem e nunca faz POST", async () => {
   expect(await conector.revalidar?.(pedido, sinal())).toEqual({ situacao: "feito" });
   expect(pedidos).toHaveLength(1);
   expect(pedidos.every((item) => item.method === "GET")).toBe(true);
+});
+
+it("sem `required` na lista de campos, o ClickUp cobra na criação e a recusa volta", async () => {
+  const transportar = vi.fn(async (pedido: Request) => {
+    if (pedido.url.endsWith("/field"))
+      return Response.json({
+        fields: [{ id: "campo-1", name: "Campo", type: "short_text", required: null }],
+      });
+    if (pedido.url.endsWith("/member")) return Response.json({ members: [] });
+    if (pedido.method === "GET") return Response.json({});
+    const corpo = (await pedido.json()) as { check_required_custom_fields?: boolean };
+    return new Response(null, { status: corpo.check_required_custom_fields ? 400 : 200 });
+  });
+  const pedido: PedidoExterno = {
+    ...base,
+    tipo: "tarefa.criar",
+    alvo: "lista-1",
+    mudancas: [
+      { campo: "titulo", antes: null, depois: "Nova tarefa" },
+      { campo: "descricao", antes: null, depois: "" },
+      { campo: "responsaveis", antes: null, depois: "[]" },
+    ],
+  };
+  expect(
+    await executarPublicacaoClickUp({ acesso: "sintetico", pedido, sinal: sinal(), transportar }),
+  ).toEqual({ situacao: "recusado", motivo: "rejected" });
 });

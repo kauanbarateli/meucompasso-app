@@ -408,6 +408,8 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
   compensarPreparacao(dados: ContextoDaCompensacao, preparado: Preparado): Promise<void>;
 } {
   return {
+    // Sincronizar, renovar e revogar chamam o serviço conectado, e ele pode emudecer.
+    dividePorPessoa: true,
     async preparar({ tipo, id }, ler) {
       if (tipo === REVOGAR_CONCESSAO) return prepararRevogacao(fontes, id, ler);
       if (tipo === LISTAR_CALENDARIOS) return prepararListaDoGoogle(fontes, id, ler);

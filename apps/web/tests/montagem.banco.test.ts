@@ -5,6 +5,7 @@ import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/a
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, comConfigurados, MODULOS } from "../servidor/montagem.ts";
+import { MODULOS_DE_TRABALHO_INVENTARIADOS } from "./inventario-de-trabalhos-mc30.ts";
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -298,6 +299,47 @@ describe("montagem do serviço", () => {
         comandos: Object.keys(comandos),
       }));
     expect(operacoes(configurados)).toEqual(operacoes(MODULOS));
+  });
+
+  it("os módulos com trabalho na montagem real entram no inventário entre contas", async () => {
+    // No Next, a instrumentação instala o cadastro; o teste chama o mesmo caminho explicitamente.
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("CONEXOES_CHAVES", `1:${Buffer.alloc(32, 7).toString("base64")}`);
+    const chaveDoRegistro = Symbol.for("@app/web/registro-provedores");
+    const registroAnterior = Object.getOwnPropertyDescriptor(globalThis, chaveDoRegistro);
+    const fetchExterno = vi.fn(() => Promise.reject(new Error("Chamada externa não esperada.")));
+    vi.stubGlobal("fetch", fetchExterno);
+    try {
+      const { register } = await import("../instrumentation.desenvolvimento.ts");
+      await register();
+      const { provedoresDeDesenvolvimento } = await import("../servidor/registro-provedores.ts");
+      const clickup = provedoresDeDesenvolvimento(ORIGEM).find(
+        ({ servico }) => servico === "clickup",
+      );
+      expect(clickup?.transportarClickUp).toEqual(expect.any(Function));
+
+      const { criarExecutor, instancia } = await montagemCom("app_service");
+      const indice = criarExecutor.mock.results.findIndex(
+        ({ value }) => value === instancia.executor,
+      );
+      expect(indice).toBeGreaterThanOrEqual(0);
+      const configurados = criarExecutor.mock.calls[indice]?.[0].modulos;
+      if (!configurados) throw new Error("Executor da montagem não foi registrado.");
+      const comTrabalho = configurados
+        .filter(({ trabalho }) => trabalho)
+        .map(({ id }) => id)
+        .sort();
+      expect(comTrabalho).toEqual([...MODULOS_DE_TRABALHO_INVENTARIADOS].sort());
+      expect(comTrabalho).toEqual(
+        expect.arrayContaining(["arquivos", "assistente", "clickup", "exportacao"]),
+      );
+      expect(fetchExterno).not.toHaveBeenCalled();
+    } finally {
+      if (registroAnterior) Object.defineProperty(globalThis, chaveDoRegistro, registroAnterior);
+      else Reflect.deleteProperty(globalThis, chaveDoRegistro);
+      vi.unstubAllGlobals();
+    }
   });
 
   it("troca os módulos pelos ids e recusa um substituto fora do registro", () => {

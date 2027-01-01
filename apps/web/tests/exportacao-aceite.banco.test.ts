@@ -429,10 +429,13 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
       "public.appearance",
+      "public.menu_preferences",
       "public.shortcut_choices",
       "public.connection_permissions",
       "public.account_profiles",
+      "public.account_onboarding",
       "public.habits",
+      "public.habit_characters",
       "public.habit_contributions",
       "public.habit_goals",
       "public.habit_marks",
@@ -512,8 +515,11 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
       "owner_id",
       "version",
       "display_name",
+      "preferred_name",
       "photo_id",
       "panel_cover_id",
+      "panel_cover_choice",
+      "panel_cover_scene",
       "panel_focus_x",
       "panel_focus_y",
       "links",
@@ -524,7 +530,15 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
   const perfil = dados.filter((entrada) => entrada.modulo === "conta" && entrada.tipo === "perfil");
   expect(perfil).toHaveLength(1);
   expect(Object.keys(perfil[0]?.registro ?? {}).sort()).toEqual(
-    ["name", "photo_id", "panel_cover_id", "panel_focus_x", "panel_focus_y"].sort(),
+    [
+      "name",
+      "preferred_name",
+      "photo_id",
+      "panel_cover_id",
+      "panel_cover_choice",
+      "panel_focus_x",
+      "panel_focus_y",
+    ].sort(),
   );
   const atalhos = dados.filter(
     (entrada) => entrada.modulo === "conta" && entrada.tipo === "atalhos",
@@ -1135,11 +1149,27 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   expect(primeiraParte).toBeDefined();
   if (!primeiraParte) throw new Error("A parte esperada não existe.");
   // Saber o endereço da parte de A não permite a B baixá-la nem descobrir se ela existe.
-  const deAParaB = await ver(api, primeiraParte.url, outra);
-  const inexistenteParaB = await ver(api, `${ROTA}/${ambiente.novoId()}/1`, outra);
-  expect(deAParaB.status).toBe(404);
-  expect(inexistenteParaB.status).toBe(404);
-  expect(await deAParaB.json()).toEqual(await inexistenteParaB.json());
+  const estadoDaExportacao = () =>
+    ambiente.comoAdmin("SELECT * FROM account_exports WHERE owner_id = $1 ORDER BY id", [
+      pessoa.titular,
+    ]);
+  const antesDaTentativa = await estadoDaExportacao();
+  expect(antesDaTentativa.length).toBeGreaterThan(0);
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    montagem: () => ({ apiDeExportacao: api }),
+  }));
+  try {
+    const { GET } = await import("../app/api/v1/exportacao/[[...parte]]/route.ts");
+    const deAParaB = await ver(GET, primeiraParte.url, outra);
+    const inexistenteParaB = await ver(GET, `${ROTA}/${ambiente.novoId()}/1`, outra);
+    expect(deAParaB.status).toBe(404);
+    expect(inexistenteParaB.status).toBe(404);
+    expect(await deAParaB.json()).toEqual(await inexistenteParaB.json());
+    expect(await estadoDaExportacao()).toEqual(antesDaTentativa);
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
   const dados: RegistroExportado[] = [];
   const leitura: string[] = [];
   for (const { url } of situacao.data.parts) {

@@ -9,7 +9,7 @@ const PROJETO = "01990000-0000-7000-8000-000000000001";
 const TAREFA = "01990000-0000-7000-8000-000000000002";
 const DO_SERVICO = { origem: "serviço" };
 
-function montar() {
+function montar(fora: readonly string[] = []) {
   let situacao: Visao["registros"][number]["situacao"] = "em_dia";
   let semRede = false;
   const registro = (
@@ -62,6 +62,7 @@ function montar() {
     { agora: () => instante("2026-03-17T12:00:00.000Z") },
     () => true,
     () => semRede,
+    async () => fora,
   );
   return {
     porta,
@@ -99,4 +100,27 @@ it("sem rede, o que a cópia não tem responde como o serviço: não encontrado"
   await expect(porta.consultar("detalheDoProjeto", { id: TAREFA })).rejects.toMatchObject({
     codigo: "nao_encontrado",
   });
+});
+
+it("sem rede, o projeto diz que as tarefas do ClickUp faltam", async () => {
+  const { porta, mudar } = montar(["clickup"]);
+  mudar("em_dia", false);
+
+  for (const lido of [
+    porta.consultar("projetos"),
+    porta.consultar("detalheDoProjeto", { id: PROJETO }),
+  ])
+    expect(await lido).toMatchObject({ indisponiveis: ["clickup"] });
+  // Onde não há tarefas a resposta fica como era.
+  expect(await porta.consultar("projetosDasTarefas")).not.toHaveProperty("indisponiveis");
+  // Com o serviço respondendo, quem diz o que faltou é ele.
+  mudar("em_dia");
+  expect(await porta.consultar("projetos")).toBe(DO_SERVICO);
+});
+
+it("sem ClickUp na conta, a cópia não fala em origem que falta", async () => {
+  const { porta, mudar } = montar();
+  mudar("em_dia", false);
+
+  expect(await porta.consultar("projetos")).not.toHaveProperty("indisponiveis");
 });

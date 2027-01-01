@@ -1,6 +1,6 @@
 import { expect, test } from "./casca.ts";
 
-for (const largura of [1280, 1440, 1728]) {
+for (const largura of [390, 1280, 1440, 1728]) {
   for (const tema of ["light", "dark"] as const) {
     test(`contraste do cabeçalho sobre a foto em ${largura} ${tema}`, async ({
       page,
@@ -16,64 +16,97 @@ for (const largura of [1280, 1440, 1728]) {
       const cabecalho = page.locator(".painel-cabecalho");
       await expect(cabecalho.locator("p")).toBeVisible();
       await cabecalho.locator("img").evaluate((imagem) => (imagem as HTMLImageElement).decode());
-      const regioes = await cabecalho.evaluate((raiz) => {
-        const elementos = [raiz.querySelector("h1"), raiz.querySelector("p")];
-        return elementos.map((el) => {
-          if (!(el instanceof HTMLElement)) throw new Error("Texto do cabeçalho ausente.");
-          const faixa = document.createRange();
-          faixa.selectNodeContents(el);
-          const caixa = faixa.getBoundingClientRect();
-          const cor = getComputedStyle(el).color;
-          el.style.visibility = "hidden";
-          return { x: caixa.x, y: caixa.y, width: caixa.width, height: caixa.height, cor };
-        });
-      });
-      const imagem = (await page.screenshot()).toString("base64");
-      const valores = await page.evaluate(
-        async ({ dados, regioes }) => {
-          const imagem = new Image();
-          imagem.src = `data:image/png;base64,${dados}`;
-          await imagem.decode();
-          const canvas = document.createElement("canvas");
-          canvas.width = imagem.width;
-          canvas.height = imagem.height;
-          const contexto = canvas.getContext("2d", { willReadFrequently: true });
-          if (!contexto) throw new Error("Canvas indisponível.");
-          contexto.drawImage(imagem, 0, 0);
-          const escala = imagem.width / window.innerWidth;
-          const lum = (r: number, g: number, b: number) =>
-            [r, g, b].reduce((soma, canal, indice) => {
-              const x = canal / 255;
-              return (
-                soma +
-                (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4) *
-                  ([0.2126, 0.7152, 0.0722][indice] ?? 0)
-              );
-            }, 0);
-          return regioes.map((regiao) => {
-            const cor = (regiao.cor.match(/\d+/g) ?? []).map(Number);
-            const frente = lum(cor[0] ?? 0, cor[1] ?? 0, cor[2] ?? 0);
-            const pixels = contexto.getImageData(
-              Math.floor(regiao.x * escala),
-              Math.floor(regiao.y * escala),
-              Math.ceil(regiao.width * escala),
-              Math.ceil(regiao.height * escala),
-            ).data;
-            let minimo = Infinity;
-            let maximo = 0;
-            for (let i = 0; i < pixels.length; i += 4) {
-              const fundo = lum(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0);
-              const contraste = (Math.max(frente, fundo) + 0.05) / (Math.min(frente, fundo) + 0.05);
-              minimo = Math.min(minimo, contraste);
-              maximo = Math.max(maximo, contraste);
-            }
-            return { minimo, maximo };
+      for (const amostra of largura === 1440 || largura === 390
+        ? ["gravura", "clara", "escura", "colorida"]
+        : ["gravura"]) {
+        if (amostra !== "gravura")
+          await cabecalho.locator("img").evaluate(async (img, amostra) => {
+            if (!(img instanceof HTMLImageElement)) throw new Error("Sem imagem");
+            const quadro = document.createElement("canvas");
+            quadro.width = 800;
+            quadro.height = 300;
+            const pincel = quadro.getContext("2d");
+            if (!pincel) throw new Error("Sem canvas");
+            const cores = pincel.createLinearGradient(0, 0, 200, 300);
+            cores.addColorStop(0, "#ff1860");
+            cores.addColorStop(0.4, "#00f8ae");
+            cores.addColorStop(1, "#1531ff");
+            pincel.fillStyle =
+              amostra === "clara" ? "white" : amostra === "escura" ? "black" : cores;
+            pincel.fillRect(0, 0, 800, 300);
+            img.closest("header")?.classList.add("painel-cabecalho--capa");
+            img.src = quadro.toDataURL();
+            await img.decode();
+          }, amostra);
+        const regioes = await cabecalho.evaluate((raiz) => {
+          const elementos = [raiz.querySelector("h1"), raiz.querySelector("p")];
+          return elementos.map((el) => {
+            if (!(el instanceof HTMLElement)) throw new Error("Texto do cabeçalho ausente.");
+            const faixa = document.createRange();
+            // Só as letras saem da amostra. A camada de contraste fica sobre a foto.
+            const texto = el.querySelector("span");
+            if (!texto) throw new Error("Texto ausente");
+            faixa.selectNodeContents(texto);
+            const caixa = faixa.getBoundingClientRect();
+            const cor = getComputedStyle(el).color;
+            texto.style.visibility = "hidden";
+            return { x: caixa.x, y: caixa.y, width: caixa.width, height: caixa.height, cor };
           });
-        },
-        { dados: imagem, regioes },
-      );
-      for (const valor of valores)
-        expect(valor.minimo, JSON.stringify(valores)).toBeGreaterThanOrEqual(4.5);
+        });
+        const imagem = (await page.screenshot()).toString("base64");
+        const valores = await page.evaluate(
+          async ({ dados, regioes }) => {
+            const imagem = new Image();
+            imagem.src = `data:image/png;base64,${dados}`;
+            await imagem.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = imagem.width;
+            canvas.height = imagem.height;
+            const contexto = canvas.getContext("2d", { willReadFrequently: true });
+            if (!contexto) throw new Error("Canvas indisponível.");
+            contexto.drawImage(imagem, 0, 0);
+            const escala = imagem.width / window.innerWidth;
+            const lum = (r: number, g: number, b: number) =>
+              [r, g, b].reduce((soma, canal, indice) => {
+                const x = canal / 255;
+                return (
+                  soma +
+                  (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4) *
+                    ([0.2126, 0.7152, 0.0722][indice] ?? 0)
+                );
+              }, 0);
+            return regioes.map((regiao) => {
+              const cor = (regiao.cor.match(/\d+/g) ?? []).map(Number);
+              const frente = lum(cor[0] ?? 0, cor[1] ?? 0, cor[2] ?? 0);
+              const pixels = contexto.getImageData(
+                Math.floor(regiao.x * escala),
+                Math.floor(regiao.y * escala),
+                Math.ceil(regiao.width * escala),
+                Math.ceil(regiao.height * escala),
+              ).data;
+              let minimo = Infinity;
+              let maximo = 0;
+              for (let i = 0; i < pixels.length; i += 4) {
+                const fundo = lum(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0);
+                const contraste =
+                  (Math.max(frente, fundo) + 0.05) / (Math.min(frente, fundo) + 0.05);
+                minimo = Math.min(minimo, contraste);
+                maximo = Math.max(maximo, contraste);
+              }
+              return { minimo, maximo };
+            });
+          },
+          { dados: imagem, regioes },
+        );
+        await cabecalho.locator("h1 span,p span").evaluateAll((els) => {
+          for (const el of els)
+            if (el instanceof HTMLElement) el.style.removeProperty("visibility");
+        });
+        if (process.env.CAPTURAS_PAINEL)
+          console.log("COR", JSON.stringify({ tema, largura, amostra, valores }));
+        for (const valor of valores)
+          expect(valor.minimo, JSON.stringify(valores)).toBeGreaterThanOrEqual(4.5);
+      }
     });
   }
 }

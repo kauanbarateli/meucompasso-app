@@ -120,3 +120,102 @@ it("a exclusão espera a fila sem travar o link que a fila precisa soltar", {
     await Promise.all([fila.end(), exclusao.end()]);
   }
 });
+
+/**
+ * A troca de senha e a de e-mail seguram a credencial e o acesso e depois apagam os links. A fila
+ * tem de esperar ali, antes de segurar o link: senão as duas se esperam.
+ */
+async function pedidoDeRecuperacao() {
+  const { titular } = await ambiente.pessoa();
+  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
+    'UPDATE identity."user" SET "emailVerified" = true WHERE id = $1 RETURNING email',
+    [titular],
+  );
+  if (!perfil) throw new Error("Conta sintética ausente.");
+  const agora = () => instante(new Date().toISOString());
+  const token = await ambiente.identidade.senhas.emitirRecuperacao(perfil.email, agora(), 3600);
+  const correio = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: `1:${"s".repeat(43)}`,
+    provedor: simularProvedorDeEmail(),
+    remetente: "nao-responda@exemplo.invalid",
+    agora,
+    registrar: () => {},
+  });
+  const mensagem = {
+    tipo: "recuperacao" as const,
+    para: perfil.email,
+    assunto: "",
+    texto: "",
+    link: `https://exemplo.invalid/nova-senha#${token}`,
+  };
+  return { titular, correio, mensagem };
+}
+
+/** Roda a operação da fila contra uma troca em andamento, que depois apaga os links. */
+async function contraATroca(titular: string, daFila: () => Promise<void>) {
+  const troca = new pg.Client(ambiente.configuracao("app_migrator"));
+  await troca.connect();
+  let fila: Promise<unknown> | undefined;
+  try {
+    await troca.query("BEGIN");
+    await troca.query(`SELECT 1 FROM identity.account WHERE "userId" = $1 FOR UPDATE`, [titular]);
+    await troca.query(`SELECT 1 FROM identity."user" WHERE id = $1 FOR UPDATE`, [titular]);
+    const {
+      rows: [quem],
+    } = await troca.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    fila = daFila();
+    await vi.waitFor(
+      async () => {
+        const [linha] = await ambiente.comoAdmin<{ esperando: boolean }>(
+          "SELECT exists(SELECT FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))) AS esperando",
+          [quem?.pid],
+        );
+        expect(linha?.esperando).toBe(true);
+      },
+      { timeout: 5_000 },
+    );
+    const links = await troca.query(
+      "SELECT token_hash FROM identity.password_recovery WHERE owner_id = $1 FOR UPDATE NOWAIT",
+      [titular],
+    );
+    expect(links.rowCount).toBe(1);
+    await troca.query("DELETE FROM identity.password_recovery WHERE owner_id = $1", [titular]);
+    await troca.query("COMMIT");
+    await fila;
+  } finally {
+    await troca.query("ROLLBACK").catch(() => {});
+    await fila?.catch(() => {});
+    await troca.end();
+  }
+}
+
+it("guardar o pedido espera a troca sem segurar o link que ela apaga", {
+  timeout: 15_000,
+}, async () => {
+  const { titular, correio, mensagem } = await pedidoDeRecuperacao();
+  await contraATroca(titular, () => correio.enfileirar(mensagem));
+  // O pedido foi revogado pela troca: nada fica na fila.
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM identity.email_outbox WHERE owner_id = $1", [titular]),
+  ).toEqual([]);
+});
+
+it("preparar o link no envio espera a troca sem segurar o que ela apaga", {
+  timeout: 15_000,
+}, async () => {
+  const { titular, correio, mensagem } = await pedidoDeRecuperacao();
+  await correio.enfileirar(mensagem);
+  // Perto de vencer, o envio troca o link: é quando ele grava um novo.
+  await ambiente.comoAdmin(
+    "UPDATE identity.password_recovery SET queued = false, expires_at = clock_timestamp() + interval '10 seconds' WHERE owner_id = $1",
+    [titular],
+  );
+  await contraATroca(titular, () => correio.despachar());
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT owner_id FROM identity.password_recovery WHERE owner_id = $1",
+      [titular],
+    ),
+  ).toEqual([]);
+});

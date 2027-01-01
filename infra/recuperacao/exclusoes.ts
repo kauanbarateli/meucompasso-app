@@ -67,7 +67,7 @@ export interface ListaDeExclusoes {
 
 export class ListaDeExclusoesIlegivel extends Error {}
 
-function exigirSoIdentificadores(exclusao: Exclusao) {
+export function exigirSoIdentificadores(exclusao: Exclusao) {
   const { kind, ...campos } = exclusao as Record<string, unknown>;
   const formato: Record<string, RegExp> | undefined = FORMATOS[kind as Exclusao["kind"]];
   const nomes = Object.keys(formato ?? {});

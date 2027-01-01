@@ -56,7 +56,7 @@ for (const largura of [320, 390, 1280, 1440, 1728]) {
 }
 
 for (const tema of ["claro", "grafite"] as const) {
-  test(`captura aviso em 1000 ${tema}`, async ({ page, app, casca }) => {
+  test(`captura o Painel em 1000 ${tema}`, async ({ page, app, casca }) => {
     test.skip(
       process.env.CAPTURAS !== "1" || casca !== "memoria",
       "A captura usa a casca em memória.",
@@ -67,9 +67,7 @@ for (const tema of ["claro", "grafite"] as const) {
       (escolha) => document.documentElement.setAttribute("data-mc-theme", escolha),
       tema,
     );
-    await expect(
-      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
-    ).toBeVisible();
+    await expect(page.locator(".painel-cabecalho")).toBeVisible();
     await aguardarTransicoes(page);
     await capturarParaAprovacao(page, {
       ticket: "MC04-01",

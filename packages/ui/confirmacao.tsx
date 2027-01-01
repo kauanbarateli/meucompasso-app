@@ -46,6 +46,7 @@ export type SituacaoDaConfirmacao =
         | "conferindo"
         | "nao_feita"
         | "esperar"
+        | "sem_resposta"
         | undefined;
       /** Passaram os 10 minutos: conferir de novo antes de confirmar. */
       vencida?: boolean;
@@ -158,6 +159,10 @@ function recadoDe(
         return alerta(`Nada mudou ${no}. Se ainda quiser, confirme de novo.`);
       if (situacao.motivo === "esperar")
         return alerta(`${oServico} pediu para esperar. Confirme de novo daqui a pouco.`);
+      if (situacao.motivo === "sem_resposta")
+        return alerta(
+          `${oServico} não respondeu. Nada foi enviado. Confirme de novo daqui a pouco.`,
+        );
       return null;
     case "incerta": {
       const comeco = "Ainda não sabemos se a alteração foi feita.";

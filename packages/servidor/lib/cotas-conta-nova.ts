@@ -20,8 +20,10 @@ export async function exigirCotaDeGravacao(contexto: Contexto, cotas: CotasDeCon
     cotas.gravacoesPorDia < 1
   )
     throw new Recusa("indisponivel");
-  const { rows } = await sql<{ nova: boolean; total: string }>`
+  const { rows } = await sql<{ nova: boolean; total: string; minutos_restantes: number }>`
     SELECT a.created_at > clock_timestamp() - make_interval(days => ${cotas.dias}) AS nova,
+      ceil(extract(epoch FROM ((date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC')
+        + interval '1 day') AT TIME ZONE 'UTC' - clock_timestamp())) / 60)::int AS minutos_restantes,
       (SELECT count(*) FROM operation_receipts r WHERE r.owner_id = ${contexto.titular}
         AND r.result = 'applied' AND r.recorded_at >=
           (date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')) AS total
@@ -31,8 +33,13 @@ export async function exigirCotaDeGravacao(contexto: Contexto, cotas: CotasDeCon
   if (!linha) throw new Recusa("sem_sessao");
   const outras = linha.nova ? ((await cotas.outrasGravacoes?.(contexto)) ?? 0) : 0;
   if (!Number.isSafeInteger(outras) || outras < 0) throw new Recusa("indisponivel");
-  if (linha.nova && Number(linha.total) + outras >= cotas.gravacoesPorDia)
-    throw new Recusa("limite_gravacoes_conta_nova");
+  if (linha.nova && Number(linha.total) + outras >= cotas.gravacoesPorDia) {
+    const minutos = Math.max(1, linha.minutos_restantes);
+    throw new Recusa(
+      "limite_gravacoes_conta_nova",
+      `O limite diário de gravações desta conta foi atingido. Tente novamente em até ${minutos} ${minutos === 1 ? "minuto" : "minutos"}.`,
+    );
+  }
 }
 
 /** Chamada com o contador da conta travado, incluindo reservas que ainda ocupam armazenamento. */

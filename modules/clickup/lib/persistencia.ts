@@ -340,7 +340,7 @@ export async function gravarPaginaPersistida(
     }
     await banco
       .updateTable("clickup_catalog")
-      .set({ loaded_at: agora })
+      .set({ loaded_at: agora, no_access: false })
       .where("owner_id", "=", titular)
       .where("connection_id", "=", alvo.conexao)
       .where("workspace_id", "=", alvo.workspace)

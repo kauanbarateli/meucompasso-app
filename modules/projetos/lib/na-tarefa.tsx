@@ -43,7 +43,7 @@ function CampoDoProjeto({
           </option>
         ))}
       </CampoEscolha>
-      {lido.projetos.length === 0 && <p>Crie um projeto em Projetos para ligar esta tarefa.</p>}
+      {lido.projetos.length === 0 && <p>Nenhum projeto disponível.</p>}
       {falha && (
         <p role="alert" className="erro">
           {falha}

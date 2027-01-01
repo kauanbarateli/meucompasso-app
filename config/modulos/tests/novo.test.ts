@@ -71,6 +71,50 @@ describe("criarModulo", () => {
     ).toEqual([]);
   });
 
+  it("entra igual e na mesma ordem nas duas cascas, com o assistente decidido", () => {
+    const raiz = preparar();
+    criarModulo("notas-pessoais", false, raiz);
+    criarModulo("viagens", true, raiz);
+    const [web = "", mac = ""] = ["apps/web/telas/painel.ts", "apps/mac/pacote/painel.tsx"].map(
+      (arquivo) => readFileSync(join(raiz, arquivo), "utf8"),
+    );
+    /** O que foi escrito logo depois de cada marca, até o último módulo gerado. */
+    const gerado = (painel: string, marca: string, fim: string) => {
+      const depois = painel.split(`// novo-modulo: ${marca}\n`)[1] ?? "";
+      return depois.slice(0, depois.lastIndexOf(fim) + fim.length);
+    };
+    for (const painel of [web, mac]) {
+      expect(painel).toContain(
+        'import { NotasPessoais } from "@app/notas-pessoais/interface";\nimport { Viagens } from "@app/viagens/interface";\n// novo-modulo: imports\n',
+      );
+    }
+    for (const [marca, fim] of [
+      ["ajustes", "Secao: NotasPessoais,"],
+      ["telas", "Tela: NotasPessoais,"],
+    ] as const) {
+      expect(gerado(mac, marca, fim)).toBe(gerado(web, marca, fim));
+      expect(gerado(mac, marca, fim)).toContain("viagens");
+    }
+    expect(gerado(web, "telas", "Tela: NotasPessoais,").match(/aceitaAssistente: true/g)).toEqual([
+      "aceitaAssistente: true",
+      "aceitaAssistente: true",
+    ]);
+    // A ordem do que as duas cascas têm em comum é a que a paridade compara.
+    const ids = (painel: string, registro: string) => {
+      const inicio = painel.indexOf(`export const ${registro}`);
+      const lista = painel.slice(inicio, painel.indexOf("\n];", inicio));
+      return [...lista.matchAll(/^(?: {4}| {2}\{ )id: "([^"]+)"/gm)].map(([, id]) => id);
+    };
+    for (const registro of ["SECOES", "TELAS"]) {
+      const naWeb = ids(web, registro);
+      const noMac = ids(mac, registro);
+      expect(naWeb).toContain("viagens");
+      expect(noMac.filter((id) => naWeb.includes(id))).toEqual(
+        naWeb.filter((id) => noMac.includes(id)),
+      );
+    }
+  });
+
   it("recusa acento e nome já registrado com explicação", () => {
     const raiz = preparar();
     expect(() => criarModulo("café", false, raiz)).toThrow(/sem acentos/);

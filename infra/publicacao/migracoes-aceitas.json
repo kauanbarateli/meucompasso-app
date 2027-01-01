@@ -209,6 +209,11 @@
       "arquivo": "202612272060_limpa_operacoes_da_conexao.sql",
       "sha256": "1e745e9ca529f2d7601f80bbc6ab2a02ab645681bd5731c5a8f1ca96a652bab9",
       "motivo": "Lida em 27/12: a lista de motivos vai inteira e só cresce; a guarda das operações mantém todas as recusas anteriores e acrescenta a limpeza exata do conteúdo ao desligar a conta e o cancelamento do que ainda não saiu. Não altera linha existente."
+    },
+    {
+      "arquivo": "202612272110_motivo_sem_resposta.sql",
+      "sha256": "dc5e29376f9f05b307fe90d6fbeecadf3aa6f56a3c756de9cac5c9135d081790",
+      "motivo": "Lida em 27/12: troca a regra dos motivos por outra com a lista inteira e mais um motivo; entra sem validar e é validada na migração seguinte. Não altera nem apaga linha."
     }
   ],
   "horarioRepetido": [

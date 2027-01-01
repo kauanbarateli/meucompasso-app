@@ -42,6 +42,7 @@ export interface Bancada {
   conexoes: Conexoes;
   api: Api;
   executor: Executor;
+  rotas: ReturnType<typeof criarRotasDeConexao>;
   agenda: ProvedorSimulado;
   tarefas: ProvedorSimulado;
   apagamentos: Apagamento[];
@@ -176,6 +177,7 @@ export async function montarBancada(
     conexoes,
     api,
     executor,
+    rotas,
     agenda,
     tarefas,
     apagamentos,

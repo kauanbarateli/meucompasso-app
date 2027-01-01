@@ -14,6 +14,12 @@ import type { TransporteClickUp } from "./tarefas.ts";
 const API = "https://api.clickup.com/api/v2";
 /** Espera sugerida quando a leitura de antes falhou: nada foi gravado. */
 const ESPERA_DA_LEITURA = 60;
+/** A leitura de antes do envio falhou sem pedido de espera: adia igual, com outro motivo. */
+const SEM_RESPOSTA = {
+  situacao: "limite_de_uso",
+  esperarSegundos: ESPERA_DA_LEITURA,
+  semResposta: true,
+} as const;
 
 /** Os campos que a alteração leva. Prazo é o instante em milissegundos, como a origem o escreve. */
 export type CampoDaAlteracao = "situacao" | "prazo" | "descricao" | "responsaveis";
@@ -108,7 +114,8 @@ export function lerTarefaClickUp(chamada: Chamada & { tarefa: string }) {
       titulo: texto(linha.name),
       responsaveis: responsaveis.sort(),
       lista: texto(objeto(linha.list).id),
-      situacao: texto(estado.status),
+      // O esquema da tarefa não marca a situação como obrigatória.
+      situacao: opcional(estado.status) ?? "Sem situação",
       tipo: typeof estado.type === "string" ? estado.type : "unknown",
       prazo: opcional(linha.due_date),
       fechadaEm: opcional(linha.date_closed),
@@ -128,8 +135,10 @@ export async function lerPessoasClickUp(chamada: Chamada & { workspace: string }
     if (!Array.isArray(resposta.teams)) throw new Error();
     const equipe = resposta.teams.map(objeto).find((item) => String(item.id) === chamada.workspace);
     if (!equipe || !Array.isArray(equipe.members)) throw new Error();
-    return equipe.members.map((item) => {
+    return equipe.members.flatMap((item) => {
       const usuario = objeto(objeto(item).user);
+      // Sem número, a pessoa não serve de responsável; a especificação não o promete.
+      if (usuario.id === undefined) return [];
       const id = String(usuario.id);
       if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) throw new Error();
       return {
@@ -151,6 +160,8 @@ export async function lerPessoasClickUp(chamada: Chamada & { workspace: string }
 /** As situações que a lista da tarefa aceita, na ordem em que a origem as mostra. */
 export function listarSituacoesClickUp(chamada: Chamada & { lista: string }) {
   return ler(chamada, `list/${encodeURIComponent(chamada.lista)}`, (linha): SituacaoDaLista[] => {
+    // O esquema da lista não promete as situações.
+    if (linha.statuses === undefined) return [];
     if (!Array.isArray(linha.statuses)) throw new Error();
     return linha.statuses.map((item) => {
       const estado = objeto(item);
@@ -271,7 +282,11 @@ export function criarConectorClickUp(portas: {
             { ...chamada, sinal: sinalDaLeitura(sinal) },
             "user",
             (dados) => String(objeto(dados.user).id),
-          ).catch(() => ({ situacao: "limite", esperarSegundos: ESPERA_DA_LEITURA }) as const);
+          ).catch(() => null);
+          if (!identidade) {
+            resposta = SEM_RESPOSTA;
+            return;
+          }
           if (identidade.situacao === "limite") {
             resposta = { situacao: "limite_de_uso", esperarSegundos: identidade.esperarSegundos };
             return;
@@ -290,7 +305,11 @@ export function criarConectorClickUp(portas: {
           ...chamada,
           sinal: sinalDaLeitura(sinal),
           tarefa: pedido.alvo,
-        }).catch(() => ({ situacao: "limite", esperarSegundos: ESPERA_DA_LEITURA }) as const);
+        }).catch(() => null);
+        if (!lida) {
+          resposta = SEM_RESPOSTA;
+          return;
+        }
         if (lida.situacao === "sem_acesso") return;
         if (lida.situacao === "limite") {
           resposta = { situacao: "limite_de_uso", esperarSegundos: lida.esperarSegundos };

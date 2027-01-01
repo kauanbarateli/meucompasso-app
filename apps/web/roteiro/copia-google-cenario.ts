@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { abrirDestino } from "./abrir-destino.ts";
 
 export async function prepararCopiaGoogle(page: Page, podeBaixar = true) {
   await page.evaluate((podeBaixar) => {
@@ -48,7 +49,7 @@ export async function prepararCopiaGoogle(page: Page, podeBaixar = true) {
     };
     window.memoria.googleCopias = [];
   }, podeBaixar);
-  await page.locator('nav a[href="/drive"]').first().click();
+  await abrirDestino(page, "/drive");
   await page.getByLabel("Conta Google").selectOption("00000000-0000-4000-8000-000000000101");
   await page.getByRole("button", { name: "Ver permissões" }).click();
   const permissoes = page.getByRole("dialog", { name: "Permissões do Google Drive" });

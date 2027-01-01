@@ -21,6 +21,16 @@ export function usoLocal(ambiente: Ambiente = process.env, origem = ambiente.APP
 }
 
 /**
+ * Se o que o serviço manda por e-mail chega a algum lugar: publicado, ainda não há provedor, e
+ * nenhuma tela ou resposta promete mensagem. `EMAIL_SIMULADO` liga o provedor de faz de conta no
+ * roteiro de navegador, com a mesma trava e a mesma recusa dos arquivos simulados.
+ */
+export const enviaEmail = (ambiente: Ambiente = process.env): boolean =>
+  ambiente.NODE_ENV !== "production" ||
+  usoLocal(ambiente) ||
+  (ambiente.EMAIL_SIMULADO === "1" && tudoEmCasa(ambiente, ambiente.APP_ORIGEM));
+
+/**
  * O armazenamento de mentira, sozinho: o roteiro de navegador precisa dele sem e-mail nem Cofre.
  * A mesma trava do ambiente de uso, e a mesma recusa na compilação de produção.
  */

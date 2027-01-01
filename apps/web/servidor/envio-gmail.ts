@@ -4,20 +4,24 @@ import { identificador } from "@app/base/identificadores";
 import { fuso, type Instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import {
+  AnexoNaoConferivel,
   criarConectorDeEnvioGmail,
   type TransporteDeEnvioGmail,
 } from "@app/conectores/google/envio-gmail";
 import { conexoesParaIa, type criarConexoes } from "@app/conexoes/servidor";
 import type { Banco } from "@app/servidor/banco";
-import { exigirModuloLigado, type Interruptores } from "@app/servidor/interruptores";
+import { Desativado, exigirModuloLigado, type Interruptores } from "@app/servidor/interruptores";
 import type { Contexto } from "@app/servidor/modulo";
 import { sql } from "kysely";
 
-/** Só recebe transporte sintético. O conteúdo não é registrado nem volta em erros. */
+/** O transporte é o simulado ou o do Gmail. O conteúdo não é registrado nem volta em erros. */
 export function ligarEnvioGmail(fontes: {
-  banco: Pick<Banco, "lerComoPessoa">;
+  banco: Pick<Banco, "lerComoPessoa" | "comoPessoa">;
   conexoes: Pick<ReturnType<typeof criarConexoes>, "comAcessoDoConector">;
   transporte: TransporteDeEnvioGmail;
+  appMinimo?: string | undefined;
+  /** Renova o acesso vencido antes da chamada; ausente, vale o que está guardado. */
+  emDia?: ReturnType<typeof criarConexoes>["acessoGoogleEmDia"];
   armazenamento?: ArmazenamentoDeArquivos;
   agora(): Instante;
   interruptores?: Pick<Interruptores, "exigirModulo">;
@@ -28,17 +32,33 @@ export function ligarEnvioGmail(fontes: {
       consulta({ banco, titular: dono, fuso: fuso("UTC"), agora: fontes.agora() }),
     );
   };
+  const gravarPessoa = <T>(titular: string, consulta: (contexto: Contexto) => Promise<T>) => {
+    const dono = identificador(titular);
+    return fontes.banco.comoPessoa(dono, (banco) =>
+      consulta({ banco, titular: dono, fuso: fuso("UTC"), agora: fontes.agora() }),
+    );
+  };
   return criarConectorDeEnvioGmail({
     transporte: fontes.transporte,
+    appMinimo: fontes.appMinimo,
+    enderecoDaConta: (titular, conexao) =>
+      lerPessoa(titular, (contexto) => contaQueEnviaGmail(contexto, conexao)),
     async comAcesso(titular, conexao, permissao, usar) {
       const ler = <T>(consulta: (contexto: Contexto) => Promise<T>) => lerPessoa(titular, consulta);
       try {
         await ler((contexto) =>
           exigirModuloLigado(fontes.interruptores, arquivosNoServidor, contexto),
         );
-      } catch {
-        return false;
+      } catch (erro) {
+        // Só a escolha da pessoa é falta de permissão. O resto passa, e não se perde o texto.
+        if (erro instanceof Desativado) return false;
+        throw erro;
       }
+      await fontes.emDia?.(
+        ler,
+        (consulta) => gravarPessoa(titular, consulta),
+        identificador(conexao),
+      );
       return fontes.conexoes.comAcessoDoConector(
         ler,
         { conexao: identificador(conexao), permissao },
@@ -61,9 +81,9 @@ export function ligarEnvioGmail(fontes: {
           );
           return rows[0]?.chave ?? null;
         });
-        if (!chave) throw new Error("Anexo indisponível.");
+        if (!chave) throw new AnexoNaoConferivel();
         const fluxo = await fontes.armazenamento.ler(chave);
-        if (!fluxo) throw new Error("Anexo indisponível.");
+        if (!fluxo) throw new AnexoNaoConferivel();
         const leitor = fluxo.getReader();
         const partes: Uint8Array[] = [];
         let total = 0;
@@ -73,7 +93,7 @@ export function ligarEnvioGmail(fontes: {
             const parte = await leitor.read();
             if (parte.done) break;
             total += parte.value.length;
-            if (total > item.tamanho || total > 15_000_000) throw new Error("Anexo inválido.");
+            if (total > item.tamanho || total > 15_000_000) throw new AnexoNaoConferivel();
             partes.push(parte.value);
           }
         } finally {
@@ -84,7 +104,7 @@ export function ligarEnvioGmail(fontes: {
           total !== item.tamanho ||
           createHash("sha256").update(bytes).digest("hex") !== item.sha256
         )
-          throw new Error("Anexo inválido.");
+          throw new AnexoNaoConferivel();
         resultado.push({ metadados: item, bytes });
       }
       return resultado;

@@ -447,3 +447,16 @@ export function tituloRelacionado(titulo: string, fala: string): boolean {
     }),
   );
 }
+
+/**
+ * O mesmo evento pode estar em duas contas, cada uma com a sua transcrição: vale a que começou por
+ * último, e a sem hora fica atrás das outras.
+ */
+export function transcricaoMaisRecente(
+  respostas: readonly { document_id: string | null; started_at?: string | null | undefined }[],
+): string | null {
+  const quando = (inicio: string | null | undefined) => (inicio ? Date.parse(inicio) : 0);
+  const comDocumento = respostas.filter((resposta) => resposta.document_id);
+  comDocumento.sort((a, b) => quando(b.started_at) - quando(a.started_at));
+  return comDocumento[0]?.document_id ?? null;
+}

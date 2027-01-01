@@ -24,9 +24,9 @@ export const PRAZOS_CUMPRIDOS = {
   /** O histórico das ações terminadas, sem o texto. */
   historico: prazoCumprido(LIMITES_DE_OPERACAO.historicoDias),
 };
-/** Nada apaga arquivo por conta própria ainda: o texto não pode prometer o contrário. */
+/** Os três registros do envio acompanham o mesmo arquivo (ADRs 0061 e 0148). */
 const RETENCAO_DE_ARQUIVOS =
-  "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.";
+  "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. Fora do Drive, a foto de perfil, a foto do Painel, a capa de projeto e a foto de capa de livro ficam até você as trocar ou remover, ou até a exclusão da conta; a capa de um projeto excluído sai depois dos 30 dias em que dá para desfazer, e a foto de capa de um livro excluído, na limpeza diária depois de 30 dias. Uma imagem que chegou inteira e não foi aplicada sai, se for capa de projeto ou de livro, na limpeza diária depois de 24 horas; se for foto de perfil ou do Painel, na próxima troca daquela foto ou na exclusão da conta. O envio que não termina pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.";
 /** Para o que existe antes da conta: o acesso. */
 const COM_O_ACESSO = () =>
   `${COM_A_CONTA} Um cadastro que não chega a virar conta é apagado em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`;
@@ -83,7 +83,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
     para: "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
-    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. O histórico que a Neon guarda do banco pode conservar essa ligação por mais um tempo.`,
     recebe: RECEBE,
   },
   {
@@ -92,7 +92,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "As contagens diárias de consultas e comandos, associadas a uma referência trocada da conta, sem conteúdo ou código de pedido.",
     para: "Estimar o consumo de recursos e planejar as cotas do serviço.",
-    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. O histórico que a Neon guarda do banco pode conservar essa ligação por mais um tempo.`,
     recebe: RECEBE,
   },
   {
@@ -137,7 +137,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     tabela: "identity.session",
     colunas: colunas({
       identificacao: "userId token ipAddress userAgent",
-      tecnico: "id expiresAt createdAt updatedAt",
+      tecnico: "id expiresAt createdAt updatedAt entrada_do_aplicativo",
     }),
     guarda:
       "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
@@ -199,7 +199,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     colunas: colunas({ identificacao: "account_hash", tecnico: "id reserved_at completed_at" }),
     guarda: "Reserva do teto diário e resumo da conta criada.",
     para: "Conter a criação de contas em concorrência sem guardar o endereço.",
-    prazo: "Janela de 24 horas, mais até 24 horas para limpeza. As linhas ficam fora das cópias.",
+    prazo: "Janela de 24 horas, mais até 24 horas para limpeza.",
     recebe: RECEBE,
   },
   {
@@ -279,7 +279,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     }),
     guarda:
       "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
-    para: "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
+    para: "Quando o serviço envia e-mail: enviar confirmação, recuperação, aviso de segurança e aviso solicitado, e tentar de novo se o envio cair.",
     prazo: `Apagada ao sair, ao ser substituída ou recusada; a recuperação pendente permanece até um desses eventos ou a exclusão da conta. As demais mensagens que vencem são apagadas em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
     recebe: RECEBE,
   },
@@ -507,8 +507,9 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     }),
     guarda:
       "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
-    para: "Levar à cópia de segurança só o que mudou.",
-    prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+    para: "Marcar o que mudou, para uma futura cópia de segurança do serviço.",
+    prazo:
+      "Hoje não há cópia de segurança que use essas marcas: elas ficam guardadas, sem o conteúdo, inclusive depois de a conta ser excluída.",
     recebe: RECEBE,
   },
   {

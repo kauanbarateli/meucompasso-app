@@ -831,7 +831,7 @@ export const TELAS_SEM_QUADRO: readonly TelaSemQuadro[] = [
   },
   {
     ticket: "MC01-02",
-    descricao: "Aviso de janela estreita e tela de erro do módulo",
+    descricao: "Painel em janela estreita e tela de erro do módulo",
     origem: "matriz",
     aprovacao: null,
   },

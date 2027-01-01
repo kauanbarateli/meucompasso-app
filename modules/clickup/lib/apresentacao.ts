@@ -153,7 +153,9 @@ export function situacaoDe(
               ? "nao_feita"
               : operacao.reason === "rate_limited"
                 ? "esperar"
-                : undefined,
+                : operacao.reason === "no_response"
+                  ? "sem_resposta"
+                  : undefined,
       };
   }
 }

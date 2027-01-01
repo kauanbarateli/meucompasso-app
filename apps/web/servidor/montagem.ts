@@ -34,10 +34,13 @@ import {
   criarClickupNoServidor,
   origemDeTarefasClickUp,
   retomarAvisosDaConexao,
+  trazerTarefasAoConectar,
 } from "@app/clickup/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
+import { transporteDeEnvioGmailDoGoogle } from "@app/conectores/google/envio-gmail-api";
 import { criarConectorDaAgendaGoogle } from "@app/conectores/google/escrita";
+import { transporteDoGmailDoGoogle } from "@app/conectores/google/gmail-api";
 import { criarIaSimulada } from "@app/conectores/simulador-ia";
 import {
   conexoesParaIa,
@@ -47,6 +50,7 @@ import {
   type Provedor,
 } from "@app/conexoes/servidor";
 import {
+  contaComArquivos,
   contaComRevogacaoDeAgente,
   contaNoServidor,
   contaPodeReceberAviso,
@@ -126,6 +130,7 @@ import { avisandoNaDesconexao, ligarAlteracaoDoClickUp } from "./alteracao-click
 import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { criarRotaDeAvisosClickUp, rodarAteOAviso } from "./avisos-clickup.ts";
+import { openLibraryDoAmbiente } from "./capas.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
@@ -134,10 +139,14 @@ import { fonteDeOcorrenciasDeTranscricao } from "./fonte-de-transcricao.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
 import { limitarSenha } from "./limite-de-senha.ts";
 import { registroDeExclusoesDoAmbiente } from "./registro-de-exclusoes.ts";
-import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
+import {
+  provedoresConfigurados,
+  provedoresDeDesenvolvimento,
+  transporteDoGoogle,
+} from "./registro-provedores.ts";
 import { criarResumoComIa } from "./resumo-ia.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
-import { comCaixaEmDisco, usoLocal } from "./uso-local.ts";
+import { comCaixaEmDisco, enviaEmail, usoLocal } from "./uso-local.ts";
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
@@ -322,6 +331,11 @@ export const MODULOS = definirModulos([
 
 /** O app instalado mais antigo que o serviço ainda atende. Só muda aqui. */
 export const VERSOES_MINIMAS = { app: "0.1.0", contrato: 1 } as const;
+/**
+ * Antes desta, a janela de escrever do Mac dizia "Somente simulador" mesmo com envio real. O app
+ * antigo segue atendido em tudo, menos em confirmar um envio de verdade.
+ */
+export const APP_DO_ENVIO_REAL = "0.2.0";
 
 /** Configura os módulos que precisam do ambiente e preserva a ordem do registro. */
 export function comConfigurados(
@@ -411,6 +425,7 @@ export function montar(
     conexoes: banco.conexoes,
     segredo: exigirAmbiente("SESSAO_SEGREDO"),
     origem,
+    cabecalhoDeRede: process.env.CABECALHO_DE_REDE,
     limiteDeSenhaAtivo: () => process.env.ABUSO_LIMITES_ATIVOS === "sim",
     reservarCredencial: async (sessao) => {
       const reserva = await limitarSenha(banco.conexoes, null, { credencial: sessao });
@@ -425,12 +440,9 @@ export function montar(
       ? provedoresDeDesenvolvimento(origem)
       : [];
   const aceitesExigidos = exigidos();
+  const aoGoogle = transporteDoGoogle((pedido) => fetch(pedido));
   const reais = chaves
-    ? provedoresConfigurados(
-        process.env,
-        (pedido) => fetch(pedido),
-        () => Date.parse(relogio.agora()),
-      )
+    ? provedoresConfigurados(process.env, aoGoogle, () => Date.parse(relogio.agora()))
     : [];
   const interruptores = criarInterruptores({
     conexoes: banco.conexoes,
@@ -438,6 +450,12 @@ export function montar(
     nomes: NOMES_DOS_ALVOS,
   });
   const segredos = criarSegredos(chaves);
+  // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima; e quem
+  // conectou pedindo as tarefas não precisa escolher nada (ADR 0145).
+  const aoAutorizarOClickUp: NonNullable<Provedor["aoAutorizar"]> = async (c, alvo) => {
+    await retomarAvisosDaConexao(c, ids, alvo);
+    if (alvo.trazer) await trazerTarefasAoConectar(c, ids, alvo);
+  };
   const conexoes = criarConexoes({
     banco,
     exigirConector: (servico) => interruptores.exigirConector(servico),
@@ -447,12 +465,9 @@ export function montar(
     provedores: [
       ...simulados
         .filter((p) => !reais.some((real) => real.servico === p.servico))
-        // Autorizado de novo, o ClickUp volta a ter canal e conferência sem esperar a próxima.
         .map(
           (p): Provedor =>
-            p.avisosClickUp
-              ? { ...p, aoAutorizar: (c, alvo) => retomarAvisosDaConexao(c, ids, alvo) }
-              : p,
+            p.servico === "clickup" ? { ...p, aoAutorizar: aoAutorizarOClickUp } : p,
         )
         .map((p) =>
           p.servico === "clickup" || p.servico === "google"
@@ -464,15 +479,20 @@ export function montar(
               )
             : p,
         ),
-      ...reais.map((p) =>
-        p.servico === "clickup" || p.servico === "google"
-          ? avisandoNaDesconexao(
-              p,
-              (c, operacao) => operacoes.avisarQuemPropos(c, operacao),
-              (c) => propostas.encerrarSemOrigem({ fuso: fuso("UTC"), ...c }),
-            )
-          : p,
-      ),
+      ...reais
+        .map(
+          (p): Provedor =>
+            p.servico === "clickup" ? { ...p, aoAutorizar: aoAutorizarOClickUp } : p,
+        )
+        .map((p) =>
+          p.servico === "clickup" || p.servico === "google"
+            ? avisandoNaDesconexao(
+                p,
+                (c, operacao) => operacoes.avisarQuemPropos(c, operacao),
+                (c) => propostas.encerrarSemOrigem({ fuso: fuso("UTC"), ...c }),
+              )
+            : p,
+        ),
     ],
     segredos,
     chaveDosResumos: chave,
@@ -490,8 +510,7 @@ export function montar(
         entidade: contexto.titular,
       }),
   });
-  const caixaDeEmail =
-    process.env.NODE_ENV === "production" && !usoLocal() ? null : simularEnvioDeEmail();
+  const caixaDeEmail = enviaEmail() ? simularEnvioDeEmail() : null;
   const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
   // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
   const envio =
@@ -499,7 +518,14 @@ export function montar(
   if (envio && "desligado" in envio) {
     registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
   }
-  const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
+  // O banco aceita por volta de cem conexões, divididas entre as instâncias: o executor não
+  // pode abrir uma por trabalho tomado. Quem não acha conexão espera a vez; o prazo impede
+  // que um uso aninhado fique preso para sempre.
+  const bancoDoExecutor = criarBanco({
+    connectionString,
+    max: 30,
+    connectionTimeoutMillis: 30_000,
+  });
   const autorizadas = async (contexto: Parameters<typeof conexoesParaIa>[0]) =>
     (await conexoesParaIa(contexto))
       .filter((item) => item.servico === "clickup" && item.permissoes.includes("consultar_tarefas"))
@@ -513,10 +539,13 @@ export function montar(
             (item) => item.servico === "clickup" && item.permissoes.includes("consultar_tarefas"),
           )
           .map((item) => ({ id: item.id, nome: item.rotulo }));
-  const transporteClickUp = simulados.find(
-    (item) => item.servico === "clickup",
-  )?.transportarClickUp;
-  const servicoDeAvisos = simulados.find((item) => item.servico === "clickup")?.avisosClickUp;
+  // Havendo o ClickUp de verdade, nada vai ao simulador.
+  const clickUpReal = reais.find((item) => item.servico === "clickup");
+  const clickUpSimulado = clickUpReal
+    ? undefined
+    : simulados.find((item) => item.servico === "clickup");
+  const transporteClickUp = clickUpReal?.transportarClickUp ?? clickUpSimulado?.transportarClickUp;
+  const servicoDeAvisos = clickUpSimulado?.avisosClickUp;
   const portas = {
     ...conexoes,
     servicoValido: async (
@@ -534,8 +563,13 @@ export function montar(
         motivo: "revogada",
       }),
   };
-  const transporteGoogle = reais.some((item) => item.servico === "google")
-    ? undefined
+  const googleReal = reais.find((item) => item.servico === "google");
+  // A escrita de verdade tem chave própria: sem a permissão oferecida, não há transporte.
+  const escritaReal = googleReal?.permissoes.some(({ id }) => id === "alterar_eventos");
+  const transporteGoogle = googleReal
+    ? escritaReal
+      ? aoGoogle
+      : undefined
     : simulados.find((item) => item.servico === "google")?.transportarGoogle;
   const conectorDaAgenda =
     transporteGoogle &&
@@ -576,13 +610,24 @@ export function montar(
         );
       },
     });
-  const transporteDeEnvioGmail = simulados.find((item) => item.servico === "google")?.envioGmail;
+  const transporteDoGmail = googleReal
+    ? googleReal.permissoes.some(({ id }) => id === "consultar_gmail")
+      ? transporteDoGmailDoGoogle(aoGoogle)
+      : undefined
+    : simulados.find((item) => item.servico === "google")?.transporteGmail;
+  const transporteDeEnvioGmail = googleReal
+    ? googleReal.permissoes.some(({ id }) => id === "enviar_gmail")
+      ? transporteDeEnvioGmailDoGoogle(aoGoogle)
+      : undefined
+    : simulados.find((item) => item.servico === "google")?.envioGmail;
   const conectorGmail =
     transporteDeEnvioGmail &&
     ligarEnvioGmail({
       banco: bancoDoExecutor,
       conexoes,
       transporte: transporteDeEnvioGmail,
+      ...(googleReal && { appMinimo: APP_DO_ENVIO_REAL }),
+      emDia: conexoes.acessoGoogleEmDia,
       ...(armazenamento && { armazenamento: armazenamento.porta }),
       agora: () => relogio.agora(),
       interruptores,
@@ -623,15 +668,12 @@ export function montar(
           alteracao: { operacoes, contaQueAltera },
           contas: contasDoClickUp,
           ...(servicoDeAvisos && { avisos: { segredos, servico: servicoDeAvisos } }),
+          // Sem avisos do ClickUp, a conferência periódica é o que traz as mudanças.
+          ...(clickUpReal && { conferenciaPeriodica: true }),
         }
       : undefined,
   );
-  const origemClickUp = origemDeTarefasClickUp(
-    autorizadas,
-    (conta, consulta) =>
-      banco.lerComoPessoa(conta.titular, (transacao) => consulta({ ...conta, banco: transacao })),
-    operacoes,
-  );
+  const origemClickUp = origemDeTarefasClickUp(autorizadas, operacoes);
   const registroDeExclusoes = registroDeExclusoesDoAmbiente(process.env, origem);
   const resumoComIa = criarResumoComIa(
     {
@@ -664,8 +706,11 @@ export function montar(
           outrosBytes: bytesDeTranscricao,
         }
       : null;
+  // Sem o interruptor e o contato, a Biblioteca registrada continua sem a busca de capas.
+  const capas = openLibraryDoAmbiente();
   const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
+    ...(capas ? [criarBibliotecaNoServidor({ notas: notasAoAlcance, capas })] : []),
     criarAgendaNoServidor(registrar, {
       operacoes,
       escritaDisponivel: Boolean(conectorDaAgenda),
@@ -694,14 +739,7 @@ export function montar(
       }),
       ...(transporteClickUp && {
         tarefasExternas: async (contexto) => {
-          const origem = origemDeTarefasClickUp(
-            autorizadas,
-            async (_conta, consulta) => consulta(contexto),
-            operacoes,
-          );
-          const resultado = await criarRegistroDeOrigens([{ ...origem, naTransacao: true }]).listar(
-            contexto,
-          );
+          const resultado = await criarRegistroDeOrigens([origemClickUp]).listar(contexto);
           return Object.assign(
             resultado.tarefas.map(({ tarefa }) => ({
               id: tarefa.id,
@@ -740,12 +778,15 @@ export function montar(
         },
       }),
       gmail: {
-        habilitado: Boolean(simulados.find((item) => item.servico === "google")?.transporteGmail),
+        habilitado: Boolean(transporteDoGmail),
+        somenteLeitura: !conectorGmail,
+        envioSimulado: Boolean(conectorGmail && !googleReal),
+        emDia: conexoes.acessoGoogleEmDia,
         contas: async (contexto) =>
           (await desativadoPelaPessoa(contexto, "conexoes")) ? [] : contasGoogleParaGmail(contexto),
         geracaoDoConteudo: conexoes.geracaoDoConteudo,
         comAcessoDoConector: conexoes.comAcessoDoConector,
-        transporte: simulados.find((item) => item.servico === "google")?.transporteGmail ?? {
+        transporte: transporteDoGmail ?? {
           procurar: async () => {
             throw new Error("Indisponível.");
           },
@@ -785,13 +826,13 @@ export function montar(
             conexao,
             arquivo: item,
             sinal,
-            transportar: (pedido) => fetch(pedido),
+            transportar: aoGoogle,
           });
         },
         receber: (ler, { conexao, item, ...pedido }, usar) =>
           conexoes.receberCopiaGoogle(
             ler,
-            { ...pedido, conexao, arquivo: item, transportar: (chamada) => fetch(chamada) },
+            { ...pedido, conexao, arquivo: item, transportar: aoGoogle },
             usar,
           ),
         finalizar: (titular, pedido) => finalizarCopia(titular, pedido),
@@ -831,7 +872,10 @@ export function montar(
           entidade: regra,
         }),
     }),
-    contaComRevogacaoDeAgente(propostas.cancelarPropostasDoCliente),
+    // Só com os arquivos ligados a foto própria entra na escolha da imagem do topo (ADR 0143).
+    armazenamento
+      ? contaComArquivos(contaComRevogacaoDeAgente(propostas.cancelarPropostasDoCliente))
+      : contaComRevogacaoDeAgente(propostas.cancelarPropostasDoCliente),
     criarBuscaNoServidor({
       modulos: configurados.filter(({ id }) => id !== "busca"),
       ids,
@@ -1057,8 +1101,7 @@ export function montar(
     return finalizador(...pedido);
   }
   const executor = criarExecutor({
-    // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
-    // Cabem os cinco de cada módulo e a tomada.
+    // Conexões à parte, para não faltar a quem pede. A preparação roda sem transação aberta.
     banco: bancoDoExecutor,
     conta: CONTA,
     modulos: comConfigurados(modulos, [exportacao.modulo]),
@@ -1159,6 +1202,8 @@ export const api = (): Api => montagem().api;
 export async function atenderAgendador(pedido: Request) {
   const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antigo) return antigo;
+  // No ensaio: responde sem montar nada, para a visita não acordar o banco.
+  if (process.env.AGENDADOR === "desligado") return new Response(null, { status: 204 });
   const { executor, correio, despacharEmails } = montagem();
   // A reserva só abre o correio quando a própria tomada encontrou uma mensagem vencida.
   return executor.atender(pedido, process.env.CRON_SECRET, correio ? despacharEmails : undefined);

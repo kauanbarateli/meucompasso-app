@@ -52,7 +52,7 @@ final class AcessoTests: XCTestCase {
     }
 
     /// A troca acontece depois da resposta ao navegador.
-    private func esperar(_ acesso: Acesso, _ estado: EstadoDoAcesso) async throws -> SituacaoDoAcesso {
+    func esperar(_ acesso: Acesso, _ estado: EstadoDoAcesso) async throws -> SituacaoDoAcesso {
         for _ in 0..<200 {
             let situacao = await acesso.situacao()
             if situacao.estado == estado { return situacao }

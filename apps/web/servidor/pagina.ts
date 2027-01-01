@@ -17,6 +17,8 @@ export type Pagina =
       dados: unknown;
       minhaConta?: unknown;
       fusoDaConta?: unknown;
+      preferenciaDoMenu?: unknown;
+      perfisDoPainel?: unknown;
       exclusaoDisponivel: boolean;
     };
 
@@ -24,6 +26,7 @@ export async function consultarNaPagina(
   nome: string,
   cookie: string | null,
   permitir?: (titular: string) => boolean,
+  tela?: "painel",
 ): Promise<Pagina> {
   // Visitante: nem serviço montado, nem banco.
   if (!temCookieDeSessao(cookie)) return { situacao: "sem_sessao" };
@@ -44,11 +47,22 @@ export async function consultarNaPagina(
     conta = sessao.titular;
     const api = apiDaPintura(sessao);
     const pedido = () => new Request(url, { headers: { cookie, "x-app-account": conta } });
-    resposta = await api.tratar(pedido(), {
-      consultasAdicionais: nome === "tarefasDeHoje" ? ["minhaConta", "fusoDaConta"] : [],
-    });
-    // Se o perfil falhar, a tela ainda pode receber as tarefas e tentar o perfil separadamente.
-    if (!resposta.ok && resposta.status !== 401 && nome === "tarefasDeHoje") {
+    // O menu sai no primeiro desenho também na tela do Cofre (ADR 0142). No Painel, `minhaConta`
+    // vai antes: ela traz junto o que a do menu leria.
+    const adicionais =
+      nome === "tarefasDeHoje"
+        ? [
+            "minhaConta",
+            "fusoDaConta",
+            "preferenciaDoMenu",
+            ...(tela === "painel" ? ["perfisDoPainel"] : []),
+          ]
+        : nome === "situacaoDoCofre"
+          ? ["preferenciaDoMenu"]
+          : [];
+    resposta = await api.tratar(pedido(), { consultasAdicionais: adicionais });
+    // Se um adicional falhar, a tela ainda recebe o principal e busca o resto depois.
+    if (!resposta.ok && resposta.status !== 401 && adicionais.length > 0) {
       resposta = await api.tratar(pedido());
     }
   } catch {
@@ -64,7 +78,12 @@ export async function consultarNaPagina(
   const corpo = resposta.ok
     ? ((await resposta.json()) as {
         data: unknown;
-        adicionais?: { minhaConta?: unknown; fusoDaConta?: unknown };
+        adicionais?: {
+          minhaConta?: unknown;
+          fusoDaConta?: unknown;
+          preferenciaDoMenu?: unknown;
+          perfisDoPainel?: unknown;
+        };
       })
     : undefined;
   return {
@@ -75,5 +94,12 @@ export async function consultarNaPagina(
     exclusaoDisponivel,
     ...(corpo?.adicionais?.minhaConta != null && { minhaConta: corpo.adicionais.minhaConta }),
     ...(corpo?.adicionais?.fusoDaConta != null && { fusoDaConta: corpo.adicionais.fusoDaConta }),
+    // A ordem dos blocos precisa estar certa antes mesmo de o navegador baixar o código.
+    ...(corpo?.adicionais?.perfisDoPainel != null && {
+      perfisDoPainel: corpo.adicionais.perfisDoPainel,
+    }),
+    ...(corpo?.adicionais?.preferenciaDoMenu != null && {
+      preferenciaDoMenu: corpo.adicionais.preferenciaDoMenu,
+    }),
   };
 }

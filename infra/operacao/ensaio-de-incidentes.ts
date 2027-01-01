@@ -13,6 +13,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as esperar } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import pg from "pg";
+import { textosAtuais } from "../../apps/web/legal/textos.ts";
 import { conteiner } from "../banco/conteiner.ts";
 import { desativarProtecaoDaCopia } from "../recuperacao/comando.ts";
 import { CONECTORES, modulosDoRepositorio } from "./interruptor.ts";
@@ -431,7 +432,7 @@ try {
       email,
       senha,
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     },
   });
   if (!nova.conta || !(await entrar())) throw new Error("A conta do ensaio não foi criada.");

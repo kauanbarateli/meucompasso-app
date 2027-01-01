@@ -56,6 +56,7 @@ import {
   CONSULTAR_DRIVE,
   CONSULTAR_DRIVE_AMPLO,
   CONSULTAR_EVENTOS,
+  CONSULTAR_FOTOS,
   GOOGLE,
   LISTAR_CALENDARIOS,
 } from "./google-constantes.ts";
@@ -69,6 +70,8 @@ export function provedorDoGoogle(
   driveAmplo = false,
   gmailHabilitado = false,
   escritaAgenda = false,
+  gmailEnvia = gmailHabilitado,
+  fotos?: { escopo: string; buscar: NonNullable<Provedor["buscarFoto"]>; esquecer?: () => void },
 ): Provedor {
   return {
     servico: GOOGLE,
@@ -97,6 +100,10 @@ export function provedorDoGoogle(
               acesso: "consultar" as const,
               opcional: true,
             },
+          ]
+        : []),
+      ...(gmailEnvia
+        ? [
             {
               id: "enviar_gmail",
               nome: "Enviar mensagens pelo Gmail",
@@ -113,6 +120,17 @@ export function provedorDoGoogle(
               nome: "Criar, alterar e excluir eventos da própria agenda quando você pedir",
               escopos: [ESCOPO_DE_ESCRITA_PROPRIA_GOOGLE],
               acesso: "editar" as const,
+              opcional: true,
+            },
+          ]
+        : []),
+      ...(fotos
+        ? [
+            {
+              id: CONSULTAR_FOTOS,
+              nome: "Fotos dos participantes",
+              escopos: [fotos.escopo],
+              acesso: "consultar" as const,
               opcional: true,
             },
           ]
@@ -138,7 +156,10 @@ export function provedorDoGoogle(
     ],
     aceitaSomenteIdentidade: true,
     autorizador,
+    ...(fotos && { buscarFoto: fotos.buscar }),
+    ...(fotos?.esquecer && { esquecerFotos: fotos.esquecer }),
     async apagarConteudo(contexto, { conexao, permissoes, avisar }) {
+      if (permissoes === null || permissoes.includes(CONSULTAR_FOTOS)) fotos?.esquecer?.();
       if (
         permissoes &&
         !permissoes.some((item) => [CONSULTAR_EVENTOS, ALTERAR_EVENTOS].includes(item))

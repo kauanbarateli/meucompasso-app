@@ -14,6 +14,8 @@ const qualificada = (tabela: string) =>
 
 /** A restauração muda estas de propósito; cada mudança tem a conferência dela no exercício. */
 const MUDAM_NA_RESTAURACAO = new Set([
+  // Projeção dos recibos: repor uma exclusão publica a série de todas as contas.
+  "activity_private.useful_activity",
   "public.external_operations",
   // Índice derivado das falas: sai na restauração e um trabalho o refaz (`busca.ts`).
   "public.meeting_search_entries",
@@ -108,6 +110,38 @@ export async function restosDaConta(servidor: Servidor, titular: string) {
     if (linha?.n) restos.push(`${tabela}: ${linha.n}`);
   }
   return restos;
+}
+
+const ATIVIDADE = "activity_private.useful_activity";
+
+/** Os dias de atividade de uma conta, um texto por linha, para comparar antes e depois. */
+export async function diasDeAtividade(servidor: Servidor, titular: string): Promise<string[]> {
+  const linhas = await sql<{ linha: string }>(
+    servidor,
+    `SELECT day::text || ' ' || series AS linha FROM ${qualificada(ATIVIDADE)} WHERE owner_id = $1`,
+    [titular],
+  );
+  return linhas.map(({ linha }) => linha);
+}
+
+/**
+ * A atividade é uma projeção: ao repor uma exclusão, o banco apura o que os recibos ainda não
+ * tinham contado. Nada do ponto pode sumir, e cada linha nova tem de vir de um recibo da conta.
+ */
+export async function atividadeSoCompletou(
+  servidor: Servidor,
+  titular: string,
+  noPonto: readonly string[],
+): Promise<boolean> {
+  const agora = new Set(await diasDeAtividade(servidor, titular));
+  const semRecibo = await sql(
+    servidor,
+    `SELECT 1 FROM ${qualificada(ATIVIDADE)} a WHERE a.owner_id = $1 AND NOT EXISTS (
+       SELECT 1 FROM public.operation_receipts r
+       WHERE r.owner_id = a.owner_id AND r.activity_day = a.day)`,
+    [titular],
+  );
+  return noPonto.every((linha) => agora.has(linha)) && semRecibo.length === 0;
 }
 
 export interface Versao {

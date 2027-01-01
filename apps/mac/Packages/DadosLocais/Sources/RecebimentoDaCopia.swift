@@ -1,4 +1,5 @@
 import Foundation
+import ShellKit
 
 public struct PedidoDeCopia: Encodable, Sendable {
     public let contract = "sync/v1"
@@ -176,6 +177,79 @@ public struct PreferenciaDeEstudosEmCopia: Codable, Sendable {
     }
 }
 
+/// A preferência do menu na cópia (ADR 0142). Quem nunca escolheu não tem registro.
+public struct PreferenciaDoMenuEmCopia: Codable, Sendable {
+    public let format: String
+    public let menu_shortcuts: [String]
+    public let collapsed_groups: [String]
+    public let summaries: Bool
+    // As mesmas listas fechadas de `modules/conta/dominio.ts`.
+    private static let formatos: Set<String> = ["indice", "capsula", "veleiro", "borda"]
+    private static let destinos: Set<String> = [
+        "painel", "tarefas", "agenda", "habitos", "projetos", "notas", "drive", "reunioes",
+        "biblioteca", "estudos", "financas", "cofre", "capturas", "ajustes",
+    ]
+    private static let grupos: Set<String> = ["meu_dia", "trabalho", "pessoal"]
+    var valido: Bool {
+        Self.formatos.contains(format)
+            && menu_shortcuts.count <= 5 && Set(menu_shortcuts).count == menu_shortcuts.count
+            && Set(menu_shortcuts).isSubset(of: Self.destinos)
+            && Set(collapsed_groups).count == collapsed_groups.count
+            && Set(collapsed_groups).isSubset(of: Self.grupos)
+    }
+}
+
+/// O personagem de Hábitos na cópia (ADR 0144). Quem nunca salvou não tem registro.
+public struct PersonagemDeHabitosEmCopia: Codable, Sendable {
+    public let haircut: String
+    public let hair_color: String
+    public let glasses: String
+    public let tone: String
+    public let shirt: String
+    public let visible: Bool
+    // As mesmas listas fechadas de `modules/habitos/dominio.ts`.
+    private static let cortes: Set<String> = ["ondas", "cachos", "curto", "longo"]
+    private static let coresDeCabelo: Set<String> = ["preto", "castanho", "ruivo", "prata"]
+    private static let oculos: Set<String> = ["sem", "redondos", "retos"]
+    private static let tons: Set<String> = ["tom_1", "tom_2", "tom_3", "tom_4"]
+    private static let camisetas: Set<String> = ["preta", "anil", "terracota", "verde"]
+    var valido: Bool {
+        Self.cortes.contains(haircut) && Self.coresDeCabelo.contains(hair_color)
+            && Self.oculos.contains(glasses) && Self.tons.contains(tone)
+            && Self.camisetas.contains(shirt)
+    }
+}
+
+enum CenasDeCapa {
+    static let todas = ["farol", "dunas", "aurora", "trem", "garca", "baloes", "casario", "baleia"]
+}
+
+/// A imagem do topo do Painel na cópia (ADR 0143). A escolha é nula em quem nunca escolheu.
+public struct CapaDoPainelEmCopia: Codable, Sendable {
+    public let choice: String?
+    public let scene: String?
+    public let photo_id: String?
+    public let focus_x: Int
+    public let focus_y: Int
+    // A mesma lista fechada de `modules/conta/dominio.ts`.
+    private static let escolhas: Set<String> = ["gravura_1", "gravura_2", "sem_imagem", "foto_propria"]
+    var valido: Bool {
+        (choice.map(Self.escolhas.contains) ?? true)
+            && (scene.map { choice == "gravura_1" && CenasDeCapa.todas.contains($0) } ?? true)
+            && (photo_id.map { UUID(uuidString: $0) != nil } ?? true)
+            && (0...10000).contains(focus_x) && (0...10000).contains(focus_y)
+    }
+    private enum Campo: String, CodingKey { case choice, photo_id, focus_x, focus_y }
+    public func encode(to encoder: any Encoder) throws {
+        var campos = encoder.container(keyedBy: Campo.self)
+        // O motor compara o código efetivo com o que a tela viu, inclusive sem internet.
+        try campos.encode(scene ?? choice, forKey: .choice)
+        try campos.encode(photo_id, forKey: .photo_id)
+        try campos.encode(focus_x, forKey: .focus_x)
+        try campos.encode(focus_y, forKey: .focus_y)
+    }
+}
+
 public struct PlanoDeEstudosEmCopia: Codable, Sendable {
     public let state: String
     public let deleted: Bool
@@ -216,13 +290,61 @@ public struct SessaoDeEstudoEmCopia: Codable, Sendable {
               sessao.plan_id.map({ UUID(uuidString: $0) != nil }) ?? true,
               sessao.planned_id.map({ UUID(uuidString: $0) != nil }) ?? true,
               (sessao.plan_id == nil) == (sessao.planned_id == nil),
-              sessao.day.range(of: #"\A\d{4}-\d{2}-\d{2}\z"#, options: .regularExpression) != nil,
+              Expressao.casa(sessao.day, #"\A\d{4}-\d{2}-\d{2}\z"#),
               ["andando", "pausada", "concluida", "desfeita"].contains(sessao.status),
               sessao.accumulated_ms >= 0, sessao.note.count <= 10_000,
               sessao.minutes.map({ (0...10_000_000).contains($0) }) ?? true,
               (sessao.status == "andando") == (sessao.started_at != nil)
         else { return false }
         return (["concluida", "desfeita"].contains(sessao.status)) == (sessao.minutes != nil)
+    }
+}
+
+public struct OnboardingEmCopia: Codable, Sendable {
+    public let current_step: String
+    public let completed_steps: [String]
+    public let skipped_steps: [String]
+    public let finished: Bool
+    public let resume_seen: Bool
+    public let finished_at: String?
+    var valido: Bool {
+        let etapas = Set(["boas_vindas", "perfil", "painel", "cofre", "contas", "revisao"])
+        return etapas.contains(current_step) && Set(completed_steps).isSubset(of: etapas)
+            && Set(skipped_steps).isSubset(of: etapas) && Set(completed_steps).count == completed_steps.count
+            && Set(skipped_steps).count == skipped_steps.count && Set(completed_steps).isDisjoint(with: skipped_steps)
+            && finished == (finished_at != nil)
+    }
+    enum CodingKeys: String, CodingKey { case current_step, completed_steps, skipped_steps, finished, finished_at, resume_seen }
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(current_step, forKey: .current_step); try c.encode(completed_steps, forKey: .completed_steps)
+        try c.encode(skipped_steps, forKey: .skipped_steps); try c.encode(finished, forKey: .finished)
+        try c.encode(finished_at, forKey: .finished_at); try c.encode(resume_seen, forKey: .resume_seen)
+    }
+}
+public struct PerfilDaContaEmCopia: Codable, Sendable {
+    public struct Link: Codable, Sendable {
+        let type: String; let url: String?
+        enum CodingKeys: String, CodingKey { case type, url }
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(type, forKey: .type); try c.encode(url, forKey: .url)
+        }
+    }
+    public let name: String
+    public let preferred_name: String?
+    public let email: String?
+    public let fuso: String
+    public let photo_id: String?
+    public let links: [Link]
+    var valido: Bool { !name.isEmpty && name.count <= 100 && (preferred_name.map { !$0.isEmpty && $0.count <= 100 } ?? true)
+        && !fuso.isEmpty && links.count == 3 && (photo_id.map { UUID(uuidString: $0) != nil } ?? true) }
+    enum CodingKeys: String, CodingKey { case name, preferred_name, email, fuso, photo_id, links }
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name); try c.encode(preferred_name, forKey: .preferred_name)
+        try c.encode(email, forKey: .email); try c.encode(fuso, forKey: .fuso)
+        try c.encode(photo_id, forKey: .photo_id); try c.encode(links, forKey: .links)
     }
 }
 
@@ -239,7 +361,12 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let caderno: CadernoEmCopia?
     public let nota: NotaEmCopia?
     public let perfisDoPainel: PerfisDoPainelEmCopia?
+    public let onboarding: OnboardingEmCopia?
+    public let perfilDaConta: PerfilDaContaEmCopia?
     public let preferenciaDeEstudos: PreferenciaDeEstudosEmCopia?
+    public let preferenciaDoMenu: PreferenciaDoMenuEmCopia?
+    public let personagemDeHabitos: PersonagemDeHabitosEmCopia?
+    public let capaDoPainel: CapaDoPainelEmCopia?
     public let versaoDeNota: VersaoEmCopia?
     public let agenda: AgendaEmCopia?
     public let projeto: ProjetoEmCopia?
@@ -263,6 +390,14 @@ public struct MudancaDaCopia: Codable, Sendable {
         caderno = type == "caderno" ? try campos.decodeIfPresent(CadernoEmCopia.self, forKey: .fields) : nil
         nota = type == "nota" ? try campos.decodeIfPresent(NotaEmCopia.self, forKey: .fields) : nil
         preferenciaDeEstudos = type == "preferencia_estudos" ? try campos.decodeIfPresent(PreferenciaDeEstudosEmCopia.self, forKey: .fields) : nil
+        preferenciaDoMenu = type == "preferencia_do_menu"
+            ? try campos.decodeIfPresent(PreferenciaDoMenuEmCopia.self, forKey: .fields) : nil
+        personagemDeHabitos = type == "personagem_de_habitos"
+            ? try campos.decodeIfPresent(PersonagemDeHabitosEmCopia.self, forKey: .fields) : nil
+        capaDoPainel = type == "capaDoPainel"
+            ? try campos.decodeIfPresent(CapaDoPainelEmCopia.self, forKey: .fields) : nil
+        onboarding = type == "onboarding_conta" ? try campos.decodeIfPresent(OnboardingEmCopia.self, forKey: .fields) : nil
+        perfilDaConta = type == "perfilDaConta" ? try campos.decodeIfPresent(PerfilDaContaEmCopia.self, forKey: .fields) : nil
         perfisDoPainel = type == "perfis_painel" ? try campos.decodeIfPresent(PerfisDoPainelEmCopia.self, forKey: .fields) : nil
         versaoDeNota = type == "versao_de_nota"
             ? try campos.decodeIfPresent(VersaoEmCopia.self, forKey: .fields) : nil
@@ -293,7 +428,12 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encodeIfPresent(caderno, forKey: .fields)
         try campos.encodeIfPresent(nota, forKey: .fields)
         try campos.encodeIfPresent(perfisDoPainel, forKey: .fields)
+        try campos.encodeIfPresent(onboarding, forKey: .fields)
+        try campos.encodeIfPresent(perfilDaConta, forKey: .fields)
         try campos.encodeIfPresent(preferenciaDeEstudos, forKey: .fields)
+        try campos.encodeIfPresent(preferenciaDoMenu, forKey: .fields)
+        try campos.encodeIfPresent(personagemDeHabitos, forKey: .fields)
+        try campos.encodeIfPresent(capaDoPainel, forKey: .fields)
         try campos.encodeIfPresent(versaoDeNota, forKey: .fields)
         try campos.encodeIfPresent(agenda, forKey: .fields)
         try campos.encodeIfPresent(projeto, forKey: .fields)
@@ -307,6 +447,7 @@ public struct MudancaDaCopia: Codable, Sendable {
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
     private static let formatos: [String: @Sendable (MudancaDaCopia) -> Bool] = [
         "caderno": { $0.caderno?.valido == true },
+        "capaDoPainel": { $0.capaDoPainel?.valido == true },
         "curso": { $0.curso?.valido == true },
         "evento": { $0.agenda?.valido("evento") == true },
         "evento_google": { $0.agenda?.valido("evento_google") == true },
@@ -316,8 +457,12 @@ public struct MudancaDaCopia: Codable, Sendable {
         "projeto": { $0.projeto?.valido == true },
         "projeto_da_tarefa": { $0.vinculoDaTarefa?.valido == true },
         "perfis_painel": { $0.perfisDoPainel?.valido == true },
+        "onboarding_conta": { $0.onboarding?.valido == true },
+        "perfilDaConta": { $0.perfilDaConta?.valido == true },
         "plano_de_estudos": { $0.planoDeEstudos?.valido == true },
         "sessao_de_estudo": { $0.sessaoDeEstudo?.valido == true },
+        "personagem_de_habitos": { $0.personagemDeHabitos?.valido == true },
+        "preferencia_do_menu": { $0.preferenciaDoMenu?.valido == true },
         "preferencia_estudos": { $0.preferenciaDeEstudos?.valido == true },
         "preferencia_agenda_google": { $0.agenda?.valido("preferencia_agenda_google") == true },
         "reserva": { $0.agenda?.valido("reserva") == true },
@@ -335,28 +480,28 @@ public struct MudancaDaCopia: Codable, Sendable {
               fields.description.unicodeScalars.count <= 10_000
         else { return false }
         if let posicao = fields.position,
-           posicao.range(of: #"\A[0-9a-f]{32}\z"#, options: .regularExpression) == nil {
+           !Expressao.casa(posicao, #"\A[0-9a-f]{32}\z"#) {
             return false
         }
         if let dia = fields.due_on,
-           dia.range(of: #"\A\d{4}-\d{2}-\d{2}\z"#, options: .regularExpression) == nil {
+           !Expressao.casa(dia, #"\A\d{4}-\d{2}-\d{2}\z"#) {
             return false
         }
         guard let hora = fields.due_time else { return true }
-        return fields.due_on != nil && hora.range(
-            of: #"\A([01]\d|2[0-3]):[0-5]\d\z"#, options: .regularExpression) != nil
+        return fields.due_on != nil && Expressao.casa(hora, #"\A([01]\d|2[0-3]):[0-5]\d\z"#)
     }
 
     fileprivate var valida: Bool {
         guard let validar = Self.formatos[type], version > 0,
-              entity_id.range(of: Self.identificador, options: .regularExpression) != nil
+              Expressao.casa(entity_id, Self.identificador)
         else { return false }
         switch operation {
         case "delete":
             return fields == nil && curso == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil
                 && preferenciaDeEstudos == nil && versaoDeNota == nil && agenda == nil && projeto == nil
                 && vinculoDaTarefa == nil && vinculoDeProjeto == nil && planoDeEstudos == nil && sessaoDeEstudo == nil
-                && habitoDoCurso == nil
+                && habitoDoCurso == nil && onboarding == nil && perfilDaConta == nil && preferenciaDoMenu == nil
+                && personagemDeHabitos == nil && capaDoPainel == nil
         case "upsert": return validar(self)
         default: return false
         }

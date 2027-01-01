@@ -1,6 +1,6 @@
 import type { Canal, Contexto } from "@app/servidor/modulo";
 import type { Generated, Kysely } from "kysely";
-import type { IconeDoHabito, Parada } from "../dominio.ts";
+import type { AparenciaDoPersonagem, IconeDoHabito, Parada } from "../dominio.ts";
 
 export const MOTIVOS = { pausa: "pause", arquivo: "archive" } as const;
 
@@ -22,6 +22,8 @@ interface Tabelas {
     version: Generated<number>;
     effective_from: string;
     weekly_target: number;
+    /** Os dias escolhidos, um bit por dia. Zero é "vezes por semana". */
+    week_days: Generated<number>;
   };
   habit_marks: {
     owner_id: string;
@@ -49,6 +51,12 @@ interface Tabelas {
     reason: (typeof MOTIVOS)[Parada["motivo"]];
     starts_on: string;
     resumes_on: string | null;
+  };
+  habit_characters: AparenciaDoPersonagem & {
+    owner_id: string;
+    version: number;
+    changed_at: Date | string;
+    changed_channel: Canal;
   };
 }
 

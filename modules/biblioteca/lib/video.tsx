@@ -1,4 +1,5 @@
 /** Filmes e séries: o bloco da Biblioteca e as janelas de cadastro, progresso e edição. */
+
 import type { Comando, Recibo } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
@@ -28,9 +29,12 @@ import {
   useRef,
   useState,
 } from "react";
+import type { LivroLido } from "../contrato.ts";
 import { LIMITES, novaSerie, novoFilme, type ObraAssistida } from "../contrato.ts";
 import { MOTIVOS, recusaDoEpisodio, recusaDoMinuto, SITUACOES, type Situacao } from "./assistir.ts";
 import { useEnvioDeLeitura } from "./cliente.ts";
+import { EscolhaDeCapa } from "./escolha-de-capa.tsx";
+import { type Escolha, EstadoDaFoto, useEnvioDaFoto, useEscolha } from "./foto-livro.tsx";
 
 const NOMES: Record<Situacao, string> = {
   quero_ver: "Quero ver",
@@ -44,6 +48,8 @@ export const nomeDaSituacao = (situacao: Situacao, tipo: "book" | "series" | "fi
 
 /** O que a janela de edição precisa, de livro, série ou filme. */
 export interface ObraEditavel {
+  livro?: LivroLido;
+  buscaDeCapas?: boolean;
   id: string;
   version: number;
   kind: "book" | "series" | "film";
@@ -234,6 +240,7 @@ export interface Janela {
   alvo: AcaoDeVideo;
   retorno: RefObject<HTMLElement | null>;
   fechou: () => void;
+  conferirFoto?: () => void;
   /** Chamada com o que foi aplicado, para a tela avisar, oferecer o desfazer e reler. */
   salvou: (recibo: Recibo, comando: Comando) => void;
 }
@@ -248,6 +255,9 @@ export function Moldura({
   montar,
   rotuloDeSalvar,
   confirmacao,
+  mudouCapa,
+  conferirFoto,
+  capaPrivada,
   children,
 }: Omit<Janela, "alvo"> & {
   alvo: { acionador: HTMLButtonElement };
@@ -256,11 +266,14 @@ export function Moldura({
   montar: (voltaConfirmada: boolean) => Comando | string;
   rotuloDeSalvar?: string | undefined;
   confirmacao?: string | undefined;
+  mudouCapa?: boolean;
+  capaPrivada?: { livro: LivroLido; foto: Extract<Escolha, { tipo: "foto" }>["foto"] } | undefined;
   children: (enviar: (comando: Comando) => Promise<void>) => ReactNode;
 }) {
   const prefixo = useId();
   const janela = useRef<HTMLDialogElement>(null);
   const { enviar, enviando, pendente } = useEnvioDeLeitura();
+  const foto = useEnvioDaFoto();
   const [erro, setErro] = useState<string>();
   const [voltar, setVoltar] = useState(false);
   const botaoDeConfirmar = useRef<HTMLButtonElement>(null);
@@ -275,7 +288,7 @@ export function Moldura({
   const valores = useCallback(() => {
     const controles =
       janela.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-        "input, textarea, select",
+        'input:not([type="file"]), textarea, select',
       ) ?? [];
     return new Map(
       Array.from(controles, (controle): [string, string] => [
@@ -294,8 +307,10 @@ export function Moldura({
   }, [valores]);
   const protecao = useJanelaComRascunho({
     dialogoRef: janela,
-    ocupado: () => pendente.current,
+    ocupado: () => pendente.current || foto.enviando.current,
     mudou: () => {
+      if (foto.tentativa) return false;
+      if (mudouCapa) return true;
       const inicial = valoresIniciais.current;
       if (!inicial) return false;
       const atuais = valores();
@@ -303,16 +318,43 @@ export function Moldura({
         atuais.size !== inicial.size || [...atuais].some(([id, valor]) => inicial.get(id) !== valor)
       );
     },
-    aoFechar: fechou,
+    aoFechar: () => {
+      if (foto.tentativa) conferirFoto?.();
+      fechou();
+    },
   });
   const { fechar: pedirFechamento, finalizar } = protecao;
 
+  function enviarFoto(version: number) {
+    if (!capaPrivada) return;
+    const { livro } = capaPrivada;
+    foto.iniciar(
+      capaPrivada.foto,
+      {
+        id: livro.id,
+        version,
+        photo_id: livro.photo_id ?? null,
+        pending_photo_id: livro.pending_photo_id ?? null,
+      },
+      false,
+      () => protecao.salvo(),
+    );
+  }
   async function mandar(comando: Comando) {
+    if (foto.tentativa || foto.enviando.current || pendente.current) return;
     setErro(undefined);
+    if (capaPrivada && !Object.keys(comando.changes).length) {
+      enviarFoto(capaPrivada.livro.version);
+      return;
+    }
     try {
       const recibo = await enviar(comando);
       if (!recibo) return;
       if (recibo.result === "applied") {
+        if (capaPrivada && recibo.version !== null) {
+          enviarFoto(recibo.version);
+          return;
+        }
         salvou(recibo, comando);
         protecao.salvo();
       } else if (recibo.code === MOTIVOS.confirmarVolta) {
@@ -371,12 +413,20 @@ export function Moldura({
             />
           </DialogoCorpo>
         )}
-        <DialogoCorpo hidden={protecao.perguntando}>
+        {foto.tentativa && (
+          <DialogoCorpo>
+            <EstadoDaFoto tentativa={foto.tentativa} />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo
+          hidden={protecao.perguntando || Boolean(foto.tentativa)}
+          inert={enviando && mudouCapa !== undefined}
+        >
           {children(mandar)}
           {voltar && <p role="alert">{confirmacao}</p>}
           {erro && <p role="alert">{erro}</p>}
         </DialogoCorpo>
-        <DialogoRodape hidden={protecao.perguntando}>
+        <DialogoRodape hidden={protecao.perguntando || Boolean(foto.tentativa)}>
           <Botao variante="texto" className="dialogo-cancelar" onClick={pedirFechamento}>
             Cancelar
           </Botao>
@@ -719,6 +769,11 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
   const prefixo = useId();
   const salvas = (obra.season_episodes ?? []).map((total) => (total === null ? "" : String(total)));
   const [titulo, setTitulo] = useState(obra.title);
+  const capa = useEscolha();
+  const privada =
+    obra.livro && capa.escolha?.tipo === "foto"
+      ? { livro: obra.livro, foto: capa.escolha.foto }
+      : undefined;
   const [ano, setAno] = useState(obra.release_year ? String(obra.release_year) : "");
   const [temporadas, setTemporadas] = useState(salvas);
   const [duracao, setDuracao] = useState(
@@ -736,6 +791,12 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
     };
     if (!titulo.trim()) return "Informe o título.";
     mudou("title", obra.title, titulo.trim());
+    if (obra.livro && capa.escolha && capa.escolha.tipo !== "foto") {
+      const seen = obra.livro.cover_id ?? null;
+      const next = capa.escolha.tipo === "internet" ? capa.escolha.numero : null;
+      if (seen !== next || obra.livro.photo_id || obra.livro.pending_photo_id)
+        changes.cover_id = { seen, next };
+    }
     if (obra.kind !== "book") {
       const lido = ano.trim() === "" ? null : inteiro(ano);
       if (ano.trim() !== "" && (lido === null || lido < LIMITES.anoMinimo)) return "Confira o ano.";
@@ -758,7 +819,7 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
   function montar(): Comando | string {
     const changes = excluindo ? { deleted: { seen: false, next: true } } : mudancas();
     if (typeof changes === "string") return changes;
-    if (!Object.keys(changes).length) return "Altere algum campo para salvar.";
+    if (!Object.keys(changes).length && !privada) return "Altere algum campo para salvar.";
     return {
       command: excluindo ? "excluirObra" : "alterarObra",
       entity_id: obra.id,
@@ -770,6 +831,8 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
   return (
     <Moldura
       {...janela}
+      mudouCapa={Boolean(capa.escolha)}
+      capaPrivada={excluindo ? undefined : privada}
       titulo={excluindo ? "Excluir obra" : "Editar obra"}
       montar={montar}
       rotuloDeSalvar={excluindo ? "Excluir obra" : "Salvar"}
@@ -793,6 +856,15 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
               value={titulo}
               onChange={(evento) => setTitulo(evento.currentTarget.value)}
             />
+            {obra.livro && (
+              <EscolhaDeCapa
+                titulo={titulo}
+                autor={obra.livro.author ?? ""}
+                {...capa}
+                livro={obra.livro}
+                busca={obra.buscaDeCapas === true}
+              />
+            )}
             {obra.kind !== "book" && (
               <Campo
                 id={`${prefixo}-ano`}

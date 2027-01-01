@@ -1,52 +1,23 @@
 /** Como o caminho de comandos lê e grava um hábito, com os dias que dá para marcar. */
 import type { Id } from "@app/base/identificadores";
-import { type DiaCivil, diaCivilDe, instante, somarDias } from "@app/base/tempo";
+import { diaCivilDe, instante } from "@app/base/tempo";
 import type { Campos, Contexto, Entidade, Impedimento } from "@app/servidor/modulo";
 import { sql } from "kysely";
-import { campoDoDia, diaDoCampo } from "../contrato.ts";
+import { camposDosDias, diaDoCampo } from "../contrato.ts";
 import {
-  type HabitoGuardado,
+  estadoDoHabito,
   type IconeDoHabito,
-  metaEm,
+  type Meta,
+  metaPedida,
+  mudancaDeParada,
   type Parada,
-  segundaDaSemana,
-  semanaAplicavel,
-  situacaoDoDia,
+  recusaDaMarca,
 } from "../dominio.ts";
 import { habitosDoTitular } from "./leitura.ts";
 import { MOTIVOS, tabelas } from "./tabelas.ts";
 
 const hojeDe = ({ agora, fuso }: Contexto) => diaCivilDe(agora, fuso);
-const aberta = (habito: HabitoGuardado, motivo: Parada["motivo"]) =>
-  habito.paradas.some((parada) => parada.motivo === motivo && parada.ate === null);
 
-/**
- * Um campo por dia que a pessoa pode ter visto: da semana da estreia até hoje, e toda marca já
- * gravada, mesmo a que ficou no futuro porque a conta mudou de fuso. O parado vale "paused". O
- * futuro e o anterior ao hábito sem marca não têm campo. Quem recusa a marca nova é o impedimento.
- */
-function diasDe(habito: HabitoGuardado, hoje: DiaCivil) {
-  const comMarcas = { ...habito, marcas: new Set(habito.marcas) };
-  const campos: Record<string, boolean | "paused"> = {};
-  for (let dia = segundaDaSemana(habito.inicio); dia <= hoje; dia = somarDias(dia, 1)) {
-    const situacao = situacaoDoDia(comMarcas, dia, hoje);
-    campos[campoDoDia(dia)] = situacao === "pausado" ? "paused" : situacao === "marcado";
-  }
-  // Toda marca gravada se compara, também a que ficou no futuro quando a conta mudou de fuso.
-  for (const dia of habito.marcas) campos[campoDoDia(dia)] = true;
-  return campos;
-}
-
-const SEM_MARCA = {
-  pausado: "Este dia está pausado e não recebe marca.",
-  futuro: "Este dia ainda não chegou.",
-  antes: "Este dia é anterior ao hábito.",
-} as const;
-
-/**
- * Só dia livre recebe marca nova, mesmo que o comando tenha visto outra situação. Tirar uma marca
- * continua permitido, e marcar o que já está marcado não muda nada.
- */
 export async function impedimentoDaMarca(
   contexto: Contexto,
   id: Id,
@@ -54,15 +25,14 @@ export async function impedimentoDaMarca(
 ): Promise<Impedimento | null> {
   const [habito] = await habitosDoTitular(contexto, id);
   if (!habito) return null;
-  const comMarcas = { ...habito, marcas: new Set(habito.marcas) };
-  for (const [campo, marcado] of Object.entries(campos)) {
-    if (marcado !== true) continue;
-    const situacao = situacaoDoDia(comMarcas, diaDoCampo(campo), hojeDe(contexto));
-    if (situacao === "livre" || situacao === "marcado") continue;
-    return { code: "dia_sem_marca", message: SEM_MARCA[situacao] };
-  }
-  return null;
+  const dias = Object.entries(campos).flatMap(([campo, marcado]) =>
+    marcado === true ? [diaDoCampo(campo)] : [],
+  );
+  return recusaDaMarca(habito, dias, hojeDe(contexto));
 }
+
+/** O que um comando pode pedir sobre a meta, já conferido pelo formato. */
+type PedidoDeMeta = { weekly_target?: number; week_days?: number };
 
 async function marcarOuDesmarcar(contexto: Contexto, id: Id, campo: string, marcado: unknown) {
   const banco = tabelas(contexto);
@@ -89,52 +59,57 @@ async function marcarOuDesmarcar(contexto: Contexto, id: Id, campo: string, marc
     .execute();
 }
 
-async function mudarMeta(contexto: Contexto, id: Id, vezes: number, inicio: DiaCivil) {
+/** Uma meta por semana: a segunda mudança na mesma semana substitui a primeira. */
+async function mudarMeta(contexto: Contexto, id: Id, meta: Meta & { escolhidos: number }) {
+  const valores = { weekly_target: meta.vezes, week_days: meta.escolhidos };
   await tabelas(contexto)
     .insertInto("habit_goals")
-    .values({
-      owner_id: contexto.titular,
-      habit_id: id,
-      // A semana corrente inteira já conta com a meta nova; as passadas ficam como estavam.
-      effective_from: semanaAplicavel(inicio, hojeDe(contexto)),
-      weekly_target: vezes,
-    })
+    .values({ owner_id: contexto.titular, habit_id: id, effective_from: meta.desde, ...valores })
     .onConflict((conflito) =>
       conflito.columns(["owner_id", "habit_id", "effective_from"]).doUpdateSet({
-        weekly_target: vezes,
+        ...valores,
         version: sql`habit_goals.version + 1`,
       }),
     )
     .execute();
 }
 
-async function parar(contexto: Contexto, id: Id, motivo: Parada["motivo"], parado: boolean) {
+async function parar(
+  contexto: Contexto,
+  id: Id,
+  paradas: readonly Parada[],
+  motivo: Parada["motivo"],
+  parado: boolean,
+) {
   const banco = tabelas(contexto);
   const hoje = hojeDe(contexto);
-  const reason = MOTIVOS[motivo];
-  const doPeriodo = { owner_id: contexto.titular, habit_id: id, reason };
-  if (parado) {
+  const doPeriodo = { owner_id: contexto.titular, habit_id: id, reason: MOTIVOS[motivo] };
+  const { abre, apaga, encerra } = mudancaDeParada(paradas, motivo, parado, hoje);
+  if (abre) {
     await banco
       .insertInto("habit_pauses")
       .values({ ...doPeriodo, starts_on: hoje, resumes_on: null })
-      // Já parado por este motivo: o período aberto continua.
+      // Dois pedidos ao mesmo tempo: o período aberto continua.
       .onConflict((conflito) => conflito.doNothing())
       .execute();
-    return;
   }
-  // Parar e voltar no mesmo dia não deixa período.
-  await banco
-    .deleteFrom("habit_pauses")
-    .where((e) => e.and(doPeriodo))
-    .where("resumes_on", "is", null)
-    .where("starts_on", ">=", hoje)
-    .execute();
-  await banco
-    .updateTable("habit_pauses")
-    .set({ resumes_on: hoje, version: sql`version + 1` })
-    .where((e) => e.and(doPeriodo))
-    .where("resumes_on", "is", null)
-    .execute();
+  if (apaga.length) {
+    await banco
+      .deleteFrom("habit_pauses")
+      .where((e) => e.and(doPeriodo))
+      .where("resumes_on", "is", null)
+      .where("starts_on", "in", apaga)
+      .execute();
+  }
+  if (encerra.length) {
+    await banco
+      .updateTable("habit_pauses")
+      .set({ resumes_on: hoje, version: sql`version + 1` })
+      .where((e) => e.and(doPeriodo))
+      .where("resumes_on", "is", null)
+      .where("starts_on", "in", encerra)
+      .execute();
+  }
 }
 
 export const habito: Entidade = {
@@ -151,24 +126,13 @@ export const habito: Entidade = {
       .executeTakeFirstOrThrow();
     return {
       versao: lido.version,
-      campos: {
-        name: lido.nome,
-        icon: lido.icone,
-        weekly_target: metaEm(lido, hoje),
-        paused: aberta(lido, "pausa"),
-        archived: aberta(lido, "arquivo"),
-        ...diasDe(lido, hoje),
-      },
+      campos: { ...estadoDoHabito(lido, hoje), ...camposDosDias(lido, hoje) },
       alteradoEm: instante(new Date(changed_at).toISOString()),
       canal: changed_channel,
     };
   },
   async inserir(contexto, id, { versao, campos, agora, canal }) {
-    const { name, icon, weekly_target } = campos as {
-      name: string;
-      icon: IconeDoHabito;
-      weekly_target: number;
-    };
+    const { name, icon } = campos as { name: string; icon: IconeDoHabito };
     await tabelas(contexto)
       .insertInto("habits")
       .values({
@@ -183,10 +147,12 @@ export const habito: Entidade = {
         changed_channel: canal,
       })
       .execute();
-    await mudarMeta(contexto, id, weekly_target, hojeDe(contexto));
+    const hoje = hojeDe(contexto);
+    const semMeta = { inicio: hoje, metas: [] };
+    await mudarMeta(contexto, id, metaPedida(campos as PedidoDeMeta, semMeta, hoje));
   },
   async atualizar(contexto, id, { versao, campos, agora, canal }) {
-    const { name, icon, weekly_target, paused, archived, ...dias } = campos;
+    const { name, icon, weekly_target, week_days, paused, archived, ...dias } = campos;
     await tabelas(contexto)
       .updateTable("habits")
       .set({
@@ -199,12 +165,22 @@ export const habito: Entidade = {
       .where("owner_id", "=", contexto.titular)
       .where("id", "=", id)
       .execute();
-    if (weekly_target !== undefined) {
+    const mudaMeta = weekly_target !== undefined || week_days !== undefined;
+    if (mudaMeta || paused !== undefined || archived !== undefined) {
       const [lido] = await habitosDoTitular(contexto, id);
-      if (lido) await mudarMeta(contexto, id, weekly_target as number, lido.inicio);
+      if (lido) {
+        if (mudaMeta) {
+          const meta = metaPedida(campos as PedidoDeMeta, lido, hojeDe(contexto));
+          await mudarMeta(contexto, id, meta);
+        }
+        if (paused !== undefined) {
+          await parar(contexto, id, lido.paradas, "pausa", paused === true);
+        }
+        if (archived !== undefined) {
+          await parar(contexto, id, lido.paradas, "arquivo", archived === true);
+        }
+      }
     }
-    if (paused !== undefined) await parar(contexto, id, "pausa", paused === true);
-    if (archived !== undefined) await parar(contexto, id, "arquivo", archived === true);
     for (const [campo, marcado] of Object.entries(dias)) {
       await marcarOuDesmarcar(contexto, id, campo, marcado);
     }

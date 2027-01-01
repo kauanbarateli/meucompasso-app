@@ -12,6 +12,8 @@ export const respostaCatalogo = z.object({
       space_id: z.string(),
       name: z.string(),
       selected: z.boolean(),
+      /** A chave vale, mas não alcança este espaço. */
+      sem_acesso: z.boolean().optional(),
       loaded_at: z.iso.datetime().nullable(),
       version: z.number().int().positive(),
     }),
@@ -30,6 +32,8 @@ export const respostaCatalogo = z.object({
       workspace_id: z.string(),
       next_page: z.number().int(),
       quantidade: z.number().int(),
+      /** Marcada por nós para daqui a pouco: não é espera do ClickUp, e dá para adiantar. */
+      adiada: z.boolean().optional(),
     }),
   ),
   perdas: z.number().int().nonnegative(),
@@ -38,8 +42,10 @@ export const respostaCatalogo = z.object({
   esperando: z.boolean(),
   /** O ClickUp não respondeu, e a nova tentativa está marcada. */
   semResposta: z.boolean(),
-  /** A última busca de espaços acabou sem sucesso, e nada há para mostrar. */
+  /** A última busca de espaços acabou sem sucesso; o que já veio continua na lista. */
   falhou: z.boolean(),
+  /** Quantas tarefas desta conexão estão aqui. Zero depois da carga não é falha: a tela diz. */
+  tarefas: z.number().int().nonnegative().optional(),
 });
 
 export const semEntrada = z.strictObject({});

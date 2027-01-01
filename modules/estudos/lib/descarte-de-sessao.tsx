@@ -12,14 +12,16 @@ export function PerguntaDeDescarte({
   descartar: () => void;
 }) {
   return (
-    <div role="alert">
-      <p>Descartar as alterações?</p>
-      <Botao variante="contorno" autoFocus onClick={continuar}>
-        Continuar editando
-      </Botao>
-      <Botao variante="contorno" onClick={descartar}>
-        Descartar alterações
-      </Botao>
+    <div className="estudos-descarte">
+      <p role="alert">Descartar as alterações?</p>
+      <div className="rascunho-acoes">
+        <Botao variante="contorno" autoFocus onClick={continuar}>
+          Continuar editando
+        </Botao>
+        <Botao variante="contorno" onClick={descartar}>
+          Descartar alterações
+        </Botao>
+      </div>
     </div>
   );
 }

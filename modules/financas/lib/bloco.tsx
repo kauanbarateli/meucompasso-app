@@ -1,5 +1,8 @@
 /** O bloco "Finanças" do Painel: o saldo e as contas que faltam, com as vencidas primeiro. */
+
+import { somar } from "@app/base/dinheiro";
 import type { Fuso } from "@app/base/tempo";
+import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useEsquecer, useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { respostaDoPainel } from "../contrato.ts";
@@ -23,8 +26,22 @@ export function ContasAPagarDoPainel() {
   const janela = useJanelaAberta<{ id: string | null; acionador: HTMLElement }>();
   const { guardar, aviso } = useDesfazer(() => void revalidar());
   const abrir = (id: string | null, acionador: HTMLElement) => janela.abrir({ id, acionador });
-  const mostrar = dados && !semInternet(erro) ? dados : null;
+  // Não deixar um valor anterior chegar ao texto acessível nem durante a releitura.
+  const acessoNegado = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
+  const mostrar = dados && !semInternet(erro) && !acessoNegado ? dados : null;
 
+  // A resposta traz até quatro vencimentos. Uma soma parcial não representa o total.
+  const valores =
+    mostrar && !mostrar.oculto
+      ? mostrar.linhas.flatMap(({ valor }) => (valor === null ? [] : [valor]))
+      : [];
+  const total =
+    mostrar &&
+    mostrar.faltam === 0 &&
+    valores.length > 0 &&
+    valores.length === mostrar.linhas.length
+      ? somar(valores)
+      : null;
   return (
     <>
       <Bloco
@@ -33,6 +50,11 @@ export function ContasAPagarDoPainel() {
         className="financas-do-painel"
         acao={
           <>
+            {!mostrar && !erro && (
+              <Botao variante="suave" className="botao-icone" disabled aria-hidden="true">
+                <Icone nome="eye" tamanho={17} />
+              </Botao>
+            )}
             {mostrar && (
               <BotaoDeValores
                 oculto={mostrar.oculto}
@@ -77,22 +99,33 @@ export function ContasAPagarDoPainel() {
             {!mostrar.temContasBancarias && mostrar.linhas.length === 0 && mostrar.faltam === 0 ? (
               <div className="financas-painel-vazio">
                 <p>Qual é a próxima conta?</p>
-                <p>Escolha se quer receber um lembrete.</p>
                 <Botao variante="suave" onClick={(evento) => abrir(null, evento.currentTarget)}>
                   <Icone nome="mais" tamanho={16} /> Adicionar conta
                 </Botao>
               </div>
             ) : (
-              <>
+              <div className="financas-resumo-painel">
                 <p className="financas-situacao">Saldo em contas</p>
                 {/* Três estados: sem saldo, zero e oculto. */}
                 <p className="financas-grande">
-                  {mostrar.temContasBancarias ? <Quantia valor={mostrar.saldo} /> : "Sem saldo"}
+                  {mostrar.temContasBancarias ? (
+                    <Quantia valor={mostrar.oculto ? null : mostrar.saldo} />
+                  ) : (
+                    "Sem saldo"
+                  )}
                 </p>
-                <h4>{LISTA}</h4>
+                <div className="painel-vencimentos">
+                  <h4>{LISTA}</h4>
+                  {mostrar.faltam === 0 && mostrar.linhas.length > 0 && (
+                    <strong>
+                      <span className="leitor">Total a pagar </span>
+                      <Quantia valor={total} />
+                    </strong>
+                  )}
+                </div>
                 {mostrar.linhas.length ? (
                   <Linhas
-                    contas={mostrar.linhas}
+                    contas={mostrar.oculto ? cobrirPainel(mostrar).linhas : mostrar.linhas}
                     hoje={mostrar.hoje}
                     abrir={abrir}
                     rotulo={LISTA}
@@ -107,7 +140,7 @@ export function ContasAPagarDoPainel() {
                       : `Faltam mais ${mostrar.faltam} contas a pagar.`}
                   </p>
                 )}
-              </>
+              </div>
             )}
           </>
         ) : erro ? (
@@ -118,7 +151,17 @@ export function ContasAPagarDoPainel() {
             </Botao>
           </>
         ) : (
-          <Esqueleto rotulo="Carregando as contas a pagar…" />
+          <Esqueleto
+            rotulo="Carregando as contas a pagar…"
+            modelo={
+              <div className="financas-painel-vazio">
+                <p>Qual é a próxima conta?</p>
+                <Botao variante="suave">
+                  <Icone nome="mais" tamanho={16} /> Adicionar conta
+                </Botao>
+              </div>
+            }
+          />
         )}
       </Bloco>
       {janela.montar(({ id, acionador }, fechar) => (

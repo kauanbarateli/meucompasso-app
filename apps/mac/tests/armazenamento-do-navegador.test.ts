@@ -105,10 +105,18 @@ it("não acrescenta armazenamento do navegador fora dos usos conhecidos", async 
     [
       "apps/mac/pacote/tarefas-do-motor.ts:localStorage",
       "apps/web/telas/conheca/gerar-imagens.ts:sessionStorage",
+      // O roteiro da chave do ClickUp só lê os dois, para conferir que ela não ficou guardada.
+      "apps/web/roteiro-conexoes/clickup-chave.spec.ts:localStorage",
+      "apps/web/roteiro-conexoes/clickup-chave.spec.ts:sessionStorage",
       // Identificadores aleatórios por tipo retomam o envio, sem conta, título ou valor;
       // são removidos ao salvar, pular e sair.
       ...Array<string>(3).fill("apps/web/telas/primeiro-envio.ts:sessionStorage"),
       ...Array<string>(4).fill("modules/tarefas/lib/retomada.ts:sessionStorage"),
+      // Chave fixa, sem conta nem conteúdo: quem veio do aplicativo e conecta o Google no
+      // meio da configuração volta por uma carga inteira. Some no fim, ao sair e na entrada.
+      ...Array<string>(3).fill("apps/web/telas/marca-do-aplicativo.ts:sessionStorage"),
+      // Só "Mês", "Semana" ou "Dia": a visão da Agenda neste aparelho, sem conta, data nem conteúdo.
+      ...Array<string>(2).fill("modules/agenda/lib/visoes.tsx:localStorage"),
     ].sort(),
   );
 });

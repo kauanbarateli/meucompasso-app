@@ -7,6 +7,7 @@ import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 const SENHA = "trilha-sintetica-original";
@@ -54,7 +55,7 @@ describe.skipIf(process.env.MEDIR_ENTRADAS_CORRETAS !== "1")("medida de entradas
       email,
       senha: SENHA,
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     });
     expect(criada.status).toBe(200);
     await montagem().assentarEntregas();

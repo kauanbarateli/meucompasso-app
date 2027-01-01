@@ -793,6 +793,8 @@ type Remocao = Trabalho<ResultadoDaRemocao>;
 /** A fila é uma por módulo: o tipo do alvo diz qual dos dois executa. */
 function comACopia(remocao: Remocao, copia: TrabalhoDaCopia, daCopia: (tipo: string) => boolean) {
   const trabalho: Trabalho<ResultadoDaRemocao | PreparadoDaCopia> = {
+    // A cópia espera o Drive por até 90 s, e ele pode emudecer.
+    dividePorPessoa: true,
     async preparar(alvo, ler) {
       if (daCopia(alvo.tipo)) return (await copia.preparar?.(alvo, ler)) as PreparadoDaCopia;
       return (await remocao.preparar?.(alvo, ler)) as ResultadoDaRemocao;

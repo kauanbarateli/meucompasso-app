@@ -38,6 +38,10 @@ afterAll(async () => {
 
 const rota = async () => import("../app/oauth/[...caminho]/route.ts");
 const aceitarTextos = (pessoa: Pessoa) => aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+/** O que a tela de aceite manda hoje: a versão atual de cada texto. */
+const NA_TELA = Object.fromEntries(
+  Object.entries(textosAtuais()).map(([documento, versao]) => [documento, String(versao)]),
+);
 const retirarAceites = (pessoa: Pessoa) =>
   ambiente.comoAdmin("DELETE FROM policy_acceptances WHERE owner_id = $1", [pessoa.titular]);
 
@@ -96,8 +100,7 @@ describe("a tela de autorização", () => {
           headers: { origin: ORIGEM, cookie: c.a.cookie },
           body: new URLSearchParams({
             conta: c.a.titular,
-            privacidade: "1",
-            termos: "1",
+            ...NA_TELA,
             voltar,
             ...campos,
           }),
@@ -125,8 +128,7 @@ describe("a tela de autorização", () => {
           headers: { origin: ORIGEM, cookie: c.a.cookie },
           body: new URLSearchParams({
             conta: c.a.titular,
-            privacidade: "1",
-            termos: "1",
+            ...NA_TELA,
             aceite: "on",
             voltar,
           }),

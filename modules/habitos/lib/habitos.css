@@ -13,238 +13,16 @@
   letter-spacing: var(--mc-type-pagina-tracking);
 }
 .habitos-cabecalho p {
+  min-height: 1lh;
   margin: var(--mc-space-4) 0 0;
   color: var(--mc-texto-apoio);
   font: var(--mc-type-linha);
 }
 
-.habitos-blocos {
-  display: grid;
-  align-items: stretch;
-  grid-template-columns: minmax(0, 652fr) minmax(0, 486fr);
-  max-width: 1156px;
-  gap: var(--mc-space-18);
-  /* A rotina se ajusta pela largura do bloco, e não pela da janela. */
-  container-name: habitos;
-  container-type: inline-size;
-}
-.habitos-rotina {
-  grid-column: 1 / -1;
-}
-.bloco--cabecalho.habitos-rotina {
-  padding-bottom: var(--mc-space-15);
-}
-/* Mês e meta têm 344 de altura; só o mês de seis semanas os faz crescer. */
-.bloco--cabecalho.habitos-mes {
-  padding-bottom: calc(var(--mc-space-18) + var(--mc-stroke-1));
-}
-.bloco--cabecalho.habitos-mes .bloco-cabecalho {
-  margin-bottom: 0;
-}
-.habitos-mes .bloco-cabecalho .bloco-contador {
-  flex: 0 1 215px;
-}
-.bloco--cabecalho.habitos-meta {
-  padding: 0 calc(var(--mc-space-22) + var(--mc-stroke-1)) var(--mc-space-18);
-}
-.bloco--cabecalho.habitos-meta .bloco-cabecalho {
-  margin: 0;
-}
 .habitos-arquivados {
   max-width: 1156px;
   margin-top: var(--mc-space-18);
 }
-@media (max-width: 1199px) {
-  .habitos-blocos {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* O período fica ao lado do título; o que houver à direita é a ação. */
-.habitos-rotina .bloco-cabecalho .bloco-contador,
-.habitos-mes .bloco-cabecalho .bloco-contador {
-  margin-left: 0;
-  font: var(--mc-type-corpo);
-  letter-spacing: var(--mc-type-corpo-tracking);
-}
-.habitos-rotina .bloco-cabecalho .bloco-acao {
-  margin-left: auto;
-}
-.habitos-mes .bloco-cabecalho .bloco-contador {
-  margin-left: auto;
-  margin-right: var(--mc-space-2);
-}
-.habitos-hoje {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-14);
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-acao);
-  letter-spacing: var(--mc-type-acao-tracking);
-}
-
-.habitos progress {
-  appearance: none;
-  border: 0;
-  border-radius: var(--mc-radius-4);
-  overflow: hidden;
-  background: var(--mc-superficie-confirmada);
-  height: 8px;
-  width: 100%;
-}
-.habitos progress::-webkit-progress-bar {
-  background: var(--mc-superficie-confirmada);
-}
-.habitos progress::-webkit-progress-value {
-  background: var(--mc-estado-confirmado);
-}
-.habitos progress::-moz-progress-bar {
-  background: var(--mc-estado-confirmado);
-}
-.habitos .habitos-hoje progress {
-  width: 104px;
-  height: 7px;
-  margin: 0;
-  background: var(--mc-superficie-confirmada);
-}
-.habitos .habitos-hoje progress::-webkit-progress-bar {
-  background: var(--mc-superficie-confirmada);
-}
-.habitos .habitos-hoje progress::-webkit-progress-value {
-  background: var(--mc-estado-confirmado);
-}
-
-/* Na meta, cada barra tem a cor do ícone do hábito, sobre o fundo dele. */
-.habitos progress.habito-barra--target,
-.habitos progress.habito-barra--book,
-.habitos progress.habito-barra--target::-webkit-progress-bar,
-.habitos progress.habito-barra--book::-webkit-progress-bar {
-  background: var(--mc-acao-suave);
-}
-.habitos progress.habito-barra--target::-webkit-progress-value,
-.habitos progress.habito-barra--book::-webkit-progress-value {
-  background: var(--mc-acao-horizonte);
-}
-.habitos progress.habito-barra--target::-moz-progress-bar,
-.habitos progress.habito-barra--book::-moz-progress-bar {
-  background: var(--mc-acao-horizonte);
-}
-.habitos progress.habito-barra--steps,
-.habitos progress.habito-barra--steps::-webkit-progress-bar {
-  background: var(--mc-superficie-confirmada);
-}
-.habitos progress.habito-barra--steps::-webkit-progress-value {
-  background: var(--mc-estado-confirmado);
-}
-.habitos progress.habito-barra--steps::-moz-progress-bar {
-  background: var(--mc-estado-confirmado);
-}
-.habitos progress.habito-barra--graduation,
-.habitos progress.habito-barra--graduation::-webkit-progress-bar {
-  background: var(--mc-superficie-estudo);
-}
-.habitos progress.habito-barra--graduation::-webkit-progress-value {
-  background: var(--mc-origem-clickup);
-}
-.habitos progress.habito-barra--graduation::-moz-progress-bar {
-  background: var(--mc-origem-clickup);
-}
-.habitos progress.habito-barra--sprout,
-.habitos progress.habito-barra--sprout::-webkit-progress-bar {
-  background: var(--mc-superficie-encontro);
-}
-.habitos progress.habito-barra--sprout::-webkit-progress-value {
-  background: var(--mc-texto-encontro);
-}
-.habitos progress.habito-barra--sprout::-moz-progress-bar {
-  background: var(--mc-texto-encontro);
-}
-.habitos progress.habito-barra--flame,
-.habitos progress.habito-barra--flame::-webkit-progress-bar {
-  background: var(--mc-superficie-alerta);
-}
-.habitos progress.habito-barra--flame::-webkit-progress-value {
-  background: var(--mc-estado-prazo);
-}
-.habitos progress.habito-barra--flame::-moz-progress-bar {
-  background: var(--mc-estado-prazo);
-}
-
-/* Na largura do quadro: nome com 280, dias com 85 e Sequência em 957. Menor, os três encolhem. */
-.habitos-tabela {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-.habitos-tabela th,
-.habitos-tabela td {
-  padding: 0;
-  text-align: center;
-  vertical-align: middle;
-}
-.habitos-tabela thead tr {
-  height: 56px;
-}
-.habitos-tabela thead th {
-  width: clamp(48px, calc((100cqw - 477px) / 7), 85px);
-  padding-top: var(--mc-space-2);
-  color: var(--mc-texto-discreto);
-  font: var(--mc-type-metadado);
-  letter-spacing: var(--mc-type-metadado-tracking);
-  vertical-align: top;
-}
-.habitos-dia {
-  display: block;
-}
-.habitos-tabela thead .habitos-coluna-nome,
-.habitos-tabela thead .habitos-coluna-sequencia {
-  color: var(--mc-texto-apoio);
-  padding-top: var(--mc-space-18);
-  font: var(--mc-type-legenda);
-  letter-spacing: var(--mc-type-legenda-tracking);
-  text-align: left;
-}
-.habitos-tabela thead .habitos-coluna-nome {
-  width: clamp(180px, calc(100cqw - 523px), 280px);
-}
-.habitos-tabela thead .habitos-coluna-sequencia {
-  width: auto;
-}
-/* A Sequência fica a 184 da borda direita, ou ocupa a coluna inteira quando ela é menor. */
-.habitos-tabela .habito-sequencia-conteudo {
-  display: inline-block;
-  width: min(184px, 100%);
-  text-align: left;
-}
-.habitos-tabela thead th.habitos-coluna--hoje {
-  color: var(--mc-acao-horizonte);
-  font: var(--mc-type-controle);
-}
-.habitos-numero {
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  margin: var(--mc-space-3) auto var(--mc-space-6);
-  border-radius: var(--mc-radius-10);
-  color: var(--mc-texto-principal);
-  font: var(--mc-type-acao);
-}
-.habitos-coluna--hoje .habitos-numero {
-  color: var(--mc-superficie-painel);
-  background: var(--mc-acao-horizonte);
-}
-.habitos-tabela tbody tr {
-  height: 54px;
-}
-.habitos-tabela tbody th,
-.habitos-tabela tbody td {
-  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
-}
-.habitos-tabela tbody th {
-  text-align: left;
-}
-
 .habito-nome {
   display: flex;
   align-items: center;
@@ -364,20 +142,14 @@ button.habito-caixa {
   border: var(--mc-stroke-1-5) solid var(--mc-controle-contorno);
 }
 
-.habito-sequencia {
-  color: var(--mc-texto-principal);
-  font: var(--mc-type-acao);
-  letter-spacing: var(--mc-type-acao-tracking);
-  white-space: nowrap;
+.habito-circulo--fora {
+  background: transparent;
+  border: var(--mc-stroke-1-5) dashed var(--mc-controle-contorno);
 }
-.habitos-tabela .habito-sequencia,
-.habitos-tabela thead .habitos-coluna-sequencia {
-  text-align: right;
-}
-.habito-sequencia .icone {
-  margin-right: var(--mc-space-9);
-  vertical-align: middle;
-  color: var(--mc-estado-prazo);
+.habitos-legenda .habito-circulo {
+  flex: none;
+  width: var(--mc-size-14);
+  height: var(--mc-size-14);
 }
 
 .habito-mes {
@@ -396,8 +168,9 @@ button.habito-caixa {
 }
 .habito-dia-do-mes {
   position: relative;
-  height: 34px;
-  padding: 0;
+  height: 44px;
+  padding: var(--mc-space-4) 0 0;
+  vertical-align: top;
   border-radius: var(--mc-radius-9);
   color: var(--mc-texto-principal);
   font: var(--mc-type-corpo);
@@ -427,94 +200,6 @@ button.habito-caixa {
   font: var(--mc-type-metadado);
   letter-spacing: var(--mc-type-metadado-tracking);
 }
-/* Nos dois passos mais cheios o texto não passa de 4,5:1: o número vai sobre o Painel. */
-.habito-passo--3 .habito-numero,
-.habito-passo--4 .habito-numero,
-.habito-passo--3 .habito-quantos,
-.habito-passo--4 .habito-quantos {
-  padding: 0 var(--mc-space-4);
-  border-radius: var(--mc-radius-4);
-  background: var(--mc-superficie-painel);
-}
-
-.habito-legenda {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mc-space-16);
-  min-height: 24px;
-  margin: var(--mc-space-9) 0 0 var(--mc-space-3);
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-legenda);
-  letter-spacing: var(--mc-type-legenda-tracking);
-}
-.habito-amostra {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mc-space-6);
-}
-.habito-quadrado {
-  position: relative;
-  width: 14px;
-  height: 14px;
-  overflow: hidden;
-  border-radius: var(--mc-radius-4);
-}
-.habito-quadrado--hoje {
-  box-sizing: border-box;
-  border: var(--mc-stroke-2) solid var(--mc-acao-horizonte);
-}
-
-.habitos-total,
-.habitos-percentual {
-  font: var(--mc-type-janela);
-  letter-spacing: var(--mc-type-janela-tracking);
-}
-.habitos-percentual {
-  color: var(--mc-estado-confirmado);
-}
-.habitos-meta p.habitos-total {
-  margin: calc(-1 * var(--mc-stroke-1)) 0 var(--mc-space-14);
-}
-.habitos .habitos-meta-barra {
-  display: block;
-  margin-bottom: var(--mc-space-25);
-}
-.habitos-meta ul,
-.habitos-arquivados ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.habitos-meta ul {
-  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
-  padding-top: var(--mc-space-11);
-}
-.habitos-meta li {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 144px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mc-space-12);
-  min-height: 43.5px;
-  font: var(--mc-type-linha-forte);
-  letter-spacing: var(--mc-type-linha-forte-tracking);
-}
-.habito-meta-nome {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.habitos .habito-barra {
-  height: 7px;
-}
-.habito-contagem {
-  min-width: 72px;
-  color: var(--mc-texto-apoio);
-  font: var(--mc-type-acao);
-  letter-spacing: var(--mc-type-acao-tracking);
-  text-align: right;
-}
-
 .habitos-arquivados li {
   display: flex;
   align-items: center;
@@ -559,8 +244,7 @@ button.habito-caixa {
   gap: var(--mc-space-8);
 }
 
-/* Bloco do Painel: sete dias em colunas de 31, linhas de 36, sem alvos sobrepostos. */
-/* Com quatro hábitos mede 486 por 240: o cabeçalho dele é mais baixo que o dos outros blocos. */
+/* O mosaico acompanha a largura do bloco, inclusive quando o perfil muda. */
 .bloco--cabecalho.habitos-do-painel {
   padding: 0 calc(var(--mc-space-22) + var(--mc-stroke-1)) var(--mc-space-16);
 }
@@ -569,6 +253,7 @@ button.habito-caixa {
   margin: 0 calc(-1 * var(--mc-space-3)) 0 0;
 }
 .bloco.habitos-do-painel {
+  font: var(--mc-type-linha);
   container-name: habitos-bloco;
   container-type: inline-size;
 }
@@ -695,6 +380,68 @@ button.habito-caixa {
 .habito-icone--flame + .habito-desenho {
   color: var(--mc-estado-prazo);
 }
+.habito-forma {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mc-space-16);
+}
+.habito-forma legend {
+  margin-bottom: var(--mc-space-9);
+  padding: 0;
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.dialogo-corpo .habito-dias {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--mc-space-6);
+}
+/* A caixa de marcar do app no formato de botão: ocupa o espaço todo e o nome do dia fica por cima. */
+.habito-dias .selecao {
+  position: relative;
+  display: flex;
+  gap: 0;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.habito-dias .selecao-caixa {
+  flex: 1;
+  height: 40px;
+}
+.habito-dias .selecao-marca {
+  display: none;
+}
+.habito-dias .habito-dia-caixa {
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-11);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+/* O dia escolhido se vê pelo preenchimento, não só pela cor. */
+.habito-dias .habito-dia-caixa:checked {
+  border-color: var(--mc-texto-principal);
+  background: transparent;
+}
+.habito-dias .habito-dia-caixa:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.habito-dias .habito-dia-rotulo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font: var(--mc-type-controle);
+}
+/* O fundo fica no rótulo, que cobre a caixa: o contraste do nome se mede contra ele. */
+.habito-dias .selecao:has(:checked) .habito-dia-rotulo {
+  border-radius: var(--mc-radius-11);
+  background: var(--mc-texto-principal);
+  color: var(--mc-superficie-painel);
+}
 .habito-acoes {
   display: flex;
   gap: var(--mc-space-12);
@@ -712,6 +459,24 @@ button.habito-caixa {
   min-width: var(--mc-largura-cancelar);
 }
 
+/* Em duas fileiras de dias ou na altura mínima, preserve as ações e o aviso de validação. */
+@media (max-width: 389px) and (max-height: 780px), (max-height: 640px) {
+  .habito-janela:has(.habito-acoes) .dialogo-cabecalho {
+    padding-block: var(--mc-space-16);
+  }
+  .habito-janela:has(.habito-acoes) .dialogo-corpo {
+    gap: var(--mc-space-12);
+    padding-bottom: var(--mc-space-12);
+  }
+  .habito-janela:has(.habito-acoes) .dialogo-rodape {
+    min-height: auto;
+  }
+}
+
+.habitos-tabela .habito-circulo {
+  width: 32px;
+  height: 32px;
+}
 button.habito-caixa:hover .habito-circulo {
   outline: var(--mc-stroke-2) solid var(--mc-controle-contorno);
 }
@@ -726,120 +491,6 @@ button.habito-caixa:focus-visible,
   .habito-circulo--marcado,
   .habito-circulo--hoje {
     border: var(--mc-stroke-2) solid CanvasText;
-  }
-}
-
-/* Bloco estreito: cada hábito é um grupo, e os sete dias ocupam uma linha inteira. */
-@container habitos (max-width: 699px) {
-  .bloco--cabecalho.habitos-rotina {
-    padding: 0 0 var(--mc-space-6);
-  }
-  .bloco--cabecalho.habitos-rotina .bloco-cabecalho {
-    flex-wrap: wrap;
-    height: auto;
-    margin: 0;
-    padding: var(--mc-space-12);
-  }
-  .habitos-tabela,
-  .habitos-tabela thead,
-  .habitos-tabela tbody {
-    display: block;
-  }
-  .habitos-tabela thead tr,
-  .habitos-tabela tbody tr {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    height: auto;
-  }
-  .habitos-tabela thead th {
-    width: auto;
-  }
-  .habitos-tabela thead .habitos-coluna-nome,
-  .habitos-tabela thead .habitos-coluna-sequencia {
-    position: absolute;
-    width: var(--mc-stroke-1);
-    height: var(--mc-stroke-1);
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .habitos-tabela tbody tr {
-    row-gap: var(--mc-space-4);
-    padding: var(--mc-space-8) 0 var(--mc-space-4);
-    border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
-  }
-  .habitos-tabela tbody th,
-  .habitos-tabela tbody td {
-    border: 0;
-  }
-  .habitos-tabela tbody th {
-    grid-column: 1 / -1;
-    padding: 0 var(--mc-space-12);
-  }
-  /* A sequência vai logo abaixo do nome, alinhada com ele. */
-  .habitos-tabela tbody .habito-sequencia {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    padding: 0 var(--mc-space-12) 0
-      calc(var(--mc-space-12) + var(--mc-size-40) + var(--mc-space-14));
-    text-align: left;
-  }
-  .habitos-tabela .habito-sequencia-conteudo {
-    width: auto;
-  }
-  .habitos-tabela tbody td:not(.habito-sequencia) {
-    grid-row: 3;
-  }
-  .habitos-tabela .habito-caixa {
-    width: 100%;
-  }
-}
-/* Havendo lugar, ela fica à direita do nome. */
-@container habitos (min-width: 480px) and (max-width: 699px) {
-  .habitos-tabela tbody th {
-    grid-column: 1 / span 5;
-  }
-  .habitos-tabela tbody .habito-sequencia {
-    grid-row: 1;
-    grid-column: 6 / -1;
-    padding: 0 var(--mc-space-12) 0 0;
-    align-self: center;
-    text-align: right;
-  }
-  /* Em duas colunas, "Começa em" com o dia quebra em vez de passar da borda. */
-  .habitos-tabela tbody .habito-sequencia--estreia {
-    white-space: normal;
-  }
-  .habitos-tabela tbody td:not(.habito-sequencia) {
-    grid-row: 2;
-  }
-}
-
-/* Com o bloco muito estreito, o total do mês desce e as barras da meta continuam à vista. */
-@container habitos (max-width: 479px) {
-  .bloco--cabecalho.habitos-mes .bloco-cabecalho {
-    flex-wrap: wrap;
-    height: auto;
-    padding: var(--mc-space-12) 0;
-  }
-  .habitos-mes .bloco-cabecalho .bloco-contador {
-    flex: 1 0 100%;
-  }
-  .habitos-meta li {
-    grid-template-columns: 18px minmax(0, 144px) minmax(40px, 1fr) auto;
-    gap: var(--mc-space-8);
-  }
-  .habito-contagem {
-    min-width: 0;
-  }
-}
-
-@media (max-width: 719px) {
-  /* Na célula estreita, o número sobe para não encostar na contagem. */
-  .habito-mes .habito-dia-do-mes {
-    height: 44px;
-    padding-top: var(--mc-space-4);
-    vertical-align: top;
   }
 }
 
@@ -889,5 +540,1088 @@ button.habito-caixa:focus-visible,
   .habito-janela .dialogo-salvar {
     min-width: 0;
     flex: 1;
+  }
+  /* Sete em uma linha ficam com 28 cada e o nome do dia encosta na borda. */
+  .habito-janela .habito-dias {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* A cena ocupa o topo inteiro. A grade só depende do espaço que sobrou depois do menu. */
+.habitos {
+  container-name: rotina;
+  container-type: inline-size;
+  padding-bottom: var(--mc-space-64);
+}
+.habitos-cabecalho {
+  align-items: center;
+}
+.habitos-data {
+  margin-right: auto;
+}
+.habitos-cabecalho .acao-do-cabecalho {
+  margin-inline-start: 0;
+}
+.habitos-cabecalho p:first-letter {
+  text-transform: uppercase;
+}
+.habitos-cabecalho button {
+  border-radius: var(--mc-radius-pilula);
+}
+/* Os rótulos não deslocam o sino quando a fonte chega. */
+.habitos-cabecalho > .botao {
+  min-width: 136px;
+}
+.habitos-meta,
+.habito-cena,
+.habito-selo-postal,
+.habito-provador {
+  position: relative;
+  isolation: isolate;
+  background: var(--mc-acao-suave);
+  border-radius: var(--mc-radius-24);
+}
+.habitos-meta {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+}
+.habito-saudacao {
+  width: 46%;
+  padding: var(--mc-space-24) 0 var(--mc-space-24) var(--mc-space-40);
+  overflow-wrap: anywhere;
+}
+.habito-saudacao h2 {
+  font: var(--mc-type-entrada-frase);
+  letter-spacing: var(--mc-type-destaque-tracking);
+  margin: 0;
+  text-wrap: balance;
+}
+.habito-saudacao p {
+  font: var(--mc-type-introducao);
+  margin: var(--mc-space-10) 0 0;
+}
+.habitos-meta-barra {
+  display: block;
+  appearance: none;
+  height: 9px;
+  width: min(90%, 336px);
+  margin-top: var(--mc-space-18);
+  border: 0;
+  border-radius: var(--mc-radius-pilula);
+  overflow: hidden;
+  background: var(--mc-superficie-painel);
+  accent-color: var(--mc-acao-horizonte);
+}
+.habitos-meta-barra::-webkit-progress-bar {
+  background: var(--mc-superficie-painel);
+}
+.habitos-meta-barra::-webkit-progress-value {
+  background: var(--mc-acao-horizonte);
+  border-radius: var(--mc-radius-pilula);
+}
+.habitos-meta-barra::-moz-progress-bar {
+  background: var(--mc-acao-horizonte);
+}
+.habito-enseada {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.habito-paisagem img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.habito-enseada img {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(55%, 680px);
+  height: 100%;
+}
+.habito-amigo {
+  background: transparent;
+  position: absolute;
+  right: min(15%, 188px);
+  bottom: 0;
+  width: min(34%, 301px);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.habito-retrato {
+  display: block;
+  position: relative;
+  aspect-ratio: 272 / 208;
+}
+.habito-retrato img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.habito-retrato img:where(:first-child) {
+  transform-origin: 17% 86%;
+}
+.habitos-discretos {
+  min-height: 128px;
+}
+.habitos-discretos .habito-saudacao {
+  width: 100%;
+}
+.habitos-discretos h2 {
+  font: var(--mc-type-janela);
+}
+.habitos-discretos p {
+  margin-top: var(--mc-space-4);
+  font: var(--mc-type-linha);
+}
+.habitos-discretos progress {
+  margin-top: var(--mc-space-12);
+}
+.habitos-blocos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(314px, 31.5%);
+  align-items: start;
+  gap: var(--mc-space-32);
+  margin-top: var(--mc-space-20);
+}
+.habitos-blocos > div {
+  min-width: 0;
+}
+.habitos-meta + .tela-estado {
+  margin-top: var(--mc-space-20);
+}
+.habitos-pendencias:not(:empty),
+.habitos-desatualizados,
+.habitos > .erro {
+  margin-bottom: var(--mc-space-32);
+}
+.habitos-rotina {
+  container-name: semana;
+  container-type: inline-size;
+}
+.habito-tarja,
+.habito-rodape,
+.habito-setas,
+.habito-link,
+.habito-meta-linha > div,
+.habito-contagem > span,
+.habito-resumo,
+.habito-visibilidade {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+.habito-tarja {
+  min-height: 64px;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+}
+.habito-tarja h2 {
+  font: var(--mc-type-secao);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.habito-periodo {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha);
+}
+.habito-setas {
+  margin-left: auto;
+  gap: 0;
+}
+.habito-setas button,
+.habito-meta-linha button,
+.habito-link,
+.habito-retorno button,
+.habito-aviso-externo button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-acao);
+  background: transparent;
+  min-height: 40px;
+  min-width: 40px;
+  border: 0;
+  border-radius: var(--mc-radius-12);
+  padding: 0;
+  cursor: pointer;
+}
+.habito-retorno button,
+.habito-aviso-externo button {
+  flex: none;
+}
+.habito-papel {
+  background: var(--mc-superficie-painel);
+  border-radius: var(--mc-radius-20);
+  padding: 0 var(--mc-space-20);
+  box-shadow: var(--mc-shadow-painel);
+}
+.habitos-tabela {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+.habitos-tabela th,
+.habitos-tabela td {
+  padding: 0;
+  vertical-align: middle;
+}
+.habitos-tabela thead th {
+  height: 68px;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.habitos-tabela .habitos-coluna-nome,
+.habitos-tabela tbody th {
+  width: 31%;
+  text-align: left;
+}
+.habitos-tabela .habitos-coluna-meta {
+  width: 112px;
+  text-align: left;
+  padding-left: var(--mc-space-10);
+}
+.habitos-tabela thead [aria-current] {
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-legenda-forte);
+}
+.habitos-numero {
+  display: block;
+  font: var(--mc-type-acao);
+}
+.habitos-tabela tbody tr {
+  height: 76px;
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.habito-nome {
+  padding: var(--mc-space-12) 0;
+  gap: var(--mc-space-10);
+}
+.habito-nome .habito-icone {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--mc-radius-14);
+}
+.habito-sequencia {
+  display: block;
+  font: var(--mc-type-legenda);
+  color: var(--mc-texto-apoio);
+  overflow-wrap: anywhere;
+}
+.habito-dia-curto {
+  display: none;
+}
+.habitos-tabela .habito-circulo--marcado {
+  color: var(--mc-acao-horizonte);
+  background: var(--mc-acao-suave);
+}
+.habitos-tabela .habito-nome .habito-icone--steps {
+  color: var(--mc-estado-prazo);
+  background: var(--mc-superficie-alerta);
+}
+.habitos-tabela .habito-nome .habito-icone--sprout {
+  color: var(--mc-estado-confirmado);
+  background: var(--mc-superficie-confirmada);
+}
+.habitos-tabela .habito-editar {
+  font: var(--mc-type-chamada);
+}
+.habitos-tabela .habito-circulo--passado {
+  background: var(--mc-superficie-janela);
+}
+.habitos-tabela .habito-circulo--hoje {
+  width: 36px;
+  height: 36px;
+}
+.habitos-tabela .habito-sequencia {
+  margin-top: var(--mc-space-2);
+}
+.habitos small {
+  white-space: normal;
+}
+.habitos-tabela .habito-circulo--hoje {
+  border: var(--mc-stroke-2) solid var(--mc-acao-horizonte);
+}
+.habitos-tabela .habito-circulo--futuro {
+  border: var(--mc-stroke-1) dashed var(--mc-controle-contorno);
+  background: transparent;
+}
+.habitos-tabela .habito-circulo--antes {
+  background: transparent;
+}
+.habito-meta-linha > div {
+  justify-content: flex-end;
+  gap: var(--mc-space-4);
+}
+.habito-contagem {
+  min-width: 64px;
+  font: var(--mc-type-legenda-forte);
+  color: var(--mc-texto-principal);
+  text-align: center;
+}
+.habito-contagem > span {
+  justify-content: center;
+  gap: var(--mc-space-2);
+}
+.habito-contagem small {
+  display: block;
+  font: var(--mc-type-metadado);
+  color: var(--mc-acao-horizonte);
+}
+.habito-rodape {
+  min-height: 60px;
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  justify-content: space-between;
+  font: var(--mc-type-legenda);
+  color: var(--mc-texto-apoio);
+}
+.habito-link,
+.habito-retorno .habito-link,
+.habito-aviso-externo button {
+  color: var(--mc-acao-horizonte);
+}
+.habito-link:hover {
+  text-decoration: underline;
+}
+.habitos-mes .habito-papel {
+  padding: var(--mc-space-12) var(--mc-space-14);
+}
+.habito-mes {
+  margin: 0;
+  border-spacing: var(--mc-space-4);
+}
+.habito-dia-do-mes[aria-haspopup] {
+  cursor: pointer;
+}
+.habito-dia-do-mes[aria-haspopup]:hover {
+  box-shadow: var(--mc-shadow-caixa);
+}
+.habito-passo--0 .habito-fundo {
+  display: none;
+}
+.habito-quantos {
+  right: var(--mc-space-4);
+  bottom: var(--mc-space-2);
+  font: var(--mc-type-mini);
+}
+.habito-passo--3,
+.habito-passo--4 {
+  background: var(--mc-acao-horizonte);
+  color: var(--mc-texto-sobre-acao);
+}
+.habito-legenda {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--mc-space-4);
+  margin: 0;
+}
+.habito-amostra {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--mc-radius-4);
+  font: var(--mc-type-controle);
+}
+.habitos-mes .habito-rodape {
+  border: 0;
+}
+.habitos-mes .habito-link {
+  gap: 0;
+  font: var(--mc-type-legenda-forte);
+}
+.habito-selo-postal {
+  display: block;
+  width: 86px;
+  height: 60px;
+  flex: none;
+  background: var(--mc-acao-suave);
+  border: var(--mc-stroke-2) dashed var(--mc-superficie-painel);
+  outline: var(--mc-stroke-2) solid var(--mc-superficie-painel);
+  border-radius: var(--mc-radius-4);
+  transform: rotate(-6deg);
+  box-shadow: var(--mc-shadow-livro);
+}
+.habito-paleta img {
+  border-radius: 50%;
+  box-shadow: var(--mc-shadow-caixa);
+}
+:is(.habito-enseada, .habito-paisagem) img + img,
+[data-mc-theme="grafite"] :is(.habito-enseada, .habito-paisagem) img:where(:first-child) {
+  display: none;
+}
+.habito-selo-postal .habito-enseada img {
+  width: 200%;
+}
+.habito-postais {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.habito-postal {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: var(--mc-space-16);
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  padding: var(--mc-space-16) var(--mc-space-8);
+  cursor: pointer;
+  color: var(--mc-texto-apoio);
+  background: transparent;
+  font: var(--mc-type-legenda);
+  overflow-wrap: anywhere;
+}
+.habito-postal strong {
+  display: block;
+  font: var(--mc-type-chamada);
+  color: var(--mc-texto-principal);
+}
+.habito-postal > svg {
+  flex: none;
+  margin-left: auto;
+}
+div.habito-postal {
+  cursor: default;
+}
+button.habito-postal:hover strong {
+  text-decoration: underline;
+}
+.habito-cartao {
+  margin: var(--mc-space-16) var(--mc-space-8);
+  padding: var(--mc-space-12);
+  border-radius: var(--mc-radius-4);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-livro);
+}
+.habito-cena {
+  aspect-ratio: 1.7;
+  border-radius: var(--mc-radius-4);
+}
+.habito-cena .habito-enseada img {
+  width: 120%;
+  right: -4%;
+}
+.habito-cena .habito-retrato {
+  width: 65%;
+  position: absolute;
+  bottom: 0;
+  left: 3%;
+}
+
+.habito-provador .habito-retrato {
+  width: min(50%, 210px);
+  margin: auto;
+}
+.habito-cartao h3 {
+  font: var(--mc-type-secao);
+  margin: var(--mc-space-12) 0 0;
+}
+.habito-cartao p {
+  margin: var(--mc-space-4) 0;
+  overflow-wrap: anywhere;
+}
+.habito-resumo {
+  padding: var(--mc-space-8) 0;
+  overflow-wrap: anywhere;
+}
+.habito-resumo .habito-contagem {
+  margin-left: auto;
+}
+.habito-ano {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: var(--mc-space-8);
+}
+.habito-ano button {
+  display: grid;
+  text-align: left;
+  font: var(--mc-type-legenda);
+  padding: var(--mc-space-12);
+  color: var(--mc-texto-principal);
+  border: 0;
+  border-radius: var(--mc-radius-12);
+  background: var(--mc-acao-suave);
+  cursor: pointer;
+}
+.habitos button:disabled {
+  color: var(--mc-texto-discreto);
+  cursor: default;
+}
+.habito-ano button:disabled {
+  background: var(--mc-superficie-botao);
+  color: var(--mc-texto-discreto);
+}
+.habito-visibilidade {
+  font: var(--mc-type-acao);
+  min-height: 44px;
+}
+.grupo.habito-paleta {
+  margin: var(--mc-space-8) 0;
+}
+.habito-paleta legend {
+  font: var(--mc-type-acao);
+  padding: 0;
+  margin-bottom: var(--mc-space-4);
+}
+.habito-paleta .selecao {
+  position: relative;
+  cursor: pointer;
+  margin: 0 var(--mc-space-4) var(--mc-space-4) 0;
+}
+.habito-paleta:disabled .selecao {
+  cursor: not-allowed;
+}
+/* O rádio ocupa a opção inteira. O visto no rótulo já indica a seleção. */
+.habito-paleta .selecao-caixa {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.habito-paleta .selecao-marca {
+  display: none;
+}
+.habito-paleta .selecao input {
+  border-radius: var(--mc-radius-pilula);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  box-shadow: none;
+  cursor: inherit;
+  background: var(--mc-superficie-botao);
+}
+.habito-paleta .selecao-caixa + span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-4);
+  padding: var(--mc-space-8) var(--mc-space-10);
+  font: var(--mc-type-legenda);
+  letter-spacing: var(--mc-type-legenda-tracking);
+}
+.habito-paleta .selecao:has(input:checked:enabled) {
+  color: var(--mc-acao-horizonte);
+}
+.habito-paleta input:focus-visible,
+.habitos button:focus-visible,
+.habito-consulta button:focus-visible,
+.habito-aviso-externo button:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.habito-paleta .selecao input:checked {
+  border: var(--mc-stroke-2) solid var(--mc-acao-horizonte);
+  background: var(--mc-acao-suave);
+}
+.habito-retorno,
+.habito-aviso-externo {
+  position: fixed;
+  top: var(--mc-space-16);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - var(--mc-space-32));
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  z-index: 20;
+  padding: var(--mc-space-6) var(--mc-space-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  box-shadow: var(--mc-shadow-flutuante);
+  border-radius: var(--mc-radius-14);
+  font: var(--mc-type-acao);
+  overflow-wrap: anywhere;
+}
+.habito-retorno .habito-retrato {
+  width: 52px;
+  flex: none;
+}
+.habito-retorno > span[role] {
+  max-width: 36ch;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--mc-linhas-retorno-habito);
+}
+.habito-setas button:enabled:hover,
+.habito-meta-linha button:enabled:hover,
+.habito-ano button:enabled:hover {
+  background: var(--mc-superficie-botao);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .habito-aceno {
+    animation: habito-acenar var(--mc-curva-padrao);
+    animation-duration: calc(2 * var(--mc-duracao-dialogo) + var(--mc-duracao-rapida) / 2);
+  }
+  .habito-retorno {
+    animation: habito-confirmar var(--mc-duracao-dialogo) var(--mc-curva-padrao);
+  }
+}
+@keyframes habito-acenar {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  65% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes habito-confirmar {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-1 * var(--mc-space-8)));
+  }
+}
+@container rotina (max-width: 1000px) {
+  .habitos-blocos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mc-space-12);
+  }
+  .habito-saudacao h2 {
+    font: var(--mc-type-entrada-chamada);
+  }
+  .habito-amigo {
+    right: 9%;
+    width: min(42%, 280px);
+  }
+  .habito-enseada img {
+    width: 620px;
+    max-width: none;
+    right: -8%;
+  }
+}
+@container semana (max-width: 780px) {
+  .habitos-tabela,
+  .habitos-tabela tbody {
+    display: block;
+  }
+  .habitos-tabela thead {
+    position: absolute;
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .habitos-tabela tbody tr {
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: center;
+    padding: var(--mc-space-6) 0 var(--mc-space-12);
+  }
+  .habitos-tabela tbody tr:first-child {
+    border: 0;
+  }
+  .habitos-tabela tbody th {
+    grid-row: 1;
+    grid-column: 1 / 6;
+    width: auto;
+    padding-right: var(--mc-space-20);
+  }
+  .habitos-tabela .habito-meta-linha {
+    grid-row: 1;
+    grid-column: 6 / 8;
+    justify-self: end;
+  }
+  .habito-dia-curto {
+    display: block;
+    color: var(--mc-texto-apoio);
+    font: var(--mc-type-metadado);
+  }
+  .habito-dia-curto span {
+    display: none;
+  }
+  .habitos-tabela .habito-caixa {
+    display: flex;
+    width: 100%;
+  }
+  .habitos-rotina .habito-papel {
+    padding: 0 var(--mc-space-10);
+  }
+  .habito-nome .habito-icone {
+    width: 36px;
+    height: 36px;
+  }
+}
+@container rotina (max-width: 620px) {
+  .habitos-cabecalho {
+    gap: var(--mc-space-8);
+    margin-bottom: var(--mc-space-16);
+  }
+  .habitos-data {
+    container-name: data-habito;
+    container-type: inline-size;
+    flex: 1;
+    min-width: 110px;
+  }
+  .habitos-cabecalho h1 {
+    font: var(--mc-type-janela);
+  }
+  .habitos-cabecalho p {
+    font: var(--mc-type-metadado);
+  }
+  .habitos-cabecalho .habito-personalizar span {
+    display: none;
+  }
+  .habitos-cabecalho .habito-personalizar {
+    flex: none;
+    width: 42px;
+    min-width: 42px;
+    padding: 0;
+  }
+  .habitos-cabecalho [data-comando="habitos.novo"] {
+    flex: none;
+  }
+  .habitos-cabecalho button {
+    flex: 1;
+    padding-left: var(--mc-space-8);
+    padding-right: var(--mc-space-8);
+  }
+  .habitos-meta {
+    min-height: 162px;
+    border-radius: var(--mc-radius-18);
+  }
+  .habito-amigo {
+    width: min(50%, 210px);
+    right: 0;
+  }
+  .habito-enseada img {
+    width: 502px;
+    max-width: none;
+    right: -68px;
+    left: auto;
+  }
+  .habito-saudacao {
+    width: 50%;
+    padding: var(--mc-space-16) 0 var(--mc-space-16) var(--mc-space-16);
+  }
+  .habito-saudacao h2 {
+    font: var(--mc-type-secao);
+  }
+  .habito-saudacao p {
+    font: var(--mc-type-linha);
+    margin-top: var(--mc-space-6);
+  }
+  .habito-saudacao progress {
+    margin-top: var(--mc-space-10);
+  }
+  .habitos-discretos {
+    min-height: 0;
+  }
+  .habitos-discretos .habito-saudacao {
+    width: 100%;
+  }
+  .habito-periodo {
+    font: var(--mc-type-legenda);
+  }
+  .habito-rodape,
+  .habito-rodape button {
+    font: var(--mc-type-legenda-forte);
+  }
+  .habito-rodape {
+    padding: var(--mc-space-4) var(--mc-space-8);
+  }
+  .habitos-mes .habito-papel {
+    padding: var(--mc-space-10) var(--mc-space-8);
+  }
+}
+@container semana (max-width: 360px) {
+  .habitos-rotina .habito-papel {
+    padding: 0 var(--mc-space-2);
+  }
+  .habito-nome {
+    padding-left: var(--mc-space-6);
+    gap: var(--mc-space-6);
+  }
+  .habito-contagem {
+    min-width: 56px;
+  }
+  .habito-titulo .habito-editar {
+    font: var(--mc-type-acao);
+  }
+  .habitos-tabela tbody th {
+    padding-right: var(--mc-space-32);
+  }
+}
+@media (min-width: 1001px) {
+  /* As setas e a legenda ficam à esquerda do assistente e do botão Capturar. */
+  .habitos-mes > .habito-tarja,
+  .habitos-mes > .habito-rodape {
+    padding-inline-end: var(--mc-space-48);
+  }
+  .habito-postais .habito-postal {
+    padding-inline-end: calc(var(--mc-space-64) + var(--mc-space-48));
+  }
+}
+@media (max-width: 1000px) {
+  .habitos {
+    padding-bottom: calc(var(--mc-space-64) * 3);
+  }
+  .habitos :is(button, [tabindex], input) {
+    scroll-margin-block: calc(2 * var(--mc-space-64));
+  }
+}
+
+.habitos-meta .habito-enseada {
+  left: 46%;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  mask-image: var(--mc-mascara-enseada);
+}
+.habitos-meta .habito-enseada img {
+  width: 620px;
+  max-width: none;
+  right: 0;
+}
+[data-mc-theme="grafite"] :is(.habito-enseada, .habito-paisagem) img + img {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-mc-theme]))
+    :is(.habito-enseada, .habito-paisagem)
+    img:where(:first-child) {
+    display: none;
+  }
+  :root:where(:not([data-mc-theme])) :is(.habito-enseada, .habito-paisagem) img + img {
+    display: block;
+  }
+}
+@container rotina (max-width: 1000px) {
+  .habitos-meta .habito-enseada img {
+    right: -12%;
+  }
+}
+@container rotina (max-width: 620px) {
+  .habitos-meta .habito-enseada img {
+    width: 502px;
+    right: -112px;
+  }
+  .habitos-cabecalho .habito-personalizar {
+    gap: 0;
+  }
+}
+/* A largura livre para a data também depende de quais botões mostram texto. */
+@container data-habito (max-width: 190px) {
+  .habitos-data p {
+    min-height: 2lh;
+  }
+}
+@container rotina (max-width: 370px) {
+  .habitos-cabecalho {
+    gap: var(--mc-space-4);
+  }
+  .habitos-cabecalho [data-comando="habitos.novo"] span {
+    display: none;
+  }
+  .habitos-cabecalho [data-comando="habitos.novo"] {
+    width: 44px;
+    min-width: 44px;
+    gap: 0;
+  }
+  .habito-tarja h2 {
+    font: var(--mc-type-subtitulo);
+  }
+  .habito-tarja {
+    gap: var(--mc-space-2);
+  }
+  .habito-periodo {
+    font: var(--mc-type-metadado);
+  }
+}
+
+/* Painel. O total fica fora da grade para não se repetir em cada cartão. */
+.habitos-do-painel .bloco-acao {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 9em;
+}
+.habitos-andamento {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 0;
+  white-space: normal;
+}
+.habitos-mosaico {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mc-space-8);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.habitos-mosaico > li {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.habitos-mosaico > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.habito-no-painel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  min-width: 0;
+  min-height: var(--mc-size-44);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-legenda);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  background: var(--mc-superficie-painel);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-16);
+  cursor: pointer;
+  transition: transform var(--mc-duracao-rapida) var(--mc-curva-padrao);
+}
+.habito-no-painel:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.habito-no-painel[aria-pressed="true"] {
+  background: var(--mc-acao-suave);
+  border-color: var(--mc-acao-horizonte);
+}
+.habito-no-painel[data-folga="true"] {
+  border-style: dashed;
+  border-color: var(--mc-texto-apoio);
+}
+.habito-no-painel:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-acao-horizonte);
+  outline-offset: var(--mc-foco-distancia);
+}
+@media (hover: hover) {
+  .habito-no-painel:enabled:hover {
+    border-color: var(--mc-acao-horizonte);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-mc-reduzir-movimento]) .habito-no-painel:enabled:active:not(:focus-visible) {
+    transform: scale(var(--mc-escala-pressionado));
+  }
+}
+.habito-paisagem {
+  position: relative;
+  height: clamp(62px, 20cqi, 82px);
+  flex: none;
+}
+.habito-no-painel-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--mc-space-2);
+  min-width: 0;
+  padding: var(--mc-space-6) var(--mc-space-10) var(--mc-space-8);
+}
+.habito-nome-painel {
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+.habito-placar {
+  display: flex;
+  gap: var(--mc-space-8);
+  align-items: center;
+  flex-wrap: wrap;
+  font: var(--mc-type-legenda-forte);
+  font-variant-numeric: tabular-nums;
+  color: var(--mc-texto-apoio);
+}
+.habito-tracos {
+  display: flex;
+  gap: var(--mc-space-3);
+  flex: 1 1 44px;
+  max-width: 144px;
+}
+.habito-traco {
+  flex: 1;
+  height: 4px;
+  background: var(--mc-superficie-divisor);
+  border-radius: var(--mc-radius-pilula);
+}
+.habito-tracos [data-cheio="true"] {
+  background: var(--mc-acao-horizonte);
+}
+.habito-sinal {
+  position: absolute;
+  top: var(--mc-space-8);
+  right: var(--mc-space-8);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mc-superficie-janela);
+  color: var(--mc-texto-principal);
+}
+.habito-no-painel[aria-pressed="true"] .habito-sinal {
+  background: var(--mc-acao-horizonte);
+  color: var(--mc-texto-sobre-acao);
+}
+.habito-sinal .habito-selo {
+  right: -4px;
+  bottom: -4px;
+  padding: var(--mc-space-2);
+}
+.habitos-mosaico [data-ilustrado="false"] .habito-no-painel:enabled .habito-no-painel-texto {
+  padding-right: var(--mc-size-44);
+}
+.habito-fonte:not(:empty) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  padding: var(--mc-space-6);
+  text-align: center;
+  font: var(--mc-type-linha-forte);
+  color: var(--mc-texto-principal);
+  background: var(--mc-acao-suave);
+  border: var(--mc-stroke-1) solid var(--mc-acao-horizonte);
+  border-radius: var(--mc-radius-16);
+}
+/* Acompanhar tanto a largura do perfil quanto a ampliação das letras. */
+@container habitos-bloco (min-width: 19em) {
+  .habitos-mosaico > li[data-ilustrado="true"]:last-child:nth-child(odd) .habito-no-painel {
+    flex-direction: row-reverse;
+    min-height: clamp(84px, 24cqi, 110px);
+  }
+  .habitos-mosaico > li:last-child:nth-child(odd) .habito-paisagem {
+    width: 55%;
+    height: auto;
+    mask-image: var(--mc-mascara-enseada);
+  }
+}
+@container habitos-bloco (max-width: 340px) {
+  .habito-nome-painel {
+    font: var(--mc-type-linha-forte);
+  }
+}
+@container habitos-bloco (width < 19em) {
+  .habitos-mosaico {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .habito-paisagem {
+    height: clamp(88px, 38cqi, 164px);
   }
 }

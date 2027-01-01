@@ -21,9 +21,11 @@ import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "
 import { paginaTemNonce } from "../nonce-da-pagina.ts";
 import { ACOES_DA_AGENDA } from "./acoes-da-agenda.tsx";
 import { AvisoDoCofreDeTeste } from "./ambiente-de-uso.tsx";
-import { Assinatura } from "./assinatura.tsx";
 import { DESTINOS_NA_TELA } from "./destinos-na-tela.ts";
 import { ENDERECOS } from "./enderecos.ts";
+import { menuSection } from "./menu-ajustes.tsx";
+import { ProvedorDoMenu } from "./menu-estado.tsx";
+import { MenuDaCasca, telasDaEstrutura } from "./menu-lateral.tsx";
 import {
   ACOES_DA_BARRA_DE_TAREFAS,
   ACOES_DAS_TAREFAS,
@@ -57,6 +59,14 @@ const TelaDoCofre = lazy(() =>
   import("@app/cofre/interface").then(({ TelaDoCofre }) => ({ default: TelaDoCofre })),
 );
 
+/** Só quem veio da configuração tem o caminho de volta. As duas marcas são fixas. */
+function voltaAConfiguracao() {
+  const marcas = new URLSearchParams(window.location.search);
+  if (marcas.get("origem") !== "onboarding") return undefined;
+  const destino = marcas.get("de") === "app" ? "/primeiro-acesso?origem=app" : "/primeiro-acesso";
+  return () => window.location.assign(destino);
+}
+
 function CofreSobDemanda() {
   const [aberta, setAberta] = useState<boolean>();
   // A primeira pintura avisa que está carregando. Só mostra ações quando já podem responder.
@@ -75,7 +85,7 @@ function CofreSobDemanda() {
   return aberta ? (
     <Suspense fallback={espera}>
       <AvisoDoCofreDeTeste />
-      <TelaDoCofre />
+      <TelaDoCofre voltarAoOnboarding={voltaAConfiguracao()} />
     </Suspense>
   ) : (
     espera
@@ -125,17 +135,19 @@ export function EstruturaDaCasca({
   const comCofre = abrirCofre ? [...telas, COFRE] : telas;
   const estrutura = (
     <ProvedorDaAcaoDoCabecalho acao={<SinoDaCasca />}>
-      <Estrutura
-        telas={nasCapturas ? [...comCofre, CAPTURAS] : comCofre}
-        primeiroAcesso={primeiroAcesso}
-        secoes={secoes}
-        blocosDosAjustes={BLOCOS}
-        Rodape={RodapeDaConta}
-        nome={produto.nome}
-        marca={<Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />}
-        navegacao={navegacao}
-        busca={<Busca icones={ICONES_NA_BUSCA} comandos={comandos} />}
-      />
+      <ProvedorDoMenu telas={[...comCofre, CAPTURAS]}>
+        <Estrutura
+          telas={telasDaEstrutura(nasCapturas ? [...comCofre, CAPTURAS] : comCofre)}
+          primeiroAcesso={primeiroAcesso}
+          secoes={[...secoes, menuSection]}
+          blocosDosAjustes={BLOCOS}
+          Rodape={RodapeDaConta}
+          nome={produto.nome}
+          marca={<MenuDaCasca />}
+          navegacao={navegacao}
+          busca={<Busca icones={ICONES_NA_BUSCA} comandos={comandos} />}
+        />
+      </ProvedorDoMenu>
     </ProvedorDaAcaoDoCabecalho>
   );
   return (

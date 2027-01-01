@@ -31,6 +31,8 @@ public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case capaLer
     case capaGuardarNativa(id: UUID, transferencia: UUID, versao: Int, focoX: Int, focoY: Int)
     case areasLer
+    case menuLer
+    case menuGuardar(preferencia: Data)
     case capaGuardar(id: UUID, versao: Int, focoX: Int, focoY: Int, tipo: String, bytes: Data)
     case ler(leitura: UUID?, pagina: Int)
     case recuperar
@@ -121,6 +123,16 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case abrirDriveGoogle
     case abrirAgendaGoogle
     case abrirCriacaoDeConta
+    case abrirConfirmacaoDeEmail
+    case abrirConexoes
+    /// A entrada dentro do app (ADR 0141). A senha passa em memória: sem cópia, fila ou registro.
+    case entradaDoApp
+    case entrarComSenha(PedidoComSenha)
+    case criarConta(PedidoComSenha)
+    case recuperarSenha(email: String, desafio: DesafioRespondido?)
+    /// A chave colada no app (ADR 0145). Como a senha: em memória, sem cópia, fila ou registro.
+    case conectarPorChave(PedidoComChave)
+    case abrirDocumento(DocumentoDoApp)
     case copia(PedidoDaCopiaNaPonte)
     case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
@@ -207,6 +219,7 @@ public enum Ponte {
         "curso": ["id": formatoDeIdentificador],
         "previaDoPlano": ["pedido": #"[\s\S]{1,100000}"#],
         "perguntaLivre": ["id": formatoDeIdentificador, "pergunta": #"[\s\S]{1,2000}"#],
+        "procurarCapas": ["title": #"[\s\S]{1,200}"#, "author": #"[\s\S]{1,200}"#, "isbn": "[0-9Xx -]{9,20}"],
         "previaDaRegra": ["model": #"[a-z]+\.[a-z_]+"#, "scope": #"[\s\S]{1,2000}"#],
         "catalogoClickUp": ["conexao": formatoDeIdentificador],
         "calendariosDoGoogle": ["conexao": formatoDeIdentificador],
@@ -260,6 +273,7 @@ public enum Ponte {
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "mesDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
         "nota": ["id": formatoDeIdentificador],
         "versoesDaNota": ["id": formatoDeIdentificador],
         "notas": ["notebook": "quick|" + formatoDeIdentificador, "archived": "true|false"],
@@ -277,7 +291,7 @@ public enum Ponte {
         "arquivosGoogle", "eventosDoGoogle", "fotoDoParticipante", "itensDoProjeto", "materiaisRecentes",
         "registrosVinculaveis", "situacaoDoCofre", "configuracaoCriacaoClickUp",
         "pessoasComentarioClickUp", "historicoDeDelegacoesDoProjeto",
-        "perguntaLivre", "leituraAgendaGoogle", "transcricaoDaOcorrencia",
+        "perguntaLivre", "leituraAgendaGoogle", "transcricaoDaOcorrencia", "procurarCapas",
     ]
     /// Vão sozinhas só quando pedem a estimativa do custo, que abre outra transação no serviço.
     private static let foraDoLoteComEstimativa: Set<String> = ["resumoDaReuniao", "sugestoesDaReuniao"]
@@ -336,9 +350,10 @@ public enum Ponte {
             item["request_id"] = sozinha["request_id"]
             return item
         }
-        var resposta: [String: Any] = ["contract": contrato, "ok": true, "data": itens]
-        resposta["server_time"] = respostas.lazy.compactMap(\.hora).first
-        return resposta
+        // Não se chama "resposta": o Xcode 26 leria a chamada da função, acima, como esta variável.
+        var envelope: [String: Any] = ["contract": contrato, "ok": true, "data": itens]
+        envelope["server_time"] = respostas.lazy.compactMap(\.hora).first
+        return envelope
     }
 
     /// O que a pessoa lê quando o serviço é deste Mac e não responde: não é a internet.
@@ -366,6 +381,129 @@ public enum Ponte {
         var acesso = ["status": situacao.estado.rawValue]
         acesso["notice"] = situacao.aviso?.rawValue
         return ["contract": contrato, "ok": true, "access": acesso]
+    }
+
+    public static func resposta(_ recusa: RecusaDaEntrada) -> [String: Any] {
+        var erro: [String: Any] = ["code": recusa.codigo, "message": recusa.mensagem]
+        erro["campo"] = recusa.campo
+        if let desafio = recusa.desafio {
+            erro["desafio"] = ["token": desafio.token, "pergunta": desafio.pergunta]
+        }
+        if let textos = recusa.textos {
+            erro["textos"] = textos.map { ["documento": $0.documento, "versao": $0.versao] as [String: Any] }
+        }
+        return ["contract": contrato, "ok": false, "error": erro]
+    }
+
+    public static func resposta(_ opcoes: OpcoesDaEntrada) -> [String: Any] {
+        switch opcoes {
+        case .recusa(let recusa): return resposta(recusa)
+        case .abertas(let cadastro, let textos, let semEnvio):
+            var dados: [String: Any] = [
+                "cadastro": cadastro ? "aberto" : "fechado",
+                "textos": textos.map { ["documento": $0.documento, "versao": $0.versao] as [String: Any] },
+            ]
+            if semEnvio { dados["envio"] = "desligado" }
+            return ["contract": contrato, "ok": true, "data": dados]
+        }
+    }
+
+    /// Cada campo conferido no tipo e no tamanho. Quem julga o conteúdo é o serviço.
+    private static func conferirEntrada(_ tipo: String, _ pedido: [String: Any]) throws -> PedidoDaPonte {
+        guard campos(pedido, ["contract", "type", "input"]), let dados = pedido["input"] as? [String: Any],
+            let email = digitado(dados["email"], ate: 320)
+        else { throw RecusaDaPonte.campoInvalido }
+        let desafio: DesafioRespondido?
+        if let valor = dados["desafio"] {
+            guard let lido = valor as? [String: Any], campos(lido, ["token", "resposta"]),
+                let token = digitado(lido["token"], ate: 256),
+                let resposta = digitado(lido["resposta"], ate: 64)
+            else { throw RecusaDaPonte.campoInvalido }
+            desafio = DesafioRespondido(token: token, resposta: resposta)
+        } else {
+            desafio = nil
+        }
+        let presentes = Set(dados.keys)
+        if tipo == "recuperarSenha" {
+            guard presentes.isSubset(of: ["email", "desafio"]) else { throw RecusaDaPonte.campoInvalido }
+            return .recuperarSenha(email: email, desafio: desafio)
+        }
+        let nova = tipo == "criarConta"
+        let permitidos: Set<String> = nova
+            ? ["nome", "email", "senha", "aceite", "desafio", "fuso"]
+            : ["email", "senha", "aceite", "desafio"]
+        guard presentes.isSubset(of: permitidos),
+            let senha = digitado(dados["senha"], ate: 1024), !senha.unicodeScalars.contains("\0")
+        else { throw RecusaDaPonte.campoInvalido }
+        var aceite: [String: Int]?
+        if let valor = dados["aceite"] {
+            guard let marcados = valor as? [String: Any], (1...8).contains(marcados.count) else {
+                throw RecusaDaPonte.campoInvalido
+            }
+            aceite = try marcados.reduce(into: [:]) { lidos, marcado in
+                guard casa(marcado.key, "[a-z_]{1,40}"), let versao = versao(marcado.value)
+                else { throw RecusaDaPonte.campoInvalido }
+                lidos[marcado.key] = versao
+            }
+        }
+        if !nova {
+            return .entrarComSenha(PedidoComSenha(email: email, senha: senha, aceite: aceite, desafio: desafio))
+        }
+        guard let nome = digitado(dados["nome"], ate: 400), aceite != nil else {
+            throw RecusaDaPonte.campoInvalido
+        }
+        var fuso: String?
+        if let valor = dados["fuso"] {
+            guard let lido = valor as? String, casa(lido, "[A-Za-z0-9_+/-]{1,64}") else {
+                throw RecusaDaPonte.campoInvalido
+            }
+            fuso = lido
+        }
+        return .criarConta(PedidoComSenha(
+            nome: nome, email: email, senha: senha, aceite: aceite, desafio: desafio, fuso: fuso))
+    }
+
+    /// A forma da chave quem julga é o serviço: aqui só o tipo e o tamanho de cada campo.
+    private static func conferirChave(_ pedido: [String: Any]) throws -> PedidoComChave {
+        guard campos(pedido, ["contract", "type", "input"]), let dados = pedido["input"] as? [String: Any],
+            Set(dados.keys).subtracting(["reconectar", "trazer"]) == ["servico", "chave", "permissoes"],
+            let servico = dados["servico"] as? String, casa(servico, "[a-z]{1,32}"),
+            let chave = digitado(dados["chave"], ate: 400), !chave.unicodeScalars.contains("\0"),
+            let permissoes = dados["permissoes"] as? [String], (1...10).contains(permissoes.count),
+            permissoes.allSatisfy({ casa($0, "[a-z_]{1,100}") })
+        else { throw RecusaDaPonte.campoInvalido }
+        var reconectar: String?
+        if let valor = dados["reconectar"] {
+            guard let lido = valor as? String,
+                casa(lido, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+            else { throw RecusaDaPonte.campoInvalido }
+            reconectar = lido
+        }
+        var trazer = false
+        if let valor = dados["trazer"] {
+            // Um número 1 também vira `Bool` na leitura do JSON: só o tipo de sim ou não vale.
+            guard let numero = valor as? NSNumber, CFGetTypeID(numero) == CFBooleanGetTypeID(),
+                numero.boolValue
+            else { throw RecusaDaPonte.campoInvalido }
+            trazer = true
+        }
+        return PedidoComChave(
+            servico: servico, chave: chave, permissoes: permissoes, reconectar: reconectar,
+            trazer: trazer)
+    }
+
+    /// Texto não vazio, contado como a página conta.
+    private static func digitado(_ valor: Any?, ate maximo: Int) -> String? {
+        (valor as? String).flatMap { !$0.isEmpty && $0.utf16.count <= maximo ? $0 : nil }
+    }
+
+    private static func versao(_ valor: Any) -> Int? {
+        // Sim ou não também chega como `NSNumber`, e viraria a versão 1.
+        guard let numero = valor as? NSNumber, CFGetTypeID(numero) != CFBooleanGetTypeID(),
+            numero.doubleValue >= 1, numero.doubleValue <= 1_000_000,
+            numero.doubleValue == numero.doubleValue.rounded()
+        else { return nil }
+        return numero.intValue
     }
 
     /// Só a prévia e a importação do extrato levam um arquivo, e têm folga para 2 MB em base64.
@@ -432,6 +570,18 @@ public enum Ponte {
         case "abrirDriveGoogle": return try semCampos(pedido, .abrirDriveGoogle)
         case "abrirAgendaGoogle": return try semCampos(pedido, .abrirAgendaGoogle)
         case "abrirCriacaoDeConta": return try semCampos(pedido, .abrirCriacaoDeConta)
+        case "abrirConfirmacaoDeEmail": return try semCampos(pedido, .abrirConfirmacaoDeEmail)
+        case "abrirConexoes": return try semCampos(pedido, .abrirConexoes)
+        case "entradaDoApp": return try semCampos(pedido, .entradaDoApp)
+        case "entrarComSenha": return try conferirEntrada("entrarComSenha", pedido)
+        case "criarConta": return try conferirEntrada("criarConta", pedido)
+        case "recuperarSenha": return try conferirEntrada("recuperarSenha", pedido)
+        case "conectarPorChave": return .conectarPorChave(try conferirChave(pedido))
+        case "abrirDocumento":
+            guard campos(pedido, ["contract", "type", "document"]),
+                let documento = (pedido["document"] as? String).flatMap(DocumentoDoApp.init(rawValue:))
+            else { throw RecusaDaPonte.campoInvalido }
+            return .abrirDocumento(documento)
         case "copia": return .copia(try conferirCopia(pedido))
         case "privada":
             guard campos(pedido, ["contract", "type", "name", "input"]),
@@ -574,6 +724,11 @@ public enum Ponte {
                                       focoX: x.intValue, focoY: y.intValue)
         case "capaLer" where campos(pedido, basicos): return .capaLer
         case "areasLer" where campos(pedido, basicos): return .areasLer
+        case "menuLer" where campos(pedido, basicos): return .menuLer
+        case "menuGuardar" where campos(pedido, basicos.union(["preferencia"])):
+            guard let preferencia = pedido["preferencia"] as? [String: Any], formaDoMenu(preferencia)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .menuGuardar(preferencia: try JSONSerialization.data(withJSONObject: preferencia))
         case "situacao" where campos(pedido, basicos): return .situacao
         case "recuperar" where campos(pedido, basicos): return .recuperar
         case "ler" where campos(pedido, basicos): return .ler(leitura: nil, pagina: 0)
@@ -673,9 +828,24 @@ public enum Ponte {
         Set(objeto.keys) == esperados
     }
 
+    /// Só a forma. As listas fechadas são conferidas ao guardar e pelo serviço.
+    private static func formaDoMenu(_ menu: [String: Any]) -> Bool {
+        let codigo = "[a-z_]{1,32}"
+        func codigos(_ valor: Any?, maximo: Int) -> Bool {
+            guard let lista = valor as? [Any], lista.count <= maximo else { return false }
+            return lista.allSatisfy { texto($0, codigo) }
+        }
+        guard campos(menu, ["format", "menu_shortcuts", "collapsed_groups", "summaries"]),
+              texto(menu["format"], codigo),
+              codigos(menu["menu_shortcuts"], maximo: 5), codigos(menu["collapsed_groups"], maximo: 3),
+              let resumos = menu["summaries"] as? NSNumber else { return false }
+        // Um número 1 também vira `Bool` na leitura do JSON: só o tipo de sim ou não vale.
+        return CFGetTypeID(resumos) == CFBooleanGetTypeID()
+    }
+
     /// A expressão vale para o texto inteiro. Com `^…$`, uma quebra de linha no fim passaria.
     private static func casa(_ texto: String, _ expressao: String) -> Bool {
-        texto.range(of: "\\A(?:\(expressao))\\z", options: .regularExpression) != nil
+        Expressao.casa(texto, expressao)
     }
 
     private static func texto(_ valor: Any?, _ expressao: String) -> Bool {
@@ -746,7 +916,11 @@ public protocol Servico: Sendable {
     /// `operacao` é o envelope de `sync/v1` em JSON.
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
     func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico
+    /// Conecta um serviço pela chave colada. Pede rede: não há fila nem nova tentativa.
+    func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
+    /// A imagem da capa escolhida, pedida pela rota local (ADR 0147).
+    func capa(_ numero: Int, tela: Int) async -> CapaDoServico
 }
 
 public extension Servico {
@@ -764,5 +938,9 @@ public extension Servico {
     func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
         RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "A prévia não está disponível."))
     }
+    func conectarPorChave(_ pedido: PedidoComChave, tela: Int) async -> RespostaDoServico {
+        RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "Não foi possível concluir agora."))
+    }
     func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
+    func capa(_ numero: Int, tela: Int) async -> CapaDoServico { .semImagem(status: 503) }
 }

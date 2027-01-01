@@ -1,3 +1,4 @@
+import { useConsulta } from "@app/cliente/interface";
 import type { CoordenadasDoRecorte } from "@app/ui/recorte-de-imagem";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
@@ -59,4 +60,14 @@ export function useImagemDoProjeto(id: string | null) {
     return () => controle.abort();
   }, [porta, id]);
   return imagem?.id === id ? imagem.dados : null;
+}
+
+export function useArmazenamentoDaCapa() {
+  // Sem armazenamento o envio é recusado, e só o serviço sabe disso: a cópia do Mac não responde
+  // por ele. Sem resposta, sem o sinal ou com a releitura em falha, não há botão.
+  const capaDoPainel = useConsulta<{ photo_available?: unknown } | null>("capaDoPainel", {
+    somenteServico: true,
+    mudaComDia: false,
+  });
+  return !capaDoPainel.erro && capaDoPainel.dados?.photo_available === true;
 }

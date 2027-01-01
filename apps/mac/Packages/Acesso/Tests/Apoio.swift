@@ -128,6 +128,29 @@ final class Emissor: URLProtocol, @unchecked Sendable {
         var contaExcluida = false
         var contaSuspensa = false
         var atraso: TimeInterval = 0
+        /// Os pedidos às rotas do aplicativo, como chegaram.
+        var doAplicativo: [DoAplicativo] = []
+        /// Quando há, é o `data` de `/api/aplicativo/entrada`.
+        var opcoesDaEntrada: Data?
+        /// Quando há, é o que a rota do aplicativo responde, no lugar do código.
+        var recusaDoAplicativo: (status: Int, corpo: String)?
+        /// A conta que o código vale, e a que a rota diz. Diferentes só para o teste.
+        var contaDoCodigo = "conta-a"
+        var contaDita: String?
+        /// O próximo pedido ao aplicativo fica sem resposta, até quem pediu desistir.
+        var segurarOProximo = false
+        var interrompidos = 0
+    }
+
+    struct DoAplicativo: Sendable {
+        let caminho: String
+        let metodo: String
+        let cabecalhos: [String: String]
+        let corpo: Data
+
+        var campos: [String: Any] {
+            (try? JSONSerialization.jsonObject(with: corpo)) as? [String: Any] ?? [:]
+        }
     }
 
     private static let trava = NSLock()
@@ -156,14 +179,25 @@ final class Emissor: URLProtocol, @unchecked Sendable {
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    private var segurado = false
+    override func stopLoading() {
+        if segurado { Self.mudar { $0.interrompidos += 1 } }
+    }
 
     override func startLoading() {
-        var busca = URLComponents()
-        busca.percentEncodedQuery = String(decoding: corpo(), as: UTF8.self)
-        var campos: [String: String] = [:]
-        for item in busca.queryItems ?? [] { campos[item.name] = item.value }
+        // O corpo chega num fluxo, que só se lê uma vez.
+        let recebido = corpo()
         let caminho = request.url?.path
+
+        if let caminho, caminho.hasPrefix("/api/aplicativo/") { return doAplicativo(caminho, recebido) }
+
+        // Só o formulário se lê como busca: outro texto ali derruba o processo dos testes.
+        var campos: [String: String] = [:]
+        if request.value(forHTTPHeaderField: "content-type") == "application/x-www-form-urlencoded" {
+            var busca = URLComponents()
+            busca.percentEncodedQuery = String(decoding: recebido, as: UTF8.self)
+            for item in busca.queryItems ?? [] { campos[item.name] = item.value }
+        }
 
         if caminho == "/oauth/aparelho/encerrar" {
             let acesso = request.value(forHTTPHeaderField: "authorization") ?? ""
@@ -226,6 +260,57 @@ final class Emissor: URLProtocol, @unchecked Sendable {
         if atraso > 0 { Thread.sleep(forTimeInterval: atraso) }
         if let erro {
             client?.urlProtocol(self, didFailWithError: erro)
+            return
+        }
+        let http = HTTPURLResponse(
+            url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+            headerFields: ["content-type": "application/json"])!
+        client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: dados)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// As rotas do ADR 0141: conferem a senha lá e devolvem um código para a troca de sempre.
+    private func doAplicativo(_ caminho: String, _ recebido: Data) {
+        let pedido = DoAplicativo(
+            caminho: caminho, metodo: request.httpMethod ?? "",
+            cabecalhos: Dictionary(
+                uniqueKeysWithValues: (request.allHTTPHeaderFields ?? [:]).map { ($0.key.lowercased(), $0.value) }),
+            corpo: recebido)
+        segurado = Self.mudar { estado in
+            guard estado.segurarOProximo else { return false }
+            estado.segurarOProximo = false
+            estado.doAplicativo.append(pedido)
+            return true
+        }
+        if segurado { return }
+        let (status, dados, semRede, atraso) = Self.mudar { estado -> (Int, Data, Bool, TimeInterval) in
+            estado.doAplicativo.append(pedido)
+            if estado.semRede { return (0, Data(), true, 0) }
+            if let recusa = estado.recusaDoAplicativo {
+                return (recusa.status, Data(recusa.corpo.utf8), false, estado.atraso)
+            }
+            var data: [String: Any] = [:]
+            switch caminho {
+            case "/api/aplicativo/entrada":
+                data = estado.opcoesDaEntrada
+                    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                    ?? ["cadastro": "aberto", "textos": [["documento": "termos", "versao": 2]]]
+            case "/api/aplicativo/entrar", "/api/aplicativo/criar-conta":
+                let codigo = "codigo-do-app-\(estado.doAplicativo.count)"
+                estado.codigos[codigo] = (
+                    pedido.campos["code_challenge"] as? String ?? "", "http://127.0.0.1:49152/retorno",
+                    estado.contaDoCodigo)
+                data = ["codigo": codigo, "conta": estado.contaDita ?? estado.contaDoCodigo]
+            case "/api/aplicativo/recuperar-senha": break
+            default: return (404, Data("{}".utf8), false, 0)
+            }
+            let corpo = try! JSONSerialization.data(withJSONObject: ["data": data])
+            return (200, corpo, false, estado.atraso)
+        }
+        if atraso > 0 { Thread.sleep(forTimeInterval: atraso) }
+        if semRede {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
         let http = HTTPURLResponse(

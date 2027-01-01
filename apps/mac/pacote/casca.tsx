@@ -26,13 +26,24 @@ import {
   type Acesso,
   abrirDadosDoMac,
   acessoDoMac,
+  type CanalDaPonte,
   canalDoApp,
   canalEmLote,
   type FalhaDaPonte,
   type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
-import { TelaDoCofre, useCofreLiberado } from "@app/cofre/interface";
-import { GerenteDaTransparenciaDoMac, RodapeDaConta, useMinhaConta } from "@app/conta/interface";
+import { TelaDoCofre, useCofreLiberado, useCofreRespondeu } from "@app/cofre/interface";
+import { respostaDaPreferenciaDoMenu } from "@app/conta/contrato";
+import {
+  ConfirmacaoNoNavegador,
+  type DadosDaEntrada,
+  FormularioDaEntrada,
+  GerenteDaTransparenciaDoMac,
+  RodapeDaConta,
+  SemEnvioDeEmail,
+  useMinhaConta,
+  usePreferenciaDoMenu,
+} from "@app/conta/interface";
 import { type EscritaDeHabitosNoMac, ProvedorDeHabitosNoMac } from "@app/habitos/interface";
 import {
   Estrutura,
@@ -50,6 +61,7 @@ import {
   avisoSemServico,
   Botao,
   COMO_LIGAR,
+  focarTitulo,
   ProvedorDaAcaoDoCabecalho,
   servicoDesteMac,
   TelaEstado,
@@ -68,6 +80,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { Assinatura } from "../../web/telas/assinatura.tsx";
+import { menuSection } from "../../web/telas/menu-ajustes.tsx";
+import { ProvedorDoMenu } from "../../web/telas/menu-estado.tsx";
+import { MenuDaCasca, telasDaEstrutura } from "../../web/telas/menu-lateral.tsx";
+import { Configuracao, ConviteParaRetomar } from "../../web/telas/onboarding.tsx";
+import type { PortaDasContas } from "../../web/telas/onboarding-etapas.tsx";
+import { PrimeiroAcesso } from "../../web/telas/primeiro-acesso.tsx";
 import { ACOES_DA_AGENDA } from "./acoes-da-agenda.tsx";
 import { ligarAgendaAoMotor } from "./agenda-do-motor.ts";
 import { AvisoDeAtualizacao } from "./atualizacao.tsx";
@@ -76,10 +95,25 @@ import { criarProcuraNaCopia, type ProcuraNaCopia } from "./busca-local.ts";
 import { CapaDoMac } from "./capa.tsx";
 import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
 import { capturaNativa } from "./captura-nativa.ts";
-import { canalComCopia, lerAreasDaCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
+import { ligarContaAoMotor } from "./conta-do-motor.ts";
+import { atenderComACopiaTrancada } from "./copia-trancada.ts";
+import {
+  canalComCopia,
+  guardarMenuNaCopia,
+  lerAreasDaCopia,
+  lerMenuDaCopia,
+  useSituacaoDaCopia,
+} from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
-import { avisoDe, Entrada, noPainel } from "./entrada.tsx";
+import {
+  avisoDe,
+  BotaoDoNavegador,
+  Entrada,
+  noPainel,
+  recusar,
+  TextosParaLer,
+} from "./entrada.tsx";
 import type { EnvioNaTela } from "./envio.ts";
 import { ligarEstudosAoMotor } from "./estudos-do-motor.ts";
 import { useDevolverFoco, useFocoNoTitulo } from "./foco.ts";
@@ -92,6 +126,7 @@ import {
   BLOCOS,
   CAPTURAS,
   COLUNA_DAS_TAREFAS,
+  enderecoDoItem,
   janelaDaOrigem,
   ProvedorDaReferenciaDoPainel,
   SECOES,
@@ -105,6 +140,7 @@ import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
 import { resumoDaBarra } from "./resumo-da-barra.ts";
 import { TelaDeSaida } from "./saida.tsx";
+import { SalvarImpedido } from "./salvar-impedido.tsx";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
@@ -179,10 +215,12 @@ function sairDaPagina() {
  * não ser que quem a abriu diga o que fazer com a tecla.
  */
 function Cobertura({
+  rotulo,
   className,
   aoEscapar,
   children,
 }: {
+  rotulo: string;
   className: string;
   aoEscapar?: (() => void) | undefined;
   children: ReactNode;
@@ -210,7 +248,8 @@ function Cobertura({
   return (
     <dialog
       ref={janela}
-      className={`bloco ${className}`}
+      aria-label={rotulo}
+      className={`bloco casca-cobertura ${className}`}
       onCancel={(evento) => evento.preventDefault()}
       onClose={abrir}
     >
@@ -220,10 +259,10 @@ function Cobertura({
 }
 
 /**
- * Sessão recusada cobre a tela sem descartar o que está escrito, e a pessoa entra de novo dali:
- * o navegador abre, a página não recarrega nem troca. Quem confirma que voltou é uma resposta do
- * serviço, e o app só responde à conta a que a tela está presa. Entrando outra conta, o app
- * descarta a página inteira.
+ * Sessão recusada cobre a tela sem descartar o que está escrito, e a pessoa entra de novo dali,
+ * com a senha ou pelo navegador: a página não recarrega nem troca. Quem confirma que voltou é uma
+ * resposta do serviço, e o app só responde à conta a que a tela está presa. Entrando outra conta,
+ * o app descarta a página inteira.
  */
 function AvisoDaSessao({
   semContato,
@@ -236,6 +275,21 @@ function AvisoDaSessao({
 }) {
   const [esperando, setEsperando] = useState(false);
   const [motivo, setMotivo] = useState<string | null>(null);
+  const acontecido = useRef<HTMLParagraphElement>(null);
+  const enviando = useRef(false);
+  const cancelarEnvio = () => void acesso.cancelar().catch(() => {});
+  // Saindo da cobertura com a senha a caminho, o pedido deixa de valer.
+  useEffect(
+    () => () => {
+      if (enviando.current) void acesso.cancelar().catch(() => {});
+    },
+    [],
+  );
+  // O foco vai ao que aconteceu, e não a um campo: quem estava digitando não escreve no
+  // formulário sem ver.
+  useEffect(() => {
+    if (acontecido.current) focarTitulo(acontecido.current);
+  }, []);
 
   const seguir = useCallback(
     async (lido: Acesso) => {
@@ -260,9 +314,21 @@ function AvisoDaSessao({
     setMotivo(null);
     void conferir().catch(() => setMotivo("Ainda sem resposta do serviço."));
   }
-  function entrarDeNovo() {
+  function entrarPeloNavegador() {
     setMotivo(null);
     void acesso.entrar().then(seguir, () => setMotivo(avisoDe("falhou")));
+  }
+  async function entrarComSenha(dados: DadosDaEntrada) {
+    setMotivo(null);
+    enviando.current = true;
+    const resposta = await acesso.entrarComSenha(dados).finally(() => {
+      enviando.current = false;
+    });
+    if (resposta.recusa) throw recusar(resposta.recusa);
+    // Sem recusa e sem entrada, a pessoa cancelou. Com a sessão de volta, a cobertura sai; se a
+    // conferência não passar, o motivo aparece. Nos dois casos o formulário volta a valer.
+    if (noPainel(resposta.acesso) || resposta.acesso.aviso) await seguir(resposta.acesso);
+    return "desistiu" as const;
   }
   function cancelar() {
     void acesso.cancelar().then(
@@ -277,8 +343,8 @@ function AvisoDaSessao({
   }
 
   return (
-    <Cobertura className="casca-sem-sessao">
-      <p>
+    <Cobertura rotulo="Acesso à conta" className="casca-sem-sessao casca-entrar-de-novo">
+      <p ref={acontecido}>
         {semContato
           ? avisoSemServico("Conecte à internet para continuar.")
           : "A sessão acabou. Entre de novo para continuar."}
@@ -293,12 +359,23 @@ function AvisoDaSessao({
       ) : esperando ? (
         <Botao onClick={cancelar}>Cancelar</Botao>
       ) : (
-        <Botao onClick={entrarDeNovo}>Entrar de novo</Botao>
+        <>
+          <BotaoDoNavegador onClick={entrarPeloNavegador} />
+          <FormularioDaEntrada
+            prefixo="sessao-"
+            entrar={entrarComSenha}
+            documentos={
+              <TextosParaLer abrir={(nome) => void acesso.abrirDocumento(nome).catch(() => {})} />
+            }
+            apagarAoEnviar
+            cancelar={cancelarEnvio}
+          />
+        </>
       )}
       <Botao variante="contorno" onClick={sair}>
         Sair desta página
       </Botao>
-      <p>Ao sair desta página, o texto que não foi salvo se perde.</p>
+      <p>Ao sair desta página, ou entrar com outra conta, o que não foi salvo se perde.</p>
     </Cobertura>
   );
 }
@@ -345,7 +422,13 @@ function CofreNoMac() {
           Só para teste. Não guarde senha de verdade ainda.
         </p>
       )}
-      <TelaDoCofre />
+      <TelaDoCofre
+        voltarAoOnboarding={
+          new URLSearchParams(window.location.search).get("origem") === "onboarding"
+            ? () => window.location.assign("/primeiro-acesso")
+            : undefined
+        }
+      />
     </>
   );
 }
@@ -370,6 +453,11 @@ const ICONES_NA_BUSCA = {
   obra: "biblioteca",
 } as const;
 
+/** No app, conectar é no navegador do sistema; ao voltar à janela, a lista se atualiza. */
+const CONTAS_NO_NAVEGADOR: PortaDasContas = {
+  abrir: () => acessoDoMac(canalDoApp()).abrirConexoes(),
+};
+
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
 function Telas({
   telas = TELAS,
@@ -391,9 +479,14 @@ function Telas({
   const produto = lerProduto();
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
-  const cofre = useCofreLiberado();
+  const { desativadas, ligada } = useAreas();
+  // Fora da conta, ou desativado pela pessoa, o Cofre não tem o que responder: nem se pergunta.
+  const cofreNaConta = ligada("cofre");
+  const cofre = useCofreLiberado(cofreNaConta === true);
+  // Antes da resposta, ou da falha, não se sabe se a etapa do Cofre existe.
+  const situacaoChegou = useCofreRespondeu(cofreNaConta === true);
+  const cofreRespondeu = cofreNaConta === false || situacaoChegou;
   useDiaDeHoje(dados?.fuso ?? null);
-  const { desativadas } = useAreas();
   const semCaptura = desativadas.has("captura");
   const comandos = useComandosDaCasca(telas);
   const aceitaAssistente =
@@ -415,94 +508,116 @@ function Telas({
       </main>
     );
   }
-  const assinatura = produto.marca.assinatura;
+  const marca = <Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />;
   const estrutura = (
     <ProvedorDaAcaoDoCabecalho acao={<SinoDaCasca />}>
-      <Estrutura
-        telas={[
-          ...telas,
-          ...(cofre ? [COFRE] : []),
-          // Aberta pelo Painel: entra no menu só enquanto se está nela.
-          ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
-        ]}
-        secoes={secoes}
-        blocosDosAjustes={BLOCOS}
-        Rodape={RodapeDoMac}
-        nome={produto.nome}
-        marca={
-          assinatura ? (
-            <span className="menu-marca">
-              {/* O pacote leva o arquivo da marca na raiz, ao lado da página. */}
-              <img
-                className="menu-assinatura"
-                src={assinatura.replace(/^\.?\//, "/")}
-                alt={produto.nome}
-                width={170}
-                height={35.2381}
-              />
-            </span>
-          ) : (
-            <strong className="menu-marca">{produto.nome}</strong>
-          )
-        }
-        navegacao={navegacao}
-        busca={
-          <Busca
-            icones={ICONES_NA_BUSCA}
-            comandos={comandos}
-            publicarNoMenu={publicarNoMenu}
-            {...(procurarNoAparelho && { procurarNoAparelho })}
-          />
-        }
-      />
+      <ProvedorDoMenu telas={[...telas, ...(cofre ? [COFRE] : []), CAPTURAS]}>
+        <Estrutura
+          telas={telasDaEstrutura([
+            ...telas,
+            ...(cofre ? [COFRE] : []),
+            // Aberta pelo Painel: entra no menu só enquanto se está nela.
+            ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
+          ])}
+          secoes={[...secoes, menuSection]}
+          blocosDosAjustes={BLOCOS}
+          Rodape={RodapeDoMac}
+          nome={produto.nome}
+          marca={<MenuDaCasca />}
+          navegacao={navegacao}
+          primeiroAcesso={<PrimeiroAcesso blocos={BLOCOS} enderecoDoItem={enderecoDoItem} />}
+          busca={
+            <Busca
+              icones={ICONES_NA_BUSCA}
+              comandos={comandos}
+              publicarNoMenu={publicarNoMenu}
+              soAbreNoGesto
+              {...(procurarNoAparelho && { procurarNoAparelho })}
+            />
+          }
+        />
+      </ProvedorDoMenu>
     </ProvedorDaAcaoDoCabecalho>
   );
   return (
-    <FronteiraDoProvedor reserva={estrutura}>
-      <ProvedorDeAcoesDaAgenda acoes={ACOES_DA_AGENDA}>
-        <ProvedorDaAgendaNoMac
-          escrita={escritaDaAgenda}
-          semInternet={somenteLeitura}
-          autorizarNoNavegador={() => acessoDoMac(canalDoApp()).abrirAgendaGoogle()}
-        >
-          <ProvedorDeHabitosNoMac escrita={escritaDosHabitos} semInternet={somenteLeitura}>
-            <ProvedorDeTarefas
-              retomar={navegacao.endereco !== "/primeiro-acesso"}
-              somenteLeitura={somenteLeitura}
-              escrita={escrita}
-              motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
-              acoesExtras={ACOES_DAS_TAREFAS}
-              colunaExtra={COLUNA_DAS_TAREFAS}
-              acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
-            >
-              {navegacao.endereco === "/primeiro-acesso" ? (
-                estrutura
-              ) : (
-                <ProvedorDeCaptura
-                  destinos={DESTINOS_DA_CAPTURA}
-                  flutuante={
-                    !semCaptura && !["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)
-                  }
-                >
-                  {estrutura}
-                  {aceitaAssistente && (
-                    <AssistenteFlutuante
-                      semInternet={somenteLeitura}
-                      janelaDaOrigem={janelaDaOrigem}
-                      projetoDaTarefa={COLUNA_DAS_TAREFAS}
-                    />
-                  )}
-                </ProvedorDeCaptura>
-              )}
-            </ProvedorDeTarefas>
-          </ProvedorDeHabitosNoMac>
-        </ProvedorDaAgendaNoMac>
-      </ProvedorDeAcoesDaAgenda>
-    </FronteiraDoProvedor>
+    <ConfirmacaoNoNavegador value={abrirConfirmacaoDeEmail}>
+      <FronteiraDoProvedor reserva={estrutura}>
+        <ProvedorDeAcoesDaAgenda acoes={ACOES_DA_AGENDA}>
+          <ProvedorDaAgendaNoMac
+            escrita={escritaDaAgenda}
+            semInternet={somenteLeitura}
+            autorizarNoNavegador={() => acessoDoMac(canalDoApp()).abrirAgendaGoogle()}
+          >
+            <ProvedorDeHabitosNoMac escrita={escritaDosHabitos} semInternet={somenteLeitura}>
+              <ProvedorDeTarefas
+                retomar={navegacao.endereco !== "/primeiro-acesso"}
+                somenteLeitura={somenteLeitura}
+                escrita={escrita}
+                motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
+                acoesExtras={ACOES_DAS_TAREFAS}
+                colunaExtra={COLUNA_DAS_TAREFAS}
+                acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
+              >
+                {navegacao.endereco === "/" && <ConviteParaRetomar />}
+                {navegacao.endereco === "/primeiro-acesso" ? (
+                  <Configuracao
+                    marca={marca}
+                    cofre={cofreRespondeu ? cofre : undefined}
+                    registros={BLOCOS}
+                    contas={CONTAS_NO_NAVEGADOR}
+                  >
+                    {estrutura}
+                  </Configuracao>
+                ) : (
+                  <ProvedorDeCaptura
+                    destinos={DESTINOS_DA_CAPTURA}
+                    flutuante={
+                      !semCaptura &&
+                      !["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)
+                    }
+                  >
+                    {estrutura}
+                    {aceitaAssistente && (
+                      <AssistenteFlutuante
+                        semInternet={somenteLeitura}
+                        janelaDaOrigem={janelaDaOrigem}
+                        projetoDaTarefa={COLUNA_DAS_TAREFAS}
+                      />
+                    )}
+                  </ProvedorDeCaptura>
+                )}
+              </ProvedorDeTarefas>
+            </ProvedorDeHabitosNoMac>
+          </ProvedorDaAgendaNoMac>
+        </ProvedorDeAcoesDaAgenda>
+      </FronteiraDoProvedor>
+    </ConfirmacaoNoNavegador>
   );
 }
 
 const acesso = acessoDoMac(canalDoApp());
+const abrirConfirmacaoDeEmail = () => acesso.abrirConfirmacaoDeEmail();
+
+/**
+ * Pergunta ao serviço se há envio de e-mail, e de novo quando a internet volta. Sem resposta, as
+ * telas seguem como se houvesse.
+ */
+function ComOEnvioDeEmail({ children }: { children: ReactNode }) {
+  const [semEnvio, saber] = useState(false);
+  useEffect(() => {
+    const perguntar = () =>
+      void acesso.opcoesDaEntrada().then(
+        (lido) => {
+          if (!lido.recusa) saber(Boolean(lido.semEnvio));
+        },
+        () => {},
+      );
+    perguntar();
+    window.addEventListener("online", perguntar);
+    return () => window.removeEventListener("online", perguntar);
+  }, []);
+  return <SemEnvioDeEmail value={semEnvio}>{children}</SemEnvioDeEmail>;
+}
 
 /** Com o app ligado a uma conta, quem manda é o Painel; fora disso, a entrada. */
 
@@ -522,7 +637,9 @@ export function CascaDoMac(registro: TelasDaCasca) {
 
   if (!atual) return null;
   return noPainel(atual) ? (
-    <Aplicacao {...registro} pelaEntrada={atual.situacao === "conectado"} />
+    <ComOEnvioDeEmail>
+      <Aplicacao {...registro} pelaEntrada={atual.situacao === "conectado"} />
+    </ComOEnvioDeEmail>
   ) : (
     <Entrada acesso={atual} aoMudar={setAtual} porta={acesso} />
   );
@@ -541,7 +658,7 @@ function Aceite({
   const titulo = "Há um texto novo para aceitar";
   const tela = useFocoNoTitulo(titulo);
   return (
-    <Cobertura className="casca-aceite" aoEscapar={cancelar}>
+    <Cobertura rotulo={titulo} className="casca-aceite" aoEscapar={cancelar}>
       <section ref={tela}>
         <TelaEstado
           titulo={titulo}
@@ -604,7 +721,7 @@ function Descarte({ continuar, descartar }: { continuar: () => void; descartar: 
   const tela = useFocoNoTitulo(titulo);
   useDevolverFoco();
   return (
-    <Cobertura className="casca-descarte">
+    <Cobertura rotulo={titulo} className="casca-descarte">
       <section ref={tela}>
         <TelaEstado titulo={titulo} descricao="O que não foi salvo se perde.">
           <Botao variante="contorno" onClick={continuar}>
@@ -643,6 +760,25 @@ const DESCOBERTA: { sessao: boolean; aceite: boolean; bloqueio: BloqueioDaConta 
   bloqueio: null,
 };
 
+/** O menu guardado neste Mac para a conta, no formato da consulta que o desenha. */
+async function menuGuardado(conta: string) {
+  if (conta.startsWith("sem-conta.")) return null;
+  const menu = await lerMenuDaCopia(canalDoApp()).catch(() => null);
+  const lido = respostaDaPreferenciaDoMenu.safeParse(menu && { ...menu, id: conta, version: 1 });
+  return lido.success ? lido.data : null;
+}
+
+/** Guarda o menu que está na tela para a próxima abertura, com ou sem internet (ADR 0142). */
+function MemoriaDoMenuDoMac({ canal }: { canal: CanalDaPonte }) {
+  const { dados, revalidar } = usePreferenciaDoMenu();
+  // O que veio da memória conta como recém-lido: a abertura pergunta mesmo assim.
+  useEffect(() => void revalidar(), [revalidar]);
+  useEffect(() => {
+    if (dados) void guardarMenuNaCopia(canal, dados).catch(() => {});
+  }, [canal, dados]);
+  return null;
+}
+
 /**
  * O app ligado à conta: a estrutura, a cobertura sem sessão e o aceite pendente. Só aqui se decide
  * o que a sessão recusada faz: nenhuma tela leva à entrada por conta própria.
@@ -661,14 +797,20 @@ function Aplicacao({
   const [horaDasTarefasNoServico, setHoraDasTarefasNoServico] = useState<Instante | null>(null);
   const versaoRecusada = useRef(false);
   const ultimaFalhaQueCobre = useRef<FalhaDaPonte | null>(null);
-  const conferindoAceite = useRef(false);
-  const [cliente, setCliente] = useState<(Cliente & { dados: PortaDeDadosDoMac }) | null>(null);
+  const conferenciaDoAceite = useRef<{ repetir: boolean } | null>(null);
+  const [cliente, setCliente] = useState<
+    (Cliente & { dados: PortaDeDadosDoMac; iniciais?: Record<string, unknown> }) | null
+  >(null);
   const [tarefasLocais, setTarefasLocais] = useState<ReturnType<typeof ligarTarefasAoMotor>>();
   const [habitosLocais, setHabitosLocais] = useState<ReturnType<typeof ligarHabitosAoMotor>>();
   const [dadosDeEstudos, setDadosDeEstudos] = useState<ReturnType<typeof ligarEstudosAoMotor>>();
   const [agendaLocal, setAgendaLocal] = useState<ReturnType<typeof ligarAgendaAoMotor>>();
   const [dadosDoPainel, setDadosDoPainel] = useState<ReturnType<typeof ligarPainelAoMotor>>();
   const [procuraNaCopia, setProcuraNaCopia] = useState<ProcuraNaCopia>();
+  const [salvarImpedido, setSalvarImpedido] = useState<{
+    motivo: string;
+    semConfirmacao: boolean;
+  }>();
   const semRede = useRef(false);
   // Diz, sem guardar o conteúdo, se há texto por salvar em alguma janela ou tela.
   const [janelas] = useState(criarRegistroDeJanelas);
@@ -776,8 +918,15 @@ function Aplicacao({
     };
     void abrirDadosDoMac({
       canal: canalComCopia(
-        // O que é do Cofre vai sozinho (ADR 0134).
-        canalEmLote(canalDoApp(), ["situacaoDoCofre"]),
+        // Cofre e menu seguem separados (ADRs 0134 e 0142). Sem os blocos no primeiro
+        // lote, Seu dia caberia nele e uma demora prenderia o perfil e Tarefas de hoje.
+        // A pergunta sobre o envio de antes de recarregar também: presa, ela prenderia o Painel.
+        canalEmLote(canalDoApp(), [
+          "situacaoDoCofre",
+          "preferenciaDoMenu",
+          "tarefasDoSeuDia",
+          "detalheDaTarefa",
+        ]),
         () => new Date(relogio.agora()),
         () => !coberta.current && !versaoRecusada.current,
       ),
@@ -854,7 +1003,9 @@ function Aplicacao({
           setFalha(nova);
         }
       },
-    }).then((dados) => {
+    }).then(async (dados) => {
+      // Antes do primeiro desenho: o menu já sai no formato escolhido.
+      const menu = await menuGuardado(dados.conta);
       if (!montado) return;
       // Coberta, a casca segura a janela aberta e a tela: Voltar não leva o texto.
       // Perguntando, a casca também segura a janela: Voltar não leva o texto.
@@ -866,6 +1017,7 @@ function Aplicacao({
         ids,
         segurarJanelas: estaCoberta,
         registroDeJanelas: janelas,
+        ...(menu && { iniciais: { preferenciaDoMenu: menu } }),
       });
     });
     return () => {
@@ -873,9 +1025,12 @@ function Aplicacao({
     };
   }, [pelaEntrada, janelas]);
   const aviso = situacao(falha);
-  const titular = cliente?.dados.conta;
-  useEffect(() => {
-    if (!comFilaDeTarefas || !cliente || !titular || titular.startsWith("sem-conta.")) return;
+  const conta = cliente?.dados.conta;
+  const titular = comFilaDeTarefas && conta && !conta.startsWith("sem-conta.") ? conta : null;
+  // Monte as telas no mesmo ciclo da ligação para a barra e o Painel dividirem o primeiro lote.
+  // Só instalamos as portas aqui. A leitura da fila continua assíncrona.
+  useLayoutEffect(() => {
+    if (!cliente || !titular) return;
     const ligacao = ligarTarefasAoMotor(
       canalDoApp(),
       cliente.dados,
@@ -902,6 +1057,7 @@ function Aplicacao({
       relogio,
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
+      ligacao.foraDaCopia,
     );
     // A edição de nota que a fila levou e voltou recusada vira a outra versão ao fim do envio.
     ligacao.observar(() => void dadosBase.retomar().catch(() => {}));
@@ -911,7 +1067,7 @@ function Aplicacao({
       permitido: () => !coberta.current && !versaoRecusada.current && !saidaEmCurso.current,
     });
     const janelaComCaptura = window as typeof window & {
-      capturaNativa?: (conta: string, id: string, texto: string) => Promise<boolean>;
+      capturaNativa?: ReturnType<typeof capturaNativa>["guardar"];
     };
     janelaComCaptura.capturaNativa = capturaDaJanela.guardar;
     const barra = resumoDaBarra({
@@ -951,8 +1107,15 @@ function Aplicacao({
       () => semRede.current,
       ligacao.observar,
     );
-    const painel = ligarPainelAoMotor(
+    const contaLocal = ligarContaAoMotor(
       agenda.dados,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+      ligacao.observar,
+    );
+    const painel = ligarPainelAoMotor(
+      contaLocal,
       ligacao.motor,
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
@@ -972,7 +1135,14 @@ function Aplicacao({
       () => semRede.current,
     );
     setDadosDoPainel(painel);
-    setDadosDeEstudos(comPlanos);
+    setDadosDeEstudos(
+      atenderComACopiaTrancada(
+        comPlanos,
+        cliente.dados,
+        () => ligacao.motor.visao(),
+        (motivo, semConfirmacao) => setSalvarImpedido({ motivo, semConfirmacao }),
+      ),
+    );
     setTarefasLocais({
       ...ligacao,
       dados,
@@ -1010,7 +1180,7 @@ function Aplicacao({
       agenda.encerrar();
       ligacao.encerrar();
     };
-  }, [canal, cliente, comFilaDeTarefas, titular]);
+  }, [canal, cliente, titular]);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.
   const somenteLeitura = falha?.codigo === "sem_internet";
   const estadoDaCopia = useSituacaoDaCopia(
@@ -1023,7 +1193,22 @@ function Aplicacao({
   } else if (!somenteLeitura && horaDasTarefasNoServico) {
     referencia = { origem: "servico", hora: horaDasTarefasNoServico };
   }
-  const filaDisponivel = !somenteLeitura || estadoDaCopia.situacao === "dados_de";
+  // Só a pessoa destranca a chave: o aviso vale com internet ou sem.
+  const trancada =
+    estadoDaCopia.situacao === "chave_bloqueada" || estadoDaCopia.situacao === "precisa_decisao";
+  const filaDisponivel = !trancada && (!somenteLeitura || estadoDaCopia.situacao === "dados_de");
+  const estavaTrancada = useRef(false);
+  useEffect(() => {
+    if (trancada) {
+      estavaTrancada.current = true;
+    } else if (estavaTrancada.current) {
+      // Aberta por qualquer caminho: as telas releem e o que estava guardado sai.
+      estavaTrancada.current = false;
+      setSalvarImpedido(undefined);
+      window.dispatchEvent(new Event("focus"));
+      void tarefasLocais?.retomar();
+    }
+  }, [trancada, tarefasLocais]);
   const escrita = filaDisponivel ? tarefasLocais?.escrita : undefined;
   // Depois de entrar de novo, uma leitura que passa descobre a tela, e as que falharam releem.
   const conferirSessao = useCallback(async () => {
@@ -1034,24 +1219,55 @@ function Aplicacao({
   const conferirAceite = useCallback(async () => {
     // A tela aberta pelo link confere mesmo sem a cobertura da recusa.
     const pedida = motivos.aceite || lendo;
-    if (!cliente || !pedida || motivos.sessao || conferindoAceite.current) return;
-    conferindoAceite.current = true;
-    const recusa = ultimoPedidoAntesDaRecusa.current;
-    setAvisoDoAceite(null);
-    try {
-      await cliente.dados.consultar("tarefasDeHoje");
-      if (ultimoPedidoAntesDaRecusa.current !== recusa) return;
-      setMotivos((antes) => ({ ...antes, aceite: false }));
-      setConfirmacoes((antes) => antes + 1);
-      window.dispatchEvent(new Event("focus"));
-    } catch (erro) {
-      if (erro instanceof FalhaDeDados && erro.codigo === "sem_resposta") {
-        setAvisoDoAceite(avisoSemServico("É preciso internet para conferir o aceite."));
-      }
-    } finally {
-      conferindoAceite.current = false;
+    if (!cliente || !pedida || motivos.sessao || motivos.bloqueio) return;
+    // Foco, reconexão e "Já aceitei" durante a mesma leitura pedem uma só nova conferência.
+    if (conferenciaDoAceite.current) {
+      conferenciaDoAceite.current.repetir = true;
+      return;
     }
-  }, [cliente, lendo, motivos.aceite, motivos.sessao]);
+    const conferencia = { repetir: false };
+    conferenciaDoAceite.current = conferencia;
+    let repetiuPorRecusa = false;
+    try {
+      do {
+        conferencia.repetir = false;
+        const recusa = ultimoPedidoAntesDaRecusa.current;
+        setAvisoDoAceite(null);
+        let confirmou = false;
+        try {
+          await cliente.dados.consultar("tarefasDeHoje");
+          confirmou = true;
+        } catch (erro) {
+          if (erro instanceof FalhaDeDados && erro.codigo === "sem_resposta") {
+            setAvisoDoAceite(avisoSemServico("É preciso internet para conferir o aceite."));
+          }
+        }
+        const novaRecusa = ultimoPedidoAntesDaRecusa.current !== recusa;
+        // A sessão e o bloqueio da conta têm precedência sobre o aceite.
+        if (novaRecusa && ultimaFalhaQueCobre.current?.codigo !== "aceite_pendente") return;
+        if (conferencia.repetir) {
+          repetiuPorRecusa = false;
+          continue;
+        }
+        if (!confirmou) return;
+        // Ao voltar, o menu também consulta o serviço. Uma recusa atrasada invalida a
+        // resposta positiva em trânsito. Exigimos uma leitura posterior, só uma vez.
+        if (novaRecusa) {
+          if (repetiuPorRecusa) return;
+          repetiuPorRecusa = true;
+          conferencia.repetir = true;
+          continue;
+        }
+        setMotivos((antes) => ({ ...antes, aceite: false }));
+        setConfirmacoes((antes) => antes + 1);
+        // O foco que avisa as telas após o sucesso não pede outra conferência.
+        window.dispatchEvent(new Event("focus"));
+        return;
+      } while (conferencia.repetir);
+    } finally {
+      conferenciaDoAceite.current = null;
+    }
+  }, [cliente, lendo, motivos.aceite, motivos.sessao, motivos.bloqueio]);
   useEffect(() => {
     if (!comFilaDeTarefas || !motivos.aceite || motivos.sessao) return;
     const aoVoltar = () => void conferirAceite();
@@ -1071,24 +1287,36 @@ function Aplicacao({
       >
         {!motivos.bloqueio && <AvisoDeAtualizacao canal={canal} />}
         <div className="casca-situacao" role="status">
-          {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
+          {trancada || (somenteLeitura && estadoDaCopia.situacao !== "ao_vivo") ? (
             <>
               <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
               {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
-              <p>
-                {avisoSemServico(
-                  VOLTA_COM_A_CONEXAO,
-                  undefined,
-                  "O resto volta junto com o serviço.",
-                )}
-              </p>
+              {somenteLeitura ? (
+                <p>
+                  {avisoSemServico(
+                    VOLTA_COM_A_CONEXAO,
+                    undefined,
+                    "O resto volta junto com o serviço.",
+                  )}
+                </p>
+              ) : (
+                aviso && <TelaEstado {...aviso} icone="aviso" />
+              )}
             </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />
           )}
           {somenteLeitura && <MotivoDaRestricao comFila={Boolean(escrita)} />}
         </div>
-        {cliente && (
+        {trancada && salvarImpedido && (
+          <SalvarImpedido
+            {...salvarImpedido}
+            estado={estadoDaCopia}
+            fechar={() => setSalvarImpedido(undefined)}
+          />
+        )}
+        {/* Uma leitura já em curso é reaproveitada ao revalidar. A primeira precisa incluir a fila. */}
+        {cliente && (!titular || tarefasLocais?.dados.conta === titular) && (
           <ProvedorDoCliente
             {...cliente}
             dados={
@@ -1103,6 +1331,7 @@ function Aplicacao({
             semInternet={somenteLeitura}
           >
             <GerenteDaTransparenciaDoMac />
+            <MemoriaDoMenuDoMac canal={canal} />
             <CapaDoMac
               key={cliente.dados.conta}
               canal={canal}
@@ -1141,7 +1370,7 @@ function Aplicacao({
       {motivos.sessao ? (
         <AvisoDaSessao semContato={semContato} conferir={conferirSessao} sair={sair} />
       ) : motivos.bloqueio ? (
-        <Cobertura className="casca-sem-sessao">
+        <Cobertura rotulo={TITULOS_DO_BLOQUEIO[motivos.bloqueio]} className="casca-sem-sessao">
           <TelaEstado
             titulo={TITULOS_DO_BLOQUEIO[motivos.bloqueio]}
             descricao={ultimaFalhaQueCobre.current?.mensagem ?? ""}
@@ -1166,6 +1395,7 @@ function Aplicacao({
       )}
       {saindo && (
         <Cobertura
+          rotulo="Sair da conta"
           className="casca-saida"
           aoEscapar={() => {
             if (!saidaEmCurso.current) setSaindo(false);

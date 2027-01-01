@@ -213,6 +213,8 @@ function Janela({
   );
   const [operacaoId, definirOperacaoId] = useState<string | null>(null);
   const [operacao, definirOperacao] = useState<Operacional | null>(null);
+  /** O serviço apaga o conteúdo quando a ação termina: o desfecho mostra o último lido. */
+  const [conteudoLido, definirConteudoLido] = useState<Operacional["content"]>(null);
   const [falha, definirFalha] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
   const [relendo, definirRelendo] = useState(!retorno);
@@ -364,6 +366,7 @@ function Janela({
         await consultar("detalheDaOperacao", { id: operacaoLida }),
       );
       definirOperacao(dados);
+      if (dados.content) definirConteudoLido(dados.content);
       return dados;
     },
     [consultar],
@@ -430,13 +433,18 @@ function Janela({
     evento.preventDefault();
     if (!tarefa || !form || ocupado) return;
     if (!form.status) return definirFalha("Escolha a situação no ClickUp.");
+    // Conta só o que a pessoa mudou sobre o que o formulário mostrou: outra aba pode ter relido.
+    const visto = JSON.parse(original.current ?? JSON.stringify(form)) as NonNullable<typeof form>;
+    const ordenados = (lista: readonly string[]) => JSON.stringify([...lista].sort());
     const changes = {
-      ...(form.status !== tarefa.situacao && { status: { next: form.status } }),
-      ...(form.due !== (tarefa.prazo ?? "") && { due_on: { next: form.due || null } }),
-      ...(form.descricao !== tarefa.descricao && { description: { next: form.descricao } }),
-      ...(JSON.stringify([...form.responsaveis].sort()) !==
-        JSON.stringify([...(tarefa.responsaveis ?? [])].sort()) && {
+      // Vindo do Quadro, a situação já nasce trocada pela coluna.
+      ...(form.status !== tarefa.situacao &&
+        (coluna || form.status !== visto.status) && { status: { next: form.status } }),
+      ...(form.due !== visto.due && { due_on: { next: form.due || null } }),
+      ...(form.descricao !== visto.descricao && { description: { next: form.descricao } }),
+      ...(ordenados(form.responsaveis) !== ordenados(visto.responsaveis) && {
         responsaveis: { next: form.responsaveis },
+        responsaveis_vistos: { next: visto.responsaveis },
       }),
     };
     if (!Object.keys(changes).length) return definirFalha("Nada foi mudado.");
@@ -450,8 +458,18 @@ function Janela({
         observed_version: null,
         changes: { task_id: { next: tarefa.id }, ...changes },
       });
-      if (recibo.result === "applied") definirOperacaoId(proposta);
-      else definirFalha(recibo.message ?? "A tarefa mudou. Confira.");
+      if (recibo.code === "conferir_antes") {
+        // A atualização periódica trocou a cópia com a janela aberta. O que a pessoa escolheu fica.
+        const conferencia = reler();
+        definirFalha("A tarefa acabou de ser atualizada. Confira e revise a mudança de novo.");
+        return await conferencia;
+      }
+      if (recibo.result !== "applied") {
+        return definirFalha(recibo.message ?? "A tarefa mudou. Confira.");
+      }
+      // Quem entrou na tarefa depois da abertura só tem nome na leitura de agora.
+      await lerTarefa().catch(() => null);
+      definirOperacaoId(proposta);
     } catch (erro) {
       definirFalha(motivoDaFalha(erro));
     } finally {
@@ -462,7 +480,7 @@ function Janela({
   const telaDeConfirmacao =
     naConfirmacao && operacao
       ? (() => {
-          const conteudo = operacao.content;
+          const conteudo = operacao.content ?? conteudoLido;
           const fuso = (tarefa?.fuso ?? "UTC") as Fuso;
           const responsaveis = conteudo?.changes.find(
             (mudanca) => mudanca.field === "responsaveis",
@@ -550,6 +568,7 @@ function Janela({
                   voltando.current = false;
                   definirOperacao(null);
                   definirOperacaoId(null);
+                  definirConteudoLido(null);
                 } else {
                   encerrada.current = true;
                   limparRascunho();

@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { mudancaDoPainel } from "../contrato.ts";
 import {
   alterarBloco,
   blocosDeAreasAtivas,
   blocosVisiveis,
   criarPerfil,
   excluirPerfil,
+  ID_DO_DESENHO_NOVO,
   moverBloco,
   opcoesDosBlocos,
   perfilDeModelo,
   renomearPerfil,
   restaurarPerfil,
+  usarDesenhoNovo,
   visaoGeral,
+  voltarParaArrumacao,
 } from "../dominio.ts";
+import { escreverPerfis, lerPerfis } from "../lib/perfis-gravados.ts";
 
 const registros = [
   { id: "a", lugar: { coluna: "larga" as const, ordem: 1 } },
@@ -20,6 +25,30 @@ const registros = [
 ];
 
 describe("perfis do Painel", () => {
+  it("guarda o caminho de volta só em defaults e passa no contrato sem chave nova", () => {
+    const geral = visaoGeral(registros);
+    const novo = usarDesenhoNovo({ selecionado: geral.id, perfis: [geral] });
+    if (!novo) throw new Error("Falta o desenho novo.");
+    const state = escreverPerfis(novo);
+    expect(mudancaDoPainel.parse({ state })).toEqual({ state });
+    expect(Object.keys(JSON.parse(state))).toEqual(["selected", "profiles"]);
+    expect(lerPerfis(state)).toEqual(novo);
+    expect(escreverPerfis(lerPerfis(state))).toBe(state);
+    expect(state.match(/voltar:/g)).toHaveLength(1);
+  });
+
+  it("ignora o nome e a referência que Restaurar na versão anterior pôs nos blocos", () => {
+    const geral = visaoGeral(registros);
+    const novo = usarDesenhoNovo({ selecionado: geral.id, perfis: [geral] });
+    const copia = novo?.perfis.at(-1);
+    if (!novo || !copia) throw new Error("Falta o desenho novo.");
+    const antigo = { ...copia, nome: "Perfil antigo", blocos: copia.padrao };
+    const lido = lerPerfis(escreverPerfis({ ...novo, perfis: [geral, antigo] }));
+    expect(lido.selecionado).toBe(ID_DO_DESENHO_NOVO);
+    expect(lido.perfis.at(-1)).toEqual(copia);
+    expect(voltarParaArrumacao(lido)?.selecionado).toBe(geral.id);
+  });
+
   it("cria a visão geral a partir do registro, sem alterar os blocos", () => {
     const antes = structuredClone(registros);
     const perfil = visaoGeral(registros);

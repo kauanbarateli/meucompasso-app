@@ -9,7 +9,10 @@ test.beforeEach(async ({ page }) => {
 
 async function abrirAjustesDaCopia(page: Page, casca: "next" | "memoria") {
   if (casca === "next") await page.goto("/ajustes/baixar-dados");
-  else await page.getByRole("link", { name: /minha conta/i }).click();
+  else {
+    await page.getByRole("link", { name: /minha conta/i }).click();
+    await page.locator('a[href="/ajustes/baixar-dados"]').click();
+  }
 }
 
 function secaoDaCopia(page: Page) {
@@ -208,7 +211,7 @@ test("aguarda o fuso da conta para mostrar o prazo", async ({ page, casca }) => 
       },
     }),
   );
-  await page.goto("/ajustes?contaLenta");
+  await page.goto("/ajustes/baixar-dados?contaLenta");
   const secao = secaoDaCopia(page);
   await expect(secao.getByRole("link", { name: "Baixar cópia" })).toBeVisible();
   await expect(secao.getByRole("status")).toContainText("Sua cópia está pronta.");

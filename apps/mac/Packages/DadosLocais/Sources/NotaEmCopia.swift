@@ -1,4 +1,5 @@
 import Foundation
+import ShellKit
 
 /// Um caderno na cópia: o nome e a data em que nasceu.
 public struct CadernoEmCopia: Codable, Sendable {
@@ -53,7 +54,7 @@ public struct NotaEmCopia: Codable, Sendable {
         title.unicodeScalars.count <= 200 && first_line.unicodeScalars.count <= 200
             && (content?.utf8.count ?? 0) <= Self.maiorDocumento
             && notebook_id.map {
-                $0.range(of: Self.identificador, options: .regularExpression) != nil
+                Expressao.casa($0, Self.identificador)
             } != false
     }
 }
@@ -92,7 +93,7 @@ public struct VersaoEmCopia: Codable, Sendable {
     }
 
     var valido: Bool {
-        note_id.range(of: Self.identificador, options: .regularExpression) != nil
+        Expressao.casa(note_id, Self.identificador)
             && title.unicodeScalars.count <= 200
             && (content?.utf8.count ?? 0) <= Self.maiorDocumento
     }

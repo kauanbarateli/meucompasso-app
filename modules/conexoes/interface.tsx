@@ -15,7 +15,6 @@ import {
   Esqueleto,
   Icone,
   Lista,
-  type NomeIcone,
   PilhaAvisos,
   Selecao,
 } from "@app/ui";
@@ -30,6 +29,19 @@ import {
 } from "react";
 import { type Contas, type Resultado, respostaContas } from "./contrato.ts";
 import { CalendariosVisiveis } from "./lib/calendarios-visiveis.tsx";
+import {
+  aguardaPrimeiraLeitura,
+  EstadoDaConexao,
+  estadoDaConexao,
+  fraseDoEstado,
+  oQueFaltaNoGoogle,
+} from "./lib/estado-da-conexao.tsx";
+import {
+  type ConectarPorChave,
+  FormularioDeChave,
+  fraseDaRecusa,
+  type Recusa,
+} from "./lib/formulario-de-chave.tsx";
 import "./lib/conexoes.css";
 
 function limparFotosDaConexao(conta: string, conexao: string) {
@@ -45,15 +57,6 @@ function limparFotosDaConexao(conta: string, conexao: string) {
 type Item = Contas["conexoes"][number];
 type Servico = Contas["servicos"][number];
 
-const SITUACOES = {
-  conectando: ["Conectando", "sincronizando"],
-  conectado: ["Conectado", "concluido"],
-  conectado_em_parte: ["Conectado em parte", "informacao"],
-  atualizacao_atrasada: ["Atualização atrasada", "aviso"],
-  precisa_reconectar: ["Precisa reconectar", "permissao"],
-  desconectando: ["Desconectando", "sincronizando"],
-} as const satisfies Record<Item["situacao"], [string, NomeIcone]>;
-
 const ALCANCES = {
   consultar: "Consultar",
   editar: "Consultar e editar",
@@ -68,10 +71,26 @@ const MOTIVOS = {
 
 const AVISOS = {
   conectado: { texto: "Serviço conectado.", tipo: "sucesso" },
-  conectado_em_parte: { texto: "Serviço conectado com parte das permissões.", tipo: "sucesso" },
+  conectado_em_parte: {
+    texto: "Serviço conectado com parte das permissões. Abra a conta para ver o que falta.",
+    tipo: "sucesso",
+  },
   ja_conectado: { texto: "Esta conta já está conectada. Abra-a para gerenciar.", tipo: "atencao" },
-  recusado: { texto: "Você voltou sem autorizar o serviço.", tipo: "atencao" },
-  sem_permissoes: { texto: "O serviço voltou sem permissões concedidas.", tipo: "atencao" },
+  recusado: {
+    texto:
+      "Você voltou sem autorizar o serviço. Comece de novo e aceite as permissões na tela dele.",
+    tipo: "atencao",
+  },
+  conta_barrada: {
+    texto:
+      "A empresa ou escola desta conta não libera este acesso. Use uma conta pessoal ou peça a liberação a quem administra a conta.",
+    tipo: "atencao",
+  },
+  sem_permissoes: {
+    texto:
+      "O serviço voltou sem permissões concedidas. Comece de novo e marque as permissões na tela dele.",
+    tipo: "atencao",
+  },
   outra_identidade: { texto: "Escolha a mesma conta do serviço para reconectar.", tipo: "atencao" },
   pedido_invalido: {
     texto: "O pedido de autorização não vale mais. Comece de novo.",
@@ -85,7 +104,11 @@ const AVISOS = {
     texto: "O serviço está encerrando um acesso anterior. Tente conectar em instantes.",
     tipo: "atencao",
   },
-  indisponivel: { texto: "Não foi possível concluir a autorização. Tente de novo.", tipo: "erro" },
+  indisponivel: {
+    texto:
+      "Não foi possível concluir a autorização. O serviço pode estar fora do ar. Tente de novo em alguns minutos.",
+    tipo: "erro",
+  },
 } as const satisfies Record<Resultado, Omit<Aviso, "id">>;
 
 const dataCurta = (momento: string, fuso: Fuso) =>
@@ -98,6 +121,23 @@ const dataCurta = (momento: string, fuso: Fuso) =>
 function ultima(atualizadaEm: string | null, fuso: Fuso) {
   if (!atualizadaEm) return "Ainda sem atualização";
   return `Última atualização: ${dataCurta(atualizadaEm, fuso)}`;
+}
+
+/** Serviços que a casca não conecta sozinha: sem a chave colada aqui, só o navegador autoriza. */
+function doNavegador(servicos: readonly Servico[], conectarPorChave: ConectarPorChave | undefined) {
+  return servicos.filter(({ entrada }) => entrada !== "chave" || !conectarPorChave);
+}
+
+function fraseDoNavegador(
+  servicos: readonly Servico[],
+  conectarPorChave: ConectarPorChave | undefined,
+) {
+  const fora = doNavegador(servicos, conectarPorChave);
+  if (!fora.length) return null;
+  const nomes = new Intl.ListFormat("pt-BR").format(fora.map(({ nome }) => nome));
+  // Com todos no navegador, nomear cada um não acrescenta nada.
+  const quais = fora.length < servicos.length ? ` com ${nomes}` : "";
+  return `A conexão${quais} é feita no navegador, e a conta aparece aqui depois.`;
 }
 
 export type ConteudoDeServico = ComponentType<{
@@ -113,6 +153,18 @@ interface Propriedades {
     finalidade?: "fotos" | "drive" | "drive_amplo" | "gmail" | "gmail_envio",
   ) => Promise<void>;
   voltar?: { conexao: string | null; resultado: Resultado };
+  /** Envia a chave colada. Sem ela, a casca não conecta por chave. */
+  conectarPorChave?: ConectarPorChave;
+  /** Onde achar a chave de cada serviço, dito por quem conhece o serviço. */
+  ajudaDaChave?: Readonly<Record<string, ReactNode>>;
+  /** Serviços por chave em que conectar já traz o conteúdo, com o que o botão diz em cada um. */
+  conectarTrazendo?: Readonly<Record<string, string>>;
+  /** No app não se autoriza conta aqui: abre Contas e conexões no navegador. A chave fica. */
+  abrirNoNavegador?: () => Promise<unknown>;
+  /** Quem veio do app para colar a chave já encontra o campo aberto. */
+  comecarPelaChave?: boolean;
+  /** A pessoa já disse que é o serviço da chave: não há o que escolher na lista. */
+  chaveJaEscolhida?: boolean;
   fuso: Fuso;
   /** O que a casca tem a dizer sobre as conexões deste serviço, acima da lista. */
   aviso?: ReactNode;
@@ -120,24 +172,40 @@ interface Propriedades {
 
 type Andamento =
   | Servico
+  | "chave"
   | "desconexao"
   | "desligar_agenda"
   | "desligar_drive"
+  | "desligar_envio_do_gmail"
   | "desligar_fotos"
   | "desligar_gmail";
 
-type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
+type Abertura = {
+  numero: number;
+  item: Item | null;
+  acionador: HTMLElement;
+  /** A conta ligada nesta mesma janela, que passa a mostrá-la. */
+  conexao?: string;
+  /** A janela nasce no campo da chave deste serviço. */
+  comecarPor?: Servico;
+};
 
 interface PropriedadesDaJanela {
   item: Item | null;
   conteudoDoServico: Propriedades["conteudoDoServico"];
   servicos: readonly Servico[];
   autorizar: Propriedades["autorizar"];
+  conectarPorChave: Propriedades["conectarPorChave"];
+  ajudaDaChave: Propriedades["ajudaDaChave"];
+  conectarTrazendo: Propriedades["conectarTrazendo"];
+  abrirNoNavegador: Propriedades["abrirNoNavegador"];
+  comecarPor: Servico | undefined;
   fuso: Fuso;
   acionador: HTMLElement;
   focoAlternativo: RefObject<HTMLElement | null>;
   aoFechar: () => void;
-  aoDesconectar: (id: string) => void;
+  aoDesconectar: (id: string, porChave: boolean) => void;
+  aoConectar: (conexao: string | null, trocada: boolean) => void;
   revalidar: () => Promise<unknown>;
 }
 
@@ -146,11 +214,17 @@ function JanelaDeConexao({
   conteudoDoServico,
   servicos,
   autorizar,
+  conectarPorChave,
+  ajudaDaChave,
+  conectarTrazendo,
+  abrirNoNavegador,
+  comecarPor,
   fuso,
   acionador,
   focoAlternativo,
   aoFechar,
   aoDesconectar,
+  aoConectar,
   revalidar,
 }: PropriedadesDaJanela) {
   const cliente = useCliente();
@@ -161,14 +235,7 @@ function JanelaDeConexao({
   const operacao = useRef<ReturnType<typeof criarOperacao> | null>(null);
   const emAndamento = useRef(false);
   const ocupado = andamento !== null;
-  const autorizando =
-    andamento === "desconexao" ||
-    andamento === "desligar_agenda" ||
-    andamento === "desligar_drive" ||
-    andamento === "desligar_fotos" ||
-    andamento === "desligar_gmail"
-      ? null
-      : andamento;
+  const autorizando = typeof andamento === "object" ? andamento : null;
   const dialogo = useRef<HTMLDialogElement>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const tituloId = useId();
@@ -206,12 +273,39 @@ function JanelaDeConexao({
     (item.situacao === "conectado" ||
       item.situacao === "conectado_em_parte" ||
       item.situacao === "atualizacao_atrasada");
-  const podeReconectar = Boolean(
-    item && autorizar && servicos.some((servico) => servico.servico === item.servico),
-  );
+  const doItem = item ? servicos.find((servico) => servico.servico === item.servico) : undefined;
+  const porChave = doItem?.entrada === "chave";
+  const podeReconectar = Boolean(autorizar && doItem);
+  const [pedindoChave, pedirChave] = useState<Servico | null>(null);
+  const [recusa, recusar] = useState<Recusa | null>(null);
+  const [anuncio, anunciar] = useState("");
+  /** Para onde o foco vai quando o formulário sai: o botão que o abriu, ou o de fechar. */
+  const focoDepois = useRef<string | null>(null);
+  const formularioId = useId();
+  useEffect(() => {
+    if (pedindoChave || focoDepois.current === null) return;
+    const alvo = focoDepois.current
+      ? dialogo.current?.querySelector<HTMLElement>(`[data-chave="${focoDepois.current}"]`)
+      : null;
+    (alvo ?? botaoFechar.current)?.focus();
+    focoDepois.current = null;
+  }, [pedindoChave]);
+  const formularioDeSaida = useRef(comecarPor);
   useEffect(() => {
     if (dialogo.current && !dialogo.current.open) dialogo.current.showModal();
+    const servico = formularioDeSaida.current;
+    // Depois do foco de abertura da janela, para o campo ficar com ele.
+    if (servico) queueMicrotask(() => pedirChave(servico));
   }, []);
+
+  async function irAoNavegador() {
+    registrarFalha(null);
+    try {
+      await abrirNoNavegador?.();
+    } catch {
+      registrarFalha("Não foi possível abrir o navegador. Tente de novo.");
+    }
+  }
 
   function marcarAndamento(valor: Andamento | null) {
     emAndamento.current = valor !== null;
@@ -234,6 +328,47 @@ function JanelaDeConexao({
           ? erro.message
           : "Não foi possível abrir o serviço. Tente de novo.",
       );
+    } finally {
+      marcarAndamento(null);
+    }
+  }
+
+  function abrirFormulario(servico: Servico) {
+    registrarFalha(null);
+    recusar(null);
+    anunciar("");
+    pedirChave(servico);
+  }
+
+  function deixarFormulario(foco: string) {
+    focoDepois.current = foco;
+    recusar(null);
+    pedirChave(null);
+  }
+
+  async function conectar(servico: Servico, chave: string, permissoes: string[]) {
+    if (!conectarPorChave || emAndamento.current) return;
+    marcarAndamento("chave");
+    recusar(null);
+    try {
+      const { conexao } = await conectarPorChave({
+        servico: servico.servico,
+        chave,
+        permissoes,
+        reconectar: item?.id,
+        // Trocar a chave não muda o que a pessoa já escolheu trazer.
+        ...(!item && conectarTrazendo?.[servico.servico] && { trazer: true as const }),
+      });
+      await revalidar();
+      marcarAndamento(null);
+      anunciar(item ? "Chave trocada." : "Serviço conectado.");
+      aoConectar(conexao, Boolean(item));
+      deixarFormulario("");
+      if (!conexao && !item) fechar();
+    } catch (erro) {
+      recusar(fraseDaRecusa(erro, servico.nome));
+      // Sem a resposta, o pedido pode ter entrado: a lista mostra o que vale.
+      if (erro instanceof FalhaDeDados && erro.codigo === "sem_resposta") void revalidar();
     } finally {
       marcarAndamento(null);
     }
@@ -321,26 +456,30 @@ function JanelaDeConexao({
     }
   }
 
-  async function desligarGmail(conexao: Item) {
+  async function desligarGmail(conexao: Item, soOEnvio = false) {
     if (emAndamento.current) return;
-    marcarAndamento("desligar_gmail");
+    marcarAndamento(soOEnvio ? "desligar_envio_do_gmail" : "desligar_gmail");
     registrarFalha(null);
+    const falhou = soOEnvio
+      ? "Não foi possível desligar o envio."
+      : "Não foi possível desligar o Gmail.";
     try {
       const operacao = criarOperacao(
         {
-          command: "desligarGmailDoGoogle",
+          command: soOEnvio ? "desligarEnvioDoGmailDoGoogle" : "desligarGmailDoGoogle",
           entity_id: conexao.id,
           observed_version: conexao.version,
-          changes: { gmail_enabled: { seen: true, next: false } },
+          changes: {
+            [soOEnvio ? "gmail_send_enabled" : "gmail_enabled"]: { seen: true, next: false },
+          },
         },
         cliente,
       );
       const recibo = await cliente.dados.enviar(operacao);
-      if (recibo.result !== "applied")
-        registrarFalha(recibo.message ?? "Não foi possível desligar o Gmail.");
+      if (recibo.result !== "applied") registrarFalha(recibo.message ?? falhou);
       await revalidar();
     } catch {
-      registrarFalha("Não foi possível desligar o Gmail.");
+      registrarFalha(falhou);
     } finally {
       marcarAndamento(null);
     }
@@ -368,7 +507,7 @@ function JanelaDeConexao({
         registrarFalha(recibo.message ?? "A conexão mudou. Confira e tente de novo.");
         return;
       }
-      aoDesconectar(conexao.id);
+      aoDesconectar(conexao.id, porChave);
       marcarAndamento(null);
       fechar();
       await revalidar();
@@ -399,7 +538,13 @@ function JanelaDeConexao({
     >
       <DialogoCabecalho>
         <h2 id={tituloId}>
-          {item ? (confirmando ? "Desconectar serviço" : item.nome) : "Conectar serviço"}
+          {item
+            ? confirmando
+              ? "Desconectar serviço"
+              : pedindoChave
+                ? "Trocar chave"
+                : item.nome
+            : (pedindoChave?.nome ?? "Conectar serviço")}
         </h2>
         <Botao
           ref={botaoFechar}
@@ -412,14 +557,36 @@ function JanelaDeConexao({
           <Icone nome="fechar" />
         </Botao>
       </DialogoCabecalho>
-      <DialogoCorpo className={item ? undefined : "conexoes-seletor"}>
-        {item ? (
+      <DialogoCorpo className={item || pedindoChave ? undefined : "conexoes-seletor"}>
+        {pedindoChave ? (
+          <FormularioDeChave
+            id={formularioId}
+            nome={pedindoChave.nome}
+            permissoes={pedindoChave.permissoes ?? []}
+            marcadasNoInicio={
+              item
+                ? item.permissoes
+                    .filter(({ concedida, desligada }) => concedida && !desligada)
+                    .map(({ id }) => id)
+                : (pedindoChave.permissoes ?? []).map(({ id }) => id)
+            }
+            ajuda={ajudaDaChave?.[pedindoChave.servico]}
+            ocupado={ocupado}
+            recusa={recusa}
+            aoEnviar={(chave, permissoes) => void conectar(pedindoChave, chave, permissoes)}
+          />
+        ) : item ? (
           confirmando ? (
             google ? (
               <p>
                 Desconectar encerra o acesso do aplicativo a todos os serviços desta conta Google.
                 As consultas param e a cópia daqui será apagada. Seus calendários continuam no
                 Google.
+              </p>
+            ) : porChave ? (
+              <p>
+                A chave e a cópia do conteúdo desta conta serão apagadas daqui. Seus dados continuam
+                no {item.nome}, e a chave continua valendo lá até você gerar outra.
               </p>
             ) : (
               <p>
@@ -429,52 +596,63 @@ function JanelaDeConexao({
             )
           ) : (
             <>
-              <p>{item.rotulo}</p>
-              <p className="conexoes-situacao">
-                <Icone nome={SITUACOES[item.situacao][1]} tamanho={16} />{" "}
-                {SITUACOES[item.situacao][0]}
-              </p>
-              {item.situacao === "precisa_reconectar" && (
+              <div className="conexoes-identidade">
+                <p>{item.rotulo}</p>
+                {/* Na linha, a frase do estado ocupa o lugar desta: aqui ela continua à vista. */}
+                {fraseDoEstado(item) && <p>{item.descricao}</p>}
                 <p>
-                  {item.motivo && `${MOTIVOS[item.motivo]} `}
-                  Reconecte para voltar a ver o conteúdo.
+                  <EstadoDaConexao estado={estadoDaConexao(item)} />
                 </p>
-              )}
-              <p>{ultima(item.atualizadaEm, fuso)}</p>
-              <h3 className="conexoes-subtitulo">Permissões da conexão</h3>
-              <Lista className="conexoes-permissoes">
-                {item.permissoes.map((permissao) => (
-                  <li key={permissao.id}>
-                    {permissao.nome}:{" "}
-                    {permissao.desligada
-                      ? "Desligada no aplicativo"
-                      : permissao.concedida
-                        ? "Sim"
-                        : "Não"}
-                  </li>
-                ))}
-              </Lista>
+                {/* Os outros dois casos já têm a explicação própria logo abaixo. */}
+                {item.situacao !== "precisa_reconectar" &&
+                  !(google && item.situacao === "conectado_em_parte") &&
+                  fraseDoEstado(item) && <p>{fraseDoEstado(item)}</p>}
+                {item.situacao === "precisa_reconectar" &&
+                  (porChave ? (
+                    <p>
+                      O {item.nome} não aceita mais esta chave. Troque a chave para voltar a ver o
+                      conteúdo.
+                    </p>
+                  ) : (
+                    <p>
+                      {/* A consulta não manda o motivo do Google: vencido e retirado chegam iguais. */}
+                      {item.motivo
+                        ? `${MOTIVOS[item.motivo]} `
+                        : "O acesso venceu ou foi retirado. "}
+                      Reconecte para voltar a ver o conteúdo.
+                      {abrirNoNavegador && " A reconexão é feita no navegador."}
+                    </p>
+                  ))}
+                <p>{ultima(item.atualizadaEm, fuso)}</p>
+              </div>
+              <div className="conexoes-secao">
+                <h3 className="conexoes-subtitulo">Permissões da conexão</h3>
+                <Lista className="conexoes-permissoes">
+                  {item.permissoes.map((permissao) => (
+                    <li key={permissao.id}>
+                      {permissao.nome}:{" "}
+                      {permissao.desligada
+                        ? "Desligada no aplicativo"
+                        : permissao.concedida
+                          ? "Sim"
+                          : "Não"}
+                    </li>
+                  ))}
+                </Lista>
+              </div>
               {google && item.situacao === "conectado_em_parte" && (
                 <p>
-                  {item.permissoes.some(
-                    ({ id, concedida, desligada }) =>
-                      id === "consultar_calendarios" && !concedida && !desligada,
-                  )
-                    ? "Falta permitir a consulta da agenda."
-                    : item.permissoes.some(
-                          ({ id, concedida, desligada }) =>
-                            id === "consultar_eventos" && !concedida && !desligada,
-                        )
-                      ? "Falta permitir a consulta dos eventos."
-                      : "Falta permitir as fotos dos participantes."}
+                  {oQueFaltaNoGoogle(item.permissoes)} Reconecte e marque na tela do Google o que
+                  falta.
+                  {abrirNoNavegador && " A reconexão é feita no navegador."}
                 </p>
               )}
               {google &&
                 item.permissoes.some((permissao) => permissao.id === "consultar_fotos") && (
                   <section className="conexoes-grupo" aria-label="Autorização de fotos">
                     <p>
-                      As fotos vêm dos contatos e do diretório desta conta e aparecem apenas nos
-                      eventos desta conta. Você pode desligar quando quiser.
+                      As fotos vêm dos contatos desta conta e aparecem apenas nos eventos desta
+                      conta. Você pode desligar quando quiser.
                     </p>
                     <div className="conexoes-interruptor">
                       <Selecao
@@ -529,13 +707,18 @@ function JanelaDeConexao({
                         não são guardadas.
                       </p>
                       {permissao.concedida && !permissao.desligada ? (
-                        <Botao
-                          variante="contorno"
-                          disabled={ocupado}
-                          onClick={() => void desligarGmail(item)}
-                        >
-                          Desligar Gmail
-                        </Botao>
+                        <>
+                          {item.permissoes.some(
+                            (p) => p.id === "enviar_gmail" && p.concedida && !p.desligada,
+                          ) && <p>Desligar o Gmail desliga também o envio por esta conta.</p>}
+                          <Botao
+                            variante="contorno"
+                            disabled={ocupado}
+                            onClick={() => void desligarGmail(item)}
+                          >
+                            Desligar Gmail
+                          </Botao>
+                        </>
                       ) : servico && autorizar ? (
                         <Botao
                           variante="contorno"
@@ -558,11 +741,22 @@ function JanelaDeConexao({
                   return (
                     <div className="conexoes-grupo">
                       <p>
-                        O envio do Gmail precisa de autorização própria e está disponível somente no
-                        simulador.
+                        O envio do Gmail precisa de autorização própria.{" "}
+                        {item.envio_simulado
+                          ? "Aqui ele é simulado: nada é enviado de verdade."
+                          : "Cada mensagem que você confirmar sai de verdade, pela sua conta."}
                       </p>
                       {permissao.concedida && !permissao.desligada ? (
-                        <p>Envio autorizado nesta conta.</p>
+                        <>
+                          <p>Envio autorizado nesta conta.</p>
+                          <Botao
+                            variante="contorno"
+                            disabled={ocupado}
+                            onClick={() => void desligarGmail(item, true)}
+                          >
+                            Desligar envio
+                          </Botao>
+                        </>
                       ) : servico && autorizar ? (
                         <Botao
                           variante="contorno"
@@ -631,9 +825,15 @@ function JanelaDeConexao({
                   <li key={servico.servico}>
                     <Botao
                       variante="contorno"
+                      data-chave={servico.servico}
                       carregando={escolhido}
                       disabled={ocupado && !escolhido}
-                      onClick={() => void autorizarServico(servico)}
+                      onClick={() => {
+                        if (servico.entrada === "chave" && conectarPorChave)
+                          abrirFormulario(servico);
+                        else if (abrirNoNavegador) void irAoNavegador();
+                        else void autorizarServico(servico);
+                      }}
                     >
                       {servico.nome}
                     </Botao>
@@ -641,14 +841,32 @@ function JanelaDeConexao({
                 );
               })}
             </Lista>
-            <span className="leitor" role="status">
-              {autorizando && `Aguardando autorização de ${autorizando.nome}.`}
-            </span>
+            {abrirNoNavegador && fraseDoNavegador(servicos, conectarPorChave) && (
+              <p>{fraseDoNavegador(servicos, conectarPorChave)}</p>
+            )}
           </>
         )}
         {falha && <p role="alert">{falha}</p>}
+        {/* Um só por janela, sempre na página: o leitor de tela só ouve o que muda dentro dele. */}
+        <span className="leitor" role="status">
+          {autorizando ? `Aguardando autorização de ${autorizando.nome}.` : anuncio}
+        </span>
       </DialogoCorpo>
-      {item && item.situacao !== "desconectando" && (
+      {pedindoChave && (
+        <DialogoRodape>
+          <Botao
+            variante="contorno"
+            disabled={ocupado}
+            onClick={() => deixarFormulario(pedindoChave.servico)}
+          >
+            {item ? "Cancelar" : "Voltar"}
+          </Botao>
+          <Botao type="submit" form={formularioId} carregando={ocupado}>
+            {item ? "Trocar chave" : (conectarTrazendo?.[pedindoChave.servico] ?? "Conectar")}
+          </Botao>
+        </DialogoRodape>
+      )}
+      {!pedindoChave && item && item.situacao !== "desconectando" && (
         <DialogoRodape>
           {confirmando ? (
             <>
@@ -661,7 +879,7 @@ function JanelaDeConexao({
             </>
           ) : (
             <>
-              {(google || item.servico === "clickup") && (
+              {(google || porChave || item.servico === "clickup") && (
                 <Botao variante="texto" disabled={ocupado} onClick={fechar}>
                   Voltar
                 </Botao>
@@ -669,11 +887,27 @@ function JanelaDeConexao({
               <Botao variante="contorno" disabled={ocupado} onClick={() => confirmar(true)}>
                 Desconectar
               </Botao>
-              {podeReconectar && (
-                <Botao carregando={ocupado} onClick={() => void autorizarServico(item, item.id)}>
-                  Reconectar
-                </Botao>
-              )}
+              {porChave
+                ? doItem &&
+                  (conectarPorChave || abrirNoNavegador) && (
+                    <Botao
+                      data-chave={item.servico}
+                      disabled={ocupado}
+                      onClick={() =>
+                        conectarPorChave ? abrirFormulario(doItem) : void irAoNavegador()
+                      }
+                    >
+                      Trocar chave
+                    </Botao>
+                  )
+                : podeReconectar && (
+                    <Botao
+                      carregando={ocupado}
+                      onClick={() => void autorizarServico(item, item.id)}
+                    >
+                      Reconectar
+                    </Botao>
+                  )}
             </>
           )}
         </DialogoRodape>
@@ -693,37 +927,35 @@ export function ConviteDeConexoes() {
   return (
     <div className="conexoes-convite-painel">
       <Botao variante="texto" onClick={() => navegacao.irPara("/ajustes/conexoes")}>
-        Configurar conexões quando quiser
+        Configurar conexões
       </Botao>
     </div>
   );
 }
 
 export function ContasEConexoes(props: Propriedades) {
-  const { autorizar, voltar, fuso, conteudoDoServico, aviso } = props;
+  const { autorizar, conectarPorChave, ajudaDaChave, voltar, fuso, conteudoDoServico, aviso } =
+    props;
+  const { abrirNoNavegador, comecarPelaChave, chaveJaEscolhida, conectarTrazendo } = props;
   const consulta = useConsulta("contasConectadas", {
     validar: respostaContas.parse,
     mudaComDia: false,
   });
   const { dados, revalidar } = consulta;
   const desconectando = dados?.conexoes.some(({ situacao }) => situacao === "desconectando");
-  const buscandoCalendarios = dados?.conexoes.some(
-    (conexao) =>
-      conexao.servico === "google" &&
-      (conexao.situacao === "conectado" || conexao.situacao === "conectado_em_parte") &&
-      conexao.permissoes.some(
-        ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
-      ) &&
-      !conexao.atualizadaEm,
-  );
+  const buscandoCalendarios = dados?.conexoes.some(aguardaPrimeiraLeitura);
   const [janela, abrir] = useState<Abertura | null>(null);
   const proximoNumero = useRef(0);
   const [avisos, avisar] = useState<Aviso[]>([]);
   const inicio = useRef<HTMLDivElement>(null);
   const linhaDoRetorno = useRef<HTMLButtonElement>(null);
   const focalizouRetorno = useRef(false);
+  const botaoConectar = useRef<HTMLButtonElement>(null);
+  const comecouPelaChave = useRef(false);
+  const [semNavegador, falharNoNavegador] = useState(false);
   const item = janela
-    ? (dados?.conexoes.find((conexao) => conexao.id === janela.item?.id) ?? janela.item)
+    ? (dados?.conexoes.find((conexao) => conexao.id === (janela.conexao ?? janela.item?.id)) ??
+      janela.item)
     : null;
 
   useEffect(() => {
@@ -735,6 +967,32 @@ export function ContasEConexoes(props: Propriedades) {
     focalizouRetorno.current = true;
     linhaDoRetorno.current?.focus();
   }, [voltar, dados]);
+
+  useEffect(() => {
+    if (!comecarPelaChave || !conectarPorChave || !dados || comecouPelaChave.current) return;
+    comecouPelaChave.current = true;
+    const porChave = dados.servicos.find((servico) => servico.entrada === "chave");
+    // Com a conta já ligada, a pessoa a escolhe na lista.
+    if (!porChave || dados.conexoes.some(({ servico }) => servico === porChave.servico)) return;
+    const acionador = botaoConectar.current;
+    if (!acionador) return;
+    // Sem saber o serviço e havendo mais de um, a pessoa escolhe na lista.
+    abrir({
+      numero: ++proximoNumero.current,
+      item: null,
+      acionador,
+      ...((chaveJaEscolhida || dados.servicos.length === 1) && { comecarPor: porChave }),
+    });
+  }, [comecarPelaChave, chaveJaEscolhida, conectarPorChave, dados]);
+
+  async function irAoNavegador() {
+    falharNoNavegador(false);
+    try {
+      await abrirNoNavegador?.();
+    } catch {
+      falharNoNavegador(true);
+    }
+  }
 
   useEffect(() => {
     if (!desconectando) return;
@@ -759,20 +1017,45 @@ export function ContasEConexoes(props: Propriedades) {
     abrir({ numero: ++proximoNumero.current, item, acionador });
   }
 
-  function aoDesconectar(id: string) {
+  function aoDesconectar(id: string, porChave: boolean) {
     consulta.alterar((contas) => ({
       ...contas,
-      conexoes: contas.conexoes.map((atual) =>
-        atual.id === id
-          ? { ...atual, situacao: "desconectando", motivo: null, atualizadaEm: null }
-          : atual,
-      ),
+      // A chave sai na hora: não há revogação do outro lado para esperar.
+      conexoes: porChave
+        ? contas.conexoes.filter((atual) => atual.id !== id)
+        : contas.conexoes.map((atual) =>
+            atual.id === id
+              ? { ...atual, situacao: "desconectando", motivo: null, atualizadaEm: null }
+              : atual,
+          ),
     }));
-    avisar([{ id: 2, texto: "Desconexão solicitada.", tipo: "sucesso" }]);
+    avisar([
+      {
+        id: 2,
+        texto: porChave
+          ? "Conta desconectada. A chave continua valendo no serviço até você gerar outra lá."
+          : "Desconexão solicitada.",
+        tipo: "sucesso",
+      },
+    ]);
+  }
+
+  function aoConectar(conexao: string | null, trocada: boolean) {
+    avisar([{ id: 3, texto: trocada ? "Chave trocada." : "Serviço conectado.", tipo: "sucesso" }]);
+    if (conexao) abrir((atual) => atual && { ...atual, conexao });
   }
 
   const servicosParaConectar = dados?.servicos;
-  const podeConectar = Boolean(autorizar && servicosParaConectar?.length);
+  const podeConectar = Boolean(
+    servicosParaConectar?.some((servico) =>
+      abrirNoNavegador ? true : servico.entrada === "chave" ? conectarPorChave : autorizar,
+    ),
+  );
+  // No app, a janela abre quando há chave para colar; sem nenhuma, o botão vai ao navegador.
+  const pelaJanela =
+    !abrirNoNavegador ||
+    doNavegador(servicosParaConectar ?? [], conectarPorChave).length <
+      (servicosParaConectar?.length ?? 0);
   const temLinhas = Boolean(dados && (dados.conexoes.length || dados.conectando.length));
   const proibida =
     consulta.erro instanceof FalhaDeDados &&
@@ -785,6 +1068,7 @@ export function ContasEConexoes(props: Propriedades) {
         {aviso}
         {consulta.erro ? (
           <div className="conexoes-estado">
+            <Icone nome={proibida ? "permissao" : semRede ? "offline" : "erro"} />
             <p role="status">
               {proibida
                 ? "Você não tem acesso às conexões nesta sessão."
@@ -822,13 +1106,16 @@ export function ContasEConexoes(props: Propriedades) {
                       <span className="conexoes-nome">
                         {conexao.nome} · {conexao.rotulo}
                       </span>
-                      <span className="conexoes-descricao">{conexao.descricao}</span>
+                      <EstadoDaConexao
+                        estado={estadoDaConexao(conexao)}
+                        complemento={ultima(conexao.atualizadaEm, fuso)}
+                      />
+                      {/* Quando algo pede atenção, a frase toma o lugar do que o serviço oferece. */}
+                      <span className="conexoes-descricao">
+                        {fraseDoEstado(conexao) ?? conexao.descricao}
+                      </span>
                       <span className="conexoes-permissao">
                         {conexao.acesso ? ALCANCES[conexao.acesso] : "Sem permissões"}
-                      </span>
-                      <span className="conexoes-situacao">
-                        <Icone nome={SITUACOES[conexao.situacao][1]} tamanho={16} />
-                        {SITUACOES[conexao.situacao][0]} · {ultima(conexao.atualizadaEm, fuso)}
                       </span>
                       {conexao.calendariosAtrasados?.map(({ nome, desde }) => (
                         <span className="conexoes-atraso" key={`${nome}:${desde}`}>
@@ -845,28 +1132,52 @@ export function ContasEConexoes(props: Propriedades) {
                       <Icone nome={servico.icone ?? "plug"} />
                     </span>
                     <span className="conexoes-nome">{servico.nome}</span>
-                    <span className="conexoes-descricao">{servico.descricao}</span>
-                    <span className="conexoes-situacao">
-                      <Icone nome="sincronizando" tamanho={16} />
-                      Conectando
+                    <EstadoDaConexao estado="conectando" />
+                    <span className="conexoes-descricao">
+                      {servico.descricao}
+                      <br />
+                      Falta concluir a autorização na página do serviço.
                     </span>
                   </li>
                 ))}
               </Lista>
             ) : (
-              <p className="conexoes-estado">
-                {podeConectar ? "Nenhum serviço conectado." : "Ainda não há serviço para conectar."}
-              </p>
+              <div className="conexoes-vazio">
+                {podeConectar && <EstadoDaConexao estado="nao_conectado" />}
+                <p className="conexoes-estado">
+                  {podeConectar
+                    ? "Nenhum serviço conectado."
+                    : "Ainda não há serviço para conectar."}
+                </p>
+                {podeConectar && (
+                  <p className="conexoes-estado">
+                    Depois de conectar, o conteúdo da conta aparece no aplicativo.
+                  </p>
+                )}
+              </div>
             )}
             {podeConectar && (
-              <Botao
-                variante="horizonte"
-                className="conexoes-acao"
-                aria-haspopup="dialog"
-                onClick={(evento) => abrirJanela(null, evento.currentTarget)}
-              >
-                Conectar serviço
-              </Botao>
+              <>
+                {abrirNoNavegador &&
+                  fraseDoNavegador(servicosParaConectar ?? [], conectarPorChave) && (
+                    <p className="conexoes-estado">
+                      {fraseDoNavegador(servicosParaConectar ?? [], conectarPorChave)}
+                    </p>
+                  )}
+                <Botao
+                  ref={botaoConectar}
+                  className="conexoes-acao"
+                  aria-haspopup={pelaJanela ? "dialog" : undefined}
+                  onClick={(evento) =>
+                    pelaJanela ? abrirJanela(null, evento.currentTarget) : void irAoNavegador()
+                  }
+                >
+                  Conectar serviço
+                </Botao>
+                {semNavegador && (
+                  <p role="alert">Não foi possível abrir o navegador. Tente de novo.</p>
+                )}
+              </>
             )}
           </>
         )}
@@ -883,11 +1194,17 @@ export function ContasEConexoes(props: Propriedades) {
           conteudoDoServico={conteudoDoServico}
           servicos={(item ? dados?.servicos : servicosParaConectar) ?? []}
           autorizar={autorizar}
+          conectarPorChave={conectarPorChave}
+          ajudaDaChave={ajudaDaChave}
+          conectarTrazendo={conectarTrazendo}
+          abrirNoNavegador={abrirNoNavegador}
+          comecarPor={janela.comecarPor}
           fuso={fuso}
           acionador={janela.acionador}
           focoAlternativo={inicio}
-          aoFechar={() => abrir((atual) => (atual === janela ? null : atual))}
+          aoFechar={() => abrir((atual) => (atual?.numero === janela.numero ? null : atual))}
           aoDesconectar={aoDesconectar}
+          aoConectar={aoConectar}
           revalidar={revalidar}
         />
       )}

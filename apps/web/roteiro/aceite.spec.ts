@@ -809,7 +809,12 @@ test("aceitar em outra aba conserva o texto e repete a mesma operação", async 
   const pessoa = await noPainel(page);
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   await campo(page).fill("Texto sintético para aceitar");
-  await pedirNovoAceite(pessoa);
+  // Termos em dia, só a política de privacidade ainda está na versão anterior.
+  await prepararBancoDoRoteiro(
+    process.env.BANCO_SERVICO_URL ?? "",
+    "UPDATE policy_acceptances SET text_version = 2 WHERE owner_id = $1 AND document = 'privacidade'",
+    [pessoa.titular],
+  );
   await leituraRecusada(page);
   const enviados: string[] = [];
   page.on("request", (pedido) => {
@@ -828,6 +833,10 @@ test("aceitar em outra aba conserva o texto e repete a mesma operação", async 
   await page.getByRole("link", { name: "Ler e aceitar os textos" }).click();
   const outra = await abrir;
   await expect(outra).toHaveURL(/\/aceite$/);
+  await expect(
+    outra.getByRole("link", { name: /Política de privacidade, versão 3/ }),
+  ).toBeVisible();
+  await expect(outra.locator('input[name="termos"]')).toHaveCount(0);
   await marcar(outra).check();
   await aceitar(outra);
   await expect(painel(outra)).toBeVisible();

@@ -3,12 +3,21 @@ import { randomBytes } from "node:crypto";
 import type { Locator, Page, Route } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import {
+  botaoDeCriar,
+  preencherCadastro as preencher,
+  preencherSenha,
+} from "./cadastro-pela-tela.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { type Casca, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
-import { COMANDOS, envios, guardado } from "./envios.ts";
+import { type Casca, expect, ouvirAvisosDeSaida, passarPelaConfiguracao, test } from "./casca.ts";
+import { COMANDOS, type Envio, envios, guardado } from "./envios.ts";
 import { lerDiaDoServico } from "./percurso-rodar.ts";
 
 const TITULO = "Enviar uma proposta sintética";
+
+/** O andamento da configuração também é comando: aqui contam os do primeiro registro. */
+const doRegistro = (enviados: readonly Envio[]) =>
+  enviados.filter(({ command }) => command !== "salvarOnboarding");
 
 test.skip(({ casca }) => casca !== "next", "O cadastro é da casca web.");
 test.use({ timezoneId: "America/Manaus", video: process.env.CAPTURAS === "1" ? "on" : "off" });
@@ -19,14 +28,9 @@ const novaPessoa = () => ({
   senha: `cavalo-${randomBytes(6).toString("hex")}`,
 });
 
-async function preencher(page: Page, pessoa: ReturnType<typeof novaPessoa>) {
-  await page.getByLabel("Nome").fill(pessoa.nome);
-  await page.getByLabel("E-mail").fill(pessoa.email);
-  await page.getByLabel("Senha").fill(pessoa.senha);
-  await aceite(page).check();
-}
 const aceite = (page: Page) => page.getByRole("checkbox", { name: /li e aceito/i });
-const criar = (page: Page) => page.getByRole("button", { name: "Criar conta" }).click();
+const criar = (page: Page) => botaoDeCriar(page).click();
+const continuar = (page: Page) => page.getByRole("button", { name: /continuar/i });
 
 async function cadastrar(page: Page) {
   const pessoa = novaPessoa();
@@ -34,6 +38,7 @@ async function cadastrar(page: Page) {
   await preencher(page, pessoa);
   await criar(page);
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
+  await passarPelaConfiguracao(page);
   return pessoa;
 }
 
@@ -83,11 +88,9 @@ test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
     await expect(page.locator("script[data-protecao-aceite]")).toHaveJSProperty("nonce", numero);
     const nome = page.getByLabel("Nome", { exact: true });
     await expect(nome).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Criar conta" })).toBeDisabled();
+    await expect(continuar(page)).toBeDisabled();
     await nome.fill(pessoa.nome);
     await page.getByLabel("E-mail", { exact: true }).fill(pessoa.email);
-    await page.getByLabel("Senha", { exact: true }).fill(pessoa.senha);
-    await page.getByLabel("Fuso horário").selectOption("America/Sao_Paulo");
     await aceite(page).check();
     await nome.focus();
     await page.keyboard.press("End");
@@ -96,14 +99,14 @@ test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
   } finally {
     scripts.liberar();
   }
-  await expect(page.getByRole("button", { name: "Criar conta" })).toBeEnabled();
+  await expect(continuar(page)).toBeEnabled();
   await expect(page.getByLabel("Nome", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Nome", { exact: true })).toHaveValue(pessoa.nome);
   await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(pessoa.email);
-  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue(pessoa.senha);
   await expect(aceite(page)).toBeChecked();
   expect(barrados.filter((diretiva) => diretiva.startsWith("script-src"))).toEqual([]);
-  await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Sao_Paulo");
+  await continuar(page).click();
+  await preencherSenha(page, pessoa.senha);
   const pedido = page.waitForRequest(
     (r) => r.url().endsWith("/api/conta") && r.method() === "POST",
   );
@@ -112,7 +115,8 @@ test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
     nome: pessoa.nome,
     email: pessoa.email,
     senha: pessoa.senha,
-    fuso: "America/Sao_Paulo",
+    // O fuso vem do aparelho: a tela não pergunta.
+    fuso: "America/Manaus",
   });
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
 });
@@ -128,19 +132,19 @@ test("o cadastro não aceita uma marca restaurada pelo navegador", async ({ page
   } finally {
     scripts.liberar();
   }
-  await expect(page.getByRole("button", { name: "Criar conta" })).toBeEnabled();
+  await expect(continuar(page)).not.toHaveAttribute("disabled");
   await expect(aceite(page)).not.toBeChecked();
 });
 
 test("primeira tarefa conserva o texto antes de hidratar", async ({ page }) => {
-  await page.goto("/criar-conta");
-  await preencher(page, novaPessoa());
+  await cadastrar(page);
   const scripts = await reterScriptsDaPagina(page);
   const campo = titulo(page);
   const botao = page.getByRole("button", { name: "Salvar no painel" });
   const enviados = envios(page);
   try {
-    await page.getByRole("button", { name: "Criar conta" }).click({ noWaitAfter: true });
+    // Já com a conta, a página do primeiro registro chega pintada pelo serviço.
+    await page.reload({ waitUntil: "commit" });
     await expect(page).toHaveURL(/\/primeiro-acesso$/);
     await scripts.aguardar();
     await expect(campo).toBeEnabled();
@@ -172,16 +176,16 @@ test("primeira tarefa conserva o texto antes de hidratar", async ({ page }) => {
 
 test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ page }) => {
   await page.goto("/entrar");
-  await page.getByRole("link", { name: "Criar conta" }).click();
-  const fuso = page.getByLabel("Fuso horário");
-  await expect(fuso).toHaveValue("America/Manaus");
-  await expect(fuso.locator("option:checked")).toHaveText("Manaus (GMT−4)");
-  // As do Brasil vêm primeiro.
-  await expect(fuso.locator("option").first()).toHaveText("Araguaína (GMT−3)");
+  await page.getByRole("link", { name: "Criar uma conta" }).click();
   await preencher(page, novaPessoa());
-  await criar(page);
+  const [cadastro] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith("/api/conta") && r.method() === "POST"),
+    criar(page),
+  ]);
+  expect(cadastro.postDataJSON()).toMatchObject({ fuso: "America/Manaus" });
 
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
+  await passarPelaConfiguracao(page);
   await expect(previa(page)).toContainText("Sua tarefa vai aparecer aqui.");
   await titulo(page).fill(TITULO);
   await expect(previa(page)).toContainText(TITULO);
@@ -235,17 +239,21 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
   await page.close();
 });
 
-test("a página pública leva ao cadastro, e no celular segue sem botão", async ({ page }) => {
+test("a página pública mantém o acesso pelo navegador também no celular", async ({ page }) => {
   await page.goto(ENDERECOS.painel);
   const cabecalho = page.getByRole("banner");
-  await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
+  const entrar = cabecalho.getByRole("link", { name: "Entrar" });
+  const criar = cabecalho.getByRole("link", { name: "Criar conta" });
+  await expect(entrar).toHaveAttribute("href", "/entrar");
+  await expect(criar).toHaveAttribute("href", "/criar-conta");
   const principal = page.getByRole("main").getByRole("link", { name: "Criar conta" });
   await expect(principal).toHaveCount(2);
   await expect(page.getByRole("main").getByRole("link", { name: "Entrar" })).toHaveCount(2);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
-  await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
+  await expect(principal.first()).toBeVisible();
+  await expect(entrar).toBeInViewport();
+  await expect(criar).toBeInViewport();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await principal.first().click();
@@ -330,6 +338,7 @@ test("quem veio do aplicativo termina o primeiro acesso sabendo voltar a ele", a
   await preencher(page, novaPessoa());
   await criar(page);
   await expect(page).toHaveURL(/\/primeiro-acesso\?origem=app$/);
+  await passarPelaConfiguracao(page);
   await expect(page.getByText("Depois deste passo, volte ao aplicativo")).toBeVisible();
 
   await page.getByRole("button", { name: "Fazer depois" }).click();
@@ -532,7 +541,7 @@ test.describe("primeiro acesso: escrever antes de a tela saber do envio antigo",
       await expect(page).toHaveURL(ENDERECOS.painel);
       await expect(linhas(page)).toHaveCount(1);
       await expect(linhas(page)).toContainText([TITULO]);
-      expect(enviados).toHaveLength(1);
+      expect(doRegistro(enviados)).toHaveLength(1);
     } finally {
       await pergunta.encerrar();
     }
@@ -616,14 +625,15 @@ test.describe("primeiro acesso: escrever antes de a tela saber do envio antigo",
           "aria-busy",
           "true",
         );
-        expect(enviados).toHaveLength(1);
+        expect(doRegistro(enviados)).toHaveLength(1);
       });
       await test.step("Conferir o Painel e o identificador reaproveitado", async () => {
         await expect(page).toHaveURL(ENDERECOS.painel, { timeout: 12_000 });
         expect(Date.now() - inicioDoSalvar).toBeGreaterThanOrEqual(5_000);
         await expect(linhas(page)).toHaveCount(1);
-        expect(enviados.length).toBeGreaterThanOrEqual(2);
-        expect(new Set(enviados.map((envio) => envio.entity_id)).size).toBe(1);
+        const registro = doRegistro(enviados);
+        expect(registro.length).toBeGreaterThanOrEqual(2);
+        expect(new Set(registro.map((envio) => envio.entity_id)).size).toBe(1);
       });
     } finally {
       await test.info().attach("consultas-por-documento", {
@@ -674,9 +684,10 @@ test("senha recusada tem orientação e o foco vai para ela", async ({ page }) =
   await preencher(page, { ...novaPessoa(), senha: "password" });
   await criar(page);
 
-  await expect(page.getByLabel("Senha")).toBeFocused();
-  await expect(page.getByLabel("Senha")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("Senha")).toHaveAccessibleDescription(
+  const senha = page.getByLabel("Senha", { exact: true });
+  await expect(senha).toBeFocused();
+  await expect(senha).toHaveAttribute("aria-invalid", "true");
+  await expect(senha).toHaveAccessibleDescription(
     /Essa senha é fácil de adivinhar ou já vazou. Escolha outra./,
   );
 });
@@ -715,7 +726,7 @@ async function medir(page: Page, bloco: string, pecas: Record<string, string>) {
   );
 }
 
-test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page }) => {
+test("primeiro registro e prévia usam o título do Painel e ações de 44 px", async ({ page }) => {
   await cadastrar(page);
   await titulo(page).fill(TITULO);
   await page.evaluate(() => document.fonts.ready);
@@ -732,13 +743,13 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
   });
   expect(posicao(esquerda)).toMatchObject({
     titulo: [32, 28],
-    apoio: [33, 70],
+    apoio: [33, 71],
   });
   // Os seletores acrescentam uma linha antes do formulário.
   expect(esquerda.rotulo?.[1] ?? 0).toBeGreaterThan(126);
   expect(esquerda.campo).toEqual([32, expect.any(Number), 588, 44]);
-  expect(esquerda.salvar).toEqual([32, expect.any(Number), 167, 43]);
-  expect(esquerda.depois).toEqual([221, expect.any(Number), 136, 40]);
+  expect(esquerda.salvar).toEqual([32, expect.any(Number), 167, 44]);
+  expect(esquerda.depois).toEqual([221, expect.any(Number), 136, 44]);
   expect(esquerda.campo?.[1] ?? 0).toBeGreaterThan(esquerda.rotulo?.[1] ?? 0);
   expect(esquerda.salvar?.[1] ?? 0).toBeGreaterThan(esquerda.campo?.[1] ?? 0);
   expect(Math.abs((esquerda.depois?.[1] ?? 0) - (esquerda.salvar?.[1] ?? 0))).toBeLessThan(4);
@@ -756,18 +767,19 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
     nota: ".primeira-previa-nota",
   });
   expect(direita.icone).toEqual([23, 22, 20, 20]);
+  // Na nova prévia há 24 px entre o título da área e a tarefa.
   expect(posicao(direita)).toMatchObject({
     seuPainel: [53, 18],
-    iconeDeHoje: [27, 214],
-    tarefasDeHoje: [58, 209],
-    caixa: [26, 309],
-    titulo: [60, 307],
-    nota: [60, 337],
+    iconeDeHoje: [27, 215],
+    tarefasDeHoje: [58, 210],
+    caixa: [26, 264],
+    titulo: [60, 262],
+    nota: [60, 294],
   });
   // Os divisores têm 440; o de cima é a base do cabeçalho, e o de baixo, o topo do título.
-  expect(direita.primeiroDivisor).toEqual([23, 18, 440, 45]);
-  expect(direita.segundoDivisor?.slice(0, 3)).toEqual([23, 179, 440]);
-  expect(direita.semana).toEqual([20, 83, 446, 65]);
+  expect(direita.primeiroDivisor).toEqual([23, 18, 440, 46]);
+  expect(direita.segundoDivisor?.slice(0, 3)).toEqual([23, 180, 440]);
+  expect(direita.semana).toEqual([20, 84, 446, 65]);
   // Quadros 5-206 a 5-230: em cada célula, a caixa do dia começa em 24 e sobram 3.
   const dias = await page.locator(".primeira-semana li").evaluateAll((celulas) =>
     celulas.map((celula) => {
@@ -787,13 +799,16 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
         const estilo = getComputedStyle(el);
         return `${estilo.fontWeight} ${estilo.fontSize}/${estilo.lineHeight}`;
       });
+  expect(await letra(".primeiro-registro h2")).toBe("700 30px/36px");
   expect(await letra(".primeira-semana-dia")).toBe("600 17px/38px");
-  expect(await letra(".primeira-previa h3")).toBe("700 20px/27px");
-  expect(await letra(".primeira-previa-nota")).toBe("500 14px/19px");
+  expect(await letra(".primeira-previa h3")).toBe("700 20px/28px");
+  expect(await letra(".primeira-previa-tarefa p")).toBe("600 16px/24px");
+  expect(await letra(".primeira-previa-nota")).toBe("500 14px/20px");
 });
 
-test("no cadastro, 8 da senha à ajuda e 16 da ajuda ao fuso", async ({ page }) => {
+test("no cadastro, 8 da senha à ajuda e 16 da ajuda à confirmação", async ({ page }) => {
   await page.goto("/criar-conta");
+  await preencher(page, novaPessoa());
   const caixa = async (seletor: string) => {
     const lida = await page.locator(seletor).boundingBox();
     if (!lida) throw new Error(seletor);
@@ -801,10 +816,10 @@ test("no cadastro, 8 da senha à ajuda e 16 da ajuda ao fuso", async ({ page }) 
   };
   const senha = await caixa("#senha");
   const ajuda = await caixa("#senha-regra");
-  const fuso = await caixa("label[for=fuso]");
+  const confirmacao = await caixa("label[for=confirmacao]");
 
   expect(Math.round(ajuda.y - (senha.y + senha.height))).toBe(8);
-  expect(Math.round(fuso.y - (ajuda.y + ajuda.height))).toBe(16);
+  expect(Math.round(confirmacao.y - (ajuda.y + ajuda.height))).toBe(16);
 });
 
 for (const tema of ["light", "dark"] as const) {
@@ -865,24 +880,24 @@ for (const tema of ["light", "dark"] as const) {
     };
 
     await page.goto("/entrar");
-    await expect(page.getByRole("link", { name: "Criar conta" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Criar uma conta" })).toBeVisible();
     await conferir("entrada");
     await focar(page.getByRole("button", { name: "Entrar" }), "entrada-foco-entrar");
 
     await page.goto("/criar-conta");
-    await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Manaus");
+    await expect(continuar(page)).not.toHaveAttribute("disabled");
     await conferir("criar-conta");
     const pessoa = novaPessoa();
     await preencher(page, pessoa);
-    await focar(page.getByRole("link", { name: "Entrar" }), "criar-conta-foco-entrar");
-    await focar(page.getByRole("button", { name: "Criar conta" }), "criar-conta-foco-botao");
-    await focar(page.getByLabel("Fuso horário"), "criar-conta-foco-fuso");
+    await focar(page.getByRole("link", { name: "Já tenho conta" }), "criar-conta-foco-entrar");
+    await focar(botaoDeCriar(page), "criar-conta-foco-botao");
     await preencher(page, { ...pessoa, senha: "password" });
     await criar(page);
-    await expect(page.getByLabel("Senha")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Senha", { exact: true })).toHaveAttribute("aria-invalid", "true");
     await conferir("criar-conta-senha-recusada");
     await preencher(page, pessoa);
     await criar(page);
+    await passarPelaConfiguracao(page);
 
     await expect(previa(page)).toContainText("Sua tarefa vai aparecer aqui.");
     await conferir("primeiro-acesso-vazio");
@@ -898,10 +913,12 @@ test("sem marcar o aceite não nasce conta, e ler os textos não apaga o digitad
   const pessoa = novaPessoa();
   await page.goto("/criar-conta");
   await expect(aceite(page)).not.toBeChecked();
-  await preencher(page, pessoa);
-  await aceite(page).uncheck();
+  await expect(continuar(page)).not.toHaveAttribute("disabled");
+  await page.getByLabel("Nome", { exact: true }).fill(pessoa.nome);
+  await page.getByLabel("E-mail", { exact: true }).fill(pessoa.email);
 
-  await criar(page);
+  // Enter pede o passo seguinte; sem o aceite, a tela diz o que falta.
+  await page.getByLabel("E-mail", { exact: true }).press("Enter");
 
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Marque que leu e aceita os termos e a política de privacidade.",
@@ -920,7 +937,6 @@ test("sem marcar o aceite não nasce conta, e ler os textos não apaga o digitad
   }
   await expect(page.getByLabel("Nome")).toHaveValue(pessoa.nome);
   await expect(page.getByLabel("E-mail")).toHaveValue(pessoa.email);
-  await expect(page.getByLabel("Senha")).toHaveValue(pessoa.senha);
 
   // Como o teclado mostra a tela, em cada tema e largura, numa página aberta de novo.
   for (const tema of ["light", "dark"] as const) {
@@ -931,7 +947,7 @@ test("sem marcar o aceite não nasce conta, e ler os textos não apaga o digitad
       await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
       await page.setViewportSize({ width: largura, height: altura });
       await page.goto("/criar-conta");
-      await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Manaus");
+      await page.waitForLoadState("networkidle");
       const nome = `cadastro-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
       await capturarParaAprovacao(
         page,
@@ -951,7 +967,6 @@ test("sem marcar o aceite não nasce conta, e ler os textos não apaga o digitad
     }
   }
   await preencher(page, pessoa);
-  await aceite(page).check();
   await criar(page);
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
 });
@@ -967,6 +982,15 @@ for (const tema of ["light", "dark"] as const) {
         "Termos",
       ]);
       await page.evaluate(() => document.fonts.ready);
+      // A moldura de uma coluna mantém a gravura acima da marca nos dois temas.
+      const principal = page.getByRole("main");
+      const arte = principal.locator(".moldura-gravura img:visible");
+      await expect(arte).toHaveCount(1);
+      await expect(arte).toHaveClass(tema === "dark" ? "moldura-noite" : "moldura-dia");
+      await expect(arte).toHaveJSProperty("naturalWidth", 860);
+      await expect(principal.locator(".moldura-marca img:visible")).toHaveCSS("filter", "none");
+      await expect(principal).toHaveCSS("width", largura === 320 ? "288px" : "468px");
+      await expect(arte).toHaveCSS("height", "144px");
       const nome = `entrada-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
       await capturarParaAprovacao(
         page,
@@ -1021,7 +1045,7 @@ test("o desafio de cadastro é anunciado, preserva os campos e envia a resposta"
   await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
   await expect(page.getByLabel("Nome")).toHaveValue(pessoa.nome);
   await expect(page.getByLabel("E-mail")).toHaveValue(pessoa.email);
-  await expect(page.getByLabel("Senha")).toHaveValue(pessoa.senha);
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue(pessoa.senha);
   await page.getByLabel("Quanto é cinco mais três?").fill("8");
   await criar(page);
   await expect.poll(() => pedidos).toBe(2);
@@ -1096,7 +1120,11 @@ for (const caso of [
       expect(enviados).toHaveLength(2);
       expect(enviados[1]?.entity_id).toBe(enviados[0]?.entity_id);
       expect(enviados[1]?.operation_id).toBe(enviados[0]?.operation_id);
-      await page.getByRole("link", { name: caso.destino, exact: true }).click();
+      await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+      await page
+        .locator("#menu-destinos")
+        .getByRole("link", { name: caso.destino, exact: true })
+        .click();
       await expect(page.getByText(caso.texto, { exact: true }).first()).toBeVisible();
     });
   }
@@ -1113,6 +1141,51 @@ test("trocar o tipo preserva cada texto e a prévia acompanha a escolha", async 
   await expect(previa(page)).toContainText("Tarefa sintética");
   await page.getByRole("button", { name: "Nota", exact: true }).click();
   await expect(page.getByLabel("Título da nota")).toHaveValue("Nota sintética");
+});
+
+test("seletores estreitos ficam em uma linha e acompanham o teclado", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await cadastrar(page);
+  const grupo = page.getByRole("group", { name: "Tipo de registro" });
+  const nomes = ["Tarefa", "Leitura", "Conta", "Nota", "Hábito"] as const;
+  const primeiro = grupo.getByRole("button", { name: nomes[0], exact: true });
+  await primeiro.focus();
+  for (const [indice, nome] of nomes.entries()) {
+    const botao = grupo.getByRole("button", { name: nome, exact: true });
+    if (indice > 0) await page.keyboard.press("Tab");
+    await expect(botao).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(botao).toHaveAttribute("aria-pressed", "true");
+    const dimensoes = await grupo.evaluate((faixa) => {
+      const area = faixa.getBoundingClientRect();
+      const botoes = Array.from(faixa.querySelectorAll("button"), (item) => {
+        const caixa = item.getBoundingClientRect();
+        return { x: caixa.x, y: caixa.y, width: caixa.width, height: caixa.height };
+      });
+      return { esquerda: area.left, direita: area.right, botoes };
+    });
+    const caixa = dimensoes.botoes[indice];
+    const primeiroDaLinha = dimensoes.botoes[0];
+    if (!caixa || !primeiroDaLinha) throw new Error("Seletor sem dimensões.");
+    expect(caixa.y).toBe(primeiroDaLinha.y);
+    expect(caixa.height).toBeGreaterThanOrEqual(44);
+    expect(caixa.width).toBeGreaterThanOrEqual(44);
+    expect(caixa.x).toBeGreaterThanOrEqual(dimensoes.esquerda);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(dimensoes.direita);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 320, height: 844 });
+  const escolhido = grupo.getByRole("button", { name: "Hábito", exact: true });
+  await expect
+    .poll(async () => {
+      const caixa = await escolhido.boundingBox();
+      const faixa = await grupo.boundingBox();
+      return Boolean(
+        caixa && faixa && caixa.x >= faixa.x && caixa.x + caixa.width <= faixa.x + faixa.width,
+      );
+    })
+    .toBe(true);
 });
 
 test("sem resposta, o primeiro registro mantém o texto e permite fazer depois", async ({

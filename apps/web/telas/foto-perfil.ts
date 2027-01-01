@@ -15,26 +15,75 @@ interface Tentativa {
   pronta: boolean;
 }
 
+interface Leitura {
+  id: string;
+  type: string;
+  url: string;
+  size: number;
+  sha256: string;
+}
+
+/** Uma autorização para a fileira inteira de capas, sem guardar endereços depois da leitura. */
+function juntarLeituras(conta: string, purpose: string) {
+  type Pendente = { id: string; sinal: AbortSignal; resolver: (dado: Leitura | undefined) => void };
+  const fila: Pendente[] = [];
+  async function ler() {
+    const grupo = fila.splice(0, 128).filter((item) => {
+      if (item.sinal.aborted) item.resolver(undefined);
+      return !item.sinal.aborted;
+    });
+    if (fila.length) queueMicrotask(() => void ler());
+    if (!grupo.length) return;
+    const ids = [...new Set(grupo.map((item) => item.id))];
+    const dados = new Map<string, Leitura>();
+    try {
+      const resposta = await fetch("/api/v1/arquivos/leituras", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-app-account": conta },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ purpose, ids }),
+      });
+      if (!resposta.ok) return;
+      const { data } = await resposta.json();
+      for (const item of data) dados.set(item.id, item);
+    } catch {
+      // A leitura sem resposta mantém a gravura do livro.
+    } finally {
+      for (const item of grupo) item.resolver(dados.get(item.id));
+    }
+  }
+  return (id: string, sinal: AbortSignal) =>
+    new Promise<Leitura | undefined>((resolver) => {
+      if (!fila.length) queueMicrotask(() => void ler());
+      fila.push({ id, sinal, resolver });
+    });
+}
+
 /** Os identificadores de uma tentativa só vivem na memória da conta que abriu a página. */
 export function criarFotosDoPerfil(
   conta: string,
   novoId: () => string,
-  finalidade: "foto_perfil" | "capa_painel" | "capa_projeto" = "foto_perfil",
+  finalidade: "foto_perfil" | "capa_painel" | "capa_projeto" | "capa_livro" = "foto_perfil",
 ): PortaDeFotoDoPerfil & {
   enviar(arquivo: File, aposReservar?: (id: string) => Promise<void>): Promise<string>;
 } {
   const porta = criarPorta(conta);
+  const lerEmLote = juntarLeituras(conta, finalidade);
   const tentativas = new Map<string, Tentativa>();
+  // Dois livros podem usar o mesmo recorte sem compartilhar a reserva de um envio interrompido.
+  const capas = new WeakMap<File, Tentativa>();
   return {
     async enviar(arquivo: File, aposReservar?: (id: string) => Promise<void>) {
       const resumo = Array.from(
         new Uint8Array(await crypto.subtle.digest("SHA-256", await arquivo.arrayBuffer())),
         (byte) => byte.toString(16).padStart(2, "0"),
       ).join("");
-      let tentativa = tentativas.get(resumo);
+      const livro = finalidade === "capa_livro";
+      let tentativa = livro ? capas.get(arquivo) : tentativas.get(resumo);
       if (!tentativa) {
         tentativa = { pedido: novoId(), finalizacao: novoId(), enviada: false, pronta: false };
-        tentativas.set(resumo, tentativa);
+        if (livro) capas.set(arquivo, tentativa);
+        else tentativas.set(resumo, tentativa);
       }
       if (tentativa.pronta && tentativa.reserva) return tentativa.reserva.id;
       const sinal = new AbortController().signal;
@@ -71,6 +120,8 @@ export function criarFotosDoPerfil(
         if (finalidade === "capa_projeto") tentativas.delete(resumo);
         return reserva.id;
       } catch (erro) {
+        if (livro && !(erro instanceof FalhaDeDados && erro.codigo === "sem_resposta"))
+          capas.delete(arquivo);
         if (
           erro instanceof FalhaDeDados &&
           ["envio_vencido", "versao_preterida"].includes(erro.codigo)
@@ -81,12 +132,16 @@ export function criarFotosDoPerfil(
       }
     },
     async ler(id, sinal) {
-      const resposta = await fetch(`/api/v1/arquivos/${encodeURIComponent(id)}`, {
-        headers: { "x-app-account": conta },
-        signal: AbortSignal.any([sinal, AbortSignal.timeout(15_000)]),
-      });
-      if (!resposta.ok) throw new Error("Não foi possível carregar a foto.");
-      const { data } = await resposta.json();
+      let data: Leitura | undefined;
+      if (finalidade === "capa_livro") data = await lerEmLote(id, sinal);
+      else {
+        const resposta = await fetch(`/api/v1/arquivos/${encodeURIComponent(id)}`, {
+          headers: { "x-app-account": conta },
+          signal: AbortSignal.any([sinal, AbortSignal.timeout(15_000)]),
+        });
+        if (resposta.ok) data = (await resposta.json()).data;
+      }
+      if (!data || sinal.aborted) throw new Error("Não foi possível carregar a foto.");
       if (
         data.id !== id ||
         !["image/jpeg", "image/png"].includes(data.type) ||

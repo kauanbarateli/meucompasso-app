@@ -13,7 +13,12 @@ import {
   iniciarCargaPersistida,
   retirarEspacoDaCopia,
 } from "./persistencia.ts";
-import { agendarCarga, CARREGAR, type PortasDaCarga } from "./trabalho.ts";
+import {
+  agendarCarga,
+  CARREGAR,
+  INTERVALO_ENTRE_CARGAS_MS,
+  type PortasDaCarga,
+} from "./trabalho.ts";
 
 export const CONFERIR_AVISO = "conferirAvisoClickUp";
 
@@ -132,8 +137,6 @@ const INTERVALO_SIMULADO_MS = 15 * 60_000;
 /** Com a conexão parada a espera cresce até um dia: o canal não morre e o banco descansa. */
 const ESPERA_MAXIMA_MS = 24 * 60 * 60_000;
 const ESPERA_DA_CARGA_MS = 30_000;
-/** Entre uma lista publicada e a próxima carga que a conferência pede, na mesma conexão. */
-const INTERVALO_ENTRE_CARGAS_MS = 60_000;
 const RETENCAO_DOS_AVISOS_MS = 30 * 86_400_000;
 
 const somar = (momento: Instante, ms: number) =>
@@ -247,15 +250,23 @@ export function trabalhoDosAvisos(
         if (periodica) await voltar(parada);
         return;
       }
-      if (periodica) {
-        if (!canais || preparado?.geracao !== geracaoAtual) return voltar(parada);
+      // Sem serviço de avisos não há canal a assegurar: a periódica só confere, e anota quando.
+      if (periodica && !canais)
+        await banco
+          .updateTable("clickup_notice_channels")
+          .set({ checked_at: agora })
+          .where("owner_id", "=", titular)
+          .where("id", "=", alvo.id)
+          .execute();
+      if (periodica && canais) {
+        if (preparado?.geracao !== geracaoAtual) return voltar(parada);
         if (preparado.segredo)
           await guardarCanal(contexto, canais.segredos, {
             canal: alvo.id,
             geracao: geracaoAtual,
             segredo: preparado.segredo,
           });
-      } else if (geracaoAtual !== canal.generation) return;
+      } else if (!periodica && geracaoAtual !== canal.generation) return;
       const pendente = await banco
         .selectFrom("clickup_notice_pending")
         .select("task_id")

@@ -116,6 +116,19 @@ function conferirPapel(conexao: pg.PoolClient, pronto: (erro?: Error) => void) {
     );
 }
 
+/** O que o `pg` diz, sem código, quando o prazo para conseguir uma conexão acaba. */
+const PRAZO_DE_CONEXAO = new Set([
+  "timeout exceeded when trying to connect",
+  "Connection terminated due to connection timeout",
+]);
+
+/** Sai como o "conexões demais" do banco, que o diagnóstico e a repetição já conhecem. */
+function comCodigoDeSemVaga<T>(erro: T): T {
+  if (erro instanceof Error && PRAZO_DE_CONEXAO.has(erro.message))
+    Object.assign(erro, { code: "53300" });
+  return erro;
+}
+
 export function criarBanco(configuracao: PoolConfig): Banco {
   const conexoes = new pg.Pool({ ...configuracao, verify: conferirPapel });
   const donos = new WeakMap<pg.PoolClient, Anotacao>();
@@ -124,9 +137,14 @@ export function criarBanco(configuracao: PoolConfig): Banco {
   const conectar = conexoes.connect;
   conexoes.connect = ((...argumentos: unknown[]) => {
     if (typeof argumentos[0] === "function") {
-      argumentos[0] = AsyncResource.bind(argumentos[0] as RetornoDeConexao);
+      const retorno = AsyncResource.bind(argumentos[0] as RetornoDeConexao);
+      argumentos[0] = ((erro, ...resto) =>
+        retorno(comCodigoDeSemVaga(erro), ...resto)) as RetornoDeConexao;
+      return Reflect.apply(conectar, conexoes, argumentos);
     }
-    return Reflect.apply(conectar, conexoes, argumentos);
+    return (Reflect.apply(conectar, conexoes, argumentos) as Promise<unknown>).catch((erro) => {
+      throw comCodigoDeSemVaga(erro);
+    });
   }) as typeof conexoes.connect;
   // Conexão que cai, parada ou em uso, não pode derrubar o processo. Quem estava usando
   // recebe o erro pela própria consulta.

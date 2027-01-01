@@ -52,7 +52,7 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
         arquivado ? undefined : (
           <Botao variante="suave" onClick={(evento) => janela.abrir(evento.currentTarget)}>
             <Icone nome="mais" tamanho={16} />
-            Vincular
+            <span>Vincular</span>
           </Botao>
         )
       }
@@ -64,9 +64,7 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
       {!lido ? (
         !erro && <Esqueleto rotulo="Carregando os itens ligados…" />
       ) : lido.grupos.length === 0 ? (
-        <p className="projetos-vazio">
-          Nada vinculado. Use Vincular para reunir aqui o que tem a ver com este projeto.
-        </p>
+        <p className="projetos-vazio">Nada vinculado.</p>
       ) : (
         lido.grupos.map((grupo) => (
           <Grupo
@@ -78,10 +76,10 @@ export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivad
           />
         ))
       )}
-      <div role="status" className="projetos-desfazer">
+      <div className="projetos-desfazer">
         {desligado && (
           <>
-            <span>Vínculo removido. O original continua onde estava.</span>
+            <span role="status">Vínculo removido. O original continua onde estava.</span>
             <Botao variante="suave" disabled={enviando} onClick={() => void refazer()}>
               Desfazer
             </Botao>

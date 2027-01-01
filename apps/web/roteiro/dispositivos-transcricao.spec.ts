@@ -50,7 +50,10 @@ test("encerra uma conexão de transcrição e informa que os documentos permanec
   });
   await app.abrir();
   if (casca === "next") await page.goto("/ajustes/dispositivos");
-  else await page.getByRole("link", { name: /minha conta/i }).click();
+  else {
+    await page.getByRole("link", { name: /minha conta/i }).click();
+    await page.locator('a[href="/ajustes/dispositivos"]').click();
+  }
   const secao = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Dispositivos", exact: true }) });

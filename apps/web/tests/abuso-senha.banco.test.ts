@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
 import { POST as trocar } from "../app/api/trocar-senha/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -56,7 +57,7 @@ async function conta(rede: string) {
         email,
         senha: SENHA,
         fuso: "UTC",
-        aceite: { privacidade: 1, termos: 1 },
+        aceite: textosAtuais(),
       },
       rede,
     ),
@@ -284,7 +285,7 @@ it("repetir o cadastro de uma conta existente não contorna o limite da entrada"
     email: pessoa.email,
     senha: SENHA,
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   };
   expect((await cadastrar(pedido("conta", dados, rede))).status).toBe(429);
   expect((await cadastrar(pedido("conta", dados, "203.0.113.152"))).status).toBe(200);

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { criarConectorDeEnvioGmail } from "../google/envio-gmail.ts";
+import { AnexoNaoConferivel, criarConectorDeEnvioGmail } from "../google/envio-gmail.ts";
 import { criarEnvioGmailSimulado } from "../google/simulador-envio-gmail.ts";
 import type { PedidoExterno } from "../operacao.ts";
 
@@ -276,4 +276,63 @@ it("com somente envio, perda de resposta não vira autorização para reenviar",
   await expect(conector.executar(pedido, sinal())).rejects.toThrow();
   expect(await conector.conferir(pedido, sinal())).toEqual({ situacao: "nao_da_para_provar" });
   expect(fake.contagens()).toEqual({ chamadas: 1, enviadas: 1, conferencias: 0 });
+});
+
+it("erro antes de chamar o Google devolve a proposta a quem confirmou, sem recusar de vez", async () => {
+  const fake = criarEnvioGmailSimulado();
+  fake.registrar("acesso-a");
+  const conector = criarConectorDeEnvioGmail({
+    transporte: fake.transporte,
+    async comAcesso() {
+      throw new Error("Banco sintético fora do ar.");
+    },
+  });
+
+  expect(await conector.executar(pedido, sinal())).toEqual({
+    situacao: "limite_de_uso",
+    esperarSegundos: 60,
+    semResposta: true,
+  });
+  expect(fake.contagens().chamadas).toBe(0);
+});
+
+it.each([
+  [
+    "o anexo mudou ou sumiu",
+    new AnexoNaoConferivel(),
+    { situacao: "nao_enviado", motivo: "anexo_indisponivel" },
+  ],
+  [
+    "o armazenamento está fora do ar",
+    new Error("Armazenamento sintético fora do ar."),
+    { situacao: "limite_de_uso", esperarSegundos: 60, semResposta: true },
+  ],
+] as const)("quando %s, nada é enviado", async (_caso, erro, esperado) => {
+  const fake = criarEnvioGmailSimulado();
+  fake.registrar("acesso-a");
+  const conector = criarConectorDeEnvioGmail({
+    transporte: fake.transporte,
+    comAcesso: async () => false,
+    resolverAnexos: async () => {
+      throw erro;
+    },
+  });
+  const anexo = {
+    id: "00000000-0000-4000-8000-000000000001",
+    versao: "00000000-0000-4000-8000-000000000002",
+    nome: "arquivo.pdf",
+    tamanho: 10,
+    tipo: "application/pdf",
+    sha256: "a".repeat(64),
+  };
+  const anexado = {
+    ...pedido,
+    mudancas: [
+      ...pedido.mudancas,
+      { campo: "anexos", antes: null, depois: JSON.stringify([anexo]) },
+    ],
+  };
+
+  expect(await conector.executar(anexado, sinal())).toEqual(esperado);
+  expect(fake.contagens().chamadas).toBe(0);
 });

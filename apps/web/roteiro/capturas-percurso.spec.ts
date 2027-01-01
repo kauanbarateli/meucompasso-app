@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { botaoDeCriar, preencherCadastro } from "./cadastro-pela-tela.ts";
 import { capturarParaAprovacao, conferirPixelsDaCaptura } from "./capturas.ts";
-import { expect, test } from "./casca.ts";
+import { expect, passarPelaConfiguracao, test } from "./casca.ts";
 import { injetarEstilo } from "./estilo.ts";
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";
@@ -15,13 +16,14 @@ for (const tema of ["light", "dark"] as const) {
   test(`percurso com nome longo e contador em ${tema}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.goto("/criar-conta");
-    await page.getByLabel("Nome").fill(NOME);
-    await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-    await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
-    await page.getByLabel("Fuso horário").selectOption("America/Sao_Paulo");
     await page.evaluate(() => document.fonts.ready);
-    await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-    await page.getByRole("button", { name: "Criar conta" }).click();
+    await preencherCadastro(page, {
+      nome: NOME,
+      email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+      senha: `cavalo-${randomBytes(6).toString("hex")}`,
+    });
+    await botaoDeCriar(page).click();
+    await passarPelaConfiguracao(page);
     await page.getByLabel("Título da tarefa").fill("Organizar os próximos passos");
     await expect(page.locator(".painel-cabecalho h1")).toContainText("Pessoa");
     const primeiro = page.waitForRequest(
@@ -134,11 +136,13 @@ for (const tema of ["light", "dark"] as const) {
     expect(PRIMEIRO_NOME).toHaveLength(24);
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.goto("/criar-conta");
-    await page.getByLabel("Nome").fill(`${PRIMEIRO_NOME} Sintético`);
-    await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-    await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
-    await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-    await page.getByRole("button", { name: "Criar conta" }).click();
+    await preencherCadastro(page, {
+      nome: `${PRIMEIRO_NOME} Sintético`,
+      email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+      senha: `cavalo-${randomBytes(6).toString("hex")}`,
+    });
+    await botaoDeCriar(page).click();
+    await passarPelaConfiguracao(page);
     await page.getByRole("button", { name: "Fazer depois" }).click();
     const titulo = page.locator(".painel-cabecalho h1");
     await expect(page.locator(".tarefas-de-hoje")).toBeVisible();

@@ -21,6 +21,8 @@ export function useAbrirDestino() {
       /* Caminho interno. */
     }
     evento.preventDefault();
+    // Projetos mantém o parâmetro no endereço: o roteador do site precisa recebê-lo junto.
+    if (destino.startsWith("/projetos?")) return navegacao.irPara(destino);
     const [caminho = destino] = destino.split("?");
     navegacao.irPara(caminho);
     // A tela de destino lê o parâmetro quando nasce.

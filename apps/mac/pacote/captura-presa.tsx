@@ -4,7 +4,7 @@
  */
 import { formatarReais } from "@app/base/dinheiro";
 import type { CapturaPresa } from "@app/captura/local";
-import { Botao } from "@app/ui";
+import { Botao, focarTitulo } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import type { PresaNaFila } from "./envio.ts";
@@ -45,7 +45,9 @@ export function CapturaPresaNaFila({
   const manter = useRef<HTMLButtonElement>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [copiado, setCopiado] = useState<string | null>(null);
-  useEffect(() => titulo.current?.focus(), []);
+  useEffect(() => {
+    if (titulo.current) focarTitulo(titulo.current);
+  }, []);
   useEffect(() => {
     if (confirmando) manter.current?.focus();
   }, [confirmando]);

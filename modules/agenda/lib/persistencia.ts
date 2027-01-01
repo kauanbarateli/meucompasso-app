@@ -157,11 +157,26 @@ export const reservasAtivasDaTarefa = (contexto: Contexto, tarefa: Id) =>
     .execute();
 
 export const compromissosNaJanela = (contexto: Contexto, desde: DiaCivil, ate: DiaCivil) =>
+  compromissosNasJanelas(contexto, [{ desde, ate }]);
+
+/** Os que podem cair em qualquer das janelas, numa leitura só. */
+export const compromissosNasJanelas = (
+  contexto: Contexto,
+  janelas: readonly { desde: DiaCivil; ate: DiaCivil }[],
+) =>
   linhas(contexto)
     .select(["id", "definition"])
     .where("deleted_at", "is", null)
-    .where("first_on", "<=", ate)
-    .where((e) => e.or([e("last_on", "is", null), e("last_on", ">=", desde)]))
+    .where((e) =>
+      e.or(
+        janelas.map(({ desde, ate }) =>
+          e.and([
+            e("first_on", "<=", ate),
+            e.or([e("last_on", "is", null), e("last_on", ">=", desde)]),
+          ]),
+        ),
+      ),
+    )
     .orderBy("id")
     .execute();
 

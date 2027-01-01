@@ -39,7 +39,12 @@ import {
   CONSULTAR_TAREFAS,
   iniciarCargaPersistida,
 } from "./persistencia.ts";
-import { agendarCarga, CARREGAR, type PortasDaCarga } from "./trabalho.ts";
+import {
+  agendarCarga,
+  CARREGAR,
+  INTERVALO_ENTRE_CARGAS_MS,
+  type PortasDaCarga,
+} from "./trabalho.ts";
 
 export const CONFERIR = "conferirTarefaClickUp";
 /** A permissão que a pessoa dá à conexão para o app propor mudanças. */
@@ -141,6 +146,8 @@ const alteracao = z.strictObject({
   due_on: z.iso.date().nullable().optional(),
   description: z.string().max(50_000).optional(),
   responsaveis: z.array(z.string().regex(/^\d+$/)).max(100).optional(),
+  /** Os que a janela mostrava: só o que a pessoa mudou sobre eles vale. */
+  responsaveis_vistos: z.array(z.string().regex(/^\d+$/)).max(100).optional(),
   retorno: z
     .object({
       delegacao: z.uuid(),
@@ -257,8 +264,16 @@ async function montarProposta(contexto: Contexto, portas: PortasDaAlteracao, cam
   let delegacao: { tarefa: Id; destinatarios: string[]; saiu: boolean } | undefined;
   if (pedido.responsaveis !== undefined) {
     const participantes = tarefa.participantes;
-    const depois = [...new Set(pedido.responsaveis)].sort();
     const antes = [...new Set(tarefa.responsaveis)].sort();
+    // A lista pode ter sido relida por outra aba: o que a pessoa não viu fica como está.
+    const vistos = new Set(pedido.responsaveis_vistos ?? antes);
+    const pedidos = new Set(pedido.responsaveis);
+    const depois = [
+      ...new Set([
+        ...antes.filter((id) => !vistos.has(id) || pedidos.has(id)),
+        ...[...pedidos].filter((id) => !vistos.has(id)),
+      ]),
+    ].sort();
     if (
       !participantes ||
       !depois.length ||
@@ -383,7 +398,7 @@ export function comandosDeAlteracao(
     // A proposta do assistente chega a esta operação pelo mesmo comando da janela.
     podeSerJunto: true,
     campos: alteracao,
-    sigilosos: ["description", "responsaveis", "retorno"],
+    sigilosos: ["description", "responsaveis", "responsaveis_vistos", "retorno"],
     async impedimento(contexto, _id, campos) {
       const montada = await montarProposta(contexto, portas, campos);
       return "impedimento" in montada ? montada.impedimento : null;
@@ -766,7 +781,9 @@ export async function reconferirTarefa(
       ...publicadas.map((item) => new Date(item.loaded_at as Date).getTime()),
       ...emCurso.map((item) => new Date(item.started_at).getTime()),
     );
-    const para = instante(new Date(Math.max(Date.parse(agora), ultima + 60_000)).toISOString());
+    const para = instante(
+      new Date(Math.max(Date.parse(agora), ultima + INTERVALO_ENTRE_CARGAS_MS)).toISOString(),
+    );
     const carga = ids.novo();
     const iniciada = await iniciarCargaPersistida(
       contexto,

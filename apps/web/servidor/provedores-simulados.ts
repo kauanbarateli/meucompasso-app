@@ -6,7 +6,11 @@ import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { criarEnvioGmailSimulado } from "@app/conectores/google/simulador-envio-gmail";
 import { criarGmailSimulado } from "@app/conectores/google/simulador-gmail";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
-import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
+import {
+  FORMATO_DA_CHAVE_DO_CLICKUP,
+  type Provedor,
+  provedorDoGoogle,
+} from "@app/conexoes/servidor";
 import type { ProvedorDeDesenvolvimento } from "./registro-provedores.ts";
 
 const SERVICOS = [
@@ -167,6 +171,8 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
         },
       ],
     });
+  // Chaves sintéticas que a pessoa colou: `pk_<número da conta>_<resto>`.
+  const chaves = new Set<string>();
   const clickup: ProvedorDeDesenvolvimento = {
     servico: "clickup",
     nome: "ClickUp",
@@ -210,9 +216,23 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
         simulado.revogar(credencial.acesso);
       },
     },
+    porChave: {
+      formato: FORMATO_DA_CHAVE_DO_CLICKUP,
+      async conferir(chave) {
+        if (chave.includes("RECUSADA")) return { situacao: "recusada" };
+        const identidade = /^pk_(\d+)_/.exec(chave)?.[1] ?? "1";
+        registrarAcesso(chave, identidade);
+        chaves.add(chave);
+        return {
+          situacao: "valida",
+          identidade: { id: identidade, rotulo: `Conta sintética ${identidade}` },
+        };
+      },
+    },
     avisosClickUp: criarServicoDeAvisosSimulado(),
     transportarClickUp: async (pedido) =>
-      autorizador.aceita(pedido.headers.get("authorization") ?? "")
+      autorizador.aceita(pedido.headers.get("authorization") ?? "") ||
+      chaves.has(pedido.headers.get("authorization") ?? "")
         ? simulado.transportar(pedido)
         : new Response(null, { status: 401 }),
     async apagarConteudo(contexto, { conexao, permissoes, avisar }) {
@@ -233,6 +253,7 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
       ),
       autorizador: autorizadorGoogle,
       transportarGoogle: google.transportar,
+      simulado: true as const,
       ...(gmailHabilitado && {
         transporteGmail: gmail.transporte,
         envioGmail: envioGmail.transporte,

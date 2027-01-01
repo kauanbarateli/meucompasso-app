@@ -4,14 +4,15 @@ Um comando, nesta ordem. Falhou um passo, os seguintes não rodam.
 
 | Passo | Faz |
 |---|---|
+| variáveis do Google | lê só os **nomes** das variáveis de produção que a hospedagem guarda e recusa [configuração do Google pela metade](#variáveis-do-google). Sem a lista inteira, para |
 | alvo | confere nome e endereço, e trava: uma publicação por vez no banco. Com [pendência](voltar.md#publicação-indeterminada), recusa |
 | versão | copia o commit e instala. A produção só aceita a versão que está aprovada **e atendendo** no ensaio, e o ensaio é lido de novo antes de promover |
-| verificar | `pnpm verificar` |
+| verificar | `pnpm verificar`, [com folga de prazo](#a-folga-da-verificação) |
 | segredos | arquivos e histórico |
 | compilar | compila e procura segredos no que vai ao navegador |
 | prévia da migração | lista o que falta aplicar e recusa o que não é aditivo; na produção, depois da primeira publicação, a [lista de exceções](../../infra/publicacao/README.md#exceções-de-migração) não vale para o que falta. Função criada ou trocada sai pelo nome: o corpo não é lido, e alguém precisa revisar |
 | o que está no ar | uma versão, nada, ou não sei. Sem saber, ou com a versão no ar sem aprovação, para aqui |
-| compatibilidade | os testes de banco da versão no ar contra o esquema novo, menos o `inventario.banco`: ele compara o catálogo com o que o código declara, e reprovaria toda coluna nova |
+| compatibilidade | os testes de banco da versão no ar contra o esquema novo, [com folga de prazo](#a-folga-da-verificação), menos o `inventario.banco`: ele compara o catálogo com o que o código declara, e reprovaria toda coluna nova. Pelo mesmo motivo saem o `inventario-exclusao.banco`, o `eliminacao-com-dados.banco` e o caso da `isolamento.banco` que pede uma linha em cada tabela: reprovariam toda tabela nova. Os quatro rodam no `verificar`, com o código novo |
 | migrar | conexão direta, papel que migra |
 | publicar | anota a [pendência](voltar.md#publicação-indeterminada), retira a aprovação antiga desta versão e instala sem pôr no ar |
 | conferir a candidata | no endereço dela, a versão certa responde e o banco também. Se não, nada muda no ar |
@@ -20,6 +21,16 @@ Um comando, nesta ordem. Falhou um passo, os seguintes não rodam.
 | aprovar | grava que a versão passou aqui |
 
 No fim, o comando relê o que está no ar e só então apaga a pendência. Se faltar prova, ele termina com erro e diz o que falta, mesmo com todos os passos verdes.
+
+## A folga da verificação
+
+No computador de quem publica, a suíte inteira roda mais devagar que nas partes do GitHub: a recuperação estourou os 20 s neste Mac, e no ensaio um teste de carga teve a consulta cortada aos 25 s, com a mesma versão verde antes. Era prazo, e não defeito. Por isso os passos `verificar` e `compatibilidade` do publicador, e só eles, rodam com `VERIFICAR_COM_FOLGA=1`:
+
+- o prazo dos testes e dos ganchos, o padrão e o escrito no próprio teste, vale quatro vezes;
+- o teste que falha roda de novo, até duas vezes;
+- no fim sai a lista do que só passou na repetição. Olhe: pode ser lentidão ou um teste instável.
+
+O que cada teste exige não muda, e o que falha nas três vezes derruba a publicação. A folga não alarga os prazos do próprio produto (uma consulta cortada continua cortada, e vale a repetição) nem as esperas que o teste faz por dentro. `pnpm verificar` comum e o GitHub das entregas não a ligam. Quem alarga o prazo é `infra/publicacao/lib/folga.mjs`, que depende de uma função interna do Vitest: se uma atualização a mudar, `folga.test.ts` cai.
 
 ## Comando
 
@@ -44,6 +55,12 @@ Vêm do ambiente de quem roda, nunca de arquivo do repositório.
 | `RECIBO_CHAVE` | resumo dos recibos. Trocar invalida reenvios | sim |
 | `CRON_SECRET` | o agendador da fila | sim |
 | `SAUDE_SEGREDO` | quem pode perguntar se o banco responde | sim |
+| `CONEXOES_CHAVES` | cifra o que as conexões guardam, como a chave do ClickUp. `número:base64`, a primeira cifra ([como trocar](../adr/0034-conexoes-de-servico.md)) | sim |
+| `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde pelos dados. Sem os dois, o cadastro não abre | sim, quando há |
+| `CADASTRO_ABERTO` | `sim` abre o cadastro, se o resto permitir | sim, quando há |
+| `CADASTRO_SO_PARA` | o resumo do único e-mail que pode criar conta. Calculado com o `RECIBO_CHAVE` (`apps/web/servidor/cadastro-so-para.ts`) | sim, quando há |
+| `CABECALHO_DE_REDE` | o cabeçalho com o endereço de quem chama (`x-forwarded-for` na Vercel). Sem ele, o cadastro não abre | sim, quando há |
+| `BUSCA_DE_CAPAS`, `OPEN_LIBRARY_CONTATO` | `ligada` e o e-mail que a Open Library recebe em cada busca ([ADR 0147](../adr/0147-capas-e-leitura-em-andamento.md)). As duas ou nenhuma, e só com a versão 3 da política de privacidade | sim, quando há |
 | `EMAIL_SEGREDO` | cifra a fila de e-mail. Só onde há [envio de verdade](email.md) | sim, quando exigido |
 
 Na Vercel, mais estas, também só do ambiente:
@@ -55,9 +72,13 @@ Na Vercel, mais estas, também só do ambiente:
 | `VERCEL_PROJECT_ID` | o projeto do ambiente. Tem de ser o anotado em `infra/ambientes` |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | abre o endereço protegido da candidata. Sem proteção, não precisa |
 
-O comando grava as variáveis do serviço no projeto, pela entrada padrão do programa. Elas valem para publicações novas: o retorno reabre a anterior com as que ela tinha. O programa é o `vercel` em versão fixa, instalado pelo workflow.
+O comando grava as variáveis do serviço no projeto, pela entrada padrão do programa. Elas valem para publicações novas: o retorno reabre a anterior com as que ela tinha. Ele nunca apaga: para desligar o que era opcional, tire a variável do projeto na Vercel e publique de novo. O programa é o `vercel` em versão fixa, instalado pelo workflow.
 
 `APP_ORIGEM` sai de `infra/ambientes`. Cada ambiente tem os seus valores, sorteados com o [comando de segredos](../../infra/ambientes/README.md#segredos) e anotados lá pela impressão. Publicar e voltar recusam, antes de qualquer conexão, o que não bate.
+
+### Variáveis do Google
+
+O comando não grava as variáveis `GOOGLE_*`: quem responde pela instalação as cola direto no projeto, em Production, e elas valem a partir da publicação seguinte. Antes de tudo, a publicação confere pelos nomes, sem ler valor, e para se houver `GOOGLE_CLIENT_ID` sem `GOOGLE_CLIENT_SECRET` (ou o contrário), ou `GOOGLE_GMAIL_ENVIO` sem `GOOGLE_GMAIL_LEITURA`: assim nada sobe desligado sem ninguém saber. Voltar e consertar não fazem essa conferência.
 
 ## Se falhar
 
@@ -73,7 +94,7 @@ A recusa de migração é um aviso cedo, por leitura do texto. O que ela não co
 
 ## Primeira vez em um banco novo
 
-Antes da primeira publicação, com o dono do banco, crie o papel do serviço com a senha que vai em `BANCO_SERVICO_URL`:
+Antes da primeira publicação, crie o papel do serviço com a senha que vai em `BANCO_SERVICO_URL`. Quem cria é o `app_migrator`: criado por outro papel, a migração que o ajusta é recusada (42501).
 
 ```sql
 CREATE ROLE app_service LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT PASSWORD '...';

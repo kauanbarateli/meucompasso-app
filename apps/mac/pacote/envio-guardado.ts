@@ -17,6 +17,10 @@ export type MotorDoEnvio = Pick<Motor, "adotar" | "resolver" | "visao"> & {
   retomar(): unknown;
 };
 
+/** Trancada, a fila continua lá: mandar direto passaria na frente dela. */
+const trancada = (erro: unknown) =>
+  erro instanceof FalhaDeDados && erro.codigo.startsWith("copia_trancada");
+
 const NAO_SAIU =
   "Guardado neste Mac, mas o envio não saiu. Confira em Envio deste Mac antes de fechar.";
 
@@ -174,6 +178,10 @@ export function criarEnvioGuardado({
     const { entity_id } = operacao;
     // Maior que um envio da fila: só com o serviço.
     if (new TextEncoder().encode(JSON.stringify(operacao)).length > LIMITES.bytesPorComando) {
+      // Este não entra na fila, mas não passa na frente da que está trancada.
+      await motor.visao().catch((erro) => {
+        if (trancada(erro)) throw erro;
+      });
       return semArmazem(operacao);
     }
     let naFila = false;
@@ -187,7 +195,7 @@ export function criarEnvioGuardado({
       naFila = dela.length > 0 || (emOrdem && porSair.some((p) => !RECUSADAS.has(p.estado)));
       await motor.adotar(base.conta, operacao as Comando);
     } catch (erro) {
-      if (!(erro instanceof FalhaDeDados)) throw erro;
+      if (!(erro instanceof FalhaDeDados) || trancada(erro)) throw erro;
       return semArmazem(operacao);
     }
     // Daqui em diante a operação está guardada: falhar ao tirá-la só a faz sair de novo, e o

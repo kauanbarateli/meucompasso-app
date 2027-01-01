@@ -125,10 +125,17 @@ it("pesquisa por conta, isola erro e nunca grava o conteúdo ou termo", async ()
     mensagem: "mensagem-sintetica",
   });
   expect(aberta.corpo.data.documento).toContain("<img");
-  expect(
-    (await pedir(b, "mensagemGmail", { conta: primeira.id, mensagem: "mensagem-sintetica" }))
-      .status,
-  ).not.toBe(200);
+  const alheia = await pedir(b, "mensagemGmail", {
+    conta: primeira.id,
+    mensagem: "mensagem-sintetica",
+  });
+  const ausente = await pedir(b, "mensagemGmail", {
+    conta: ambiente.novoId(),
+    mensagem: "mensagem-sintetica",
+  });
+  expect(alheia.status).toBe(ausente.status);
+  expect(ausente.status).toBe(404);
+  expect(alheia.corpo.error.code).toBe(ausente.corpo.error.code);
   const tabelas =
     await ambiente.comoAdmin(`SELECT table_schema, table_name FROM information_schema.columns
     WHERE column_name = 'owner_id' AND table_schema IN ('public', 'connection_private')`);

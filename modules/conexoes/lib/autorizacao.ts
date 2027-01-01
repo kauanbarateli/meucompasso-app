@@ -150,6 +150,7 @@ export async function iniciar(
   const provedor = fontes.provedores.get(servico);
   if (
     !provedor ||
+    provedor.semAutorizacao ||
     (finalidade && (servico !== GOOGLE || !reconectar)) ||
     (finalidade === "fotos" && !provedor.buscarFoto) ||
     (finalidade === "gmail" &&
@@ -339,6 +340,8 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
     return fim(resultado, pedido.alvo);
   };
   if (erro !== null || !codigo) {
+    // O segundo é o do Google para conta de empresa ou escola cuja administração barra o acesso.
+    if (erro === "admin_policy_enforced") return desistir("conta_barrada");
     return desistir(erro === "access_denied" ? "recusado" : "indisponivel");
   }
 

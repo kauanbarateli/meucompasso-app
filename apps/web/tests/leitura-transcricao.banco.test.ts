@@ -277,7 +277,10 @@ it("oferece eventos próximos e grava só a escolha explícita do titular", asyn
   };
   const daOcorrencia = await consultarOcorrencia(a, exata);
   expect(daOcorrencia.status).toBe(200);
-  expect(daOcorrencia.corpo.data).toEqual({ document_id: documento });
+  expect(daOcorrencia.corpo.data).toEqual({
+    document_id: documento,
+    started_at: expect.any(String),
+  });
   const semPermissao = criarApi({
     ...ambiente.fontes,
     sessoes: {
@@ -345,12 +348,17 @@ it("oferece eventos próximos e grava só a escolha explícita do titular", asyn
     "INSERT INTO meeting_event_links (owner_id,document_id,calendar_id,occurrence_key,occurrence_version,starts_at,ends_at,changed_at,changed_channel) SELECT owner_id,$3,calendar_id,occurrence_key,occurrence_version,starts_at,ends_at,changed_at,changed_channel FROM meeting_event_links WHERE owner_id=$1 AND document_id=$2",
     [a.titular, documento, maisRecente],
   );
-  expect((await consultarOcorrencia(a, exata)).corpo.data).toEqual({ document_id: maisRecente });
+  expect((await consultarOcorrencia(a, exata)).corpo.data).toEqual({
+    document_id: maisRecente,
+    started_at: "2099-01-01T00:00:00.000Z",
+  });
   await ambiente.comoAdmin(
     "UPDATE drive_entries SET trash_id=id, deleted_at=now() WHERE owner_id=$1 AND id=$2",
     [a.titular, maisRecente],
   );
-  expect((await consultarOcorrencia(a, exata)).corpo.data).toEqual({ document_id: documento });
+  expect((await consultarOcorrencia(a, exata)).corpo.data).toMatchObject({
+    document_id: documento,
+  });
   await ambiente.comoAdmin(
     "UPDATE drive_entries SET trash_id=id, deleted_at=now() WHERE owner_id=$1 AND id=$2",
     [a.titular, documento],

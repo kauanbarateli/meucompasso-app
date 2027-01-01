@@ -28,7 +28,8 @@ export async function comecarOutraConta(pedido: Request) {
         message: "A criação de contas está temporariamente pausada.",
       },
     });
-  if (!cadastroAberto())
+  // Com `CADASTRO_SO_PARA`, este caminho fica fechado: ele depende de um link por e-mail.
+  if (!cadastroAberto() || process.env.CADASTRO_SO_PARA)
     return responder(404, {
       error: { code: "nao_encontrado", message: "Registro não encontrado." },
     });

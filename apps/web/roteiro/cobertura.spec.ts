@@ -173,11 +173,59 @@ async function antesDaCarga(page: Page, fazer: () => Promise<void>) {
   }
 }
 
+for (const gesto of ["clique", "Enter", "Space"]) {
+  test(`em rede lenta, Abrir menu por ${gesto} antes da carga abre uma vez e conserva o foco`, async ({
+    page,
+  }) => {
+    await noPainel(page);
+    const menu = page.locator(".navegador");
+    const botao = menu.getByRole("button", { name: "Abrir menu", exact: true });
+    const filtro = menu.getByRole("textbox");
+    const drive = menu.getByRole("link", { name: "Drive", exact: true });
+    await antesDaCarga(page, async () => {
+      await expect(botao).toBeVisible();
+      await expect(page.locator("html[data-vigia]")).toHaveCount(0);
+      if (gesto === "clique") await botao.click();
+      else await botao.press(gesto);
+      await expect(botao).toHaveAttribute("aria-expanded", "false");
+    });
+    await expect(page.locator("html[data-vigia]")).toBeAttached();
+    await expect(drive).toBeVisible();
+    await expect(filtro).toBeFocused();
+    await filtro.fill("Drive");
+    await page.keyboard.press("ArrowDown");
+    await expect(drive).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(botao).toBeFocused();
+    await expect(drive).toBeHidden();
+    await expect(botao).not.toHaveAttribute("aria-busy");
+    await botao.click();
+    await expect(filtro).toBeFocused();
+    await expect(filtro).toHaveValue("");
+    await page.unrouteAll({ behavior: "wait" });
+  });
+}
+
 for (const [qual, endereco, onde, nome] of [
   ["o + do bloco", "/", ".tarefas-de-hoje .bloco-acao button", "Nova tarefa"],
   ["Adicionar do bloco vazio", "/", ".tarefas-de-hoje .tarefas-vazio button", "Nova tarefa"],
-  ["Capturar", "/", ".captura-botao", "Capturar"],
+  ["Capturar", "/", "main .captura-botao", "Capturar"],
   ["o sino", "/", ".avisos-sino", "Central de avisos"],
+  ["Buscar", "/", ".busca-botao", /^Buscar no /],
+  ["o assistente", "/", ".assistente-flutuante", "Timbro"],
+  ["o título de Tarefas", "/", ".tarefas-de-hoje .bloco-titulo-botao", "Tarefas"],
+  [
+    "Nova conta em Finanças",
+    "/financas",
+    '.financas-cabecalho >> role=button[name="Nova conta"]',
+    "Adicionar conta",
+  ],
+  [
+    "Novo curso em Estudos",
+    "/estudos",
+    '.estudos-cabecalho >> role=button[name="Novo curso"]',
+    "Novo curso",
+  ],
   // O topo de Tarefas também leva o sino: o botão é escolhido pelo nome.
   [
     "Nova tarefa em Tarefas",
@@ -191,7 +239,7 @@ for (const [qual, endereco, onde, nome] of [
     await page.goto(endereco);
     await expect(page.locator("html[data-vigia]")).toBeAttached();
     const botao = page.locator(onde);
-    const janela = page.getByRole("dialog", { name: nome, exact: true });
+    const janela = page.getByRole("dialog", { name: nome, exact: typeof nome === "string" });
     await antesDaCarga(page, async () => {
       await expect(botao).toHaveAttribute("aria-busy", "true");
       await botao.click();
@@ -201,6 +249,36 @@ for (const [qual, endereco, onde, nome] of [
     await page.keyboard.press("Escape");
     // O clique guardado vale uma vez, e o botão já não está em espera.
     await expect(janela).toBeHidden();
+    await expect(botao).not.toHaveAttribute("aria-busy");
+    await page.unrouteAll({ behavior: "wait" });
+  });
+}
+
+for (const [opcao, nome] of [
+  ["Conta a pagar", "Adicionar conta"],
+  ["Valor a receber", "Adicionar valor a receber"],
+  ["Lançamento", "Novo lançamento"],
+  ["Transferência", "Transferência"],
+  ["Cartão", "Adicionar cartão"],
+  ["Compra no cartão", "Compra no cartão"],
+] as const) {
+  test(`em rede lenta, Criar ${opcao} abre quando o código chega`, async ({ page }) => {
+    await noPainel(page);
+    await page.goto("/financas");
+    await expect(page.locator("html[data-vigia]")).toBeAttached();
+    const menu = page.locator("details.financas-criar");
+    const botao = menu.getByRole("button", { name: opcao, exact: true });
+    const janela = page.getByRole("dialog", { name: nome, exact: true });
+    await antesDaCarga(page, async () => {
+      await menu.locator("summary").click();
+      await expect(botao).toHaveAttribute("aria-busy", "true");
+      await botao.click();
+      await expect(janela).toBeHidden();
+    });
+    await expect(janela).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(janela).toBeHidden();
+    await menu.locator("summary").click();
     await expect(botao).not.toHaveAttribute("aria-busy");
     await page.unrouteAll({ behavior: "wait" });
   });

@@ -33,6 +33,21 @@ async function titulosDe(
   return titulos;
 }
 
+/** Os tipos com dinheiro no nome em que a pessoa está com os valores à mostra. */
+async function tiposComValoresAVista(
+  contexto: Contexto,
+  fontes: readonly FonteDeAvisos[],
+  avisos: readonly AvisoGuardado[],
+) {
+  const tipos = new Set<string>();
+  for (const fonte of fontes) {
+    if (!fonte.valoresAVista || !avisos.some((aviso) => aviso.tipo === fonte.tipo)) continue;
+    if (!contexto.temCapacidade?.(fonte.capacidade)) continue;
+    if (await fonte.valoresAVista(contexto)) tipos.add(fonte.tipo);
+  }
+  return tipos;
+}
+
 /** "10h" ou "10h30": o que se mostra a quem pode saber a hora, e não o título. */
 function horaCurta(momento: Instante, zona: Fuso) {
   const [hora = "", minuto = ""] = (paredeDe(momento, zona).split("T")[1] ?? "").split(":");
@@ -121,6 +136,10 @@ export function consultas(
       const calada = await desativadoPelaPessoa(contexto, "avisos");
       const tela = calada ? { ...lida, proximos: [] } : lida;
       const titulos = await titulosDosAvisos(contexto, [...tela.proximos, ...tela.historico]);
+      const aVista = await tiposComValoresAVista(contexto, todas, [
+        ...tela.proximos,
+        ...tela.historico,
+      ]);
       const linha = (aviso: AvisoGuardado) => ({
         id: aviso.id,
         version: aviso.version,
@@ -135,6 +154,7 @@ export function consultas(
         ...(aviso.tipo === compromissos?.tipo && {
           dia: diaCivilDe(comecoDaMarca(aviso.marca), contexto.fuso),
         }),
+        ...(aVista.has(aviso.tipo) && { valoresAVista: true }),
       });
       return {
         agora: contexto.agora,

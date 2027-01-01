@@ -1,8 +1,8 @@
 # Interface
 
-Componentes e tokens compartilhados pelas cascas web e local. A porta é `@app/ui`; os estilos entram por `@app/ui/estilos.css`. Os componentes recebem dados, ações e a porta de navegação de quem os monta, sem depender do Next.js. Cor, fonte e fundo de base também funcionam fora da vitrine. O tema usa `data-mc-theme` no HTML; sem escolha, acompanha o sistema. A abertura sem lampejo depende do armazenamento de preferência e ainda não foi medida. Os atributos `data-mc-sem-transparencia` e `data-mc-reduzir-movimento` preparam a aplicação da escolha; a redução do sistema continua valendo.
+A interface **Papel e anil** é compartilhada pela web e pelo app do Mac. Importe os componentes de `@app/ui`, a base de `@app/ui/estilos.css` e a moldura de entrada e os formulários de conta de `@app/ui/entrada.css`. Os componentes recebem dados, ações e navegação de quem os monta e funcionam sem Next.js. No HTML, `data-mc-theme` escolhe `claro` ou `grafite`. Sem escolha, a interface acompanha o sistema. Use `data-mc-sem-transparencia` para superfícies sólidas e `data-mc-reduzir-movimento` para dispensar transições. A redução pedida pelo sistema prevalece.
 
-Os tokens, a fonte DM Sans e as licenças foram adaptados de Horizonte 05, `Tokens.json`, `Horizonte.css` e `Licencas.txt`. Lucide usa a versão exata declarada no pacote; os avisos das dependências estão em `LICENCAS.txt`.
+Os estilos `--mc-*` ficam em `tokens.css`. A DM Sans variável atende à leitura, às ações e à saudação do Painel. A IBM Plex Sans Condensed atende aos títulos de página e números em destaque (700) e aos contadores (500). As duas famílias acompanham o pacote. As transições de 120, 180 e 260 ms usam a curva `cubic-bezier(0.23, 1, 0.32, 1)`. As licenças das fontes e os avisos das dependências, incluindo Lucide, ficam em `LICENCAS.txt`.
 
 Os tokens `--mc-type-apresentacao*` (título e frase de abertura) não vêm do Figma e são só da página pública; no celular ela usa `--mc-type-painel`.
 

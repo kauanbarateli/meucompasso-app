@@ -56,9 +56,13 @@ test("cursor, pressionamento e seleção respondem à interação", async ({ pag
     ] as const) {
       const botao = page.locator(`.amostras > .botao--${variante}`).first();
       await botao.hover();
-      expect(await botao.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain(
-        "underline",
-      );
+      const sobre = await botao.evaluate((el) => {
+        const { textDecorationLine, filter } = getComputedStyle(el);
+        return { sublinhado: textDecorationLine.includes("underline"), filtro: filter };
+      });
+      // Sublinhado é de link: só o botão de texto, que tem cara de um, o ganha.
+      expect(sobre.sublinhado, `${tema}: ${variante} sob o cursor`).toBe(variante === "texto");
+      if (variante !== "texto") expect(sobre.filtro).toContain("brightness");
       await page.mouse.down();
       const cores = await botao.evaluate((el, nomeToken) => {
         const amostra = document.createElement("span");
@@ -223,11 +227,105 @@ test("auditoria acusa controles, contorno, opacidade e movimento inválidos", as
   );
 });
 
+test("Papel e anil carrega a Plex em dois pesos e alinha os algarismos", async ({ page }) => {
+  await page.goto("");
+  const contador = page.locator(".bloco-contador").first();
+  await expect(contador).toHaveCSS("font-family", /^(["']?)IBM Plex Sans Condensed\1(?:,|$)/);
+  await expect(contador).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const medidas = await contador.evaluate(async (elemento) => {
+    // WebKit pode serializar o primeiro nome da lista sem aspas.
+    const familia = getComputedStyle(elemento).fontFamily.split(",")[0]?.trim();
+    const fontes = await Promise.all(
+      [500, 700].map((peso) => document.fonts.load(`${peso} 48px ${familia}`)),
+    );
+    const amostra = document.createElement("span");
+    amostra.style.font = "var(--mc-type-numero)";
+    amostra.style.display = "inline-block";
+    amostra.style.width = "max-content";
+    elemento.append(amostra);
+    const larguras = ["11:11", "88:88"].map((texto) => {
+      amostra.textContent = texto;
+      return amostra.getBoundingClientRect().width;
+    });
+    amostra.remove();
+    return { pesos: fontes.map((lista) => lista[0]?.weight), larguras };
+  });
+  expect(medidas.pesos).toEqual(["500", "700"]);
+  expect(medidas.larguras[0]).toBeGreaterThan(0);
+  expect(medidas.larguras[0]).toBe(medidas.larguras[1]);
+});
+
+test("Papel e anil respeita a redução de movimento e a versão sólida nos dois temas", async ({
+  page,
+}) => {
+  await page.goto("");
+  const botao = page.getByRole("button", { name: "Principal", exact: true });
+  const medidas = () =>
+    botao.evaluate((el) => {
+      const estilo = getComputedStyle(el);
+      const token = (nome: string) => estilo.getPropertyValue(`--mc-${nome}`).trim();
+      // O Next pode abreviar 120ms como .12s ao compactar os estilos.
+      const milissegundos = (valor: string) => {
+        if (!/^([0-9]+(\.[0-9]+)?|\.[0-9]+)m?s$/.test(valor))
+          throw new Error(`Tempo inválido: ${valor}`);
+        return Number.parseFloat(valor) * (valor.endsWith("ms") ? 1 : 1000);
+      };
+      return {
+        resposta: milissegundos(estilo.transitionDuration),
+        pressao: milissegundos(token("duracao-rapida")),
+        escala: Number(token("escala-pressionado")),
+        dialogo: milissegundos(token("duracao-dialogo")),
+        degrade:
+          token("vidro-frente").startsWith("linear-gradient(") &&
+          token("vidro-frente").includes("18%"),
+        solido: ["topo", "centro", "base", "frente"].every(
+          (faixa) => token(`vidro-${faixa}`) === token("superficie-painel"),
+        ),
+        desfoque: token("desfoque-dialogo"),
+      };
+    });
+  for (const tema of ["claro", "grafite"]) {
+    await page.emulateMedia({ reducedMotion: "no-preference", contrast: "no-preference" });
+    await page.evaluate((valor) => {
+      const raiz = document.documentElement;
+      raiz.setAttribute("data-mc-theme", valor);
+      raiz.removeAttribute("data-mc-sem-transparencia");
+      raiz.removeAttribute("data-mc-reduzir-movimento");
+    }, tema);
+    expect(await medidas()).toEqual({
+      resposta: 180,
+      pressao: 120,
+      escala: 0.98,
+      dialogo: 260,
+      degrade: true,
+      solido: false,
+      desfoque: "12px",
+    });
+    const reduzido = {
+      resposta: 0,
+      pressao: 0,
+      escala: 1,
+      dialogo: 0,
+      degrade: false,
+      solido: true,
+      desfoque: "0px",
+    };
+    await page.emulateMedia({ reducedMotion: "reduce", contrast: "more" });
+    expect(await medidas()).toEqual(reduzido);
+    await page.emulateMedia({ reducedMotion: "no-preference", contrast: "no-preference" });
+    await page.evaluate(() => {
+      document.documentElement.setAttribute("data-mc-sem-transparencia", "");
+      document.documentElement.setAttribute("data-mc-reduzir-movimento", "");
+    });
+    expect(await medidas()).toEqual(reduzido);
+  }
+});
+
 test("mostra foco em todos os controles disponíveis nos dois temas", async ({ page }) => {
   await page.goto("");
   for (const [tema, cor] of [
-    ["claro", "rgb(66, 104, 165)"],
-    ["grafite", "rgb(188, 206, 235)"],
+    ["claro", "rgb(48, 75, 198)"],
+    ["grafite", "rgb(150, 174, 255)"],
   ] as const) {
     if (tema === "grafite") {
       await page.getByRole("button", { name: "Tema: claro" }).click();
@@ -323,7 +421,8 @@ test("componentes preservam a geometria e os estados especificados", async ({ pa
       raio: getComputedStyle(el).borderRadius,
       recuo: getComputedStyle(el).paddingLeft,
     }));
-    expect(geometriaBotao).toEqual({ largura: 160, altura: 40, raio: "10px", recuo: "12px" });
+    // MS-01 arredonda a ação principal em pílula, mantendo o alvo e o recuo.
+    expect(geometriaBotao).toEqual({ largura: 160, altura: 40, raio: "999px", recuo: "12px" });
     expect(
       await botaoBase.evaluate((el) => Number.parseFloat(getComputedStyle(el).letterSpacing)),
     ).toBeCloseTo(-0.168, 3);
@@ -380,11 +479,11 @@ test("componentes preservam a geometria e os estados especificados", async ({ pa
       await bloco
         .locator("h3")
         .evaluate((el) => Number.parseFloat(getComputedStyle(el).letterSpacing)),
-    ).toBeCloseTo(-0.456, 3);
+    ).toBeCloseTo(-0.48, 3);
     expect(geometriaBloco).toEqual({
       largura: 652,
       altura: 332,
-      raio: "18px",
+      raio: "20px",
       icone: 20,
       acao: 32,
       progresso: 51,
@@ -430,7 +529,7 @@ test("componentes preservam a geometria e os estados especificados", async ({ pa
       recuo: getComputedStyle(el).paddingLeft,
       y: el.getBoundingClientRect().y,
     }));
-    expect(dimensoes).toMatchObject({ largura: 304, altura: 44, raio: "10px", recuo: "14px" });
+    expect(dimensoes).toMatchObject({ largura: 304, altura: 44, raio: "12px", recuo: "14px" });
     const erroY = await page
       .locator("#campo-invalido")
       .evaluate((el) => el.getBoundingClientRect().y);
@@ -452,7 +551,7 @@ test("componentes preservam a geometria e os estados especificados", async ({ pa
     expect(geometriaDialogo).toEqual({
       largura: 484,
       altura: 316,
-      raio: "20px",
+      raio: "24px",
       campo: 428,
       fechar: 18,
     });
@@ -464,7 +563,7 @@ test("componentes preservam a geometria e os estados especificados", async ({ pa
       filtro: getComputedStyle(el, "::backdrop").backdropFilter,
       cor: getComputedStyle(el, "::backdrop").backgroundColor,
     }));
-    expect(veu.filtro).toBe("blur(2px)");
+    expect(veu.filtro).toBe("blur(12px)");
     expect(veu.cor).toBe("rgba(13, 25, 44, 0.32)");
     await page.keyboard.press("Escape");
   }
@@ -559,7 +658,8 @@ test("registra capturas antes e depois do contraste", async ({ page }) => {
       expect(await page.evaluate(() => document.fonts.status)).toBe("loaded");
       await expect(page.locator("html")).toHaveAttribute("data-mc-theme", tema);
       for (const [classe, propriedade, token] of [
-        ["principal", "backgroundColor", "--mc-acao-grafite"],
+        ["principal", "backgroundColor", "--mc-acao-horizonte"],
+        ["principal", "color", "--mc-texto-sobre-acao"],
         ["contorno", "borderColor", "--mc-controle-contorno"],
         ["suave", "backgroundColor", "--mc-acao-suave"],
       ] as const) {
@@ -733,7 +833,7 @@ for (const temaCor4 of ["claro", "grafite"] as const) {
             (el.querySelector(".dialogo-salvar")?.getBoundingClientRect().right ?? 0),
         };
       });
-      expect(medidas).toEqual({ campoY: 111, salvarDireita: 25 });
+      expect(medidas).toEqual({ campoY: 111, salvarDireita: 24 });
     });
 
     test("COR4 · P08: sucesso e atenção têm cartões separados e ícones", async ({ page }) => {
@@ -774,10 +874,8 @@ for (const temaCor4 of ["claro", "grafite"] as const) {
           fora: razao(estilo.borderColor, getComputedStyle(menu as Element).backgroundColor),
         };
       });
-      if (temaCor4 === "claro") {
-        expect(valores.dentro).toBeLessThan(3);
-        expect(valores.dentro).toBeGreaterThan(2.99);
-      }
+      // Em Papel e anil, a borda também passa de 3 contra o interior do campo.
+      expect(valores.dentro).toBeGreaterThanOrEqual(3);
       expect(valores.fora).toBeGreaterThanOrEqual(3);
     });
   });

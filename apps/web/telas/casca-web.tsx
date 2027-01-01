@@ -1,8 +1,10 @@
 "use client";
 
-/** O adaptador do navegador: dados pela API, navegação por endereço, relógio e acaso. */
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
+import { lerProduto } from "@app/base/produto";
 import { instante } from "@app/base/tempo";
+/** O adaptador do navegador: dados pela API, navegação por endereço, relógio e acaso. */
+import { ProvedorDeCapaDeLivro } from "@app/biblioteca/interface";
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { criarDadosHttp } from "@app/cliente/http";
 import {
@@ -11,21 +13,36 @@ import {
   navegarSemAvisoDeRascunho,
   ProvedorDoCliente,
   type RegistroDeJanelas,
+  useCliente,
 } from "@app/cliente/interface";
 import { AvisoDeLimpezaDeRascunhos, ProvedorDeRascunhos } from "@app/cliente/rascunhos-interface";
-import { ProvedorDeCapaDoPainel, ProvedorDeFotoDoPerfil } from "@app/conta/interface";
+import {
+  CriarConta,
+  type DadosDaEntrada,
+  type DadosDoCadastro,
+  Entrada,
+  ProvedorDeCapaDoPainel,
+  ProvedorDeFotoDoPerfil,
+  RecusaDaEntrada,
+} from "@app/conta/interface";
 import { ProvedorDeCapaDeProjeto } from "@app/projetos/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
-import { CadastroRecusado, CriarConta, type DadosDoCadastro } from "./criar-conta.tsx";
-import { type DadosDaEntrada, Entrada, EntradaRecusada } from "./entrada.tsx";
+import { Assinatura } from "./assinatura.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
 import { criarFotosDoPerfil } from "./foto-perfil.ts";
 import { criarGerenciadorDeRascunhos } from "./gerenciador-de-rascunhos.ts";
-import { secoesDisponiveis } from "./painel.ts";
+import {
+  esquecerDoAplicativo,
+  marcarDoAplicativo,
+  veioDoAplicativo,
+} from "./marca-do-aplicativo.ts";
+import { Configuracao, ConviteParaRetomar } from "./onboarding.tsx";
+import type { PortaDasContas } from "./onboarding-etapas.tsx";
+import { BLOCOS, enderecoDoItem, secoesDisponiveis } from "./painel.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
-import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
+import { PrimeiroAcesso, VolteAoAplicativoNaMoldura } from "./primeiro-acesso.tsx";
 import { esquecerPrimeirosEnvios } from "./primeiro-envio.ts";
 import { limparNaEntrada } from "./rascunhos-web.ts";
 import { observarRetomada } from "./retomada-da-pagina.ts";
@@ -43,6 +60,17 @@ const irPara: Cliente["navegacao"]["irPara"] = (destino) => {
     window.history.pushState(null, "", destino);
   }
 };
+
+/**
+ * O que a entrada de agora guarda, menos o que é do Next: com essas marcas, ele trata a troca de
+ * endereço como dele, não atualiza o roteador e mais adiante volta ao endereço anterior.
+ */
+function estadoSemMarcasDoRoteador() {
+  const estado = { ...history.state };
+  delete estado.__NA;
+  delete estado._N;
+  return estado;
+}
 
 const observarEndereco: NonNullable<Cliente["navegacao"]["observar"]> = (aoMudar) => {
   const atualizar = () => aoMudar(window.location.pathname);
@@ -147,7 +175,18 @@ function criarCliente(conta: string, agoraDoServico: string, endereco: string): 
     segurarJanelas: estaCoberta,
     registroDeJanelas: janelas,
     dados: pausandoSemSessao(levandoAoAceite(dadosHttp, janelas)),
-    navegacao: { endereco, irPara, observar: observarEndereco, observarRetomada },
+    navegacao: {
+      endereco,
+      irPara,
+      substituirEndereco(destino) {
+        history.replaceState(estadoSemMarcasDoRoteador(), "", destino);
+      },
+      acrescentarEndereco(destino) {
+        history.pushState(estadoSemMarcasDoRoteador(), "", destino);
+      },
+      observar: observarEndereco,
+      observarRetomada,
+    },
     relogio,
     ids: criarGeradorDeIds({ relogio, preencherComAleatorios }),
   };
@@ -159,6 +198,11 @@ interface DaPintura {
   tarefasDeHoje: unknown;
   minhaConta?: unknown;
   fusoDaConta?: unknown;
+  /** O formato do menu já sai no primeiro desenho (ADR 0142). */
+  preferenciaDoMenu?: unknown;
+  perfisDoPainel?: unknown;
+  /** Só na página do primeiro acesso. */
+  onboarding?: unknown;
   enderecoInicial?: string;
   cofre?: unknown;
   cofreLiberado?: boolean;
@@ -173,6 +217,9 @@ function ComConta({
   tarefasDeHoje,
   minhaConta,
   fusoDaConta,
+  preferenciaDoMenu,
+  perfisDoPainel,
+  onboarding,
   cofre,
   enderecoInicial = "/",
   children,
@@ -182,6 +229,9 @@ function ComConta({
   const [fotos] = useState(() => criarFotosDoPerfil(conta, () => cliente.ids.novo()));
   const [capas] = useState(() =>
     criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_painel"),
+  );
+  const [capasDeLivro] = useState(() =>
+    criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_livro"),
   );
   const [capasDeProjeto] = useState(() =>
     criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_projeto"),
@@ -198,13 +248,23 @@ function ComConta({
   return (
     <ProvedorDoCliente
       {...cliente}
-      iniciais={{ tarefasDeHoje, minhaConta, fusoDaConta, situacaoDoCofre: cofre }}
+      iniciais={{
+        tarefasDeHoje,
+        minhaConta,
+        fusoDaConta,
+        preferenciaDoMenu,
+        perfisDoPainel,
+        onboarding,
+        situacaoDoCofre: cofre,
+      }}
     >
       <ProvedorDeRascunhos porta={rascunhos}>
         <ProvedorDeFotoDoPerfil porta={fotos}>
           <ProvedorDeCapaDoPainel porta={capas}>
             <ProvedorDeCapaDeProjeto porta={capasDeProjeto}>
-              <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+              <ProvedorDeCapaDeLivro porta={capasDeLivro}>
+                <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+              </ProvedorDeCapaDeLivro>
             </ProvedorDeCapaDeProjeto>
           </ProvedorDeCapaDoPainel>
         </ProvedorDeFotoDoPerfil>
@@ -215,13 +275,76 @@ function ComConta({
   );
 }
 
+/** Só ao abrir o Painel: quem parou no meio da configuração é levado a ela, uma vez. */
+function ConviteNoPainel() {
+  return useCliente().navegacao.endereco === "/" ? <ConviteParaRetomar /> : null;
+}
+
+/** O primeiro acesso no endereço dele; no navegador, as contas se conectam nas conexões. */
+function ConfiguracaoNoSite({
+  cofre,
+  doAplicativo,
+  children,
+}: {
+  cofre: boolean;
+  doAplicativo: boolean;
+  children: ReactNode;
+}) {
+  const { navegacao } = useCliente();
+  const produto = lerProduto();
+  if (navegacao.endereco !== "/primeiro-acesso") return children;
+  const contas: PortaDasContas = {
+    abrir: (servico) =>
+      navegacao.irPara(
+        servico?.entrada === "chave" ? "/ajustes/conexoes?conectar=clickup" : "/ajustes/conexoes",
+      ),
+  };
+  const marca = <Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />;
+  return (
+    <Configuracao
+      marca={marca}
+      cofre={cofre}
+      registros={BLOCOS}
+      contas={contas}
+      voltaAoApp={doAplicativo ? <VolteAoAplicativoNaMoldura marca={marca} /> : undefined}
+    >
+      {children}
+    </Configuracao>
+  );
+}
+
+/** As telas do aplicativo, com o primeiro acesso no endereço dele. */
+function AplicativoWeb({
+  pintura,
+  doAplicativo = false,
+}: {
+  pintura: DaPintura;
+  doAplicativo?: boolean;
+}) {
+  const [marcado, setMarcado] = useState(false);
+  useEffect(() => {
+    if (doAplicativo) marcarDoAplicativo();
+    else setMarcado(veioDoAplicativo());
+  }, [doAplicativo]);
+  const doApp = doAplicativo || marcado;
+  return (
+    <ConfiguracaoNoSite cofre={pintura.cofreLiberado === true} doAplicativo={doApp}>
+      <EstruturaDaCasca
+        secoes={secoesDisponiveis(pintura.exclusaoDisponivel === true)}
+        primeiroAcesso={
+          <PrimeiroAcesso blocos={BLOCOS} enderecoDoItem={enderecoDoItem} doAplicativo={doApp} />
+        }
+        abrirCofre={pintura.cofreLiberado === true}
+      />
+    </ConfiguracaoNoSite>
+  );
+}
+
 export function PainelWeb(pintura: DaPintura) {
   return (
     <ComConta {...pintura}>
-      <EstruturaDaCasca
-        secoes={secoesDisponiveis(pintura.exclusaoDisponivel === true)}
-        abrirCofre={pintura.cofreLiberado === true}
-      />
+      <ConviteNoPainel />
+      <AplicativoWeb pintura={pintura} />
     </ComConta>
   );
 }
@@ -232,11 +355,7 @@ export function PrimeiroAcessoWeb({
 }: DaPintura & { doAplicativo?: boolean }) {
   return (
     <ComConta {...pintura} enderecoInicial="/primeiro-acesso">
-      <EstruturaDaCasca
-        secoes={secoesDisponiveis(pintura.exclusaoDisponivel === true)}
-        primeiroAcesso={<PrimeiroAcesso doAplicativo={doAplicativo} />}
-        abrirCofre={pintura.cofreLiberado === true}
-      />
+      <AplicativoWeb pintura={pintura} doAplicativo={doAplicativo} />
     </ComConta>
   );
 }
@@ -254,7 +373,7 @@ export function PainelIndisponivel() {
   );
 }
 
-async function entrar(dados: DadosDaEntrada) {
+async function entrar(dados: DadosDaEntrada, depois?: string) {
   const resposta = await fetch("/api/entrar", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -267,16 +386,18 @@ async function entrar(dados: DadosDaEntrada) {
       error?: { message?: string; desafio?: { token?: unknown; pergunta?: unknown } };
     } | null;
     const desafio = corpo?.error?.desafio;
-    throw new EntradaRecusada(
-      corpo?.error?.message ?? "Não foi possível entrar. Tente de novo.",
-      typeof desafio?.token === "string" && typeof desafio.pergunta === "string"
-        ? { token: desafio.token, pergunta: desafio.pergunta }
-        : undefined,
-    );
+    throw new RecusaDaEntrada(corpo?.error?.message ?? "Não foi possível entrar. Tente de novo.", {
+      desafio:
+        typeof desafio?.token === "string" && typeof desafio.pergunta === "string"
+          ? { token: desafio.token, pergunta: desafio.pergunta }
+          : undefined,
+    });
   }
   const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
   if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
-  irPara("inicio");
+  // A tela que o app pediu, já resolvida pelo serviço; sem ela, o Painel. Sempre carga inteira.
+  if (depois) navegarSemAvisoDeRascunho(() => window.location.assign(depois));
+  else irPara("inicio");
 }
 
 /** Quem chega a entrar ou a se cadastrar não herda envio nenhum desta aba. */
@@ -284,12 +405,29 @@ function useAbaSemEnvios() {
   useEffect(() => {
     esquecerEnvios();
     esquecerPrimeirosEnvios();
+    esquecerDoAplicativo();
   }, []);
 }
 
-export function EntradaWeb(props: { nome: string; frase: string | null; criarConta: boolean }) {
+export function EntradaWeb({
+  nome,
+  criarConta,
+  depois,
+}: {
+  nome: string;
+  criarConta: boolean;
+  depois?: string;
+}) {
   useAbaSemEnvios();
-  return <Entrada {...props} entrar={entrar} />;
+  return (
+    <Entrada
+      marca={<Assinatura nome={nome} endereco={lerProduto().marca.assinatura} />}
+      // Sem sessão, a raiz é a página pública.
+      voltar="/"
+      criarConta={criarConta}
+      entrar={(dados) => entrar(dados, depois)}
+    />
+  );
 }
 
 async function criarConta(dados: DadosDoCadastro) {
@@ -300,7 +438,7 @@ async function criarConta(dados: DadosDoCadastro) {
     signal: AbortSignal.timeout(15_000),
   }).catch(() => {
     // Pode ter chegado: repetir com os mesmos dados entra na conta já criada.
-    throw new CadastroRecusado("Sem resposta. Confira a conexão e tente de novo.");
+    throw new RecusaDaEntrada("Sem resposta. Confira a conexão e tente de novo.");
   });
   if (!resposta.ok) {
     const { error } = (await resposta.json().catch(() => ({}))) as {
@@ -311,14 +449,14 @@ async function criarConta(dados: DadosDoCadastro) {
         desafio?: { token?: unknown; pergunta?: unknown };
       };
     };
-    throw new CadastroRecusado(
-      error?.message ?? "Não foi possível criar a conta. Tente de novo.",
-      error?.field,
-      error?.code === "email_em_uso",
-      typeof error?.desafio?.token === "string" && typeof error.desafio.pergunta === "string"
-        ? { token: error.desafio.token, pergunta: error.desafio.pergunta }
-        : undefined,
-    );
+    throw new RecusaDaEntrada(error?.message ?? "Não foi possível criar a conta. Tente de novo.", {
+      codigo: error?.code,
+      campo: error?.field,
+      desafio:
+        typeof error?.desafio?.token === "string" && typeof error.desafio.pergunta === "string"
+          ? { token: error.desafio.token, pergunta: error.desafio.pergunta }
+          : undefined,
+    });
   }
   const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
   if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
@@ -330,12 +468,39 @@ async function criarConta(dados: DadosDoCadastro) {
   );
 }
 
-export function CriarContaWeb(props: {
+const marcaAceite = { "data-protecao-aceite": "" };
+const ACEITE = `document.addEventListener("click",function(e){var c=e.target;if(e.isTrusted&&c instanceof HTMLInputElement&&c.name==="aceite")c.setAttribute("data-marcado-pela-pessoa","")},true);window.addEventListener("pagehide",function(){var c=document.querySelector('input[name="aceite"]');if(c)c.removeAttribute("data-marcado-pela-pessoa")});window.addEventListener("pageshow",function(){var c=document.querySelector('input[name="aceite"]');if(c&&!c.hasAttribute("data-marcado-pela-pessoa"))c.checked=false});`;
+
+export function CriarContaWeb({
+  numero,
+  nome,
+  textos,
+}: {
   numero?: string | undefined;
   nome: string;
-  frase: string | null;
   textos: Record<string, number>;
 }) {
   useAbaSemEnvios();
-  return <CriarConta {...props} criar={criarConta} />;
+  return (
+    <CriarConta
+      marca={<Assinatura nome={nome} endereco={lerProduto().marca.assinatura} />}
+      textos={textos}
+      // A restauração do navegador não é aceite: só um gesto nesta página conta.
+      antesDoFormulario={
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo deste arquivo.
+        <script nonce={numero} {...marcaAceite} dangerouslySetInnerHTML={{ __html: ACEITE }} />
+      }
+      documentos={
+        <>
+          <a href="/termos" target="_blank" rel="noopener">
+            Ler os termos (abre em outra aba)
+          </a>
+          <a href="/privacidade" target="_blank" rel="noopener">
+            Ler a política (abre em outra aba)
+          </a>
+        </>
+      }
+      criar={criarConta}
+    />
+  );
 }

@@ -3,6 +3,7 @@ import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { criarApiDaExclusao } from "../servidor/exclusao.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
@@ -52,7 +53,7 @@ const dados = (email: string) => ({
   email,
   senha: SENHA,
   fuso: "UTC",
-  aceite: { privacidade: 1, termos: 1 },
+  aceite: textosAtuais(),
 });
 
 it("a rota de exclusão conta senha errada pela mesma sessão", async () => {

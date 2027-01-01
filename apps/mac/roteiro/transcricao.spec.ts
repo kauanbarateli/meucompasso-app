@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { abrirDestino } from "../../web/roteiro/abrir-destino.ts";
 
 const id = "00000000-0000-4000-8000-000000000101";
 
@@ -27,7 +28,7 @@ test("lê transcrição na casca do Mac e informa a falta de internet", async ({
       ],
     };
   }, id);
-  await page.locator('nav a[href="/drive"]').first().click();
+  await abrirDestino(page, "/drive");
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Reunião sintética curta" })).toBeVisible();
   await expect(page.getByText("<script>texto sintético</script>", { exact: true })).toBeVisible();

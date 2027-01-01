@@ -14,6 +14,7 @@ import type { Publicacao } from "../lib/hospedagem.ts";
 import { hospedagemLocal } from "../lib/hospedagem-local.ts";
 import { portaLivre } from "../lib/processos.ts";
 import { retornar } from "../voltar.ts";
+import { chaveDasConexoes } from "./chave-das-conexoes.ts";
 import { copiaCompilada } from "./next-de-mentira.ts";
 
 const [MORRER, FILHO] = ["./morrer.cjs", "./publicar-local-filho.ts"].map((arquivo) =>
@@ -78,7 +79,13 @@ describe("o serviço publicado", () => {
         randomBytes(32).toString("base64url"),
       ]),
     );
-    const variaveis = { BANCO_MIGRADOR_URL: migrador, BANCO_SERVICO_URL: servico, ...segredos };
+    const chave = chaveDasConexoes("ensaio");
+    const variaveis = {
+      BANCO_MIGRADOR_URL: migrador,
+      BANCO_SERVICO_URL: servico,
+      ...segredos,
+      CONEXOES_CHAVES: `1:${chave}`,
+    };
     // No ambiente de quem publica estão as duas, como no comando de verdade.
     for (const [nome, valor] of Object.entries(variaveis)) vi.stubEnv(nome, valor);
     const origem = `http://127.0.0.1:${await portaLivre()}`;
@@ -93,7 +100,7 @@ describe("o serviço publicado", () => {
             regiao: "local",
             impressaoDoBanco: impressaoDoBanco(servico),
             impressoesDosSegredos: Object.fromEntries(
-              Object.entries(segredos).map(([nome, valor]) => [
+              Object.entries({ ...segredos, CONEXOES_CHAVES: chave }).map(([nome, valor]) => [
                 nome,
                 impressaoDoSegredo(nome, "ensaio", valor),
               ]),

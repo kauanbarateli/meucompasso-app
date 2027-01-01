@@ -1,4 +1,5 @@
 import Foundation
+import ShellKit
 
 /// Um registro da Agenda na cópia: evento, reserva, filtro ou evento de conta Google. Os valores
 /// são todos simples, como o motor exige: o que é objeto ou lista vem como texto em JSON.
@@ -38,7 +39,7 @@ public struct AgendaEmCopia: Codable, Sendable {
         // Campo que este app não conhece fica de fora, sem recusar a página.
         for chave in lidos.allKeys
         where Self.proprios.contains(chave.stringValue) || Self.doGoogle.contains(chave.stringValue)
-            || chave.stringValue.range(of: Self.excecao, options: .regularExpression) != nil {
+            || Expressao.casa(chave.stringValue, Self.excecao) {
             if try lidos.decodeNil(forKey: chave) {
                 campos[chave.stringValue] = .nulo
             } else if let logico = try? lidos.decode(Bool.self, forKey: chave) {

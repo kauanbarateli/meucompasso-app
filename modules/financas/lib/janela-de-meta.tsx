@@ -166,7 +166,7 @@ export function JanelaDaMeta({
                     {formatarReais(aporte.valor)} em {dataPorExtenso(aporte.dia)}
                   </span>
                   <Botao
-                    variante="texto"
+                    variante="perigo"
                     disabled={enviando}
                     aria-label={`Excluir o aporte de ${dataPorExtenso(aporte.dia)}`}
                     onClick={() => void excluirAporte(aporte, fecharDaMoldura)}
@@ -258,7 +258,7 @@ export function JanelaDoAporte({
       }}
     >
       <div className="financas-campos">
-        <p>É só um registro em {meta.nome}: nenhum dinheiro é movido e o saldo não muda.</p>
+        <p>Registrar em {meta.nome} não move dinheiro nem altera o saldo.</p>
         <Campo
           id={`${base}-valor`}
           rotulo="Valor do aporte em R$"

@@ -91,6 +91,32 @@ describe("chave de rascunhos da sessão", () => {
     expect(invisiveis.rows[0]?.n).toBe("0");
   });
 
+  it("a rota não entrega nem altera a chave de outra conta", async () => {
+    const dono = await ambiente.pessoa();
+    const outra = await ambiente.pessoa();
+    await aceitar(ambiente.banco, dono.titular, textos);
+    await aceitar(ambiente.banco, outra.titular, textos);
+    vi.doMock("../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../servidor/montagem.ts")>()),
+      montagem: () => ({ fontes: { ...ambiente.fontes, aceitesExigidos: textos } }),
+    }));
+    try {
+      const { POST } = await import("../app/api/v1/rascunhos/chave/route.ts");
+      expect((await POST(pedir(dono))).status).toBe(200);
+      const estado = () =>
+        ambiente.comoAdmin("SELECT * FROM draft_keys WHERE owner_id = $1", [dono.titular]);
+      const antes = await estado();
+      expect(antes.length).toBe(1);
+      const alheia = await POST(pedir(outra, { "x-app-account": dono.titular }));
+      const ausente = await POST(pedir(outra, { "x-app-account": ambiente.novoId() }));
+      expect(alheia.status).toBe(ausente.status);
+      expect(await alheia.json()).toEqual(await ausente.json());
+      expect(await estado()).toEqual(antes);
+    } finally {
+      vi.doUnmock("../servidor/montagem.ts");
+    }
+  });
+
   it("renova a validade em cada entrega e separa o resumo entre contas", async () => {
     const pessoas = [await ambiente.pessoa(), await ambiente.pessoa()] as const;
     for (const pessoa of pessoas) await aceitar(ambiente.banco, pessoa.titular, textos);

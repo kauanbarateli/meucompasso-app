@@ -73,6 +73,8 @@ describe("criar e editar", () => {
     ["com nome grande demais", { name: "x".repeat(201) }],
     ["com meta zero", { weekly_target: 0 }],
     ["com meta de oito", { weekly_target: 8 }],
+    ["com meta que não bate com os dias", { weekly_target: 2, week_days: 21 }],
+    ["com um dia que a semana não tem", { week_days: 128 }],
     ["com ícone desconhecido", { icon: "foguete" }],
   ])("recusa o hábito %s", async (_nome, campos) => {
     const resposta = await a.comando("criarHabito", { changes: criacao(campos) });
@@ -98,6 +100,7 @@ describe("criar e editar", () => {
       name: "Ler 20 minutos",
       icon: "book",
       weekly_target: 5,
+      week_days: 0,
       paused: false,
       archived: false,
     });
@@ -237,6 +240,113 @@ describe("meta com vigência", () => {
       { effective_from: "2026-03-16", weekly_target: 1 },
       { effective_from: "2026-03-23", weekly_target: 5 },
     ]);
+  });
+});
+
+describe("dias escolhidos", () => {
+  // Um bit por dia, a partir de segunda.
+  const SEGUNDA_QUARTA_SEXTA = 1 + 4 + 16;
+  const TERCA_QUINTA = 2 + 8;
+  const metas = (habito: string) =>
+    ambiente.comoAdmin<{ desde: string; vezes: number; dias: number }>(
+      `SELECT effective_from::text AS desde, weekly_target AS vezes, week_days AS dias
+       FROM habit_goals WHERE habit_id = $1 ORDER BY 1`,
+      [habito],
+    );
+  const detalhe = async (pessoa: Pessoa, id: string) =>
+    (await pessoa.consulta("detalheDoHabito", { id })).corpo.data;
+
+  it("cria com os dias, e a meta é a quantidade deles", async () => {
+    const id = await criar(ambiente, a, { week_days: SEGUNDA_QUARTA_SEXTA });
+
+    expect(await primeiro(a))?.toMatchObject({ meta: 3, escolhidos: SEGUNDA_QUARTA_SEXTA });
+    expect(await detalhe(a, id)).toMatchObject({
+      weekly_target: 3,
+      week_days: SEGUNDA_QUARTA_SEXTA,
+    });
+    expect(await metas(id)).toEqual([{ desde: HOJE, vezes: 3, dias: SEGUNDA_QUARTA_SEXTA }]);
+  });
+
+  it("trocar os dias vale da semana corrente em diante, e a passada continua como foi", async () => {
+    const id = await criar(ambiente, a, { weekly_target: 1, week_days: 1 });
+    await marcar(a, id, HOJE);
+    // Quarta da semana seguinte, 25/03.
+    dias(9);
+
+    await mudar(a, "editarHabito", id, {
+      weekly_target: { seen: 1, next: 2 },
+      week_days: { seen: 1, next: TERCA_QUINTA },
+    });
+
+    expect(await primeiro(a))?.toMatchObject({
+      meta: 2,
+      escolhidos: TERCA_QUINTA,
+      sequencia: { primeiraSemana: false, semanas: 1 },
+    });
+    expect(await metas(id)).toEqual([
+      { desde: HOJE, vezes: 1, dias: 1 },
+      { desde: PROXIMA_SEGUNDA, vezes: 2, dias: TERCA_QUINTA },
+    ]);
+  });
+
+  it("outros dias na mesma quantidade mudam só os dias", async () => {
+    const id = await criar(ambiente, a, { weekly_target: 2, week_days: TERCA_QUINTA });
+
+    await mudar(a, "editarHabito", id, { week_days: { seen: TERCA_QUINTA, next: 1 + 16 } });
+
+    expect(await metas(id)).toEqual([{ desde: HOJE, vezes: 2, dias: 1 + 16 }]);
+  });
+
+  it("quem manda só a quantidade, como a versão anterior, volta a vezes por semana", async () => {
+    const id = await criar(ambiente, a, { week_days: SEGUNDA_QUARTA_SEXTA });
+
+    const resposta = await mudar(a, "editarHabito", id, { weekly_target: { seen: 3, next: 4 } });
+
+    expect(resposta.corpo.receipt.result).toBe("applied");
+    expect(await primeiro(a))?.toMatchObject({ meta: 4, escolhidos: 0 });
+    expect(await metas(id)).toEqual([{ desde: HOJE, vezes: 4, dias: 0 }]);
+  });
+
+  it("tirar os dias mantém a quantidade", async () => {
+    const id = await criar(ambiente, a, { week_days: SEGUNDA_QUARTA_SEXTA });
+
+    await mudar(a, "editarHabito", id, { week_days: { seen: SEGUNDA_QUARTA_SEXTA, next: 0 } });
+
+    expect(await metas(id)).toEqual([{ desde: HOJE, vezes: 3, dias: 0 }]);
+  });
+
+  it("trocar só o nome não mexe nos dias", async () => {
+    const id = await criar(ambiente, a, { name: "Ler", week_days: SEGUNDA_QUARTA_SEXTA });
+
+    await mudar(a, "editarHabito", id, { name: { seen: "Ler", next: "Reler" } });
+
+    expect(await metas(id)).toEqual([{ desde: HOJE, vezes: 3, dias: SEGUNDA_QUARTA_SEXTA }]);
+  });
+
+  it("marcar num dia fora do combinado vale como marca", async () => {
+    // Hoje é segunda; o combinado é terça e quinta.
+    const id = await criar(ambiente, a, { weekly_target: 2, week_days: TERCA_QUINTA });
+
+    expect((await marcar(a, id, HOJE)).corpo.receipt.result).toBe("applied");
+
+    expect(await marcas(id)).toEqual([{ marked_on: HOJE, origin: "manual" }]);
+    expect(await primeiro(a))?.toMatchObject({ feitas: 0, extras: 1 });
+  });
+
+  it("os dias saem na exportação pelo nome", async () => {
+    const id = await criar(ambiente, a, { week_days: SEGUNDA_QUARTA_SEXTA });
+    const { habitosNoServidor } = await import("../servidor.ts");
+
+    const exportado = await ambiente.banco.comoPessoa(a.titular, (banco) =>
+      habitosNoServidor.dadosDaConta.exportar({
+        banco,
+        titular: a.titular,
+        fuso: "America/Sao_Paulo",
+        agora: ambiente.relogio.agora(),
+      } as never),
+    );
+
+    expect(exportado).toMatchObject({ metas: [{ habit_id: id, week_days: "seg, qua, sex" }] });
   });
 });
 

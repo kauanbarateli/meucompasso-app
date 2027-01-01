@@ -13,7 +13,12 @@ export const maxDuration = 210;
 export const generateMetadata = gerarMetadados;
 
 export default async function Pagina() {
-  const pagina = await consultarNaPagina("tarefasDeHoje", (await headers()).get("cookie"));
+  const pagina = await consultarNaPagina(
+    "tarefasDeHoje",
+    (await headers()).get("cookie"),
+    undefined,
+    "painel",
+  );
   if (pagina.situacao === "sem_sessao") return <PaginaPublica />;
   if (pagina.situacao === "aceite_pendente") redirect("/aceite");
   if (pagina.situacao === "conta_suspensa") redirect("/conta-suspensa");
@@ -27,6 +32,8 @@ export default async function Pagina() {
         tarefasDeHoje={pagina.dados}
         minhaConta={pagina.minhaConta}
         fusoDaConta={pagina.fusoDaConta}
+        preferenciaDoMenu={pagina.preferenciaDoMenu}
+        perfisDoPainel={pagina.perfisDoPainel}
         exclusaoDisponivel={pagina.exclusaoDisponivel}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
       />

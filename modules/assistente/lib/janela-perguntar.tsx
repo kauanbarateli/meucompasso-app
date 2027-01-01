@@ -15,6 +15,7 @@ import {
   DialogoCorpo,
   Icone,
   PerguntaDeDescarte,
+  useCliqueAntesDaCarga,
 } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -416,9 +417,13 @@ export function AssistenteFlutuante({
   projetoDaTarefa?: ProjetoDaTarefa;
 }) {
   const janela = useJanelaAberta<HTMLElement>();
+  const botao = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botao, "assistente-flutuante");
   return (
     <>
       <button
+        ref={botao}
+        {...antesDaCarga}
         type="button"
         className="assistente-flutuante"
         aria-label="Perguntar ao Timbro"

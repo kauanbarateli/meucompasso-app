@@ -50,6 +50,8 @@ test("capturas do fuso da conta", async ({ page, app, casca }) => {
       await expect(sugestao).toBeVisible();
       await fotografar(page, largura, `painel-sugestao-${nome}.png`);
       expect.soft(await auditarPagina(page), `painel ${nome}`).toEqual([]);
+      if (largura <= 1000)
+        await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
       await page.getByRole("link", { name: /Minha conta/ }).click();
       const linha = page.getByRole("button", { name: /^Fuso horário:/ });
       await expect(linha).toBeVisible();

@@ -14,12 +14,13 @@ const tela = (acesso: Parameters<typeof Entrada>[0]["acesso"]) =>
 afterEach(() => marcar(false));
 
 describe("entrada no Mac", () => {
-  it("oferece Criar conta a quem ainda não entrou, e a quem está só esperando a entrada", () => {
-    expect(tela({ situacao: "entrada" })).toContain("Criar conta");
-    expect(tela({ situacao: "entrando" })).toContain("Criar conta");
+  it("oferece criar conta só a quem ainda não entrou", () => {
+    expect(tela({ situacao: "entrada" })).toContain("Criar uma conta");
+    // Esperando o navegador, o que há é terminar ou cancelar.
+    expect(tela({ situacao: "entrando" })).not.toContain("Criar uma conta");
     // Quem já tem acesso neste Mac volta a ele, e não a uma conta nova.
-    expect(tela({ situacao: "pausado" })).not.toContain("Criar conta");
-    expect(tela({ situacao: "indisponivel" })).not.toContain("Criar conta");
+    expect(tela({ situacao: "pausado" })).not.toContain("Criar uma conta");
+    expect(tela({ situacao: "indisponivel" })).not.toContain("Criar uma conta");
   });
 
   it("com o serviço neste Mac, diz como ligar em vez de só Sem internet", () => {

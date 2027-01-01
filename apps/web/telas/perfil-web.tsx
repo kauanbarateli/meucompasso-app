@@ -1,13 +1,13 @@
 "use client";
 
 import { usePortaDeRascunhos } from "@app/cliente/rascunhos-interface";
-import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import { MeuPerfil, SemEnvioDeEmail, useMinhaConta } from "@app/conta/interface";
 import { Botao, Campo, CampoSenha, Selecao } from "@app/ui";
 import { createContext, type FormEvent, useContext, useState, useSyncExternalStore } from "react";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 import { FormularioDeSair } from "./saida.tsx";
-import "./entrada.css";
+import "@app/ui/entrada.css";
 
 const naoObservar = () => () => {};
 const zero = () => 0;
@@ -16,6 +16,7 @@ export const ContextoDoPerfilWeb = ContaDoPerfil.Provider;
 
 export function MeuPerfilWeb() {
   const conta = useContext(ContaDoPerfil);
+  const semEnvio = useContext(SemEnvioDeEmail);
   const [enviando, enviar] = useState(false);
   const [falha, falhar] = useState<string>();
   const [trocada, concluir] = useState(false);
@@ -190,23 +191,27 @@ export function MeuPerfilWeb() {
             {avisouRisco ? "Trocar mesmo assim" : "Trocar a senha"}
           </Botao>
         </form>
-        <form method="post" className="entrada-formulario" onSubmit={trocarEndereco}>
-          <Campo id="novo-email" name="email" rotulo="Novo e-mail" type="email" required />
-          <CampoSenha
-            id="senha-para-email"
-            name="senhaAtual"
-            rotulo="Senha atual para trocar e-mail"
-            autoComplete="current-password"
-            required
-          />
-          {falhaEmail && <span role="alert">{falhaEmail}</span>}
-          {emailSolicitado && (
-            <span role="status">Se possível, enviaremos um código ao endereço informado.</span>
-          )}
-          <Botao type="submit" variante="contorno" carregando={trocandoEmail}>
-            Trocar e-mail
-          </Botao>
-        </form>
+        {semEnvio ? (
+          <p className="entrada-dica">O envio de e-mail ainda não está disponível.</p>
+        ) : (
+          <form method="post" className="entrada-formulario" onSubmit={trocarEndereco}>
+            <Campo id="novo-email" name="email" rotulo="Novo e-mail" type="email" required />
+            <CampoSenha
+              id="senha-para-email"
+              name="senhaAtual"
+              rotulo="Senha atual para trocar e-mail"
+              autoComplete="current-password"
+              required
+            />
+            {falhaEmail && <span role="alert">{falhaEmail}</span>}
+            {emailSolicitado && (
+              <span role="status">Se possível, enviaremos um código ao endereço informado.</span>
+            )}
+            <Botao type="submit" variante="contorno" carregando={trocandoEmail}>
+              Trocar e-mail
+            </Botao>
+          </form>
+        )}
         <FormularioDeSair conta={conta} />
       </div>
     </MeuPerfil>

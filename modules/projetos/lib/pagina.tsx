@@ -19,7 +19,7 @@ import {
   useProjeto,
 } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
-import { usePortaDaCapa } from "./imagem.tsx";
+import { useArmazenamentoDaCapa, usePortaDaCapa } from "./imagem.tsx";
 import { ItensLigados } from "./itens.tsx";
 import { JanelaDaCapa } from "./janela-da-capa.tsx";
 import { JanelaDeExclusao, JanelaDeLigar, JanelaDeNovaTarefa, JanelaDoNome } from "./janelas.tsx";
@@ -125,6 +125,7 @@ function Aberto({
   const { concluir, desligar, enviando, falha } = useAcoesDaTarefa(reler);
   const arquivo = useEnvio();
   const portaDaCapa = usePortaDaCapa();
+  const haArmazenamento = useArmazenamentoDaCapa();
   async function removerCapa() {
     const mudancas = {
       cover_id: { seen: projeto.capa_id, next: null },
@@ -174,28 +175,30 @@ function Aberto({
             ‹ Todos os projetos
           </Botao>
           <div
-            className={`projetos-cartao projetos-cartao--resumo ${classeDaCor(projeto.id)}`}
+            className={`projetos-pasta projetos-pasta--resumo ${classeDaCor(projeto.id)}`}
             data-arquivada={projeto.arquivado || undefined}
           >
-            <FrenteDaPasta projeto={projeto} arquivada={projeto.arquivado} />
+            <FrenteDaPasta projeto={projeto} />
           </div>
-          {projeto.descricao && <p className="projetos-descricao">{projeto.descricao}</p>}
-          {canceladas && <p className="projetos-nota">{canceladas}</p>}
-          {projeto.arquivado && <p role="status">Arquivado. As tarefas continuam onde estão.</p>}
-          <dl className="projetos-datas">
-            <dt>Início</dt>
-            <dd>{diaPorExtenso(projeto.inicio)}</dd>
-            <dt>Próxima entrega</dt>
-            <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
-            {responsavel && (
-              <>
-                <dt>Responsável</dt>
-                <dd>{responsavel}</dd>
-              </>
-            )}
-          </dl>
+          <div className="projetos-detalhes">
+            {projeto.descricao && <p className="projetos-descricao">{projeto.descricao}</p>}
+            {canceladas && <p className="projetos-nota">{canceladas}</p>}
+            {projeto.arquivado && <p role="status">Arquivado. As tarefas continuam onde estão.</p>}
+            <dl className="projetos-datas">
+              <dt>Início</dt>
+              <dd>{diaPorExtenso(projeto.inicio)}</dd>
+              <dt>Próxima entrega</dt>
+              <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
+              {responsavel && (
+                <>
+                  <dt>Responsável</dt>
+                  <dd>{responsavel}</dd>
+                </>
+              )}
+            </dl>
+          </div>
           <div className="projetos-acoes">
-            {!projeto.arquivado && (
+            {!projeto.arquivado && haArmazenamento && (
               <Botao
                 variante="suave"
                 onClick={abrir("capa")}
@@ -210,11 +213,11 @@ function Aberto({
                 onClick={() => void removerCapa()}
                 disabled={arquivo.enviando}
               >
-                Remover capa
+                {projeto.cena ? "Remover foto guardada" : "Remover capa"}
               </Botao>
             )}
             <Botao variante="suave" onClick={abrir("nome")}>
-              Renomear
+              Editar projeto
             </Botao>
             <Botao variante="suave" disabled={arquivo.enviando} onClick={() => void arquivar()}>
               {projeto.arquivado ? "Desarquivar" : "Arquivar"}

@@ -21,8 +21,8 @@ O roteiro de navegador da vitrine roda à parte: após `pnpm --filter @app/web v
 
 1. Rode `pnpm novo-modulo` na raiz e informe um identificador minúsculo, sem acentos ou espaços (por exemplo, `notas-pessoais`).
 2. Responda se a área precisa funcionar sem internet. A resposta inclui ou omite `local.ts` e define o estado de rede nas duas cascas.
-3. Confira a tela vazia, o lugar em Ajustes, o registro do servidor, os manifests das cascas e a linha sem dependências em `config/fronteiras/mapa-de-modulos.json`.
-4. Rode o teste gerado e `pnpm verificar`. O comando mostra os módulos tocados; para três ou mais, registre o motivo na revisão.
+3. Confira a tela vazia, o lugar em Ajustes, o registro do servidor, os manifests das cascas e a linha sem dependências em `config/fronteiras/mapa-de-modulos.json`. O gerador escreve junto das marcas `// novo-modulo:` dos dois registros de telas e da montagem do servidor: não as apague nem as mude de lugar. A tela nova aceita o assistente nas duas cascas; se não puder aceitar, tire `aceitaAssistente` das duas e inclua-a na lista de `paridade-das-cascas.test`.
+4. Rode `pnpm install`, `pnpm estilo:corrigir` (ordem dos imports e formato do mapa), o teste gerado e `pnpm verificar`. O comando mostra os módulos tocados; para três ou mais, registre o motivo na revisão.
 
 ## Fronteiras
 

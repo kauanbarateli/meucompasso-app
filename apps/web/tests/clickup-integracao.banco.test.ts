@@ -19,8 +19,9 @@ import { agendar, type Contexto, type Ler } from "@app/servidor/modulo";
 import { criarSegredos } from "@app/servidor/segredos";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { ordenarColunaDoQuadro } from "@app/tarefas/dominio";
-import { criarTarefasNoServidor } from "@app/tarefas/servidor";
+import { criarRegistroDeOrigens, criarTarefasNoServidor } from "@app/tarefas/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 let ambiente: Ambiente;
@@ -60,9 +61,7 @@ const clickup = criarClickupNoServidor(autorizadas, {
   ids,
   transportar: simulado.transportar,
 });
-const origem = origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
-  ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
-);
+const origem = origemDeTarefasClickUp(autorizadas);
 const tarefas = criarTarefasNoServidor([origem]);
 
 beforeAll(async () => {
@@ -174,6 +173,18 @@ async function lista(p: Pessoa) {
   expect(resposta.status).toBe(200);
   return resposta.corpo.data.tarefas;
 }
+
+it("com dez leituras ao mesmo tempo, o ClickUp continua no Painel e na lista", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(6, 6));
+  await preparar(p, conexao);
+  await carregar(p, conexao);
+  // O pool da suíte tem dez conexões, como o dos pedidos em produção.
+  for (const consulta of ["tarefasDeHoje", "listaDeTarefas"] as const) {
+    const respostas = await Promise.all(Array.from({ length: 10 }, () => p.consulta(consulta)));
+    expect(respostas.map(({ corpo }) => corpo.data.tarefas.length)).toEqual(Array(10).fill(6));
+  }
+});
 
 it("de 80 acessíveis só traz as seis atribuídas, sem entregá-las a outra conta ou a cliente delegado", async () => {
   const a = await pessoa();
@@ -581,4 +592,214 @@ it("redistribuição ao mover cartão externo publica cada posição pessoal sem
       expect.objectContaining({ entity_id: segunda, entity_version: 1 }),
     ]),
   );
+});
+
+it("se a leitura do ClickUp falhar no banco, as tarefas próprias continuam na lista e no Painel", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(6, 6));
+  await preparar(p, conexao);
+  await carregar(p, conexao);
+  const hoje = ambiente.relogio.agora().slice(0, 10);
+  const criada = await p.comando("criarTarefa", {
+    changes: {
+      title: { next: "Tarefa própria" },
+      description: { next: "" },
+      due_on: { next: hoje },
+    },
+  });
+  expect(criada.corpo.receipt).toMatchObject({ result: "applied" });
+  await ambiente.comoAdmin("REVOKE SELECT ON clickup_catalog FROM app_person");
+  try {
+    for (const consulta of ["tarefasDeHoje", "listaDeTarefas"] as const) {
+      const resposta = await p.consulta(consulta);
+      expect(resposta.status).toBe(200);
+      expect(resposta.corpo.data.tarefas.map((t: { title: string }) => t.title)).toEqual([
+        "Tarefa própria",
+      ]);
+      expect(resposta.corpo.data.indisponiveis).toEqual(["clickup"]);
+    }
+  } finally {
+    await ambiente.comoAdmin("GRANT SELECT ON clickup_catalog TO app_person");
+  }
+  // Destravado, a leitura seguinte, que é o "Tentar de novo", já não avisa.
+  for (const consulta of ["tarefasDeHoje", "listaDeTarefas"] as const)
+    expect((await p.consulta(consulta)).corpo.data.indisponiveis).toBeUndefined();
+});
+
+it("com o ClickUp demorando no banco, a lista e o Painel respondem em cerca de 2 s", {
+  timeout: 30_000,
+}, async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(6, 6));
+  await preparar(p, conexao);
+  await carregar(p, conexao);
+  const criada = await p.comando("criarTarefa", {
+    changes: {
+      title: { next: "Tarefa própria" },
+      description: { next: "" },
+      due_on: { next: ambiente.relogio.agora().slice(0, 10) },
+    },
+  });
+  expect(criada.corpo.receipt).toMatchObject({ result: "applied" });
+  const trava = new pg.Client(ambiente.configuracao("app_migrator"));
+  await trava.connect();
+  try {
+    await trava.query("BEGIN; LOCK TABLE clickup_catalog IN ACCESS EXCLUSIVE MODE");
+    for (const consulta of ["tarefasDeHoje", "listaDeTarefas"] as const) {
+      const inicio = performance.now();
+      const resposta = await p.consulta(consulta);
+      const demora = performance.now() - inicio;
+      expect(resposta.status).toBe(200);
+      expect(resposta.corpo.data.tarefas.map((t: { title: string }) => t.title)).toEqual([
+        "Tarefa própria",
+      ]);
+      expect(resposta.corpo.data.indisponiveis).toEqual(["clickup"]);
+      expect(demora).toBeGreaterThan(1_900);
+      expect(demora).toBeLessThan(4_000);
+    }
+  } finally {
+    await trava.end();
+  }
+});
+
+it("sem conta do ClickUp ligada, não lê situações nem catálogo", async () => {
+  const p = await pessoa();
+  const registro = criarRegistroDeOrigens([origem]);
+  await ambiente.comoAdmin(
+    "REVOKE SELECT ON clickup_catalog, clickup_status_groups FROM app_person",
+  );
+  try {
+    const lidas = await ambiente.banco.lerComoPessoa(p.titular, (banco) =>
+      registro.listar({
+        banco,
+        titular: p.titular,
+        fuso: fuso("UTC"),
+        agora: ambiente.relogio.agora(),
+        doAplicativo: true,
+      }),
+    );
+    expect(lidas).toEqual({ tarefas: [], indisponiveis: [] });
+    for (const consulta of ["tarefasDeHoje", "listaDeTarefas"] as const)
+      expect((await p.consulta(consulta)).corpo.data.indisponiveis).toBeUndefined();
+  } finally {
+    await ambiente.comoAdmin(
+      "GRANT SELECT ON clickup_catalog, clickup_status_groups TO app_person",
+    );
+  }
+});
+
+const variosEspacos = (): DadosSimuladosClickUp => ({
+  ...dados(1, 1),
+  spaces: [
+    { id: "espaco", name: "Espaço" },
+    { id: "segundo", name: "Segundo" },
+    { id: "terceiro", name: "Terceiro" },
+  ],
+  folders: { segundo: [{ id: "pasta", name: "Pasta" }] },
+  lists: {
+    espaco: [{ id: "lista", name: "Lista" }],
+    pasta: [{ id: "na-pasta", name: "Na pasta" }],
+    terceiro: [{ id: "ultima", name: "Última" }],
+  },
+});
+async function buscarEspacos(p: Pessoa, conexao: Id) {
+  const pedido = await p.comando("descobrirClickUp", {
+    changes: { connection_id: { next: conexao } },
+  });
+  expect(pedido.corpo.receipt.result).toBe("applied");
+  await executarFila();
+}
+async function catalogo(p: Pessoa, conexao: Id) {
+  return (await p.consulta("catalogoClickUp", { conexao })).corpo.data as {
+    descobrindo: boolean;
+    itens: {
+      kind: string;
+      name: string;
+      external_id: string;
+      sem_acesso?: boolean;
+      loaded_at: string | null;
+    }[];
+  };
+}
+const situacao = async (p: Pessoa, conexao: Id) =>
+  (
+    await ambiente.comoAdmin<{ status: string }>(
+      "SELECT status FROM connections WHERE owner_id = $1 AND id = $2",
+      [p.titular, conexao],
+    )
+  )[0]?.status;
+
+it("o limite no meio da busca de espaços guarda o que já leu e continua dali", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, variosEspacos());
+  const token = tokens.get(conexao) as string;
+  // Espaços de trabalho, espaços, e o primeiro espaço inteiro: o resto espera.
+  simulado.limitarDepois(token, 4, 30);
+  const antes = simulado.quantidadeDePedidos();
+  await buscarEspacos(p, conexao);
+  const parcial = await catalogo(p, conexao);
+  expect(parcial.descobrindo).toBe(true);
+  expect(parcial.itens.filter((item) => item.kind === "space")).toHaveLength(3);
+  expect(parcial.itens.filter((item) => item.kind === "list").map((item) => item.name)).toEqual([
+    "Lista",
+  ]);
+
+  ambiente.relogio.avancar(30_000);
+  await executarFila();
+  const inteiro = await catalogo(p, conexao);
+  expect(inteiro.descobrindo).toBe(false);
+  expect(inteiro.itens.filter((item) => item.kind === "list")).toHaveLength(3);
+  // Nada se leu duas vezes além do pedido que bateu no limite.
+  expect(simulado.quantidadeDePedidos() - antes).toBe(10);
+});
+
+it("espaço sem acesso não derruba a conexão: os outros vêm, e ele fica marcado", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, variosEspacos());
+  simulado.negar(tokens.get(conexao) as string, "segundo");
+  await buscarEspacos(p, conexao);
+
+  const lido = await catalogo(p, conexao);
+  expect(lido.descobrindo).toBe(false);
+  expect(lido.itens.filter((item) => item.sem_acesso).map((item) => item.name)).toEqual([
+    "Segundo",
+  ]);
+  expect(lido.itens.filter((item) => item.kind === "list").map((item) => item.name)).toEqual([
+    "Lista",
+    "Última",
+  ]);
+  expect(await situacao(p, conexao)).toBe("active");
+});
+
+it("tarefas recusadas num espaço de trabalho marcam o espaço, sem derrubar a conexão", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, dados(1, 1));
+  await preparar(p, conexao);
+  simulado.negar(tokens.get(conexao) as string, "sintetico");
+  await carregar(p, conexao);
+
+  const lido = await catalogo(p, conexao);
+  expect(lido.itens.find((item) => item.kind === "workspace")?.sem_acesso).toBe(true);
+  // Recusada, a carga não conta como atualização.
+  expect(lido.itens.find((item) => item.kind === "workspace")?.loaded_at).toBeNull();
+  expect(await situacao(p, conexao)).toBe("active");
+});
+
+it("a chave trocada no meio da busca de espaços faz a busca recomeçar sozinha", async () => {
+  const p = await pessoa();
+  const conexao = await conectar(p, variosEspacos());
+  simulado.limitarDepois(tokens.get(conexao) as string, 4, 30);
+  await buscarEspacos(p, conexao);
+  expect((await catalogo(p, conexao)).descobrindo).toBe(true);
+  // Autorizar de novo muda a geração da conexão.
+  await ambiente.comoAdmin(
+    "UPDATE connections SET generation = generation + 1 WHERE owner_id = $1 AND id = $2",
+    [p.titular, conexao],
+  );
+
+  ambiente.relogio.avancar(30_000);
+  await executarFila();
+  const lido = await catalogo(p, conexao);
+  expect(lido.descobrindo).toBe(false);
+  expect(lido.itens.filter((item) => item.kind === "list")).toHaveLength(3);
 });

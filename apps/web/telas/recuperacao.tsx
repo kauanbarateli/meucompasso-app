@@ -1,92 +1,36 @@
 "use client";
 
+import { lerProduto } from "@app/base/produto";
 import { SENHA } from "@app/conta/dominio";
-import { Bloco, Botao, Campo, CampoSenha, useHidratado } from "@app/ui";
+import {
+  AVISO_DO_COFRE,
+  MolduraDaEntrada,
+  PAINEL_DA_ENTRADA,
+  type PedidoDoLink,
+  RecuperarSenha,
+  RecusaDaEntrada,
+  RodapeLegal,
+} from "@app/conta/interface";
+import { Botao, CampoSenha, Icone, useHidratado } from "@app/ui";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { CascaDaEntrada } from "./entrada.tsx";
+import { Assinatura } from "./assinatura.tsx";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
 
-const AVISO_DO_COFRE = "A senha do Cofre é outra e não muda aqui.";
-const RECEBIDO = "Se houver uma conta com este e-mail, o link chega em alguns minutos.";
+/** O "Esqueci a senha" é do módulo; aqui ele pede o link pela API do site. */
+export function RecuperarSenhaWeb({ nome }: { nome: string }) {
+  return <RecuperarSenha marca={marcaDe(nome)} pedirLink={pedirLink} />;
+}
 
-export function RecuperarSenha({ nome }: { nome: string }) {
-  const hidratado = useHidratado();
-  const [enviando, enviar] = useState(false);
-  const [recebido, receber] = useState(false);
-  const [falha, falhar] = useState<string>();
-  const [desafio, setDesafio] = useState<{ token: string; pergunta: string }>();
-  const formulario = useRef<HTMLFormElement>(null);
+const marcaDe = (nome: string) => (
+  <Assinatura nome={nome} endereco={lerProduto().marca.assinatura} />
+);
 
-  useEffect(() => {
-    if (desafio)
-      formulario.current?.querySelector<HTMLElement>('[name="resposta-desafio"]')?.focus();
-  }, [desafio]);
-
-  async function pedir(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    if (enviando) return;
-    const formulario = evento.currentTarget;
-    const campos = new FormData(formulario);
-    const email = String(campos.get("email"));
-    enviar(true);
-    falhar(undefined);
-    const resposta = await pedirSobreSenha("/api/recuperar-senha", {
-      email,
-      ...(desafio && {
-        desafio: { token: desafio.token, resposta: String(campos.get("resposta-desafio") ?? "") },
-      }),
-    });
-    enviar(false);
-    if (resposta.ok) {
-      formulario.reset();
-      receber(true);
-    } else {
-      if (resposta.desafio) setDesafio(resposta.desafio);
-      falhar(resposta.mensagem);
-    }
-  }
-
-  return (
-    <CascaDaEntrada nome={nome}>
-      <Bloco titulo="Recuperar senha">
-        {recebido ? (
-          <p role="status">{RECEBIDO}</p>
-        ) : (
-          <form ref={formulario} method="post" className="entrada-formulario" onSubmit={pedir}>
-            <Campo
-              id="email"
-              name="email"
-              rotulo="E-mail"
-              type="email"
-              autoComplete="username"
-              required
-            />
-            {desafio && (
-              <Campo
-                id="resposta-desafio"
-                name="resposta-desafio"
-                rotulo={desafio.pergunta}
-                autoComplete="off"
-                required
-              />
-            )}
-            <p className="entrada-dica">{AVISO_DO_COFRE}</p>
-            {falha && (
-              <span role="alert" className="erro">
-                {falha}
-              </span>
-            )}
-            <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!hidratado}>
-              Enviar link
-            </Botao>
-          </form>
-        )}
-      </Bloco>
-      <p className="entrada-outra">
-        <a href="/entrar">Voltar para entrar</a>
-      </p>
-    </CascaDaEntrada>
-  );
+async function pedirLink({ email, desafio }: PedidoDoLink) {
+  const resposta = await pedirSobreSenha("/api/recuperar-senha", {
+    email,
+    ...(desafio && { desafio: { token: desafio.token, resposta: desafio.resposta } }),
+  });
+  if (!resposta.ok) throw new RecusaDaEntrada(resposta.mensagem, resposta);
 }
 
 type EstadoDoLink = "conferindo" | "valido" | "vencido" | "sem_resposta" | "trocada";
@@ -100,6 +44,7 @@ export function NovaSenha({ nome }: { nome: string }) {
   const troca = useRef<AbortController>(null);
   const [enviando, enviar] = useState(false);
   const [falha, falhar] = useState<string>();
+  const [diferentes, apontar] = useState(false);
 
   const conferir = useCallback(async () => {
     const codigo = token.current;
@@ -129,6 +74,7 @@ export function NovaSenha({ nome }: { nome: string }) {
       formulario.current?.reset();
       enviar(false);
       falhar(undefined);
+      apontar(false);
     };
     const lerLink = () => {
       const hash = window.location.hash.slice(1);
@@ -168,9 +114,15 @@ export function NovaSenha({ nome }: { nome: string }) {
     const codigo = token.current;
     if (!codigo || enviando) return;
     const campos = evento.currentTarget;
-    const senha = String(new FormData(campos).get("senha"));
-    enviar(true);
+    const digitado = new FormData(campos);
+    const senha = String(digitado.get("senha"));
     falhar(undefined);
+    apontar(senha !== digitado.get("confirmacao"));
+    if (senha !== digitado.get("confirmacao")) {
+      campos.querySelector<HTMLInputElement>('[name="confirmacao"]')?.focus();
+      return;
+    }
+    enviar(true);
     const abortar = new AbortController();
     troca.current = abortar;
     const resposta = await pedirSobreSenha(
@@ -190,51 +142,105 @@ export function NovaSenha({ nome }: { nome: string }) {
   }
 
   return (
-    <CascaDaEntrada nome={nome}>
-      <Bloco titulo={estado === "vencido" ? "Link inválido" : "Definir nova senha"}>
-        {estado === "conferindo" && <p role="status">Conferindo o link…</p>}
-        {estado === "sem_resposta" && (
-          <>
-            <p role="alert">Sem resposta. Confira a conexão.</p>
+    <MolduraDaEntrada
+      marca={marcaDe(nome)}
+      painel={PAINEL_DA_ENTRADA}
+      topo={{
+        voltar: "/entrar",
+        rotulo: "Recuperar acesso",
+      }}
+      chave={estado}
+      titulo={
+        estado === "vencido"
+          ? "Link inválido"
+          : estado === "trocada"
+            ? "Senha atualizada"
+            : "Escolha uma nova senha"
+      }
+      explicacao={
+        estado === "valido"
+          ? AVISO_DO_COFRE
+          : estado === "trocada"
+            ? "Use a nova senha na próxima vez que entrar."
+            : undefined
+      }
+      rodape={<RodapeLegal />}
+    >
+      {estado === "conferindo" && <p role="status">Conferindo o link…</p>}
+      {estado === "sem_resposta" && (
+        <>
+          <p role="alert">Sem resposta. Confira a conexão.</p>
+          <div className="moldura-acoes">
             <Botao variante="contorno" onClick={() => void conferir()}>
               Tentar de novo
             </Botao>
-          </>
-        )}
-        {estado === "vencido" && (
-          <>
-            <p>Este link não vale mais.</p>
-            <a href="/recuperar-senha">Pedir outro link</a>
-          </>
-        )}
-        {estado === "trocada" && (
-          <>
-            <p role="status">Senha trocada. Entre com a nova senha.</p>
-            <a href="/entrar">Entrar</a>
-          </>
-        )}
-        {estado === "valido" && (
-          <form ref={formulario} method="post" className="entrada-formulario" onSubmit={trocar}>
-            <CampoSenha
-              id="nova-senha"
-              name="senha"
-              rotulo="Nova senha"
-              autoComplete="new-password"
-              required
-            />
-            <p className="entrada-dica">Use {SENHA.minimo} caracteres ou mais.</p>
-            <p className="entrada-dica">{AVISO_DO_COFRE}</p>
-            {falha && (
-              <span role="alert" className="erro">
-                {falha}
-              </span>
-            )}
-            <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!hidratado}>
-              Salvar nova senha
-            </Botao>
-          </form>
-        )}
-      </Bloco>
-    </CascaDaEntrada>
+          </div>
+        </>
+      )}
+      {estado === "vencido" && (
+        <>
+          <p>Este link não vale mais.</p>
+          <div className="moldura-acoes">
+            <a className="botao botao--horizonte" href="/recuperar-senha">
+              Pedir outro link
+            </a>
+            <a href="/entrar">Voltar para entrar</a>
+          </div>
+        </>
+      )}
+      {estado === "trocada" && (
+        <>
+          <p role="status" className="moldura-aviso">
+            <Icone nome="concluido" tamanho={16} />
+            <span>Senha trocada. Entre com a nova senha.</span>
+          </p>
+          <div className="moldura-acoes">
+            <a className="botao botao--horizonte" href="/entrar">
+              Entrar
+            </a>
+            <a href="/">Voltar ao site</a>
+          </div>
+        </>
+      )}
+      {estado === "valido" && (
+        <form ref={formulario} method="post" className="entrada-formulario" onSubmit={trocar}>
+          <CampoSenha
+            id="nova-senha"
+            name="senha"
+            rotulo="Nova senha"
+            aria-describedby="nova-senha-regra"
+            icone="permissao"
+            autoComplete="new-password"
+            required
+          />
+          <p id="nova-senha-regra" className="entrada-dica">
+            Use {SENHA.minimo} caracteres ou mais.
+          </p>
+          <CampoSenha
+            id="confirmar-nova-senha"
+            name="confirmacao"
+            rotulo="Confirme a nova senha"
+            icone="permissao"
+            autoComplete="new-password"
+            erro={diferentes ? "As senhas não são iguais." : undefined}
+            required
+          />
+          <p className="moldura-aviso">
+            <Icone nome="permissao" tamanho={16} />
+            <span>
+              Escolha uma frase longa e exclusiva. Você pode usar um gerenciador de senhas.
+            </span>
+          </p>
+          {falha && (
+            <span role="alert" className="erro">
+              {falha}
+            </span>
+          )}
+          <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!hidratado}>
+            Salvar nova senha
+          </Botao>
+        </form>
+      )}
+    </MolduraDaEntrada>
   );
 }

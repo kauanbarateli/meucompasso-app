@@ -3,10 +3,42 @@ import type { Conector, PedidoExterno, RespostaExterna } from "../operacao.ts";
 
 const API = "https://www.googleapis.com/calendar/v3";
 type Destino = { calendario: string; evento: string; avisar: boolean };
+const ESPERAR: RespostaExterna = { situacao: "limite_de_uso", esperarSegundos: 60 };
+/** Falhou antes de gravar: nada ficou em dúvida, e a proposta volta para quem confirmou. */
+const SEM_RESPOSTA: RespostaExterna = {
+  situacao: "limite_de_uso",
+  esperarSegundos: 60,
+  semResposta: true,
+};
+const MOTIVOS_DE_LIMITE = [
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "quotaExceeded",
+  "dailyLimitExceeded",
+];
+
+/** O Google avisa o limite com 429, ou com 403 e o motivo no corpo, que não é falta de permissão. */
+async function pediuEspera(resposta: Response) {
+  if (resposta.status === 429) return true;
+  if (resposta.status !== 403) return false;
+  const corpo = (await resposta.json().catch(() => null)) as {
+    error?: { errors?: { reason?: unknown }[] };
+  } | null;
+  const erros = corpo?.error?.errors;
+  return Array.isArray(erros) && erros.some((e) => MOTIVOS_DE_LIMITE.includes(String(e?.reason)));
+}
 const registro = (valor: unknown): Record<string, unknown> => {
   if (!valor || typeof valor !== "object" || Array.isArray(valor))
     throw new Error("Resposta inválida da agenda.");
   return valor as Record<string, unknown>;
+};
+/** `null` quando a resposta veio quebrada. Só para leitura feita antes de gravar. */
+const lido = async (resposta: Response) => {
+  try {
+    return registro(await resposta.json());
+  } catch {
+    return null;
+  }
 };
 function destinoDoPedido(texto: string): Destino {
   let alvo: Record<string, unknown>;
@@ -94,15 +126,35 @@ export function criarConectorDaAgendaGoogle(portas: {
       const alvo = destinoDoPedido(pedido.alvo);
       await comAcesso(pedido.titular, pedido.conta, async (acesso) => {
         const headers = { authorization: `Bearer ${acesso}` };
-        const ler = async (url: string) =>
-          transportar(new Request(url, { headers, redirect: "error", signal: sinal }));
+        const ler = async (url: string) => {
+          try {
+            return await transportar(
+              new Request(url, { headers, redirect: "error", signal: sinal }),
+            );
+          } catch {
+            return new Response(null, { status: 503 });
+          }
+        };
         const calendario = await ler(
           `${API}/users/me/calendarList/${encodeURIComponent(alvo.calendario)}`,
         );
+        // Credencial recusada se resolve renovando: fica em dúvida, e o texto da proposta fica.
         if (calendario.status === 401) throw new Error("Credencial do Google recusada.");
+        if (await pediuEspera(calendario)) {
+          resposta = ESPERAR;
+          return;
+        }
         if ([403, 404].includes(calendario.status)) return;
-        if (!calendario.ok) throw new Error("Não foi possível conferir a agenda.");
-        if (registro(await calendario.json()).accessRole !== "owner") return;
+        if (!calendario.ok) {
+          resposta = SEM_RESPOSTA;
+          return;
+        }
+        const agenda = await lido(calendario);
+        if (!agenda) {
+          resposta = SEM_RESPOSTA;
+          return;
+        }
+        if (agenda.accessRole !== "owner") return;
         const colecao = `${API}/calendars/${encodeURIComponent(alvo.calendario)}/events`;
         const url = `${colecao}/${encodeURIComponent(alvo.evento)}`;
         if (pedido.tipo === "agenda.criar") {
@@ -126,19 +178,30 @@ export function criarConectorDaAgendaGoogle(portas: {
             return;
           }
           if (criada.status === 401) throw new Error("Credencial do Google recusada.");
-          if (criada.status === 403) return;
-          if (criada.status === 429) {
-            resposta = { situacao: "limite_de_uso", esperarSegundos: 60 };
+          if (await pediuEspera(criada)) {
+            resposta = ESPERAR;
             return;
           }
+          if (criada.status === 403) return;
           // Um identificador já existente pode ser o resultado de resposta perdida: não repetir.
           throw new Error("Criação da agenda sem resposta conhecida.");
         }
         const leitura = await ler(url);
         if (leitura.status === 401) throw new Error("Credencial do Google recusada.");
+        if (await pediuEspera(leitura)) {
+          resposta = ESPERAR;
+          return;
+        }
         if ([403, 404].includes(leitura.status)) return;
-        if (!leitura.ok) throw new Error("Não foi possível conferir o evento.");
-        const evento = registro(await leitura.json());
+        if (!leitura.ok) {
+          resposta = SEM_RESPOSTA;
+          return;
+        }
+        const evento = await lido(leitura);
+        if (!evento) {
+          resposta = SEM_RESPOSTA;
+          return;
+        }
         if (evento.status === "cancelled") return;
         const organizador =
           evento.organizer && typeof evento.organizer === "object"
@@ -186,9 +249,16 @@ export function criarConectorDaAgendaGoogle(portas: {
         }
         if (gravada.status === 412) {
           const nova = await ler(url);
-          if (!nova.ok) throw new Error("Não foi possível conferir a nova versão.");
-          const agora = registro(await nova.json());
-          if (typeof agora.etag !== "string") throw new Error("Versão do evento ausente.");
+          if (!nova.ok) {
+            // O 412 já disse que nada foi gravado.
+            resposta = SEM_RESPOSTA;
+            return;
+          }
+          const agora = await lido(nova);
+          if (typeof agora?.etag !== "string") {
+            resposta = SEM_RESPOSTA;
+            return;
+          }
           resposta = {
             situacao: "versao_mudou",
             versao: agora.etag,
@@ -197,11 +267,11 @@ export function criarConectorDaAgendaGoogle(portas: {
           return;
         }
         if (gravada.status === 401) throw new Error("Credencial do Google recusada.");
-        if ([403, 404].includes(gravada.status)) return;
-        if (gravada.status === 429) {
-          resposta = { situacao: "limite_de_uso", esperarSegundos: 60 };
+        if (await pediuEspera(gravada)) {
+          resposta = ESPERAR;
           return;
         }
+        if ([403, 404].includes(gravada.status)) return;
         throw new Error("Escrita da agenda sem resposta conhecida.");
       });
       return resposta;

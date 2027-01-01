@@ -22,6 +22,51 @@ export function faltamMigracoes(pedidas: readonly string[], aplicadas: string): 
   return pedidas.filter((nome) => !tem.has(nome));
 }
 
+/** O que o banco tem e o código não conhece: o código é mais velho que o banco. */
+export function desconhecidasDoCodigo(doCodigo: readonly string[], aplicadas: string): string[] {
+  const conhece = new Set(doCodigo);
+  return aplicadas.split(",").filter((nome) => nome && !conhece.has(nome));
+}
+
+/**
+ * O que impede ligar: o código da cópia do repositório, ou a compilação que vai servir, não conhece
+ * o que o banco tem. Compilação sem a lista, de antes de ela existir, não responde por si.
+ */
+export function bancoAFrente({
+  aplicadas,
+  doCodigo,
+  daCompilacao,
+}: {
+  aplicadas: string;
+  doCodigo: readonly string[];
+  daCompilacao?: readonly string[] | undefined;
+}) {
+  for (const [quem, conhecidas] of [
+    ["codigo", doCodigo],
+    ["compilacao", daCompilacao],
+  ] as const) {
+    const [primeira, ...outras] = conhecidas ? desconhecidasDoCodigo(conhecidas, aplicadas) : [];
+    if (primeira) return { quem, primeira, quantas: outras.length + 1 };
+  }
+}
+
+/** A recusa, com o comando de quem vai resolver já preenchido. */
+export function fraseDoBancoAFrente(
+  { quem, primeira, quantas }: NonNullable<ReturnType<typeof bancoAFrente>>,
+  { comando, commit }: { comando: "subir" | "atualizar"; commit?: string | undefined },
+) {
+  const feito =
+    comando === "atualizar"
+      ? "nada foi compilado, parado nem mudado"
+      : "nada foi ligado nem mudado";
+  const quais = `${quantas} migração(ões)`;
+  if (quem === "compilacao") {
+    return `A compilação em uso é mais velha que o banco, que tem ${quais} que ela não conhece, a primeira ${primeira}: ${feito}. Rode \`pnpm uso:atualizar\`, que compila o código de agora.`;
+  }
+  const voltar = commit ? `: \`git checkout ${commit}\`` : " (git)";
+  return `O banco tem ${quais} que este código não conhece, a primeira ${primeira}: o código é mais velho que o banco, e ${feito}. Volte o código à versão que atualizou o banco${voltar}, ou a uma mais nova, rode \`pnpm install --frozen-lockfile\` e depois \`pnpm uso:${comando}\`. Para levar o banco a uma cópia antiga, o caminho está em infra/uso/README.md.`;
+}
+
 /** A data está no nome da cópia: `2026-12-27T10-23-50-556Z.dump`. */
 export function dataDaCopia(caminho: string): string {
   const [, dia, hora, minuto] = caminho.match(/(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)[^/]*$/) ?? [];
@@ -71,8 +116,11 @@ export async function trocar(troca: Troca): Promise<string | undefined> {
     try {
       await troca.voltarAntiga();
     } catch (erro) {
+      const daAntiga = motivoDe(erro);
+      // Uma recusa já traz o comando dela: mandar subir daria a mesma.
+      const proximo = daAntiga.includes("pnpm uso:") ? "" : " Rode `pnpm uso:subir`.";
       throw new Error(
-        `${frase}, mas a anterior também não subiu: ${motivoDe(erro)} Rode \`pnpm uso:subir\`. Motivo da primeira falha: ${motivoDe(motivo)}`,
+        `${frase}, mas a anterior também não subiu: ${daAntiga}${proximo} Motivo da primeira falha: ${motivoDe(motivo)}`,
       );
     }
     throw new Error(`${frase}; a anterior está no ar. Motivo: ${motivoDe(motivo)}`);
@@ -84,7 +132,7 @@ export async function trocar(troca: Troca): Promise<string | undefined> {
           desta
             ? `A desta tentativa, de ${dataDaCopia(desta)}, já tem o banco novo e está em ${desta}\n`
             : ""
-        }Para voltar a ela (o que foi escrito depois dela se perde), volte antes o código para a versão anterior (git), rode pnpm install --frozen-lockfile e cole o bloco inteiro. Se ele parar no meio, o banco de agora continua; o que fazer com as sobras está em infra/uso/README.md:\n${troca.comoVoltar(copia)}`
+        }Para voltar a ela (o que foi escrito depois dela se perde), siga os dois passos. Se o primeiro bloco parar no meio, o banco de agora continua; o que fazer com as sobras está em infra/uso/README.md.\n${troca.comoVoltar(copia)}`
       : "Não há cópia: não havia banco antes.";
 
   /** `null` quando o banco não responde: aí ninguém sabe se a migração confirmou. */

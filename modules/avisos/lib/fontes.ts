@@ -20,6 +20,11 @@ export interface FonteDeAvisos {
   escolha?(contexto: Contexto, id: Id): Promise<Escolha | null>;
   /** Junto de `escolha`: os itens que querem aviso, por onde a troca de fuso passa. */
   itensComAviso?(contexto: Contexto): Promise<readonly Id[]>;
+  /**
+   * Para o tipo com dinheiro no nome: a pessoa está com os valores à mostra. Sem a pergunta,
+   * ou com a resposta negativa, a Central não escreve quantia que venha no nome.
+   */
+  valoresAVista?(contexto: Contexto): Promise<boolean>;
 }
 
 export interface CompromissoDaFonte {

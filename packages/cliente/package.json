@@ -10,6 +10,7 @@
     "./http": "./http.ts",
     "./privadas": "./privadas.ts",
     "./interface": "./interface.tsx",
+    "./local": "./local.ts",
     "./mac": "./mac.ts",
     "./rascunho": "./rascunho.ts",
     "./rascunhos-interface": "./rascunhos-interface.tsx",
@@ -17,6 +18,7 @@
   },
   "dependencies": {
     "@app/base": "workspace:*",
+    "@app/sync": "workspace:*",
     "@tanstack/react-query": "5.108.9"
   },
   "peerDependencies": {

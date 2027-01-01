@@ -104,14 +104,12 @@ export function ProjetosDoRegistro({ tipo, id }: { tipo: string; id: string }) {
           </Botao>
         </div>
       ) : (
-        ligados.length === 0 && (
-          <p className="projetos-vazio">Crie um projeto em Projetos para vincular.</p>
-        )
+        ligados.length === 0 && <p className="projetos-vazio">Nenhum projeto disponível.</p>
       )}
-      <div role="status" className="projetos-desfazer">
+      <div className="projetos-desfazer">
         {desligado && (
           <>
-            <span>Vínculo removido. O original continua.</span>
+            <span role="status">Vínculo removido. O original continua.</span>
             <Botao variante="suave" disabled={enviando} onClick={() => void refazer()}>
               Desfazer
             </Botao>

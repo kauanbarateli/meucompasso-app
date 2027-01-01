@@ -262,18 +262,31 @@ it("uma tarefa de A não entra num projeto de B, nem por pedido direto", async (
   ).toMatchObject({ code: "nao_encontrado" });
 });
 
-it("as folhas trazem até duas tarefas abertas pela ordem do prazo", async () => {
+it("lista e detalhe limitam a pasta às três próximas abertas sem mudar o progresso", async () => {
   const id = await projeto("Folhas");
   const depois = await tarefa("Depois", a, "2026-03-20");
   const antes = await tarefa("Antes", a, "2026-03-17");
   const feita = await tarefa("Concluída", a, "2026-03-16");
-  for (const tarefaId of [depois, antes, feita]) await ligar(tarefaId, id);
+  const meio = await tarefa("Meio", a, "2026-03-19");
+  const extra = await tarefa("Sem prazo");
+  for (const tarefaId of [extra, depois, antes, feita, meio]) await ligar(tarefaId, id);
   await concluir(feita);
-  const lista = (await a.consulta("projetos")).corpo.data;
-  const lido = lista.projetos.find((projeto: { id: string }) => projeto.id === id);
-  expect(lido.folhas.map((folha: { title: string }) => folha.title)).toEqual(["Antes", "Depois"]);
-  const detalhe = (await a.consulta("detalheDoProjeto", { id })).corpo.data;
-  expect(detalhe.projeto.folhas).toEqual(lido.folhas);
+  const lista = respostaDosProjetos.parse((await a.consulta("projetos")).corpo.data);
+  const lido = lista.projetos.find((projeto) => projeto.id === id);
+  if (!lido) throw new Error("A pasta de prova não apareceu na lista.");
+  expect(lido.folhas).toEqual([
+    { id: antes, title: "Antes" },
+    { id: meio, title: "Meio" },
+    { id: depois, title: "Depois" },
+  ]);
+  expect(lido.progresso).toMatchObject({ concluidas: 1, contam: 5, porcentagem: 20 });
+  const comQuatro = { ...lido, folhas: [...lido.folhas, { id: extra, title: "Sem prazo" }] };
+  expect(respostaDosProjetos.safeParse({ ...lista, projetos: [comQuatro] }).success).toBe(false);
+  const detalhe = respostaDoProjeto.parse(
+    (await a.consulta("detalheDoProjeto", { id })).corpo.data,
+  );
+  expect(detalhe?.projeto.folhas).toEqual(lido.folhas);
+  expect(detalhe?.tarefas).toHaveLength(5);
 });
 
 it("ao apagar projeto elimina histórico e preserva proposta externa ainda pendente", async () => {

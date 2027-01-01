@@ -20,6 +20,7 @@ import type { Oficina } from "../lib/oficina.ts";
 import { PRAZO_MS } from "../lib/pendencia.ts";
 import { publicar } from "../publicar.ts";
 import { voltar } from "../voltar.ts";
+import { chaveDasConexoes } from "./chave-das-conexoes.ts";
 
 const admin = inject("banco");
 /** Criar e apagar bases é de fora do modelo, que não aceita conexões. */
@@ -57,10 +58,10 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       randomBytes(32).toString("base64url"),
     ]),
   );
-  const impressoes = Object.entries(segredos).map(([segredo, valor]) => [
-    segredo,
-    impressaoDoSegredo(segredo, nome, valor),
-  ]);
+  const chave = chaveDasConexoes(nome);
+  const impressoes = Object.entries({ ...segredos, CONEXOES_CHAVES: chave }).map(
+    ([segredo, valor]) => [segredo, impressaoDoSegredo(segredo, nome, valor)],
+  );
   const ambiente = {
     ...(depoisDe ? { depoisDe } : {}),
     nome,
@@ -76,6 +77,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       BANCO_MIGRADOR_URL: emBase("app_migrator"),
       BANCO_SERVICO_URL: emBase("app_service"),
       ...segredos,
+      CONEXOES_CHAVES: `1:${chave}`,
     },
   });
 }
@@ -192,6 +194,10 @@ function mundo(inicio: Partial<Mundo>, falhas: Falha[]) {
     consertar: async () => {
       vivo();
       return null;
+    },
+    nomesDasVariaveis: async () => {
+      vivo();
+      return [];
     },
     atual: async () => {
       vivo();

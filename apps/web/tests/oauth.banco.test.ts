@@ -26,8 +26,34 @@ it("publica os metadados de autorização na rota oauth", async () => {
   const { GET } = await import("../app/oauth/[...caminho]/route.ts");
   const resposta = await GET(new Request(`${ORIGEM}/oauth/.well-known/oauth-authorization-server`));
   expect(resposta.status).toBe(200);
-  expect(await resposta.json()).toMatchObject({ response_types_supported: ["code"] });
+  const esperado = await resposta.json();
+  expect(esperado).toMatchObject({ response_types_supported: ["code"] });
 });
+
+for (const [arquivo, carregar] of Object.entries(
+  import.meta.glob<{ GET: (pedido: Request) => Promise<Response> }>(
+    "../app/.well-known/oauth-authorization-server/**/route.ts",
+  ),
+)) {
+  it(`os metadados públicos são iguais para duas sessões: ${arquivo}`, async () => {
+    const { GET: original } = await import("../app/oauth/[...caminho]/route.ts");
+    const esperado = await (
+      await original(new Request(`${ORIGEM}/oauth/.well-known/oauth-authorization-server`))
+    ).json();
+    const metadados = await carregar();
+    const caminho = arquivo.replace("../app", "").replace(/\/route\.ts$/, "");
+    const a = await ambiente.pessoa();
+    const b = await ambiente.pessoa();
+    const pedir = (cookie: string) =>
+      metadados.GET(new Request(`${ORIGEM}${caminho}`, { headers: { cookie } }));
+    const paraA = await pedir(a.cookie);
+    const paraB = await pedir(b.cookie);
+    expect(paraA.status).toBe(200);
+    expect(paraB.status).toBe(paraA.status);
+    expect(await paraA.json()).toEqual(esperado);
+    expect(await paraB.json()).toEqual(esperado);
+  });
+}
 
 it("nega tarefas ao Timbro com permissão somente de publicar", async () => {
   const { createHash } = await import("node:crypto");

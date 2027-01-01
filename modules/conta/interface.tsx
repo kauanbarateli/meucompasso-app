@@ -22,6 +22,7 @@ import {
   Esqueleto,
   Icone,
   PerguntaDeDescarte,
+  servicoDesteMac,
   TelaEstado,
 } from "@app/ui";
 import { RecorteDaFoto } from "@app/ui/recorte-de-imagem";
@@ -36,7 +37,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { type PerfilDaConta, respostaDoPerfil, respostaMinhaConta } from "./contrato.ts";
+import {
+  type PerfilDaConta,
+  respostaDaPreferenciaDoMenu,
+  respostaDoPerfil,
+  respostaMinhaConta,
+} from "./contrato.ts";
 import {
   type Aparencia,
   enderecoDoAtalho,
@@ -44,13 +50,44 @@ import {
   iniciaisDoNome,
   regiaoConhecida,
 } from "./dominio.ts";
-import { AjusteDaCapa } from "./lib/capa-interface.tsx";
+import { AjusteDaCapa, useImagemDaCapa } from "./lib/capa-interface.tsx";
+import { SemEnvioDeEmail } from "./lib/entrada/sem-envio.ts";
 import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
 import { type PortaDeRecorteNativo, RecorteNativo } from "./lib/recorte-nativo.tsx";
 import { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";
 import "./lib/conta.css";
 
 export { AjustesDeAgentes } from "./lib/agentes.tsx";
+export { CascaDaEntrada } from "./lib/entrada/casca.tsx";
+export { CriarConta, type DadosDoCadastro } from "./lib/entrada/criar-conta.tsx";
+export {
+  type DadosDaEntrada,
+  Entrada,
+  FormularioDaEntrada,
+} from "./lib/entrada/entrar.tsx";
+export {
+  MolduraDaEntrada,
+  type PainelDaEntrada,
+  type PassoDaEntrada,
+  type TopoDaEntrada,
+} from "./lib/entrada/moldura.tsx";
+export {
+  type DestinoDaEntrada,
+  type LadoDaEntrada,
+  PAINEL_DA_ENTRADA,
+} from "./lib/entrada/partes.tsx";
+export {
+  AVISO_DO_COFRE,
+  type PedidoDoLink,
+  RecuperarSenha,
+} from "./lib/entrada/recuperar-senha.tsx";
+export { RecusaDaEntrada } from "./lib/entrada/recusa.ts";
+export { RodapeLegal } from "./lib/entrada/rodape-legal.tsx";
+export {
+  type MudancaDaConfiguracao,
+  MudouNoutroAparelho,
+  useOnboarding,
+} from "./lib/onboarding-tela.ts";
 
 export interface PortaDeFotoDoPerfil {
   enviar(arquivo: File): Promise<string>;
@@ -134,6 +171,22 @@ function useContaDaPintura() {
   });
 }
 
+function validarPreferenciaDoMenu(valor: unknown) {
+  const resultado = respostaDaPreferenciaDoMenu.safeParse(valor);
+  if (!resultado.success)
+    throw new FalhaDeDados("formato_invalido", "Não foi possível ler o menu.");
+  return resultado.data;
+}
+
+/** A escolha do menu (ADR 0142). Chega pronta na primeira pintura, na web e no Mac. */
+export function usePreferenciaDoMenu() {
+  return useConsulta("preferenciaDoMenu", {
+    validade: 60_000,
+    mudaComDia: false,
+    validar: validarPreferenciaDoMenu,
+  });
+}
+
 export function useMinhaConta() {
   const consulta = useContaDaPintura();
   const conta = consulta.dados;
@@ -194,10 +247,15 @@ export function RodapeDaConta({
   );
 }
 
+export { SemEnvioDeEmail };
+
 /**
  * Onde as mensagens ficam quando o e-mail não sai desta máquina. Nulo: ele sai de verdade.
  */
 export const CaixaDeEmailDaMaquina = createContext<string | null>(null);
+
+/** No app do Mac o e-mail se confirma no navegador, e quem o abre é o app. */
+export const ConfirmacaoNoNavegador = createContext<(() => Promise<unknown>) | null>(null);
 
 export function AvisoDeEmailPendente({
   somenteNavegador = false,
@@ -207,12 +265,27 @@ export function AvisoDeEmailPendente({
   const { dados, tentarDeNovo } = useMinhaConta();
   const { dados: porta } = useCliente();
   const caixa = useContext(CaixaDeEmailDaMaquina);
+  const abrirNoNavegador = useContext(ConfirmacaoNoNavegador);
+  const semEnvio = useContext(SemEnvioDeEmail);
   const id = useId();
   const [dispensado, dispensar] = useState(false);
   const [ocupado, ocupar] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
   if (!dados || (dados.emailConfirmado && !dados.trocaEmailPendente) || dispensado) return null;
+
+  if (semEnvio)
+    return (
+      <section className="conta-email-pendente" aria-label="E-mail não confirmado">
+        <p>
+          <strong>Ainda não enviamos e-mail.</strong> Guarde sua senha. Sem e-mail, não é possível
+          recuperá-la.
+        </p>
+        <Botao variante="texto" onClick={() => dispensar(true)}>
+          Dispensar aviso
+        </Botao>
+      </section>
+    );
 
   async function enviar(caminho: string, corpo: object) {
     if (ocupado) return;
@@ -271,7 +344,28 @@ export function AvisoDeEmailPendente({
         </p>
       )}
       {somenteNavegador ? (
-        <p>Confirme pelo navegador.</p>
+        <>
+          <p>Confirme no navegador, em Meu perfil.</p>
+          {servicoDesteMac() && (
+            <p>
+              Neste ambiente o e-mail não sai do computador: o código está na caixa de e-mail desta
+              máquina, com o link no mesmo aviso, no navegador.
+            </p>
+          )}
+          {abrirNoNavegador && (
+            <Botao
+              variante="contorno"
+              onClick={() => {
+                setErro("");
+                void abrirNoNavegador().catch(() =>
+                  setErro("Não foi possível abrir o navegador. Tente de novo."),
+                );
+              }}
+            >
+              Confirmar no navegador
+            </Botao>
+          )}
+        </>
       ) : (
         (dados.email !== null || dados.trocaEmailPendente) && (
           <>
@@ -344,6 +438,22 @@ function useEdicaoDoPerfil() {
   };
 }
 
+/** A regra do comando para os dois nomes: até 100 caracteres, sem controle. */
+const cabeComoNome = (texto: string) =>
+  [...texto].length <= 100 && texto.isWellFormed() && !/[\p{Cc}]/u.test(texto);
+
+/**
+ * Sem armazenamento o envio é recusado. Só o serviço sabe disso: a cópia do Mac não responde por
+ * ele, e sem resposta, sem o sinal ou com a releitura em falha não há botão.
+ */
+function useHaArmazenamento() {
+  const capa = useConsulta<{ photo_available?: unknown } | null>("capaDoPainel", {
+    somenteServico: true,
+    mudaComDia: false,
+  });
+  return !capa.erro && capa.dados?.photo_available === true;
+}
+
 function DialogoDoPerfil({
   perfil,
   fechar,
@@ -358,8 +468,11 @@ function DialogoDoPerfil({
   const dialogo = useRef<HTMLDialogElement>(null);
   const consulta = usePerfilDaConta();
   const porta = usePortaDeFotoDoPerfil();
+  const haArmazenamento = useHaArmazenamento();
   const [nome, definirNome] = useState(perfil.name);
   const nomeAtual = useRef(perfil.name);
+  const [saudacao, definirSaudacao] = useState(perfil.preferred_name ?? "");
+  const saudacaoAtual = useRef(saudacao);
   const ocupadoAtual = useRef(false);
   const ocupar = (valor: boolean) => {
     ocupadoAtual.current = valor;
@@ -367,35 +480,62 @@ function DialogoDoPerfil({
   };
   const protecao = useJanelaComRascunho({
     dialogoRef: dialogo,
-    mudou: () => nomeAtual.current !== perfil.name,
+    mudou: () =>
+      nomeAtual.current !== perfil.name || saudacaoAtual.current !== (perfil.preferred_name ?? ""),
     ocupado: () => ocupadoAtual.current,
     aoFechar: fechar,
   });
   const [recortar, definirRecortar] = useState(false);
   const [ocupado, definirOcupado] = useState(false);
   const [erro, definirErro] = useState<string | null>(null);
-  const [anterior, definirAnterior] = useState<string | null>(null);
+  const [removendo, definirRemovendo] = useState(false);
+  const voltarRef = useRef<HTMLButtonElement>(null);
+  const removerRef = useRef<HTMLButtonElement>(null);
+  const alterarRef = useRef<HTMLButtonElement>(null);
+  const perguntaJaAberta = useRef(false);
   useEffect(() => {
     dialogo.current?.showModal();
   }, []);
+  // O foco vai para "Voltar", que não apaga nada, e volta para onde a pessoa estava.
+  useEffect(() => {
+    if (removendo) voltarRef.current?.focus();
+    else if (perguntaJaAberta.current)
+      (
+        removerRef.current ??
+        alterarRef.current ??
+        dialogo.current?.querySelector<HTMLElement>("#conta-nome-exibicao")
+      )?.focus();
+    perguntaJaAberta.current = removendo;
+  }, [removendo]);
   const atual = consulta.dados ?? perfil;
 
   async function nomear(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const limpo = nome.trim();
-    if (!limpo || [...limpo].length > 100 || !limpo.isWellFormed() || /[\p{Cc}]/u.test(limpo)) {
+    if (!limpo || !cabeComoNome(limpo)) {
       definirErro("Informe um nome de até 100 caracteres.");
       return;
     }
-    if (limpo === perfil.name) {
+    // Vazio é o mesmo que não ter: a saudação volta a usar o nome.
+    const chamado = saudacao.trim() || null;
+    if (chamado && !cabeComoNome(chamado)) {
+      definirErro("Informe um nome para a saudação de até 100 caracteres.");
+      return;
+    }
+    const mudanca: MudancaDoPerfil = {};
+    if (limpo !== perfil.name) mudanca.name = { seen: perfil.name, next: limpo };
+    if (chamado !== perfil.preferred_name)
+      mudanca.preferred_name = { seen: perfil.preferred_name, next: chamado };
+    if (!Object.keys(mudanca).length) {
       nomeAtual.current = perfil.name;
+      saudacaoAtual.current = perfil.preferred_name ?? "";
       protecao.fechar();
       return;
     }
     ocupar(true);
     definirErro(null);
     try {
-      await salvar(perfil, { name: { seen: perfil.name, next: limpo } });
+      await salvar(perfil, mudanca);
       protecao.salvo();
     } catch (falha) {
       definirErro(falha instanceof Error ? falha.message : "Não foi possível salvar.");
@@ -409,28 +549,27 @@ function DialogoDoPerfil({
     const id = await porta.enviar(arquivo);
     const visto = consulta.ler() ?? atual;
     await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
-    definirAnterior(visto.photo_id);
     definirRecortar(false);
   }
   async function trocarFotoNativa(resultado: { id: string; transferencia: string }) {
     const visto = consulta.ler() ?? atual;
     await salvar(visto, { photo_id: { seen: visto.photo_id, next: resultado.id } });
-    definirAnterior(visto.photo_id);
     definirRecortar(false);
   }
-  async function definirFoto(id: string | null) {
+  async function removerFoto() {
     const visto = consulta.ler() ?? atual;
     ocupar(true);
     definirErro(null);
     try {
-      await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
-      definirAnterior(id === null ? visto.photo_id : null);
+      await salvar(visto, { photo_id: { seen: visto.photo_id, next: null } });
     } catch (falha) {
-      definirErro(falha instanceof Error ? falha.message : "Não foi possível alterar a foto.");
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível remover a foto.");
     } finally {
+      definirRemovendo(false);
       ocupar(false);
     }
   }
+  const perguntando = protecao.perguntando || removendo;
   return (
     <Dialogo
       ref={dialogo}
@@ -440,7 +579,8 @@ function DialogoDoPerfil({
       onClose={protecao.finalizar}
       onCancel={(evento) => {
         evento.preventDefault();
-        protecao.fechar();
+        if (!removendo) protecao.fechar();
+        else if (!ocupado) definirRemovendo(false);
       }}
     >
       <DialogoCabecalho>
@@ -457,7 +597,7 @@ function DialogoDoPerfil({
         </Botao>
       </DialogoCabecalho>
       {protecao.perguntando && (
-        <DialogoCorpo>
+        <DialogoCorpo className="conta-editar-pergunta">
           <PerguntaDeDescarte
             continuarRef={protecao.continuarRef}
             continuar={protecao.continuar}
@@ -465,7 +605,28 @@ function DialogoDoPerfil({
           />
         </DialogoCorpo>
       )}
-      <DialogoCorpo hidden={protecao.perguntando}>
+      {removendo && !protecao.perguntando && (
+        <DialogoCorpo className="conta-editar-pergunta">
+          <section className="habito-descarte" aria-labelledby="conta-remover-foto">
+            <h3 id="conta-remover-foto">Remover a foto?</h3>
+            <p>A foto é apagada da conta. Não dá para desfazer.</p>
+            <div className="rascunho-acoes habito-acoes">
+              <Botao
+                ref={voltarRef}
+                variante="contorno"
+                onClick={() => definirRemovendo(false)}
+                disabled={ocupado}
+              >
+                Voltar
+              </Botao>
+              <Botao variante="perigo" onClick={() => void removerFoto()} carregando={ocupado}>
+                Remover foto
+              </Botao>
+            </div>
+          </section>
+        </DialogoCorpo>
+      )}
+      <DialogoCorpo hidden={perguntando}>
         {recortar &&
           (porta?.recorteNativo ? (
             <RecorteNativo
@@ -489,33 +650,32 @@ function DialogoDoPerfil({
           <div className="conta-perfil-identidade">
             <AvatarDoPerfil perfil={atual} classe="conta-avatar--edicao" />
             <div>
-              <Botao
-                type="button"
-                variante="texto"
-                onClick={() => definirRecortar(true)}
-                disabled={!porta || ocupado}
-              >
-                Alterar foto
-              </Botao>
-              {!porta && <p>A troca de foto ainda não está disponível neste aparelho.</p>}
+              {haArmazenamento && (
+                <>
+                  <Botao
+                    ref={alterarRef}
+                    type="button"
+                    variante="texto"
+                    onClick={() => definirRecortar(true)}
+                    disabled={!porta || ocupado}
+                  >
+                    Alterar foto
+                  </Botao>
+                  {!porta && <p>A troca de foto ainda não está disponível neste aparelho.</p>}
+                </>
+              )}
               {atual.photo_id && (
                 <Botao
+                  ref={removerRef}
                   type="button"
                   variante="texto"
-                  onClick={() => void definirFoto(null)}
+                  onClick={() => {
+                    definirErro(null);
+                    definirRemovendo(true);
+                  }}
                   disabled={ocupado}
                 >
                   Remover foto
-                </Botao>
-              )}
-              {anterior && (
-                <Botao
-                  type="button"
-                  variante="texto"
-                  onClick={() => void definirFoto(anterior)}
-                  disabled={ocupado}
-                >
-                  Desfazer remoção
                 </Botao>
               )}
             </div>
@@ -533,12 +693,28 @@ function DialogoDoPerfil({
               required
               disabled={ocupado}
             />
+            <Campo
+              id="conta-saudacao"
+              rotulo="Nome para a saudação"
+              aria-describedby="conta-saudacao-regra"
+              autoComplete="nickname"
+              value={saudacao}
+              onChange={(evento) => {
+                saudacaoAtual.current = evento.currentTarget.value;
+                definirSaudacao(evento.currentTarget.value);
+              }}
+              maxLength={200}
+              disabled={ocupado}
+            />
+            <p id="conta-saudacao-regra" className="conta-editar-dica">
+              Se ficar vazio, a saudação usa o seu nome.
+            </p>
           </form>
         </div>
         {erro && <p role="alert">{erro}</p>}
       </DialogoCorpo>
       {!recortar && (
-        <DialogoRodape hidden={protecao.perguntando}>
+        <DialogoRodape hidden={perguntando}>
           <Botao type="button" variante="texto" onClick={protecao.fechar} disabled={ocupado}>
             Cancelar
           </Botao>
@@ -553,6 +729,93 @@ function DialogoDoPerfil({
         </DialogoRodape>
       )}
     </Dialogo>
+  );
+}
+
+/** O mesmo comando de Meu perfil, para quem pergunta os mesmos dados noutro lugar. */
+export { useEdicaoDoPerfil as useEditarPerfil };
+
+/** A foto de Meu perfil, com o mesmo recorte e o mesmo limite, fora da janela de edição. */
+export function FotoDoPerfilNaConfiguracao({
+  aoRecortar,
+}: {
+  /** Quem está em volta esconde o resto enquanto o recorte está aberto. */
+  aoRecortar?: (aberto: boolean) => void;
+}) {
+  const perfil = usePerfilDaConta();
+  const porta = usePortaDeFotoDoPerfil();
+  const haArmazenamento = useHaArmazenamento();
+  const salvar = useEdicaoDoPerfil();
+  const [recortar, abrirRecorte] = useState(false);
+  const definirRecortar = (aberto: boolean) => {
+    abrirRecorte(aberto);
+    aoRecortar?.(aberto);
+  };
+  const [ocupado, definirOcupado] = useState(false);
+  const atual = perfil.dados;
+  if (!atual) return null;
+  async function guardar(id: string) {
+    const visto = perfil.ler() ?? atual;
+    if (!visto) return;
+    await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
+    definirRecortar(false);
+  }
+  return (
+    <div className="conta-foto-configuracao">
+      {!recortar && (
+        <div className="conta-perfil-identidade">
+          <AvatarDoPerfil perfil={atual} classe="conta-avatar--perfil" />
+          {haArmazenamento && (
+            <div>
+              <Botao variante="suave" disabled={!porta} onClick={() => definirRecortar(true)}>
+                <Icone nome="camera" tamanho={18} />
+                {atual.photo_id ? "Trocar foto" : "Adicionar foto"}
+              </Botao>
+              <p>
+                {porta
+                  ? "JPG ou PNG, até 10 MB."
+                  : "A troca de foto ainda não está disponível aqui."}{" "}
+                A foto fica visível só na sua conta.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      {recortar &&
+        (porta?.recorteNativo ? (
+          <RecorteNativo
+            porta={porta.recorteNativo}
+            proporcao={1}
+            aplicar={({ id }) => guardar(id)}
+            cancelar={() => definirRecortar(false)}
+            aoOcupar={definirOcupado}
+          />
+        ) : (
+          <RecorteDaFoto
+            className="conta-recorte"
+            classeAcoes="conta-recorte-acoes"
+            idArquivo="configuracao-foto-arquivo"
+            aplicar={async (arquivo) => {
+              if (porta?.enviar) await guardar(await porta.enviar(arquivo));
+            }}
+            cancelar={() => definirRecortar(false)}
+            aoOcupar={definirOcupado}
+          />
+        ))}
+      {ocupado && <p role="status">Guardando a foto…</p>}
+    </div>
+  );
+}
+
+/** A linha "Fuso horário" de Meu perfil, com a mesma janela de busca. */
+export function FusoNaConfiguracao() {
+  const dados = usePerfilDaConta().dados;
+  if (!dados) return null;
+  return (
+    <div className="conta-fuso-configuracao">
+      <span>Fuso horário</span>
+      <LinhaDoFuso daConta={regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA} />
+    </div>
   );
 }
 
@@ -576,8 +839,13 @@ export function usePessoaDoPerfil() {
     perfil.dados ?? (conta && !perfil.erro ? { name: conta.nome, fuso: conta.fuso } : null);
   const erro = perfil.erro;
   const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
+  // Como a pessoa prefere ser chamada vale na saudação, inteiro. O nome da conta não muda.
+  const preferido = perfil.dados?.preferred_name;
   return {
-    pessoa: dados && regiao ? { nome: dados.name, fuso: regiao } : null,
+    pessoa:
+      dados && regiao
+        ? { nome: preferido ?? dados.name, inteiro: Boolean(preferido), fuso: regiao }
+        : null,
     erro: Boolean(erro),
   };
 }
@@ -726,7 +994,7 @@ function DialogoDoAtalho({
           {atalho.url && (
             <Botao
               type="button"
-              variante="texto"
+              variante="perigo"
               disabled={ocupado}
               onClick={() => void gravar(null)}
             >
@@ -756,6 +1024,7 @@ export function MeuPerfil({
   Previa,
   somenteNavegador = false,
 }: PreviaDoFuso & { children?: ReactNode; somenteNavegador?: boolean }) {
+  const resumo = useCliente().navegacao.endereco === "/ajustes";
   const perfil = usePerfilDaConta();
   const salvar = useEdicaoDoPerfil();
   const doPerfil = useJanelaAberta<{ acionador: HTMLElement; perfil: PerfilDaConta }>();
@@ -817,111 +1086,136 @@ export function MeuPerfil({
     });
   }
   return (
-    <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
-      {dados ? (
-        <>
-          <div className="conta-perfil-identidade">
-            <AvatarDoPerfil perfil={dados} classe="conta-avatar--perfil" />
-            <div>
-              <strong>{dados.name}</strong>
-              <Botao
-                type="button"
-                variante="texto"
-                onClick={(evento) =>
-                  doPerfil.abrir({ acionador: evento.currentTarget, perfil: dados })
-                }
-              >
-                Editar perfil e foto
-              </Botao>
-            </div>
-          </div>
-          <dl className="conta-perfil-dados">
-            <div>
-              <dt>E-mail</dt>
-              <dd>{dados.email ?? "Endereço não informado"}</dd>
-            </div>
-            <div>
-              <dt>Idioma</dt>
-              <dd>Português do Brasil</dd>
-            </div>
-            <div>
-              <dt>Fuso horário</dt>
-              <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
-            </div>
-          </dl>
-          <div className="conta-atalhos">
-            <h4>Atalhos pessoais</h4>
-            <p>Links disponíveis no rodapé do painel.</p>
-            <ul>
-              {dados.links.map((atalho, indice) => (
-                <li key={atalho.type}>
-                  <Botao
-                    type="button"
-                    variante="texto"
-                    className="conta-atalho-editar"
-                    onClick={(evento) =>
-                      doAtalho.abrir({ atalho, acionador: evento.currentTarget, perfil: dados })
-                    }
-                  >
-                    <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
-                    <span>{ROTULOS_DOS_ATALHOS[atalho.type]}</span>
-                    <Icone nome="editar" tamanho={16} />
-                  </Botao>
-                  <Botao
-                    type="button"
-                    variante="texto"
-                    disabled={ocupado || indice === 0}
-                    aria-label={`Subir ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
-                    onClick={() => mover(indice, -1)}
-                  >
-                    Subir
-                  </Botao>
-                  <Botao
-                    type="button"
-                    variante="texto"
-                    disabled={ocupado || indice === dados.links.length - 1}
-                    aria-label={`Descer ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
-                    onClick={() => mover(indice, 1)}
-                  >
-                    Descer
-                  </Botao>
-                </li>
-              ))}
-            </ul>
-            {erroAtalho && <p role="alert">{erroAtalho}</p>}
-            {excluido && (
-              <p role="status">
-                Link excluído.{" "}
-                <Botao type="button" variante="texto" disabled={ocupado} onClick={desfazer}>
-                  Desfazer
+    <div className="conta-perfil">
+      <Bloco titulo="Meu perfil" icone="perfil" className="conta-identidade">
+        {dados ? (
+          <>
+            <div className="conta-perfil-identidade">
+              <AvatarDoPerfil perfil={dados} classe="conta-avatar--perfil" />
+              <div>
+                <strong>{dados.name}</strong>
+                <Botao
+                  type="button"
+                  variante="contorno"
+                  onClick={(evento) =>
+                    doPerfil.abrir({ acionador: evento.currentTarget, perfil: dados })
+                  }
+                >
+                  Editar perfil e foto
                 </Botao>
-              </p>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          {emailDaPintura && (
+              </div>
+            </div>
             <dl className="conta-perfil-dados">
               <div>
-                <dt>E-mail</dt>
-                <dd>{emailDaPintura}</dd>
+                <dt>
+                  <Icone nome="mail" tamanho={18} />
+                  E-mail
+                </dt>
+                <dd>{dados.email ?? "Endereço não informado"}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Icone nome="globo" tamanho={18} />
+                  Idioma
+                </dt>
+                <dd>Português do Brasil</dd>
+              </div>
+              <div>
+                <dt>
+                  <Icone nome="relogio-leitura" tamanho={18} />
+                  Fuso horário
+                </dt>
+                <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
               </div>
             </dl>
+          </>
+        ) : (
+          <>
+            {emailDaPintura && (
+              <dl className="conta-perfil-dados">
+                <div>
+                  <dt>
+                    <Icone nome="mail" tamanho={18} />
+                    E-mail
+                  </dt>
+                  <dd>{emailDaPintura}</dd>
+                </div>
+              </dl>
+            )}
+            <Esqueleto rotulo="Carregando perfil…" />
+          </>
+        )}
+        {doPerfil.montar((aberto, fechar) => (
+          <DialogoDoPerfil {...aberto} fechar={fechar} salvar={salvar} />
+        ))}
+        {doAtalho.montar((aberto, fechar) => (
+          <DialogoDoAtalho
+            {...aberto}
+            fechar={fechar}
+            salvar={salvar}
+            aoExcluir={definirExcluido}
+          />
+        ))}
+        <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
+        {dados && <SugestaoDeFuso Previa={Previa} />}
+      </Bloco>
+      {dados && !resumo && (
+        <Bloco titulo="Links do Painel" icone="vinculo" className="conta-atalhos">
+          <ul>
+            {dados.links.map((atalho, indice) => (
+              <li key={atalho.type}>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  className="conta-atalho-editar"
+                  onClick={(evento) =>
+                    doAtalho.abrir({ atalho, acionador: evento.currentTarget, perfil: dados })
+                  }
+                >
+                  <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
+                  <span>{ROTULOS_DOS_ATALHOS[atalho.type]}</span>
+                  <Icone nome="editar" tamanho={16} />
+                </Botao>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  disabled={ocupado || indice === 0}
+                  title="Subir"
+                  aria-label={`Subir ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                  onClick={() => mover(indice, -1)}
+                >
+                  <Icone nome="seta" tamanho={18} className="conta-subir" />
+                </Botao>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  disabled={ocupado || indice === dados.links.length - 1}
+                  title="Descer"
+                  aria-label={`Descer ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                  onClick={() => mover(indice, 1)}
+                >
+                  <Icone nome="seta" tamanho={18} className="conta-descer" />
+                </Botao>
+              </li>
+            ))}
+          </ul>
+          {erroAtalho && <p role="alert">{erroAtalho}</p>}
+          {excluido && (
+            <p role="status">
+              Link excluído.{" "}
+              <Botao type="button" variante="texto" disabled={ocupado} onClick={desfazer}>
+                Desfazer
+              </Botao>
+            </p>
           )}
-          <Esqueleto rotulo="Carregando perfil…" />
-        </>
+        </Bloco>
       )}
-      {doPerfil.montar((aberto, fechar) => (
-        <DialogoDoPerfil {...aberto} fechar={fechar} salvar={salvar} />
-      ))}
-      {doAtalho.montar((aberto, fechar) => (
-        <DialogoDoAtalho {...aberto} fechar={fechar} salvar={salvar} aoExcluir={definirExcluido} />
-      ))}
-      <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
-      {dados && <SugestaoDeFuso Previa={Previa} />}
-      {children}
-    </Bloco>
+      {children && !resumo && (
+        <Bloco titulo="Acesso e segurança" icone="protecao">
+          {children}
+        </Bloco>
+      )}
+    </div>
   );
 }
 
@@ -946,14 +1240,14 @@ export function ExcluirConta({ pedir }: { pedir: (senha: string) => Promise<stri
     }
   }
   return (
-    <Bloco titulo="Excluir minha conta" icone="lista">
+    <Bloco titulo="Excluir minha conta" icone="lista" className="conta-excluir">
       <p>
         Seus dados e arquivos serão apagados após sete dias. Durante esse prazo, sua conta fica
         suspensa e você pode desistir.
       </p>
       <p>
-        Informações enviadas a outros serviços continuam nesses serviços. Cópias de recuperação
-        podem conservar os dados por até 30 dias.
+        Informações enviadas a outros serviços continuam nesses serviços. O fornecedor do banco de
+        dados pode manter, por um tempo, um histórico com o que foi apagado.
       </p>
       <form className="entrada-formulario" onSubmit={confirmar}>
         <CampoSenha
@@ -964,7 +1258,7 @@ export function ExcluirConta({ pedir }: { pedir: (senha: string) => Promise<stri
           required
         />
         {falha && <p role="alert">{falha}</p>}
-        <Botao type="submit" disabled={enviando}>
+        <Botao type="submit" variante="perigo" disabled={enviando}>
           {enviando ? "Enviando…" : "Pedir exclusão"}
         </Botao>
       </form>
@@ -981,6 +1275,7 @@ export function aplicarAparencia(raiz: HTMLElement, escolha: import("./dominio.t
 }
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { gravuraDaConta } from "./lib/capa-gravuras.ts";
 export { ProvedorDeCapaDoPainel, useImagemDaCapa } from "./lib/capa-interface.tsx";
 export type { PortaDeRecorteNativo } from "./lib/recorte-nativo.tsx";
 export { SecaoDeAparencia };
@@ -995,6 +1290,33 @@ function usePreferenciaDoSistema(consulta: string) {
     return () => media.removeEventListener("change", atualizar);
   }, [consulta]);
   return ativa;
+}
+
+function PreviaDaCapa() {
+  const { consulta, imagem, foco, gravura } = useImagemDaCapa();
+  const capa = consulta.dados;
+  if (!capa) return consulta.erro ? null : <Esqueleto rotulo="Carregando prévia…" />;
+  if (capa.choice === "sem_imagem") return <p className="conta-sem-imagem">Sem imagem no Painel</p>;
+  const foto = capa.choice === "foto_propria" && capa.photo_available && capa.photo && imagem;
+  return (
+    <img
+      className="conta-previa-capa"
+      alt={
+        foto
+          ? "Prévia da foto do Painel"
+          : capa.choice === "gravura_2"
+            ? "Prévia da serra no Painel"
+            : capa.choice === "gravura_1" || capa.choice === "foto_propria"
+              ? "Prévia do litoral no Painel"
+              : "Prévia da gravura do Painel"
+      }
+      src={foto || gravura(capa.choice)}
+      style={{
+        "--foco-capa-x": foto ? foco.focus_x / 100 : 50,
+        "--foco-capa-y": foto ? foco.focus_y / 100 : 50,
+      }}
+    />
+  );
 }
 
 /** A tela só guarda uma escolha depois de o serviço confirmar seu recibo. */
@@ -1115,7 +1437,12 @@ export function AjustesDeAparencia({ perfil }: { perfil?: ReactNode }) {
       ocupada={ocupada}
       erro={erro}
       aoMudar={(valor) => void mudar(valor)}
-      perfil={perfil}
+      perfil={
+        <>
+          {cliente.navegacao.endereco === "/ajustes/aparencia" && <PreviaDaCapa />}
+          {perfil}
+        </>
+      }
     >
       <AjusteDaCapa />
     </SecaoDeAparencia>

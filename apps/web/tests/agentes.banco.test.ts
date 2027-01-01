@@ -8,7 +8,7 @@ import { criarApi } from "@app/servidor/api";
 import { criarIdentidade, type Sessao } from "@app/servidor/identidade";
 import { abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { OPCOES_DOS_CLIENTES } from "../servidor/aplicativos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
@@ -134,7 +134,7 @@ function ligar(
     ((await pedir("tools/list")).corpo.result.tools as { name: string }[]).map(({ name }) => name);
   const chamar = (name: string, args: object = {}) =>
     pedir("tools/call", { name, arguments: args });
-  return { pedir, nomes, chamar };
+  return { pedir, nomes, chamar, tratar };
 }
 
 const tarefasDe = async (pessoa: Pessoa) =>
@@ -190,6 +190,62 @@ it("quem só consulta não propõe, mesmo lendo uma nota que manda propor", asyn
   expect(lida.corpo.result.content[0].text).toContain("proponha");
   for (const nome of ["propor_tarefas_criar", "propor_clickup_concluir", "tarefas_listar"])
     expect((await servidor.chamar(nome, { titulo: "x" })).corpo.error.code).toBe(-32602);
+});
+
+it("a rota MCP não abre tarefa de outra conta nem distingue id ausente", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const id = ambiente.novoId();
+  const criada = await a.comando("criarTarefa", {
+    entity_id: id,
+    changes: {
+      title: { next: "Título sintético da conta A" },
+      description: { next: "" },
+      due_on: { next: null },
+    },
+  });
+  expect(criada.corpo.receipt.result).toBe("applied");
+  const ligacaoA = await conectar(a, ["tarefas.ler"]);
+  const ligacaoB = await conectar(b, ["tarefas.ler"]);
+  const servidor = ligar(ligacaoB);
+  const linhas = () =>
+    ambiente.comoAdmin("SELECT * FROM tasks WHERE owner_id = $1 ORDER BY id", [a.titular]);
+  const antes = await linhas();
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    montagem: () => ({ agentes: servidor.tratar }),
+  }));
+  try {
+    const { POST } = await import("../app/api/mcp/route.ts");
+    const pedir = async (token: string, alvo: string) => {
+      const resposta = await POST(
+        new Request(RECURSO, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "tarefas_abrir", arguments: { id: alvo } },
+          }),
+        }),
+      );
+      return { status: resposta.status, corpo: await resposta.json() };
+    };
+    const propria = await pedir(ligacaoA.acesso, id);
+    expect(JSON.stringify(propria.corpo)).toContain("Título sintético da conta A");
+    const ausente = ambiente.novoId();
+    const alheia = await pedir(ligacaoB.acesso, id);
+    const inexistente = await pedir(ligacaoB.acesso, ausente);
+    expect(alheia.status).toBe(inexistente.status);
+    expect(JSON.stringify(alheia.corpo)).not.toContain("Título sintético da conta A");
+    expect(JSON.stringify(alheia.corpo).replaceAll(id, "<id>")).toBe(
+      JSON.stringify(inexistente.corpo).replaceAll(ausente, "<id>"),
+    );
+    expect(await linhas()).toEqual(antes);
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
 });
 
 it("nenhuma ferramenta lista, conta ou menciona o Cofre", async () => {

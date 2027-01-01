@@ -6,8 +6,8 @@
   "servicoDoChaveiro": "br.organizacaopessoal.mac.sessao",
   "esquemaDoPacote": "pacote",
   "hostDoPacote": "app",
-  "versao": "0.1.0",
-  "compilacao": "1",
+  "versao": "0.2.0",
+  "compilacao": "2",
   "chaveDasVersoes": "",
   "sistemaMinimo": "13.3"
 }

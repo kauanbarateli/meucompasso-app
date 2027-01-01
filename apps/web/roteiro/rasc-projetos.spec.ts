@@ -70,8 +70,8 @@ test("sem mudança fecha; depois de salvar não pergunta", async ({ page, app, c
 test("renomear e nova tarefa conservam os campos até salvar", async ({ page, app, casca }) => {
   test.skip(casca !== "next", "A porta em memória não grava projetos.");
   await criarProjeto(page, app);
-  await page.getByRole("button", { name: "Renomear", exact: true }).click();
-  const nome = page.getByRole("dialog", { name: "Renomear projeto" });
+  await page.getByRole("button", { name: "Editar projeto", exact: true }).click();
+  const nome = page.getByRole("dialog", { name: "Editar projeto" });
   await nome.getByLabel("Nome do projeto").fill("Nome alterado");
   await page.evaluate(() => history.back());
   await continuarComTexto(page, nome, nome.getByLabel("Nome do projeto"), "Nome alterado");
@@ -202,7 +202,8 @@ async function abrirGmail(page: Page, app: Casca) {
   await page.route("**/api/v1/consultas/anexosParaGmail*", (rota) =>
     rota.fulfill({ json: { data: [] } }),
   );
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Pesquisar no Gmail" }).click();
   await expect(page.getByRole("button", { name: "Pesquisar", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Escrever mensagem" }).click();

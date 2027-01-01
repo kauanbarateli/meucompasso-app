@@ -7,7 +7,7 @@ const arquivo = JSON.parse(readFileSync(new URL("../../../produto.json", import.
 async function abrirPagina() {
   const { default: Pagina } = await import("../app/entrar/page.tsx");
   const { metadata } = await import("../app/layout.tsx");
-  return { texto: renderToStaticMarkup(<Pagina />), titulo: metadata.title };
+  return { texto: renderToStaticMarkup(await Pagina()), titulo: metadata.title };
 }
 
 async function abrirCadastro() {
@@ -20,6 +20,8 @@ async function abrirCadastro() {
 // A primeira espera da página de criar conta. Fora de um pedido, o Next não a responde.
 const cabecalhos = vi.hoisted(() => vi.fn(async () => new Headers()));
 vi.mock("next/headers", () => ({ headers: cabecalhos }));
+// Quem carrega a fonte é a compilação do Next; fora dela, o módulo não traz função nenhuma.
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
 
 const registrar = (...ids: string[]) =>
   vi.doMock("../servidor/montagem.ts", () => ({ MODULOS: ids.map((id) => ({ id })) }));
@@ -45,10 +47,10 @@ afterEach(() => {
 });
 
 describe("página de entrada", () => {
-  it("mostra o nome de produto.json no título e no texto", async () => {
+  it("mostra o nome de produto.json no título e na assinatura", async () => {
     const { texto, titulo } = await abrirPagina();
     expect(titulo).toBe(arquivo.name);
-    expect(texto).toContain(`<h1>${arquivo.name}</h1>`);
+    expect(texto).toContain(`alt="${arquivo.name}"`);
   });
 
   it("muda quando só produto.json muda", async () => {
@@ -58,32 +60,22 @@ describe("página de entrada", () => {
     }));
     const { texto, titulo } = await abrirPagina();
     expect(titulo).toBe("Nome de Teste");
-    expect(texto).toContain("<h1>Nome de Teste</h1>");
+    expect(texto).toContain('alt="Nome de Teste"');
   });
 });
 
-// A frase fala de projetos e dinheiro: a mesma regra da página pública.
+// A frase do produto fala de projetos e dinheiro: as telas sem sessão têm a frase do desenho.
 describe.each([
   ["Entrar", async () => (await abrirPagina()).texto],
   ["Criar conta", abrirCadastro],
-])("a frase do topo em %s", (_tela, abrir) => {
-  it("não aparece sem Projetos", async () => {
-    registrar("conta", "tarefas", "financas");
-    expect(await abrir()).not.toContain(arquivo.tagline);
-  });
-
-  it("não aparece só com um dos dois", async () => {
-    registrar("conta", "tarefas", "projetos");
-    expect(await abrir()).not.toContain(arquivo.tagline);
-  });
-
-  it("aparece com projetos e finanças registrados", async () => {
+])("o topo de %s", (_tela, abrir) => {
+  it("não promete módulo nenhum", async () => {
     registrar("conta", "tarefas", "projetos", "financas");
-    expect(await abrir()).toContain(arquivo.tagline);
+    expect(await abrir()).not.toContain(arquivo.tagline);
   });
 });
 
-// A descrição do site segue a mesma regra: sem a frase ampla, só o que existe hoje.
+// A descrição do site só fala do que existe: sem a frase ampla, o que há hoje.
 describe("a descrição do site", () => {
   const descricao = async () => (await import("../app/layout.tsx")).metadata.description;
 
@@ -134,7 +126,7 @@ describe("a tela de criar conta com o cadastro fechado", () => {
 
   it("abre fora do computador com a chave ligada e o cabeçalho de rede configurado", async () => {
     const desenhar = await abrir("https://exemplo.invalid", "sim");
-    expect(await desenhar()).toContain("Criar conta");
+    expect(await desenhar()).toContain("Crie sua conta");
     expect(cabecalhos).toHaveBeenCalled();
   });
 

@@ -1,5 +1,10 @@
 import { FalhaDeDados } from "@app/cliente/dados";
-import { type CanalDaPonte, type CapaDoProjetoNoMac, driveDoMac } from "@app/cliente/mac";
+import {
+  type CanalDaPonte,
+  type CapaDoLivroNoMac,
+  type CapaDoProjetoNoMac,
+  driveDoMac,
+} from "@app/cliente/mac";
 import type { PortaDeRecorteNativo } from "@app/conta/interface";
 import { avisoSemServico } from "@app/ui";
 import type { CoordenadasDoRecorte } from "@app/ui/recorte-de-imagem";
@@ -7,13 +12,16 @@ import type { CoordenadasDoRecorte } from "@app/ui/recorte-de-imagem";
 /** A transferência fica nativa: a página só acompanha seu identificador e sua situação. */
 export function criarRecorteDoMac(
   canal: CanalDaPonte,
-  purpose: "foto_perfil" | "capa_painel" | "capa_projeto",
+  purpose: "foto_perfil" | "capa_painel" | "capa_projeto" | "capa_livro",
 ) {
   const drive = driveDoMac(canal);
   const transferencias = new Map<string, string>();
+  // As que pararam numa recusa: tentar de novo pede ao app que retome.
+  const paradas = new Set<string>();
   async function descartar(id: string) {
     const transferencia = transferencias.get(id);
     transferencias.delete(id);
+    paradas.delete(id);
     if (transferencia) await drive.cancelar(transferencia);
     else await drive.descartarImagem(id);
   }
@@ -36,12 +44,12 @@ export function criarRecorteDoMac(
     recorte: CoordenadasDoRecorte,
     sinal: AbortSignal,
     avisar: (texto: string) => void,
-    projeto?: CapaDoProjetoNoMac,
+    dono?: CapaDoProjetoNoMac | CapaDoLivroNoMac,
   ) {
     if (sinal.aborted) throw new DOMException("Cancelado", "AbortError");
     let transferencia = transferencias.get(id);
     if (!transferencia) {
-      transferencia = await drive.recortarImagem(id, recorte, purpose, projeto);
+      transferencia = await drive.recortarImagem(id, recorte, purpose, dono);
       transferencias.set(id, transferencia);
     }
     let desistencia: Promise<void> | undefined;
@@ -54,10 +62,20 @@ export function criarRecorteDoMac(
         cancelar();
         throw new DOMException("Cancelado", "AbortError");
       }
-      let repetir = false;
+      const avisarEspera = () =>
+        avisar(
+          avisoSemServico(
+            "Sem conexão com o serviço. A imagem espera a conexão voltar.",
+            undefined,
+            "A imagem espera o serviço voltar.",
+          ),
+        );
+      let repetir = paradas.delete(id);
+      let pausa = 0;
       for (;;) {
         if (repetir) {
-          await esperar(sinal, 5_000);
+          if (pausa) await esperar(sinal, pausa);
+          pausa = 5_000;
           try {
             await drive.iniciar({ transfer_id: transferencia });
           } catch (falha) {
@@ -66,6 +84,7 @@ export function criarRecorteDoMac(
               !["sem_internet", "sem_resposta"].includes(falha.codigo)
             )
               throw falha;
+            avisarEspera();
             continue;
           }
           repetir = false;
@@ -79,16 +98,15 @@ export function criarRecorteDoMac(
         if (estado.stage === "cancelada") throw new Error("O envio foi cancelado.");
         if (estado.stage === "falhou") {
           if (estado.error && ["sem_internet", "sem_resposta"].includes(estado.error.code)) {
-            avisar(
-              avisoSemServico(
-                "Sem conexão com o serviço. A imagem espera a conexão voltar.",
-                undefined,
-                "A imagem espera o serviço voltar.",
-              ),
-            );
+            avisarEspera();
             repetir = true;
+            pausa = 5_000;
             continue;
           }
+          paradas.add(id);
+          // A tela do livro reconhece o conflito pela palavra, e não oferece repetir.
+          if (purpose === "capa_livro" && estado.error?.code === "conflito")
+            throw new Error("conflito");
           throw new Error(estado.error?.message ?? "Não foi possível enviar a imagem.");
         }
         await esperar(sinal, 600);

@@ -243,9 +243,14 @@ test("edição mostra convidados atuais e mantém o resultado depois que o conte
   await expect(confirmacao.getByText(/A alteração foi feita no Google/)).toBeVisible();
 });
 
+async function novoEventoNoGoogle(page: Page) {
+  await page.getByRole("button", { name: "Novo evento", exact: true }).click();
+  await page.getByRole("button", { name: "Google Agenda", exact: true }).click();
+}
+
 test("criação informa recusa mesmo depois que o conteúdo é apagado", async ({ page }) => {
   await preparar(page, "refused");
-  await page.getByRole("button", { name: "Novo evento no Google" }).click();
+  await novoEventoNoGoogle(page);
   const janela = page.getByRole("dialog", { name: "Criar evento no Google" });
   await janela.getByLabel("Conta e calendário").selectOption(calendario);
   await janela.getByLabel("Título", { exact: true }).fill("Evento sintético");
@@ -259,7 +264,7 @@ test("criação informa recusa mesmo depois que o conteúdo é apagado", async (
 for (const acao of ["criar", "alterar"] as const) {
   test(`${acao} no Google pergunta antes de descartar o que foi digitado`, async ({ page }) => {
     await preparar(page);
-    if (acao === "criar") await page.getByRole("button", { name: "Novo evento no Google" }).click();
+    if (acao === "criar") await novoEventoNoGoogle(page);
     else {
       await page
         .getByRole("button", { name: /Reunião sintética/ })
@@ -320,7 +325,9 @@ test("sem conector de escrita, a Agenda não oferece criar nem alterar no Google
   page,
 }) => {
   await preparar(page, "done", false);
-  await expect(page.getByRole("button", { name: "Novo evento no Google" })).toHaveCount(0);
+  const novo = page.getByRole("button", { name: "Novo evento", exact: true });
+  await expect(novo).toBeEnabled();
+  await expect(novo).not.toHaveAttribute("aria-expanded");
   await page
     .getByRole("button", { name: /Reunião sintética/ })
     .first()

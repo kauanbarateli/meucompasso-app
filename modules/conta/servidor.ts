@@ -19,7 +19,16 @@ import {
   semEntrada,
   trocaDeFuso,
 } from "./contrato.ts";
-import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
+import {
+  type Conta,
+  capaEscolhida,
+  escolhasDoTopo,
+  FUSO_DE_RESERVA,
+  formatosDoMenu,
+  nomesDasCenas,
+  recusaDaSenha,
+  regiaoConhecida,
+} from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import {
   type AoEncerrarAgente,
@@ -27,12 +36,25 @@ import {
   criarEncerrarAgente,
 } from "./lib/agentes-servidor.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
+import { aparelhosDaConta, desconectarOutrosAparelhos } from "./lib/aparelhos-servidor.ts";
 import { mudarAparencia } from "./lib/aparencia-servidor.ts";
-import { alterarCapaDoPainel, lerCapa, montarCapa } from "./lib/capa-servidor.ts";
+import {
+  alterarCapaDoPainel,
+  apagarFotoDaCapa,
+  escolherCapaDoPainel,
+  lerCapa,
+  montadorDaCapa,
+} from "./lib/capa-servidor.ts";
 import { conta } from "./lib/entidade.ts";
 import { fusoDaConta } from "./lib/fuso-da-conta.ts";
 import { inventario } from "./lib/inventario.ts";
+import {
+  lerPreferenciaDoMenu,
+  montarPreferenciaDoMenu,
+  mudarPreferenciaDoMenu,
+} from "./lib/menu-servidor.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
+import { lerOnboarding, montarOnboarding, salvarOnboarding } from "./lib/onboarding.ts";
 import { editarPerfil, lerPerfil } from "./lib/perfil.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
@@ -125,7 +147,15 @@ async function lerPerfilParaCopia(contexto: Parameters<typeof lerPerfil>[0]) {
   return perfil
     ? {
         name: perfil.name,
+        preferred_name: perfil.preferred_name,
         photo_id: perfil.photo_id,
+        // A escolha que vale, também para quem nunca escolheu.
+        panel_cover_choice: capaEscolhida({
+          choice: perfil.panel_cover_choice,
+          photo_id: perfil.panel_cover_id,
+          focus_x: perfil.panel_focus_x,
+          focus_y: perfil.panel_focus_y,
+        }).choice,
         panel_cover_id: perfil.panel_cover_id,
         panel_focus_x: perfil.panel_focus_x,
         panel_focus_y: perfil.panel_focus_y,
@@ -135,6 +165,7 @@ async function lerPerfilParaCopia(contexto: Parameters<typeof lerPerfil>[0]) {
 
 /** Remove os dados deste módulo; a exclusão da conta é responsabilidade do fluxo completo. */
 export async function excluirDoTitular({ banco, titular }: Pick<Contexto, "banco" | "titular">) {
+  await sql`DELETE FROM account_onboarding WHERE owner_id = ${titular}`.execute(banco);
   await sql`DELETE FROM account_profiles WHERE owner_id = ${titular}`.execute(banco);
   await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
     WHERE owner_id = ${titular} AND purpose IN ('foto_perfil', 'capa_painel')`.execute(banco);
@@ -190,9 +221,15 @@ export const contaNoServidor = {
     },
     comandos: {
       mudarAparencia,
+      mudarPreferenciaDoMenu,
       alterarCapaDoPainel,
+      // Sem arquivos no servidor, a foto própria fica fora da escolha: `contaComArquivos` liga.
+      escolherCapaDoPainel: escolherCapaDoPainel(false),
+      apagarFotoDaCapa,
       editarPerfil,
+      salvarOnboarding,
       encerrarAgente: criarEncerrarAgente(),
+      desconectarOutrosAparelhos,
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
     },
@@ -200,12 +237,27 @@ export const contaNoServidor = {
       minhaConta,
       fusoDaConta,
       agentesConectados,
+      aparelhosDaConta,
       capaDoPainel: {
         soNoAplicativo: true,
         capacidadeDoAplicativo: "conta.ler",
         entrada: semEntrada,
         carregar: lerCapa,
-        montar: montarCapa,
+        montar: montadorDaCapa(false),
+      },
+      onboarding: {
+        soNoAplicativo: true,
+        capacidadeDoAplicativo: "conta.ler",
+        entrada: semEntrada,
+        carregar: lerOnboarding,
+        montar: montarOnboarding,
+      },
+      preferenciaDoMenu: {
+        soNoAplicativo: true,
+        capacidadeDoAplicativo: "conta.ler",
+        entrada: semEntrada,
+        carregar: lerPreferenciaDoMenu,
+        montar: montarPreferenciaDoMenu,
       },
       perfilDaConta: {
         soNoAplicativo: true,
@@ -217,6 +269,7 @@ export const contaNoServidor = {
                 id: perfil.owner_id,
                 version: perfil.version,
                 name: perfil.name,
+                preferred_name: perfil.preferred_name,
                 email: perfil.email,
                 fuso: perfil.fuso,
                 photo_id: perfil.photo_id,
@@ -225,6 +278,16 @@ export const contaNoServidor = {
             : null,
       },
     },
+    copia: [
+      { tipo: "onboarding_conta", consulta: "onboarding", vista: "sync_account_onboarding" },
+      { tipo: "perfilDaConta", consulta: "perfilDaConta", vista: "sync_account_profile" },
+      {
+        tipo: "preferencia_do_menu",
+        consulta: "preferenciaDoMenu",
+        vista: "sync_menu_preferences",
+      },
+      { tipo: "capaDoPainel", consulta: "capaDoPainel", vista: "sync_panel_cover" },
+    ],
     dadosDaConta: {
       partesAdicionais: [aparelhosNaCopia],
       leitura: {
@@ -269,15 +332,52 @@ export const contaNoServidor = {
             reduce_motion: { rotulo: "Reduzir movimento" },
           },
         },
+        menu: {
+          titulo: "Menu",
+          arquivo: "menu",
+          campos: {
+            format: {
+              rotulo: "Formato",
+              codigos: [...formatosDoMenu],
+              valores: { indice: "Índice", capsula: "Cápsula", veleiro: "Veleiro", borda: "Borda" },
+            },
+            menu_shortcuts: { rotulo: "Atalhos do menu, em ordem" },
+            collapsed_groups: { rotulo: "Grupos recolhidos" },
+            summaries: { rotulo: "Resumos no menu" },
+          },
+        },
         perfil: {
           titulo: "Perfil",
           arquivo: "perfil",
           campos: {
             name: { rotulo: "Nome de exibição" },
+            preferred_name: { rotulo: "Nome para a saudação" },
             photo_id: { rotulo: "Foto", formato: "arquivo-da-copia" },
+            panel_cover_choice: {
+              rotulo: "Imagem do topo do Painel",
+              codigos: [...escolhasDoTopo],
+              valores: {
+                ...nomesDasCenas,
+                gravura_1: "Gravura 1",
+                gravura_2: "Gravura 2",
+                sem_imagem: "Sem imagem",
+                foto_propria: "Foto própria",
+              },
+            },
             panel_cover_id: { rotulo: "Imagem do Painel", formato: "arquivo-da-copia" },
             panel_focus_x: { rotulo: "Foco horizontal da imagem" },
             panel_focus_y: { rotulo: "Foco vertical da imagem" },
+          },
+        },
+        onboarding: {
+          titulo: "Configuração inicial",
+          arquivo: "configuracao-inicial",
+          campos: {
+            current_step: { rotulo: "Etapa atual" },
+            completed_steps: { rotulo: "Etapas concluídas" },
+            skipped_steps: { rotulo: "Etapas puladas" },
+            finished_at: { rotulo: "Concluída em", formato: "instante" },
+            resume_seen: { rotulo: "Convite de retomada mostrado" },
           },
         },
         atalhos: {
@@ -308,6 +408,7 @@ export const contaNoServidor = {
       },
       async exportar(contexto) {
         const { banco, titular } = contexto;
+        const menu = (await lerPreferenciaDoMenu({ banco, titular })).linha;
         return {
           atividade: await exportarAtividadeDaConta(contexto),
           estadoDoEmail: (await sql`SELECT * FROM current_owner_email_state()`.execute(banco)).rows,
@@ -326,6 +427,14 @@ export const contaNoServidor = {
                 banco,
               )
             ).rows[0] ?? null,
+          menu: menu
+            ? {
+                format: menu.format,
+                menu_shortcuts: menu.menu_shortcuts.join(", "),
+                collapsed_groups: menu.collapsed_groups.join(", "),
+                summaries: menu.summaries,
+              }
+            : null,
           aceites: await tabelas(banco)
             .selectFrom("policy_acceptances")
             .select(["document", "text_version", "accepted_at"])
@@ -334,11 +443,22 @@ export const contaNoServidor = {
             .orderBy("document")
             .execute(),
           perfil: await lerPerfilParaCopia({ banco, titular }),
+          onboarding: await lerOnboarding({ banco, titular }).then((linha) =>
+            linha
+              ? {
+                  current_step: linha.current_step,
+                  completed_steps: linha.completed_steps.join(", "),
+                  skipped_steps: linha.skipped_steps.join(", "),
+                  finished_at: linha.finished_at?.toISOString() ?? null,
+                  resume_seen: linha.resume_seen,
+                }
+              : null,
+          ),
           atalhos: (await lerPerfil({ banco, titular }))?.links ?? [],
         };
       },
       // A linha da conta não sai aqui: ela é a última, na etapa final da exclusão, e leva
-      // junto os aceites e a aparência.
+      // junto os aceites, a aparência e o menu.
       excluirDoTitular,
     },
   }),
@@ -392,6 +512,23 @@ export function validarSenhaDaConta(senha: string, email: string) {
   return recusaDaSenha(senha, email, RECUSADAS);
 }
 
+/**
+ * O que se recusa sem olhar o banco nem o e-mail de ninguém. A rota o usa antes da lista de quem
+ * pode criar conta, para o e-mail da lista não responder diferente dos outros.
+ */
+export function recusaAntesDoAcesso(
+  textos: Readonly<Record<string, number>>,
+  { email, senha, aceite }: Pick<Cadastro, "email" | "senha" | "aceite">,
+) {
+  if (Object.keys(textos).some((documento) => !Object.hasOwn(aceite, documento))) {
+    return { situacao: "sem_aceite" } as const;
+  }
+  const outros = Object.entries(aceite).some(([documento, versao]) => textos[documento] !== versao);
+  if (outros) return { situacao: "texto_mudou" } as const;
+  const motivo = recusaDaSenha(senha, email, RECUSADAS);
+  return motivo ? ({ situacao: "senha_recusada", motivo } as const) : null;
+}
+
 export type ResultadoDoCadastro =
   | { situacao: "entrou"; conta: Id; cookies: string[]; aceitos: Aceite[] }
   | { situacao: "sem_aceite" }
@@ -424,16 +561,10 @@ export async function cadastrar(
   },
   { nome, email, senha, fuso: regiao, aceite }: Cadastro,
 ): Promise<ResultadoDoCadastro> {
-  // Antes de criar qualquer coisa: sem aceite não nasce nem o acesso.
-  if (Object.keys(textos).some((documento) => !Object.hasOwn(aceite, documento))) {
-    return { situacao: "sem_aceite" };
-  }
-  const outros = Object.entries(aceite).some(([documento, versao]) => textos[documento] !== versao);
-  if (outros) return { situacao: "texto_mudou" };
-
-  // Antes de olhar o e-mail: a recusa da senha não diz se ele existe.
-  const motivo = recusaDaSenha(senha, email, RECUSADAS);
-  if (motivo) return { situacao: "senha_recusada", motivo };
+  // Antes de criar qualquer coisa: sem aceite não nasce nem o acesso. E antes de olhar o
+  // e-mail: a recusa da senha não diz se ele existe.
+  const recusa = recusaAntesDoAcesso(textos, { email, senha, aceite });
+  if (recusa) return recusa;
 
   const titularEsperado = titularExistente ?? titularAcesso;
   const sessao = titularEsperado
@@ -527,6 +658,16 @@ export async function solicitarConfirmacao(
   await enviar(prova.email, link.href, prova.codigo, prova.tipo);
   return true;
 }
+
+/** A Conta de um servidor com os arquivos ligados: só aí a foto própria pode ser escolhida. */
+export const contaComArquivos = (conta: typeof contaNoServidor): typeof contaNoServidor => ({
+  ...conta,
+  comandos: { ...conta.comandos, escolherCapaDoPainel: escolherCapaDoPainel(true) },
+  consultas: {
+    ...conta.consultas,
+    capaDoPainel: { ...conta.consultas.capaDoPainel, montar: montadorDaCapa(true) },
+  },
+});
 
 /** A mesma Conta, com o que a montagem faz sair junto quando a pessoa revoga um agente. */
 export const contaComRevogacaoDeAgente = (aoEncerrar: AoEncerrarAgente) => ({

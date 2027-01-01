@@ -7,10 +7,57 @@ import { type DiaCivil, type Fuso, somarDias } from "@app/base/tempo";
 export const ICONES = ["target", "steps", "book", "graduation", "sprout", "flame"] as const;
 export type IconeDoHabito = (typeof ICONES)[number];
 
+/**
+ * O personagem da pessoa. Os códigos são fixos: estão gravados no banco e nos aparelhos. O tom é só
+ * a cor da pele do desenho, sem nome de raça ou origem, e nada se conclui dele (ADR 0144).
+ */
+export const CORTES = ["ondas", "cachos", "curto", "longo"] as const;
+export const CORES_DE_CABELO = ["preto", "castanho", "ruivo", "prata"] as const;
+export const OCULOS = ["sem", "redondos", "retos"] as const;
+export const TONS = ["tom_1", "tom_2", "tom_3", "tom_4"] as const;
+export const CAMISETAS = ["preta", "anil", "terracota", "verde"] as const;
+
+export interface AparenciaDoPersonagem {
+  haircut: (typeof CORTES)[number];
+  hair_color: (typeof CORES_DE_CABELO)[number];
+  glasses: (typeof OCULOS)[number];
+  tone: (typeof TONS)[number];
+  shirt: (typeof CAMISETAS)[number];
+  /** "Mostrar personagem e postais". Desligada, esconde, e não apaga nada. */
+  visible: boolean;
+}
+
+/** O que vale para quem nunca salvou: nada disso fica gravado até a pessoa salvar. */
+export const APARENCIA_INICIAL_DO_PERSONAGEM: Readonly<AparenciaDoPersonagem> = {
+  haircut: "ondas",
+  hair_color: "preto",
+  glasses: "redondos",
+  tone: "tom_1",
+  shirt: "preta",
+  visible: true,
+};
+
 /** A meta vale da segunda `desde` em diante, até a próxima. */
 export interface Meta {
   desde: DiaCivil;
   vezes: number;
+  /**
+   * Os dias combinados, um bit por dia: segunda é 1, domingo é 64. Zero ou ausente é "vezes por
+   * semana". Só valem quando são exatamente `vezes` dias (ADR 0146).
+   */
+  escolhidos?: number | undefined;
+}
+
+/** Os sete bits de `escolhidos` ligados. */
+export const TODOS_OS_DIAS = 127;
+
+/** `posicao` é o dia da semana: 0 é a segunda. */
+export const temODia = (escolhidos: number, posicao: number) => (escolhidos & (1 << posicao)) !== 0;
+
+export function quantosDias(escolhidos: number): number {
+  return Array.from({ length: 7 }, (_, posicao) => posicao).filter((posicao) =>
+    temODia(escolhidos, posicao),
+  ).length;
 }
 
 /** Parado de `de` até a véspera de `ate`. Sem `ate`, segue parado. Arquivar para do mesmo jeito. */
@@ -39,6 +86,8 @@ export interface Dia {
   situacao: Situacao;
   /** Só no dia marcado. */
   origem?: OrigemDoDia;
+  /** Fora dos dias escolhidos: pode ser marcado, e não conta para a meta nem contra ela. */
+  fora?: true;
 }
 
 export type Resultado =
@@ -53,7 +102,10 @@ export interface Semana {
   /** A segunda-feira que a identifica. */
   segunda: DiaCivil;
   meta: number;
+  /** As marcas que contam para a meta: com dias escolhidos, só as feitas neles. */
   feitas: number;
+  /** O que passou da meta, ou foi marcado fora dos dias escolhidos. */
+  extras: number;
   resultado: Resultado;
   dias: Dia[];
 }
@@ -82,7 +134,7 @@ export function diasDaSemana(segunda: DiaCivil): DiaCivil[] {
 const parado = (habito: Habito, dia: DiaCivil) =>
   habito.paradas.some(({ de, ate }) => dia >= de && (ate === null || dia < ate));
 
-const paradoPor = (habito: Habito, motivo: Parada["motivo"]) =>
+const paradoPor = (habito: Pick<Habito, "paradas">, motivo: Parada["motivo"]) =>
   habito.paradas.some((parada) => parada.motivo === motivo && parada.ate === null);
 
 /** A marca feita continua valendo, mesmo que o hábito pare depois, no mesmo dia. */
@@ -105,15 +157,23 @@ export function semanaAplicavel(inicio: DiaCivil, dia: DiaCivil): DiaCivil {
 
 /** A meta em vigor num dia. Antes da estreia, é a dela. */
 export function metaEm({ inicio, metas }: Pick<Habito, "inicio" | "metas">, dia: DiaCivil): number {
-  return metaDaSemana(metas, semanaAplicavel(inicio, dia));
+  return metaDaSemana(metas, semanaAplicavel(inicio, dia)).vezes;
 }
 
-function metaDaSemana(metas: readonly Meta[], segunda: DiaCivil): number {
+/** Os dias escolhidos em vigor num dia. Zero é "vezes por semana". */
+export function diasEm({ inicio, metas }: Pick<Habito, "inicio" | "metas">, dia: DiaCivil): number {
+  return metaDaSemana(metas, semanaAplicavel(inicio, dia)).escolhidos;
+}
+
+function metaDaSemana(metas: readonly Meta[], segunda: DiaCivil) {
   let vigente: Meta | undefined;
   for (const meta of metas) {
     if (meta.desde <= segunda && (!vigente || meta.desde > vigente.desde)) vigente = meta;
   }
-  return vigente?.vezes ?? 0;
+  const vezes = vigente?.vezes ?? 0;
+  const escolhidos = vigente?.escolhidos ?? 0;
+  // A versão que não conhece os dias muda só o número: os dias antigos deixam de valer.
+  return { vezes, escolhidos: quantosDias(escolhidos) === vezes ? escolhidos : 0 };
 }
 
 /**
@@ -124,11 +184,19 @@ export function montarSemana(habito: Habito, segunda: DiaCivil, hoje: DiaCivil):
   const datas = diasDaSemana(segunda);
   if (semanaAplicavel(habito.inicio, segunda) !== segunda) {
     const dias = datas.map((dia) => ({ dia, situacao: "antes" as const }));
-    return { segunda, meta: 0, feitas: 0, resultado: "por_comecar", dias };
+    return { segunda, meta: 0, feitas: 0, extras: 0, resultado: "por_comecar", dias };
   }
-  const dias = datas.map((dia) => ({ dia, situacao: situacaoDoDia(habito, dia, hoje) }));
-  const meta = metaDaSemana(habito.metas, segunda);
-  const feitas = datas.filter((dia) => habito.marcas.has(dia)).length;
+  const { vezes: meta, escolhidos } = metaDaSemana(habito.metas, segunda);
+  const combinado = (posicao: number) => !escolhidos || temODia(escolhidos, posicao);
+  const dias = datas.map((dia, posicao): Dia => {
+    const lido = { dia, situacao: situacaoDoDia(habito, dia, hoje) };
+    return combinado(posicao) ? lido : { ...lido, fora: true };
+  });
+  const marcadas = datas.filter((dia) => habito.marcas.has(dia)).length;
+  const feitas = datas.filter(
+    (dia, posicao) => combinado(posicao) && habito.marcas.has(dia),
+  ).length;
+  const extras = escolhidos ? marcadas - feitas : Math.max(0, marcadas - meta);
   const corre = somarDias(segunda, 6) >= hoje;
   const resultado: Resultado =
     feitas >= meta
@@ -140,7 +208,7 @@ export function montarSemana(habito: Habito, segunda: DiaCivil, hoje: DiaCivil):
           : corre
             ? "em_andamento"
             : "nao_cumprida";
-  return { segunda, meta, feitas, resultado, dias };
+  return { segunda, meta, feitas, extras, resultado, dias };
 }
 
 /** A semana que corre só soma quando cumpre; a pausada não soma nem quebra. */
@@ -154,6 +222,30 @@ export function sequencia(habito: Habito, hoje: DiaCivil): Sequencia {
     else if (resultado === "nao_cumprida") break;
   }
   return { primeiraSemana: atual === primeira, semanas };
+}
+
+export const SEMANAS_DO_POSTAL = 4;
+
+/**
+ * O dia em que o hábito fechou quatro semanas seguidas pela primeira vez: a marca que completou a
+ * meta da quarta. Sai do histórico e não se guarda. Corrigir um dia o corrige, e quebrar a sequência
+ * depois não o tira. A semana pausada não soma nem quebra.
+ */
+export function diaDoPostal(habito: Habito, hoje: DiaCivil): DiaCivil | null {
+  // A volta de fuso pode deixar a última marca num dia que aqui ainda não chegou: ela conta.
+  const ultima = [...habito.marcas].reduce((maior, dia) => (dia > maior ? dia : maior), hoje);
+  const fim = segundaDaSemana(ultima);
+  let seguidas = 0;
+  const primeira = segundaDaSemana(habito.inicio);
+  for (let segunda = primeira; segunda <= fim; segunda = somarDias(segunda, 7)) {
+    const { resultado, meta, dias } = montarSemana(habito, segunda, hoje);
+    if (resultado === "nao_cumprida") seguidas = 0;
+    else if (resultado === "cumprida" && ++seguidas === SEMANAS_DO_POSTAL) {
+      const contam = dias.filter(({ situacao, fora }) => situacao === "marcado" && !fora);
+      return contam[meta - 1]?.dia ?? null;
+    }
+  }
+  return null;
 }
 
 export interface HabitoGuardado extends Omit<Habito, "marcas"> {
@@ -217,10 +309,21 @@ export interface HabitoNaRotina {
   /** O dia da estreia, enquanto ele não chega no fuso da conta. */
   comecaEm: DiaCivil | null;
   meta: number;
+  /** Os dias escolhidos que valem hoje, um bit por dia. Zero é "vezes por semana". */
+  escolhidos: number;
   feitas: number;
+  extras: number;
   resultado: Resultado;
   dias: Dia[];
   sequencia: Sequencia;
+}
+
+/** Um por hábito, o arquivado também. */
+export interface Postal {
+  habito: Id;
+  nome: string;
+  icone: IconeDoHabito;
+  dia: DiaCivil;
 }
 
 export interface Rotina {
@@ -229,8 +332,10 @@ export interface Rotina {
   segunda: DiaCivil;
   habitos: HabitoNaRotina[];
   arquivados: Pick<HabitoNaRotina, "id" | "version" | "nome" | "icone">[];
+  /** Do mais antigo para o mais novo. */
+  postais: Postal[];
   marcadosHoje: number;
-  /** Os que estão em andamento hoje: o parado só entra se foi marcado. */
+  /** Os de hoje: o parado, e o que não tem hoje entre os dias dele, só entram se marcados. */
   habitosHoje: number;
   /** A semana corrente, sem as pausadas. Passar da meta não infla. */
   meta: { feitos: number; total: number; percentual: number | null };
@@ -263,7 +368,7 @@ export function montarRotina({ hoje, fuso, habitos }: LinhasDaRotina): Rotina {
   const naRotina = comConjunto
     .filter((habito) => !paradoPor(habito, "arquivo"))
     .map((habito): HabitoNaRotina => {
-      const { feitas, resultado, dias } = montarSemana(habito, segunda, hoje);
+      const { feitas, extras, resultado, dias } = montarSemana(habito, segunda, hoje);
       const { id, version, nome, icone } = habito;
       const pausado = paradoPor(habito, "pausa");
       const seguidas = sequencia(habito, hoje);
@@ -275,7 +380,9 @@ export function montarRotina({ hoje, fuso, habitos }: LinhasDaRotina): Rotina {
         pausado,
         comecaEm: hoje < habito.inicio ? habito.inicio : null,
         meta: metaEm(habito, hoje),
+        escolhidos: diasEm(habito, hoje),
         feitas,
+        extras,
         resultado,
         dias: dias.map((item) => {
           const origem = origemDoDia(habito.manuais, habito.estudados, item.dia);
@@ -287,6 +394,8 @@ export function montarRotina({ hoje, fuso, habitos }: LinhasDaRotina): Rotina {
 
   const marcado = ({ dias }: HabitoNaRotina) =>
     dias.some(({ dia, situacao }) => dia === hoje && situacao === "marcado");
+  const deHoje = ({ pausado, dias }: HabitoNaRotina) =>
+    !pausado && !dias.some(({ dia, fora }) => dia === hoje && fora);
   // O que ainda não começou fica fora da conta de hoje.
   const comecados = naRotina.filter((habito) => !habito.comecaEm);
   const marcadosHoje = comecados.filter(marcado).length;
@@ -310,16 +419,133 @@ export function montarRotina({ hoje, fuso, habitos }: LinhasDaRotina): Rotina {
     arquivados: comConjunto
       .filter((habito) => paradoPor(habito, "arquivo"))
       .map(({ id, version, nome, icone }) => ({ id, version, nome, icone })),
+    postais: comConjunto
+      .flatMap((habito) => {
+        const dia = diaDoPostal(habito, hoje);
+        const { id, nome, icone } = habito;
+        return dia ? [{ habito: id, nome, icone, dia }] : [];
+      })
+      .sort((um, outro) => um.dia.localeCompare(outro.dia)),
     marcadosHoje,
-    habitosHoje: comecados.filter((habito) => !habito.pausado || marcado(habito)).length,
+    habitosHoje: comecados.filter((habito) => deHoje(habito) || marcado(habito)).length,
     meta: { feitos, total, percentual: total ? Math.round((feitos / total) * 100) : null },
     mes: { registros: dias.reduce((soma, dia) => soma + dia.registros, 0), dias },
   };
 }
 
+/** O que um comando lê e muda num hábito, sobre o dia de hoje. */
+export function estadoDoHabito(habito: HabitoGuardado, hoje: DiaCivil) {
+  return {
+    name: habito.nome,
+    icon: habito.icone,
+    weekly_target: metaEm(habito, hoje),
+    week_days: diasEm(habito, hoje),
+    paused: paradoPor(habito, "pausa"),
+    archived: paradoPor(habito, "arquivo"),
+  };
+}
+
+const comMarcas = (habito: HabitoGuardado): Habito => ({
+  ...habito,
+  marcas: new Set(habito.marcas),
+});
+
+/**
+ * Cada dia que a pessoa pode ter visto: da semana da estreia até hoje, e toda marca já gravada,
+ * mesmo a que ficou no futuro porque a conta mudou de fuso. O parado vale "paused". O futuro e o
+ * anterior ao hábito sem marca não entram. Quem recusa a marca nova é `recusaDaMarca`.
+ */
+export function valoresDosDias(habito: HabitoGuardado, hoje: DiaCivil) {
+  const lido = comMarcas(habito);
+  const valores = new Map<DiaCivil, boolean | "paused">();
+  for (let dia = segundaDaSemana(habito.inicio); dia <= hoje; dia = somarDias(dia, 1)) {
+    const situacao = situacaoDoDia(lido, dia, hoje);
+    valores.set(dia, situacao === "pausado" ? "paused" : situacao === "marcado");
+  }
+  for (const dia of habito.marcas) valores.set(dia, true);
+  return valores;
+}
+
+const SEM_MARCA = {
+  pausado: "Este dia está pausado e não recebe marca.",
+  futuro: "Este dia ainda não chegou.",
+  antes: "Este dia é anterior ao hábito.",
+} as const;
+
+/**
+ * Só dia livre recebe marca nova, mesmo que o comando tenha visto outra situação. Tirar uma marca
+ * continua permitido, e marcar o que já está marcado não muda nada.
+ */
+export function recusaDaMarca(habito: HabitoGuardado, dias: readonly DiaCivil[], hoje: DiaCivil) {
+  const lido = comMarcas(habito);
+  for (const dia of dias) {
+    const situacao = situacaoDoDia(lido, dia, hoje);
+    if (situacao === "livre" || situacao === "marcado") continue;
+    return { code: "dia_sem_marca", message: SEM_MARCA[situacao] };
+  }
+  return null;
+}
+
+/**
+ * A meta que um pedido deixa, sobre a que vale hoje, e a segunda de que ela passa a valer: a semana
+ * corrente inteira já conta com ela, e as passadas ficam como estavam. Com dias escolhidos, o
+ * número é o de dias. Só o número, sem os dias, vem de quem não os conhece ou escolheu "vezes por
+ * semana": os dias saem.
+ */
+export function metaPedida(
+  pedido: { weekly_target?: number | undefined; week_days?: number | undefined },
+  habito: Pick<Habito, "inicio" | "metas">,
+  hoje: DiaCivil,
+): Meta & { escolhidos: number } {
+  const { weekly_target, week_days } = pedido;
+  const escolhidos = week_days ?? (weekly_target === undefined ? diasEm(habito, hoje) : 0);
+  return {
+    desde: semanaAplicavel(habito.inicio, hoje),
+    vezes: escolhidos ? quantosDias(escolhidos) : (weekly_target ?? metaEm(habito, hoje)),
+    escolhidos,
+  };
+}
+
+/** O que muda nos períodos parados de um motivo. Cada um se identifica pelo dia em que começou. */
+export interface MudancaDeParada {
+  /** Começa hoje um período sem fim. */
+  abre: boolean;
+  apaga: DiaCivil[];
+  /** Os que terminam hoje. */
+  encerra: DiaCivil[];
+}
+
+/** Já parado pelo motivo, o período aberto continua. Parar e voltar no mesmo dia não deixa período. */
+export function mudancaDeParada(
+  paradas: readonly Parada[],
+  motivo: Parada["motivo"],
+  parar: boolean,
+  hoje: DiaCivil,
+): MudancaDeParada {
+  const doMotivo = paradas.filter((parada) => parada.motivo === motivo);
+  const abertas = doMotivo.filter((parada) => parada.ate === null);
+  if (parar) {
+    const abre = abertas.length === 0 && !doMotivo.some(({ de }) => de === hoje);
+    return { abre, apaga: [], encerra: [] };
+  }
+  return {
+    abre: false,
+    apaga: abertas.filter(({ de }) => de >= hoje).map(({ de }) => de),
+    encerra: abertas.filter(({ de }) => de < hoje).map(({ de }) => de),
+  };
+}
+
 /** Recebe só os campos que o comando traz. O motivo nunca repete o que a pessoa escreveu. */
-export function recusaDoHabito(campos: { name?: string }): string | null {
-  if (campos.name !== undefined && !campos.name.trim()) return "O nome não pode ficar em branco.";
+export function recusaDoHabito(campos: {
+  name?: string;
+  weekly_target?: number;
+  week_days?: number;
+}): string | null {
+  const { name, weekly_target, week_days } = campos;
+  if (name !== undefined && !name.trim()) return "O nome não pode ficar em branco.";
+  if (week_days && weekly_target !== undefined && quantosDias(week_days) !== weekly_target) {
+    return "A meta não bate com os dias escolhidos.";
+  }
   return null;
 }
 

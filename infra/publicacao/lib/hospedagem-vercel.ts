@@ -46,8 +46,13 @@ interface Corpo {
     jobStatus?: unknown;
     requestedAt?: unknown;
   } | null;
+  envs?: unknown;
+  pagination?: { next?: unknown } | null;
+  hiddenProductionEnvCount?: unknown;
 }
 type Implantacao = Corpo & { id: string };
+/** Uma variável na listagem, só no que se lê: o valor fica sem ser olhado. */
+type Variavel = { key?: unknown; target?: unknown } | null;
 
 const texto = (valor: unknown): string | null =>
   typeof valor === "string" && valor !== "" ? valor : null;
@@ -149,6 +154,8 @@ export function hospedagemVercel({
   async function pedir(
     caminho: string,
     filtros: Record<string, string> = {},
+    /** A listagem de variáveis pode vir como lista solta: vira `{ envs }`. */
+    { lista = false } = {},
   ): Promise<Corpo | null> {
     const url = new URL(caminho, conta.api);
     for (const [nome, valor] of Object.entries(filtros)) url.searchParams.set(nome, valor);
@@ -163,6 +170,7 @@ export function hospedagemVercel({
       status = resposta.status;
       const lido = await resposta.text();
       if (lido.trimStart().startsWith("{")) corpo = JSON.parse(lido);
+      else if (lista && lido.trimStart().startsWith("[")) corpo = { envs: JSON.parse(lido) };
     } catch (erro) {
       const porque = (erro as Error).name === "TimeoutError" ? "no prazo" : "como se espera";
       throw new NoArDesconhecido(`a API da Vercel não respondeu ${porque}.`);
@@ -253,6 +261,24 @@ export function hospedagemVercel({
   return {
     // Promover e voltar são uma operação só do lado de lá: não há troca pela metade a consertar.
     consertar: async () => null,
+
+    // https://vercel.com/docs/rest-api/projects/retrieve-the-environment-variables-of-a-project-by-id-or-name
+    async nomesDasVariaveis() {
+      const achado = await pedir(
+        `/v10/projects/${encodeURIComponent(conta.projeto)}/env`,
+        {},
+        { lista: true },
+      );
+      const incompleta = "A Vercel não listou todas as variáveis do projeto: não dá para conferir.";
+      // Em partes ou com nome escondido, a falta de um deles não prova nada.
+      if (!Array.isArray(achado?.envs) || achado.pagination?.next) throw new Error(incompleta);
+      if (achado.hiddenProductionEnvCount) throw new Error(incompleta);
+      return (achado.envs as Variavel[]).flatMap((variavel) => {
+        const nome = texto(variavel?.key);
+        if (!nome) throw new Error(incompleta);
+        return [variavel?.target].flat().includes("production") ? [nome] : [];
+      });
+    },
 
     async atual() {
       const publicada = await noDominio();

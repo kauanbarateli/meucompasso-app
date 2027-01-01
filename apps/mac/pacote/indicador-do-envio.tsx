@@ -13,6 +13,7 @@ import {
   DialogoCabecalho,
   DialogoCorpo,
   DialogoRodape,
+  focarTitulo,
   Icone,
   type NomeIcone,
   servicoDesteMac,
@@ -163,7 +164,7 @@ function JanelaDoEnvio({
   const jaSaiu = useRef(false);
   useEffect(() => {
     if (!noResumo) jaSaiu.current = true;
-    else if (jaSaiu.current) titulo.current?.focus();
+    else if (jaSaiu.current && titulo.current) focarTitulo(titulo.current);
   }, [noResumo]);
 
   function voltar() {

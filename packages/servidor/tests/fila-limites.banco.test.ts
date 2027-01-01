@@ -30,6 +30,15 @@ modulos.push(
   }),
 );
 
+/** O módulo cujo trabalho chama fornecedor: as vagas dele se dividem por pessoa. */
+modulos.push(
+  moduloDaFila("externo", {
+    dividePorPessoa: true,
+    preparar: (alvo) => (esperas.externo ?? vazio)(alvo),
+    gravar: vazio,
+  }),
+);
+
 beforeAll(async () => {
   ambiente = await abrirFila(modulos);
   outraConexao = criarBanco(ambiente.configuracao("app_service"));
@@ -413,5 +422,225 @@ describe("na hora de executar", () => {
       error_code: "invalido",
     });
     expect(await contar(ambiente, "test_notes")).toBe(0);
+  });
+});
+
+describe("o teto por pessoa, no módulo que chama fornecedor", () => {
+  /** De quem é cada trabalho, para contar quantos de cada pessoa rodaram juntos. */
+  const dono = new Map<string, string>();
+  beforeEach(() => dono.clear());
+
+  /** Cada trabalho leva a própria conta conectada, como cada calendário da Agenda. */
+  async function semearDe(nome: string, pessoa: Pessoa, quantos: number, minuto: number) {
+    for (let i = 0; i < quantos; i += 1) {
+      const { entidade } = await semear(ambiente, pessoa, "externo", {
+        conta: ambiente.novoId(),
+        criadoEm: instanteEm(minuto),
+      });
+      dono.set(entidade, nome);
+    }
+  }
+  const deQuem = (entidade: string) => dono.get(entidade) as string;
+
+  function presosPorPessoa() {
+    const preso = segurar(deQuem);
+    esperas.externo = preso.esperar;
+    const emCurso = () => preso.iniciados.map(deQuem).sort();
+    return { ...preso, emCurso };
+  }
+
+  const outroExecutor = () => executorDe(ambiente, { banco: outraConexao }).executar();
+
+  async function todosUmaVez(total: number) {
+    expect(await contar(ambiente, "jobs", "status = 'done' AND attempts = 1")).toBe(total);
+  }
+
+  it("sozinha, usa até quatro das cinco vagas, mesmo com dois executores", async () => {
+    const preso = presosPorPessoa();
+    await semearDe("a", a, 10, 1);
+
+    const um = executorDe(ambiente).executar();
+    await ate(() => preso.iniciados.length === 4);
+    await outroExecutor();
+
+    expect(preso.iniciados).toHaveLength(4);
+    preso.soltar();
+    await um;
+    expect(preso.maximo.get("a")).toBe(4);
+    await todosUmaVez(10);
+  });
+
+  it("quem chega depois acha a quinta vaga", async () => {
+    const preso = presosPorPessoa();
+    await semearDe("a", a, 10, 1);
+    const um = executorDe(ambiente).executar();
+    await ate(() => preso.iniciados.length === 4);
+
+    await semearDe("b", await ambiente.pessoa(), 3, 2);
+    const dois = outroExecutor();
+    await ate(() => preso.iniciados.length === 5);
+
+    expect(preso.emCurso()).toEqual(["a", "a", "a", "a", "b"]);
+    preso.soltar();
+    await Promise.all([um, dois]);
+    expect(preso.maximo.get("a")).toBe(4);
+    await todosUmaVez(13);
+  });
+
+  it("com outra pessoa vencida, duas de cada, e a primeira de cada uma vem antes", async () => {
+    const preso = presosPorPessoa();
+    await semearDe("a", a, 6, 1);
+    await semearDe("b", await ambiente.pessoa(), 6, 2);
+    await semearDe("c", await ambiente.pessoa(), 6, 3);
+
+    const um = executorDe(ambiente).executar();
+    await ate(() => preso.iniciados.length === 5);
+    await outroExecutor();
+
+    expect(preso.emCurso()).toEqual(["a", "a", "b", "b", "c"]);
+    preso.soltar();
+    await um;
+    expect([...preso.maximo.values()].every((n) => n <= 4)).toBe(true);
+    await todosUmaVez(18);
+  });
+
+  it("muitos trabalhos mais antigos de uma não passam na frente do primeiro das outras", async () => {
+    const preso = presosPorPessoa();
+    await semearDe("a", a, 8, 1);
+    for (const nome of ["b", "c", "d", "e"]) await semearDe(nome, await ambiente.pessoa(), 1, 2);
+
+    const um = executorDe(ambiente).executar();
+    await ate(() => preso.iniciados.length === 5);
+
+    expect(preso.emCurso()).toEqual(["a", "b", "c", "d", "e"]);
+    preso.soltar();
+    await um;
+    await todosUmaVez(12);
+  });
+
+  it("uma pessoa muda entre 25: as outras 24 terminam com ela ainda presa", async () => {
+    const trava = portao();
+    presos.push(trava.abrir);
+    let mudos = 0;
+    let maximoMudos = 0;
+    esperas.externo = async (alvo) => {
+      if (deQuem(alvo.id) !== "muda") return;
+      mudos += 1;
+      maximoMudos = Math.max(maximoMudos, mudos);
+      await trava.esperar;
+      mudos -= 1;
+    };
+    await semearDe("muda", a, 6, 1);
+    for (let i = 0; i < 24; i += 1) await semearDe(`p${i}`, await ambiente.pessoa(), 2, 2);
+
+    const um = executorDe(ambiente).executar();
+    await ate(async () => (await contar(ambiente, "jobs", "status = 'done'")) === 48);
+
+    expect(mudos).toBeGreaterThan(0);
+    trava.abrir();
+    await um;
+    // Sozinha no fim, ela volta a poder usar até quatro.
+    expect(maximoMudos).toBeLessThanOrEqual(4);
+    await todosUmaVez(54);
+  });
+
+  it("todas mudas: a fila anda, e cada trabalho é tentado uma vez só", async () => {
+    const feitos: string[] = [];
+    esperas.externo = async (alvo) => {
+      feitos.push(alvo.id);
+      await pausa(5);
+      throw new Error("sem resposta");
+    };
+    for (let i = 0; i < 25; i += 1) await semearDe(`p${i}`, await ambiente.pessoa(), 2, 1);
+
+    await Promise.all([executorDe(ambiente).executar(), outroExecutor()]);
+
+    expect(feitos).toHaveLength(50);
+    expect(new Set(feitos).size).toBe(50);
+    expect(await contar(ambiente, "jobs", "status = 'pending' AND attempts = 1")).toBe(50);
+  });
+
+  it("tomadas ao mesmo tempo, de dois trabalhadores, respeitam o teto", async () => {
+    const b = await ambiente.pessoa();
+    for (let rodada = 1; rodada <= 10; rodada += 1) {
+      await ambiente.comoAdmin("DELETE FROM jobs");
+      const preso = presosPorPessoa();
+      await semearDe("a", a, 6, 1);
+      await semearDe("b", b, 6, 1);
+
+      const juntos = [executorDe(ambiente).executar(), outroExecutor()];
+      await ate(() => preso.iniciados.length >= 4);
+      await pausa(20);
+
+      try {
+        expect(await contar(ambiente, "jobs", "status = 'running'"), `rodada ${rodada}`).toBe(4);
+        expect(preso.emCurso(), `rodada ${rodada}`).toEqual(["a", "a", "b", "b"]);
+      } finally {
+        preso.soltar();
+        await Promise.all(juntos);
+      }
+      expect(new Set(preso.iniciados).size).toBe(12);
+      await todosUmaVez(12);
+    }
+  });
+
+  it("a conta suspensa não anda e não tira vaga de ninguém", async () => {
+    const preso = presosPorPessoa();
+    const suspensa = await ambiente.pessoa();
+    await semearDe("suspensa", suspensa, 3, 1);
+    await semearDe("a", a, 6, 2);
+    await ambiente.comoAdmin(
+      `UPDATE accounts SET deletion_requested_at = now(), deletion_due_at = now() + interval '7 days'
+       WHERE owner_id = $1`,
+      [suspensa.titular],
+    );
+
+    const um = executorDe(ambiente).executar();
+    await ate(() => preso.iniciados.length === 4);
+
+    expect(preso.emCurso()).toEqual(["a", "a", "a", "a"]);
+    preso.soltar();
+    await um;
+    expect(await contar(ambiente, "jobs", "status = 'pending' AND attempts = 0")).toBe(3);
+  });
+
+  it("com mil parados de uma pessoa, a tomada continua curta", async () => {
+    await ambiente.comoAdmin(
+      `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at, connection_id)
+       SELECT $1, gen_random_uuid(), 'externo', 'avulso', gen_random_uuid(),
+              timestamptz '2026-03-16T12:00:00Z' + n * interval '1 second', gen_random_uuid()
+       FROM generate_series(1, 1000) AS n`,
+      [a.titular],
+    );
+    await semearDe("b", await ambiente.pessoa(), 1, 30);
+    await ambiente.comoAdmin("ANALYZE jobs");
+    const desfazer = new Error("só o plano");
+    const tempos: number[] = [];
+    let blocos = 0;
+    let linhas = 0;
+    for (let i = 0; i < 6; i += 1)
+      await ambiente.banco
+        .comoExecutor(async (banco) => {
+          const { rows } = await sql<{
+            "QUERY PLAN": [{ Plan: Record<string, number>; "Execution Time": number }];
+          }>`
+            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+            ${consultaDeTomada(["externo"], ambiente.relogio.agora(), [], ["externo"])}
+          `.execute(banco);
+          const plano = rows[0]?.["QUERY PLAN"][0];
+          tempos.push(plano?.["Execution Time"] ?? 0);
+          blocos = plano?.Plan["Shared Hit Blocks"] ?? 0;
+          linhas = plano?.Plan["Actual Rows"] ?? 0;
+          throw desfazer;
+        })
+        .catch((erro) => {
+          if (erro !== desfazer) throw erro;
+        });
+    // Duas de mil e a única da outra.
+    expect(linhas).toBe(3);
+    console.log(
+      `tomada com 1001 vencidos de 2 pessoas: ${tempos.map((n) => n.toFixed(1)).join(", ")} ms, ` +
+        `${blocos} blocos`,
+    );
   });
 });

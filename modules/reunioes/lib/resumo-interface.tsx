@@ -112,7 +112,7 @@ export function Resumo({
         );
   if (dados && dados.revision !== revisao) {
     return (
-      <Bloco titulo="Resumo" icone="lista">
+      <Bloco titulo="Resumo">
         <p role="status">
           A transcrição mudou. Atualize a leitura para ver o resumo desta revisão.
         </p>
@@ -123,7 +123,7 @@ export function Resumo({
     );
   }
   return (
-    <Bloco titulo="Resumo" icone="lista">
+    <Bloco titulo="Resumo">
       {!dados && !erro && <p role="status">Carregando resumo…</p>}
       {erro && <p role="alert">{erro}</p>}
       {mensagem && <p role="alert">{mensagem}</p>}
@@ -143,7 +143,7 @@ export function Resumo({
             <p role="status">O resumo está desatualizado porque a transcrição mudou.</p>
           )}
           {dados.points.length > 0 ? (
-            <ul>
+            <ul className="transcricao-pontos">
               {dados.points.map((ponto) => (
                 <li key={JSON.stringify(ponto)}>
                   <p>{ponto.texto}</p>
@@ -173,16 +173,18 @@ export function Resumo({
               {dados.parts && dados.parts > 1 ? ` · ${dados.parts} partes` : ""}.
             </p>
           )}
-          {permitido && !gerando && (
-            <Botao disabled={ocupado} onClick={() => void executar("gerar")}>
-              {dados.status === "vazio" ? "Gerar resumo" : "Gerar de novo"}
-            </Botao>
-          )}
-          {dados.version !== null && !gerando && dados.status !== "vazio" && (
-            <Botao variante="texto" disabled={ocupado} onClick={() => void executar("apagar")}>
-              Apagar resumo
-            </Botao>
-          )}
+          <div className="transcricao-acoes">
+            {permitido && !gerando && (
+              <Botao variante="contorno" disabled={ocupado} onClick={() => void executar("gerar")}>
+                {dados.status === "vazio" ? "Gerar resumo" : "Gerar de novo"}
+              </Botao>
+            )}
+            {dados.version !== null && !gerando && dados.status !== "vazio" && (
+              <Botao variante="texto" disabled={ocupado} onClick={() => void executar("apagar")}>
+                Apagar resumo
+              </Botao>
+            )}
+          </div>
         </>
       )}
     </Bloco>

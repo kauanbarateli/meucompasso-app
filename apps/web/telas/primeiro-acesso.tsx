@@ -5,15 +5,21 @@ import { SinoDeAvisos } from "@app/avisos/interface";
  * O primeiro acesso, pelos quadros 5-162 e 5-195. A prévia mostra o que se está escrevendo,
  * sem executar ações nos registros.
  */
-import { type DiaCivil, somarDias } from "@app/base/tempo";
+import { type DiaCivil, diaCivilDe, somarDias } from "@app/base/tempo";
 import { BotaoCapturar } from "@app/captura/interface";
 import { useCliente } from "@app/cliente/interface";
-import { useMinhaConta } from "@app/conta/interface";
-import { CabecalhoDoPainel, ProvedorDePerfis, SeAtiva } from "@app/painel/interface";
+import { MolduraDaEntrada, PAINEL_DA_ENTRADA, usePessoaDoPerfil } from "@app/conta/interface";
+import { contaEmOutroMes } from "@app/financas/interface";
+import {
+  type BlocoDoPainel,
+  CabecalhoDoPainel,
+  ProvedorDePerfis,
+  SeAtiva,
+} from "@app/painel/interface";
 import { PrimeiraTarefa, useTarefasDeHoje } from "@app/tarefas/interface";
 import { Botao, Grupo, Icone } from "@app/ui";
-import { useState } from "react";
-import { BLOCOS, enderecoDoItem } from "./painel.ts";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
+import { esquecerDoAplicativo } from "./marca-do-aplicativo.ts";
 import { esquecerPrimeirosEnvios } from "./primeiro-envio.ts";
 import { PrimeiroRegistro, type RascunhosIniciais } from "./primeiro-registro.tsx";
 import "./primeiro-acesso.css";
@@ -26,30 +32,70 @@ function semanaDe(hoje: DiaCivil) {
   return DIAS.map((nome, indice) => ({ nome, dia: somarDias(hoje, indice - desdeSegunda) }));
 }
 
+const VOLTE = "Conta pronta. Volte ao aplicativo.";
+const COMO_VOLTAR =
+  "No aplicativo, clique em Entrar. Se ele ainda estiver esperando, clique em Tentar de novo.";
+
+/** Quem sai da configuração no meio: a moldura das etapas, sem a estrutura do aplicativo. */
+export function VolteAoAplicativoNaMoldura({ marca }: { marca: ReactNode }) {
+  useEffect(esquecerDoAplicativo, []);
+  return (
+    <MolduraDaEntrada marca={marca} painel={PAINEL_DA_ENTRADA} titulo={VOLTE}>
+      <p role="status">{COMO_VOLTAR}</p>
+      <a href="/">Continuar no navegador</a>
+    </MolduraDaEntrada>
+  );
+}
+
 /** O fim do primeiro acesso de quem criou a conta a partir do aplicativo. */
 export function VolteAoAplicativo() {
+  useEffect(esquecerDoAplicativo, []);
   return (
     <div className="primeiro-acesso">
       <section className="primeiro-registro" aria-labelledby="volte-titulo">
-        <h2 id="volte-titulo">Conta pronta. Volte ao aplicativo.</h2>
-        <p role="status">
-          No aplicativo, clique em Entrar. Se ele ainda estiver esperando, clique em Tentar de novo.
-        </p>
+        <h2 id="volte-titulo">{VOLTE}</h2>
+        <p role="status">{COMO_VOLTAR}</p>
         <a href="/">Continuar no navegador</a>
       </section>
     </div>
   );
 }
 
-export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolean }) {
+/** Cada casca entrega os blocos e os avisos que ela registra. */
+export interface DoPainelDaCasca {
+  blocos: readonly BlocoDoPainel[];
+  enderecoDoItem: ComponentProps<typeof SinoDeAvisos>["enderecoDoItem"];
+}
+
+export function PrimeiroAcesso({
+  blocos,
+  enderecoDoItem,
+  doAplicativo = false,
+}: DoPainelDaCasca & { doAplicativo?: boolean }) {
   const { navegacao, relogio } = useCliente();
-  const { dados: pessoa, erro } = useMinhaConta();
+  const { pessoa, erro } = usePessoaDoPerfil();
   const { dados, erro: erroDeTarefas, tentarDeNovo } = useTarefasDeHoje();
   const [rascunho, setRascunho] = useState("");
   const [tipo, setTipo] = useState<"tarefa" | "leitura" | "conta" | "nota" | "habito">("tarefa");
   const [ultimoTipo, setUltimoTipo] = useState<"leitura" | "conta" | "nota" | "habito">("leitura");
+  const tiposRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    const mostrarEscolhido = () => {
+      const faixa = tiposRef.current;
+      const escolhido = faixa?.querySelector<HTMLButtonElement>(`button[data-tipo="${tipo}"]`);
+      if (!faixa || !escolhido || faixa.scrollWidth <= faixa.clientWidth) return;
+      const area = faixa.getBoundingClientRect();
+      const botao = escolhido.getBoundingClientRect();
+      if (botao.left < area.left) faixa.scrollLeft += botao.left - area.left - 4;
+      else if (botao.right > area.right) faixa.scrollLeft += botao.right - area.right + 4;
+    };
+    mostrarEscolhido();
+    window.addEventListener("resize", mostrarEscolhido);
+    return () => window.removeEventListener("resize", mostrarEscolhido);
+  }, [tipo]);
   const [ocupado, setOcupado] = useState(false);
   const [salvo, setSalvo] = useState(false);
+  const [contaSalva, setContaSalva] = useState<ReturnType<typeof contaEmOutroMes>>(null);
   const [versaoDaTarefa, setVersaoDaTarefa] = useState(0);
   const [outros, setOutros] = useState<RascunhosIniciais>({
     leitura: "",
@@ -81,7 +127,11 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
         const dono = campo === "valor" || campo === "vencimento" ? "conta" : campo;
         return dono !== salva && valor.length > 0;
       });
-    if (!sobrou) {
+    let hoje: string | null = dados?.hoje ?? null;
+    if (!hoje && pessoa) hoje = diaCivilDe(relogio.agora(), pessoa.fuso);
+    const avisoDaConta = salva === "conta" ? contaEmOutroMes(outros.vencimento, hoje) : null;
+    if (avisoDaConta) setContaSalva(avisoDaConta);
+    if (!sobrou && !avisoDaConta && !contaSalva) {
       irAoPainel();
       return;
     }
@@ -96,17 +146,17 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
         ...(salva === "conta" ? { valor: "", vencimento: "" } : {}),
       }));
     }
-    setSalvo(true);
+    setSalvo(sobrou);
   };
 
   return (
     <>
-      <ProvedorDePerfis registros={BLOCOS}>
+      <ProvedorDePerfis registros={blocos}>
         <CabecalhoDoPainel
-          pessoa={pessoa?.fuso ? { ...pessoa, fuso: pessoa.fuso } : null}
+          pessoa={pessoa}
           agora={relogio.agora()}
           capitalizarData
-          erro={Boolean(erro || (pessoa && !pessoa.fuso))}
+          erro={erro}
           acoes={
             <>
               <SeAtiva modulo="avisos">
@@ -127,10 +177,11 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
             <h2 id="primeiro-registro-titulo">O que você quer organizar primeiro?</h2>
             <p>Você pode começar sem conectar nenhuma conta.</p>
             {doAplicativo && <p>Depois deste passo, volte ao aplicativo e clique em Entrar.</p>}
-            <Grupo className="primeiro-tipos" aria-label="Tipo de registro">
+            <Grupo ref={tiposRef} className="primeiro-tipos" aria-label="Tipo de registro">
               {opcoes.map((opcao) => (
                 <Botao
                   key={opcao.id}
+                  data-tipo={opcao.id}
                   variante={tipo === opcao.id ? "suave" : "contorno"}
                   aria-pressed={tipo === opcao.id}
                   disabled={ocupado}
@@ -166,6 +217,16 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
               />
             </div>
             {salvo && <p role="status">Salvo. Os outros textos continuam aqui.</p>}
+            {contaSalva && (
+              <div role="status">
+                <p>{contaSalva.texto} Ela aparece em Finanças nesse mês.</p>
+                {!rascunho.trim() && !Object.values(outros).some((valor) => valor.trim()) && (
+                  <Botao variante="suave" disabled={ocupado} onClick={irAoPainel}>
+                    Ir para o Painel
+                  </Botao>
+                )}
+              </div>
+            )}
             <div hidden={tipo === "tarefa"}>
               <PrimeiroRegistro
                 tipo={ultimoTipo}

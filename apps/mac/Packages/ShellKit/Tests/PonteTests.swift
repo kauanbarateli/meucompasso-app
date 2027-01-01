@@ -11,6 +11,10 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirAgendaGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
         XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirCriacaoDeConta"]).get(), .abrirCriacaoDeConta)
         XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirCriacaoDeConta", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConfirmacaoDeEmail"]).get(), .abrirConfirmacaoDeEmail)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConfirmacaoDeEmail", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
+        XCTAssertEqual(try? Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConexoes"]).get(), .abrirConexoes)
+        XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirConexoes", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
     }
 
     func testOLoteRecusaAConsultaDoCofre() {
@@ -56,19 +60,37 @@ final class PonteTests: XCTestCase {
         }
     }
 
+    /// O pedido que fechava o app no macOS 15, agora no tamanho máximo.
+    func testAPreviaDoPlanoLevaOTextoAteOLimite() {
+        func ler(_ quantos: Int) -> Result<PedidoDaPonte, RecusaDaPonte> {
+            Ponte.ler(["contract": Ponte.contrato, "type": "consultar", "name": "previaDoPlano",
+                       "params": ["pedido": String(repeating: "x", count: quantos)]])
+        }
+        guard case .success = ler(100_000) else { return XCTFail("recusou o limite") }
+        XCTAssertEqual(ler(100_001), .failure(.campoInvalido))
+    }
+
     func testDecideCadaCasoComoOContrato() throws {
         let casos = try XCTUnwrap(try json(pasta().appendingPathComponent("casos.json")) as? [[String: Any]])
         XCTAssertGreaterThan(casos.count, 30)
-        for caso in casos {
+        // Se o processo morrer, a última linha aponta o caso e a etapa. Só o nome: nunca o pedido.
+        func anotar(_ linha: String) {
+            FileHandle.standardError.write(Data("caso do contrato \(linha)\n".utf8))
+        }
+        for (indice, caso) in casos.enumerated() {
             let nome = try XCTUnwrap(caso["caso"] as? String)
+            anotar("\(indice), montar: \(nome)")
             let pedido = try montar(caso)
+            anotar("\(indice), decidir: \(nome)")
             let obtida: String?
             switch Ponte.ler(pedido) {
             case .success: obtida = nil
             case .failure(let recusa): obtida = recusa.rawValue
             }
+            anotar("\(indice), conferir: \(nome)")
             XCTAssertEqual(obtida, caso["recusa"] as? String, nome)
         }
+        anotar("nenhum: a volta terminou")
     }
 
     func testOCasoNoLimiteTemExatamenteOTamanhoPedido() throws {
@@ -194,6 +216,20 @@ final class PonteTests: XCTestCase {
             ("pedido.abrir-drive-google.exemplo.json", .abrirDriveGoogle),
             ("pedido.abrir-agenda-google.exemplo.json", .abrirAgendaGoogle),
             ("pedido.abrir-criacao-de-conta.exemplo.json", .abrirCriacaoDeConta),
+            ("pedido.abrir-confirmacao-de-email.exemplo.json", .abrirConfirmacaoDeEmail),
+            ("pedido.abrir-conexoes.exemplo.json", .abrirConexoes),
+            ("pedido.entrada-do-app.exemplo.json", .entradaDoApp),
+            ("pedido.abrir-documento.exemplo.json", .abrirDocumento(.privacidade)),
+            ("pedido.entrar-com-senha.exemplo.json",
+             .entrarComSenha(PedidoComSenha(email: "pessoa@exemplo.invalid", senha: "senha sintetica de ensaio"))),
+            ("pedido.criar-conta.exemplo.json",
+             .criarConta(PedidoComSenha(
+                nome: "Pessoa de Ensaio", email: "pessoa@exemplo.invalid", senha: "senha sintetica de ensaio",
+                aceite: ["privacidade": 1, "termos": 1],
+                desafio: DesafioRespondido(token: "desafio-sintetico", resposta: "sete"),
+                fuso: "America/Sao_Paulo"))),
+            ("pedido.recuperar-senha.exemplo.json",
+             .recuperarSenha(email: "pessoa@exemplo.invalid", desafio: nil)),
             ("pedido.navegar-google.exemplo.json", .consultar(nome: "navegarDriveGoogle", parametros: ["conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31", "nome": "arquivo sintetico"])),
             ("pedido.procurar-clickup.exemplo.json",
              .consultar(nome: "procurarNoClickUp", parametros: ["termo": "etapa sintética"])),
@@ -206,6 +242,35 @@ final class PonteTests: XCTestCase {
         ] {
             let esperado = try json(pasta().appendingPathComponent(arquivo)) as? NSDictionary
             XCTAssertEqual(Ponte.resposta(situacao) as NSDictionary, esperado, arquivo)
+        }
+    }
+
+    func testAChaveColadaEhLidaENaoApareceQuandoImpressa() throws {
+        let exemplo = try json(pasta().appendingPathComponent("pedido.conectar-por-chave.exemplo.json"))
+        let pedido = try Ponte.ler(exemplo).get()
+        XCTAssertEqual(
+            pedido,
+            .conectarPorChave(PedidoComChave(
+                servico: "clickup", chave: "pk_1_CHAVESINTETICA000",
+                permissoes: ["consultar_tarefas", "alterar_tarefas"], trazer: true)))
+        for impresso in ["\(pedido)", String(reflecting: pedido)] {
+            XCTAssertFalse(impresso.contains("CHAVESINTETICA"), impresso)
+        }
+        var despejo = ""
+        dump(pedido, to: &despejo)
+        XCTAssertFalse(despejo.contains("CHAVESINTETICA"), despejo)
+    }
+
+    func testAsOpcoesDaEntradaTemOFormatoDosExemplos() throws {
+        for (arquivo, semEnvio) in [
+            ("resposta.entrada-do-app.exemplo.json", false),
+            ("resposta.entrada-do-app-sem-envio.exemplo.json", true),
+        ] {
+            let esperado = try json(pasta().appendingPathComponent(arquivo)) as? NSDictionary
+            let opcoes = OpcoesDaEntrada.abertas(
+                cadastro: true, textos: [TextoVigente(documento: "termos", versao: 2)],
+                semEnvio: semEnvio)
+            XCTAssertEqual(Ponte.resposta(opcoes) as NSDictionary, esperado, arquivo)
         }
     }
 

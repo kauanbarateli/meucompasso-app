@@ -35,6 +35,13 @@ final class ImagemNoDriveTests: XCTestCase {
         let resposta = await drive.responder(.recortarImagem(selecao: id, x: 0, y: 0,
             largura: 0.75, altura: 1, finalidade: "foto_perfil"), tela: 1, janela: nil)
         guard case .falha = resposta.resultado else { return XCTFail("seleção da conta anterior aceita") }
+        let ausente = UUID()
+        let semImagem = await drive.responder(.recortarImagem(selecao: ausente, x: 0, y: 0,
+            largura: 0.75, altura: 1, finalidade: "foto_perfil"), tela: 1, janela: nil)
+        XCTAssertEqual(resposta.resultado, semImagem.resultado)
+        let descarteAnterior = await drive.responder(.descartarImagem(id), tela: 1, janela: nil)
+        let descarteAusente = await drive.responder(.descartarImagem(ausente), tela: 1, janela: nil)
+        XCTAssertEqual(descarteAnterior.resultado, descarteAusente.resultado)
         XCTAssertTrue(drive.transferencias.isEmpty)
     }
     func testMiniaturaDaCapaSoValeParaOObjetoTransferidoEAContaAtual() throws {

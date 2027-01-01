@@ -15,7 +15,7 @@ const AVISO = /^(licen[cs]e|notice|copying)/i;
  * Junta, inteiros, os avisos de autoria do que vai dentro do pacote. Biblioteca sem aviso
  * para a compilação.
  */
-function avisosDeTerceiros(): Plugin {
+export function avisosDeTerceiros(): Plugin {
   return {
     name: "avisos-de-terceiros",
     generateBundle(_opcoes, saida) {

@@ -1,9 +1,10 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { setTimeout as esperar } from "node:timers/promises";
 import pg from "pg";
+import { textosAtuais } from "../../apps/web/legal/textos.ts";
 import {
   type Amostra,
   conferirGravacaoNaLista,
@@ -139,6 +140,8 @@ const prazo = prova
   ? setTimeout(() => interrupcao.abort(new Error("A prova ultrapassou 50 segundos")), 50_000)
   : null;
 let versao = "não informada";
+const commitMedido = (): string =>
+  execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim();
 const tempoInicio = Date.now();
 const novaOperacao = (command: Comando, changes: Record<string, Valor>): Operacao => ({
   contract: "sync/v1",
@@ -221,7 +224,7 @@ async function cadastrar(pessoa: Pessoa): Promise<void> {
   const senha = `trilha-sintetica-${pessoa.marca}`;
   const cadastro = await requisitar(pessoa, "/api/conta", {
     semSessao: true,
-    corpo: { nome: pessoa.marca, email, senha, fuso: "UTC", aceite: { privacidade: 1, termos: 1 } },
+    corpo: { nome: pessoa.marca, email, senha, fuso: "UTC", aceite: textosAtuais() },
   });
   const conta = cadastro.dados.data?.conta;
   if (!conta) throw new Error("Cadastro sem conta");
@@ -452,7 +455,16 @@ async function iniciar() {
       "-p",
       origem.port,
     ],
-    { stdio: "ignore", env: { ...process.env, NODE_ENV: "production", EMAIL_REMETENTE: "" } },
+    {
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        EMAIL_REMETENTE: "",
+        // O relatório diz que commit foi medido: o serviço só conta a versão que lhe dão.
+        APP_VERSAO: process.env.APP_VERSAO || commitMedido(),
+      },
+    },
   );
   let saiu = false;
   servidor.once("exit", () => {

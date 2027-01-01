@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -55,6 +55,7 @@ describe("busca de segredos", () => {
     ["variável de segredo com valor", `SESSAO_SEGREDO: "${sorteio()}"`],
     ["senha do Neon", ["npg", sorteio().slice(0, 20)].join("_")],
     ["chave privada", [`-----BEGIN ${"PRIVATE"} KEY-----`, sorteio() + sorteio()].join("\\n")],
+    ["segredo do cliente do Google", ["GOCSPX", sorteio().slice(0, 28)].join("-")],
   ])("aponta arquivo e linha de %s", (_caso, segredo) => {
     gravar("src/a.ts", `// um\nconst x = 1;\n${segredo}\n`);
 
@@ -143,5 +144,64 @@ describe("busca de segredos", () => {
     expect(saida.status).toBe(1);
     expect(saida.stderr).toContain("a.ts:1");
     expect(saida.stdout + saida.stderr).not.toContain(valor.slice(4, 12));
+  });
+});
+
+describe("exceção do histórico", () => {
+  const REGRA = "variável de segredo com valor";
+  const linha = () => `SESSAO_SEGREDO: "${sorteio()}"`;
+  const montar = () => {
+    const falsa = linha();
+    gravar("a.ts", `${falsa}\n`);
+    const commit = confirmar();
+    git("rm", "--quiet", "a.ts");
+    confirmar();
+    const excecao = {
+      commit,
+      arquivo: "a.ts",
+      linha: 1,
+      regra: REGRA,
+      resumo: createHash("sha256").update(falsa).digest("hex"),
+      motivo: "sintético",
+    };
+    return { falsa, excecao };
+  };
+  const com = (excecoes: ReturnType<typeof montar>["excecao"][]) =>
+    buscarSegredos(raiz, { excecoes }).map(({ onde, linha }) => `${onde}:${linha}`);
+
+  it("a exata passa", () => {
+    const { excecao } = montar();
+
+    expect(com([])).toEqual([`${excecao.commit}:a.ts:1`]);
+    expect(com([excecao])).toEqual([]);
+  });
+
+  it("o mesmo valor em outro arquivo ou outra linha, em outro commit, continua acusado", () => {
+    const { falsa, excecao } = montar();
+    gravar("b.ts", `// outro\n${falsa}\n`);
+    const outroArquivo = confirmar();
+    git("rm", "--quiet", "b.ts");
+    confirmar();
+    gravar("a.ts", `// de novo\n${falsa}\n`);
+    const outraLinha = confirmar();
+    git("rm", "--quiet", "a.ts");
+    confirmar();
+
+    expect(com([excecao])).toEqual([`${outroArquivo}:b.ts:2`, `${outraLinha}:a.ts:2`]);
+  });
+
+  it("não vale para o arquivo de hoje", () => {
+    const { falsa, excecao } = montar();
+    gravar("a.ts", `${falsa}\n`);
+
+    expect(com([excecao])).toEqual(["a.ts:1"]);
+  });
+
+  it("a que não casa com nada derruba, e a de um commit que não está aqui não conta", () => {
+    const { excecao } = montar();
+    const errada = { ...excecao, linha: 7 };
+
+    expect(com([excecao, errada])).toEqual([`${excecao.commit}:a.ts:7`]);
+    expect(com([excecao, { ...errada, commit: "0".repeat(12) }])).toEqual([]);
   });
 });

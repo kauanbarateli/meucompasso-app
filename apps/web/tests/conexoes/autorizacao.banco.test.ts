@@ -1,6 +1,6 @@
 /** Do pedido ao retorno: o que vale uma vez, o que é recusado e o que fica guardado. */
 import type { Id } from "@app/base/identificadores";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AGENDA, type Bancada, conta, montarBancada, type Pessoa, TAREFAS } from "./apoio.ts";
 
 let bancada: Bancada;
@@ -51,6 +51,42 @@ describe("o pedido de autorização", () => {
     );
     expect((await bancada.iniciarNaApi({ ...pessoa, cookie: "" }, AGENDA)).status).toBe(401);
     expect((await bancada.contas(pessoa)).conectando).toEqual([]);
+  });
+
+  it("a rota não autoriza reconexão alheia nem distingue id inexistente", async () => {
+    const pessoa = await nova();
+    const outra = await bancada.pessoa();
+    const { conexao } = await bancada.conectar(outra, AGENDA);
+    if (!conexao) throw new Error("A conexão sintética não foi criada.");
+    const antes = await conexoesDe(outra);
+    vi.doMock("../../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../../servidor/montagem.ts")>()),
+      montagem: () => ({ rotasDeConexao: bancada.rotas }),
+    }));
+    try {
+      const { POST } = await import("../../app/api/conexoes/[servico]/autorizar/route.ts");
+      const pedir = (reconectar: Id) =>
+        POST(
+          new Request(`http://localhost:3000/api/conexoes/${AGENDA}/autorizar`, {
+            method: "POST",
+            headers: {
+              cookie: pessoa.cookie,
+              origin: "http://localhost:3000",
+              "x-app-account": pessoa.titular,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ reconectar }),
+          }),
+          { params: Promise.resolve({ servico: AGENDA }) },
+        );
+      const alheia = await pedir(conexao);
+      const ausente = await pedir(bancada.ambiente.novoId());
+      expect(alheia.status).toBe(ausente.status);
+      expect(await alheia.text()).toBe(await ausente.text());
+      expect(await conexoesDe(outra)).toEqual(antes);
+    } finally {
+      vi.doUnmock("../../servidor/montagem.ts");
+    }
   });
 
   it("recusa serviço que não está registrado", async () => {
@@ -159,6 +195,17 @@ describe("o retorno", () => {
     expect(JSON.stringify(bancada.registros)).not.toContain("denied the request");
   });
 
+  it("conta barrada pela administração da empresa volta com o resultado próprio", async () => {
+    const pessoa = await nova();
+    const volta = new URL(bancada.agenda.decidir(await bancada.abrir(pessoa, AGENDA), "recusar"));
+    volta.searchParams.set("error", "admin_policy_enforced");
+
+    const fim = await bancada.concluir(pessoa, AGENDA, volta.toString());
+
+    expect(fim).toEqual({ resultado: "conta_barrada", conexao: null });
+    expect((await bancada.contas(pessoa)).conectando).toEqual([]);
+  });
+
   it("aberto e sem resposta, aparece como conectando até vencer", async () => {
     const pessoa = await nova();
     await bancada.abrir(pessoa, AGENDA);
@@ -207,6 +254,40 @@ describe("o estado vale uma vez, por 10 minutos, para a pessoa e a sessão", () 
 
     // As tentativas alheias não gastaram o pedido.
     expect((await bancada.concluir(pessoa, AGENDA, volta)).resultado).toBe("conectado");
+  });
+
+  it("a rota de retorno não consome o estado de outra conta", async () => {
+    const pessoa = await nova();
+    const outra = await bancada.pessoa();
+    const volta = bancada.agenda.decidir(await bancada.abrir(outra, AGENDA), { conta: conta() });
+    const naoExiste = new URL(volta);
+    naoExiste.searchParams.set("state", "z".repeat(43));
+    const pedidos = () =>
+      comoAdmin("SELECT * FROM connection_requests WHERE owner_id = $1 ORDER BY id", [
+        outra.titular,
+      ]);
+    const antes = await pedidos();
+    expect(antes.length).toBeGreaterThan(0);
+    vi.doMock("../../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../../servidor/montagem.ts")>()),
+      montagem: () => ({ rotasDeConexao: bancada.rotas }),
+    }));
+    try {
+      const { GET } = await import("../../app/api/conexoes/[servico]/retorno/route.ts");
+      const pedir = (url: string) =>
+        GET(new Request(url, { headers: { cookie: pessoa.cookie } }), {
+          params: Promise.resolve({ servico: AGENDA }),
+        });
+      const alheio = await pedir(volta);
+      const ausente = await pedir(naoExiste.href);
+      expect(alheio.status).toBe(ausente.status);
+      expect(alheio.headers.get("location")).toBe(ausente.headers.get("location"));
+      expect(await alheio.text()).toBe(await ausente.text());
+      expect(await pedidos()).toEqual(antes);
+      expect((await bancada.concluir(outra, AGENDA, volta)).resultado).toBe("conectado");
+    } finally {
+      vi.doUnmock("../../servidor/montagem.ts");
+    }
   });
 
   it("estado inventado ou ausente não vale", async () => {

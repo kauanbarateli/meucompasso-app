@@ -16,15 +16,20 @@ export interface Fornecedor {
   enderecos: readonly string[];
 }
 
+/**
+ * O país de cada um é o que a documentação oficial dele diz (lida em 28/12/2026). Onde ela não
+ * diz, o texto diz que não diz.
+ */
 export const FORNECEDORES: readonly Fornecedor[] = [
   {
     id: "hospedagem",
     nome: "Vercel",
     papel: "Hospedagem do site e do serviço",
-    pais: "Ainda será definido na publicação",
+    // Funções em `gru1`, no `vercel.json`. Fonte em docs/operacao/primeira-publicacao.md.
+    pais: "Brasil (São Paulo) para as funções do serviço. O restante da rede da Vercel fica em vários países, e ela informa que as instalações principais de processamento ficam nos Estados Unidos",
     dados:
-      "Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento.",
-    situacao: "previsto",
+      "Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede, que ela também usa para limitar tentativas de senha, e o navegador, e os registros de funcionamento.",
+    situacao: "em uso",
     conectores: [],
     enderecos: [],
   },
@@ -32,20 +37,33 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     id: "banco",
     nome: "Neon",
     papel: "Banco de dados",
-    pais: "Brasil (São Paulo)",
-    dados: "O que o serviço guarda, listado acima.",
-    situacao: "previsto",
+    // A região é a escolhida ao criar o banco. Fonte em docs/operacao/primeira-publicacao.md.
+    pais: "Brasil (São Paulo), a região escolhida para o banco. A Neon não diz de quais países a equipe dela pode acessar",
+    dados: "o que o serviço guarda, listado acima, menos o conteúdo dos arquivos enviados.",
+    situacao: "em uso",
     conectores: [],
     enderecos: [],
   },
   {
     id: "armazenamento",
-    nome: "Armazenamento privado de arquivos",
-    papel: "Guardar e entregar os bytes dos arquivos enviados",
-    pais: "Ainda será definido na publicação",
-    dados: "Os bytes enviados e os dados da conexão necessários para enviar ou baixar.",
-    situacao: "previsto",
+    nome: "Neon: armazenamento de arquivos",
+    papel: "Guardar e entregar as fotos, as capas e os arquivos que você envia",
+    pais: "Estados Unidos (Virgínia do Norte). A Neon não diz de quais países a equipe dela pode acessar",
+    dados:
+      "o conteúdo dos arquivos, guardado num endereço interno sem nome nem sentido, e os dados da conexão de quem envia ou baixa, inclusive o endereço de rede e o navegador.",
+    situacao: "em uso",
     conectores: [],
+    enderecos: [],
+  },
+  {
+    id: "open-library",
+    nome: "Open Library (Internet Archive, organização sem fins lucrativos dos Estados Unidos)",
+    papel: "procurar e mostrar capas de livros",
+    pais: "ela não informa nas páginas que consultamos",
+    dados:
+      "o título, o autor ou o ISBN do livro procurado e o número da capa a mostrar, enviados pelo nosso servidor, com o nome do serviço e o e-mail de contato de quem o opera, sem o seu nome, e-mail, conta ou endereço de rede.",
+    situacao: "em uso",
+    conectores: ["open-library"],
     enderecos: [],
   },
   {
@@ -53,7 +71,8 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     nome: "Google",
     papel:
       "Autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher",
-    pais: "Ainda será definido na publicação",
+    // Fonte em docs/operacao/primeira-publicacao.md.
+    pais: "o Google informa que mantém servidores no mundo todo, e não diz em quais países ficam os dados",
     dados:
       "Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados.",
     situacao: "previsto",
@@ -65,10 +84,11 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     nome: "ClickUp",
     papel:
       "Autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar",
-    pais: "Ainda será definido na publicação",
+    // Fonte em docs/operacao/primeira-publicacao.md. Endereço aqui contaria como liberado.
+    pais: "o ClickUp informa que pode guardar e processar nos Estados Unidos e em outros países, sem dizer quais guardam os seus dados",
     dados:
       "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário.",
-    situacao: "previsto",
+    situacao: "em uso",
     conectores: ["clickup"],
     enderecos: [],
   },

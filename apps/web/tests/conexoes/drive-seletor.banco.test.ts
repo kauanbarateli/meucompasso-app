@@ -11,7 +11,7 @@ import { criarApi } from "@app/servidor/api";
 import type { Contexto, ModuloNoServidor } from "@app/servidor/modulo";
 import { ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { exigidos } from "../../legal/textos.ts";
 import { type Bancada, conta, montarBancada, type Pessoa } from "./apoio.ts";
 
@@ -133,6 +133,59 @@ it("state é resumido, pertence à sessão e vale uma vez; seleção de outra co
   await bancada.voltarSeletorNaApi(a, volta);
   expect(await linhas(a)).toEqual([{ external_id: "arquivo-a" }]);
   expect(await linhas(b)).toEqual([]);
+});
+
+it("as rotas do seletor não usam conexão nem estado de outra conta", async () => {
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  const conexao = await conectarDrive(b);
+  const { volta } = await abrir(b, conexao);
+  const inexistente = bancada.ambiente.novoId();
+  const voltaAusente = new URL(volta);
+  voltaAusente.searchParams.set("state", "z".repeat(43));
+  const pedidos = () =>
+    bancada.ambiente.comoAdmin(
+      "SELECT * FROM connection_requests WHERE owner_id = $1 ORDER BY id",
+      [b.titular],
+    );
+  const antes = { itens: await linhas(b), pedidos: await pedidos() };
+  vi.doMock("../../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../../servidor/montagem.ts")>()),
+    montagem: () => ({ rotasDeConexao: bancada.rotas }),
+  }));
+  try {
+    const autorizacao = await import("../../app/api/conexoes/google/seletor/autorizar/route.ts");
+    const retorno = await import("../../app/api/conexoes/google/seletor/retorno/route.ts");
+    const iniciar = (id: Id) =>
+      autorizacao.POST(
+        new Request(`${ORIGEM}/api/conexoes/google/seletor/autorizar`, {
+          method: "POST",
+          headers: {
+            cookie: a.cookie,
+            origin: ORIGEM,
+            "x-app-account": a.titular,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ conexao: id }),
+        }),
+      );
+    const alheia = await iniciar(conexao);
+    const ausente = await iniciar(inexistente);
+    expect(alheia.status).toBe(ausente.status);
+    expect(await alheia.text()).toBe(await ausente.text());
+    const voltar = (url: string) =>
+      retorno.GET(new Request(url, { headers: { cookie: a.cookie } }));
+    const estadoAlheio = await voltar(volta);
+    const estadoAusente = await voltar(voltaAusente.href);
+    expect(estadoAlheio.status).toBe(estadoAusente.status);
+    expect(estadoAlheio.headers.get("location")).toBe(estadoAusente.headers.get("location"));
+    expect(await estadoAlheio.text()).toBe(await estadoAusente.text());
+    expect({ itens: await linhas(b), pedidos: await pedidos() }).toEqual(antes);
+    expect((await bancada.voltarSeletorNaApi(b, volta)).status).toBe(303);
+    expect(await linhas(b)).toEqual([{ external_id: "arquivo-a" }]);
+  } finally {
+    vi.doUnmock("../../servidor/montagem.ts");
+  }
 });
 
 it("se a geração muda durante a consulta, não grava a escolha", async () => {

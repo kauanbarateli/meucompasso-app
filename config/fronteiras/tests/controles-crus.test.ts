@@ -31,7 +31,7 @@ const excecoes: Record<string, number> = {
   "modules/financas/lib/janela-de-extrato.tsx:fieldset": 1,
   "modules/habitos/lib/janelas.tsx:fieldset": 1,
   "modules/habitos/lib/janelas.tsx:radio": 1,
-  "modules/habitos/lib/tela.tsx:progress": 3,
+  "modules/habitos/lib/tela.tsx:progress": 1,
   "modules/tarefas/lib/lista.tsx:fieldset": 1,
   "modules/tarefas/lib/lista.tsx:progress": 1,
 };

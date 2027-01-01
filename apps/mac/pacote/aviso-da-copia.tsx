@@ -17,6 +17,15 @@ function textoDasPendencias(pendencias: number | null): string {
   return `${pendencias} alterações ficaram neste Mac e não foram enviadas.`;
 }
 
+function textoDaFilaTrancada(pendencias: number | null): string {
+  if (pendencias === 0) return "";
+  if (pendencias === null)
+    return " Pode haver alterações guardadas neste Mac que ainda não foram enviadas.";
+  if (pendencias === 1)
+    return " 1 alteração está guardada neste Mac e ainda não foi enviada. Ela sai depois que a chave abrir.";
+  return ` ${pendencias} alterações estão guardadas neste Mac e ainda não foram enviadas. Elas saem depois que a chave abrir.`;
+}
+
 export function MotivoDaRestricao({ comFila = false }: { comFila?: boolean }) {
   return (
     <p id={MOTIVO_EDICAO_SEM_INTERNET}>
@@ -73,7 +82,7 @@ export function AvisoDaCopia({
       return (
         <TelaEstado
           titulo="O macOS bloqueou a chave da cópia"
-          descricao="Autorize o acesso no Chaveiro para abrir a cópia das tarefas."
+          descricao={`${estado.recusada ? "O macOS não liberou a chave. " : ""}Autorize o acesso no Chaveiro para abrir a cópia deste Mac.${textoDaFilaTrancada(estado.pendencias)}`}
           icone="aviso"
         >
           <Botao onClick={() => void recuperarCopia().catch(() => {})}>Abrir a chave</Botao>

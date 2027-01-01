@@ -400,8 +400,8 @@ it("não guarda evento que já está fora da janela inicial", async () => {
 it("uma conta revogada para de consultar enquanto a outra continua", async () => {
   const a = await bancada.pessoa();
   const b = await bancada.pessoa();
-  await conectar(a, "conta-a");
-  await conectar(b, "conta-b");
+  const deA = await conectar(a, "conta-a");
+  const deB = await conectar(b, "conta-b");
   await bancada.executor.executar();
   google.perder("conta-a", "revogada");
   eventos = [
@@ -411,6 +411,9 @@ it("uma conta revogada para de consultar enquanto a outra continua", async () =>
   await bancada.executor.executar();
   expect((await bancada.contas(a)).conexoes[0]?.situacao).toBe("precisa_reconectar");
   expect((await bancada.contas(b)).conexoes[0]?.situacao).toBe("conectado");
+  // O pedido seguinte não entrega a cópia revogada; a outra conta ainda a lê.
+  expect(await lerEventos(a, deA.conexao)).toEqual([]);
+  expect(await lerEventos(b, deB.conexao)).toMatchObject([{ title: "Novo" }]);
   expect(
     await bancada.ambiente.comoAdmin("SELECT external_id FROM google_events WHERE owner_id=$1", [
       b.titular,

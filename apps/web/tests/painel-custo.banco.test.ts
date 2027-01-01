@@ -29,7 +29,7 @@ afterAll(async () => {
   await ambiente?.fechar();
 });
 
-it("a abertura acrescenta no máximo uma ida ao banco", async () => {
+it("a abertura lê os perfis uma vez e mantém o custo das outras consultas", async () => {
   const { montagem } = await import("../servidor/montagem.ts");
   const { consultarNaPagina } = await import("../servidor/pagina.ts");
   const consultas: string[] = [];
@@ -43,13 +43,47 @@ it("a abertura acrescenta no máximo uma ida ao banco", async () => {
   });
   await consultarNaPagina("tarefasDeHoje", pessoa.cookie);
   consultas.length = 0;
-  const pagina = await consultarNaPagina("tarefasDeHoje", pessoa.cookie);
+  const comum = await consultarNaPagina("tarefasDeHoje", pessoa.cookie);
+  expect(comum.situacao).toBe("pronta");
+  expect(comum).not.toHaveProperty("perfisDoPainel");
+  expect(consultas).toHaveLength(9);
+  consultas.length = 0;
+  const pagina = await consultarNaPagina("tarefasDeHoje", pessoa.cookie, undefined, "painel");
   expect(pagina.situacao).toBe("pronta");
   if (pagina.situacao !== "pronta") throw new Error("Pintura indisponível");
   expect(pagina.minhaConta).toMatchObject({ nome: expect.any(String), email: expect.any(String) });
   // O fuso vem pronto, para a sugestão não esperar outra ida, e a conta se lê uma vez só.
   expect(pagina.fusoDaConta).toMatchObject({ fuso: "America/Sao_Paulo", recusados: [] });
-  expect(consultas.length, `antes: 8; depois: ${consultas.length}`).toBe(9);
+  // O menu sai na primeira pintura, lido junto da conta (ADR 0142).
+  expect(pagina.preferenciaDoMenu).toMatchObject({ format: "capsula", version: 1 });
+  // O perfil da sessão vem na mesma resposta antes de as ações ficarem visíveis.
+  expect(pagina.perfisDoPainel).toEqual({ version: 1, state: null });
+  const leiturasDosPerfis = consultas.filter((sql) => /\bFROM panel_profiles\b/i.test(sql));
+  expect(leiturasDosPerfis).toHaveLength(1);
+  expect(consultas.length - leiturasDosPerfis.length).toBe(9);
+});
+
+it("o menu escolhido já sai na primeira pintura", async () => {
+  const escolheu = await ambiente.pessoa();
+  await aceitar(ambiente.banco, escolheu.titular, textosAtuais());
+  const resposta = await escolheu.comando("mudarPreferenciaDoMenu", {
+    entity_id: escolheu.titular,
+    observed_version: 1,
+    changes: { format: { seen: "capsula", next: "veleiro" } },
+  });
+  expect(resposta.corpo.receipt.result).toBe("applied");
+  const { consultarNaPagina } = await import("../servidor/pagina.ts");
+  const pagina = await consultarNaPagina("tarefasDeHoje", escolheu.cookie);
+  expect(pagina).toMatchObject({
+    situacao: "pronta",
+    preferenciaDoMenu: { id: escolheu.titular, version: 2, format: "veleiro" },
+  });
+  // O cofre só responde às contas liberadas no ambiente.
+  vi.stubEnv("COFRE_CONTAS_DE_TESTE", escolheu.titular);
+  expect(await consultarNaPagina("situacaoDoCofre", escolheu.cookie)).toMatchObject({
+    situacao: "pronta",
+    preferenciaDoMenu: { format: "veleiro" },
+  });
 });
 
 it("consulta adicional respeita a capacidade da sessão", async () => {

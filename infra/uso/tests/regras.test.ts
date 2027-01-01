@@ -116,24 +116,37 @@ describe("antes de atualizar", () => {
   });
 
   it("ensina a voltar com o banco, os arquivos e a compilação anterior", () => {
-    const passos = comoVoltar({
+    const { banco, codigo } = comoVoltar({
       pasta: "/casa/Minha Pasta",
       copia: "/casa/Minha Pasta/copias/agora.dump",
       compilacao: ".next-uso",
       comArquivos: true,
     });
-    expect(passos).toContain('docker cp "/casa/Minha Pasta/copias/agora.dump" uso-local-banco-1:');
-    expect(passos).toContain(
+    expect(banco).toContain('docker cp "/casa/Minha Pasta/copias/agora.dump" uso-local-banco-1:');
+    expect(banco).toContain(
       'cp -R "/casa/Minha Pasta/copias/agora-arquivos" "/casa/Minha Pasta/arquivos.volta"',
     );
     // Cada linha segura a seguinte, e nada é apagado.
-    const linhas = passos.split("\n");
-    expect(linhas.slice(0, -1).every((linha) => linha.endsWith(" &&"))).toBe(true);
-    expect(passos).not.toMatch(/dropdb|DROP |\brm /);
+    for (const passos of [banco, codigo]) {
+      const linhas = passos.split("\n");
+      expect(linhas.slice(0, -1).every((linha) => linha.endsWith(" &&"))).toBe(true);
+      expect(passos).not.toMatch(/dropdb|DROP |\brm /);
+    }
+    // Antes de parar o serviço, só se lê: o registro ilegível não pode aparecer com tudo parado.
+    expect(banco.split("\n")[0]).toBe(
+      '    node infra/uso/volta.ts --conferir "/casa/Minha Pasta" &&',
+    );
     // O banco de agora só muda de nome depois de a cópia ter sido lida inteira.
-    expect(passos.indexOf("--exit-on-error")).toBeLessThan(passos.indexOf("RENAME"));
-    expect(passos).toContain("printf %s .next-uso >");
-    expect(passos.endsWith("pnpm uso:subir")).toBe(true);
+    expect(banco.indexOf("--exit-on-error")).toBeLessThan(banco.indexOf("RENAME"));
+    expect(banco).toContain("printf %s .next-uso >");
+    // O que foi excluído depois da cópia sai do banco restaurado antes de ele valer, com o
+    // código de agora: o da versão anterior pode não saber fazer.
+    const reaplicar = 'node infra/uso/volta.ts "/casa/Minha Pasta"';
+    expect(banco.indexOf("pg_restore")).toBeLessThan(banco.indexOf(reaplicar));
+    expect(banco.indexOf(reaplicar)).toBeLessThan(banco.indexOf("RENAME"));
+    expect(codigo).not.toContain("volta.ts");
+    expect(codigo).toContain("pnpm install --frozen-lockfile");
+    expect(codigo.endsWith("pnpm uso:subir")).toBe(true);
   });
 });
 

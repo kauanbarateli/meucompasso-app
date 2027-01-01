@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cofreLiberado } from "../../servidor/montagem.ts";
 import { consultarNaPagina } from "../../servidor/pagina.ts";
+import { comVolta, voltaPara } from "../../servidor/volta.ts";
 import { PainelIndisponivel, PainelWeb } from "../../telas/casca-web.tsx";
 import { PaginaComConta } from "../../telas/cobertura.tsx";
 import { ENDERECOS_REGISTRADOS } from "../../telas/enderecos.ts";
@@ -11,7 +12,10 @@ import { SECOES } from "../../telas/painel.ts";
 export const maxDuration = 210;
 
 /** A casca entrega o endereço já na primeira pintura da tela registrada. */
-export default async function PaginaRegistrada(props: { params: Promise<{ destino: string[] }> }) {
+export default async function PaginaRegistrada(props: {
+  params: Promise<{ destino: string[] }>;
+  searchParams?: Promise<{ conectar?: string | string[] }>;
+}) {
   const enderecoInicial = `/${(await props.params).destino.join("/")}`;
   const cofre = enderecoInicial === "/cofre";
   if (
@@ -46,8 +50,9 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
   ) {
     notFound();
   }
-  if (pagina.situacao === "sem_sessao") redirect("/entrar");
-  if (pagina.situacao === "aceite_pendente") redirect("/aceite");
+  const volta = voltaPara(enderecoInicial, (await props.searchParams)?.conectar);
+  if (pagina.situacao === "sem_sessao") redirect(comVolta("/entrar", volta));
+  if (pagina.situacao === "aceite_pendente") redirect(comVolta("/aceite", volta));
   if (pagina.situacao === "conta_suspensa") redirect("/conta-suspensa");
   if (pagina.situacao === "indisponivel") return <PainelIndisponivel />;
   return (
@@ -61,6 +66,7 @@ export default async function PaginaRegistrada(props: { params: Promise<{ destin
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
         minhaConta={pagina.minhaConta}
         fusoDaConta={pagina.fusoDaConta}
+        preferenciaDoMenu={pagina.preferenciaDoMenu}
         enderecoInicial={enderecoInicial}
       />
     </PaginaComConta>

@@ -56,7 +56,7 @@ it.skipIf(!appDeEnsaio || !capturas || !medidor)(
           for (const vidro of [true, false]) {
             const estado = await janela("estado");
             expect(estado.tema).toBe(tema);
-            if (estado.opaca === vidro) await app.menu("Transparência da barra do título");
+            if (estado.opaca === vidro) await app.menu("Transparência da janela");
             const ativo = await janela("estado");
             expect(ativo.opaca).toBe(!vidro);
             expect(Number.isInteger(ativo.numero) && ativo.numero > 0).toBe(true);

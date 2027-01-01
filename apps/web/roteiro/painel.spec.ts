@@ -61,7 +61,7 @@ test("uma tarefa para hoje aparece depois de salvar e depois de recarregar", asy
     await expect(linhas(page)).toHaveCount(1);
     await expect(linhas(page)).toContainText(TITULO);
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("0 de 1 concluídas");
+    await expect(bloco(page)).toContainText("0 de 1 concluída");
     await page.reload();
   }
 });
@@ -114,8 +114,8 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
     // Quadro 3-261: a concluída troca o prazo por "Feita".
     await expect(linhas(page)).toContainText("Feita");
     await expect(linhas(page)).not.toContainText("Hoje");
-    await expect(bloco(page)).toContainText("1 de 1 concluídas");
-    await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
+    await expect(bloco(page)).toContainText("1 de 1 concluída");
+    await expect(page.getByRole("progressbar", { name: "1 de 1 concluída" })).toBeVisible();
     await page.reload();
   }
 
@@ -123,7 +123,7 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
   for (const _vez of ["na tela", "recarregada"]) {
     await expect(caixa(page)).not.toBeChecked();
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("0 de 1 concluídas");
+    await expect(bloco(page)).toContainText("0 de 1 concluída");
     await page.reload();
   }
 });
@@ -353,7 +353,7 @@ test.describe("cliques enquanto a resposta não chega", () => {
     await expect(caixa(page)).toBeChecked();
     await caixa(page).click();
     await expect(caixa(page), "no segundo clique").not.toBeChecked();
-    await expect(bloco(page)).toContainText("0 de 1 concluídas");
+    await expect(bloco(page)).toContainText("0 de 1 concluída");
     if (casca === "next") expect(enviados).toHaveLength(1);
     const reaberta =
       casca === "next"
@@ -532,7 +532,8 @@ test("a ação da confirmação segue o quadro", async ({ page, app }) => {
       [416, 17, medido.discreto],
     ],
     texto: 44,
-    fonte: "600 15px/20px",
+    // A ação mantém a caixa do quadro e usa a escala de controles de Papel e anil.
+    fonte: "600 14px/20px",
     fundo: "rgba(0, 0, 0, 0)",
     cor: medido.confirmado,
   });
@@ -607,14 +608,14 @@ test("a linha compacta tem as medidas do quadro", async ({ page, app }) => {
   await caixa(page, "Primeira").click();
   await expect(caixa(page, "Primeira")).toBeChecked();
 
-  // Quadros 3-211 a 3-215, 3-223 e 3-253 a 3-259.
+  // Sem moldura no panorama, a origem recua 22 px e o cabeçalho fica 10 px mais baixo.
   expect(await medirLinhas(page)).toEqual({
-    caixa: { x: 23, y: 82, largura: 19, altura: 19 },
+    caixa: { x: 1, y: 72, largura: 19, altura: 19 },
     vao: 12,
-    tituloX: 54,
-    alvo: { x: 14, y: 70, largura: 38, altura: 42 },
+    tituloX: 32,
+    alvo: { x: -8, y: 60, largura: 38, altura: 42 },
     marca: 13,
-    divisor: 116,
+    divisor: 106,
   });
 });
 
@@ -697,7 +698,9 @@ test("o foco da caixa aparece inteiro, e o título comprido é cortado", async (
       (input.closest("section")?.getBoundingClientRect().left ?? 0);
     return { traco: estilo.outlineStyle, fora, sobra: Math.round(sobra), cortam };
   });
-  expect(foco).toEqual({ traco: "solid", fora: 4, sobra: 19, cortam: [] });
+  // O anel entra 3 px na margem do bloco aberto. Continua inteiro dentro da página.
+  expect(foco).toEqual({ traco: "solid", fora: 4, sobra: -3, cortam: [] });
+  expect((await marcada.boundingBox())?.x).toBeGreaterThanOrEqual(foco.fora);
 
   const corte = await linhas(page).evaluate((linha) => {
     const titulo = linha.querySelector(".item-lista-titulo") as HTMLElement;
@@ -1123,7 +1126,10 @@ test.describe("só em memória: relógio e estados de carga", () => {
     await page.addInitScript(() => sessionStorage.setItem("atraso", "1500"));
     await page.goto(ENDERECOS.painel);
 
-    await expect(bloco(page).getByRole("status")).toContainText("Carregando tarefas…");
+    // No Mac o perfil e as tarefas chegam juntos. Na web a ordem já veio com o HTML.
+    if (test.info().project.name.startsWith("mac-"))
+      await expect(page.locator(".painel").getByRole("status")).toHaveText("Carregando perfis…");
+    else await expect(bloco(page).getByRole("status")).toContainText("Carregando tarefas…");
     await expect(bloco(page).getByText("Nenhuma tarefa para hoje.")).toBeVisible();
   });
 
@@ -1134,8 +1140,10 @@ test.describe("só em memória: relógio e estados de carga", () => {
     await expect(bloco(page)).toContainText("Não foi possível carregar as tarefas.");
     await page.evaluate(() => {
       window.memoria.derrubarConsultas = false;
+      window.memoria.atrasoDasConsultas = 1500;
     });
     await bloco(page).getByRole("button", { name: "Tentar de novo", exact: true }).click();
+    await expect(bloco(page).getByRole("status")).toContainText("Carregando tarefas…");
     await expect(bloco(page).getByText("Nenhuma tarefa para hoje.")).toBeVisible();
   });
 });
@@ -1447,4 +1455,24 @@ test("fechar e reabrir a janela não recebe uma volta atrasada", async ({ page, 
   await adicionar(page).click();
   await campo(janela).fill("Rascunho sintético");
   await expect(campo(janela)).toHaveValue("Rascunho sintético");
+});
+
+test("a auditoria compõe a névoa sRGB sem perder o alfa nem ignorar texto ilegível", async ({
+  page,
+}) => {
+  await page.setContent(`
+    <main style="background: black">
+      <p style="background: color(srgb 1 1 1 / 0.5); color: black">Leitura suficiente</p>
+      <p style="background: rgb(255,255,255); color: color(srgb 0.2 0.2 0.2)">Texto escuro</p>
+      <p id="claro" style="background: color(srgb 1 1 1 / 0.5); color: white">Texto claro</p>
+      <p id="igual" style="background: white; color: color(srgb 1 1 1)">Sem contraste</p>
+    </main>
+  `);
+  const achados = await auditarPagina(page, "main");
+  expect(achados.map(({ tipo, elemento }) => ({ tipo, elemento }))).toEqual([
+    { tipo: "texto", elemento: "p#claro" },
+    { tipo: "texto", elemento: "p#igual" },
+  ]);
+  expect(Number(achados[0]?.detalhe)).toBeCloseTo(3.98, 1);
+  expect(achados[1]?.detalhe).toBe("1.000");
 });

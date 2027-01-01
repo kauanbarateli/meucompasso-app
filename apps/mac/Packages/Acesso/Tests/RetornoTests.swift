@@ -50,6 +50,17 @@ extension AcessoTests {
         return (acesso, porta, "GET /retorno?code=codigo-1&state=\(estado) HTTP/1.1\r\n", "Host: 127.0.0.1:\(porta)\r\n")
     }
 
+    /// A volta certa começa a troca, e o teste só acaba depois dela. Uma troca que sobra chega ao
+    /// serviço de mentira do teste seguinte e gasta o código dele: a entrada de lá falha.
+    @discardableResult
+    private func voltarCerto(_ acesso: Acesso, porta: UInt16, _ pedido: String) async throws -> String {
+        let veio = await Self.falar(porta: porta, [pedido])
+        let resposta = try XCTUnwrap(veio)
+        XCTAssertTrue(resposta.hasPrefix("HTTP/1.1 200"), resposta)
+        _ = try await esperar(acesso, .conectado)
+        return resposta
+    }
+
     private func continuaEsperando(_ acesso: Acesso, _ caso: String) async {
         let situacao = await acesso.situacao()
         XCTAssertEqual(situacao.estado, .entrando, caso)
@@ -66,8 +77,7 @@ extension AcessoTests {
 
         XCTAssertNil(resposta)
         await continuaEsperando(acesso, "cabeçalho enorme")
-        let certa = await Self.falar(porta: porta, [linha + host + "\r\n"])
-        XCTAssertEqual(certa?.hasPrefix("HTTP/1.1 200"), true)
+        try await voltarCerto(acesso, porta: porta, linha + host + "\r\n")
     }
 
     func testSoGetValeNoRetorno() async throws {
@@ -94,8 +104,7 @@ extension AcessoTests {
 
         XCTAssertNil(resposta)
         XCTAssertLessThan(Date().timeIntervalSince(inicio), 12)
-        let certa = await Self.falar(porta: porta, [linha + host + "\r\n"])
-        XCTAssertEqual(certa?.hasPrefix("HTTP/1.1 200"), true)
+        try await voltarCerto(acesso, porta: porta, linha + host + "\r\n")
     }
 
     func testPedidoDeOutraOrigemDoNavegadorEIgnorado() async throws {
@@ -115,16 +124,14 @@ extension AcessoTests {
         await continuaEsperando(acesso, "outra origem")
         // A volta de verdade é uma navegação, vinda de outro site.
         let navegacao = "Sec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Site: cross-site\r\n"
-        let certa = await Self.falar(porta: porta, [linha + host + navegacao + "\r\n"])
-        XCTAssertEqual(certa?.hasPrefix("HTTP/1.1 200"), true)
+        try await voltarCerto(acesso, porta: porta, linha + host + navegacao + "\r\n")
     }
 
     func testAPaginaDeRetornoLimpaOProprioEnderecoENaoCarregaNada() async throws {
         // Quem responde é o acesso: ele precisa continuar vivo até o fim.
         let (acesso, porta, linha, host) = try await tentativa()
 
-        let veio = await Self.falar(porta: porta, [linha + host + "\r\n"])
-        let resposta = try XCTUnwrap(veio)
+        let resposta = try await voltarCerto(acesso, porta: porta, linha + host + "\r\n")
 
         let roteiro = #"history.replaceState(null,"","/retorno")"#
         XCTAssertTrue(resposta.contains("<script>\(roteiro)</script>"), resposta)
@@ -140,6 +147,5 @@ extension AcessoTests {
         for segredo in ["codigo-1", try navegador.campo("state")] {
             XCTAssertFalse(resposta.contains(segredo), "a resposta não repete o endereço")
         }
-        _ = await acesso.cancelar()
     }
 }

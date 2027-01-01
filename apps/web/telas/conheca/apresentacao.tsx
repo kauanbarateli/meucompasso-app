@@ -1,176 +1,248 @@
 import { Icone } from "@app/ui";
+import { Assinatura } from "../assinatura.tsx";
 import type { prepararConteudo } from "./conteudo.ts";
-import {
-  resumo,
-  tituloAnotado,
-  tituloAtrasado,
-  tituloReaberto,
-  tituloVizinho,
-} from "./demonstracao.ts";
+import { tituloAtrasado } from "./demonstracao.ts";
 import { imagens } from "./imagens.ts";
 import { Imagem } from "./quadro.tsx";
 import { ImagemSobDemanda } from "./sob-demanda.tsx";
 
-/** Os textos aprovados do módulo tarefas, em um lugar só. */
-const pontos = {
-  atraso: {
-    titulo: "O que atrasou não some.",
-    texto: "Uma tarefa de ontem que ficou aberta continua à vista, marcada como atrasada.",
-  },
-  anote: {
-    titulo: "Anote e siga.",
-    texto: "Escreva o que precisa fazer e escolha hoje, amanhã ou sem data.",
-  },
-  reabra: { titulo: "Concluiu sem querer?", texto: "Reabra a tarefa no mesmo lugar." },
+type Conteudo = ReturnType<typeof prepararConteudo>;
+type Props = {
+  nome: string;
+  frase: string;
+  assinatura?: string | null;
+  conteudo: Conteudo;
 };
 
-const abertas = resumo.total - resumo.feitas;
-
-type Props = { nome: string; frase: string; conteudo: ReturnType<typeof prepararConteudo> };
-
-export function Apresentacao({ nome, frase, conteudo }: Props) {
-  const { tarefas, acoes, links, download } = conteudo;
+function Acesso({ acoes }: Pick<Conteudo, "acoes">) {
   const principal = acoes.find((acao) => acao.texto === "Criar conta") ?? acoes[0];
-  // Com o cadastro aberto, o que não é a principal vai ao lado dela. Sem ele, não há segunda.
   const segunda = acoes.find((acao) => acao !== principal);
-  const botao = principal && (
-    <a className="conheca-acao" href={principal.href}>
-      {principal.texto}
-    </a>
-  );
-  const acaoPrincipal = segunda ? (
-    <div className="conheca-acoes">
-      {botao}
-      <a className="conheca-segunda" href={segunda.href}>
-        {segunda.texto}
-      </a>
-    </div>
-  ) : (
-    botao
-  );
+  if (!principal) return null;
   return (
-    <div className="conheca">
+    <div className="conheca-acoes">
+      <a className="conheca-acao" href={principal.href}>
+        {principal.texto}
+      </a>
+      {segunda && (
+        <a className="conheca-segunda" href={segunda.href}>
+          {segunda.texto}
+        </a>
+      )}
+    </div>
+  );
+}
+
+function Mac({ download, acoes }: Pick<Conteudo, "download" | "acoes">) {
+  return (
+    <section className="conheca-mac" id="mac" aria-labelledby="titulo-mac">
+      <div className="conheca-miolo conheca-divisao">
+        <div className="conheca-texto">
+          <h2 id="titulo-mac">Aplicativo para Mac</h2>
+          {download ? (
+            <>
+              <p>
+                Versão {download.versao} · {download.tamanho}
+              </p>
+              <p>
+                Mac com chip Apple (M1 ou posterior). O mínimo declarado é {download.minimo}. Até
+                agora, só testamos no macOS 27.
+              </p>
+              <p id="assinatura-mac">
+                Se o aplicativo tiver só assinatura local, sem a assinatura da Apple, o macOS
+                bloqueia a abertura em outro Mac.
+              </p>
+              <a
+                className="conheca-acao"
+                href={download.href}
+                aria-describedby="assinatura-mac"
+                download
+              >
+                Baixar para Mac
+              </a>
+            </>
+          ) : (
+            <p>O aplicativo para Mac ainda não está disponível para baixar.</p>
+          )}
+        </div>
+        <div className="conheca-texto">
+          {download && (
+            <>
+              <h3>Como instalar</h3>
+              <ol>
+                <li>Abra o arquivo .dmg que você baixou.</li>
+                <li>Arraste o aplicativo para a pasta Aplicativos.</li>
+                <li>Tente abri-lo nessa pasta. Se o macOS bloquear, use o navegador.</li>
+              </ol>
+            </>
+          )}
+          {acoes.length > 0 && (
+            <div className="conheca-texto" id="acesso">
+              <h3>Use no navegador</h3>
+              <p>Entre na sua conta sem instalar nada.</p>
+              <Acesso acoes={acoes} />
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Apresentacao({ nome, frase, assinatura = null, conteudo }: Props) {
+  const { tarefas, habitos, projetos, areas, acoes, links, download, privacidade } = conteudo;
+  const entrar = acoes.find((acao) => acao.texto === "Entrar");
+  const criar = acoes.find((acao) => acao.texto === "Criar conta");
+  const principal = download
+    ? { href: "#mac", texto: "Baixar para Mac" }
+    : (criar ?? (entrar && { href: "#acesso", texto: "Use no navegador" }));
+  const temRecursos = tarefas || habitos || projetos || areas.length > 0;
+  const temAcesso = download || acoes.length > 0;
+  return (
+    <div className="conheca" id="inicio">
+      <a className="conheca-pular" href="#conteudo">
+        Pular para o conteúdo
+      </a>
       <header className="conheca-cabecalho">
         <div className="conheca-miolo">
-          <span>{nome}</span>
-          <nav aria-label="Acesso">
-            {/* Só "Entrar": criar conta é o botão da abertura. */}
-            {acoes
-              .filter((acao) => acao.texto !== "Criar conta")
-              .map((acao) => (
-                <a key={acao.href} href={acao.href}>
-                  {acao.texto}
-                </a>
-              ))}
-          </nav>
+          <a className="conheca-marca" href="#inicio">
+            <Assinatura nome={nome} endereco={assinatura} />
+          </a>
+          {(temRecursos || temAcesso || privacidade) && (
+            <nav aria-label="Seções">
+              {temRecursos && <a href="#recursos">Recursos</a>}
+              {temAcesso && <a href="#mac">Mac</a>}
+              {privacidade && <a href="#privacidade">Privacidade</a>}
+            </nav>
+          )}
+          {principal && (
+            <div className="conheca-acoes">
+              {entrar && <a href={entrar.href}>{entrar.texto}</a>}
+              <a className="conheca-acao" href={principal.href}>
+                {principal.texto}
+              </a>
+            </div>
+          )}
         </div>
       </header>
       <main id="conteudo">
         <section className="conheca-abertura">
           <div className="conheca-miolo">
             <div className="conheca-texto">
-              {tarefas ? (
-                <h1>
-                  <span>Comece o dia </span>
-                  <span>sabendo o que falta.</span>
-                </h1>
-              ) : (
-                <h1>{nome}</h1>
-              )}
-              {tarefas && (
-                <p>As tarefas de hoje e as que ficaram para trás aparecem juntas no Painel.</p>
-              )}
-              {conteudo.frase && <p>{frase}</p>}
-              <p className="conheca-celular">
-                O aplicativo é para computador. Abra este endereço no seu para começar.
+              <h1>
+                {conteudo.painel ? (
+                  <>
+                    <span>Comece o dia </span>
+                    <span>pelo Painel.</span>
+                  </>
+                ) : (
+                  nome
+                )}
+              </h1>
+              <p>
+                {conteudo.panorama
+                  ? `O ${nome} reúne tarefas, hábitos, projetos e finanças para você organizar a rotina.`
+                  : conteudo.frase
+                    ? frase
+                    : conteudo.descricao}
               </p>
-              {acaoPrincipal}
+              <Acesso acoes={acoes} />
             </div>
-            {tarefas && (
-              <figure className="conheca-demonstracao">
+            {conteudo.panorama && (
+              <figure>
                 <Imagem
-                  de={imagens.bloco}
+                  de={imagens.painel}
                   abertura
-                  alt={`Tarefas de hoje: ${resumo.total} tarefas, ${resumo.atrasadas} atrasada, ${resumo.feitas} feitas e ${abertas} em aberto.`}
+                  alt="Painel com as prioridades do dia e as tarefas que ficaram em aberto."
                 />
                 <figcaption>Demonstração com dados fictícios</figcaption>
               </figure>
             )}
           </div>
         </section>
-        {tarefas && (
-          <>
-            <section className="conheca-ponto conheca-atraso">
-              <div className="conheca-miolo">
+        {temRecursos && (
+          <div id="recursos" className="conheca-miolo">
+            {tarefas && (
+              <section className="conheca-recurso">
                 <div className="conheca-texto">
-                  <h2>{pontos.atraso.titulo}</h2>
-                  <p>{pontos.atraso.texto}</p>
-                </div>
-                <Imagem
-                  de={imagens.atraso}
-                  alt={`A tarefa "${tituloAtrasado}", marcada como Atrasada, acima de "${tituloVizinho}", de Hoje.`}
-                />
-              </div>
-            </section>
-            <section className="conheca-ponto conheca-anote">
-              <div className="conheca-miolo">
-                <div className="conheca-texto">
-                  <h2>{pontos.anote.titulo}</h2>
-                  <p>{pontos.anote.texto}</p>
+                  <h2>Tarefas com ou sem prazo</h2>
+                  <p>
+                    Anote uma tarefa e escolha a data depois. Se o prazo passar, ela continua na
+                    lista de atrasadas. Concluiu por engano? Reabra a tarefa na mesma lista.
+                  </p>
                 </div>
                 <ImagemSobDemanda
-                  de={imagens.janela}
-                  alt={`Janela Nova tarefa com "${tituloAnotado}" escrito e o prazo Hoje escolhido.`}
+                  de={imagens.tarefas}
+                  alt={`Lista de tarefas com “${tituloAtrasado}” entre as atrasadas.`}
                 />
-              </div>
-            </section>
-            <section className="conheca-ponto conheca-reabra">
-              <div className="conheca-miolo">
+              </section>
+            )}
+            {habitos && (
+              <section className="conheca-recurso">
                 <div className="conheca-texto">
-                  <h2>{pontos.reabra.titulo}</h2>
-                  <p>{pontos.reabra.texto}</p>
+                  <h2>Hábitos da semana</h2>
+                  <p>
+                    Defina quantas vezes quer caminhar ou ler. Marque os dias em que conseguiu e
+                    veja o personagem reagir ao seu progresso.
+                  </p>
                 </div>
-                <div className="conheca-par">
-                  <figure className="conheca-cartao">
-                    <ImagemSobDemanda
-                      de={imagens.feita}
-                      alt={`A tarefa "${tituloReaberto}" marcada como Feita.`}
-                    />
-                    <figcaption>Concluída</figcaption>
-                  </figure>
-                  <Icone nome="avancar" className="conheca-seta" />
-                  <figure className="conheca-cartao">
-                    <ImagemSobDemanda
-                      de={imagens.reaberta}
-                      alt="A mesma tarefa reaberta, em aberto e com o prazo Hoje."
-                    />
-                    <figcaption>Reaberta</figcaption>
-                  </figure>
+                <ImagemSobDemanda
+                  de={imagens.habitos}
+                  alt="Personagem de Hábitos ao lado da barra de progresso da meta semanal."
+                />
+              </section>
+            )}
+            {projetos && (
+              <section className="conheca-recurso">
+                <div className="conheca-texto">
+                  <h2>Projetos em pastas</h2>
+                  <p>
+                    Junte as tarefas de cada projeto em uma pasta. Abra a pasta para ver o que falta
+                    e acompanhe a porcentagem concluída.
+                  </p>
                 </div>
-              </div>
-            </section>
-          </>
-        )}
-        <section className="conheca-acesso">
-          <div className="conheca-miolo">
-            <div className="conheca-texto">
-              <h2>Feito para o computador.</h2>
-              <p>Use no navegador do seu computador.</p>
-              {download && (
-                <p>
-                  <a href={download.href}>Baixar para Mac</a> · {download.versao} ·{" "}
-                  {download.tamanho} · {download.minimo}
-                </p>
-              )}
-            </div>
-            {acaoPrincipal}
+                <ImagemSobDemanda
+                  de={imagens.projetos}
+                  alt="Pastas de projetos em andamento com o progresso de cada um."
+                />
+              </section>
+            )}
+            {areas.length > 0 && (
+              <section className="conheca-areas">
+                <h2>Outras áreas</h2>
+                <dl>
+                  {areas.map(([id, titulo, icone, texto]) => (
+                    <div key={id}>
+                      <dt>
+                        <Icone nome={icone} />
+                        {titulo}
+                      </dt>
+                      <dd>{texto}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
           </div>
-        </section>
+        )}
+        {temAcesso && <Mac download={download} acoes={acoes} />}
+        {privacidade && (
+          <section id="privacidade" className="conheca-miolo conheca-divisao">
+            <h2>Privacidade</h2>
+            <div className="conheca-texto">
+              <p>Não há anúncios. Não vendemos seus dados.</p>
+              <p>
+                O que você escreve não tem criptografia de ponta a ponta. Quem opera o serviço pode
+                ler o que está no banco de dados.
+              </p>
+              <a href={privacidade}>Ler a política de privacidade</a>
+            </div>
+          </section>
+        )}
       </main>
       {links.length > 0 && (
         <footer className="conheca-rodape">
           <div className="conheca-miolo">
-            <span>{nome}</span>
+            <a href="#inicio">Voltar ao topo</a>
             <nav aria-label="Informações">
               {links.map((link) => (
                 <a key={link.href} href={link.href}>

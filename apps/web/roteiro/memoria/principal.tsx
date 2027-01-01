@@ -3,6 +3,7 @@ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
 import { observarErrosDaInterface } from "@app/cliente/diagnostico";
 import { criarRegistroDeJanelas, ProvedorDoCliente } from "@app/cliente/interface";
+import { ProvedorDeCapaDoPainel } from "@app/conta/interface";
 import { createRoot } from "react-dom/client";
 import produto from "../../../../produto.json";
 import { ConfirmarEmail } from "../../telas/confirmar-email.tsx";
@@ -13,6 +14,7 @@ import { AcoesDeTarefasDeProva } from "./acoes-de-tarefas.tsx";
 import { SECOES_DE_PROVA, TELAS_DE_PROVA } from "./blocos-de-prova.tsx";
 import { comContaSintetica } from "./conta.ts";
 import { criarDadosEmMemoria } from "./dados.ts";
+import { comPanorama } from "./panorama.ts";
 
 declare global {
   interface Window {
@@ -34,8 +36,22 @@ const janelasDeProva = criarRegistroDeJanelas();
 window.addEventListener("cobertura-de-prova", () => janelasDeProva.notificar());
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
+// Só a página de prova fornece um arquivo sintético ao editor.
+let arquivoLocal = "";
+const portaDaCapa = {
+  async ler() {
+    return arquivoLocal;
+  },
+  async enviar(arquivo: File) {
+    arquivoLocal = URL.createObjectURL(arquivo);
+    return "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a43";
+  },
+};
 const pedido = new URLSearchParams(location.search).get("fuso");
-const { porta, controle } = criarDadosEmMemoria(pedido ? fuso(pedido) : null, relogio);
+const { porta, controle, perfisDoPainel } = criarDadosEmMemoria(
+  pedido ? fuso(pedido) : null,
+  relogio,
+);
 window.memoria = controle;
 
 const ids = criarGeradorDeIds({
@@ -56,15 +72,14 @@ if (raiz && location.pathname === "/confirmar-email") {
 } else if (raiz) {
   createRoot(raiz).render(
     <ProvedorDoCliente
-      dados={comContaSintetica(porta, pedido ? fuso(pedido) : null)}
-      {...(new URLSearchParams(location.search).has("iniciaisInvalidos")
-        ? {
-            iniciais: {
-              minhaConta: { email: "clara@exemplo.invalid", fuso: "America/Sao_Paulo" },
-              tarefasDeHoje: {},
-            },
-          }
-        : {})}
+      dados={comPanorama(comContaSintetica(porta, pedido ? fuso(pedido) : null))}
+      iniciais={{
+        ...(location.pathname === "/" && { perfisDoPainel }),
+        ...(new URLSearchParams(location.search).has("iniciaisInvalidos") && {
+          minhaConta: { email: "clara@exemplo.invalid", fuso: "America/Sao_Paulo" },
+          tarefasDeHoje: {},
+        }),
+      }}
       relogio={relogio}
       ids={ids}
       registroDeJanelas={janelasDeProva}
@@ -87,14 +102,16 @@ if (raiz && location.pathname === "/confirmar-email") {
       {acoesDeTarefas ? (
         <AcoesDeTarefasDeProva modo={acoesDeTarefas} />
       ) : (
-        <EstruturaDaCasca
-          {...(new URLSearchParams(location.search).has("secoesDeProva")
-            ? { secoes: SECOES_DE_PROVA }
-            : {})}
-          {...(new URLSearchParams(location.search).has("blocosDeProva")
-            ? { telas: TELAS_DE_PROVA }
-            : {})}
-        />
+        <ProvedorDeCapaDoPainel porta={portaDaCapa}>
+          <EstruturaDaCasca
+            {...(new URLSearchParams(location.search).has("secoesDeProva")
+              ? { secoes: SECOES_DE_PROVA }
+              : {})}
+            {...(new URLSearchParams(location.search).has("blocosDeProva")
+              ? { telas: TELAS_DE_PROVA }
+              : {})}
+          />
+        </ProvedorDeCapaDoPainel>
       )}
     </ProvedorDoCliente>,
   );

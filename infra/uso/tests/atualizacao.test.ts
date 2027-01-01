@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { dataDaCopia, faltamMigracoes, qualServe, type Troca, trocar } from "../atualizacao.ts";
+import {
+  bancoAFrente,
+  dataDaCopia,
+  desconhecidasDoCodigo,
+  faltamMigracoes,
+  fraseDoBancoAFrente,
+  qualServe,
+  type Troca,
+  trocar,
+} from "../atualizacao.ts";
 
 /** Um ambiente de mentira: o que foi ligado, e o que o banco diz que já aplicou. */
 function ambiente({
@@ -77,6 +86,17 @@ describe("atualizar o ambiente de uso", () => {
       "conclui",
       "antiga",
     ]);
+  });
+
+  it("não manda subir de novo quando a recusa da antiga já traz o comando dela", async () => {
+    const { troca } = ambiente({ migracao: "desfaz" });
+    troca.voltarAntiga = async () => {
+      throw new Error("A compilação em uso é mais velha que o banco. Rode `pnpm uso:atualizar`.");
+    };
+    const erro = await erroDe(troca);
+    expect(erro).toContain("a anterior também não subiu");
+    expect(erro).toContain("pnpm uso:atualizar");
+    expect(erro).not.toContain("pnpm uso:subir");
   });
 
   it("depois de confirmada, tenta a nova outra vez e fica nela", async () => {
@@ -159,4 +179,65 @@ it("aponta a migração que a compilação pede e o banco não tem", () => {
 
 it("lê a data no nome da cópia", () => {
   expect(dataDaCopia("/casa/copias/2026-12-27T10-23-50-556Z.dump")).toBe("2026-12-27 10:23 UTC");
+});
+
+describe("código mais velho que o banco", () => {
+  it("aponta o que o banco tem e o código não conhece", () => {
+    expect(desconhecidasDoCodigo(["001.sql", "002.sql"], "001.sql,002.sql")).toEqual([]);
+    // Código mais novo que o banco é a atualização de sempre.
+    expect(desconhecidasDoCodigo(["001.sql", "002.sql"], "001.sql")).toEqual([]);
+    expect(desconhecidasDoCodigo(["001.sql"], "001.sql,002.sql,003.sql")).toEqual([
+      "002.sql",
+      "003.sql",
+    ]);
+    // Sem base, ou sem nada aplicado, não há o que recusar.
+    expect(desconhecidasDoCodigo(["001.sql"], "")).toEqual([]);
+  });
+});
+
+describe("o que o `uso:subir` liga", () => {
+  const antigo = ["001.sql"];
+  const novo = ["001.sql", "002.sql"];
+  const ligar = (aplicadas: string, doCodigo: string[], daCompilacao?: string[]) =>
+    bancoAFrente({ aplicadas, doCodigo, daCompilacao });
+
+  it("recusa o código, ou a compilação, que não conhece o que o banco tem", () => {
+    expect(ligar("001.sql,002.sql", antigo, novo)).toEqual({
+      quem: "codigo",
+      primeira: "002.sql",
+      quantas: 1,
+    });
+    expect(ligar("001.sql,002.sql", novo, antigo)).toEqual({
+      quem: "compilacao",
+      primeira: "002.sql",
+      quantas: 1,
+    });
+    // Sem a lista, de antes de ela existir, quem responde é o código.
+    expect(ligar("001.sql,002.sql", antigo)?.quem).toBe("codigo");
+  });
+
+  it("sobe a volta a uma cópia antiga, e o código novo sobre ela", () => {
+    expect(ligar("001.sql", antigo, antigo)).toBeUndefined();
+    expect(ligar("001.sql", novo, antigo)).toBeUndefined();
+  });
+});
+
+describe("a recusa do banco à frente", () => {
+  const atrasado = { quem: "codigo" as const, primeira: "002.sql", quantas: 1 };
+
+  it("traz o `git checkout` preenchido com a versão que atualizou o banco", () => {
+    const frase = fraseDoBancoAFrente(atrasado, { comando: "subir", commit: "abc1234" });
+    expect(frase).toContain("`git checkout abc1234`");
+    expect(frase).toContain("`pnpm uso:subir`");
+    // Sem a anotação da compilação, não inventa o commit.
+    const semCommit = fraseDoBancoAFrente(atrasado, { comando: "atualizar" });
+    expect(semCommit).not.toMatch(/undefined|git checkout/);
+    expect(semCommit).toContain("`pnpm uso:atualizar`");
+  });
+
+  it("com a compilação atrasada, manda compilar o código de agora", () => {
+    const frase = fraseDoBancoAFrente({ ...atrasado, quem: "compilacao" }, { comando: "subir" });
+    expect(frase).toContain("`pnpm uso:atualizar`");
+    expect(frase).not.toContain("git checkout");
+  });
 });

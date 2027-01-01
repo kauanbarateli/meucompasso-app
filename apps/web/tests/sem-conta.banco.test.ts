@@ -6,7 +6,14 @@ import { randomBytes } from "node:crypto";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
+
+/** O que o cadastro pede e o que a tela de aceite manda hoje. */
+const ATUAIS = textosAtuais();
+const NA_TELA = Object.fromEntries(
+  Object.entries(ATUAIS).map(([documento, versao]) => [documento, String(versao)]),
+);
 
 let cookie = "";
 vi.mock("next/headers", () => ({
@@ -67,7 +74,7 @@ async function cadastroPelaMetade() {
         email,
         senha,
         fuso: "America/Manaus",
-        aceite: { privacidade: 1, termos: 1 },
+        aceite: ATUAIS,
       }),
     );
     expect(resposta.status).toBe(503);
@@ -97,8 +104,7 @@ const formulario = (caminho: string, pessoa: { cookie: string }, campos: Record<
 const marcado = (titular: string) => ({
   conta: titular,
   fuso: "America/Belem",
-  privacidade: "1",
-  termos: "1",
+  ...NA_TELA,
   aceite: "on",
 });
 
@@ -132,7 +138,7 @@ describe("sessão sem conta", () => {
           email: pessoa.email,
           senha: pessoa.senha,
           fuso: "America/Manaus",
-          aceite: { privacidade: 1, termos: 1 },
+          aceite: ATUAIS,
         }),
       }),
     );

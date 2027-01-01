@@ -122,7 +122,7 @@ export function HabitoDoCurso({ curso }: { curso: string }) {
         ))}
       {ligacoes.dados && !escolhido && opcoes?.length === 0 && (
         <>
-          <p>Crie um hábito para o estudo contar nele.</p>
+          <p>Nenhum hábito disponível.</p>
           <Botao variante="texto" onClick={() => cliente.navegacao.irPara("/habitos")}>
             Ver hábitos
           </Botao>
@@ -135,10 +135,7 @@ export function HabitoDoCurso({ curso }: { curso: string }) {
             if (escolha) void ligar(escolha);
           }}
         >
-          <p>
-            Ao concluir uma sessão deste curso, o dia é marcado no hábito que você escolher. Sessões
-            anteriores não contam, e você pode parar quando quiser.
-          </p>
+          <p>Só as próximas sessões concluídas marcam o dia no hábito escolhido.</p>
           <CampoEscolha
             id={`${idDoTitulo}-habito`}
             rotulo="Hábito"

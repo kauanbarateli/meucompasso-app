@@ -804,7 +804,8 @@ test("transcrição no Drive indica origem e permite abrir a leitura", async ({
       rota.fulfill({ json: { data: dados } }),
     );
   }
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   const linha = page.getByRole("row").filter({ hasText: transcricao.name });
   await expect(linha.getByRole("cell", { name: "Timbro", exact: true })).toBeVisible();
   await expect(linha.getByRole("button", { name: transcricao.name, exact: true })).toBeVisible();

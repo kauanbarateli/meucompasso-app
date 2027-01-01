@@ -7,6 +7,7 @@ import {
   type TransporteClickUp,
 } from "@app/conectores/clickup/tarefas";
 import { apagarPropostasDeDelegacao } from "@app/projetos/servidor";
+import { desativadoPelaPessoa } from "@app/servidor/interruptores";
 import {
   gravarPosicoesDoQuadro,
   LIMITE_DA_REDISTRIBUICAO,
@@ -106,8 +107,14 @@ import {
   comandoDeCarga,
   comandoDeDescoberta,
   comandoDeEscolha,
+  trazerDepoisDaBusca,
 } from "./lib/comandos.ts";
-import { DESCOBRIR, trabalhoDaDescoberta } from "./lib/descoberta.ts";
+import {
+  agendarDescoberta,
+  anotarDescoberta,
+  DESCOBRIR,
+  trabalhoDaDescoberta,
+} from "./lib/descoberta.ts";
 
 export { consultaDoHistorico } from "./lib/historico.ts";
 
@@ -136,6 +143,22 @@ export function retomarAvisosDaConexao(
 ) {
   // A autorização não tem fuso, e nada daqui o lê.
   return retomarAvisos({ ...contexto, fuso: fuso("UTC") }, ids, alvo);
+}
+
+/**
+ * A pessoa conectou pedindo as tarefas: a busca entra na fila na transação da autorização, e no
+ * fim dela as cargas começam sozinhas. Com o ClickUp desligado por ela, só a conta fica guardada.
+ */
+export async function trazerTarefasAoConectar(
+  contexto: Pick<Contexto, "banco" | "titular" | "agora">,
+  ids: GeradorDeIds,
+  { conexao, geracao }: { conexao: Id; geracao: number },
+) {
+  const completo = { ...contexto, fuso: fuso("UTC") };
+  if (await desativadoPelaPessoa(completo, "clickup")) return;
+  const busca = ids.novo();
+  await anotarDescoberta(completo, { id: busca, conexao, geracao, trazer: true });
+  await agendarDescoberta(completo, ids, busca, conexao);
 }
 
 /** Antes do módulo montado logo abaixo, que já o usa. */
@@ -371,6 +394,7 @@ const leitura = {
       space_id: { rotulo: "Espaço" },
       name: { rotulo: "Nome" },
       selected: { rotulo: "Selecionado" },
+      no_access: { rotulo: "Sem acesso no ClickUp" },
       loaded_at: { rotulo: "Atualizado em", formato: "instante" },
       version: { rotulo: "Versão" },
       changed_at: { rotulo: "Alterado em" },
@@ -388,6 +412,8 @@ export function criarClickupNoServidor(
     /** Sem elas, o que veio do ClickUp só se consulta. */
     alteracao?: Pick<PortasDaAlteracao, "contaQueAltera" | "operacoes">;
     avisos?: FontesDosCanais;
+    /** Confere de tempos em tempos mesmo sem o serviço de avisos. */
+    conferenciaPeriodica?: boolean;
     /** Os nomes das contas, para a busca dizer de onde cada resultado veio. */
     contas?: FontesDaBusca["contas"];
   },
@@ -402,7 +428,15 @@ export function criarClickupNoServidor(
   };
   const paginas =
     carga && portasDaCarga && trabalhoDaCarga(portasDaCarga, carga.ids, carga.transportar);
-  const descobertas = carga && trabalhoDaDescoberta(carga.portas, carga.ids, carga.transportar);
+  const comAvisos = Boolean(carga?.avisos || carga?.conferenciaPeriodica);
+  const descobertas =
+    carga &&
+    trabalhoDaDescoberta(
+      carga.portas,
+      carga.ids,
+      carga.transportar,
+      trazerDepoisDaBusca(carga.portas, carga.ids, comAvisos),
+    );
   const alteracao: PortasDaAlteracao | undefined = carga?.alteracao && {
     ...carga.portas,
     ...carga.alteracao,
@@ -413,6 +447,8 @@ export function criarClickupNoServidor(
   const trabalho =
     paginas && descobertas && avisos
       ? {
+          // Quase todo tipo daqui chama o ClickUp.
+          dividePorPessoa: true,
           // A desconexão pega o contador e depois os trabalhos: a fila pega na mesma ordem.
           antesDaPosse: travarContadorDeMudancas,
           desistir: async (
@@ -482,7 +518,7 @@ export function criarClickupNoServidor(
       pausar: apagarTrabalhoDaArea,
       async retomar(contexto) {
         await reabrirCancelados(contexto, "clickup");
-        if (!carga?.avisos) return;
+        if (!carga || !(carga.avisos || carga.conferenciaPeriodica)) return;
         // A limpeza da fila já pode ter levado os trabalhos cancelados: recria pela escolha.
         const escolhidas = await contexto.banco
           .selectFrom("clickup_catalog")
@@ -543,7 +579,7 @@ export function criarClickupNoServidor(
       moverTarefaClickUp: comandoDeOrdem(autorizadas),
       ...(carga
         ? {
-            iniciarCargaClickUp: comandoDeCarga(carga.portas, carga.ids, Boolean(carga.avisos)),
+            iniciarCargaClickUp: comandoDeCarga(carga.portas, carga.ids, comAvisos),
             descobrirClickUp: comandoDeDescoberta(carga.portas, carga.ids),
             escolherListaClickUp: comandoDeEscolha(carga.portas),
             agruparSituacaoClickUp: comandoDeAgrupamento(carga.portas),
@@ -582,6 +618,7 @@ export function criarClickupNoServidor(
               esperando: false,
               semResposta: false,
               falhou: false,
+              tarefas: 0,
             };
           // O andamento vem antes do que o trabalho grava. Cada leitura vê o banco de um instante, e o
           // trabalho pode terminar no meio: nesta ordem sobra "em andamento", e a tela pergunta de
@@ -607,6 +644,31 @@ export function criarClickupNoServidor(
           const esperas = marcadas.filter(
             (e) => e.entity_type !== DESCOBRIR || e.entity_id === descoberta?.id,
           );
+          // A espera que o ClickUp pede é um trabalho novo, sem tentativa e sem erro, de quem já
+          // rodou. A releitura que nós marcamos para depois nunca rodou.
+          const novas = esperas.filter((e) => e.attempts === 0 && e.error_type === null);
+          const jaRodaram = new Set(
+            novas.length
+              ? (
+                  await contexto.banco
+                    .selectFrom("jobs")
+                    .select("entity_id")
+                    .where("owner_id", "=", contexto.titular)
+                    .where("connection_id", "=", conexao)
+                    .where("kind", "=", "clickup")
+                    .where("status", "=", "done")
+                    .where(
+                      "entity_id",
+                      "in",
+                      novas.map((e) => e.entity_id),
+                    )
+                    .execute()
+                ).map((e) => e.entity_id)
+              : [],
+          );
+          const adiadas = new Set(
+            novas.map((e) => e.entity_id).filter((alvo) => !jaRodaram.has(alvo)),
+          );
           const cargas = await contexto.banco
             .selectFrom("clickup_loads as l")
             .leftJoin("clickup_load_items as i", (j) =>
@@ -615,12 +677,18 @@ export function criarClickupNoServidor(
                 .onRef("i.connection_id", "=", "l.connection_id")
                 .onRef("i.workspace_id", "=", "l.workspace_id"),
             )
-            .select(["l.workspace_id", "l.next_page"])
+            .select(["l.id", "l.workspace_id", "l.next_page"])
             .select((e) => e.fn.count("i.external_id").as("quantidade"))
             .where("l.owner_id", "=", contexto.titular)
             .where("l.connection_id", "=", conexao)
-            .groupBy(["l.workspace_id", "l.next_page"])
+            .groupBy(["l.id", "l.workspace_id", "l.next_page"])
             .execute();
+          const tarefas = await contexto.banco
+            .selectFrom("clickup_task_access")
+            .select((e) => e.fn.countAll().as("total"))
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", conexao)
+            .executeTakeFirst();
           const itens = await contexto.banco
             .selectFrom("clickup_catalog")
             .select([
@@ -631,6 +699,7 @@ export function criarClickupNoServidor(
               "space_id",
               "name",
               "selected",
+              "no_access",
               "loaded_at",
               "version",
             ])
@@ -653,31 +722,37 @@ export function criarClickupNoServidor(
             .where("connection_id", "=", conexao)
             .executeTakeFirst();
           // A fila que desiste apaga o andamento. Sem isto, a falha pareceria uma conta sem espaços.
-          const ultimaBusca =
-            itens.length || descoberta
-              ? undefined
-              : await contexto.banco
-                  .selectFrom("jobs")
-                  .select("status")
-                  .where("owner_id", "=", contexto.titular)
-                  .where("connection_id", "=", conexao)
-                  .where("kind", "=", "clickup")
-                  .where("entity_type", "=", DESCOBRIR)
-                  .orderBy("created_at", "desc")
-                  .orderBy("id", "desc")
-                  .limit(1)
-                  .executeTakeFirst();
+          const ultimaBusca = descoberta
+            ? undefined
+            : await contexto.banco
+                .selectFrom("jobs")
+                .select("status")
+                .where("owner_id", "=", contexto.titular)
+                .where("connection_id", "=", conexao)
+                .where("kind", "=", "clickup")
+                .where("entity_type", "=", DESCOBRIR)
+                .orderBy("created_at", "desc")
+                .orderBy("id", "desc")
+                .limit(1)
+                .executeTakeFirst();
           return {
-            itens,
+            itens: itens.map(({ no_access, ...item }) => ({
+              ...item,
+              ...(no_access && { sem_acesso: true }),
+            })),
             situacoes,
             perdas: Number(perdas?.total ?? 0),
-            // A espera que o ClickUp pede é um trabalho novo, sem tentativa e sem erro. A que tem
-            // tentativa feita é a fila repetindo o que falhou.
-            esperando: esperas.some((e) => e.attempts === 0 && e.error_type === null),
+            // A que tem tentativa feita é a fila repetindo o que falhou.
+            esperando: novas.some((e) => jaRodaram.has(e.entity_id)),
             semResposta: esperas.some((e) => e.attempts > 0),
-            cargas: cargas.map((c) => ({ ...c, quantidade: Number(c.quantidade) })),
+            cargas: cargas.map(({ id, ...c }) => ({
+              ...c,
+              quantidade: Number(c.quantidade),
+              ...(adiadas.has(id) && { adiada: true }),
+            })),
             descobrindo: Boolean(descoberta),
             falhou: ultimaBusca?.status === "failed",
+            tarefas: Number(tarefas?.total ?? 0),
           };
         },
         montar: (dados) => dados,
@@ -786,6 +861,7 @@ export function criarClickupNoServidor(
             "space_id",
             "name",
             "selected",
+            "no_access",
             "loaded_at",
             "version",
             "changed_at",
@@ -861,30 +937,42 @@ export async function apagarParticipantesDasTarefas(contexto: Contexto, ids: rea
     .execute();
 }
 
-/** A composição abre uma leitura própria para a conta, independente da transação de Tarefas. */
+/** A cópia local do ClickUp, como origem da lista e do Painel. */
 export function origemDeTarefasClickUp(
   autorizadas: ConexoesAtivas,
-  ler: <T>(
-    conta: Pick<Contexto, "titular" | "fuso" | "agora">,
-    consulta: (contexto: Contexto) => Promise<T>,
-  ) => Promise<T>,
   operacoes?: Pick<PortasDaAlteracao["operacoes"], "emAberto">,
 ): OrigemDeTarefas {
   return {
     id: "clickup",
     nome: "ClickUp",
     comandoDeOrdem: "moverTarefaClickUp",
+    // Só lê o banco do serviço. Uma transação própria seguraria duas conexões por leitura, e
+    // com o pool cheio o ClickUp apareceria indisponível.
+    naTransacao: true,
     gravarPosicoes: (contexto, posicoes) => gravarPosicoesExternas(contexto, autorizadas, posicoes),
-    async listar(conta, sinal) {
+    async listar(conta) {
       if (!conta.doAplicativo) return [];
-      return ler(conta, async (contexto) => {
+      const { banco } = conta;
+      if (!banco) throw new Error("O ClickUp lê dentro da transação do pedido.");
+      const contexto = { ...conta, banco };
+      // Falha ou demora daqui não levam o resto da tela (ADR 0045). Um erro aborta a transação do
+      // pedido, e o ponto de volta a devolve. O prazo curto vale só aqui: voltar ao ponto repõe o
+      // anterior, também quando dá certo, e nada se perde porque é só leitura.
+      // Sem valores, o `pg` manda os dois comandos numa ida só.
+      await sql`SAVEPOINT origem_clickup; SET LOCAL statement_timeout = '2s'`.execute(banco);
+      try {
         const pendentes = operacoes
           ? new Set(await alvosDeDelegacoesPendentes(contexto, operacoes))
           : new Set<string>();
-        const resultado = await projetarTarefas(contexto, autorizadas, pendentes);
-        sinal.throwIfAborted();
-        return resultado;
-      });
+        return await projetarTarefas(contexto, autorizadas, pendentes);
+      } catch (erro) {
+        // Sai sem a cara de erro do banco: quem chama só deixa o ClickUp de fora.
+        throw new Error("O ClickUp não pôde ser lido.", { cause: erro });
+      } finally {
+        await sql`ROLLBACK TO SAVEPOINT origem_clickup; RELEASE SAVEPOINT origem_clickup`.execute(
+          banco,
+        );
+      }
     },
   };
 }
@@ -896,6 +984,8 @@ async function projetarTarefas(
   pendentes = new Set<string>(),
 ) {
   const linhas = await listarTarefas(contexto, autorizadas);
+  // Sem conta ligada, ou sem tarefa nela, não há o que projetar.
+  if (!linhas.length) return [];
   const situacoes = await contexto.banco
     .selectFrom("clickup_status_groups")
     .select(["connection_id", "workspace_id", "original_status", "local_group"])

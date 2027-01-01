@@ -48,7 +48,10 @@ test("a escolha de envio automático é explícita e pode ser desligada", async 
   });
   await app.abrir();
   if (casca === "next") await page.goto("/ajustes/timbro");
-  else await page.getByRole("link", { name: /minha conta/i }).click();
+  else {
+    await page.getByRole("link", { name: /minha conta/i }).click();
+    await page.locator('a[href="/ajustes/timbro"]').click();
+  }
   const secao = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Timbro", exact: true }) })

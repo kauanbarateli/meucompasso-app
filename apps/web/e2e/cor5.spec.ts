@@ -92,7 +92,7 @@ test("COR5 · caixa sobre Janela clara e escolha rotulada com erro", async ({
   await abrirIsolada(page, baseURL, info.project.name);
   await page.getByRole("button", { name: "Usar claro" }).click();
   const caixa = page.getByRole("checkbox", { name: "Seleção na Janela" });
-  await expect(caixa).toHaveCSS("border-top-color", "rgb(130, 143, 160)", { timeout: 1000 });
+  await expect(caixa).toHaveCSS("border-top-color", "rgb(119, 121, 128)", { timeout: 1000 });
   await page.keyboard.press("Tab");
   expect((await auditarPagina(page)).filter((a) => a.elemento === "input#selecao-janela")).toEqual(
     [],
@@ -125,7 +125,7 @@ test("COR5 · escolha em linha herda texto, tem rótulo acessível e foco visív
   });
   expect(medida).toMatchObject({
     tamanho: "14px",
-    linha: "19px",
+    linha: "20px",
     peso: "500",
     familiaIgual: true,
     icone: 16,

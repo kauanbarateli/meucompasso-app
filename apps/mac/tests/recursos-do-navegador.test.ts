@@ -51,8 +51,14 @@ const ATENDIDOS: {
     usos: {
       // O Drive usa a escolha nativa; os campos só existem no navegador.
       "modules/arquivos/interface.tsx": 2,
+      // Só a web monta o campo. No Mac, a porta da capa de livro abre o NSOpenPanel do Drive.
+      "modules/biblioteca/lib/escolha-de-capa.tsx": 1,
+      // Não é campo: o seletor dos controles do vídeo deixa de fora os de arquivo.
+      "modules/biblioteca/lib/video.tsx": 1,
       // Painel do sistema.
       "modules/financas/lib/janela-de-extrato.tsx": 1,
+      // Só a web monta o campo. No Mac, recorteNativo.escolher chama o NSOpenPanel do Drive.
+      "modules/painel/lib/topo.tsx": 1,
       // No app a janela mostra a escolha nativa (ADR 0097).
       "modules/projetos/lib/janela-da-capa.tsx": 1,
       // O app usa o recorte nativo (ADR 0097).
@@ -93,6 +99,10 @@ const ATENDIDOS: {
       "modules/agenda/lib/detalhe-externo.tsx": 1,
       "modules/arquivos/lib/pesquisa-gmail.tsx": 1,
       "modules/biblioteca/lib/janela.tsx": 1,
+      // Open Library, https: navegador padrão.
+      "modules/biblioteca/lib/escolha-de-capa.tsx": 1,
+      // A página da chave, https: navegador padrão. No app o formulário da chave nem aparece.
+      "modules/clickup/lib/ajuda-da-chave.tsx": 1,
       "modules/clickup/lib/busca-tela.tsx": 1,
       "modules/clickup/lib/publicar.tsx": 2,
       "modules/conexoes/lib/drive-google.tsx": 1,
@@ -109,8 +119,9 @@ const ATENDIDOS: {
     recurso: "levar a janela a outro endereço",
     padrao: /location\.(assign|replace)\(|location\.href\s*=(?!=)/g,
     usos: {
-      // Telas do próprio pacote.
-      "apps/mac/pacote/casca.tsx": 4,
+      // Telas do próprio pacote. Uma delas é a volta do Cofre ao primeiro acesso: endereço de
+      // tela recebe a mesma página do pacote (PacoteTests, com `/primeiro-acesso`).
+      "apps/mac/pacote/casca.tsx": 5,
       // Caminho só do navegador: no app a tela oferece "no navegador".
       "modules/agenda/lib/alterar-google.tsx": 1,
       "modules/agenda/lib/criar-google.tsx": 1,

@@ -94,7 +94,7 @@ import {
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
-import { Bloco, Botao } from "@app/ui";
+// novo-modulo: imports
 import {
   type ComponentProps,
   createContext,
@@ -103,9 +103,11 @@ import {
   useContext,
   useMemo,
 } from "react";
+import { comRetomada } from "../../web/telas/com-retomada.tsx";
 import { AjustesDaCapturaNoMac } from "./ajustes-captura.tsx";
 import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
+import { ConexoesNoMac } from "./conexoes.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 import { ExcluirContaNoMac } from "./excluir-conta.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
@@ -262,7 +264,13 @@ const SeuDiaDaCasca = () => {
     fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
   });
 };
-const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
+const TelaDaAgendaComAviso = () => {
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(telaDaAgenda.Tela, {
+    noEvento: NoEventoDaAgenda,
+    fusoInicial: pessoa?.fuso,
+  });
+};
 
 const ProjetosComEstudos = () =>
   createElement<ComponentProps<typeof TelaProjetos>>(TelaProjetos, {
@@ -356,17 +364,7 @@ export const CAPTURAS: TelaRegistrada = {
   Tela: TelaDasCapturas,
 };
 
-const PerfilNoMac = () =>
-  createElement(MeuPerfil, { Previa: PreviaNaTroca, somenteNavegador: true });
-
-const ConexoesNoMac = () => (
-  <Bloco titulo="Contas e conexões" icone="plug">
-    <p id="conexoes-no-navegador">Para conectar um serviço, abra Ajustes no navegador.</p>
-    <Botao variante="contorno" disabled aria-describedby="conexoes-no-navegador">
-      Conectar serviço pelo navegador
-    </Botao>
-  </Bloco>
-);
+const PerfilNoMac = comRetomada(() => <MeuPerfil Previa={PreviaNaTroca} somenteNavegador />);
 
 /** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
 export const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
@@ -412,17 +410,17 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Contas e conexões",
     icone: "plug",
     endereco: "/ajustes/conexoes",
-    lugar: { coluna: "larga", ordem: 1 },
-    precisaDeInternet: false,
+    lugar: { coluna: "larga", ordem: 3 },
+    precisaDeInternet: true,
     Secao: ConexoesNoMac,
   },
   {
     id: "excluir-conta",
     modulo: "conta",
     titulo: "Excluir minha conta",
-    icone: "lista",
+    icone: "excluir",
     endereco: "/ajustes/excluir-conta",
-    lugar: { coluna: "larga", ordem: 10 },
+    lugar: { coluna: "larga", ordem: 9 },
     precisaDeInternet: false,
     Secao: ExcluirContaNoMac,
   },
@@ -432,7 +430,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Timbro",
     icone: "permissao",
     endereco: "/ajustes/timbro",
-    lugar: { coluna: "larga", ordem: 9 },
+    lugar: { coluna: "larga", ordem: 5 },
     precisaDeInternet: true,
     Secao: AjustesDeTranscricao,
   },
@@ -442,7 +440,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Dispositivos",
     icone: "permissao",
     endereco: "/ajustes/dispositivos",
-    lugar: { coluna: "larga", ordem: 2 },
+    lugar: { coluna: "larga", ordem: 4 },
     precisaDeInternet: true,
     Secao: DispositivosDeTranscricao,
   },
@@ -452,7 +450,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Baixar meus dados",
     icone: "lista",
     endereco: "/ajustes/baixar-dados",
-    lugar: { coluna: "larga", ordem: 3 },
+    lugar: { coluna: "larga", ordem: 8 },
     precisaDeInternet: false,
     Secao: BaixarDadosNoMac,
   },
@@ -462,7 +460,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Aparência",
     icone: "aparencia",
     endereco: "/ajustes/aparencia",
-    lugar: { coluna: "larga", ordem: 4 },
+    lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: AparenciaComPerfil,
   },
@@ -472,7 +470,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Avisos",
     icone: "sino",
     endereco: "/ajustes/avisos",
-    lugar: { coluna: "larga", ordem: 5 },
+    lugar: { coluna: "larga", ordem: 2 },
     precisaDeInternet: true,
     Secao: AjustesDeAvisos,
   },
@@ -482,7 +480,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Alertas neste Mac",
     icone: "sino",
     endereco: "/ajustes/alertas",
-    lugar: { coluna: "estreita", ordem: 6 },
+    lugar: { coluna: "estreita", ordem: 3 },
     // É a escolha deste Mac, e vale sem rede.
     precisaDeInternet: false,
     Secao: AlertasDesteMac,
@@ -493,7 +491,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Widget neste Mac",
     icone: "aparencia",
     endereco: "/ajustes/widget-mac",
-    lugar: { coluna: "estreita", ordem: 8 },
+    lugar: { coluna: "estreita", ordem: 5 },
     precisaDeInternet: false,
     Secao: AjustesDoWidget,
   },
@@ -503,17 +501,18 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Captura neste Mac",
     icone: "lista",
     endereco: "/ajustes/captura-mac",
-    lugar: { coluna: "estreita", ordem: 7 },
+    lugar: { coluna: "estreita", ordem: 4 },
     precisaDeInternet: false,
     Secao: AjustesDaCapturaNoMac,
   },
+  // novo-modulo: ajustes
   {
     id: "inteligencia-artificial",
     modulo: "assistente",
     titulo: "Inteligência artificial",
     icone: "permissao",
     endereco: "/ajustes/inteligencia-artificial",
-    lugar: { coluna: "larga", ordem: 6 },
+    lugar: { coluna: "estreita", ordem: 6 },
     precisaDeInternet: true,
     Secao: SecaoDoAssistente,
   },
@@ -523,7 +522,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Atalhos do teclado",
     icone: "lista",
     endereco: "/ajustes/atalhos",
-    lugar: { coluna: "larga", ordem: 7 },
+    lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: SecaoDeAtalhos,
   },
@@ -533,7 +532,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Agentes conectados",
     icone: "permissao",
     endereco: "/ajustes/agentes",
-    lugar: { coluna: "estreita", ordem: 8 },
+    lugar: { coluna: "estreita", ordem: 7 },
     precisaDeInternet: true,
     Secao: AjustesDeAgentes,
   },
@@ -543,7 +542,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Áreas",
     icone: "lista",
     endereco: "/ajustes/areas",
-    lugar: { coluna: "larga", ordem: 8 },
+    lugar: { coluna: "larga", ordem: 7 },
     precisaDeInternet: true,
     Secao: AjustesDeAreas,
   },
@@ -553,7 +552,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Ajuda e suporte",
     icone: "informacao",
     endereco: "/ajustes/suporte",
-    lugar: { coluna: "estreita", ordem: 7 },
+    lugar: { coluna: "estreita", ordem: 8 },
     precisaDeInternet: false,
     // O app leva as telas no pacote: sem as páginas do serviço, a seção só prepara o texto.
     Secao: SecaoDeSuporte,
@@ -645,6 +644,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     icone: "biblioteca",
     Tela: TelaDaBiblioteca,
   },
+  // novo-modulo: telas
   {
     id: "drive",
     aceitaAssistente: true,

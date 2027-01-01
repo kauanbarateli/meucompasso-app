@@ -1,7 +1,17 @@
 /** O que é só da casca do Mac, e por isso não está no roteiro das duas. */
+
 import { expect, type Page, test } from "@playwright/test";
+import { abrirDestino } from "../../web/roteiro/abrir-destino.ts";
 
 const ANTERIOR = "Tarefa da conta anterior";
+
+test("primeiro acesso oferece a criação do primeiro registro no Mac", async ({ page }) => {
+  await page.goto("/primeiro-acesso");
+  await expect(
+    page.getByRole("heading", { name: "O que você quer organizar primeiro?" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tarefa", exact: true })).toBeVisible();
+});
 
 test("o dia e os prazos saem do relógio do serviço, e não do Mac", async ({ page }) => {
   // O Mac atrasado uma semana.
@@ -21,8 +31,10 @@ const lido = (page: import("@playwright/test").Page) =>
   expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
 
 test("Seu dia explica quando a Agenda está sem internet", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?agendaLenta=sim");
   await lido(page);
+  // A Agenda pode chegar depois das tarefas. Com ela ainda em voo, o foco não a lê de novo.
+  await expect(page.getByText("Nenhuma prioridade para hoje.")).toBeVisible();
   await page.evaluate(() => {
     const ponte = (
       window as unknown as {
@@ -68,7 +80,8 @@ test("vencido o prazo sem contato, a tela pede internet, e não uma entrada", as
   });
   const coberta = page.locator(".casca-sem-sessao");
   await expect(coberta).toContainText("Conecte à internet para continuar.");
-  await expect(coberta.getByRole("button", { name: "Entrar de novo" })).toHaveCount(0);
+  await expect(coberta.getByRole("button", { name: "Entrar pelo navegador" })).toHaveCount(0);
+  await expect(coberta.getByLabel("Senha", { exact: true })).toHaveCount(0);
 
   await page.evaluate(() => {
     window.ponteSimulada.semContato = false;
@@ -86,7 +99,7 @@ test("sem sessão a tela fica coberta, e o que estava escrito volta com a mesma 
   await expect(page.locator(".tarefas-de-hoje").getByText(ANTERIOR)).toBeVisible();
   await expect(page.locator(".seu-dia").getByText(ANTERIOR)).toBeVisible();
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
-  const campo = page.getByRole("dialog").getByRole("textbox").first();
+  const campo = page.getByLabel("O que você precisa fazer?");
   await campo.fill("Ainda por salvar");
 
   await perderASessao(page);
@@ -105,8 +118,50 @@ test("sem sessão a tela fica coberta, e o que estava escrito volta com a mesma 
   await page.evaluate(() => {
     window.ponteSimulada.semSessao = false;
   });
-  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
   await expect(campo).toBeVisible();
+  await expect(campo).toHaveValue("Ainda por salvar");
+});
+
+test("sem sessão, entra com a senha ali mesmo, sem perder o que estava escrito", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByLabel("O que você precisa fazer?");
+  await campo.fill("Ainda por salvar");
+
+  await perderASessao(page);
+  const coberta = page.locator(".casca-sem-sessao");
+  // O foco vai ao que aconteceu: quem digitava não escreve num campo sem ver.
+  await expect(coberta.getByText("A sessão acabou.")).toBeFocused();
+  await coberta.getByLabel("E-mail").fill("clara@exemplo.invalid");
+  const senha = coberta.getByLabel("Senha", { exact: true });
+  const entrar = coberta.getByRole("button", { name: "Entrar", exact: true });
+  await senha.fill("senha sintética errada");
+  await entrar.click();
+  await expect(coberta.getByRole("alert")).toHaveText("E-mail ou senha incorretos.");
+  await expect(senha).toHaveValue("");
+  await expect(campo).toBeHidden();
+
+  // A caminho, dá para desistir.
+  await page.evaluate(() => {
+    window.ponteSimulada.segurarEntrada = true;
+  });
+  await senha.fill("senha sintética certa");
+  await entrar.click();
+  await coberta.getByRole("button", { name: "Cancelar" }).click();
+  await expect(coberta.getByRole("button", { name: "Cancelar" })).toHaveCount(0);
+  await expect(senha).toHaveValue("");
+  await expect(campo).toBeHidden();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await senha.fill("senha sintética certa");
+  await entrar.click();
+  await expect(coberta).toHaveCount(0);
   await expect(campo).toHaveValue("Ainda por salvar");
 });
 
@@ -137,7 +192,7 @@ test("coberta, Voltar e Esc não fecham a janela, e o texto está lá quando a c
   await page.evaluate(() => {
     window.ponteSimulada.semSessao = false;
   });
-  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
   await expect(janela).toBeVisible();
   await expect(campo).toHaveValue("Ainda por salvar");
 
@@ -205,7 +260,7 @@ for (const { nome, primeiro } of ORDENS) {
     await page.evaluate(() => {
       window.ponteSimulada.semSessao = false;
     });
-    await page.getByRole("button", { name: "Entrar de novo" }).click();
+    await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
     await page.evaluate(() => window.ponteSimulada.acessar({ status: "conectado" }));
     await expect(textoNovo).toBeVisible();
     await voltar(page);
@@ -259,7 +314,7 @@ test("Voltar entre a resposta de Entrar de novo e a retirada da cobertura não f
       return resposta;
     };
   });
-  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
 
   await expect
     .poll(() => page.evaluate(() => document.documentElement.dataset.aindaCoberta))
@@ -284,7 +339,7 @@ test("coberta e sem janela aberta, Voltar não troca a tela por baixo do aviso",
   await page.evaluate(() => {
     window.ponteSimulada.semSessao = false;
   });
-  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
   await expect(page.getByRole("heading", { name: "Ajustes" }).first()).toBeVisible();
   // Descoberta, Voltar anda como antes.
   await page.goBack();
@@ -348,7 +403,7 @@ test("texto protegido numa tela, sem janela aberta, também segura a ida à entr
   await page.clock.install();
   await page.goto("/?acesso=conectado&telaDeTexto");
   await lido(page);
-  await page.getByRole("link", { name: "Texto de prova" }).first().click();
+  await abrirDestino(page, "/texto", "Texto de prova");
   const campo = page.getByLabel("Texto sintético");
   await campo.fill("Escrito na tela");
 
@@ -393,7 +448,7 @@ async function pedirDeNovo(
   await page.goto(endereco);
   await lido(page);
   if (rotulo === "Texto sintético") {
-    await page.getByRole("link", { name: "Texto de prova" }).first().click();
+    await abrirDestino(page, "/texto", "Texto de prova");
   } else await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   const campo = page.getByLabel(rotulo);
   await campo.fill("Escrito antes de a sessão acabar");
@@ -403,7 +458,7 @@ async function pedirDeNovo(
     window.ponteSimulada.acessar({ status: "pausado" });
   });
   await perderASessao(page);
-  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
   await expect(page.getByText("Continue no navegador. Esta tela espera a entrada.")).toBeVisible();
   await expect(campo).toBeHidden();
   return campo;
@@ -459,7 +514,7 @@ for (const alvo of ONDE_ESTA_O_TEXTO) {
     await page.getByRole("button", { name: "Cancelar" }).click();
 
     await expect(page.getByText("Você cancelou a entrada.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Entrar pelo navegador" })).toBeVisible();
     await expect(campo).toBeHidden();
     await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
     expect(await mesmaPagina(page)).toBe(true);
@@ -480,7 +535,7 @@ for (const alvo of ONDE_ESTA_O_TEXTO) {
       );
 
       await expect(page.getByText(frase)).toBeVisible();
-      await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Entrar pelo navegador" })).toBeVisible();
       await expect(campo).toBeHidden();
       await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
       expect(await mesmaPagina(page)).toBe(true);
@@ -569,7 +624,11 @@ test("aceite confirmado tira o aviso de Registrar leitura e põe o foco em Salva
 }) => {
   await page.goto("/");
   await lido(page);
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await page.getByRole("button", { name: "Adicionar livro" }).first().click();
   const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
   await cadastro.getByLabel("Título").fill("Livro sintético");
@@ -794,17 +853,17 @@ const titulo = (nome: string) => ({ name: nome, exact: true });
 
 test("entra pelo navegador, e no meio do caminho oferece tentar de novo", async ({ page }) => {
   await page.goto("/?acesso=entrada");
-  await expect(page.getByRole("heading", titulo("Entre na sua conta"))).toBeVisible();
+  await expect(page.getByRole("heading", titulo("Entrar"))).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
 
   await expect(page.getByRole("heading", titulo("Continue no navegador"))).toBeVisible();
   await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
   await page.getByRole("button", { name: "Cancelar" }).click();
-  await expect(page.getByRole("heading", titulo("Entre na sua conta"))).toBeVisible();
+  await expect(page.getByRole("heading", titulo("Entrar"))).toBeVisible();
 
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
   await expect(page.getByRole("heading", titulo("Continue no navegador"))).toBeVisible();
   // O navegador voltou: a janela descobre sozinha.
   await page.evaluate(() => window.ponteSimulada.acessar({ status: "conectado" }));
@@ -821,7 +880,7 @@ for (const [aviso, frase] of [
     await page.goto(`/?acesso=entrada&aviso=${aviso}`);
 
     await expect(page.getByText(frase)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Entrar pelo navegador" })).toBeVisible();
   });
 }
 
@@ -864,7 +923,7 @@ test("recusa com o acesso guardado cobre a tela, sem ir à entrada", async ({ pa
     window.dispatchEvent(new Event("focus"));
   });
   await expect(aviso).toBeVisible();
-  await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrar pelo navegador" })).toBeVisible();
 
   await page.evaluate(() => {
     window.ponteSimulada.semSessao = false;
@@ -945,6 +1004,9 @@ test.describe("versão nova", () => {
 
     await page.evaluate(achada);
     await expect(page.getByText("A versão 0.2.0 está disponível.")).toBeVisible();
+    const menu = await page.locator(".menu:has(.navegador)").boundingBox();
+    const aviso = await page.locator(".casca-atualizacao").boundingBox();
+    expect(aviso?.x).toBeGreaterThanOrEqual((menu?.x ?? 0) + (menu?.width ?? 0));
     await page.getByRole("button", { name: "Depois" }).click();
     await expect(page.getByRole("button", { name: "Atualizar" })).toHaveCount(0);
   });
@@ -999,6 +1061,11 @@ test.describe("sair da conta", () => {
     expect(await page.evaluate(pedirSaida)).toBe(false);
     const saida = page.locator(".casca-saida");
     await expect(saida.getByRole("heading")).toHaveText("2 mudanças ainda não foram enviadas");
+    await expect(saida).toHaveAccessibleName("Sair da conta");
+    const caixa = await saida.boundingBox();
+    expect(
+      Math.abs((caixa?.x ?? 0) * 2 + (caixa?.width ?? 0) - (page.viewportSize()?.width ?? 0)),
+    ).toBeLessThan(2);
     await expect(saida.getByRole("heading")).toBeFocused();
 
     await saida.getByRole("button", { name: "Descartar e sair" }).click();
@@ -1305,4 +1372,370 @@ test("com o serviço deste Mac parado, o Timbro diz isso e guarda a pergunta", a
   await janela.getByRole("button", { name: "Outra pergunta" }).click();
 
   await expect(pergunta).toHaveValue("O que vence amanhã?");
+});
+
+test("confirmar o e-mail: o app abre o navegador, diz onde está a caixa e o aviso sai ao voltar", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(globalThis, "__servicoDesteMac", { value: true }),
+  );
+  await page.goto("/?acesso=conectado");
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso.getByText("no navegador, em Meu perfil")).toBeVisible();
+  await expect(aviso.getByText("caixa de e-mail desta máquina")).toBeVisible();
+
+  await aviso.getByRole("button", { name: "Confirmar no navegador" }).click();
+  expect(await page.evaluate(() => window.ponteSimulada.pedidos)).toContain(
+    "abrirConfirmacaoDeEmail",
+  );
+
+  // Confirmado no navegador: a janela volta ao foco e o aviso sai sem a pessoa fazer nada.
+  await page.evaluate(() => {
+    type Mensagem = { type: string; name?: string };
+    type Ponte = { postMessage(mensagem: Mensagem): Promise<{ data?: object }> };
+    const { ponte } = (window as unknown as { webkit: { messageHandlers: { ponte: Ponte } } })
+      .webkit.messageHandlers;
+    const pedir = ponte.postMessage.bind(ponte);
+    ponte.postMessage = async (mensagem) => {
+      const resposta = await pedir(mensagem);
+      return mensagem.type === "consultar" && mensagem.name === "minhaConta"
+        ? { ...resposta, data: { ...resposta.data, emailConfirmado: true } }
+        : resposta;
+    };
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toHaveCount(0);
+});
+
+test("serviço sem envio de e-mail: o aviso não manda confirmar no navegador", async ({ page }) => {
+  await page.goto("/?acesso=conectado&envio=desligado");
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso).toContainText("Ainda não enviamos e-mail.");
+  await expect(aviso.getByRole("button", { name: "Confirmar no navegador" })).toHaveCount(0);
+  await expect(aviso.getByText("no navegador, em Meu perfil")).toHaveCount(0);
+});
+
+const PERMISSAO_DO_CLICKUP = {
+  id: "consultar_tarefas",
+  nome: "Consultar tarefas atribuídas a mim",
+};
+const CLICKUP = {
+  servico: "clickup",
+  nome: "ClickUp",
+  descricao: "Tarefas atribuídas a mim",
+  icone: "plug",
+  entrada: "chave",
+  permissoes: [PERMISSAO_DO_CLICKUP],
+};
+const CONTA_DO_CLICKUP = {
+  ...CLICKUP,
+  id: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a41",
+  version: 1,
+  rotulo: "Conta sintética 1",
+  situacao: "conectado",
+  motivo: null,
+  acesso: "consultar",
+  permissoes: [{ ...PERMISSAO_DO_CLICKUP, concedida: true }],
+  conectadaEm: "2026-12-27T15:00:00.000Z",
+  atualizadaEm: null,
+};
+const item = (kind: string, id: string, external_id: string, name: string) => ({
+  id: `0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a${id}`,
+  workspace_id: "9001",
+  kind,
+  external_id,
+  space_id: kind === "workspace" ? "" : "s1",
+  name,
+  selected: kind !== "workspace",
+  loaded_at: "2026-12-27T15:00:00.000Z",
+  version: 1,
+});
+const CATALOGO = {
+  itens: [
+    item("workspace", "42", "9001", "Área sintética"),
+    item("space", "43", "s1", "Espaço sintético"),
+    item("list", "44", "l1", "Lista sintética"),
+  ],
+  situacoes: [],
+  cargas: [],
+  perdas: 0,
+  descobrindo: false,
+  esperando: false,
+  semResposta: false,
+  falhou: false,
+};
+
+type JanelaDasContas = Window & {
+  contasSinteticas: object[];
+  comandosSinteticos: string[];
+  mudancasSinteticas: unknown[];
+  chavesSinteticas: unknown[];
+  semInternetNaChave?: boolean;
+};
+const CHAVE_SINTETICA = "pk_0000000_SINTETICAFALSA0000000000";
+const CONECTAR = "Conectar e trazer minhas tarefas";
+
+/** O serviço deste caso: o ClickUp por chave, as contas que o teste puser e o que foi pedido. */
+async function comClickUpNoServico(page: Page, catalogo: object = CATALOGO) {
+  await page.evaluate(
+    ({ servico, conta, catalogo }) => {
+      type Mensagem = {
+        type: string;
+        name?: string;
+        input?: unknown;
+        operation?: {
+          command: string;
+          operation_id: string;
+          entity_id: string;
+          changes: unknown;
+        };
+      };
+      type Ponte = { postMessage(mensagem: Mensagem): Promise<unknown> };
+      const janela = window as unknown as JanelaDasContas & {
+        webkit: { messageHandlers: { ponte: Ponte } };
+      };
+      janela.contasSinteticas = [];
+      janela.comandosSinteticos = [];
+      janela.mudancasSinteticas = [];
+      janela.chavesSinteticas = [];
+      const { ponte } = janela.webkit.messageHandlers;
+      const pedir = ponte.postMessage.bind(ponte);
+      const feito = { contract: "ponte-mac/v1", ok: true };
+      ponte.postMessage = async (mensagem) => {
+        if (mensagem.type === "consultar" && mensagem.name === "contasConectadas") {
+          const conexoes = janela.contasSinteticas;
+          return { ...feito, data: { servicos: [servico], conexoes, conectando: [] } };
+        }
+        if (mensagem.type === "consultar" && mensagem.name === "catalogoClickUp")
+          return { ...feito, data: catalogo };
+        if (mensagem.type === "conectarPorChave") {
+          if (janela.semInternetNaChave)
+            return {
+              contract: "ponte-mac/v1",
+              ok: false,
+              error: { code: "sem_internet", message: "Essa ação precisa de internet." },
+            };
+          janela.chavesSinteticas.push(mensagem.input);
+          janela.contasSinteticas = [conta];
+          const data = { situacao: "conectada", conexao: conta.id, rotulo: conta.rotulo };
+          return { ...feito, data };
+        }
+        const operacao = mensagem.operation;
+        if (mensagem.type !== "enviar" || !operacao) return pedir(mensagem);
+        janela.comandosSinteticos.push(operacao.command);
+        janela.mudancasSinteticas.push(operacao.changes);
+        const { operation_id, entity_id } = operacao;
+        const receipt = { operation_id, entity_id, result: "applied", code: null, message: null };
+        return { ...feito, receipt: { ...receipt, version: 2 } };
+      };
+      window.dispatchEvent(new Event("focus"));
+    },
+    { servico: CLICKUP, conta: CONTA_DO_CLICKUP, catalogo },
+  );
+}
+const vezesQueAbriuONavegador = (page: Page) =>
+  page.evaluate(
+    () => window.ponteSimulada.pedidos.filter((tipo) => tipo === "abrirConexoes").length,
+  );
+const comandos = (page: Page) =>
+  page.evaluate(() => (window as unknown as JanelaDasContas).comandosSinteticos);
+const chavesEnviadas = (page: Page) =>
+  page.evaluate(() => (window as unknown as JanelaDasContas).chavesSinteticas);
+const ligarContaSintetica = (page: Page) =>
+  page.evaluate((conta) => {
+    (window as unknown as JanelaDasContas).contasSinteticas = [conta];
+    window.dispatchEvent(new Event("focus"));
+  }, CONTA_DO_CLICKUP);
+const campoDaChave = (page: Page) =>
+  page.getByRole("dialog").getByLabel("Chave do ClickUp", { exact: true });
+
+async function abrirOCampoDaChave(page: Page) {
+  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "ClickUp", exact: true }).click();
+}
+
+test("ClickUp no app: um campo e um botão ligam a conta, sem abrir o navegador", async ({
+  page,
+}) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  // Ajustes mostra outras frases do navegador, a da exclusão e a do e-mail: aqui conta a da conexão.
+  await expect(page.getByText(/A conexão.* é feita no navegador/)).toHaveCount(0);
+
+  await abrirOCampoDaChave(page);
+  await campoDaChave(page).fill(CHAVE_SINTETICA);
+  await page.getByRole("dialog").getByRole("button", { name: CONECTAR, exact: true }).click();
+
+  const janela = page.getByRole("dialog", { name: "ClickUp" });
+  await expect(janela.getByRole("button", { name: "Trocar chave" })).toBeVisible();
+  expect(await chavesEnviadas(page)).toEqual([
+    { servico: "clickup", chave: CHAVE_SINTETICA, permissoes: ["consultar_tarefas"], trazer: true },
+  ]);
+  expect(await vezesQueAbriuONavegador(page)).toBe(0);
+  // Depois de enviada, a chave não fica na página, no endereço nem no armazenamento dela.
+  expect(await page.content()).not.toContain("SINTETICAFALSA");
+  expect(page.url()).not.toContain("SINTETICAFALSA");
+  expect(
+    await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])),
+  ).not.toContain("SINTETICAFALSA");
+});
+
+test("ClickUp no app: sem internet, diz o que conferir e deixa o que foi colado", async ({
+  page,
+}) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  await page.evaluate(() => {
+    (window as unknown as JanelaDasContas).semInternetNaChave = true;
+  });
+
+  await abrirOCampoDaChave(page);
+  await campoDaChave(page).fill(CHAVE_SINTETICA);
+  await page.getByRole("dialog").getByRole("button", { name: CONECTAR, exact: true }).click();
+
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("internet");
+  await expect(campoDaChave(page)).toHaveValue(CHAVE_SINTETICA);
+  expect(await chavesEnviadas(page)).toEqual([]);
+});
+
+test("ClickUp no app: a primeira configuração leva direto ao campo da chave", async ({ page }) => {
+  await page.goto("/primeiro-acesso?configuracao=nova");
+  await comClickUpNoServico(page);
+  await page.getByRole("button", { name: "Vamos começar", exact: true }).click();
+  await page.getByRole("button", { name: "Usar só o nome", exact: true }).click();
+  await page.getByRole("button", { name: "Decidir depois", exact: true }).click();
+  await page.getByRole("button", { name: /^ClickUp/ }).click();
+
+  await expect(campoDaChave(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/ajustes\/conexoes$/);
+  expect(await vezesQueAbriuONavegador(page)).toBe(0);
+});
+
+test("ClickUp no app: a conta ligada no site aparece ao voltar", async ({ page }) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  await expect(page.getByText("Nenhum serviço conectado.")).toBeVisible();
+
+  await ligarContaSintetica(page);
+
+  await expect(page.getByRole("button", { name: /ClickUp · Conta sintética 1/ })).toBeVisible();
+});
+
+test("ClickUp no app: a conta ligada é cuidada aqui, até a chave nova", async ({ page }) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page);
+  await ligarContaSintetica(page);
+  await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
+  const janela = page.getByRole("dialog", { name: "ClickUp" });
+
+  await janela.getByRole("button", { name: "Atualizar agora" }).click();
+  await expect.poll(() => comandos(page)).toContain("iniciarCargaClickUp");
+  await janela.getByText("Filtrar por espaço ou lista").click();
+  await janela.getByRole("checkbox", { name: "Lista sintética" }).click();
+  await expect.poll(() => comandos(page)).toContain("escolherListaClickUp");
+  await janela.getByRole("button", { name: "Trocar chave" }).click();
+  await campoDaChave(page).fill(CHAVE_SINTETICA);
+  await page.getByRole("dialog").getByRole("button", { name: "Trocar chave" }).click();
+  // Trocar a chave não refaz a escolha: vai sem o pedido de trazer tudo.
+  await expect
+    .poll(() => chavesEnviadas(page))
+    .toEqual([
+      {
+        servico: "clickup",
+        chave: CHAVE_SINTETICA,
+        permissoes: ["consultar_tarefas"],
+        reconectar: CONTA_DO_CLICKUP.id,
+      },
+    ]);
+  expect(await vezesQueAbriuONavegador(page)).toBe(0);
+  await janela.getByRole("button", { name: "Desconectar", exact: true }).click();
+  // A janela é a mesma, mas passa a se chamar pelo que pergunta.
+  await page
+    .getByRole("dialog", { name: "Desconectar serviço" })
+    .getByRole("button", { name: "Confirmar desconexão" })
+    .click();
+  await expect.poll(() => comandos(page)).toContain("desconectarServico");
+});
+
+test("ClickUp no app: conta ligada sem escolha traz as tarefas com um botão", async ({ page }) => {
+  await page.goto("/ajustes/conexoes");
+  await comClickUpNoServico(page, { ...CATALOGO, itens: [] });
+  await ligarContaSintetica(page);
+  await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
+  const janela = page.getByRole("dialog", { name: "ClickUp" });
+
+  await janela.getByRole("button", { name: "Trazer minhas tarefas" }).click();
+
+  await expect.poll(() => comandos(page)).toEqual(["descobrirClickUp"]);
+  expect(
+    await page.evaluate(() => (window as unknown as JanelaDasContas).mudancasSinteticas),
+  ).toEqual([{ connection_id: { next: CONTA_DO_CLICKUP.id }, trazer: { next: true } }]);
+});
+
+test("busca: com o Enter antes da resposta, o endereço de fora abre no Enter seguinte", async ({
+  page,
+}) => {
+  await page.goto("/?acesso=conectado");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  const janela = page.getByRole("dialog", { name: /^Buscar no / });
+  await page.evaluate(() => {
+    type Mensagem = { type: string; name?: string };
+    type Ponte = { postMessage(mensagem: Mensagem): Promise<unknown> };
+    const janela = window as unknown as {
+      webkit: { messageHandlers: { ponte: Ponte } };
+      soltarBusca?: () => void;
+    };
+    const { ponte } = janela.webkit.messageHandlers;
+    const pedir = ponte.postMessage.bind(ponte);
+    const solta = new Promise<void>((pronto) => {
+      janela.soltarBusca = pronto;
+    });
+    const achado = {
+      grupos: [
+        {
+          tipo: "arquivo_google",
+          nome: "Arquivos do Google Drive",
+          destino: { tela: "/arquivos", parametro: "arquivo" },
+          mais: false,
+          itens: [
+            {
+              id: "00000000-0000-4000-8000-000000000001",
+              endereco: "https://exemplo.invalid/documento",
+              titulo: [{ texto: "Documento sintético", destaque: false }],
+              trecho: [],
+              origem: null,
+            },
+          ],
+        },
+      ],
+      desativados: [],
+      preparando: false,
+      incompleta: false,
+    };
+    ponte.postMessage = async (mensagem) => {
+      if (mensagem.type !== "consultar" || mensagem.name !== "buscar") return pedir(mensagem);
+      await solta;
+      return { contract: "ponte-mac/v1", ok: true, data: achado };
+    };
+  });
+  const abertas: string[] = [];
+  page.on("popup", (nova) => abertas.push(nova.url()));
+
+  await page.getByRole("combobox", { name: "Buscar no aplicativo" }).fill("documento");
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => (window as unknown as { soltarBusca(): void }).soltarBusca());
+
+  // Nada abre sozinho: a janela fica, com o achado escolhido, e diz o que fazer.
+  await expect(janela.getByRole("option", { name: /Documento sintético/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(janela.getByText("Aperte Enter de novo para abrir.").first()).toBeVisible();
+  expect(abertas).toEqual([]);
+
+  const nova = page.waitForEvent("popup");
+  await page.keyboard.press("Enter");
+  await nova;
+  await expect(janela).toBeHidden();
 });

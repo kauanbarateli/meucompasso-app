@@ -7,7 +7,8 @@ test("no Mac a Agenda informa a falta de internet e guarda o rascunho até salva
   const bloco = page.locator(".bloco").filter({
     has: page.getByRole("heading", { name: "Agenda", exact: true }),
   });
-  await expect(bloco.getByRole("link", { name: "Ver agenda" })).toBeVisible();
+  // O link já aparece no esqueleto; os dias só vêm com a semana lida.
+  await expect(bloco.getByRole("list", { name: "Dias da semana" })).toBeVisible();
 
   async function ligarInternet(ligada: boolean) {
     await page.evaluate((ligada) => {

@@ -5,6 +5,7 @@ import {
   CANAIS,
   type ComandoComImpedimento,
   type Contexto,
+  consultaDeFora,
   definirServidor,
   type Entidade,
   type FonteDeBusca,
@@ -16,6 +17,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import {
   alteracaoDeObra,
+  buscaDeCapas,
   correcaoDeLeitura,
   exclusaoDeAssistido,
   exclusaoDeLeitura,
@@ -31,7 +33,15 @@ import {
   restauracaoDeObra,
 } from "./contrato.ts";
 import { SITUACOES } from "./lib/assistir.ts";
+import { type CatalogoDeCapas, enderecoDaCapa } from "./lib/capas.ts";
 import { filme, livro, registroAssistido, registroDeLeitura, serie } from "./lib/entidades.ts";
+import {
+  alterarCapaDoLivro,
+  apagarFotosDaConta,
+  fotosDeLivros,
+  limparFotos,
+  soltarFoto,
+} from "./lib/foto-servidor.ts";
 import { inventario } from "./lib/inventario.ts";
 import {
   carregarBiblioteca,
@@ -50,6 +60,7 @@ import {
   type PortaDeNotas,
   vinculosDaObra,
 } from "./lib/notas.ts";
+import { criarSessaoDeLeitura } from "./lib/sessao.ts";
 import {
   camposDoLivro,
   diaDoRegistro,
@@ -84,7 +95,7 @@ const criarLivro: ComandoComImpedimento = {
   capacidade: ESCREVER,
   campos: novoLivro,
   impedimento: impedirNovoLivro,
-  sigilosos: ["title", "author", "edition"],
+  sigilosos: ["title", "author", "edition", "cover_id"],
 };
 
 /** Só para desfazer um cadastro em que nada mais aconteceu. */
@@ -94,6 +105,7 @@ const livroRecemCadastrado: Entidade = {
     const banco = tabelas(contexto);
     // Sem cascata: o vínculo com nota sai antes da obra. A nota fica.
     await apagarVinculosDaObra(contexto, id);
+    await soltarFoto(contexto, id);
     await banco
       .deleteFrom("progress_entries")
       .where("owner_id", "=", contexto.titular)
@@ -243,8 +255,10 @@ const alterarObra: ComandoComImpedimento = {
   entidade: livro,
   capacidade: ESCREVER,
   campos: alteracaoDeObra,
+  // A foto e a reserva podem ter mudado mesmo com o mesmo número da Open Library.
+  exigeVersaoVista: (campos) => campos.cover_id !== undefined,
   impedimento: impedirAlteracaoDeObra,
-  sigilosos: ["title"],
+  sigilosos: ["title", "cover_id"],
 };
 const excluirObra: ComandoComImpedimento = {
   operacao: "editar",
@@ -271,6 +285,7 @@ const canais = {
 
 const camposDaObra = [
   ...camposDoLivro,
+  "pending_photo_id",
   "kind",
   "page_limit",
   "release_year",
@@ -282,6 +297,7 @@ const camposDaObra = [
   "changed_at",
   "changed_channel",
   "deleted_at",
+  "reading_session",
 ] as const;
 
 const camposDoHistorico = [
@@ -311,7 +327,8 @@ const livrosNaCopia = parteDaContaPorId(
     leitura: {
       titulo: "Livros, filmes e séries",
       arquivo: "livros",
-      omitir: ["page_limit"],
+      // A reserva vai no JSON, mas só a foto aplicada aponta para um arquivo na cópia.
+      omitir: ["page_limit", "pending_photo_id"],
       campos: {
         title: { rotulo: "Título" },
         author: { rotulo: "Autor" },
@@ -331,6 +348,9 @@ const livrosNaCopia = parteDaContaPorId(
           },
         },
         status_at: { rotulo: "Situação escolhida em", formato: "instante" },
+        cover_id: { rotulo: "Capa escolhida na Open Library" },
+        photo_id: { rotulo: "Foto da capa", formato: "arquivo-da-copia" },
+        reading_session: { rotulo: "Leitura em andamento" },
         kind: {
           rotulo: "Tipo",
           codigos: ["book", "series", "film"],
@@ -461,22 +481,48 @@ const notasDasObrasNaCopia = parteDaContaPorId(
 export interface DependenciasDaBiblioteca {
   /** O tipo "nota" do registro de vinculáveis, quando este titular o alcança. */
   notas: PortaDeNotas;
+  /** Sem ele, a busca de capas fica desligada e nada sai do servidor. */
+  capas?: CatalogoDeCapas;
 }
 
-export function criarBibliotecaNoServidor({ notas }: DependenciasDaBiblioteca) {
+/** Sai para o serviço de fora só o que veio em `buscaDeCapas`: nada da pessoa nem da sessão. */
+const procurarCapas = (capas: CatalogoDeCapas | undefined) =>
+  consultaDeFora({
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: ESCREVER,
+    entrada: buscaDeCapas,
+    async deFora(_ler, pedido, contar) {
+      if (!capas) return { situacao: "desligada", capas: [] };
+      try {
+        const achadas = await capas.procurar(pedido);
+        contar(achadas.length);
+        return {
+          situacao: "ok",
+          capas: achadas.map((capa) => ({ ...capa, preview: enderecoDaCapa(capa.cover_id) })),
+        };
+      } catch {
+        return { situacao: "indisponivel", capas: [] };
+      }
+    },
+  });
+
+export function criarBibliotecaNoServidor({ notas, capas }: DependenciasDaBiblioteca) {
   const vinculos = criarNotasDasObras(notas, LER, ESCREVER);
+  const sessao = criarSessaoDeLeitura(LER, ESCREVER);
   return definirServidor({
     id: "biblioteca",
     desativacao: SO_COMANDOS_E_BLOCOS,
     vinculaveis: [livroVinculavel, serieVinculavel, filmeVinculavel],
     busca: { fontes: [naBusca] },
     inventario,
+    finalidadesDeArquivo: fotosDeLivros,
     rotulosDeCapacidade: {
       [LER]: "Ler a biblioteca",
       [ESCREVER]: "Cadastrar livros, filmes e séries e registrar o progresso",
     },
     comandos: {
       criarLivro,
+      alterarCapaDoLivro,
       desfazerCadastroDeLivro,
       registrarLeitura,
       corrigirRegistroDeLeitura,
@@ -490,9 +536,12 @@ export function criarBibliotecaNoServidor({ notas }: DependenciasDaBiblioteca) {
       excluirObra,
       desfazerExclusaoDeObra,
       ...vinculos.comandos,
+      ...sessao.comandos,
     },
     consultas: {
       ...vinculos.consultas,
+      ...sessao.consultas,
+      procurarCapas: procurarCapas(capas),
       estanteDaBiblioteca: {
         capacidade: LER,
         entrada: z.strictObject({}),
@@ -503,7 +552,12 @@ export function criarBibliotecaNoServidor({ notas }: DependenciasDaBiblioteca) {
         capacidade: LER,
         entrada: z.strictObject({}),
         carregar: carregarBiblioteca,
-        montar: montarBiblioteca,
+        montar: capas
+          ? (linhas: Awaited<ReturnType<typeof carregarBiblioteca>>) => ({
+              ...montarBiblioteca(linhas),
+              busca_de_capas: true,
+            })
+          : montarBiblioteca,
       },
       leituraAtual: {
         capacidade: LER,
@@ -551,6 +605,7 @@ export function criarBibliotecaNoServidor({ notas }: DependenciasDaBiblioteca) {
           .where("owner_id", "=", contexto.titular)
           .execute();
         await banco.deleteFrom("works").where("owner_id", "=", contexto.titular).execute();
+        await apagarFotosDaConta(contexto);
       },
     },
     excluidos: {
@@ -558,6 +613,7 @@ export function criarBibliotecaNoServidor({ notas }: DependenciasDaBiblioteca) {
       async apagarAnteriores(contexto, ate) {
         // O contador antes das linhas, na ordem de todo comando.
         await travarContadorDeMudancas(contexto);
+        await limparFotos(contexto);
         const banco = tabelas(contexto);
         await anotarNoDiario(contexto, await apagarVinculosVencidos(contexto, ate));
         await banco

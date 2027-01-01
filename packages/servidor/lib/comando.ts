@@ -6,6 +6,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Id, identificador } from "@app/base/identificadores";
+import { MENSAGENS_DO_RECIBO as MENSAGENS } from "@app/base/recibo";
 import { diaCivilDe, instante } from "@app/base/tempo";
 import { sql } from "kysely";
 import { instanteDaAcao } from "../atividade.ts";
@@ -97,13 +98,6 @@ type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
     /** O registro nasce aqui: o identificador dele passa a usado. */
     criou?: true;
   };
-
-const MENSAGENS = {
-  invalido: "Confira os campos e tente de novo.",
-  nao_encontrado: "Registro não encontrado.",
-  operacao_anterior_sem_efeito: "A alteração anterior não foi aplicada. Escolha o que manter.",
-  versao_antiga: "Este registro mudou em outro lugar. Nada foi gravado por cima.",
-} as const;
 
 const recusado = (code: "invalido" | "nao_encontrado", message?: string): Decisao => ({
   result: "rejected",

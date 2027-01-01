@@ -323,7 +323,25 @@ it("B não vê a regra de A, nem a muda, nem gera dela", async () => {
       ...(comando === "mudarRepeticao" && { observed_version: 1 }),
       changes,
     });
-    expect(resposta.corpo.receipt.result, comando).toBe("rejected");
+    const idAusente = ambiente.novoId();
+    const changesAusentes =
+      comando === "dividirRepeticao"
+        ? { ...changes, previous_id: { next: idAusente } }
+        : comando === "gerarOcorrencia"
+          ? { ...changes, series_id: { next: idAusente } }
+          : changes;
+    const ausente = await b.comando(comando, {
+      entity_id: comando === "mudarRepeticao" ? idAusente : ambiente.novoId(),
+      ...(comando === "mudarRepeticao" && { observed_version: 1 }),
+      changes: changesAusentes,
+    });
+    expect(resposta.status, comando).toBe(ausente.status);
+    expect(ausente.corpo.receipt.result, comando).toBe("rejected");
+    expect(ausente.corpo.receipt.code, comando).toBeTruthy();
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: ausente.corpo.receipt.code,
+    });
   }
   expect((await previsao(b)).receber).toEqual([]);
   expect((await ocorrencias(serie)).map(({ valor }) => valor)).toEqual(Array(12).fill(11_990));

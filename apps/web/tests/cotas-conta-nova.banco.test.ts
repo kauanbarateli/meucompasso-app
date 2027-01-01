@@ -1,6 +1,7 @@
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -34,7 +35,7 @@ async function conta() {
         email: `${crypto.randomUUID()}@exemplo.invalid`,
         senha: "trilha-sintetica-original",
         fuso: "UTC",
-        aceite: { privacidade: 1, termos: 1 },
+        aceite: textosAtuais(),
       }),
     }),
   );
@@ -87,7 +88,11 @@ it("conta nova aceita duas gravações, repete recibo e limita a terceira", asyn
   expect((await enviar(pessoa, primeiro)).status).toBe(200);
   expect((await enviar(pessoa, comando())).status).toBe(200);
   expect((await enviar(pessoa, primeiro)).status).toBe(200);
-  expect((await enviar(pessoa, comando())).status).toBe(429);
+  const recusada = await enviar(pessoa, comando());
+  expect(recusada.status).toBe(429);
+  const corpo = await recusada.json();
+  expect(corpo.error.code).toBe("limite_gravacoes_conta_nova");
+  expect(corpo.error.message).toMatch(/limite diário de gravações.*em até [1-9][0-9]* minutos?\./);
   await ambiente.comoAdmin(
     "UPDATE accounts SET created_at = clock_timestamp() - interval '8 days' WHERE owner_id = $1",
     [pessoa.titular],

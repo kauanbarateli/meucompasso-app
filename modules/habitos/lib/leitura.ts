@@ -24,7 +24,12 @@ export async function habitosDoTitular(contexto: Contexto, id?: Id): Promise<Hab
 
   const metas = await banco
     .selectFrom("habit_goals")
-    .select(["habit_id", "weekly_target", sql<DiaCivil>`effective_from::text`.as("desde")])
+    .select([
+      "habit_id",
+      "weekly_target",
+      "week_days",
+      sql<DiaCivil>`effective_from::text`.as("desde"),
+    ])
     .where("owner_id", "=", titular)
     .$if(id !== undefined, (consulta) => consulta.where("habit_id", "=", id as Id))
     .execute();
@@ -63,7 +68,11 @@ export async function habitosDoTitular(contexto: Contexto, id?: Id): Promise<Hab
       inicio: habito.started_on,
       metas: metas
         .filter((meta) => meta.habit_id === habito.id)
-        .map((meta) => ({ desde: meta.desde, vezes: meta.weekly_target })),
+        .map((meta) => ({
+          desde: meta.desde,
+          vezes: meta.weekly_target,
+          ...(meta.week_days > 0 && { escolhidos: meta.week_days }),
+        })),
       marcas: marcas.filter((marca) => marca.habit_id === habito.id).map((marca) => marca.dia),
       paradas: paradas
         .filter((parada) => parada.habit_id === habito.id)

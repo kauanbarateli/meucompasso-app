@@ -1,6 +1,6 @@
 import { lerProduto } from "@app/base/produto";
+import { CascaDaEntrada } from "@app/conta/interface";
 import { Bloco, Botao } from "@app/ui";
-import { CascaDaEntrada } from "../../telas/entrada.tsx";
 
 export const metadata = { referrer: "no-referrer" };
 

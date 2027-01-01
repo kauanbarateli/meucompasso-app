@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { abrirDestino } from "../../web/roteiro/abrir-destino.ts";
 
 test("Estudos informa a falta de cópia no Mac sem internet e retoma quando ela volta", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.locator('nav a[href="/estudos"]').first().click();
+  await abrirDestino(page, "/estudos");
   await page.getByRole("button", { name: "Novo curso" }).click();
   const curso = page.getByRole("dialog", { name: "Novo curso" });
   await curso.getByLabel("Nome do curso").fill("Curso sintético");
@@ -23,7 +24,7 @@ test("Estudos informa a falta de cópia no Mac sem internet e retoma quando ela 
     window.ponteSimulada.semInternet = true;
   });
   await page.locator('nav a[href="/tarefas"]').first().click();
-  await page.locator('nav a[href="/estudos"]').first().click();
+  await abrirDestino(page, "/estudos");
   await expect(bloco.getByRole("alert")).toContainText("Sem internet");
   await page.evaluate(() => {
     window.ponteSimulada.semInternet = false;

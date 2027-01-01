@@ -21,6 +21,7 @@ export interface ProjetoGuardado {
   description?: string;
   archived: boolean;
   cover_id: string | null;
+  cover_scene?: string | null;
   pending_cover_id: string | null;
   created_at: Date | string;
 }
@@ -71,6 +72,7 @@ function resumo(
     descricao: projeto.description ?? "",
     arquivado: projeto.archived,
     capa_id: projeto.cover_id,
+    ...(projeto.cover_scene && { cena: projeto.cover_scene }),
     capa_pendente_id: projeto.pending_cover_id,
     folhas: selecionarFolhas(tarefas).map(({ id, title }) => ({ id, title })),
     progresso: progressoDoProjeto(

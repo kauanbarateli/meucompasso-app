@@ -4,6 +4,7 @@ import { type DiaCivil, instante } from "@app/base/tempo";
 import type { Canal, Contexto } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import type { Categoria, Conta } from "../dominio.ts";
+import { preferenciaDeValores } from "./privacidade.ts";
 import { tabelas } from "./tabelas.ts";
 
 export interface ContaGuardada extends Conta {
@@ -109,5 +110,8 @@ export const contasParaAvisos = {
   },
   async nomes(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<string, string>> {
     return new Map((await contasDoTitular(contexto, { ids })).map(({ id, nome }) => [id, nome]));
+  },
+  async valoresAVista(contexto: Contexto) {
+    return !(await preferenciaDeValores(contexto)).oculto;
   },
 };

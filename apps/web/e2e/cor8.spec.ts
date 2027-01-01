@@ -130,7 +130,8 @@ for (const tema of ["claro", "grafite"] as const) {
       });
       expect(medidas).toMatchObject({ x: 426, largura: 32, altura: 32, raio: "9px", icone: 18 });
       expect(medidas.cancelarX).toBe(24);
-      expect(medidas.salvarDireita).toBe(25);
+      // MS-01 iguala o recuo de Salvar ao de Cancelar.
+      expect(medidas.salvarDireita).toBe(24);
       expect(medidas.cor).toBe(medidas.apoio);
       expect(medidas.fundo).toBe(medidas.botao);
       expect(medidas.cancelar).toBe(medidas.principal);
@@ -170,7 +171,8 @@ for (const tema of ["claro", "grafite"] as const) {
         };
       });
       expect(medidas).toMatchObject({ largura: 32, altura: 32, raio: "9px", icone: 18 });
-      expect(medidas.contadorY).toBe(23);
+      // A linha de 20 px da Plex continua centrada ao lado da ação.
+      expect(medidas.contadorY).toBe(22);
       expect(medidas.acaoY).toBe(16);
       expect(medidas.contador).toBe(medidas.apoio);
       expect(medidas.cor).toBe(medidas.principal);

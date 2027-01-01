@@ -37,9 +37,7 @@ export function Metas({
         <Coberto />
       ) : lido ? (
         <>
-          {lido.metas.length === 0 && (
-            <p>Nenhuma meta ainda. Crie uma para acompanhar quanto já separou.</p>
-          )}
+          {lido.metas.length === 0 && <p>Nenhuma meta ainda.</p>}
           <ul className="orcamento-linhas metas-linhas">
             {lido.metas.map((meta) => (
               <li key={meta.id} className="orcamento-linha--confirmado">
@@ -85,9 +83,7 @@ export function Metas({
           >
             Nova meta
           </Botao>
-          <p className="orcamento-apoio">
-            Aporte é só um registro: não move dinheiro nem muda o saldo.
-          </p>
+          <p className="orcamento-apoio">Aportes não movem dinheiro nem alteram o saldo.</p>
         </>
       ) : falhou ? (
         <div role="alert">

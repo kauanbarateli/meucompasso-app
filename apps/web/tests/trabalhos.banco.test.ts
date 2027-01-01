@@ -51,11 +51,11 @@ async function aplicacao(segredo: string | null = SEGREDO) {
   const rota = await import("../app/api/trabalhos/route.ts");
   const { api } = await import("../servidor/montagem.ts");
   return {
-    agendador: (cabecalho = `Bearer ${segredo}`) =>
+    agendador: (cabecalho = `Bearer ${segredo}`, pessoa: Record<string, string> = {}) =>
       rota.POST(
         new Request(`${ORIGEM}/api/trabalhos`, {
           method: "POST",
-          headers: { authorization: cabecalho },
+          headers: { ...pessoa, authorization: cabecalho },
         }),
       ),
     consulta: () =>
@@ -228,12 +228,16 @@ describe("agendamento da hospedagem", () => {
     }
   });
 
-  it("pedido sem o segredo não chega ao banco", async () => {
+  it("pedido sem o segredo não chega ao banco, qualquer que seja a sessão", async () => {
+    const b = await ambiente.pessoa();
     const { agendador } = await aplicacao();
     const contagem = contarBanco();
-
-    expect((await agendador("Bearer errado")).status).toBe(401);
-
+    const deA = await agendador("Bearer errado", a.cabecalhos);
+    const deB = await agendador("Bearer errado", b.cabecalhos);
+    const semSessao = await agendador("Bearer errado");
+    expect([deA.status, deB.status, semSessao.status]).toEqual([401, 401, 401]);
+    expect(await deA.text()).toBe(await deB.text());
+    expect(await semSessao.text()).toBe("");
     expect(contagem()).toEqual({ conexoes: 0, consultas: 0 });
   });
 });

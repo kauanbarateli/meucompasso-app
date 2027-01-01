@@ -149,17 +149,24 @@ public struct ArquivoDoWidget {
         ler(agora: agora, titular: titular)?.tarefas.contains(where: { $0.id == id }) == true
     }
 
+    /// O texto inteiro, pelo motor do sistema: o de `range(of:)` interrompe o processo no macOS 15
+    /// em alguns formatos.
+    private static func casa(_ texto: String, _ expressao: String) -> Bool {
+        let regra = try? NSRegularExpression(pattern: "\\A(?:\(expressao))\\z")
+        return regra?.firstMatch(in: texto, range: NSRange(location: 0, length: texto.utf16.count)) != nil
+    }
+
     private static func valido(_ valor: ResumoWidget) -> Bool {
         guard valor.version == 1, !(valor.semInternet && valor.proximo != nil), !valor.titular.isEmpty, valor.titular.utf8.count <= 64,
-              valor.titular.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
+              casa(valor.titular, "[A-Za-z0-9_-]+"),
               valor.validoAte > valor.atualizado, (0...1_000_000).contains(valor.abertas),
               (0...1_000_000).contains(valor.concluidas), valor.tarefas.count <= 8,
               valor.tarefas.allSatisfy({ UUID(uuidString: $0.id) != nil && $0.titulo.count <= 200 })
         else { return false }
         if let proximo = valor.proximo {
-            guard proximo.horario.range(of: "^([01][0-9]|2[0-3]):[0-5][0-9]$", options: .regularExpression) != nil,
+            guard casa(proximo.horario, "([01][0-9]|2[0-3]):[0-5][0-9]"),
                   proximo.titulo.map({ $0.count <= 200 }) ?? true,
-                  proximo.copiado.map({ $0.range(of: "^((0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2]) )?([01][0-9]|2[0-3]):[0-5][0-9]$", options: .regularExpression) != nil }) ?? true else { return false }
+                  proximo.copiado.map({ casa($0, "((0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2]) )?([01][0-9]|2[0-3]):[0-5][0-9]") }) ?? true else { return false }
         }
         return true
     }

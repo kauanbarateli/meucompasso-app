@@ -3,6 +3,7 @@
  * o app e os dados dele, e nenhum teste passa perto.
  */
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,10 +12,13 @@ const dentro = (caminho: string, pasta: string) => `${caminho}${sep}`.startsWith
 
 export function exigirPastaDeEnsaio(caminho: string): string {
   const inteiro = resolve(caminho);
-  const temporarias = [resolve(tmpdir()), "/tmp", "/private/tmp", "/private/var/folders"];
+  // No Mac a pasta temporária tem dois nomes, `/var/…` e `/private/var/…`: a raiz é recusada nos dois.
+  const raizes = [resolve(tmpdir()), realpathSync(tmpdir()), "/tmp", "/private/tmp"];
+  const temporarias = [...raizes, "/private/var/folders"];
   if (
     dentro(inteiro, join(homedir(), "Applications")) ||
-    !temporarias.some((pasta) => dentro(inteiro, pasta) && inteiro !== pasta)
+    temporarias.includes(inteiro) ||
+    !temporarias.some((pasta) => dentro(inteiro, pasta))
   ) {
     throw new Error(`Ensaio só instala em pasta temporária, e não em ${inteiro}.`);
   }

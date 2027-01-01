@@ -2,6 +2,7 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
 import {
+  substituirEndereco,
   useCliente,
   useConsulta,
   useHistoricoDoDialogo,
@@ -20,8 +21,8 @@ import {
   DialogoRodape,
   Icone,
   Lista,
+  type NomeIcone,
   Radio,
-  TelaEstado,
 } from "@app/ui";
 import {
   type FormEvent,
@@ -93,8 +94,70 @@ function trilha(itens: ItemDoDrive[], id: string | null) {
   return resultado;
 }
 
-function cor(id: string) {
-  return Number.parseInt(id.slice(-2), 16) % 3;
+const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+
+/** Os totais na unidade que se lê; o limite de envio do app também é decimal. */
+function tamanho(bytes: number) {
+  if (bytes < 1000) return `${inteiro.format(bytes)} ${bytes === 1 ? "byte" : "bytes"}`;
+  return tamanhoNoPainel(bytes);
+}
+
+/** No resumo até um Drive vazio tem unidade em KB. Evita arredondar arquivos pequenos a zero. */
+export function tamanhoNoPainel(bytes: number) {
+  if (bytes > 0 && bytes < 50) return "menos de 0,1 KB";
+  if (bytes < 999_950) return `${decimal.format(bytes / 1000)} KB`;
+  if (bytes < 999_950_000) return `${decimal.format(bytes / 1_000_000)} MB`;
+  return `${decimal.format(bytes / 1_000_000_000)} GB`;
+}
+
+/** Título, o que a tela é e as ações dela. */
+function Cabecalho({
+  titulo,
+  subtitulo,
+  tituloRef,
+  voltar,
+  children,
+}: {
+  titulo: string;
+  subtitulo?: string | undefined;
+  tituloRef?: RefObject<HTMLHeadingElement | null>;
+  voltar?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="drive-cabecalho">
+      <div>
+        {voltar}
+        <h1 tabIndex={tituloRef ? -1 : undefined} ref={tituloRef}>
+          {titulo}
+        </h1>
+        {subtitulo && <p>{subtitulo}</p>}
+      </div>
+      <AcaoDoCabecalho />
+      {children}
+    </header>
+  );
+}
+
+/** Vazio, erro, sem permissão e sem internet: o ícone e a frase dizem qual é, não só a cor. */
+function EstadoDoDrive({
+  icone,
+  texto,
+  erro = false,
+  children,
+}: {
+  icone: NomeIcone;
+  texto: string;
+  erro?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={erro ? "drive-estado drive-estado--erro" : "drive-estado"}>
+      <Icone nome={icone} tamanho={20} />
+      <p>{texto}</p>
+      {children}
+    </div>
+  );
 }
 
 function LinkDoDrive({
@@ -102,11 +165,13 @@ function LinkDoDrive({
   destino,
   children,
   className,
+  atual,
 }: {
   navegacao: NavegacaoDoDrive;
   destino: LugarDoDrive;
   children: React.ReactNode;
   className?: string;
+  atual?: "page" | "true" | undefined;
 }) {
   function abrir(evento: MouseEvent<HTMLAnchorElement>) {
     if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.altKey || evento.shiftKey)
@@ -115,7 +180,12 @@ function LinkDoDrive({
     navegacao.irPara(destino);
   }
   return (
-    <a className={className} href={navegacao.endereco(destino)} onClick={abrir}>
+    <a
+      className={className}
+      href={navegacao.endereco(destino)}
+      aria-current={atual}
+      onClick={abrir}
+    >
       {children}
     </a>
   );
@@ -387,10 +457,16 @@ function FormularioDoDrive({
               {erro && <p role="alert">{erro}</p>}
             </DialogoCorpo>
             <DialogoRodape>
-              <Botao variante="contorno" disabled={ocupado} onClick={pedirFechamento}>
+              <Botao variante="texto" disabled={ocupado} onClick={pedirFechamento}>
                 Cancelar
               </Botao>
-              <Botao type="submit" carregando={ocupado}>
+              <Botao
+                type="submit"
+                variante={
+                  atual.tipo === "excluir" || atual.tipo === "esvaziar" ? "perigo" : "principal"
+                }
+                carregando={ocupado}
+              >
                 {atual.tipo === "nova" ? "Criar pasta" : titulo}
               </Botao>
             </DialogoRodape>
@@ -423,11 +499,13 @@ export function TelaDoDrive({
   const [compondo, setCompondo] = useState(false);
   if (offline && !compondo)
     return (
-      <TelaEstado
-        titulo="Drive"
-        descricao={avisoSemServico("Conecte-se à internet para acessar o Drive no Mac.")}
-        icone="offline"
-      />
+      <div className="drive">
+        <Cabecalho titulo="Drive" />
+        <EstadoDoDrive
+          icone="offline"
+          texto={avisoSemServico("Conecte-se à internet para acessar o Drive no Mac.")}
+        />
+      </div>
     );
   return (
     <DriveOnline
@@ -466,6 +544,8 @@ function DriveOnline({
   aoCompor: (aberta: boolean) => void;
 }) {
   const cliente = useCliente();
+  const navegacaoAtual = useRef(cliente.navegacao);
+  navegacaoAtual.current = cliente.navegacao;
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
   const ultimo = useRef<ConsultaDoDrive | undefined>(undefined);
   if (consulta.dados) ultimo.current = consulta.dados;
@@ -485,7 +565,7 @@ function DriveOnline({
       const id = idDoDrive.safeParse(url.searchParams.get("arquivo")).data;
       if (!id) return;
       url.searchParams.delete("arquivo");
-      history.replaceState(history.state, "", url);
+      substituirEndereco(navegacaoAtual.current, url);
       definirArquivoInicial(id);
     }
     lerDestino();
@@ -668,29 +748,64 @@ function DriveOnline({
     }
   }
 
+  const voltar = lixeira ? (
+    <LinkDoDrive className="drive-voltar" navegacao={navegacao} destino={null}>
+      <Icone nome="voltar" tamanho={16} />
+      Voltar ao Drive
+    </LinkDoDrive>
+  ) : null;
+
   if (!dadosDoDrive && consulta.erro) {
     const semPermissao =
       consulta.erro instanceof FalhaDeDados &&
       ["sem_permissao", "sem_sessao"].includes(consulta.erro.codigo);
     return (
-      <TelaEstado
-        titulo="Drive"
-        icone={semPermissao ? "permissao" : "erro"}
-        descricao={
-          semPermissao
-            ? "Este acesso não permite consultar o Drive."
-            : "Não foi possível carregar o Drive."
-        }
-      >
-        {!semPermissao && <Botao onClick={consulta.tentarDeNovo}>Tentar de novo</Botao>}
-      </TelaEstado>
+      <div className="drive">
+        <Cabecalho titulo="Drive" />
+        <EstadoDoDrive
+          icone={semPermissao ? "permissao" : "erro"}
+          texto={
+            semPermissao
+              ? "Este acesso não permite consultar o Drive."
+              : "Não foi possível carregar o Drive."
+          }
+          erro={!semPermissao}
+        >
+          {!semPermissao && (
+            <Botao variante="contorno" onClick={consulta.tentarDeNovo}>
+              Tentar de novo
+            </Botao>
+          )}
+        </EstadoDoDrive>
+      </div>
     );
   }
   if (!dadosDoDrive)
     return (
       <div className="drive">
-        <h1>Drive</h1>
-        <p role="status">Carregando arquivos…</p>
+        <Cabecalho
+          titulo={lixeira ? "Lixeira" : "Drive"}
+          subtitulo={lixeira ? "Arquivos removidos" : undefined}
+          voltar={voltar}
+        >
+          {!lixeira && (
+            <div className="drive-botoes">
+              <Botao variante="contorno" disabled>
+                Nova pasta
+              </Botao>
+              <Botao disabled>
+                <Icone nome="mais" tamanho={16} />
+                Adicionar arquivo
+              </Botao>
+            </div>
+          )}
+        </Cabecalho>
+        <div className="drive-carregando">
+          <p role="status">Carregando arquivos…</p>
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </div>
       </div>
     );
 
@@ -709,21 +824,16 @@ function DriveOnline({
 
   return (
     <section className="drive">
-      <header className="drive-cabecalho">
-        <div>
-          <h1 tabIndex={-1} ref={titulo}>
-            {lixeira ? "Lixeira" : "Drive"}
-          </h1>
-          <p>
-            {inteiro.format(dadosDoDrive.total_bytes)} bytes usados,{" "}
-            {inteiro.format(dadosDoDrive.trash_bytes)} bytes na lixeira
-            {" · "}
-            <LinkDoDrive navegacao={navegacao} destino={lixeira ? null : "lixeira"}>
-              {lixeira ? "Voltar ao Drive" : "Lixeira"}
-            </LinkDoDrive>
-          </p>
-        </div>
-        <AcaoDoCabecalho />
+      <Cabecalho
+        titulo={lixeira ? "Lixeira" : "Drive"}
+        subtitulo={
+          lixeira
+            ? `Arquivos removidos · ${tamanho(dadosDoDrive.trash_bytes)} na lixeira, ${tamanho(dadosDoDrive.total_bytes)} usados`
+            : undefined
+        }
+        tituloRef={titulo}
+        voltar={voltar}
+      >
         {!lixeira && !pastaIndisponivel && (
           <div className="drive-botoes">
             <Botao
@@ -769,12 +879,27 @@ function DriveOnline({
             )}
           </div>
         )}
-      </header>
-      {(!lixeira || compondo) && (
-        <PesquisaGmail autorizarEnvio={autorizarEnvioGmail} aoCompor={aoCompor} />
-      )}
+      </Cabecalho>
+      {/* A linha fica sempre montada: o que se digitou na pesquisa não se perde ao redesenhar. */}
+      <div className="drive-secoes">
+        <nav className="drive-abas" aria-label="Seções do Drive">
+          <LinkDoDrive
+            navegacao={navegacao}
+            destino={null}
+            atual={lixeira ? undefined : pasta ? "true" : "page"}
+          >
+            Meus arquivos
+          </LinkDoDrive>
+          <LinkDoDrive navegacao={navegacao} destino="lixeira" atual={lixeira ? "page" : undefined}>
+            Lixeira
+          </LinkDoDrive>
+        </nav>
+        {(!lixeira || compondo) && (
+          <PesquisaGmail autorizarEnvio={autorizarEnvioGmail} aoCompor={aoCompor} />
+        )}
+      </div>
       {consulta.erro && (
-        <p role="status">
+        <p className="drive-recado" role="status">
           Não foi possível atualizar o Drive.{" "}
           <Botao variante="texto" onClick={consulta.tentarDeNovo}>
             Tentar de novo
@@ -797,10 +922,11 @@ function DriveOnline({
         </nav>
       )}
       {!lixeira && !envioDisponivel && (
-        <p className="drive-recado">Arquivos ainda não estão disponíveis.</p>
+        <p className="drive-recado">Envio de arquivos desativado.</p>
       )}
       {erro && (
-        <p className="drive-recado" role="alert">
+        <p className="drive-recado drive-recado--erro" role="alert">
+          <Icone nome="erro" tamanho={16} />
           {erro}
         </p>
       )}
@@ -815,8 +941,8 @@ function DriveOnline({
       {lixeira ? (
         excluidos.length ? (
           <Bloco
-            titulo="Itens excluídos"
-            icone="arquivos"
+            titulo="Excluídos recentemente"
+            className="drive-secao"
             acao={
               <Botao
                 variante="contorno"
@@ -829,6 +955,7 @@ function DriveOnline({
             <Lista className="drive-lixeira">
               {excluidos.map((item) => (
                 <li key={item.id}>
+                  <Icone nome={item.kind === "folder" ? "pasta" : "arquivo"} tamanho={18} />
                   <div>
                     <strong>{item.name}</strong>
                     {item.expires_at && (
@@ -847,61 +974,32 @@ function DriveOnline({
             </Lista>
           </Bloco>
         ) : (
-          <p>A lixeira está vazia.</p>
+          <EstadoDoDrive icone="informacao" texto="A lixeira está vazia." />
         )
       ) : pastaIndisponivel ? (
-        <p>
-          Esta pasta não está disponível.{" "}
-          <LinkDoDrive navegacao={navegacao} destino={null}>
+        <EstadoDoDrive icone="aviso" texto="Esta pasta não está disponível.">
+          <LinkDoDrive className="drive-estado-acao" navegacao={navegacao} destino={null}>
             Voltar ao Drive
           </LinkDoDrive>
-        </p>
+        </EstadoDoDrive>
       ) : (
-        <>
-          {!aqui.length && !visiveis.length && <p>Esta pasta está vazia.</p>}
-          {pastas.length > 0 && (
-            <Bloco titulo="Minhas pastas" icone="pastas">
-              <Lista className="drive-pastas">
-                {pastas.map((item) => (
-                  <li key={item.id} data-cor={cor(item.id)}>
-                    <LinkDoDrive className="drive-pasta" navegacao={navegacao} destino={item.id}>
-                      <span>
-                        <Icone nome="pasta" tamanho={20} />
-                        <Icone nome="abrir" tamanho={16} />
-                      </span>
-                      <strong>{item.name}</strong>
-                    </LinkDoDrive>
-                    <Acoes
-                      extra={acaoNoArquivo}
-                      item={item}
-                      abrir={() => void abrir(item)}
-                      selecionar={(tipo, acionador) => modal({ tipo, item }, acionador)}
-                    />
-                  </li>
-                ))}
-              </Lista>
-            </Bloco>
-          )}
-          {(prontos.length > 0 || visiveis.length > 0 || interrompidos.length > 0) && (
-            <Bloco titulo="Arquivos" icone="arquivos">
-              {(visiveis.length > 0 || interrompidos.length > 0) && (
+        <div className="drive-colunas">
+          <div className="drive-principal">
+            {(visiveis.length > 0 || interrompidos.length > 0) && (
+              <Bloco titulo="Transferências" className="drive-secao">
                 <Lista className="drive-envios" aria-label="Envios">
                   {visiveis.map((envio) => (
                     <li key={envio.chave}>
-                      <strong>{envio.nome}</strong>
-                      <span role={envio.falha ? "alert" : undefined}>
-                        {envio.falha ?? envio.mensagem ?? `${envio.progresso}%`}
-                      </span>
-                      {!envio.falha && (
-                        <BarraDeProgresso
-                          valor={envio.progresso}
-                          total={100}
-                          aria-label={`Envio de ${envio.nome}`}
-                        />
-                      )}
+                      <Icone nome={envio.falha ? "erro" : "arquivo"} tamanho={18} />
+                      <div>
+                        <strong>{envio.nome}</strong>
+                        <span role={envio.falha ? "alert" : undefined}>
+                          {envio.falha ?? envio.mensagem ?? `${envio.progresso}%`}
+                        </span>
+                      </div>
                       {envio.nomeRepetido ? (
                         <Botao
-                          variante="texto"
+                          variante="contorno"
                           onClick={(evento) =>
                             modal(
                               { tipo: "nomeDoEnvio", chave: envio.chave, nome: envio.nome },
@@ -912,21 +1010,31 @@ function DriveOnline({
                           Escolher outro nome
                         </Botao>
                       ) : envio.podeTentarDeNovo ? (
-                        <Botao variante="texto" onClick={() => envios.tentarDeNovo(envio.chave)}>
+                        <Botao variante="contorno" onClick={() => envios.tentarDeNovo(envio.chave)}>
                           Tentar de novo
                         </Botao>
                       ) : null}
                       <Botao variante="texto" onClick={() => envios.cancelar(envio.chave)}>
                         Cancelar
                       </Botao>
+                      {!envio.falha && (
+                        <BarraDeProgresso
+                          valor={envio.progresso}
+                          total={100}
+                          aria-label={`Envio de ${envio.nome}`}
+                        />
+                      )}
                     </li>
                   ))}
                   {interrompidos.map((item) => (
                     <li key={item.id}>
-                      <strong>{item.name}</strong>
-                      <span>Envio interrompido</span>
+                      <Icone nome="aviso" tamanho={18} />
+                      <div>
+                        <strong>{item.name}</strong>
+                        <span>Envio interrompido</span>
+                      </div>
                       <Botao
-                        variante="texto"
+                        variante="contorno"
                         disabled={!envioDisponivel}
                         onClick={() => {
                           if (nativa) return escolherNoMac(item.parent_id, item.id);
@@ -945,8 +1053,33 @@ function DriveOnline({
                     </li>
                   ))}
                 </Lista>
-              )}
-              {prontos.length > 0 && (
+              </Bloco>
+            )}
+            {!aqui.length && !visiveis.length && (
+              <EstadoDoDrive icone="pasta" texto="Esta pasta está vazia." />
+            )}
+            {pastas.length > 0 && (
+              <Bloco titulo="Pastas" className="drive-secao">
+                <Lista className="drive-pastas">
+                  {pastas.map((item) => (
+                    <li key={item.id}>
+                      <LinkDoDrive className="drive-pasta" navegacao={navegacao} destino={item.id}>
+                        <Icone nome="pasta" className="drive-forma-de-pasta" />
+                        <strong>{item.name}</strong>
+                      </LinkDoDrive>
+                      <Acoes
+                        extra={acaoNoArquivo}
+                        item={item}
+                        abrir={() => void abrir(item)}
+                        selecionar={(tipo, acionador) => modal({ tipo, item }, acionador)}
+                      />
+                    </li>
+                  ))}
+                </Lista>
+              </Bloco>
+            )}
+            {prontos.length > 0 && (
+              <Bloco titulo="Arquivos" className="drive-secao">
                 <table className="drive-arquivos">
                   <thead>
                     <tr>
@@ -965,9 +1098,7 @@ function DriveOnline({
                         <th scope="row">
                           {item.origin === "timbro" && !abrirTranscricao ? (
                             <span className="drive-nome">
-                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
-                                <Icone nome="arquivo" tamanho={19} />
-                              </span>
+                              <Icone nome="arquivo" tamanho={18} />
                               <span>
                                 {item.name}
                                 <span className="drive-leitura-pendente">
@@ -981,9 +1112,10 @@ function DriveOnline({
                               className="drive-nome"
                               onClick={() => void abrir(item)}
                             >
-                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
-                                <Icone nome="arquivo" tamanho={19} />
-                              </span>
+                              <Icone
+                                nome={item.media_type?.startsWith("image/") ? "image" : "arquivo"}
+                                tamanho={18}
+                              />
                               {item.name}
                             </Botao>
                           )}
@@ -1017,12 +1149,17 @@ function DriveOnline({
                     ))}
                   </tbody>
                 </table>
-              )}
-            </Bloco>
-          )}
-        </>
+              </Bloco>
+            )}
+            {!pasta && googleDrive}
+          </div>
+          <aside className="drive-espaco" aria-label="Espaço usado">
+            <h2>Espaço usado</h2>
+            <p className="drive-espaco-valor">{tamanho(dadosDoDrive.total_bytes)}</p>
+            <p>{tamanho(dadosDoDrive.trash_bytes)} na lixeira</p>
+          </aside>
+        </div>
       )}
-      {!lixeira && !pasta && googleDrive}
       {janela && (
         <FormularioDoDrive
           key={janela.abertura}

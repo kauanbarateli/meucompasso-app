@@ -30,7 +30,17 @@ import type { ConsultaDoDrive } from "@app/arquivos/contrato";
 import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { diaCivil, diaCivilDe, type Fuso, instante, somarDias } from "@app/base/tempo";
-import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
+import {
+  FalhaDeDados,
+  FalhaGuardadaNaFila,
+  type Operacao,
+  type PortaDeDados,
+  type Recibo,
+} from "@app/cliente/dados";
+import { type PreferenciaDoMenuNaTela, respostaDaPreferenciaDoMenu } from "@app/conta/contrato";
+import { PREFERENCIA_INICIAL_DO_MENU } from "@app/conta/dominio";
+import { respostaPersonagem } from "@app/habitos/contrato";
+import { APARENCIA_INICIAL_DO_PERSONAGEM } from "@app/habitos/dominio";
 import type { ResumoDaReuniao } from "@app/reunioes/contrato";
 import { movimentoDaTarefa } from "@app/tarefas/contrato";
 import {
@@ -41,7 +51,6 @@ import {
   situacaoDoMovimento,
   type TarefaDoDia,
 } from "@app/tarefas/dominio";
-
 import { type DesfechoDoEnvio, recusaDeProva } from "../envios.ts";
 import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
 import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
@@ -49,6 +58,8 @@ import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 import { aplicarSugestaoDeProva, type SugestoesDeProva } from "./sugestoes.ts";
 
 interface Estado {
+  personagem?: ReturnType<typeof respostaPersonagem.parse>;
+  menu?: PreferenciaDoMenuNaTela;
   ligacoesDeHabito?: { id: string; version: number; habit_id: string | null }[];
   preferenciaDeEstudos?: { version: number; selected: string | null };
   cursos?: { id: string; version: number; state: string; deleted: boolean }[];
@@ -70,6 +81,9 @@ interface Estado {
 }
 
 export interface Controle {
+  /** Simula uma edição concorrente ou uma gravação local no próximo envio do visual. */
+  proximoVisual?: "conflito" | "fila";
+  negarRotina?: boolean;
   /** Prévia sintética do extrato, instalada pelo roteiro da tela. */
   previaDoExtrato?: unknown;
   importacoesDoExtrato?: unknown;
@@ -101,8 +115,11 @@ export interface Controle {
     destino: string | null;
   }[];
   sugestoesDeProva?: SugestoesDeProva;
+  falhaDasRegras?: boolean;
   origemDaReuniao?: unknown;
 
+  /** O que o serviço diz do armazenamento na capa do Painel. Sem nada, há onde guardar. */
+  armazenamentoDeProva?: "desligado" | "sem_sinal" | "falha";
   projetosDeProva?: unknown;
   projetoDeProva?: unknown;
   vinculoDeProjetoDeProva?: {
@@ -124,6 +141,7 @@ export interface Controle {
   falhaDeListar?: "sem_resposta" | "sem_permissao";
   segurarLista: boolean;
   soltarLista(): void;
+  soltarPerfis(): void;
   atrasoDasConsultas: number;
   /** Responde as perguntas por uma tarefa que ficaram esperando. */
   responderPerguntas(): void;
@@ -200,8 +218,15 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   let segurarSeuDia = sessionStorage.getItem("segurar_seu_dia") === "sim";
   const respostasDoSeuDia: (() => void)[] = [];
   const leiturasDaLista: (() => void)[] = [];
+  let segurarPerfis = sessionStorage.getItem("segurar_perfis") === "sim";
+  const leiturasDosPerfis: (() => void)[] = [];
 
   const controle: Controle = {
+    soltarPerfis() {
+      segurarPerfis = false;
+      sessionStorage.removeItem("segurar_perfis");
+      for (const responder of leiturasDosPerfis.splice(0)) responder();
+    },
     responderSeuDia() {
       segurarSeuDia = false;
       sessionStorage.removeItem("segurar_seu_dia");
@@ -366,6 +391,44 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         return null;
       estado.perfisDoPainel = { version: atual.version + 1, state: mudanca.next };
       return estado.perfisDoPainel.version;
+    }
+    if (command === "mudarPersonagemDeHabitos") {
+      const atual = estado.personagem;
+      if (!atual || entity_id !== porta.conta || observed_version !== atual.version) return null;
+      for (const [campo, valor] of Object.entries(changes)) {
+        if (
+          !(campo in atual) ||
+          JSON.stringify(atual[campo as keyof typeof atual]) !== JSON.stringify(valor.seen)
+        )
+          return null;
+      }
+      const lida = respostaPersonagem.safeParse({
+        ...atual,
+        ...novos,
+        version: atual.version + 1,
+      });
+      if (!lida.success) return null;
+      estado.personagem = lida.data;
+      return estado.personagem.version;
+    }
+    if (command === "mudarPreferenciaDoMenu") {
+      const atual = estado.menu;
+      if (!atual || entity_id !== porta.conta || observed_version !== atual.version) return null;
+      for (const [campo, valor] of Object.entries(changes)) {
+        if (
+          !(campo in atual) ||
+          JSON.stringify(atual[campo as keyof typeof atual]) !== JSON.stringify(valor.seen)
+        )
+          return null;
+      }
+      const lida = respostaDaPreferenciaDoMenu.safeParse({
+        ...atual,
+        ...novos,
+        version: atual.version + 1,
+      });
+      if (!lida.success) return null;
+      estado.menu = lida.data;
+      return estado.menu.version;
     }
     if (command === "mudarAparencia") {
       const atual = estado.aparencia;
@@ -559,7 +622,15 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         return structuredClone(
           estado.cursos?.find((curso) => curso.id === parametros?.id && !curso.deleted) ?? null,
         );
-      if (nome === "perfisDoPainel") return structuredClone(estado.perfisDoPainel);
+      if (nome === "perfisDoPainel") {
+        if (sessionStorage.getItem("falhar_perfis") === "sim") {
+          sessionStorage.removeItem("falhar_perfis");
+          throw new FalhaDeDados("indisponivel", "Falha de prova.");
+        }
+        if (segurarPerfis)
+          await new Promise<void>((responder) => leiturasDosPerfis.push(responder));
+        return structuredClone(estado.perfisDoPainel);
+      }
       if (nome === "ajustesDeIa") {
         if (cenarioDaIa === "sem_permissao")
           throw new FalhaDeDados("sem_permissao", "Sem permissão.");
@@ -599,6 +670,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (nome === "conexoesDeTranscricao")
         return { devices: structuredClone(dispositivosDeTranscricao) };
+      if (nome === "atalhos") return { combos: "{}", version: 1 };
       if (nome === "contasConectadas")
         return structuredClone(
           controle.googleContas ?? { servicos: [], conexoes: [], conectando: [] },
@@ -772,6 +844,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         return structuredClone(
           controle.projetosDeProva ?? { hoje: "2026-03-16", projetos: [], entregas: [] },
         );
+      if (nome === "materiaisRecentes") return { materiais: [] };
       if (nome === "detalheDoProjeto") return structuredClone(controle.projetoDeProva ?? null);
       if (nome === "historicoDeDelegacoesDoProjeto")
         return structuredClone(controle.delegacoesDeProva ?? { itens: [], continuar: null });
@@ -840,6 +913,22 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         throw new FalhaDeDados(controle.falhaDaBiblioteca, "Falha sintética da Biblioteca.");
       }
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+      if (nome === "personagemDeHabitos") {
+        estado.personagem ??= respostaPersonagem.parse({
+          ...APARENCIA_INICIAL_DO_PERSONAGEM,
+          id: porta.conta,
+          version: 1,
+        });
+        return structuredClone(estado.personagem);
+      }
+      if (nome === "preferenciaDoMenu") {
+        estado.menu ??= respostaDaPreferenciaDoMenu.parse({
+          ...PREFERENCIA_INICIAL_DO_MENU,
+          id: porta.conta,
+          version: 1,
+        });
+        return structuredClone(estado.menu);
+      }
       if (nome === "minhaConta")
         return {
           nome:
@@ -888,6 +977,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         return structuredClone(montarListaDeTarefas(filtro ? tarefas : [...tarefas, ...externas]));
       }
       if (nome === "rotinaDeHabitos") {
+        if (controle.negarRotina) throw new FalhaDeDados("sem_permissao", "Sem permissão.");
         return structuredClone({ hoje: hoje(), fuso: estado.fuso, habitos: estado.habitos });
       }
       if (nome === "detalheDoEvento") {
@@ -997,6 +1087,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           }
         );
       }
+      if (nome === "regrasPessoais" && controle.falhaDasRegras)
+        throw new FalhaDeDados("indisponivel", SEM_RESPOSTA);
       if (nome === "regrasPessoais" && controle.sugestoesDeProva?.regras)
         return controle.sugestoesDeProva.regras;
       if (nome === "origemDaReuniao") return controle.origemDaReuniao ?? { origem: null };
@@ -1090,6 +1182,22 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (["copiarDoGoogle", "cancelarCopiaDoGoogle"].includes(operacao.command)) {
         controle.operacoesDeCopia ??= [];
         controle.operacoesDeCopia.push(structuredClone(operacao));
+      }
+      const visual =
+        operacao.command === "mudarPersonagemDeHabitos" ? controle.proximoVisual : undefined;
+      if (visual) delete controle.proximoVisual;
+      if (visual === "conflito" && estado.personagem) {
+        estado.personagem.shirt = "terracota";
+        estado.personagem.version++;
+        guardar();
+        return {
+          operation_id: operacao.operation_id,
+          entity_id: operacao.entity_id,
+          result: "conflict",
+          version: estado.personagem.version,
+          code: null,
+          message: null,
+        };
       }
       const falha = controle.proximaFalhaDeEnvio;
       delete controle.proximaFalhaDeEnvio;
@@ -1254,6 +1362,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         estado.recibos[operacao.operation_id] = feito;
         guardar();
       }
+      if (visual === "fila" && feito.recibo.result === "applied")
+        throw new FalhaGuardadaNaFila(operacao.entity_id);
       if (falha === "indisponivel") throw new FalhaDeDados(falha, SEM_RESPOSTA);
       if (controle.perderRespostas > 0) {
         controle.perderRespostas--;
@@ -1263,5 +1373,5 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     },
   };
 
-  return { porta, controle };
+  return { porta, controle, perfisDoPainel: structuredClone(estado.perfisDoPainel) };
 }

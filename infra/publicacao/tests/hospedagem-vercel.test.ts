@@ -331,6 +331,39 @@ describe("tirar do domínio", () => {
   });
 });
 
+describe("os nomes das variáveis que já estão lá", () => {
+  const nomes = () => adaptador().nomesDasVariaveis();
+  const responder = (corpo: unknown) =>
+    vercel.responder("env", { status: 200, corpo: JSON.stringify(corpo) });
+
+  it("lista só as de produção, sem olhar o valor", async () => {
+    vercel.colar(conta.projeto, "GOOGLE_CLIENT_ID", sorteio());
+    vercel.colar(conta.projeto, "GOOGLE_CLIENT_SECRET", sorteio());
+
+    expect((await nomes()).sort()).toEqual(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
+  });
+
+  it("aceita a lista solta, e deixa de fora o que é só de outro ambiente", async () => {
+    responder([
+      { key: "GOOGLE_CLIENT_ID", target: ["production", "preview"] },
+      { key: "GOOGLE_CLIENT_SECRET", target: ["preview"] },
+      { key: "GOOGLE_GMAIL_ENVIO", target: "development" },
+    ]);
+
+    expect(await nomes()).toEqual(["GOOGLE_CLIENT_ID"]);
+  });
+
+  it.each([
+    ["em partes", { envs: [], pagination: { count: 0, next: 1, prev: null } }],
+    ["com nome escondido", { envs: [], hiddenProductionEnvCount: 1 }],
+    ["de outro jeito", { total: 0 }],
+  ])("recusa a lista que veio %s", async (_caso, corpo) => {
+    responder(corpo);
+
+    await expect(nomes()).rejects.toThrow(/não listou todas as variáveis/);
+  });
+});
+
 describe("a aprovação é gravada à parte, e é só ela que vale", () => {
   const conferida = async (versao: string) => Boolean(await adaptador().aprovacao(versao));
   const aprovarOQueAtende = async () => {

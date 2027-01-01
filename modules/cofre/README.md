@@ -17,3 +17,5 @@ A cópia geral da conta não inclui os dados desta área: o acesso exige desbloq
 Cada aba conta sua própria inatividade e se bloqueia após cinco minutos sem uso, sem chamar o serviço; o passe expira por seu próprio prazo. A releitura e a gravação tentam renovar o passe recusado. Bloqueio explícito, saída, troca de conta, proteção da casca e alteração do Cofre continuam protegendo as outras abas. Veja [ADR 0139](../../docs/adr/0139-bloqueio-do-cofre-por-aba.md).
 
 A restauração de item excluído em até 30 dias foi proposta no ticket, mas não é critério de aceite: os envelopes excluídos permanecem cifrados por esse prazo, sem restauração na interface desta etapa.
+
+No retorno do onboarding, uma marca fixa no endereço só habilita a volta à configuração. A situação confirmada vem da consulta do Cofre, não da marca. Ameaça: tomar uma navegação como prova de configuração. Motivo: o botão de continuidade só aparece após confirmação real. Limite: sair antes preserva a configuração pendente e volta à mesma etapa; o endereço não comprova que a pessoa concluiu o Cofre.

@@ -36,6 +36,7 @@ import {
   campoNaParede as parede,
   ultimoDiaIncluido,
 } from "./campos-google.ts";
+import { comFimAtual, motivoDaProposta, motivoDaRecusa } from "./falhas-de-envio.ts";
 import { useAgendaNoMac } from "./no-mac.tsx";
 import type { HorarioDaSemana } from "./semana.ts";
 import "@app/ui/confirmacao.css";
@@ -235,11 +236,14 @@ export function AlterarGoogle({
     void lerOperacao(operacaoId).catch(() => definirErro("Não foi possível conferir a alteração."));
   }, [operacaoId, lerOperacao]);
   useEffect(() => {
-    if (!operacaoId || !["confirmed", "executing", "uncertain"].includes(estado?.status ?? ""))
+    if (
+      !operacaoId ||
+      (!estado?.checking && !["confirmed", "executing", "uncertain"].includes(estado?.status ?? ""))
+    )
       return;
     const tempo = setInterval(() => void lerOperacao(operacaoId).catch(() => {}), 2_000);
     return () => clearInterval(tempo);
-  }, [operacaoId, estado?.status, lerOperacao]);
+  }, [operacaoId, estado?.status, estado?.checking, lerOperacao]);
   const descricaoAntes = estado?.content?.changes.find((c) => c.field === "description")?.before;
   const etagDaOperacao = estado?.content?.observed_version;
   useEffect(() => {
@@ -291,7 +295,9 @@ export function AlterarGoogle({
     }
     const popup = window.open("about:blank", "_blank");
     if (!popup) {
-      definirErro("Não foi possível abrir a autorização.");
+      definirErro(
+        "O navegador bloqueou a janela de autorização. Permita janelas deste site e tente de novo.",
+      );
       return;
     }
     try {
@@ -325,7 +331,9 @@ export function AlterarGoogle({
       );
     } catch {
       popup.close();
-      definirErro("Não foi possível abrir a autorização. A leitura continua disponível.");
+      definirErro(
+        "Não foi possível abrir a autorização. Tente de novo. A leitura continua disponível.",
+      );
     }
   }
   useEffect(() => {
@@ -514,14 +522,21 @@ export function AlterarGoogle({
     const conteudo = estado.content;
     const descricao = conteudo?.changes.find((c) => c.field === "description");
     const avisaPessoas = conteudo?.consequence === "Os convidados do evento serão avisados.";
+    const precisaFim =
+      estado.reason === "version_changed" &&
+      conteudo?.changes.some((c) => c.field === "start") &&
+      !conteudo.changes.some((c) => c.field === "end");
     const podeConfirmar =
-      !origemMudou && (!descricao || !!antesAtual) && (!avisaPessoas || !!antesAtual);
+      !origemMudou &&
+      (!descricao || !!antesAtual) &&
+      (!avisaPessoas || !!antesAtual) &&
+      (!precisaFim || !!antesAtual);
     const proposta = {
       tipo: "proposta" as const,
       verbo: conteudo?.action ?? "Confirmar alteração",
-      vencida: estado.expired,
-      motivo: estado.reason === "version_changed" ? ("versao_mudou" as const) : undefined,
-      enviando: ocupado,
+      vencida: estado.expired || estado.reason === "confirmation_expired",
+      motivo: motivoDaProposta(estado.reason, estado.checking),
+      enviando: ocupado || estado.checking,
       confirmacaoDesabilitada: !podeConfirmar,
       aoConfirmar: () =>
         void agir("confirmarOperacao", {
@@ -552,7 +567,7 @@ export function AlterarGoogle({
                       }),
                   }
                 : estado.status === "refused"
-                  ? { tipo: "recusada" }
+                  ? { tipo: "recusada", motivo: motivoDaRecusa(estado.reason) }
                   : { ...proposta, enviando: proposta.enviando || estado.status !== "proposed" };
     confirmacaoVisual = (
       <ConfirmacaoDeOperacao
@@ -568,7 +583,7 @@ export function AlterarGoogle({
             ? `${conteudo.destination} · ${alcanceEscolhido === "todos" ? "Todos" : "Só este"}`
             : undefined
         }
-        mudancas={(conteudo?.changes ?? []).map((c) => ({
+        mudancas={comFimAtual(conteudo?.changes ?? [], estado.reason, antesAtual?.fim).map((c) => ({
           campo: nomes[c.field] ?? c.field,
           antes:
             c.field === "description"

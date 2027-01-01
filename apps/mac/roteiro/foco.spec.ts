@@ -1,6 +1,6 @@
 /**
- * Quem usa o teclado não perde o lugar: em cada tela fora do Painel, o foco está no título
- * dela, à vista nos dois temas.
+ * Em cada tela fora do Painel o foco está no título dela, nos dois temas. O contorno aparece só
+ * para quem usou o teclado.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -16,9 +16,10 @@ const foco = (page: Page) =>
     };
   });
 
-const noTitulo = async (page: Page, titulo: string) => {
+/** As telas sem conta têm o título da moldura; as que cobrem o Painel, o do estado. */
+const noTitulo = async (page: Page, titulo: string, aVista = false, marcado = "H1") => {
   await expect(page.getByRole("heading", { name: titulo, exact: true })).toBeFocused();
-  expect(await foco(page)).toEqual({ texto: titulo, marcado: "H3", aVista: true });
+  expect(await foco(page)).toEqual({ texto: titulo, marcado, aVista });
 };
 
 /** O caminho até a ação é o do teclado: é o que liga o contorno. */
@@ -43,17 +44,28 @@ for (const tema of ["claro", "grafite"]) {
 
     test("entrar, esperar o navegador e cancelar", async ({ page }) => {
       await page.goto("/?acesso=entrada");
-      await noTitulo(page, "Entre na sua conta");
+      await noTitulo(page, "Entrar");
 
-      await pressionar(page, "Entrar");
-      await noTitulo(page, "Continue no navegador");
+      await pressionar(page, "Entrar pelo navegador");
+      await noTitulo(page, "Continue no navegador", true);
 
       // Dali o Tab chega às ações da própria tela.
       await page.keyboard.press("Alt+Tab");
-      expect((await foco(page)).marcado).toBe("BUTTON");
+      expect(await foco(page)).toMatchObject({ marcado: "BUTTON", aVista: true });
 
       await pressionar(page, "Cancelar");
-      await noTitulo(page, "Entre na sua conta");
+      await noTitulo(page, "Entrar", true);
+    });
+
+    test("com o mouse o título não ganha contorno, e o Tab mostra o do botão", async ({ page }) => {
+      await page.goto("/?acesso=entrada");
+      await noTitulo(page, "Entrar");
+
+      await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
+      await noTitulo(page, "Continue no navegador");
+
+      await page.keyboard.press("Alt+Tab");
+      expect(await foco(page)).toMatchObject({ marcado: "BUTTON", aVista: true });
     });
 
     test("pausado, sem endereço e acesso fechado no Chaveiro", async ({ page }) => {
@@ -69,7 +81,7 @@ for (const tema of ["claro", "grafite"]) {
 
     test("texto novo para aceitar", async ({ page }) => {
       await page.goto("/?acesso=conectado&aceite=pendente");
-      await noTitulo(page, "Há um texto novo para aceitar");
+      await noTitulo(page, "Há um texto novo para aceitar", false, "H3");
     });
 
     for (const desmontar of [false, true]) {
@@ -101,7 +113,7 @@ for (const tema of ["claro", "grafite"]) {
           window.ponteSimulada.semSessao = true;
           window.dispatchEvent(new Event("focus"));
         });
-        await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Entrar pelo navegador" })).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute(
           "data-modal-com-foco-reservado",
           "false",
@@ -111,8 +123,8 @@ for (const tema of ["claro", "grafite"]) {
         await page.evaluate(() => {
           window.ponteSimulada.semSessao = false;
         });
-        await page.getByRole("button", { name: "Entrar de novo" }).click();
-        await expect(page.getByRole("button", { name: "Entrar de novo" })).toHaveCount(0);
+        await page.getByRole("button", { name: "Entrar pelo navegador" }).click();
+        await expect(page.getByRole("button", { name: "Entrar pelo navegador" })).toHaveCount(0);
         if (desmontar) {
           expect(
             await page.evaluate(
@@ -140,7 +152,7 @@ for (const tema of ["claro", "grafite"]) {
         window.ponteSimulada.semSessao = true;
         window.dispatchEvent(new Event("focus"));
       });
-      await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeFocused();
+      await expect(page.getByText("A sessão acabou.")).toBeFocused();
     });
   });
 }

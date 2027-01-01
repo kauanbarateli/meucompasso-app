@@ -1,8 +1,10 @@
 "use client";
 
-import { Bloco, Botao } from "@app/ui";
+import { lerProduto } from "@app/base/produto";
+import { MolduraDaEntrada, PAINEL_DA_ENTRADA, RodapeLegal } from "@app/conta/interface";
+import { Botao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
-import { CascaDaEntrada } from "./entrada.tsx";
+import { Assinatura } from "./assinatura.tsx";
 
 type Estado = "pronto" | "enviando" | "confirmado" | "recusado" | "sem_resposta";
 
@@ -62,31 +64,46 @@ export function ConfirmarEmail({ nome }: { nome: string }) {
   }
 
   return (
-    <CascaDaEntrada nome={nome}>
-      <Bloco titulo="Confirmar e-mail">
-        {estado === "confirmado" ? (
-          <p role="status">E-mail confirmado.</p>
-        ) : estado === "recusado" ? (
-          <p role="alert">
-            Não foi possível confirmar. Abra o link no aparelho em que a conta está aberta ou digite
-            o código nele.
-          </p>
-        ) : (
-          <>
-            <p>Confirme neste aparelho se sua conta estiver aberta aqui.</p>
-            {estado === "sem_resposta" && (
-              <p role="alert">Sem resposta. Confira a conexão e tente de novo.</p>
-            )}
-            <Botao
-              variante="horizonte"
-              carregando={estado === "enviando"}
-              onClick={() => void confirmar()}
-            >
-              Confirmar e-mail
-            </Botao>
-          </>
-        )}
-      </Bloco>
-    </CascaDaEntrada>
+    <MolduraDaEntrada
+      marca={<Assinatura nome={nome} endereco={lerProduto().marca.assinatura} />}
+      painel={PAINEL_DA_ENTRADA}
+      rodape={<RodapeLegal />}
+      titulo={estado === "confirmado" ? "Tudo pronto" : "Confirme seu e-mail"}
+      chave={estado === "confirmado" || estado === "recusado" ? estado : "confirmar"}
+      explicacao={
+        estado !== "confirmado" && estado !== "recusado"
+          ? "Confirme neste aparelho se sua conta estiver aberta aqui."
+          : undefined
+      }
+    >
+      {estado === "confirmado" ? (
+        <p role="status">E-mail confirmado.</p>
+      ) : estado === "recusado" ? (
+        <p role="alert">
+          Não foi possível confirmar. Abra o link no aparelho em que a conta está aberta ou digite o
+          código nele.
+        </p>
+      ) : (
+        <>
+          {estado === "sem_resposta" && (
+            <p role="alert">Sem resposta. Confira a conexão e tente de novo.</p>
+          )}
+          <Botao
+            variante="horizonte"
+            carregando={estado === "enviando"}
+            onClick={() => void confirmar()}
+          >
+            Confirmar e-mail
+          </Botao>
+        </>
+      )}
+      {estado === "confirmado" && (
+        <div className="moldura-acoes">
+          <a href="/" className="botao botao--horizonte">
+            Ir para o Painel
+          </a>
+        </div>
+      )}
+    </MolduraDaEntrada>
   );
 }

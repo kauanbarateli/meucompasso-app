@@ -4,19 +4,19 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { diaDaSemana, type Rotina } from "../dominio.ts";
 import { DIAS, diaEMes, numeroDoDia, registros } from "./textos.ts";
 
-/** Quanto do Confirmado entra sobre a Confirmada em cada passo. O último é "4 ou mais". */
-const MISTURA = [0, 0.15, 0.3, 0.65, 1] as const;
+/** Quanto do anil entra sobre o fundo suave em cada passo. O último é "4 ou mais". */
+const MISTURA = [0, 0.15, 0.3, 0.9, 1] as const;
 const passoDe = (quantos: number) => Math.min(quantos, MISTURA.length - 1);
 
 function Fundo({ passo, raio }: { passo: number; raio: 4 | 9 }) {
   return (
     <svg className="habito-fundo" aria-hidden="true" preserveAspectRatio="none">
-      <rect width="100%" height="100%" rx={raio} fill="var(--mc-superficie-confirmada)" />
+      <rect width="100%" height="100%" rx={raio} fill="var(--mc-acao-suave)" />
       <rect
         width="100%"
         height="100%"
         rx={raio}
-        fill="var(--mc-estado-confirmado)"
+        fill="var(--mc-acao-horizonte)"
         fillOpacity={MISTURA[passo]}
       />
     </svg>
@@ -25,7 +25,17 @@ function Fundo({ passo, raio }: { passo: number; raio: 4 | 9 }) {
 
 const SALTOS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-export function Mes({ mes, hoje, titulo }: { mes: Rotina["mes"]; hoje: DiaCivil; titulo: string }) {
+export function Mes({
+  mes,
+  hoje,
+  titulo,
+  verDia,
+}: {
+  verDia: (dia: DiaCivil, alvo: HTMLElement) => void;
+  mes: Rotina["mes"];
+  hoje: DiaCivil;
+  titulo: string;
+}) {
   const doHoje = mes.dias.findIndex(({ dia }) => dia === hoje);
   // A posição escolhida vale dentro do mês dela: quando o mês vira com a tela aberta, volta a hoje.
   const doMes = mes.dias[0]?.dia ?? hoje;
@@ -94,8 +104,24 @@ export function Mes({ mes, hoje, titulo }: { mes: Rotina["mes"]; hoje: DiaCivil;
                       else celulas.current.delete(indice);
                     }}
                     tabIndex={indice === atual ? 0 : undefined}
+                    aria-haspopup={futuro ? undefined : "dialog"}
+                    onClick={
+                      futuro
+                        ? undefined
+                        : (e) => {
+                            escolher(indice);
+                            verDia(dia, e.currentTarget);
+                          }
+                    }
+                    onKeyDown={(evento) => {
+                      if (evento.key === "Enter" || evento.key === " ") {
+                        evento.preventDefault();
+                        if (!futuro) verDia(dia, evento.currentTarget);
+                      }
+                    }}
                     onFocus={() => escolher(indice)}
                     className={`habito-dia-do-mes habito-passo--${futuro ? "futuro" : passo}`}
+                    aria-label={`${diaEMes(dia)}: ${futuro ? "ainda não chegou" : registros(quantos)}${dia === hoje ? ", hoje" : ""}`}
                     aria-current={dia === hoje ? "date" : undefined}
                   >
                     {!futuro && <Fundo passo={passo} raio={9} />}
@@ -118,21 +144,22 @@ export function Mes({ mes, hoje, titulo }: { mes: Rotina["mes"]; hoje: DiaCivil;
           ))}
         </tbody>
       </table>
-      <div className="habito-legenda">
-        <span>Registros por dia</span>
-        {MISTURA.map((mistura, passo) => (
-          <span key={mistura} className="habito-amostra">
-            <span className="habito-quadrado">
-              <Fundo passo={passo} raio={4} />
-            </span>
-            {passo === MISTURA.length - 1 ? `${passo} ou mais` : passo}
-          </span>
-        ))}
-        <span className="habito-amostra">
-          <span className="habito-quadrado habito-quadrado--hoje" />
-          Hoje
-        </span>
-      </div>
     </>
+  );
+}
+
+export function LegendaDoMes() {
+  return (
+    <div className="habito-legenda">
+      <span className="leitor">Registros por dia</span>
+      {MISTURA.map((mistura, passo) =>
+        passo === 0 ? null : (
+          <span key={mistura} className={`habito-amostra habito-passo--${passo}`}>
+            <Fundo passo={passo} raio={4} />
+            <span className="habito-numero">{passo === 4 ? "4+" : passo}</span>
+          </span>
+        ),
+      )}
+    </div>
   );
 }

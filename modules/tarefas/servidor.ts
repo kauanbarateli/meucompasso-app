@@ -31,17 +31,20 @@ import {
 } from "./contrato.ts";
 import {
   type AcaoDaTarefa,
+  DIAS_DAS_EXCLUIDAS,
   type LinhasDeHoje,
+  limiteDasExcluidas,
   montarListaDeTarefas,
   montarTarefasDeHoje,
   montarTarefasDoSeuDia,
+  recusaDaRestauracaoEditada,
+  recusaDaSituacao,
   recusaDaTarefa,
   SITUACOES,
   type Situacao,
   type Tarefa,
   type TarefaDeOrigem,
   type TarefaDoDia,
-  transicaoDaTarefa,
 } from "./dominio.ts";
 import { criarTarefaProposta } from "./lib/acoes-propostas.ts";
 import { tarefa, tarefaParaRestaurar } from "./lib/entidade.ts";
@@ -61,7 +64,8 @@ export interface OrigemDeTarefas {
   ): Promise<void>;
   /**
    * A origem que só lê o banco do próprio serviço usa a transação do pedido (`banco`), sem pagar
-   * a abertura de outra em cada pintura. Ela não tem prazo próprio: vale o do banco.
+   * a abertura de outra em cada pintura. O registro não lhe dá prazo, porque desistir deixaria a
+   * consulta na mesma conexão: ela se limita com um ponto de volta e um prazo do banco.
    */
   naTransacao?: boolean;
   listar(
@@ -92,54 +96,63 @@ export function criarRegistroDeOrigens(origens: readonly OrigemDeTarefas[], espe
       contexto: Contexto,
     ): Promise<{ tarefas: TarefaDeOrigem[]; indisponiveis: string[] }> {
       const { banco, titular, fuso, agora, temCapacidade, doAplicativo } = contexto;
+      // As origens da mesma transação vão uma de cada vez: o ponto de volta de uma não pode
+      // ter a consulta de outra no meio.
+      let fila: Promise<unknown> = Promise.resolve();
+      const ler = async (origem: OrigemDeTarefas) => {
+        const controle = new AbortController();
+        let prazo: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const limite = new Promise<never>((_, recusar) => {
+            // Na transação do pedido não se desiste: a consulta seguiria na mesma conexão.
+            if (origem.naTransacao) return;
+            prazo = setTimeout(() => {
+              controle.abort();
+              recusar(new Error("Prazo da origem."));
+            }, esperaMs);
+          });
+          const itens = await Promise.race([
+            origem.listar(
+              {
+                titular,
+                fuso,
+                agora,
+                ...(temCapacidade && { temCapacidade }),
+                ...(doAplicativo && { doAplicativo }),
+                ...(origem.naTransacao && { banco }),
+              },
+              controle.signal,
+            ),
+            limite,
+          ]);
+          return {
+            id: origem.id,
+            tarefas: itens.map(({ tarefa, situacaoOriginal, detalhe }) => ({
+              tarefa,
+              origem: {
+                id: origem.id,
+                nome: origem.nome,
+                situacaoOriginal,
+                ...(origem.comandoDeOrdem && { comandoDeOrdem: origem.comandoDeOrdem }),
+                ...(detalhe && { detalhe }),
+              },
+            })),
+            falhou: false,
+          };
+        } catch (erro) {
+          // Engolido aqui, o lote releria nada: todas as consultas depois desta cairiam.
+          if (origem.naTransacao && descreverFalha(erro).tipo === "DatabaseError") throw erro;
+          return { id: origem.id, tarefas: [], falhou: true };
+        } finally {
+          if (prazo) clearTimeout(prazo);
+        }
+      };
       const resultados = await Promise.all(
-        entradas.map(async (origem) => {
-          const controle = new AbortController();
-          let prazo: ReturnType<typeof setTimeout> | undefined;
-          try {
-            const limite = new Promise<never>((_, recusar) => {
-              // Na transação do pedido não se desiste: a consulta seguiria na mesma conexão.
-              if (origem.naTransacao) return;
-              prazo = setTimeout(() => {
-                controle.abort();
-                recusar(new Error("Prazo da origem."));
-              }, esperaMs);
-            });
-            const itens = await Promise.race([
-              origem.listar(
-                {
-                  titular,
-                  fuso,
-                  agora,
-                  ...(temCapacidade && { temCapacidade }),
-                  ...(doAplicativo && { doAplicativo }),
-                  ...(origem.naTransacao && { banco }),
-                },
-                controle.signal,
-              ),
-              limite,
-            ]);
-            return {
-              id: origem.id,
-              tarefas: itens.map(({ tarefa, situacaoOriginal, detalhe }) => ({
-                tarefa,
-                origem: {
-                  id: origem.id,
-                  nome: origem.nome,
-                  situacaoOriginal,
-                  ...(origem.comandoDeOrdem && { comandoDeOrdem: origem.comandoDeOrdem }),
-                  ...(detalhe && { detalhe }),
-                },
-              })),
-              falhou: false,
-            };
-          } catch (erro) {
-            // Engolido aqui, o lote releria nada: todas as consultas depois desta cairiam.
-            if (origem.naTransacao && descreverFalha(erro).tipo === "DatabaseError") throw erro;
-            return { id: origem.id, tarefas: [], falhou: true };
-          } finally {
-            if (prazo) clearTimeout(prazo);
-          }
+        entradas.map((origem) => {
+          if (!origem.naTransacao) return ler(origem);
+          const daVez = fila.then(() => ler(origem));
+          fila = daVez.catch(() => {});
+          return daVez;
         }),
       );
       return {
@@ -183,13 +196,7 @@ function mudancaDeSituacao(
     campos,
     async impedimento(contexto, id) {
       const atual = await tarefa.ler(contexto, id);
-      const situacao = atual?.campos.status as Situacao | undefined;
-      if (!situacao || situacao === destino || transicaoDaTarefa(situacao, acao) === destino)
-        return null;
-      return {
-        code: "situacao_invalida",
-        message: "Essa mudança de situação não está disponível.",
-      };
+      return recusaDaSituacao(atual?.campos.status as Situacao | undefined, acao, destino);
     },
   };
 }
@@ -221,9 +228,7 @@ const restaurarTarefaEditada: ComandoComImpedimento = {
   campos: restauracaoComEdicao,
   async impedimento(contexto, id) {
     const atual = await tarefaParaRestaurar.ler(contexto, id);
-    return atual?.campos.deleted === true
-      ? null
-      : { code: "versao_antiga", message: "A tarefa mudou. Confira novamente." };
+    return recusaDaRestauracaoEditada(atual?.campos.deleted === true);
   },
 };
 
@@ -320,8 +325,6 @@ const detalheDaTarefa: Consulta<{ id: string }, Tarefa | undefined> = {
   montar: (linha) => linha ?? null,
 };
 
-const PRAZO_DAS_EXCLUIDAS = 30;
-
 const projetarTarefasNaCopia = (contexto: Contexto) =>
   tarefasDoTitular(contexto, "todas").select([
     "completed_at",
@@ -334,9 +337,7 @@ const projetarTarefasNaCopia = (contexto: Contexto) =>
 const tarefasNaCopia = parteDaContaPorId(
   "tarefas",
   (contexto) => {
-    const corte = new Date(
-      Date.parse(contexto.agora) - PRAZO_DAS_EXCLUIDAS * 24 * 60 * 60 * 1000,
-    ).toISOString();
+    const corte = limiteDasExcluidas(contexto.agora);
     return projetarTarefasNaCopia(contexto).where((e) =>
       e.or([e("deleted_at", "is", null), e("deleted_at", ">", corte)]),
     );
@@ -581,7 +582,7 @@ const tarefasBase = definirServidor({
     },
   ],
   excluidos: {
-    prazoEmDias: PRAZO_DAS_EXCLUIDAS,
+    prazoEmDias: DIAS_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {
       const banco = tabelas(contexto);
       const antigas = banco
@@ -631,8 +632,13 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
     ...listaDeTarefas,
     montar(linhas) {
       const resultado = montarListaDeTarefas(linhas);
+      const { indisponiveis } = linhas as Tarefa[] & { indisponiveis?: string[] };
       return origens.length
-        ? { ...resultado, sources: origens.map(({ id, nome }) => ({ id, name: nome })) }
+        ? {
+            ...resultado,
+            sources: origens.map(({ id, nome }) => ({ id, name: nome })),
+            ...(indisponiveis?.length && { indisponiveis }),
+          }
         : resultado;
     },
     async carregar(contexto, filtro) {
@@ -641,7 +647,7 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
         return proprias;
       const externas = await registro.listar(contexto);
       const ids = new Set(proprias.map(({ id }) => id));
-      return [
+      const todas = [
         ...proprias,
         ...externas.tarefas
           .filter(({ tarefa }) => {
@@ -661,6 +667,7 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
             },
           })),
       ];
+      return Object.assign(todas, { indisponiveis: externas.indisponiveis });
     },
   };
   const hojeComOrigens: typeof tarefasDeHoje = {
@@ -677,6 +684,7 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
       });
       return {
         ...proprias,
+        indisponiveis: externas.indisponiveis,
         tarefas: [
           ...proprias.tarefas,
           ...unicas.map(({ tarefa, origem }) => ({
@@ -775,13 +783,16 @@ export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = [])
 export const tarefasNoServidor = tarefasBase;
 
 /** A composição usa a mesma ordenação das tarefas próprias ao posicionar outra origem. */
-export { planejarOrdemNoQuadro } from "./dominio.ts";
+export {
+  LIMITE_DA_REDISTRIBUICAO,
+  planejarMovimentoDoQuadro,
+  planejarOrdemNoQuadro,
+} from "./dominio.ts";
 export {
   criarTarefaDeRegra,
   retirarTarefaDeRegra,
   type SeguidoresDeTarefas,
 } from "./lib/de-regra.ts";
-export { LIMITE_DA_REDISTRIBUICAO, planejarMovimentoDoQuadro } from "./lib/quadro-servidor.ts";
 export async function lerQuadroPessoal(contexto: Contexto) {
   const linhas = await tarefasComPosicao(contexto)
     .clearSelect()

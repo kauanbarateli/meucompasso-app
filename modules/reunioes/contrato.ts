@@ -160,6 +160,7 @@ export const pedidoDeTranscricaoDaOcorrencia = z.strictObject({
 });
 export const respostaDeTranscricaoDaOcorrencia = z.strictObject({
   document_id: idDaPublicacao.nullable(),
+  started_at: z.iso.datetime().nullable().optional(),
 });
 
 export const pedidoDeTranscricao = z.strictObject({ id: idDaPublicacao });

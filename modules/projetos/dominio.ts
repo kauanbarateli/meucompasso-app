@@ -87,11 +87,13 @@ export function corDoProjeto(id: string): number {
   return soma % PARES_DE_COR;
 }
 
-/** As folhas mostram só as duas próximas tarefas abertas, sem alterar a lista recebida. */
+export const LIMITE_DE_FOLHAS = 3;
+
+/** A prévia usa as próximas tarefas abertas sem mudar a lista nem o cálculo do progresso. */
 export function selecionarFolhas<T extends TarefaAberta & { title: string }>(
   tarefas: readonly T[],
 ) {
-  return tarefas.filter(emAberto).sort(porEntrega).slice(0, 2);
+  return tarefas.filter(emAberto).sort(porEntrega).slice(0, LIMITE_DE_FOLHAS);
 }
 
 /** Os comandos pelo teclado desta área. */

@@ -37,6 +37,7 @@ import { portaLivre } from "../lib/processos.ts";
 import { conferirSaude } from "../lib/saude.ts";
 import { publicar } from "../publicar.ts";
 import { voltar } from "../voltar.ts";
+import { chaveDasConexoes } from "./chave-das-conexoes.ts";
 import { instalarNext } from "./next-de-mentira.ts";
 import { type Passo, vercelFalso } from "./vercel-falso.ts";
 
@@ -82,6 +83,7 @@ function mundo(versoes: Record<string, string>) {
     aprovacao: async (versao) =>
       historico.findLast((p) => p.versao === versao && p.conferida)?.implantacao ?? null,
     consertar: async () => null,
+    nomesDasVariaveis: async () => [],
     async publicar({ versao }) {
       passos.push("publicar");
       return {
@@ -139,6 +141,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       randomBytes(32).toString("base64url"),
     ]),
   );
+  const chave = chaveDasConexoes(nome);
   return travar({
     pedido: { alvo: nome, confirmar: nome },
     ambientes: new Map([
@@ -150,7 +153,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
           regiao: "local",
           impressaoDoBanco: impressaoDoBancoDele,
           impressoesDosSegredos: Object.fromEntries(
-            Object.entries(segredos).map(([segredo, valor]) => [
+            Object.entries({ ...segredos, CONEXOES_CHAVES: chave }).map(([segredo, valor]) => [
               segredo,
               impressaoDoSegredo(segredo, nome, valor),
             ]),
@@ -163,6 +166,7 @@ function alvo(nome = "ensaio", depoisDe?: string) {
       BANCO_MIGRADOR_URL: em("app_migrator"),
       BANCO_SERVICO_URL: em("app_service"),
       ...segredos,
+      CONEXOES_CHAVES: `1:${chave}`,
     },
   });
 }
@@ -243,6 +247,19 @@ describe("publicar", () => {
     ]);
     expect(await aplicacoes(PROVA)).toBe(1);
     expect(cenario.historico.map(({ conferida }) => conferida)).toEqual([true, true]);
+  });
+
+  it("chave do Google pela metade na hospedagem para antes de qualquer passo", async () => {
+    const cenario = mundo({ um: atual });
+    cenario.hospedagem.nomesDasVariaveis = async () => ["GOOGLE_CLIENT_ID"];
+    const antes = await retrato();
+
+    await expect(rodar(cenario, "um")).rejects.toThrow(
+      /passo variáveis do Google: há GOOGLE_CLIENT_ID sem GOOGLE_CLIENT_SECRET/,
+    );
+
+    expect(cenario.passos).toEqual([]);
+    expect(await retrato()).toEqual(antes);
   });
 
   it("migração com defeito para antes de publicar e não muda o esquema", async () => {
@@ -775,7 +792,7 @@ describe("publicar na Vercel de mentira, com a conferência de verdade", COM_PRO
     expect(pedidos()).not.toContain("rollback");
     // O projeto recebe o que o serviço usa, e nada de quem migra.
     expect(Object.keys(vercel.variaveis("prj_ensaio")).sort()).toEqual([
-      ...["APP_ORIGEM", "BANCO_SERVICO_URL", "CRON_SECRET", "RECIBO_CHAVE"],
+      ...["APP_ORIGEM", "BANCO_SERVICO_URL", "CONEXOES_CHAVES", "CRON_SECRET", "RECIBO_CHAVE"],
       ...["SAUDE_SEGREDO", "SESSAO_SEGREDO"],
     ]);
   });

@@ -26,8 +26,13 @@ export async function auditarPagina(page: Page, seletor = "html"): Promise<Achad
       );
     };
     const lerCor = (cor: string): number[] => {
-      const partes = cor.match(/[\d.]+/g)?.map(Number) ?? [];
-      return [partes[0] ?? 0, partes[1] ?? 0, partes[2] ?? 0, partes[3] ?? 1];
+      // getComputedStyle devolve rgb() em bytes e color(srgb ...) em frações.
+      // O alfa já é uma fração nos dois formatos.
+      const escala = /^color\(\s*srgb\s/i.test(cor) ? 255 : 1;
+      const [r = 0, g = 0, b = 0, alfa = 1] =
+        cor.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi)?.map(Number) ?? [];
+      const canal = (valor: number) => Math.min(255, Math.max(0, valor * escala));
+      return [canal(r), canal(g), canal(b), alfa];
     };
     const sobre = (frente: number[], tras: number[]): number[] => {
       const alfa = frente[3] ?? 1;

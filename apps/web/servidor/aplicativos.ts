@@ -12,15 +12,18 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   {
     nome: "conta.escrever",
     texto:
-      "Alterar a aparência, a imagem e os perfis do Painel, as áreas que você usa e os dispositivos conectados à sua conta",
+      "Alterar a aparência e o menu, a imagem e os perfis do Painel, as áreas que você usa e os dispositivos conectados à sua conta",
   },
   { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
   { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
   { nome: "agenda.ler", texto: "Ver os seus compromissos na Agenda" },
   { nome: "agenda.detalhes", texto: "Ver os detalhes e participantes dos seus eventos conectados" },
   { nome: "agenda.escrever", texto: "Criar e alterar os seus compromissos na Agenda" },
-  { nome: "habitos.ler", texto: "Ver os seus hábitos e os dias marcados" },
-  { nome: "habitos.escrever", texto: "Criar, alterar e marcar os seus hábitos" },
+  { nome: "habitos.ler", texto: "Ver os seus hábitos, os dias marcados e o seu personagem" },
+  {
+    nome: "habitos.escrever",
+    texto: "Criar, alterar e marcar os seus hábitos e mudar o seu personagem",
+  },
   { nome: "financas.ler", texto: "Ver as suas finanças e contas a pagar" },
   { nome: "financas.escrever", texto: "Lançar, pagar e alterar as suas finanças" },
   { nome: "avisos.ler", texto: "Ver os seus avisos" },

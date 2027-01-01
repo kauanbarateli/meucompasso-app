@@ -45,4 +45,4 @@ export function criptografiaDoCofre(titular: string) {
   };
 }
 
-export { TelaDoCofre, useCofreLiberado } from "./lib/tela.tsx";
+export { TelaDoCofre, useCofreLiberado, useCofreRespondeu } from "./lib/tela.tsx";

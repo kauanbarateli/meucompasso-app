@@ -47,11 +47,10 @@ for (const tema of ["light", "dark"] as const) {
       await expect(cabecalho.locator("img")).toHaveAttribute("src", /^data:image\//);
       await cabecalho.scrollIntoViewIfNeeded();
       await expect(cabecalho.locator("p")).toBeVisible();
-      await expect
-        .poll(() => cabecalho.evaluate((el) => Number(getComputedStyle(el, "::before").opacity)))
-        .toBeLessThan(1);
+      await cabecalho.locator("img").evaluate((el) => (el as HTMLImageElement).decode());
       const regioes = await cabecalho.evaluate((raiz) => {
-        return [raiz.querySelector("h1"), raiz.querySelector("p")].map((el) => {
+        // Esconda só as letras. O fundo das duas linhas faz parte da medida.
+        return [raiz.querySelector("h1 span"), raiz.querySelector("p span")].map((el) => {
           if (!(el instanceof HTMLElement)) throw new Error("Texto ausente.");
           const faixa = document.createRange();
           faixa.selectNodeContents(el);
@@ -107,7 +106,7 @@ for (const tema of ["light", "dark"] as const) {
       );
       for (const contraste of contrastes)
         expect(contraste, `${tema} ${padrao}`).toBeGreaterThanOrEqual(4.5);
-      await cabecalho.locator("h1, p").evaluateAll((itens) =>
+      await cabecalho.locator("h1 span, p span").evaluateAll((itens) =>
         itens.forEach((el) => {
           (el as HTMLElement).style.visibility = "";
         }),

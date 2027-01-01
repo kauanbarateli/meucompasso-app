@@ -136,6 +136,12 @@ it("a cópia abastecida pela rota mostra os mesmos hábitos que o serviço, só 
   await aplicado(a, "desmarcarDia", diario, marca("2026-03-16", false));
   await aplicado(a, "editarHabito", diario, { weekly_target: { seen: 3, next: 5 } });
   await aplicado(a, "retomarHabito", pausado, { paused: { seen: true, next: false } });
+  // Os dias escolhidos chegam à cópia e saem dela, sem internet, como no serviço.
+  const combinado = await criar(a, "Nadar");
+  await aplicado(a, "editarHabito", combinado, {
+    weekly_target: { seen: 3, next: 2 },
+    week_days: { seen: 0, next: 10 },
+  });
   const depois = await receber(a, carga.cursor, TIPOS);
   expect(depois.status).toBe("ok");
   mac.aplicar(depois.changes);
@@ -147,10 +153,14 @@ it("a cópia abastecida pela rota mostra os mesmos hábitos que o serviço, só 
   expect(emOrdem(local)).toEqual(emOrdem(remoto));
   expect(local.hoje).toBe(diaCivil("2026-03-17"));
   expect(montarRotina(local)).toEqual(montarRotina(remoto));
+  expect(montarRotina(local).habitos.find(({ id }) => id === combinado)).toMatchObject({
+    escolhidos: 10,
+    meta: 2,
+  });
   expect(await listaDeHabitos(mac.leitura())).toEqual(
     (await a.consulta("listaDeHabitos")).corpo.data,
   );
-  for (const id of [diario, pausado, arquivado]) {
+  for (const id of [diario, pausado, arquivado, combinado]) {
     expect(await detalheDoHabito(mac.leitura(), { id }, { agora, fuso })).toEqual(
       (await a.consulta("detalheDoHabito", { id })).corpo.data,
     );

@@ -49,8 +49,6 @@ describe("os registros das duas cascas", () => {
       "captura-mac", // ADR 0104: barra de menus e captura deste Mac.
     ]);
     const diferentes: Record<string, object> = {
-      // No Mac a seção não chama o serviço: só diz onde conectar.
-      conexoes: { precisaDeInternet: false },
       // No Mac ela só explica a cópia local e o caminho pelo navegador.
       "baixar-dados": { precisaDeInternet: false },
       // Pede a senha da conta, que o app não recebe (ADR 0029): no Mac é só onde excluir.
@@ -142,9 +140,6 @@ describe("o que cada casca passa às telas", () => {
       // A confirmação do e-mail e a troca do perfil que pede sessão são do navegador.
       "AvisoDeEmailNoMac()",
       "AvisoDeEmailPendente(somenteNavegador)",
-      // Os três de Conexões: no app não se conecta serviço, e a seção diz onde fazer.
-      "Bloco(icone,titulo)",
-      "Botao(aria-describedby,disabled,variante)",
       "MeuPerfil(Previa,somenteNavegador)",
     ]);
   });
@@ -162,16 +157,12 @@ describe("o que cada casca passa às telas", () => {
     const naWeb = daWeb.filter(vale);
     const noMac = doMac.filter(vale);
     expect(so(naWeb, noMac)).toEqual([
-      // O pacote leva o arquivo da marca: no Mac é uma imagem.
-      "Assinatura(endereco,nome)",
       // Sem estado sem internet no navegador: o Mac passa `semInternet` (MC25-01).
       "AssistenteFlutuante(janelaDaOrigem,projetoDaTarefa)",
       // No Mac o mesmo aviso sai de `CofreNoMac`, quando o serviço é o deste Mac.
       "AvisoDoCofreDeTeste()",
       // O menu do Mac e a procura na cópia local entram na busca do app (ADR 0104).
       "Busca(comandos,icones)",
-      // O primeiro acesso é feito no navegador, onde a conta é criada.
-      "Estrutura(Rodape,blocosDosAjustes,busca,marca,navegacao,nome,primeiroAcesso,secoes,telas)",
       // ADR 0067: o rascunho protegido é do navegador.
       "ProvedorDeRascunhos(porta)",
       "ProvedorDeTarefas(acoesDaBarra,acoesExtras,colunaExtra,retomar)",
@@ -180,8 +171,8 @@ describe("o que cada casca passa às telas", () => {
     ]);
     expect(so(noMac, naWeb)).toEqual([
       "AssistenteFlutuante(janelaDaOrigem,projetoDaTarefa,semInternet)",
-      "Busca(...,comandos,icones,publicarNoMenu)",
-      "Estrutura(Rodape,blocosDosAjustes,busca,marca,navegacao,nome,secoes,telas)",
+      // O app recusa janela aberta por código fora do gesto da pessoa.
+      "Busca(...,comandos,icones,publicarNoMenu,soAbreNoGesto)",
       // Agenda e Hábitos sem internet (ADR 0079) e a hora da cópia no Painel (ADR 0037).
       "ProvedorDaAgendaNoMac(autorizarNoNavegador,escrita,semInternet)",
       "ProvedorDaReferenciaDoPainel(value)",

@@ -171,3 +171,61 @@ it("desligamento durante autorização não deixa retorno parcial retirar a Agen
     ]),
   );
 });
+
+it("desligar o envio preserva a leitura, e desligar o Gmail leva o envio junto", async () => {
+  const pessoa = await bancada.pessoa();
+  const inicial = await bancada.abrir(pessoa, "google");
+  const conexao = (
+    await bancada.concluir(pessoa, "google", google.decidir(inicial, { conta: conta("primeira") }))
+  ).conexao as Id;
+  const autorizar = async (finalidade: "gmail" | "gmail_envio") => {
+    const endereco = await bancada.abrir(pessoa, "google", conexao, finalidade);
+    await bancada.concluir(
+      pessoa,
+      "google",
+      google.decidir(endereco, { conta: conta("primeira") }),
+    );
+  };
+  await autorizar("gmail");
+  await autorizar("gmail_envio");
+  const desligar = async (command: string, campo: string) => {
+    const atual = (await bancada.contas(pessoa)).conexoes[0];
+    const resposta = await bancada.api.tratar(
+      new Request("http://localhost:3000/api/v1/comandos", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          cookie: pessoa.cookie,
+          "x-app-account": pessoa.titular,
+        },
+        body: JSON.stringify({
+          contract: "sync/v1",
+          operation_id: bancada.ambiente.novoId(),
+          entity_id: conexao,
+          command,
+          after: null,
+          observed_version: atual?.version,
+          created_at: bancada.ambiente.relogio.agora(),
+          changes: { [campo]: { seen: true, next: false } },
+        }),
+      }),
+    );
+    expect((await resposta.json()).receipt.result).toBe("applied");
+    const permissoes = (await bancada.contas(pessoa)).conexoes[0]?.permissoes ?? [];
+    return Object.fromEntries(permissoes.map((p) => [p.id, p.desligada === true]));
+  };
+
+  expect(await desligar("desligarEnvioDoGmailDoGoogle", "gmail_send_enabled")).toMatchObject({
+    consultar_gmail: false,
+    enviar_gmail: true,
+  });
+
+  await autorizar("gmail_envio");
+  expect(await desligar("desligarGmailDoGoogle", "gmail_enabled")).toMatchObject({
+    consultar_gmail: true,
+    enviar_gmail: true,
+    consultar_eventos: false,
+  });
+  expect(google.chamadas.revogar).toBe(0);
+});

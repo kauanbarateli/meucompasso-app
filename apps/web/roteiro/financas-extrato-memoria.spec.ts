@@ -1,4 +1,5 @@
 /** A prévia sintética exercita os cinco tipos anunciados para a tela de extrato. */
+import { abrirDestino } from "./abrir-destino.ts";
 import { expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "memoria", "A prévia vem do simulador em memória.");
@@ -92,7 +93,7 @@ test("identifica os cinco vínculos e explica a conta paga sem banco", async ({ 
       ],
     };
   });
-  await page.locator('nav a[href="/financas"]').first().click();
+  await abrirDestino(page, "/financas");
   await page.getByRole("button", { name: "Importar extrato" }).click();
   const janela = page.getByRole("dialog", { name: "Importar extrato" });
   await expect(janela.getByText(/Alterado depois da importação/)).toBeVisible();
@@ -177,7 +178,7 @@ test("mostra 25 opções com rolagem e prioriza as do mesmo dia", async ({ page,
       ],
     };
   });
-  await page.locator('nav a[href="/financas"]').first().click();
+  await abrirDestino(page, "/financas");
   await page.getByRole("button", { name: "Importar extrato" }).click();
   const janela = page.getByRole("dialog", { name: "Importar extrato" });
   await janela.getByLabel("Arquivo do extrato").setInputFiles({

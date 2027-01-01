@@ -16,9 +16,10 @@ for (const tema of ["light", "dark"] as const) {
         expect(largo && leitura && habitos).toBeTruthy();
         if (!largo || !leitura || !habitos) throw new Error("Blocos ausentes.");
         if (largura >= 1000) {
-          expect(largo.x).toBe(250);
+          // A Cápsula usa 96 px. As colunas mantêm largura, margem e intervalo.
+          expect(largo.x).toBe(96 + 34);
           expect(largo.width).toBe(652);
-          expect(leitura.x).toBe(920);
+          expect(leitura.x).toBe(96 + 34 + 652 + 18);
           expect(leitura.width).toBe(486);
         } else {
           expect(leitura.x).toBe(largo.x);
@@ -35,7 +36,7 @@ for (const tema of ["light", "dark"] as const) {
       const bloco = page.getByRole("heading", { name: "Bloco leitura" });
       await expect(bloco).toBeVisible();
       const posicao = await bloco.boundingBox();
-      expect(posicao?.x).toBe(250);
+      expect(posicao?.x).toBe(96 + 34);
       expect(posicao?.width).toBe(486);
     });
   });

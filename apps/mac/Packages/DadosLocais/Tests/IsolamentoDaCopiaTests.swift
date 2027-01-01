@@ -90,6 +90,40 @@ final class IsolamentoDaCopiaTests: XCTestCase {
         XCTAssertEqual(local.copia.pendenciasGuardadas(), 1)
     }
 
+    @MainActor
+    func testPaginaEmVooDaContaAnteriorNaoChegaDepoisDaTroca() async throws {
+        for (titular, outra) in [("conta-a", "conta-b"), ("conta-b", "conta-a")] {
+            Servidor.zerar()
+            let local = try publicada(titular)
+            defer { try? FileManager.default.removeItem(at: local.pasta) }
+            let portador = PortadorDeMentira()
+            await portador.trocarConta(titular)
+            let cliente = try cliente(portador)
+            _ = await cliente.conta(tela: 1)
+            let pedido = PedidoDeCopia(cursor: nil, titular: titular)
+            let retida = Servidor.prender(200, Self.json(
+                pedido: pedido.request_id, cursor: "novo", snapshot: false, titulo: titular))
+            let pendente = Task { await cliente.receberCopia(pedido, tela: 1) }
+            await retida.chegou()
+            await portador.trocarConta(outra)
+            _ = await cliente.conta(tela: 2)
+            retida.soltar()
+            let resultado = await pendente.value
+            XCTAssertNil(resultado.titular, titular)
+            guard case .falha("sem_sessao") = resultado.resposta else {
+                XCTFail("A página antiga chegou depois da troca: \(titular)")
+                continue
+            }
+            let preparo = PreparoDaCopia(copia: local.copia) { _ in
+                XCTFail("A leitura não precisa ir à rede")
+                return resultado
+            }
+            XCTAssertEqual(try preparo.ler()?.estado.cursor, "antigo", titular)
+            XCTAssertEqual(try preparo.ler()?.tarefas.map { $0.fields?.title }, [titular], titular)
+            XCTAssertEqual(local.copia.pendenciasGuardadas(), 1, titular)
+        }
+    }
+
     func testConteudoDeOutroTitularERecusadoNaLeitura() throws {
         let local = try publicada("conta-a")
         defer { try? FileManager.default.removeItem(at: local.pasta) }

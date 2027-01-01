@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { CascaDoMac } from "./casca.tsx";
 import { telaDoDiagnosticoDoMac } from "./diagnostico.ts";
 
-const raiz = document.getElementById("raiz");
+const raiz = document.getElementById("app-mac");
 if (raiz) {
   const canal = canalDoApp();
   observarErrosDaInterface(

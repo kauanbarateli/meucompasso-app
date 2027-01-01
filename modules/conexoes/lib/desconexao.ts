@@ -20,6 +20,20 @@ import { GOOGLE, SELETOR_DRIVE } from "./google-constantes.ts";
 import { gravarConexao, lerConexao, listarConexoes, travarContas } from "./linhas.ts";
 import { despertarRevogacoes, marcarExclusao, prepararRevogacoesDaExclusao } from "./revogacoes.ts";
 
+/** O provedor que só aceita chave, ou a conta que foi conectada com uma. */
+async function conectadaPorChave(
+  fontes: FontesDoModulo,
+  { banco, titular }: Contexto,
+  { id, servico }: { id: Id; servico: string },
+) {
+  const provedor = fontes.provedores.get(servico);
+  if (!provedor?.porChave) return false;
+  if (provedor.semAutorizacao) return true;
+  // Ilegível, segue o caminho comum, que já sabe lidar com isso.
+  const segredo = await fontes.segredos.ler(banco, titular, id).catch(() => null);
+  return Boolean(segredo && typeof segredo === "object" && "daPessoa" in segredo);
+}
+
 async function desligar(
   fontes: FontesDoModulo,
   contexto: Contexto,
@@ -87,6 +101,11 @@ async function desligar(
     .execute();
   for (const pedido of pedidos) await apagarPedido(fontes.segredos, contexto, pedido.id as Id);
   await bloquearIdentidadeDosPedidos(contexto, conexao.servico, conexao.identidade);
+  // A chave não se revoga do lado de lá: sai daqui na mesma transação, sem ficar "Desconectando".
+  if (await conectadaPorChave(fontes, contexto, conexao)) {
+    await encerrarRevogacao(fontes, contexto, { ...conexao, ...desligada }, true);
+    return true;
+  }
   await despertarRevogacoes(contexto, conexao);
   await garantirRevogacao(fontes, contexto, id);
   return false;

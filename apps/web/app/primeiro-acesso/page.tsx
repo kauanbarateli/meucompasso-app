@@ -18,6 +18,8 @@ export default async function Pagina({
   if (pagina.situacao === "aceite_pendente") redirect("/aceite");
   if (pagina.situacao === "conta_suspensa") redirect("/conta-suspensa");
   if (pagina.situacao === "indisponivel") return <PainelIndisponivel />;
+  // Com o andamento já na primeira pintura, quem concluiu vê o primeiro registro de saída.
+  const andamento = await consultarNaPagina("onboarding", (await headers()).get("cookie"));
   const numero = (await headers()).get("x-nonce") ?? undefined;
   // A marca só escolhe o que a tela diz ao terminar: nada é levado nem devolvido por ela.
   const doAplicativo = (await searchParams)?.origem === "app";
@@ -29,6 +31,8 @@ export default async function Pagina({
         tarefasDeHoje={pagina.dados}
         minhaConta={pagina.minhaConta}
         fusoDaConta={pagina.fusoDaConta}
+        preferenciaDoMenu={pagina.preferenciaDoMenu}
+        {...(andamento.situacao === "pronta" && { onboarding: andamento.dados })}
         exclusaoDisponivel={pagina.exclusaoDisponivel}
         doAplicativo={doAplicativo}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}

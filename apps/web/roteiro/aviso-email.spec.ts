@@ -2,6 +2,15 @@ import type { Page } from "@playwright/test";
 import { capturarVariantes } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
+const SEM_ENVIO = "O envio de e-mail ainda não está disponível.";
+// Meu perfil diz a mesma frase na mesma tela: aqui vale a do bloco de avisos.
+const semEnvio = (page: Page) =>
+  page
+    .locator("section, div")
+    .filter({ hasText: "Desligar cancela os próximos avisos" })
+    .last()
+    .getByText(SEM_ENVIO);
+
 test.beforeEach(async ({ page }) => {
   if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
 });
@@ -32,6 +41,19 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   const email = page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" });
   await expect(central).toBeChecked();
   await expect(email).not.toBeChecked();
+  // As áreas clicáveis incluem os textos. As caixas sozinhas não acusam rótulos colados.
+  const tasks = page.getByRole("checkbox", { name: "Avisos de tarefas", exact: true });
+  const options = page.locator("label").filter({ has: tasks.or(central).or(email) });
+  await expect(options).toHaveCount(3);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const gap = await options.evaluateAll((labels) => {
+      const [first, second, third] = labels.map((label) => label.getBoundingClientRect());
+      if (!first || !second || !third) return 0;
+      return Math.min(second.top - first.bottom, third.top - second.bottom);
+    });
+    expect(gap).toBeGreaterThanOrEqual(8);
+  }
   await expect(page.getByText("Confirme seu e-mail para receber avisos por ele.")).toBeVisible();
   await capturarVariantes(page, {
     ticket: "MC28-03",
@@ -54,6 +76,23 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   await page.reload();
   await expect(email).toBeChecked();
   await expect(central).toBeChecked();
+  // Sem envio a opção some, e mexer no resto não apaga a escolha gravada.
+  await page.unroute("**/api/v1/consultas/preferenciasDeAvisos**");
+  await comCorreio(page, false);
+  await page.reload();
+  await expect(semEnvio(page)).toBeVisible();
+  for (const marcar of [false, true]) {
+    resposta = gravado();
+    const depois = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
+    await central.setChecked(marcar);
+    await resposta;
+    await depois;
+  }
+  await page.unroute("**/api/v1/consultas/preferenciasDeAvisos**");
+  await comCorreio(page, true);
+  await page.reload();
+  await expect(email).toBeChecked();
+  await expect(semEnvio(page)).toHaveCount(0);
   resposta = gravado();
   const relido = page.waitForResponse("**/api/v1/consultas/preferenciasDeAvisos**");
   await email.uncheck();
@@ -75,6 +114,7 @@ test("sem correio configurado a opção de e-mail não aparece", async ({ page, 
   await expect(
     page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" }),
   ).toHaveCount(0);
+  await expect(semEnvio(page)).toBeVisible();
 });
 
 test("mostra a confirmação de cancelamento por e-mail", async ({ page, casca }) => {

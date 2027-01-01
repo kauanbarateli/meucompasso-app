@@ -53,7 +53,7 @@ it("pede Drive só para a conexão escolhida, conserva a Agenda e não aceita co
   );
   expect((await bancada.contas(outra)).conexoes).toEqual([]);
   if (!lida) throw new Error("Faltou conexão autorizada.");
-  const desligar = async (quem: typeof pessoa) =>
+  const desligar = async (quem: typeof pessoa, alvo = conexao) =>
     bancada.api.tratar(
       new Request("http://localhost:3000/api/v1/comandos", {
         method: "POST",
@@ -67,7 +67,7 @@ it("pede Drive só para a conexão escolhida, conserva a Agenda e não aceita co
           contract: "sync/v1",
           command: "desligarDriveDoGoogle",
           operation_id: bancada.ambiente.novoId(),
-          entity_id: conexao,
+          entity_id: alvo,
           observed_version: lida.version,
           after: null,
           created_at: bancada.ambiente.relogio.agora(),
@@ -77,7 +77,14 @@ it("pede Drive só para a conexão escolhida, conserva a Agenda e não aceita co
     );
   const alheio = await desligar(outra);
   const corpoAlheio = await alheio.json();
-  expect(corpoAlheio.receipt?.result).not.toBe("applied");
+  const ausente = await desligar(outra, bancada.ambiente.novoId());
+  const corpoAusente = await ausente.json();
+  expect(alheio.status).toBe(ausente.status);
+  expect(corpoAusente.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(corpoAlheio.receipt).toMatchObject({
+    result: "rejected",
+    code: corpoAusente.receipt.code,
+  });
   const proprio = await desligar(pessoa);
   expect((await proprio.json()).receipt?.result).toBe("applied");
   const depois = (await bancada.contas(pessoa)).conexoes.find((item) => item.id === conexao);

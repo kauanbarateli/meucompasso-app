@@ -10,3 +10,5 @@ export { blocoDeContasAPagar, ContasAPagarDoPainel } from "./lib/bloco.tsx";
 export { blocoDeOrcamento } from "./lib/bloco-de-orcamento.tsx";
 export { primeiraContaAPagar } from "./lib/primeiro-acesso.ts";
 export { TelaFinancas } from "./lib/tela.tsx";
+
+export { contaEmOutroMes } from "./lib/textos.ts";

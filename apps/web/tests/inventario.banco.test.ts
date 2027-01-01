@@ -6,6 +6,7 @@ import { PRAZOS_CUMPRIDOS } from "@app/servidor/inventario";
 import { criarOperacoes } from "@app/servidor/operacoes";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { textosAtuais } from "../legal/textos.ts";
 import { criarContaPelaRota } from "../servidor/cadastro.ts";
 import { entrar } from "../servidor/entrada.ts";
 import { diferencas, INVENTARIO, type TabelaDoCatalogo } from "../servidor/inventario.ts";
@@ -138,7 +139,7 @@ it("cadastro e entrada não guardam o endereço de rede nem o navegador", async 
       ...dados,
       nome: "Pessoa de Teste",
       fuso: "America/Sao_Paulo",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     }),
   );
   const entrou = await entrar(pedido("/api/entrar", dados));

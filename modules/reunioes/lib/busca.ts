@@ -30,7 +30,7 @@ export async function indexarTranscricao(contexto: Contexto, documento: Id) {
     const lote = atual.content.utterances.slice(inicio, inicio + 200);
     const valores = lote.map(
       (fala) =>
-        sql`(${titular}::uuid, ${documento}::uuid, ${fala.id}::uuid, ${atual.version}, ${palavras(fala.text)})`,
+        sql`(${titular}::uuid, ${documento}::uuid, ${fala.id}::uuid, ${atual.version}, ${palavras(`${atual.nome} ${fala.text}`)})`,
     );
     await sql`INSERT INTO meeting_search_entries(owner_id, transcript_id, id, source_revision, words)
       VALUES ${sql.join(valores)}`.execute(banco);

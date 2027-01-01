@@ -28,7 +28,7 @@ O POST de encerramento aceita somente o acesso do Mac ou do cliente nativo de tr
 
 ## Versão mínima do app instalado
 
-O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`). Abaixo de `versoesMinimas`, a resposta é 426 `app_desatualizado`, sem recibo e antes do banco. Só um dos dois cabeçalhos, ou um ilegível, é 400 `invalido`. Sem os dois, como no navegador, nada muda. As rotas fora de `/api/v1` usam `recusarPorVersao`.
+O Mac manda `x-app-version` (`0.2.0`) e `x-app-contract` (o número de `sync/vN`). Abaixo de `versoesMinimas`, a resposta é 426 `app_desatualizado`, sem recibo e antes do banco. Só um dos dois cabeçalhos, ou um ilegível, é 400 `invalido`. Sem os dois, como no navegador, nada muda. As rotas fora de `/api/v1` usam `recusarPorVersao`.
 
 **É compatibilidade, não segurança:** quem quiser omite os cabeçalhos. A mínima que vale fica só em `apps/web/servidor/montagem.ts`.
 
@@ -78,7 +78,7 @@ A marca de conta de teste ou carga fica em tabela privada e é gravada pela oper
 - **Efeito fora do banco não entra aqui.** Desfazer a transação não desfaz uma chamada a serviço de fora. A confirmação e a conferência na origem são de FN-06.
 - **Posse com prazo de 5 minutos.** A tomada sobe a versão da linha. O executor antigo encontra outra versão, ou o prazo vencido, e desfaz o que fez; também não registra falha, haja ou não sucessor. Enquanto ele tem a linha travada, ninguém a toma.
 - **Oito tentativas**, com 1, 5, 15, 30, 60, 180 e 360 minutos entre elas, ou a espera que o provedor pedir, se for maior. A tentativa conta na tomada: o trabalho que derruba o processo também desiste.
-- **Cinco por módulo e um por conta conectada**, contando todos os executores. A tomada é uma por vez, sob trava.
+- **Cinco por módulo e um por conta conectada**, contando todos os executores. A tomada é uma por vez, sob trava. No módulo cujo trabalho chama serviço de fora (`dividePorPessoa`: conexões, ClickUp e, com a cópia do Drive ligada, arquivos), cada pessoa toma até 2 das cinco vagas quando outra também tem trabalho vencido, e até 4 quando está sozinha; vem primeiro o mais antigo de cada pessoa, depois o segundo.
 - **Vaga que abre.** Quem termina um trabalho toma o seguinte na hora, até 75 s do início do passo. Se o processo que ocupava a vaga morreu, não há quem a perceba: o que esperava começa na próxima resposta ou na reserva, depois de vencida a posse.
 - **Papel do executor (`app_worker`)**: lê e muda a fila, apaga o que venceu (de recibos e diário vê só a data; das tabelas de autorização, número, vencimento e vínculo) e lista titulares. Não lê conteúdo de ninguém. O trabalho em si roda como `app_person`, preso ao titular gravado nele.
 - **Titular, permissão e módulo** são conferidos na hora de executar. Sem eles, o trabalho termina `canceled`, sem efeito.

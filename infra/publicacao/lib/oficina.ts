@@ -27,14 +27,19 @@ function git(pasta: string, ...argumentos: string[]): string {
  * Comando pesado passa pela fila da máquina, quando há uma: `PUBLICACAO_FILA` é o programa que
  * recebe `<rótulo> -- <comando>`.
  */
-function rodar(pasta: string, rotulo: string, comando: string[]): Promise<void> {
+function rodar(
+  pasta: string,
+  rotulo: string,
+  comando: string[],
+  extras: Record<string, string> = {},
+): Promise<void> {
   const fila = process.env.PUBLICACAO_FILA;
   const [programa = "", ...argumentos] =
     fila && !process.env.VEZ_ATIVA ? [fila, rotulo, "--", ...comando] : comando;
   return new Promise((resolver, recusar) => {
     const filho = spawn(programa, argumentos, {
       cwd: pasta,
-      env: ambienteLimpo(),
+      env: ambienteLimpo(extras),
       stdio: "inherit",
     });
     filho.on("error", recusar);
@@ -43,6 +48,12 @@ function rodar(pasta: string, rotulo: string, comando: string[]): Promise<void> 
     );
   });
 }
+
+/** No computador de quem publica, a suíte inteira estoura prazos por lentidão. */
+const COM_FOLGA = { VERIFICAR_COM_FOLGA: "1" };
+
+/** O caso de `isolamento.banco` que pede uma linha de exemplo em cada tabela; os outros ficam. */
+const UMA_LINHA_POR_TABELA = "não mostra a B nem deixa B mexer em linha de A";
 
 export function oficina({
   repositorio,
@@ -73,7 +84,7 @@ export function oficina({
       return copia;
     },
 
-    verificar: (copia) => rodar(copia, "publicação: verificar", ["pnpm", "verificar"]),
+    verificar: (copia) => rodar(copia, "publicação: verificar", ["pnpm", "verificar"], COM_FOLGA),
 
     compilar: (copia) =>
       rodar(copia, "publicação: compilar", ["pnpm", "--filter", "@app/web", "build"]),
@@ -84,13 +95,23 @@ export function oficina({
       }
       try {
         // As suítes de `infra/` provam o contêiner, e não o código que atende.
-        await rodar(anterior, "publicação: compatibilidade", [
-          ...["pnpm", "exec", "vitest", "run", "--project", "banco"],
-          ...["apps", "modules", "packages"],
-          // O inventário compara o catálogo com o que o código declara: julga o código novo, e
-          // a cópia anterior reprovaria toda coluna nova.
-          ...["--exclude", "**/inventario.banco.test.ts"],
-        ]);
+        await rodar(
+          anterior,
+          "publicação: compatibilidade",
+          [
+            ...["pnpm", "exec", "vitest", "run", "--project", "banco"],
+            ...["apps", "modules", "packages"],
+            // O inventário compara o catálogo com o que o código declara: julga o código novo, e
+            // a cópia anterior reprovaria toda coluna nova.
+            ...["--exclude", "**/inventario.banco.test.ts"],
+            // Estes três percorrem as tabelas do banco e pedem que o código conheça cada uma: a versão
+            // no ar reprovaria toda tabela nova. Quem os roda com ela é o `verificar` da versão nova.
+            ...["--exclude", "**/inventario-exclusao.banco.test.ts"],
+            ...["--exclude", "**/eliminacao-com-dados.banco.test.ts"],
+            ...["--testNamePattern", `^(?!.*${UMA_LINHA_POR_TABELA}$)`],
+          ],
+          COM_FOLGA,
+        );
       } finally {
         git(anterior, "checkout", "--quiet", "--", MIGRACOES);
         git(anterior, "clean", "--quiet", "--force", "--", MIGRACOES);

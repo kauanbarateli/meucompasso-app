@@ -11,7 +11,11 @@ async function preparar(page: Page) {
   await cadastro.getByLabel("Total de páginas").fill("240");
   await cadastro.getByRole("button", { name: "Adicionar ao painel" }).click();
   await expect(cadastro).toBeHidden();
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await expect(page.getByText("Página 84 de 240")).toBeVisible();
 }
 
@@ -160,8 +164,15 @@ test("informa falta de conexão e de permissão ao abrir a Biblioteca", async ({
       window.memoria.falhaDaBiblioteca = "sem_resposta";
     });
   }
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
+  await expect(botao(page, "Adicionar livro")).toHaveCount(0);
+  await expect(botao(page, "Adicionar filme ou série")).toHaveCount(0);
+  await expect(page.locator(".avisos-sino")).toBeVisible();
 
   acesso = "permissao";
   if (casca !== "next") {
@@ -172,7 +183,55 @@ test("informa falta de conexão e de permissão ao abrir a Biblioteca", async ({
   await botao(page, "Tentar de novo").click();
   await expect(page.getByRole("heading", { name: "Sem permissão" })).toBeVisible();
   await expect(botao(page, "Adicionar livro")).toHaveCount(0);
+  await expect(botao(page, "Adicionar filme ou série")).toHaveCount(0);
+  await expect(page.locator(".avisos-sino")).toBeVisible();
 });
+
+for (const largura of [320, 1440]) {
+  test(`carga, erro e retomada conservam a posição do sino em ${largura}`, async ({
+    page,
+    app,
+    casca,
+  }) => {
+    test.skip(casca !== "next", "O roteiro segura uma leitura da API real.");
+    await page.setViewportSize({ width: largura, height: 900 });
+    await app.abrir();
+    let liberar = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    await page.route(
+      "**/consultas/resumoDaBiblioteca**",
+      async (rota) => {
+        await espera;
+        await rota.fulfill({ status: 503, json: { error: { code: "indisponivel" } } });
+      },
+      { times: 1 },
+    );
+    let inicial: { x: number; y: number; width: number; height: number } | null = null;
+    try {
+      await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+      await page
+        .locator("#menu-destinos")
+        .getByRole("link", { name: "Biblioteca", exact: true })
+        .click();
+      await expect(botao(page, "Adicionar livro")).toBeDisabled();
+      await expect(botao(page, "Adicionar filme ou série")).toBeDisabled();
+      inicial = await page.locator(".avisos-sino").boundingBox();
+      if (!inicial) throw new Error("Sino ausente durante a carga.");
+    } finally {
+      liberar();
+    }
+    await expect(page.getByRole("heading", { name: "Biblioteca indisponível" })).toBeVisible();
+    await expect(botao(page, "Adicionar livro")).toHaveCount(0);
+    await expect(botao(page, "Adicionar filme ou série")).toHaveCount(0);
+    expect(await page.locator(".avisos-sino").boundingBox()).toEqual(inicial);
+    await botao(page, "Tentar de novo").click();
+    await expect(botao(page, "Adicionar livro")).toBeEnabled();
+    await expect(botao(page, "Adicionar filme ou série")).toBeEnabled();
+    expect(await page.locator(".avisos-sino").boundingBox()).toEqual(inicial);
+  });
+}
 
 test("mantém o livro visível enquanto atualiza após o segundo cadastro", async ({
   page,
@@ -203,7 +262,7 @@ test("mantém o livro visível enquanto atualiza após o segundo cadastro", asyn
     await cadastro.getByRole("button", { name: "Adicionar ao painel" }).click();
     await expect(cadastro).toBeHidden();
     await expect(page.getByText("Página 84 de 240")).toBeVisible();
-    await expect(page.getByText("Adicione um livro para acompanhar sua leitura.")).toHaveCount(0);
+    await expect(page.getByText("Nenhum livro na estante.")).toHaveCount(0);
   } finally {
     liberar();
   }
@@ -448,7 +507,11 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await preparar(page);
   await page.getByRole("link", { name: "Painel", exact: true }).click();
   await expect(botao(page, "Registrar leitura")).toBeVisible();
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   const registrar = botao(page, "Registrar leitura");
   const historico = page.getByRole("list", { name: "Registros de leitura" });
   await expect(historico.getByText("Página 84", { exact: true })).toBeVisible();
@@ -473,6 +536,16 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await expect(
     page.getByText("A atualização falhou. A Biblioteca mostra os últimos dados disponíveis."),
   ).toBeVisible();
+  await expect(
+    page
+      .locator(".biblioteca-titulo")
+      .getByRole("button", { name: "Adicionar livro", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator(".biblioteca-titulo")
+      .getByRole("button", { name: "Adicionar filme ou série", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByText("A atualização falhou. O histórico mostra os últimos dados disponíveis."),
   ).toBeVisible();

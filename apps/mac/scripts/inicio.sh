@@ -11,6 +11,8 @@ set -euo pipefail
 case "$*" in
   instalar)
     exigir_instalacao
+    [ "$(do_recibo tipo)" = ambiente ] ||
+      parar_com "Esta instalação usa o serviço publicado: não há serviço para ligar neste Mac."
     desligar_o_inicio
     mkdir -p "$agentes"
     cp "$dados/inicio.plist" "$(agente_instalado)"

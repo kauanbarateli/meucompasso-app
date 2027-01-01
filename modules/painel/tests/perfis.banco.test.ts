@@ -115,3 +115,28 @@ it("a cópia do Mac recebe apenas os perfis da conta e a mesma escolha aparece n
   expect((await receber(b)).changes).toEqual([]);
   expect((await a.consulta("perfisDoPainel")).corpo.data).toEqual({ version: 2, state: escolha });
 });
+
+it("compara o conteúdo visto após um recibo da fila e preserva a edição concorrente", async () => {
+  const account = await ambiente.pessoa();
+  const first = account.envelope("mudarPainel", {
+    entity_id: painel,
+    observed_version: 1,
+    changes: { state: { seen: null, next: estado("Estúdio") } },
+  });
+  const receipt = (await account.enviar(first)).corpo.receipt;
+  expect(receipt).toMatchObject({ result: "applied", version: 2 });
+  const edit = (seen: string, next: string, after: unknown = null) =>
+    account.comando("mudarPainel", {
+      entity_id: painel,
+      observed_version: 1,
+      after,
+      changes: { state: { seen: estado(seen), next: estado(next) } },
+    });
+  const chained = await edit("Estúdio", "Oficina", first.operation_id);
+  expect(chained.corpo.receipt).toMatchObject({ result: "applied", version: 3 });
+  const sameContent = await edit("Oficina", "Manhã");
+  expect(sameContent.corpo.receipt).toMatchObject({ result: "applied", version: 4 });
+  const conflict = await edit("Oficina", "Tarde");
+  expect(conflict.corpo.receipt).toMatchObject({ result: "conflict", version: 4 });
+  expect((await account.consulta("perfisDoPainel")).corpo.data.state).toBe(estado("Manhã"));
+});

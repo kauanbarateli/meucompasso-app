@@ -4,13 +4,9 @@ import type { VersaoDeTexto } from "./versao.ts";
 export default {
   documento: "privacidade",
   numero: 1,
-  data: "2026-12-26",
+  data: "2026-12-28",
   pedeNovoAceite: true,
-  rascunho: true,
-  pendenciasDePublicacao: [
-    "Fornecedor das cópias de segurança",
-    "País do processamento das cópias de segurança",
-  ],
+  rascunho: false,
   titulo: "Política de privacidade",
   secoes: [
     {
@@ -23,6 +19,14 @@ export default {
       ],
     },
     {
+      titulo: "O que ainda não está ligado",
+      paragrafos: [
+        "Por enquanto o serviço não envia e-mail, não se conecta ao Google, não recebe arquivos, não usa inteligência artificial e não abre o Cofre.",
+        "O Cofre ainda não passou por uma revisão de segurança feita por gente de fora.",
+        "Quando uma dessas partes for ligada, este texto muda antes, e o que ela guardar vai dito aqui.",
+      ],
+    },
+    {
       titulo: "O que guardamos sobre você",
       dados: [
         {
@@ -32,10 +36,9 @@ export default {
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
         },
         {
-          nome: "Seu perfil, foto, imagem do Painel e atalhos pessoais",
-          paraQue: "Mostrar seu nome, sua foto, a imagem do Painel e os atalhos que você escolheu.",
-          prazo:
-            "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
+          nome: "Seu perfil e atalhos pessoais",
+          paraQue: "Mostrar seu nome e os atalhos que você escolheu.",
+          prazo: "Enquanto a conta existir.",
         },
         {
           nome: "Sua senha",
@@ -113,13 +116,6 @@ export default {
             "Enquanto a conta existir. Obras e registros que você exclui saem na limpeza diária em até 93 dias.",
         },
         {
-          nome: "Seus arquivos e pastas no Drive",
-          paraQue:
-            "Guardar e organizar os arquivos que você envia e permitir que você recupere itens da lixeira.",
-          prazo:
-            "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
-        },
-        {
           nome: "Seu fuso horário, os fusos que você recusou usar, a criação da conta e as datas do pedido de exclusão",
           paraQue: "Saber que dia é hoje e controlar a espera da exclusão.",
           prazo: "Enquanto a conta existir.",
@@ -169,16 +165,13 @@ export default {
       paragrafos: [
         "A conexão guarda qual conta você autorizou e as permissões que recebeu. Os códigos usados para autorizar e manter o acesso ficam cifrados.",
         "Quando você desconecta, o aplicativo corta o acesso e tenta obter a confirmação do outro serviço. Os códigos de acesso ficam guardados enquanto essa confirmação estiver pendente.",
-        "Dos arquivos do Google Drive que você escolheu, fica um resumo da conta que os escolheu, para religá-los se você conectar a mesma conta outra vez. O resumo não mostra qual é a conta e fica até a exclusão da sua conta no aplicativo.",
-        "Quando você pede a cópia de um arquivo do Google Drive, o aplicativo o baixa e o guarda no seu Drive aqui, como um arquivo que você enviou. Mudar o original no Google não muda a cópia, e desconectar a conta não a apaga.",
-        "Quando você autoriza as fotos separadamente, mostramos as fotos de participantes obtidas dos contatos daquela conta, somente nos eventos dela; sem correspondência única, mostramos iniciais. As imagens ficam só na memória da tela: não são guardadas nem entram na cópia dos dados.",
-        "A pesquisa no Gmail exige autorização separada para cada conta. Ela consulta a origem na hora e não guarda nem indexa o texto pesquisado, mensagens ou anexos. A leitura e o envio estão restritos ao simulador nesta etapa e têm permissões distintas; você pode desligar a leitura sem desligar a Agenda. Os rascunhos escritos por você ficam guardados até a exclusão deles ou da conta.",
+        "Por enquanto, o único serviço que dá para conectar é o ClickUp.",
       ],
     },
     {
       titulo: "Ações em outros serviços",
       paragrafos: [
-        "Hoje nenhum serviço está ligado de verdade para essas ações: a escrita no ClickUp e o envio pelo Gmail estão restritos ao simulador nesta etapa. Uma ação em outro serviço só é enviada quando você a confirma.",
+        "Com o ClickUp conectado, o serviço fala com o ClickUp de verdade, usando a chave pessoal que você colou. Uma ação em outro serviço só é enviada quando você a confirma.",
         "Se houver uma ação em outro serviço para você confirmar, guardamos o que mudaria e onde, com o texto, até ela terminar. Proposta sem resposta é cancelada, e o texto sai em até 33 dias. Se o resultado ficar em dúvida, o texto fica até você resolver. Depois fica o histórico, sem o texto, por até 93 dias.",
       ],
     },
@@ -186,14 +179,10 @@ export default {
       titulo: "O que o serviço anota para funcionar",
       paragrafos: [
         "O serviço também registra o que aconteceu em cada pedido: tipo, duração, resultado e números de identificação. Esse registro não leva o que você escreveu, nem o seu nome ou e-mail.",
+        "A Vercel, que hospeda o serviço, também registra os pedidos. No plano gratuito, quem opera vê esses registros por 1 hora; por quanto tempo a Vercel os guarda para ela, ela não diz.",
         "O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido. Também guardamos contagens diárias de consultas e comandos por uma referência trocada da conta para planejar as cotas, sem o conteúdo ou código do pedido.",
       ],
       dados: [
-        {
-          nome: "Proteção dos acessos privados",
-          paraQue: "Limitar tentativas e invalidar autorizações sem guardar provas ou conteúdo.",
-          prazo: "Até a limpeza periódica depois de deixarem de ser usadas ou a exclusão da conta.",
-        },
         {
           nome: "Comprovantes e marcas de mudança",
           paraQue:
@@ -218,7 +207,7 @@ export default {
     {
       titulo: "No aplicativo para Mac",
       paragrafos: [
-        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas, projetos e vínculos, cursos, planos e sessões de estudo, perfis do Painel e compromissos e reservas da Agenda, com os eventos das contas Google que você mostra nela, para você ler sem internet. A chave fica no Chaveiro do Mac.",
+        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas, projetos e vínculos, cursos, planos e sessões de estudo, perfis do Painel e compromissos e reservas da Agenda, para você ler sem internet. A chave fica no Chaveiro do Mac.",
         "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
         "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
         "Com os alertas ligados, o app guarda ali, cifrada, a relação dos seus próximos avisos, e o macOS guarda a hora de cada um e o texto: “Você tem um aviso”, ou o título, se você escolher mostrar. Os alertas agendados saem quando você sai da conta, quando outra conta entra ou quando você os desliga.",
@@ -227,30 +216,28 @@ export default {
     {
       titulo: "Quem recebe os seus dados",
       paragrafos: [
-        "Estes são os fornecedores previstos para guardar ou processar os dados na publicação:",
+        "Estes são os fornecedores que guardam ou processam os dados, e os que estão previstos para as partes ainda não ligadas:",
       ],
       itens: [
-        "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
-        "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
-        "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
-        "Google: autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados. Previsto para a publicação.",
-        "ClickUp: autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário. Previsto para a publicação.",
+        "Vercel: hospedagem do site e do serviço. País do processamento: Brasil (São Paulo) para as funções do serviço. O restante da rede da Vercel fica em vários países, e ela informa que as instalações principais de processamento ficam nos Estados Unidos. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede, que ela também usa para limitar tentativas de senha, e o navegador, e os registros de funcionamento.",
+        "Neon: banco de dados. País do processamento: Brasil (São Paulo), a região escolhida para o banco. A Neon não diz de quais países a equipe dela pode acessar. Recebe: O que o serviço guarda, listado acima.",
+        "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: nenhum por enquanto: o fornecedor ainda não foi escolhido. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto; ainda não está em uso.",
+        "Google: autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher. País do processamento: o Google informa que mantém servidores no mundo todo, e não diz em quais países ficam os dados. Recebe: Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados. Previsto; ainda não está em uso.",
+        "ClickUp: autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar. País do processamento: o ClickUp informa que pode guardar e processar nos Estados Unidos e em outros países, sem dizer quais guardam os seus dados. Recebe: Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário.",
       ],
     },
     {
       titulo: "Cópias de segurança",
       paragrafos: [
-        "Guardamos cópias cifradas do banco de dados e dos arquivos em outro serviço. Mantemos uma cópia por dia durante sete dias e uma por semana até completar 30 dias.",
-        "Dados que você exclui podem ficar nessas cópias por até 30 dias. Se recuperarmos o serviço a partir de uma cópia, aplicamos a exclusão antes de liberar o acesso.",
+        "Ainda não fazemos cópia de segurança do serviço. Se o banco se perder, o que você escreveu pode se perder junto: guarde em outro lugar o que não pode perder.",
+        "A Neon, que guarda o banco, mantém um histórico curto das mudanças (6 horas no plano gratuito) que permite voltar o banco a um momento anterior. Ela informa ainda que conserva por 30 dias versões anteriores dos arquivos dela, para a recuperação dela própria, que não podemos usar. O que você apagou pode continuar nesses lugares por esse tempo.",
       ],
     },
     {
       titulo: "Ver, corrigir, baixar ou apagar",
       paragrafos: [
-        "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
-        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. Peça a exclusão da conta em Ajustes, confirmando a senha. A conta fica suspensa por sete dias e, nesse prazo, você pode desistir; enviamos um e-mail com a data. Se a opção não aparecer em Ajustes, peça pelo contato.",
-        "A cópia não leva o material de trabalho de uma atualização em andamento com o Google ou o ClickUp, como pedidos, cargas e páginas ainda não publicadas: ele é temporário, e a cópia leva os eventos e as tarefas já publicados.",
-        "Passados os sete dias, apagamos a conta e o que há nela e pedimos aos serviços conectados que encerrem o acesso. Se um deles não responder em sete dias, a exclusão termina assim mesmo. Fora do banco fica um identificador, sem conteúdo, para a conta não voltar se recuperarmos uma cópia. Resumos de endereço de e-mail e contagens sem a sua conta saem nos prazos da lista completa.",
+        "Você vê, corrige e apaga o que escreveu nas próprias telas.",
+        "Baixar todos os seus dados e excluir a conta pela tela ainda não funcionam. Para isso, ou para tirar uma dúvida, escreva do e-mail da sua conta para o contato desta página: fazemos à mão.",
       ],
     },
     {
@@ -262,7 +249,10 @@ export default {
     },
     {
       titulo: "Lista completa",
-      paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
+      paragrafos: [
+        "Tudo o que guardamos sobre você, registro por registro.",
+        "A lista vale para o serviço inteiro. O que depende de e-mail, Google, arquivos, inteligência artificial ou Cofre só é guardado quando essa parte estiver ligada, e por enquanto não está.",
+      ],
       dados: [
         {
           nome: "Itens do Cofre cifrados e metadados de versão e exclusão.",
@@ -386,8 +376,13 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
-          nome: "O nome de exibição, as referências à foto e à imagem do Painel, o foco da imagem e os atalhos pessoais.",
+          nome: "O nome de exibição, o nome que você prefere na saudação, as referências à foto e à imagem do Painel, o foco da imagem e os atalhos pessoais.",
           paraQue: "Mostrar seu perfil, a imagem do Painel e os atalhos que você escolheu.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Em que etapa da configuração inicial você está, o que concluiu ou pulou e se já viu o convite para voltar a ela.",
+          paraQue: "Continuar de onde você parou.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -399,14 +394,14 @@ export default {
           nome: "As contagens diárias de consultas e comandos, associadas a uma referência trocada da conta, sem conteúdo ou código de pedido.",
           paraQue: "Estimar o consumo de recursos e planejar as cotas do serviço.",
           prazo:
-            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
+            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. O histórico que a Neon guarda do banco pode conservar essa ligação por mais um tempo.",
         },
         {
           nome: "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
           paraQue:
             "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
           prazo:
-            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
+            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. O histórico que a Neon guarda do banco pode conservar essa ligação por mais um tempo.",
         },
         {
           nome: "Seus cursos, matérias, aulas e provas.",
@@ -490,7 +485,7 @@ export default {
             "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
         },
         {
-          nome: "Pedidos de descoberta de espaços em andamento.",
+          nome: "Pedidos de descoberta de espaços em andamento, com o que ainda falta ler.",
           paraQue: "Retomar a atualização dos espaços autorizados.",
           prazo:
             "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
@@ -602,7 +597,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Que tipos de aviso você ligou ou desligou, inclusive por e-mail, e com que antecedência avisar dos compromissos.",
+          nome: "Que tipos de aviso você ligou ou desligou, a escolha de receber também por e-mail, quando há envio, e com que antecedência avisar dos compromissos.",
           paraQue: "Não avisar do que você desligou.",
           prazo: "Enquanto a conta existir.",
         },
@@ -792,8 +787,7 @@ export default {
         {
           nome: "Reserva do teto diário e resumo da conta criada.",
           paraQue: "Conter a criação de contas em concorrência sem guardar o endereço.",
-          prazo:
-            "Janela de 24 horas, mais até 24 horas para limpeza. As linhas ficam fora das cópias.",
+          prazo: "Janela de 24 horas, mais até 24 horas para limpeza.",
         },
         {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
@@ -804,7 +798,7 @@ export default {
         {
           nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
           paraQue:
-            "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
+            "Quando o serviço envia e-mail: enviar confirmação, recuperação, aviso de segurança e aviso solicitado, e tentar de novo se o envio cair.",
           prazo:
             "Apagada ao sair, ao ser substituída ou recusada; a recuperação pendente permanece até um desses eventos ou a exclusão da conta. As demais mensagens que vencem são apagadas em até 3 dias.",
         },
@@ -885,8 +879,9 @@ export default {
         },
         {
           nome: "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
-          paraQue: "Levar à cópia de segurança só o que mudou.",
-          prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+          paraQue: "Marcar o que mudou, para uma futura cópia de segurança do serviço.",
+          prazo:
+            "Hoje não há cópia de segurança que use essas marcas: elas ficam guardadas, sem o conteúdo, inclusive depois de a conta ser excluída.",
         },
         {
           nome: "A contagem de mudanças feitas na sua conta.",

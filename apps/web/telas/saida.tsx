@@ -12,6 +12,7 @@ import { navegarSemAvisoDeRascunho } from "@app/cliente/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { esquecerDoAplicativo } from "./marca-do-aplicativo.ts";
 import { esquecerPrimeirosEnvios } from "./primeiro-envio.ts";
 import { limparNaSaida, prepararLimpezaDaSaida } from "./rascunhos-web.ts";
 import "./saida.css";
@@ -94,6 +95,7 @@ function descartar(navegar: () => void) {
   cobrir(true);
   esquecerEnvios();
   esquecerPrimeirosEnvios();
+  esquecerDoAplicativo();
   // Voltar pelo histórico traz a página descartada: sai de novo, sem consultar.
   window.addEventListener("pageshow", (evento) => {
     if (evento.persisted) navegarSemAvisoDeRascunho(() => window.location.replace("/entrar"));

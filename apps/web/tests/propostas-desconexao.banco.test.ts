@@ -75,11 +75,7 @@ beforeAll(async () => {
     transportar: simulado.transportar,
     alteracao: { operacoes: ligacao.operacoes, contaQueAltera: ligacao.contaQueAltera },
   });
-  const tarefas = criarTarefasNoServidor([
-    origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
-      ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
-    ),
-  ]);
+  const tarefas = criarTarefasNoServidor([origemDeTarefasClickUp(autorizadas)]);
   const opcoes = { modulos: [tarefas, clickup], ids, operacoes: ligacao.operacoes };
   propostas = criarPropostas(opcoes);
   const provedor = provedoresSimulados("http://localhost:3000").find(

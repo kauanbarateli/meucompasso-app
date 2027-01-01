@@ -290,14 +290,15 @@ export function criarExecucao(
   }
 
   /**
-   * Outra gravação da pessoa pode segurar a trava além do prazo. A resposta do provedor só existe
-   * aqui, na memória: grava de novo, uma vez, sem chamar outra vez.
+   * Outra gravação da pessoa pode segurar a trava além do prazo, ou pode faltar conexão. A
+   * resposta do provedor só existe aqui, na memória: grava de novo, uma vez, sem chamar outra vez.
    */
   async function insistir(gravar: () => Promise<unknown>) {
     try {
       await gravar();
     } catch (erro) {
-      if ((erro as { code?: unknown }).code !== "55P03") throw erro;
+      const { code } = erro as { code?: unknown };
+      if (code !== "55P03" && code !== "53300") throw erro;
       await gravar();
     }
   }
@@ -350,7 +351,7 @@ export function criarExecucao(
             break;
           }
           case "limite_de_uso":
-            await voltar("rate_limited");
+            await voltar(resposta.semResposta ? "no_response" : "rate_limited");
             break;
           case "recusado":
             if (de === "uncertain") await voltar(resposta.motivo);
@@ -425,7 +426,9 @@ export function criarExecucao(
           reason: resultado.situacao === "sem_permissao" ? "no_permission" : resultado.motivo,
         });
       } else {
-        await saltar(contexto, linha.id, "proposed", { ...dados, reason: "rate_limited" });
+        const pediu = resultado?.situacao === "limite_de_uso" && !resultado.semResposta;
+        const reason = pediu ? "rate_limited" : "no_response";
+        await saltar(contexto, linha.id, "proposed", { ...dados, reason });
       }
     });
   }
@@ -477,6 +480,9 @@ export function criarExecucao(
       else if (passo?.acao === "revalidar") await revalidar(naFila, passo);
       else if (passo) await conferir(naFila, passo);
     },
+    // Também na falha e na desistência, o contador antes do trabalho e da operação, como em
+    // `andar` e nos comandos da pessoa; senão a desistência e um comando se esperam.
+    antesDaPosse: travarContadorDeMudancas,
     // Cada desfecho já foi gravado: o provedor não pode depender de o trabalho ser concluído.
     async gravar() {},
     async desistir(contexto, { id }) {
@@ -484,7 +490,7 @@ export function criarExecucao(
       if (!linha) return;
       const agora = await relogio(contexto.banco);
       if (linha.status === "proposed" && linha.reason === "rechecking") {
-        await saltar(contexto, linha.id, "proposed", { ...marca(agora), reason: "rate_limited" });
+        await saltar(contexto, linha.id, "proposed", { ...marca(agora), reason: "no_response" });
         return;
       }
       // Já decidida, ou outro trabalho ainda vai cuidar dela.

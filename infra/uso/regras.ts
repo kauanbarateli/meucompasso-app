@@ -3,10 +3,11 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parseAllDocuments } from "yaml";
 import { exigirBancoLocal } from "../../packages/testes/banco-local.ts";
+import { lerChavesDoGoogle } from "./google.ts";
 import { senhaDe } from "./senha.ts";
 
 /**
@@ -29,6 +30,8 @@ export function alvo(ambiente: NodeJS.ProcessEnv = process.env, casa = homedir()
 export const { porta: PORTA, portaDoBanco: PORTA_DO_BANCO, projeto: PROJETO } = alvo();
 export const ORIGEM = `http://localhost:${PORTA}`;
 export const BASE = "app";
+/** Onde as exclusões ficam anotadas, dentro da pasta do ambiente. */
+export const ARQUIVO_DAS_EXCLUSOES = "exclusoes/exclusoes.jsonl";
 
 export function pastaDeUso(ambiente: NodeJS.ProcessEnv = process.env, casa = homedir()): string {
   if (ambiente.USO_PASTA) return ambiente.USO_PASTA;
@@ -90,17 +93,60 @@ export function ambienteDoServico(pasta: string, origem: NodeJS.ProcessEnv = pro
   const banco = `postgresql://${quem}@127.0.0.1:${PORTA_DO_BANCO}/${BASE}`;
   exigirBancoLocal(banco);
   // O registro de exclusões fica fora do banco e das cópias: restaurar uma cópia não o desfaz.
-  const exclusoes = join(pasta, "exclusoes");
-  mkdirSync(exclusoes, { recursive: true, mode: 0o700 });
+  const exclusoes = join(pasta, ARQUIVO_DAS_EXCLUSOES);
+  mkdirSync(dirname(exclusoes), { recursive: true, mode: 0o700 });
+  // Só as que o `uso:google` gravou na pasta: as do terminal de quem chama não entram.
+  const google = lerChavesDoGoogle(pasta);
   return {
     ...ambienteBase(origem),
     ...segredos(pasta),
     NODE_ENV: "production" as const,
     USO_LOCAL: "1",
     USO_PASTA: pasta,
-    EXCLUSOES_ARQUIVO: join(exclusoes, "exclusoes.jsonl"),
+    EXCLUSOES_ARQUIVO: exclusoes,
     APP_ORIGEM: ORIGEM,
     BANCO_SERVICO_URL: banco,
+    ...(google && {
+      GOOGLE_CLIENT_ID: google.cliente,
+      GOOGLE_CLIENT_SECRET: google.segredo,
+      ...Object.fromEntries(google.ligar.map((variavel) => [variavel, "sim"])),
+    }),
+  };
+}
+
+/** O agendador só visita o serviço: a senha do banco e as chaves do Google não vão junto. */
+export function ambienteDoAgendador(pasta: string) {
+  const {
+    BANCO_SERVICO_URL: _,
+    GOOGLE_CLIENT_ID: __,
+    GOOGLE_CLIENT_SECRET: ___,
+    ...resto
+  } = ambienteDoServico(pasta);
+  return resto;
+}
+
+/** Deixada pela compilação que não manda ao Google a credencial de uma conta simulada. */
+const MARCA_DO_GOOGLE = "aceita-google";
+
+export function anotarGoogle(compilacao: string) {
+  writeFileSync(join(compilacao, MARCA_DO_GOOGLE), "");
+}
+
+export const aceitaGoogle = (compilacao: string) => existsSync(join(compilacao, MARCA_DO_GOOGLE));
+
+/**
+ * O ambiente com que aquela compilação sobe.
+ *
+ * - **Ameaça:** uma compilação anterior ao `uso:google` receber as chaves e mandar ao Google a
+ *   credencial das contas simuladas.
+ * - **Limite:** sem a marca, o serviço sobe no simulado; as chaves ficam guardadas.
+ */
+export function ambienteDaCompilacao(pasta: string, compilacao: string) {
+  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ...resto } = ambienteDoServico(pasta);
+  return {
+    ...resto,
+    ...(aceitaGoogle(compilacao) && { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET }),
+    ...versaoDaCompilacao(compilacao),
   };
 }
 
@@ -140,7 +186,7 @@ export function comoVoltar({
   copia: string;
   compilacao: string;
   comArquivos: boolean;
-}): string {
+}): { banco: string; codigo: string } {
   const banco = `${PROJETO}-banco-1`;
   const semExtensao = copia.replace(/\.dump$/, "");
   const arquivos = join(pasta, "arquivos");
@@ -149,17 +195,24 @@ export function comoVoltar({
   // Versão de antes da senha não a manda: para ela, a rede volta a confiar.
   const semSenha =
     'f="$PGDATA/pg_hba.conf"; test ! -e "$f.sem-senha" || { cp "$f.sem-senha" "$f" && psql -U postgres -qc "SELECT pg_reload_conf()"; }';
-  const passos = [
-    "pnpm uso:parar",
+  const ligar = [
     `docker start ${banco}`,
     `until ${noBanco} pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done`,
-    `{ test -f infra/uso/senha.ts || docker exec -u postgres ${banco} sh -c '${semSenha}'; }`,
+  ];
+  // Com o código de agora, que sabe reaplicar as exclusões.
+  const restaurar = [
+    // Só lê: o que impediria a volta aparece antes de parar o serviço.
+    `node infra/uso/volta.ts --conferir "${pasta}"`,
+    "pnpm uso:parar",
+    ...ligar,
     `docker cp "${copia}" ${banco}:/tmp/volta.dump`,
     `${noBanco} createdb -U postgres -O app_migrator ${BASE}_volta`,
     `${noBanco} pg_restore -U postgres --exit-on-error -d ${BASE}_volta /tmp/volta.dump`,
     ...(comArquivos
       ? [`test ! -e "${arquivos}.volta"`, `cp -R "${semExtensao}-arquivos" "${arquivos}.volta"`]
       : []),
+    // Antes de valer: a conta apagada depois da cópia não pode reaparecer.
+    `node infra/uso/volta.ts "${pasta}"`,
     // Os dois nomes mudam juntos, ou nenhum.
     `${noBanco} psql -v ON_ERROR_STOP=1 -U postgres -d postgres --single-transaction -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${BASE}'" -c "ALTER DATABASE ${BASE} RENAME TO ${BASE}_substituida" -c "ALTER DATABASE ${BASE}_volta RENAME TO ${BASE}"`,
     ...(comArquivos
@@ -170,9 +223,16 @@ export function comoVoltar({
       : []),
     `{ test ! -e "${anotacao}" || mv "${anotacao}" "${semExtensao}-em-curso.json"; }`,
     `printf %s ${compilacao} > "${join(pasta, "compilacao-atual")}"`,
+  ];
+  // Com o código da versão anterior já de volta.
+  const religar = [
+    "pnpm install --frozen-lockfile",
+    ...ligar,
+    `{ test -f infra/uso/senha.ts || docker exec -u postgres ${banco} sh -c '${semSenha}'; }`,
     "pnpm uso:subir",
   ];
-  return passos.map((passo) => `    ${passo}`).join(" &&\n");
+  const bloco = (passos: string[]) => passos.map((passo) => `    ${passo}`).join(" &&\n");
+  return { banco: bloco(restaurar), codigo: bloco(religar) };
 }
 
 const COMMIT = /^[0-9a-f]{40}$/;

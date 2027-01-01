@@ -2,7 +2,7 @@ import { expect, test } from "./casca.ts";
 
 test("mostra três prioridades, conclui, repõe e desfaz sem recarregar", async ({ page, app }) => {
   await app.abrir();
-  await expect(page.getByRole("heading", { name: "Seu dia" })).toHaveCount(0);
+  await expect(page.getByText("Nenhuma prioridade para hoje.")).toBeVisible();
   for (const titulo of ["Prioridade A", "Prioridade B", "Prioridade C", "Prioridade D"]) {
     await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
     const janela = page.getByRole("dialog", { name: "Nova tarefa" });
@@ -21,20 +21,21 @@ test("mostra três prioridades, conclui, repõe e desfaz sem recarregar", async 
   await expect(bloco.getByText("Prioridade A")).toBeVisible();
 });
 
-test("sem prioridades, o Painel não reserva espaço para Seu dia", async ({ page, app }) => {
+test("sem prioridades, Seu dia ocupa o mesmo lugar junto a Projetos", async ({ page, app }) => {
   await app.abrir();
   await page.mouse.move(0, 0);
   const soltar = await app.segurarSeuDia();
   await page.reload();
   await expect(page.getByText("Carregando prioridades…")).toBeVisible();
   await soltar();
-  await expect(page.locator(".seu-dia-reservado")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Seu dia" })).toHaveCount(0);
+  await expect(page.locator(".seu-dia-reservado")).toHaveCount(1);
+  await expect(page.getByText("Nenhuma prioridade para hoje.")).toBeVisible();
   const tarefas = page.locator("section", {
     has: page.getByRole("heading", { name: "Tarefas de hoje" }),
   });
   await expect(tarefas.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
-  const diferenca = await tarefas.evaluate((primeiro) => {
+  // A primeira linha do panorama substitui as tarefas junto ao cabeçalho.
+  const diferenca = await page.locator(".panorama .painel-blocos").evaluate((primeiro) => {
     const painel = primeiro.closest(".painel");
     const cabecalho = document.querySelector(".painel-cabecalho");
     if (!painel || !cabecalho) throw new Error("Painel ou cabeçalho ausente.");
@@ -77,6 +78,44 @@ test("a conclusão da última prioridade não desloca o alvo sob o ponteiro", as
   await expect(caixa).not.toBeChecked();
 });
 
+test("uma fonte lenta não desloca a prioridade já carregada", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "O roteiro segura a consulta da Agenda na API real.");
+  await app.abrir();
+  await app.tarefaDeOntem("Prioridade antes da Agenda");
+  let liberar = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  await page.route("**/api/v1/consultas/agendaDoSeuDia**", async (rota) => {
+    await espera;
+    await rota.continue();
+  });
+  try {
+    await page.reload();
+    const seuDia = page.locator("section", { has: page.getByRole("heading", { name: "Seu dia" }) });
+    const prioridade = seuDia.getByRole("checkbox", {
+      name: "Concluir Prioridade antes da Agenda",
+    });
+    await expect(prioridade).toBeVisible();
+    await prioridade.scrollIntoViewIfNeeded();
+    await expect(seuDia.getByText("Carregando prioridades…")).toBeAttached();
+    const alvo = prioridade.locator("xpath=ancestor::label");
+    const antes = await alvo.boundingBox();
+    if (!antes) throw new Error("Prioridade sem área de clique.");
+    liberar();
+    await expect(seuDia.getByText("Carregando prioridades…")).toHaveCount(0);
+    const depois = await alvo.boundingBox();
+    if (!depois) throw new Error("Prioridade desapareceu depois da Agenda.");
+    expect(Math.abs(depois.y - antes.y)).toBeLessThanOrEqual(1);
+    await app.enviando(() =>
+      page.mouse.click(antes.x + antes.width / 2, antes.y + antes.height / 2),
+    );
+    await expect(seuDia.getByRole("button", { name: "Desfazer" })).toBeVisible();
+  } finally {
+    liberar();
+  }
+});
+
 test("concluir em Seu dia mantém foco em um controle utilizável", async ({ page, app }) => {
   await app.abrir();
   await app.tarefaDeOntem("Prioridade sintética");
@@ -85,6 +124,9 @@ test("concluir em Seu dia mantém foco em um controle utilizável", async ({ pag
   const caixa = bloco.getByRole("checkbox", { name: "Concluir Prioridade sintética" });
   await caixa.focus();
   await app.enviando(() => page.keyboard.press("Space"));
+  const aviso = bloco.getByRole("status").filter({ hasText: "Tarefa concluída." });
+  await expect(aviso).toHaveText("Tarefa concluída.");
+  await expect(aviso.getByRole("button")).toHaveCount(0);
   await expect(bloco.getByRole("button", { name: "Desfazer" })).toBeFocused();
 });
 
@@ -127,3 +169,47 @@ test("a chegada de Seu dia não desloca Tarefas de hoje", async ({ page, app }) 
   if (!depois) throw new Error("Tarefas de hoje sem posição depois da resposta.");
   expect(Math.abs(depois.y - antes.y)).toBeLessThanOrEqual(1);
 });
+
+for (const largura of [320, 375, 1440]) {
+  test(`Seu dia e Leitura mantêm a altura ao receber uma resposta vazia em ${largura} px`, async ({
+    page,
+    app,
+    casca,
+  }) => {
+    test.skip(casca !== "next", "A prova segura duas leituras independentes da API.");
+    await page.setViewportSize({ width: largura, height: 900 });
+    await app.abrir();
+    const liberarDia = await app.segurarSeuDia();
+    let liberarLivro = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberarLivro = resolver;
+    });
+    await page.route("**/api/v1/consultas/leituraAtual**", async (rota) => {
+      await espera;
+      await rota.continue();
+    });
+    const dia = page.locator('.panorama [data-bloco="dia"]');
+    const leitura = page.locator(".panorama .biblioteca-painel");
+    const medir = async () => ({
+      dia: await dia.evaluate((el) => el.getBoundingClientRect().height),
+      leitura: await leitura.evaluate((el) => el.getBoundingClientRect().height),
+    });
+    try {
+      await page.reload();
+      await expect(dia.getByText("Carregando prioridades…")).toBeVisible();
+      await expect(leitura.locator(".esqueleto")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const antes = await medir();
+      await liberarDia();
+      await expect(dia.getByText("Nenhuma prioridade para hoje.")).toBeVisible();
+      expect(await medir()).toEqual(antes);
+      liberarLivro();
+      await expect(leitura.getByText("Qual livro você está lendo?")).toBeVisible();
+      expect(await medir()).toEqual(antes);
+    } finally {
+      await liberarDia();
+      liberarLivro();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+  });
+}

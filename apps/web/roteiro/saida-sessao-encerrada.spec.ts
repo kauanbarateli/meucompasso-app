@@ -12,7 +12,7 @@ for (const tela of ["Ajustes", "aceite"] as const) {
     const pessoa = await criarConta(undefined, { semAceite: tela === "aceite" });
     if (tela === "Ajustes") {
       await entrar(page, pessoa);
-      await page.goto(ENDERECOS.ajustes);
+      await page.goto(`${ENDERECOS.ajustes}/perfil`);
       await expect(page.locator("html[data-vigia]")).toBeAttached();
       await expect(page.getByText(pessoa.email)).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -53,13 +53,10 @@ test("consulta de Ajustes sem sessão pausa a tela e permite sair", async ({ pag
   await entrar(page, pessoa);
   const iniciada = Promise.withResolvers<void>();
   const liberar = Promise.withResolvers<void>();
-  const consulta = "**/api/v1/consultas/regrasDeTranscricao*";
+  const consulta = "**/api/v1/consultas/capaDoPainel*";
   const pendentes = new Set<Request>();
   const aoIniciar = (pedido: Request) => {
-    if (
-      pedido.url().includes("/api/v1/consultas/") &&
-      !pedido.url().includes("regrasDeTranscricao")
-    )
+    if (pedido.url().includes("/api/v1/consultas/") && !pedido.url().includes("capaDoPainel"))
       pendentes.add(pedido);
   };
   const aoTerminar = (pedido: Request) => pendentes.delete(pedido);

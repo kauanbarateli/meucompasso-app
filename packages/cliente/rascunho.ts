@@ -600,6 +600,8 @@ export function criarDepositoDeRascunhos({
           observadas.set(identificador, null);
           return true;
         }
+        // Não avance a revisão observada: isso permitiria recriar o texto antigo.
+        if (atual.rascunho === null) return true;
         if ((observadas.get(identificador) ?? null) !== atual.revisao) return false;
         const demais = entradas.filter(
           (entrada) => entrada.tela !== tela || entrada.registro !== registro,

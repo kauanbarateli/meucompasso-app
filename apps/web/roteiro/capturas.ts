@@ -11,6 +11,7 @@ export async function conferirPixelsDaCaptura(
   referencia: Buffer,
   contexto: string,
   deltaMaximo = 1,
+  ignorarVariacaoDeUm = false,
 ) {
   const medidas = await page.evaluate(
     async ({ atual, referencia }) => {
@@ -31,6 +32,7 @@ export async function conferirPixelsDaCaptura(
       const dimensoes = { atual: [a.width, a.height], referencia: [b.width, b.height] };
       let diferentes = 0;
       let maiorDelta = 0;
+      let diferentesAcimaDeUm = 0;
       let alfaDiferente = 0;
       if (a.width === b.width && a.height === b.height) {
         for (let i = 0; i < a.data.length; i += 4) {
@@ -39,11 +41,12 @@ export async function conferirPixelsDaCaptura(
             delta = Math.max(delta, Math.abs((a.data[canal] ?? 0) - (b.data[canal] ?? 0)));
           }
           if (delta > 0) diferentes += 1;
+          if (delta > 1) diferentesAcimaDeUm += 1;
           maiorDelta = Math.max(maiorDelta, delta);
           if (a.data[i + 3] !== b.data[i + 3]) alfaDiferente += 1;
         }
       }
-      return { dimensoes, diferentes, maiorDelta, alfaDiferente };
+      return { dimensoes, diferentes, diferentesAcimaDeUm, maiorDelta, alfaDiferente };
     },
     { atual: atual.toString("base64"), referencia: referencia.toString("base64") },
   );
@@ -51,8 +54,12 @@ export async function conferirPixelsDaCaptura(
   const diagnostico = `${contexto}: ${JSON.stringify(medidas)}`;
   expect(medidas.dimensoes.atual, diagnostico).toEqual(medidas.dimensoes.referencia);
   expect(medidas.alfaDiferente, diagnostico).toBe(0);
-  expect(medidas.maiorDelta, diagnostico).toBeLessThanOrEqual(deltaMaximo);
-  expect(medidas.diferentes, diagnostico).toBeLessThanOrEqual(8);
+  if (ignorarVariacaoDeUm) {
+    expect(medidas.diferentesAcimaDeUm, diagnostico).toBeLessThanOrEqual(8);
+  } else {
+    expect(medidas.maiorDelta, diagnostico).toBeLessThanOrEqual(deltaMaximo);
+    expect(medidas.diferentes, diagnostico).toBeLessThanOrEqual(8);
+  }
 }
 
 /** Metadados públicos da imagem usada na página local de aprovação. */

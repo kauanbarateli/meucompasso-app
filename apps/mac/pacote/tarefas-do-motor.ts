@@ -9,7 +9,7 @@ import {
 import type { CanalDaPonte, FalhaDaPonte, PortaDeDadosDoMac } from "@app/cliente/mac";
 import { sessoesParaTarefasNaCopia } from "@app/estudos/local";
 import type { Visao } from "@app/sync/motor";
-import type { Comando, Recibo } from "@app/sync/protocolo";
+import { type Comando, LIMITES, type Recibo } from "@app/sync/protocolo";
 import {
   montarTarefasDeHoje,
   montarTarefasDoSeuDia,
@@ -48,6 +48,26 @@ function primeirasParadas(visao: Visao) {
     }
   }
   return primeiras;
+}
+
+const PRAZO_PARA_CONFERIR = LIMITES.diasAteConferir * 24 * 60 * 60 * 1000;
+
+/**
+ * Tarefas com mudança parada: à espera da pessoa, ou há mais tempo que o envio aceita sozinho.
+ * Sem rede o motor ainda não as marcou, e a idade diz o mesmo.
+ */
+function comMudancaParada(visao: Visao, agora: string): Set<string> {
+  return new Set(
+    visao.pendencias
+      .filter(
+        ({ command, estado, criadaEm }) =>
+          Object.hasOwn(catalogoLocalDeTarefas, command) &&
+          (ESTADOS_QUE_SEGURAM.has(estado) ||
+            (estado === "pendente" &&
+              Date.parse(agora) - Date.parse(criadaEm) > PRAZO_PARA_CONFERIR)),
+      )
+      .map(({ entityId }) => entityId),
+  );
 }
 
 export function ligarTarefasAoMotor(
@@ -105,6 +125,39 @@ export function ligarTarefasAoMotor(
       if (!encerrada && aceitaDadosLocais()) origens = lerOrigens(valor);
     })
     .catch(() => {});
+  // A cópia não leva o ClickUp. Guarda-se que a conta tem tarefas dele, para quem lê só da cópia
+  // dizer que faltam.
+  const chaveDoClickUp = "tarefas_do_clickup";
+  let temClickUp = false;
+  const carregarClickUp = motor
+    .lerMetadado(chaveDoClickUp)
+    .then((valor) => {
+      if (!encerrada && aceitaDadosLocais()) temClickUp = valor === true;
+    })
+    .catch(() => {});
+  const notarClickUp = async (
+    nome: string,
+    parametros: Record<string, string> | undefined,
+    resposta: unknown,
+  ) => {
+    const lido = (resposta ?? {}) as Record<string, unknown>;
+    const itens = [lido.tarefas, lido.entregas].flatMap((lista) =>
+      Array.isArray(lista) ? lista : [],
+    ) as ({ externa?: boolean; source?: { id?: string } } | null)[];
+    const viu =
+      itens.some((item) => item?.externa === true || item?.source?.id === "clickup") ||
+      (Array.isArray(lido.indisponiveis) && lido.indisponiveis.includes("clickup"));
+    // Só a lista inteira, sem filtro, diz que não há mais nenhuma.
+    const inteira = nome === "listaDeTarefas" && !Object.keys(parametros ?? {}).length;
+    if (!(viu || inteira) || temClickUp === viu) return;
+    if (encerrada || !aceitaDadosLocais()) return;
+    temClickUp = viu;
+    try {
+      await motor.gravarMetadado(chaveDoClickUp, viu);
+    } catch {
+      // Sem a cópia aberta, vale o que esta janela viu.
+    }
+  };
   const registrarOrigens = async (resposta: unknown) => {
     const valor =
       resposta && typeof resposta === "object" && "sources" in resposta ? resposta.sources : [];
@@ -150,10 +203,13 @@ export function ligarTarefasAoMotor(
       (item: { id?: string; source?: unknown }) => item.source && !ids.has(item.id),
     );
     const tarefas = [...local.tarefas, ...externas] as TarefaDoDia[];
-    if (nome === "listaDeTarefas") return incluirOrigens(nome, { ...local, tarefas });
+    // O aviso de que uma origem não respondeu vem do serviço e acompanha a mistura.
+    const faltas = "indisponiveis" in remoto ? { indisponiveis: remoto.indisponiveis } : {};
+    if (nome === "listaDeTarefas") return incluirOrigens(nome, { ...local, ...faltas, tarefas });
     if (nome === "tarefasDeHoje")
       return {
         ...local,
+        ...faltas,
         tarefas,
         abertas: tarefas.filter((item) => item.status !== "done").length,
         concluidas: tarefas.filter((item) => item.status === "done").length,
@@ -183,6 +239,7 @@ export function ligarTarefasAoMotor(
           async (resposta) => {
             if (encerrada || semRede() || !aceitaDadosLocais()) return;
             if (nome === "listaDeTarefas") await registrarOrigens(resposta);
+            await notarClickUp(nome, parametros, resposta);
             if (encerrada || semRede() || !aceitaDadosLocais()) return;
             externasRecentes.set(chave, { resposta, ate: performance.now() + 5_000 });
             for (const ouvir of ouvintes) ouvir();
@@ -240,7 +297,7 @@ export function ligarTarefasAoMotor(
   }
 
   // A primeira consulta espera conhecer a fila persistida antes de escolher o serviço.
-  const primeiraLeitura = Promise.all([atualizar(), carregarOrigens]);
+  const primeiraLeitura = Promise.all([atualizar(), carregarOrigens, carregarClickUp]);
 
   async function lerLocal(nome: string, parametros?: Record<string, string>) {
     if (!aceitaDadosLocais() || !CONSULTAS_LOCAIS.has(nome) || parametros?.status === "deleted")
@@ -257,7 +314,8 @@ export function ligarTarefasAoMotor(
     if (!temTarefa && !(await motor.temLeituraConferida())) return;
     if (!aceitaDadosLocais()) return;
     if (nome === "tarefasDeHoje") {
-      const locais = await tarefasDeHoje(leitura, { agora, fuso });
+      const paradas = comMudancaParada(visao, agora);
+      const locais = await tarefasDeHoje(leitura, { agora, fuso, paradas });
       const externas = montarTarefasDeHoje({
         hoje: diaCivilDe(agora, fuso),
         fuso,
@@ -277,7 +335,9 @@ export function ligarTarefasAoMotor(
       const externas = estudos.filter(
         (tarefa) => !parametros?.status || tarefa.status === parametros.status,
       );
-      return mesclarOrigem(nome, locais, { tarefas: externas });
+      // Sem rede, a lista diz que as do ClickUp faltam, como Projetos. Com rede, elas chegam logo.
+      const faltas = semRede() && temClickUp && { indisponiveis: ["clickup"] };
+      return mesclarOrigem(nome, locais, { tarefas: externas, ...faltas });
     }
     if (parametros?.id) return detalheDaTarefa(leitura, { id: identificador(parametros.id) });
     return null;
@@ -344,6 +404,7 @@ export function ligarTarefasAoMotor(
       try {
         const resposta = await base.consultar(nome, parametros);
         if (nome === "listaDeTarefas") await registrarOrigens(resposta);
+        await notarClickUp(nome, parametros, resposta);
         if (["listaDeTarefas", "tarefasDeHoje", "tarefasDoSeuDia"].includes(nome))
           externasRecentes.set(chaveDaLeitura(nome, parametros), {
             resposta,
@@ -526,6 +587,11 @@ export function ligarTarefasAoMotor(
   return {
     dados,
     escrita,
+    /** As origens com tarefas desta conta que a cópia não leva. */
+    async foraDaCopia(): Promise<readonly string[]> {
+      await primeiraLeitura;
+      return temClickUp ? ["clickup"] : [];
+    },
     /** O mesmo motor atende os outros módulos: o armazém é um só. */
     motor,
     envio,

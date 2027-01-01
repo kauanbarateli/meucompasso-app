@@ -107,6 +107,30 @@ final class LoteComAcessoTests: XCTestCase {
         XCTAssertTrue(Servidor.pedidos.isEmpty)
     }
 
+    func testOLoteComIdDeOutraContaEmVooNaoChegaDepoisDaTroca() async throws {
+        let idDeB = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+        let retida = Servidor.prender(200, #"{"data":[{"data":null}]}"#)
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        _ = await cliente.conta(tela: 1)
+        let lote = Task {
+            await cliente.consultarEmLote(
+                [ConsultaDaPonte("detalheDaTarefa", parametros: ["id": idDeB])], tela: 1)
+        }
+        await retida.chegou()
+        let enviado = try XCTUnwrap(Servidor.pedidos.first)
+        XCTAssertTrue(enviado.corpo.contains(idDeB))
+        XCTAssertEqual(enviado.cabecalhos["authorization"], "Bearer acesso-1")
+        await portador.trocarConta("conta-b")
+        retida.soltar()
+        let respostas = await lote.value
+        XCTAssertEqual(respostas.count, 1)
+        guard let resposta = respostas.first, case .falha("sem_sessao", _) = resposta.resultado else {
+            return XCTFail("A resposta do lote chegou depois da troca")
+        }
+        XCTAssertEqual(Servidor.pedidos.count, 1)
+    }
+
     func testOLoteEmVooNaoChegaDepoisDaTrocaDeConta() async throws {
         let retida = Servidor.prender(200, loteDeDois)
         let portador = PortadorDeMentira()

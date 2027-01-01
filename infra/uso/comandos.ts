@@ -1,6 +1,6 @@
 /**
- * `pnpm uso:subir | parar | situacao | atualizar | caixa`: o sistema de pé nesta máquina, para
- * usar de verdade. Nada aqui apaga dado: não há comando para isso.
+ * `pnpm uso:subir | parar | situacao | atualizar | caixa | google`: o sistema de pé nesta
+ * máquina, para usar de verdade. Nada aqui apaga dado: não há comando para isso.
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -23,11 +23,27 @@ import { lerCaixa } from "../../apps/web/servidor/uso-local.ts";
 import { conteiner } from "../banco/conteiner.ts";
 import { conectar, criarBase } from "../banco/local.ts";
 import { migrar } from "../banco/migrar.ts";
-import { type EmCurso, faltamMigracoes, qualServe, trocar } from "./atualizacao.ts";
+import {
+  bancoAFrente,
+  type EmCurso,
+  faltamMigracoes,
+  fraseDoBancoAFrente,
+  qualServe,
+  trocar,
+} from "./atualizacao.ts";
+import {
+  comandoDoGoogle,
+  lerChavesDoGoogle,
+  perguntarNoTerminal,
+  RecusaDoGoogle,
+} from "./google.ts";
 import {
   ANOTACAO,
+  aceitaGoogle,
   ambienteBase,
-  ambienteDoServico,
+  ambienteDaCompilacao,
+  ambienteDoAgendador,
+  anotarGoogle,
   anotarVersao,
   BASE,
   comoVoltar,
@@ -80,6 +96,8 @@ const migracoesDoCodigo = () =>
 
 /** Uma frase para a pessoa, sem pilha de erro. */
 class Parada extends Error {}
+/** O banco está à frente da versão que ligaria: a frase já diz o que fazer. */
+class Recusada extends Parada {}
 
 /** De uma vez: um corte no meio deixa o arquivo de antes, e não a metade do novo. */
 function gravar(arquivo: string, texto: string) {
@@ -250,6 +268,7 @@ function compilar(destino: string) {
   }
   gravar(listaDe(destino), JSON.stringify(pedidas));
   anotarVersao(join(WEB, destino), RAIZ);
+  anotarGoogle(join(WEB, destino));
   rmSync(compilando(destino));
 }
 
@@ -300,11 +319,7 @@ async function ligarServico() {
   const saida = openSync(registro, "a", 0o600);
   const filho = spawn(process.execPath, [NEXT, "start", "-H", "localhost", "-p", String(PORTA)], {
     cwd: WEB,
-    env: {
-      ...ambienteDoServico(pasta),
-      ...versaoDaCompilacao(join(WEB, atual())),
-      USO_DIST: atual(),
-    },
+    env: { ...ambienteDaCompilacao(pasta, join(WEB, atual())), USO_DIST: atual() },
     detached: true,
     stdio: ["ignore", saida, saida],
   });
@@ -323,10 +338,8 @@ async function ligarServico() {
 /** Visita o serviço na hora em que sobe e depois de tempos em tempos. */
 function ligarAgendador(servico: number) {
   const saida = openSync(join(pasta, "agendador.log"), "a", 0o600);
-  // Ele só visita o serviço: o endereço do banco, que leva a senha, não vai junto.
-  const { BANCO_SERVICO_URL: _, ...semBanco } = ambienteDoServico(pasta);
   const filho = spawn(process.execPath, [VISITAS, String(servico)], {
-    env: semBanco,
+    env: ambienteDoAgendador(pasta),
     detached: true,
     stdio: ["ignore", saida, saida],
   });
@@ -365,10 +378,10 @@ async function ligarTudo(migrando: boolean) {
     // A compilação sem a lista, de antes dela existir, passa sem a conferência.
     const lista = listaDe(atual());
     if (existsSync(lista)) await exigirMigracoes(JSON.parse(readFileSync(lista, "utf8")));
+    // O que volta ao ar depois de uma migração que não entrou também passa por aqui.
+    await exigirVersaoQueConheceOBanco("subir", atual());
   } catch (erro) {
-    meu().parar();
-    const motivo = erro instanceof Error ? erro.message.split("\n")[0] : "erro desconhecido";
-    throw new Parada(`O banco não ficou pronto, e nada foi ligado: ${motivo}`);
+    naoSeguiu(erro);
   }
   try {
     await ligarServico();
@@ -442,8 +455,9 @@ async function resolverCorte(): Promise<EmCurso | undefined> {
 async function subir() {
   exigirSemArquivoDeAmbiente();
   exigirDocker();
-  // Arquivo de senhas corrompido para aqui, antes de mexer em qualquer coisa.
+  // Arquivo de senhas ou do Google corrompido para aqui, antes de mexer em qualquer coisa.
   senhaDe(pasta, "app_service");
+  lerChavesDoGoogle(pasta);
   const noAr = processoNoAr();
   if (noAr) {
     if (!agendadorNoAr()) ligarAgendador(noAr);
@@ -462,9 +476,18 @@ async function subir() {
     );
   }
   const destino = atual();
-  if (!existsSync(compilado(destino)) || existsSync(compilando(destino))) {
-    // Antes de gastar os minutos: o código de agora pode pedir o que o banco não tem.
-    if (!primeiraVez) await exigirMigracoes(migracoesDoCodigo());
+  const porCompilar = !existsSync(compilado(destino)) || existsSync(compilando(destino));
+  if (porCompilar) {
+    // Antes de gastar os minutos: o código de agora pode ser mais velho que o banco, ou pedir o
+    // que ele não tem. O que vai servir é conferido de novo ao ligar.
+    if (!primeiraVez) {
+      try {
+        await exigirVersaoQueConheceOBanco("subir");
+        await exigirMigracoes(migracoesDoCodigo());
+      } catch (erro) {
+        naoSeguiu(erro);
+      }
+    }
     compilar(destino);
   }
   await ligarTudo(primeiraVez);
@@ -494,7 +517,15 @@ async function situacao() {
   const senha = banco ? await situacaoDaSenha(banco) : "não conferida, com o banco parado";
   console.log(`Senha do banco: ${senha}.`);
   console.log(agendadorNoAr() ? "Agendador no ar." : "Agendador parado.");
+  console.log(`Google: ${situacaoDoGoogle()}.`);
   console.log(`Dados e registros em ${pasta}`);
+}
+
+function situacaoDoGoogle() {
+  if (!lerChavesDoGoogle(pasta)) return "simulado";
+  return aceitaGoogle(join(WEB, atual()))
+    ? "ligado"
+    : "simulado (as chaves valem depois do `pnpm uso:atualizar`)";
 }
 
 /** Cópia do banco e dos arquivos, com o serviço parado, antes de qualquer migração nova. */
@@ -543,6 +574,44 @@ async function migracoesAplicadas(): Promise<string> {
   }
 }
 
+const listaDaCompilacao = (destino: string): string[] | undefined =>
+  existsSync(listaDe(destino)) ? JSON.parse(readFileSync(listaDe(destino), "utf8")) : undefined;
+
+/** O commit de uma das duas compilações que conhece tudo o que o banco tem, se alguma conhece. */
+function versaoQueConhece(aplicadas: string): string | undefined {
+  const destino = [UMA, OUTRA].find((pasta) => {
+    const lista = listaDaCompilacao(pasta);
+    return lista && !bancoAFrente({ aplicadas, doCodigo: lista });
+  });
+  return destino && versaoDaCompilacao(join(WEB, destino)).APP_VERSAO;
+}
+
+/**
+ * Ligar ou atualizar com o banco à frente poria no ar uma versão que grava sem entender o esquema.
+ * O `atualizar` compila o código de agora, e só ele é conferido; ao ligar, a compilação `destino`
+ * é conferida também. Quem chama desliga o banco que a conferência tiver ligado.
+ */
+async function exigirVersaoQueConheceOBanco(comando: "subir" | "atualizar", destino?: string) {
+  if (!meu().existe() && !meu().temVolume()) return;
+  const aplicadas = await migracoesAplicadas();
+  const frente = bancoAFrente({
+    aplicadas,
+    doCodigo: migracoesDoCodigo(),
+    daCompilacao: destino ? listaDaCompilacao(destino) : undefined,
+  });
+  if (!frente) return;
+  const commit = versaoQueConhece(aplicadas);
+  throw new Recusada(fraseDoBancoAFrente(frente, { comando, commit }));
+}
+
+/** Antes de ligar o serviço, o banco não passou: ele não fica ligado, e a frase diz por quê. */
+function naoSeguiu(erro: unknown): never {
+  meu().parar();
+  if (erro instanceof Recusada) throw erro;
+  const motivo = erro instanceof Error ? erro.message.split("\n")[0] : "erro desconhecido";
+  throw new Parada(`O banco não ficou pronto, e nada foi ligado: ${motivo}`);
+}
+
 /**
  * Compila ao lado do que está no ar, para o serviço, copia, migra e troca. A anterior só volta
  * enquanto o banco não mudou: as regras disso estão em `atualizacao.ts`.
@@ -557,6 +626,14 @@ async function atualizar() {
   exigirDocker();
   // Antes de compilar e de parar o serviço.
   senhaDe(pasta, "app_service");
+  lerChavesDoGoogle(pasta);
+  const jaNoAr = Boolean(meu().endereco());
+  try {
+    await exigirVersaoQueConheceOBanco("atualizar");
+  } catch (erro) {
+    if (!jaNoAr) meu().parar();
+    throw erro;
+  }
   const jaEmUso = existsSync(ATUAL);
   await encerrarAnotacao();
   const preso = await resolverCorte();
@@ -597,13 +674,15 @@ async function atualizar() {
       else if (jaEmUso) gravar(ATUAL, antiga);
       else rmSync(ATUAL, { force: true });
     },
-    comoVoltar: (copia) =>
-      comoVoltar({
+    comoVoltar: (copia) => {
+      const { banco, codigo } = comoVoltar({
         pasta,
         copia,
         compilacao: antiga,
         comArquivos: existsSync(`${copia.replace(/\.dump$/, "")}-arquivos`),
-      }),
+      });
+      return `Primeiro, com o código como está, cole inteiro:\n${banco}\nDepois volte o código para a versão anterior (git) e cole inteiro:\n${codigo}`;
+    },
   }).catch((erro: Error) => {
     throw new Parada(erro.message);
   });
@@ -618,15 +697,38 @@ function caixa() {
   console.log(`\nTodas as mensagens: ${ORIGEM}/uso/caixa`);
 }
 
-const acoes: Record<string, () => unknown> = { subir, parar, situacao, atualizar, caixa };
+async function google() {
+  const mudou = await comandoDoGoogle({
+    pasta,
+    origem: ORIGEM,
+    argumentos: process.argv.slice(3),
+    terminal: Boolean(process.stdin.isTTY),
+    perguntar: perguntarNoTerminal,
+    dizer: (frase) => console.log(frase),
+  });
+  if (!mudou) return;
+  // Compilação anterior a este comando não recebe as chaves: religar não adiantaria.
+  if (lerChavesDoGoogle(pasta) && existsSync(ATUAL) && !aceitaGoogle(join(WEB, atual()))) {
+    return console.log("A versão compilada é anterior: rode `pnpm uso:atualizar` para valer.");
+  }
+  if (!processoNoAr()) return console.log("Rode `pnpm uso:subir` para valer.");
+  exigirSemArquivoDeAmbiente();
+  await desligarServico();
+  await ligarServico();
+  console.log("Serviço religado.");
+}
+
+const acoes: Record<string, () => unknown> = { subir, parar, situacao, atualizar, caixa, google };
 
 try {
   const acao = acoes[process.argv[2] ?? ""];
-  if (!acao) throw new Parada("Use subir, parar, situacao, atualizar ou caixa.");
+  if (!acao) throw new Parada("Use subir, parar, situacao, atualizar, caixa ou google.");
   await acao();
 } catch (erro) {
   console.error(
-    erro instanceof Parada ? erro.message : `Não deu certo: ${(erro as Error).message}`,
+    erro instanceof Parada || erro instanceof RecusaDoGoogle
+      ? erro.message
+      : `Não deu certo: ${(erro as Error).message}`,
   );
   process.exitCode = 1;
 }

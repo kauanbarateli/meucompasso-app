@@ -50,6 +50,8 @@ it("as únicas trocas e renovações passam pelo destino normal ou pela compensa
   expect(new Set(chamadas((x) => x === "destinarCredencial"))).toEqual(
     new Set([
       "autorizacao.ts:concluir",
+      // A chave que a pessoa colou entra em uso na conexão dela (ADR 0140).
+      "chave.ts:conectarPorChave",
       "ciclo.ts:aplicarRenovacao",
       // A recusada antes da hora volta à mesma conexão, marcada para renovar.
       "ciclo.ts:renovarCredencialRecusada",

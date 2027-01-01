@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import ShellKit
 
 /// Chamadas injetadas por quem monta o app. A mesma instância de Chaveiro coordena toda a
 /// interação com o sistema, inclusive quando a pessoa pede para abrir o item.
@@ -121,7 +122,7 @@ public struct CopiaPorTitular {
     private let chaves: ChavesDaCopia
 
     public init(pasta: URL, titular: String, chaves: ChavesDaCopia) throws {
-        guard titular.utf8.count <= 64, titular.range(of: #"\A[A-Za-z0-9_-]+\z"#, options: .regularExpression) != nil else {
+        guard titular.utf8.count <= 64, Expressao.casa(titular, #"\A[A-Za-z0-9_-]+\z"#) else {
             throw FalhaDaCopia.titularInvalido
         }
         self.titular = titular

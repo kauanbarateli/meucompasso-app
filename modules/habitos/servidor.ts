@@ -21,10 +21,23 @@ import {
   retomadaDeHabito,
   semEntrada,
 } from "./contrato.ts";
-import { type LinhasDaRotina, recusaDoHabito } from "./dominio.ts";
+import {
+  CAMISETAS,
+  CORES_DE_CABELO,
+  CORTES,
+  type LinhasDaRotina,
+  OCULOS,
+  recusaDoHabito,
+  TONS,
+} from "./dominio.ts";
 import { habito, impedimentoDaMarca } from "./lib/entidade.ts";
 import { inventario } from "./lib/inventario.ts";
 import { habitosDoTitular } from "./lib/leitura.ts";
+import {
+  aparenciaGuardada,
+  mudarPersonagemDeHabitos,
+  personagemDeHabitos,
+} from "./lib/personagem-servidor.ts";
 import { tabelas } from "./lib/tabelas.ts";
 
 /** O que outro módulo pede a Hábitos, sempre pela montagem (ADR 0133). */
@@ -105,8 +118,8 @@ const detalheDoHabito: Consulta<{ id: string }, unknown> = {
   async carregar(contexto, { id }) {
     const lido = await habito.ler(contexto, id as Id);
     if (!lido) return undefined;
-    const { name, icon, weekly_target, paused, archived } = lido.campos;
-    return { id, version: lido.versao, name, icon, weekly_target, paused, archived };
+    const { name, icon, weekly_target, week_days, paused, archived } = lido.campos;
+    return { id, version: lido.versao, name, icon, weekly_target, week_days, paused, archived };
   },
   montar: (linha) => linha ?? null,
 };
@@ -125,12 +138,52 @@ export const habitosNoServidor = definirServidor({
     desarquivarHabito,
     marcarDia,
     desmarcarDia,
+    mudarPersonagemDeHabitos,
   },
-  consultas: { rotinaDeHabitos, listaDeHabitos, detalheDoHabito },
+  consultas: { rotinaDeHabitos, listaDeHabitos, detalheDoHabito, personagemDeHabitos },
   // Os hábitos vão à cópia do Mac de quem pode ler a rotina (ADR 0079 e 0081).
-  copia: [{ tipo: "habito", consulta: "rotinaDeHabitos", vista: "sync_habit_records" }],
+  copia: [
+    { tipo: "habito", consulta: "rotinaDeHabitos", vista: "sync_habit_records" },
+    {
+      tipo: "personagem_de_habitos",
+      consulta: "personagemDeHabitos",
+      vista: "sync_habit_characters",
+    },
+  ],
   dadosDaConta: {
     leitura: {
+      personagem: {
+        titulo: "Personagem de Hábitos",
+        arquivo: "personagem-dos-habitos",
+        campos: {
+          haircut: {
+            rotulo: "Corte",
+            codigos: [...CORTES],
+            valores: { ondas: "Ondas", cachos: "Cachos", curto: "Curto", longo: "Longo" },
+          },
+          hair_color: {
+            rotulo: "Cor do cabelo",
+            codigos: [...CORES_DE_CABELO],
+            valores: { preto: "Preto", castanho: "Castanho", ruivo: "Ruivo", prata: "Prata" },
+          },
+          glasses: {
+            rotulo: "Óculos",
+            codigos: [...OCULOS],
+            valores: { sem: "Sem óculos", redondos: "Redondos", retos: "Retos" },
+          },
+          tone: {
+            rotulo: "Cor da pele do desenho",
+            codigos: [...TONS],
+            valores: { tom_1: "Papel", tom_2: "Pêssego", tom_3: "Caramelo", tom_4: "Cacau" },
+          },
+          shirt: {
+            rotulo: "Camiseta",
+            codigos: [...CAMISETAS],
+            valores: { preta: "Preta", anil: "Anil", terracota: "Terracota", verde: "Verde" },
+          },
+          visible: { rotulo: "Mostrar personagem e postais" },
+        },
+      },
       habitos: {
         titulo: "Hábitos",
         arquivo: "habitos",
@@ -158,6 +211,7 @@ export const habitosNoServidor = definirServidor({
           habit_id: { rotulo: "Identificador do hábito" },
           effective_from: { rotulo: "Vale desde", formato: "dia" },
           weekly_target: { rotulo: "Vezes por semana" },
+          week_days: { rotulo: "Dias escolhidos" },
         },
       },
       marcas: {
@@ -201,6 +255,7 @@ export const habitosNoServidor = definirServidor({
       const banco = tabelas(contexto);
       const { titular } = contexto;
       return {
+        personagem: await aparenciaGuardada(contexto),
         habitos: await banco
           .selectFrom("habits")
           .select(["id", "version", "name", "icon", sql<string>`started_on::text`.as("started_on")])
@@ -213,6 +268,16 @@ export const habitosNoServidor = definirServidor({
             "habit_id",
             sql<string>`effective_from::text`.as("effective_from"),
             "weekly_target",
+            // Por extenso: o número dos bits não diz nada a quem abre o arquivo.
+            sql<string | null>`nullif(concat_ws(', ',
+              CASE WHEN week_days & 1 <> 0 THEN 'seg' END,
+              CASE WHEN week_days & 2 <> 0 THEN 'ter' END,
+              CASE WHEN week_days & 4 <> 0 THEN 'qua' END,
+              CASE WHEN week_days & 8 <> 0 THEN 'qui' END,
+              CASE WHEN week_days & 16 <> 0 THEN 'sex' END,
+              CASE WHEN week_days & 32 <> 0 THEN 'sáb' END,
+              CASE WHEN week_days & 64 <> 0 THEN 'dom' END
+            ), '')`.as("week_days"),
           ])
           .where("owner_id", "=", titular)
           .orderBy("habit_id")

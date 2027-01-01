@@ -1,10 +1,12 @@
 /** Conta que se repete e valor a receber pela tela (MC18-03). */
+
 import type { Page } from "@playwright/test";
+import { abrirDestino } from "./abrir-destino.ts";
 import { type Casca, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "Precisa do serviço de verdade, que gera pela fila.");
 
-const abrirFinancas = (page: Page) => page.locator('nav a[href="/financas"]').first().click();
+const abrirFinancas = (page: Page) => abrirDestino(page, "/financas");
 /** O relógio aqui é o de verdade: as datas partem do dia que o serviço diz. */
 async function hojeDoServico(page: Page, app: Casca): Promise<string> {
   const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {

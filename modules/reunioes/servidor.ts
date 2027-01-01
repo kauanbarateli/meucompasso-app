@@ -1386,7 +1386,7 @@ function trabalhoDeReunioes(registro: RegistroDeRetiradas | undefined): Trabalho
           entidade: alvo.id,
           para: depois(espera),
         });
-      if (alvo.tipo === "transcricao") {
+      if (alvo.tipo === "transcricao" || alvo.tipo === "itemDoDrive") {
         await travarContadorDeMudancas(contexto);
         await indexarTranscricao(contexto, alvo.id);
         return;
@@ -1411,8 +1411,8 @@ const transcricaoDaOcorrencia: Consulta<{ calendario: string; ocorrencia: string
   capacidadeDoAplicativo: "arquivos:ler",
   entrada: pedidoDeTranscricaoDaOcorrencia,
   async carregar({ banco, titular }, { calendario, ocorrencia }) {
-    const { rows } = await sql<{ document_id: string }>`
-      SELECT l.document_id FROM meeting_event_links l
+    const { rows } = await sql<{ document_id: string; started_at: string | null }>`
+      SELECT l.document_id, t.content->>'startedAt' AS started_at FROM meeting_event_links l
       JOIN drive_transcripts t ON t.owner_id=l.owner_id AND t.id=l.document_id
       JOIN drive_entries e ON e.owner_id=t.owner_id AND e.id=t.id
       WHERE l.owner_id=${titular} AND l.calendar_id=${calendario}
@@ -1420,7 +1420,11 @@ const transcricaoDaOcorrencia: Consulta<{ calendario: string; ocorrencia: string
       ORDER BY (t.content->>'startedAt')::timestamptz DESC NULLS LAST, e.modified_at DESC, l.document_id DESC LIMIT 1`.execute(
       banco,
     );
-    return { document_id: rows[0]?.document_id ?? null };
+    const achada = rows[0];
+    if (!achada) return { document_id: null };
+    // O início acompanha o documento: quem pergunta por várias contas precisa escolher.
+    const { document_id, started_at } = achada;
+    return { document_id, started_at: started_at && new Date(started_at).toISOString() };
   },
   montar: (dados) => dados,
 };
@@ -1484,6 +1488,8 @@ export function criarReunioesNoServidor(
         },
       ],
     },
+    // O título no índice precisa acompanhar também a renomeação do documento no Drive.
+    acompanha: ["itemDoDrive"],
     trabalho: trabalhoDeReunioes(registro),
     // Não apaga nada por prazo: é o que passa por cada conta sem ninguém pedir.
     excluidos: { prazoEmDias: 0, apagarAnteriores: agendarAnotacoesPendentes },

@@ -1,3 +1,4 @@
+import { focarTitulo } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 
 /** Tela nova, foco no título dela: quem usa o teclado ou o leitor de tela não volta ao começo. */
@@ -6,8 +7,7 @@ export function useFocoNoTitulo(nome: string) {
   useEffect(() => {
     const titulo = tela.current?.querySelector("h3");
     if (titulo?.textContent !== nome) return;
-    titulo.tabIndex = -1;
-    titulo.focus();
+    focarTitulo(titulo);
   }, [nome]);
   return tela;
 }

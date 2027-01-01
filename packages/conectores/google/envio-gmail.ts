@@ -1,4 +1,4 @@
-/** Adaptação à operação confirmada. Este transporte só é instalado no simulador. */
+/** Adaptação à operação confirmada. O transporte é o do simulador ou o de `envio-gmail-api.ts`. */
 import { createHash } from "node:crypto";
 import type { Conector, PedidoExterno } from "../operacao.ts";
 
@@ -24,20 +24,45 @@ export interface EmailSintetico {
   referencias: readonly string[];
   anexos: readonly { metadados: AnexoConfirmado; bytes: Uint8Array }[];
 }
+/**
+ * Fora `feito`, todos afirmam que nada foi enviado; na dúvida, o transporte lança. A credencial
+ * recusada se resolve renovando, então não é o mesmo que faltar permissão.
+ */
+export type DesfechoDoEnvio =
+  "feito" | "sem_permissao" | "credencial_recusada" | "limite_de_uso" | "recusada";
 export interface TransporteDeEnvioGmail {
-  enviar(
+  enviar(acesso: string, mensagem: EmailSintetico, sinal: AbortSignal): Promise<DesfechoDoEnvio>;
+  /** Com `igual`, quem perdeu o identificador pode provar o envio pelo conteúdo e pela hora. */
+  procurarEnviada(
     acesso: string,
-    mensagem: EmailSintetico,
+    messageId: string,
     sinal: AbortSignal,
-  ): Promise<"feito" | "sem_permissao">;
-  procurarEnviada(acesso: string, messageId: string, sinal: AbortSignal): Promise<boolean>;
+    igual?: EnvioAConferir,
+  ): Promise<boolean>;
 }
-class AnexoNaoConferivel extends Error {}
+export type EnvioAConferir = Omit<EmailSintetico, "anexos"> & {
+  anexos: readonly AnexoConfirmado[];
+  /** Quando a execução foi registrada, em milissegundos. */
+  chamadoEm: number;
+};
+/** O identificador leva o domínio de quem envia; sem endereço, fica o sintético. */
+export const DOMINIO_SINTETICO = "exemplo.invalid";
+const dominioDe = (endereco: string | null) =>
+  /^[^\s<>@,;]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i.exec(endereco ?? "")?.[1]?.toLowerCase() ??
+  DOMINIO_SINTETICO;
+/**
+ * O anexo confirmado mudou ou sumiu: é o único erro de anexo que recusa de vez. Quem lê o
+ * arquivo lança este; qualquer outro devolve a proposta, com o texto.
+ */
+export class AnexoNaoConferivel extends Error {}
+/** Nada saiu e ninguém recusou: a proposta volta para quem confirmou. */
+const DEVOLVIDA = { situacao: "limite_de_uso", esperarSegundos: 60, semResposta: true } as const;
 
 const endereco = (texto: string) =>
   texto.length <= 254 && /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/.test(texto);
 function mensagemDe(
   pedido: PedidoExterno,
+  dominio: string,
 ): Omit<EmailSintetico, "anexos"> & { anexos: AnexoConfirmado[] } {
   if (!/^[A-Za-z0-9_-]{16,100}$/.test(pedido.chave)) throw new Error("Pedido inválido.");
   const campos = new Map<string, string | null>();
@@ -122,7 +147,8 @@ function mensagemDe(
   )
     throw new Error("Mensagem inválida.");
   return {
-    messageId: `<mc-${pedido.chave}@exemplo.invalid>`,
+    // À esquerda, o resumo dos identificadores da operação: nada da pessoa.
+    messageId: `<mc-${pedido.chave}@${dominio}>`,
     para,
     cc,
     assunto,
@@ -149,15 +175,23 @@ export function criarConectorDeEnvioGmail(portas: {
     permissao: string,
     usar: (acesso: string) => Promise<void>,
   ): Promise<boolean>;
+  /** O primeiro app que sabe dizer que este envio é de verdade. */
+  appMinimo?: string | undefined;
+  /** O endereço da conta que envia. */
+  enderecoDaConta?(titular: string, conexao: string): Promise<string | null>;
 }): Conector {
+  const dominioDoPedido = async ({ titular, conta }: PedidoExterno) =>
+    dominioDe((await portas.enderecoDaConta?.(titular, conta).catch(() => null)) ?? null);
   return {
     provedor: "gmail_envio",
+    ...(portas.appMinimo && { appMinimo: portas.appMinimo }),
     // O Gmail não promete um prazo após o qual a ausência prove que não haverá entrega.
     gravaAteMs: null,
     async executar(pedido, sinal) {
+      const dominio = await dominioDoPedido(pedido);
       let mensagem: ReturnType<typeof mensagemDe>;
       try {
-        mensagem = mensagemDe(pedido);
+        mensagem = mensagemDe(pedido, dominio);
       } catch (erro) {
         return {
           situacao: "nao_enviado",
@@ -169,8 +203,8 @@ export function criarConectorDeEnvioGmail(portas: {
         anexos = mensagem.anexos.length
           ? await portas.resolverAnexos?.(pedido.titular, mensagem.anexos, sinal)
           : [];
+        if (!anexos) throw new Error("Sem quem leia os anexos.");
         if (
-          !anexos ||
           anexos.length !== mensagem.anexos.length ||
           anexos.some((anexo, indice) => {
             const visto = mensagem.anexos[indice];
@@ -186,14 +220,16 @@ export function criarConectorDeEnvioGmail(portas: {
             );
           })
         )
-          throw new Error("Anexos indisponíveis.");
+          throw new AnexoNaoConferivel();
         sinal.throwIfAborted();
-      } catch {
-        return { situacao: "nao_enviado", motivo: "anexo_indisponivel" };
+      } catch (erro) {
+        return erro instanceof AnexoNaoConferivel
+          ? { situacao: "nao_enviado", motivo: "anexo_indisponivel" }
+          : DEVOLVIDA;
       }
-      if (!anexos) return { situacao: "nao_enviado", motivo: "anexo_indisponivel" };
+      if (!anexos) return DEVOLVIDA;
       const pronta: EmailSintetico = { ...mensagem, anexos };
-      const resposta: { valor: "feito" | "sem_permissao" } = { valor: "sem_permissao" };
+      const resposta: { valor: DesfechoDoEnvio } = { valor: "sem_permissao" };
       let iniciou = false;
       let chamou: boolean;
       try {
@@ -209,14 +245,21 @@ export function criarConectorDeEnvioGmail(portas: {
         );
       } catch (erro) {
         if (iniciou) throw erro;
-        return { situacao: "sem_permissao" };
+        return DEVOLVIDA;
       }
-      return chamou && resposta.valor === "feito"
-        ? { situacao: "feito" }
-        : { situacao: "sem_permissao" };
+      if (!chamou) return { situacao: "sem_permissao" };
+      if (resposta.valor === "credencial_recusada") return DEVOLVIDA;
+      if (resposta.valor === "limite_de_uso")
+        return { situacao: "limite_de_uso", esperarSegundos: 60 };
+      if (resposta.valor === "recusada")
+        return { situacao: "nao_enviado", motivo: "mensagem_invalida" };
+      return resposta.valor === "feito" ? { situacao: "feito" } : { situacao: "sem_permissao" };
     },
     async conferir(pedido, sinal) {
-      const mensagem = mensagemDe(pedido);
+      const mensagem = mensagemDe(pedido, await dominioDoPedido(pedido));
+      const chamadoEm = Date.parse(pedido.chamadoEm ?? "");
+      // Sem o registro de quando saiu, só o identificador prova.
+      const igual = Number.isFinite(chamadoEm) ? { ...mensagem, chamadoEm } : undefined;
       let encontrada = false;
       try {
         const chamou = await portas.comAcesso(
@@ -224,7 +267,12 @@ export function criarConectorDeEnvioGmail(portas: {
           pedido.conta,
           PERMISSAO_DE_LEITURA_GMAIL,
           async (acesso) => {
-            encontrada = await portas.transporte.procurarEnviada(acesso, mensagem.messageId, sinal);
+            encontrada = await portas.transporte.procurarEnviada(
+              acesso,
+              mensagem.messageId,
+              sinal,
+              igual,
+            );
           },
         );
         return chamou && encontrada

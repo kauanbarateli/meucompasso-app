@@ -450,6 +450,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         const tomada = await tomar(transacao, alvos, relogio.agora(), {
           ...doAgendador,
           revogacoes,
+          porPessoa: alvos.filter((id) => modulos.get(id)?.trabalho?.dividePorPessoa),
           comDesistencia: [...modulos.keys()].filter(
             (id) => "desistir" in (modulos.get(id)?.trabalho ?? {}),
           ),

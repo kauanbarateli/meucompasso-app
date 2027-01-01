@@ -61,6 +61,17 @@ describe.skipIf(!(process.env.CI && process.env.USO_TESTE_COMPLETO))("subir de n
     expect(atualizado.stdout).toContain("Cópia guardada em");
     expect(await consultar("SELECT texto FROM marca")).toEqual([{ texto: "fica" }]);
 
+    // Código mais velho que o banco: recusa antes de compilar, com o serviço como estava.
+    await consultar(
+      "INSERT INTO migrations.applied (name, checksum) VALUES ('999999999999_de_depois.sql', 'x')",
+    );
+    const antiga = rodar("atualizar");
+    expect(antiga.status).not.toBe(0);
+    expect(antiga.stderr).toContain("999999999999_de_depois.sql");
+    expect(antiga.stdout).not.toContain("Compilando");
+    expect(rodar("situacao").stdout).toContain("Serviço no ar");
+    await consultar("DELETE FROM migrations.applied WHERE name = '999999999999_de_depois.sql'");
+
     // Conta com o prazo da exclusão vencido: quem apaga é o agendador, na visita ao subir.
     const titular = randomUUID();
     await consultar(
@@ -86,7 +97,7 @@ describe.skipIf(!(process.env.CI && process.env.USO_TESTE_COMPLETO))("subir de n
 });
 
 /** A fotografia publicada da última versão sem senha: o mesmo ambiente e o mesmo banco. */
-const SEM_SENHA = "6b5fdd2f82c4635b88b5c0a170d6a883e5de31a8";
+const COMMIT_DE_ANTES = "6b5fdd2f82c4635b88b5c0a170d6a883e5de31a8";
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
 const ORIGEM = "http://localhost:3247";
 const BANCO = "uso-prova-banco-1";
@@ -243,7 +254,7 @@ describe.skipIf(!(process.env.CI && process.env.USO_TESTE_COMPLETO))(
       expect(restou.trim(), "o volume do caso de cima saiu").toBe("");
       await git("init", "-q");
       const origem = `https://github.com/${process.env.GITHUB_REPOSITORY}.git`;
-      await git("fetch", "-q", "--depth=1", origem, SEM_SENHA);
+      await git("fetch", "-q", "--depth=1", origem, COMMIT_DE_ANTES);
       await git("checkout", "-q", "FETCH_HEAD");
       await instalar();
       await uso("subir");

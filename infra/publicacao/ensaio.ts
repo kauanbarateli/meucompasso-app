@@ -38,6 +38,12 @@ import { retratoDoEsquema } from "./lib/esquema.ts";
 import { filaDoEnsaio } from "./lib/fila-do-ensaio.ts";
 import { hospedagemLocal } from "./lib/hospedagem-local.ts";
 import { portaLivre } from "./lib/processos.ts";
+import {
+  configuracaoDoEnsaio,
+  VERSOES_DO_ENSAIO,
+  type VersaoDoEnsaio,
+  versaoDoEnsaio,
+} from "./lib/versoes-do-ensaio.ts";
 import { vercelFalso } from "./tests/vercel-falso.ts";
 
 const RAIZ = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
@@ -177,14 +183,14 @@ const entrar = (endereco: string) =>
   consultar(endereco, async () => "entrou").catch((erro) => String(erro.code ?? erro.message));
 
 /** Uma versão do repositório em um commit novo, na cópia do ensaio. */
-function novaVersao(base: string, arquivo: string, sql: string): string {
+function novaVersao(base: string, versao: VersaoDoEnsaio): string {
   const git = (...argumentos: string[]) => rodar("git", ["-C", repositorio, ...argumentos]).trim();
   git("checkout", "--quiet", "--detach", base);
-  writeFileSync(join(repositorio, "infra/banco/migracoes", arquivo), sql);
+  versaoDoEnsaio(repositorio, versao);
   git("add", "--all");
   git(
     ...["-c", "user.name=Ensaio", "-c", "user.email=ensaio@exemplo.invalid"],
-    ...["commit", "--quiet", "--message", `Ensaia ${arquivo}`],
+    ...["commit", "--quiet", "--message", `Ensaia ${versao.migracao}`],
   );
   const commit = git("rev-parse", "HEAD");
   // Fica alcançável, para as cópias das publicações o terem.
@@ -373,7 +379,10 @@ async function preparar(proxies: Proxies) {
         await c.query(
           `CREATE ROLE app_migrator LOGIN CREATEROLE BYPASSRLS PASSWORD '${senhas[nome].migrador}'`,
         );
+        // Como no Neon: quem migra cria o papel do serviço. De outro dono, a migração que o ajusta é recusada.
+        await c.query("SET ROLE app_migrator");
         await c.query(`CREATE ROLE app_service LOGIN NOINHERIT PASSWORD '${senhas[nome].servico}'`);
+        await c.query("RESET ROLE");
         await c.query("CREATE DATABASE app OWNER app_migrator");
       },
     );
@@ -386,6 +395,7 @@ async function preparar(proxies: Proxies) {
       variaveis: {
         BANCO_MIGRADOR_URL: endereco("app_migrator", senhas[nome].migrador, proxy.porta),
         BANCO_SERVICO_URL: endereco("app_service", senhas[nome].servico, proxy.porta),
+        ...configuracaoDoEnsaio(nome),
       },
     };
     anotarAmbiente(nome, null);
@@ -396,7 +406,10 @@ async function preparar(proxies: Proxies) {
       ...["--alvo", nome, "--saida", arquivo, "--ambientes", ambientes],
     ]);
     for (const linha of readFileSync(arquivo, "utf8").trim().split("\n")) {
-      const [chave = "", valor = ""] = linha.split("=");
+      // O base64 das chaves das conexões termina em "=".
+      const igual = linha.indexOf("=");
+      const chave = linha.slice(0, igual);
+      const valor = linha.slice(igual + 1);
       destinos[nome].variaveis[chave.slice(nome.length + 1)] = valor;
       m.segredos.push(valor);
       provar(!saida.includes(valor), `o comando não mostrou o ${chave}`);
@@ -405,17 +418,8 @@ async function preparar(proxies: Proxies) {
   }
   anotar(`Dois contêineres (${NOMES.join(" e ")}), com senhas sorteadas e diferentes.`);
   const a = rodar("git", ["-C", repositorio, "rev-parse", "HEAD"]).trim();
-  const b = novaVersao(
-    a,
-    "202701010000_cor_da_tarefa.sql",
-    "ALTER TABLE tasks ADD COLUMN color text;\n",
-  );
-  // Passa na recusa e nos testes, que partem de banco vazio, e quebra onde há dado.
-  const c = novaVersao(
-    b,
-    "202701020000_posicao_da_tarefa.sql",
-    "ALTER TABLE tasks ADD COLUMN position integer;\nUPDATE tasks SET position = title::integer;\n",
-  );
+  const b = novaVersao(a, VERSOES_DO_ENSAIO.b);
+  const c = novaVersao(b, VERSOES_DO_ENSAIO.c);
   const [va, vb, vc] = [a, b, c].map((commit) => commit.slice(0, 12));
   m.versoes = { a, b, c };
   anotar(`Versões: A ${va} (a atual), B ${vb} (coluna nova), C ${vc} (migração com defeito).`);

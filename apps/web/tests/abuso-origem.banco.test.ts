@@ -2,6 +2,7 @@ import { contarCadastro } from "@app/servidor/limites-de-abuso";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -44,7 +45,7 @@ it("conta a mesma origem apesar de mudar cabeçalhos não configurados", async (
             email: `${crypto.randomUUID()}@exemplo.invalid`,
             senha: `senha-sintetica-${crypto.randomUUID()}`,
             fuso: "UTC",
-            aceite: { privacidade: 1, termos: 1 },
+            aceite: textosAtuais(),
           }),
         }),
       ),
@@ -87,7 +88,7 @@ it("sem origem válida usa o limite geral sem revelar endereço em diagnóstico"
               email: `${crypto.randomUUID()}@exemplo.invalid`,
               senha: `senha-sintetica-${crypto.randomUUID()}`,
               fuso: "UTC",
-              aceite: { privacidade: 1, termos: 1 },
+              aceite: textosAtuais(),
             }),
           }),
         ),
@@ -154,7 +155,7 @@ it("o desafio permite uma criação e não aceita reutilização nem outra rede"
           email: `${crypto.randomUUID()}@exemplo.invalid`,
           senha: `senha-sintetica-${crypto.randomUUID()}`,
           fuso: "UTC",
-          aceite: { privacidade: 1, termos: 1 },
+          aceite: textosAtuais(),
           ...(desafio && { desafio }),
         }),
       }),
@@ -187,6 +188,9 @@ it("mil cadastros sem resolver o desafio criam no máximo dez contas e e-mails",
   vi.stubEnv("RECIBO_CHAVE", ambiente.fontes.chave);
   vi.stubEnv("CABECALHO_DE_REDE", "x-rede-confiavel");
   vi.stubEnv("LIMITE_CADASTRO_REDE_HORA", "10");
+  // A conta é por hora: na virada dela entram dez de cada lado. A nova tentativa parte de uma rede
+  // que ainda não gastou nada.
+  const rede = `2001:db8:${crypto.randomUUID().slice(0, 4)}:${crypto.randomUUID().slice(0, 4)}::1`;
   const enderecos = Array.from({ length: 1000 }, () => `${crypto.randomUUID()}@exemplo.invalid`);
   const respostas: number[] = [];
   for (const email of enderecos) {
@@ -196,14 +200,14 @@ it("mil cadastros sem resolver o desafio criam no máximo dez contas e e-mails",
         headers: {
           origin: ORIGEM,
           "content-type": "application/json",
-          "x-rede-confiavel": "203.0.113.121",
+          "x-rede-confiavel": rede,
         },
         body: JSON.stringify({
           nome: "Pessoa sintética",
           email,
           senha: `senha-sintetica-${crypto.randomUUID()}`,
           fuso: "UTC",
-          aceite: { privacidade: 1, termos: 1 },
+          aceite: textosAtuais(),
         }),
       }),
     );

@@ -35,6 +35,7 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 | `protocolo.ts` | o que trafega em `sync/v1`, o catálogo de comandos e os limites |
 | `servidor.ts` | a lógica do servidor em memória: recibos, diário, época, retenção e tetos |
 | `memoria.ts` | armazém e transporte em memória |
+| `area.ts` | o que uma área escreve para gravar no aparelho: consultas, comandos e a entidade |
 
 Sem mudanças locais, uma rodada em dia espera no máximo uma hora, inclusive com o app aberto. No Mac, o ciclo passivo usa uma janela comum por hora, com deslocamento estável de até três minutos escolhido no aparelho; a hora comum usa a última correção recebida do serviço. Uma mudança local, a abertura, o foco e a reconexão pedem rodada sem esperar. Alterações feitas em outro aparelho podem demorar até uma hora para aparecer se não houver outro sinal. Com gravação pendente em primeiro plano, o ciclo tenta em cinco minutos, salvo indisponibilidade. O aceite pendente pausa a fila inteira até a casca pedir a retomada.
 

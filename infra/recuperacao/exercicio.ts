@@ -33,8 +33,10 @@ import { copiar } from "./copia.ts";
 import { FalhaDaRecuperacao } from "./diagnostico.ts";
 import { registrarExclusao } from "./exclusoes.ts";
 import {
+  atividadeSoCompletou,
   conferirArquivos,
   conferirModulos,
+  diasDeAtividade,
   EM_ANDAMENTO,
   listaDeVersoes,
   restosDaConta,
@@ -248,6 +250,7 @@ async function ensaiarCenario(
     await mac.motor.sincronizar();
     const ultima = await copia("13:00");
     const noPonto = await retratoDaConta(origem.servidor, a);
+    const atividadeNoPonto = await diasDeAtividade(origem.servidor, a);
     const versoes = await listaDeVersoes(origem.servidor);
     const epocaNoPonto = await epoca(origem.servidor);
 
@@ -375,6 +378,10 @@ async function ensaiarCenario(
           ? `; diferem: ${divergentes.map((m) => `${m.modulo} (${m.diferentes.join(", ")})`).join("; ")}`
           : ""),
       divergentes.length === 0,
+    );
+    conferir(
+      "a atividade do ponto continua lá, e só ganhou o que os recibos da conta dizem",
+      await atividadeSoCompletou(novo.servidor, a, atividadeNoPonto),
     );
     const semExemplar = modulos.flatMap((m) => m.semExemplar);
     conferir(

@@ -105,6 +105,8 @@ function corpoDaPublicacao(pedido: PedidoExterno) {
       assignees: responsaveis.map(Number),
       ...(prazo === undefined ? {} : { due_date: Number(prazo) }),
       custom_fields: adicionais,
+      // Por padrão a API ignora os obrigatórios, e a lista de campos não diz quais são.
+      check_required_custom_fields: true,
     },
   };
 }
@@ -210,11 +212,9 @@ export async function executarPublicacaoClickUp({
         erro.status !== 429
       )
         return { situacao: "recusado", motivo: "rejected" };
-      return {
-        situacao: "limite_de_uso",
-        esperarSegundos:
-          erro instanceof LeituraRecusada && erro.status === 429 ? erro.esperarSegundos : 60,
-      };
+      return erro instanceof LeituraRecusada && erro.status === 429
+        ? { situacao: "limite_de_uso", esperarSegundos: erro.esperarSegundos }
+        : { situacao: "limite_de_uso", esperarSegundos: 60, semResposta: true };
     }
     const valores = (
       corpo as {
@@ -357,11 +357,9 @@ export async function executarPublicacaoClickUp({
         erro.status !== 429
       )
         return { situacao: "recusado", motivo: "rejected" };
-      return {
-        situacao: "limite_de_uso",
-        esperarSegundos:
-          erro instanceof LeituraRecusada && erro.status === 429 ? erro.esperarSegundos : 60,
-      };
+      return erro instanceof LeituraRecusada && erro.status === 429
+        ? { situacao: "limite_de_uso", esperarSegundos: erro.esperarSegundos }
+        : { situacao: "limite_de_uso", esperarSegundos: 60, semResposta: true };
     }
     try {
       const alteracao = mudouAviso(pedido, pessoas);
@@ -375,7 +373,7 @@ export async function executarPublicacaoClickUp({
     criacao.custom_fields = criacao.custom_fields.map(({ id, value }) => ({ id, value }));
   }
   if (somenteConferir) return { situacao: "feito" };
-  if (sinal.aborted) return { situacao: "limite_de_uso", esperarSegundos: 60 };
+  if (sinal.aborted) return { situacao: "limite_de_uso", esperarSegundos: 60, semResposta: true };
   const resposta = await transportar(
     new Request(`${API}/${caminho}`, {
       method: "POST",
@@ -451,7 +449,7 @@ export async function conferirPublicacaoClickUp(chamada?: {
     const registros = comentario ? pagina.comments : pagina.tasks;
     if (
       !Array.isArray(registros) ||
-      (comentario ? registros.length >= 25 : pagina.last_page !== true)
+      (comentario ? registros.length >= 25 : (pagina.last_page ?? registros.length < 100) !== true)
     )
       return duvida;
     let iguais = 0;
@@ -549,7 +547,8 @@ export async function lerConfiguracaoDaListaClickUp({
       valor.name.length > 200 ||
       typeof valor.type !== "string" ||
       valor.type.length > 40 ||
-      typeof valor.required !== "boolean"
+      // A especificação dos campos não traz `required`: ausente ou nulo, quem cobra é a criação.
+      (valor.required != null && typeof valor.required !== "boolean")
     )
       throw new Error("Lista indisponível.");
     const configuracao =
@@ -585,7 +584,7 @@ export async function lerConfiguracaoDaListaClickUp({
       id: valor.id,
       nome: valor.name,
       tipo: valor.type,
-      obrigatorio: valor.required,
+      obrigatorio: valor.required === true,
       opcoes,
     };
   });

@@ -3,7 +3,7 @@
 /** A busca na casca: o botão do menu, o atalho do teclado e a janela. */
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { useJanelaAberta } from "@app/cliente/interface";
-import { focoParaRetorno, Icone } from "@app/ui";
+import { focoParaRetorno, Icone, useCliqueAntesDaCarga } from "@app/ui";
 import { useEffect, useRef } from "react";
 import { type BuscaDaCasca, JanelaDeBusca } from "./lib/janela.tsx";
 import {
@@ -28,6 +28,7 @@ export function Busca({ comandos = SEM_COMANDOS, ...props }: BuscaDaCasca) {
   useMenuDeComandos(comandos, atalhos, props.publicarNoMenu);
   const apple = useAparelhoApple();
   const botao = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botao, "buscar");
   /** O que se guarda da janela é para onde o foco volta. */
   const janela = useJanelaAberta<HTMLElement>();
   const abrirJanela = janela.abrir;
@@ -51,11 +52,14 @@ export function Busca({ comandos = SEM_COMANDOS, ...props }: BuscaDaCasca) {
     <>
       <button
         ref={botao}
+        {...antesDaCarga}
         type="button"
         className="busca-botao"
         aria-haspopup="dialog"
         aria-keyshortcuts={apple === null ? undefined : apple ? "Meta+K" : "Control+K"}
-        onClick={(evento) => abrirJanela(evento.currentTarget)}
+        onClick={(evento) => {
+          if (!document.querySelector("dialog[open]")) abrirJanela(evento.currentTarget);
+        }}
       >
         <Icone nome="busca" tamanho={16} />
         <span className="busca-botao-rotulo">Buscar</span>

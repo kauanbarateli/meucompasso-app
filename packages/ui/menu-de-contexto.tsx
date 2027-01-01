@@ -1,6 +1,13 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** As ações também devem ser oferecidas pela tela fora deste menu. */
 export function MenuDeContexto({
@@ -9,21 +16,38 @@ export function MenuDeContexto({
   children,
 }: {
   rotulo: string;
-  acoes: readonly { id: string; texto: string; executar: () => void; desabilitada?: boolean }[];
+  acoes: readonly {
+    id: string;
+    texto: string;
+    executar: (origem: HTMLElement) => void;
+    desabilitada?: boolean;
+  }[];
   children: ReactNode;
 }) {
   const [aberto, setAberto] = useState(false);
+  const [pedidos, setPedidos] = useState(0);
   const acionador = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const origem = useRef<HTMLElement | null>(null);
+  const focoAoCancelar = useRef<HTMLElement | null>(null);
   const id = useId();
-  function abrir(acionadoEm?: HTMLElement | null) {
+
+  useLayoutEffect(() => {
+    // Esc já precisa chegar ao menu antes da primeira pintura, inclusive no WebKit.
+    // Um novo pedido com o menu já aberto também devolve o foco à primeira ação.
+    if (aberto && pedidos) {
+      menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    }
+  }, [aberto, pedidos]);
+
+  function abrir(acionadoEm: HTMLElement | null, retorno: HTMLElement | null = acionador.current) {
+    setPedidos((atual) => atual + 1);
+    // A ação some ao fechar. Pedido feito em cima dela mantém a origem anterior.
+    if (acionadoEm && menu.current?.contains(acionadoEm)) return;
     origem.current =
       acionadoEm ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    focoAoCancelar.current = retorno;
     setAberto(true);
-    requestAnimationFrame(() =>
-      menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus(),
-    );
   }
   function fechar() {
     setAberto(false);
@@ -41,7 +65,8 @@ export function MenuDeContexto({
       (evento.key === "ContextMenu" || (evento.shiftKey && evento.key === "F10"))
     ) {
       evento.preventDefault();
-      abrir();
+      const alvo = evento.target instanceof HTMLElement ? evento.target : acionador.current;
+      abrir(alvo, alvo);
       return;
     }
     if (!aberto) return;
@@ -57,8 +82,9 @@ export function MenuDeContexto({
       return;
     }
     if (evento.key === "Escape") {
-      evento.preventDefault();
-      fechar();
+      setAberto(false);
+      // O botão direito também volta às opções. Shift+F10 volta ao controle de origem.
+      (focoAoCancelar.current?.isConnected ? focoAoCancelar.current : acionador.current)?.focus();
       return;
     }
     if (evento.key !== "ArrowDown" && evento.key !== "ArrowUp") return;
@@ -96,7 +122,7 @@ export function MenuDeContexto({
         aria-haspopup="menu"
         aria-expanded={aberto}
         aria-controls={aberto ? id : undefined}
-        onClick={() => (aberto ? fechar() : abrir())}
+        onClick={(evento) => (aberto ? fechar() : abrir(evento.currentTarget))}
       >
         ⋯
       </button>
@@ -119,9 +145,15 @@ export function MenuDeContexto({
               type="button"
               role="menuitem"
               disabled={acao.desabilitada}
+              // No WebKit, perder o foco aqui desmontaria a opção antes do clique.
+              onMouseDown={(evento) => evento.preventDefault()}
               onClick={() => {
                 fechar();
-                acao.executar();
+                // A opção sai do DOM ao fechar. A janela precisa devolver o foco à origem.
+                const alvo = origem.current;
+                const retorno =
+                  alvo?.isConnected && alvo !== document.body ? alvo : acionador.current;
+                if (retorno) acao.executar(retorno);
               }}
             >
               {acao.texto}

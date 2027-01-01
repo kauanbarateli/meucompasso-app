@@ -23,6 +23,22 @@ export function useMascaraDoFiltro(conta: string) {
   );
 }
 
+/** A regra da tela para o horário que uma escolha ainda não salva esconde. */
+export function passaNaMascara(
+  mascara: Filtro,
+  item: {
+    busy?: true | undefined;
+    external?: { sources: { connection_id: string }[] } | undefined;
+  },
+) {
+  if (item.busy) return false;
+  if (item.external)
+    return !item.external.sources.some((origem) =>
+      mascara.hidden_connections.includes(origem.connection_id),
+    );
+  return mascara.own_visible;
+}
+
 export function filtrosIguais(a: Filtro, b: Filtro) {
   return (
     a.own_visible === b.own_visible &&

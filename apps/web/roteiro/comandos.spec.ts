@@ -56,7 +56,10 @@ test("a captura abre de Projetos, salva e devolve a pessoa ao mesmo ponto", asyn
   await page.keyboard.press("Alt+Shift+Digit4");
   await expect(page).toHaveURL(new RegExp(`${ENDERECOS.projetos}$`));
   const origem = page.getByRole("button", { name: "Novo projeto" });
+  // O cabeçalho já mostra o botão, desativado, enquanto a tela abre: focar antes não pega.
+  await expect(origem).toBeEnabled();
   await origem.focus();
+  await expect(origem).toBeFocused();
 
   await page.keyboard.press("Alt+Shift+KeyC");
   await expect(captura(page)).toBeVisible();

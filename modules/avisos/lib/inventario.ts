@@ -62,7 +62,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_channel: "tecnico",
     },
     guarda:
-      "Que tipos de aviso você ligou ou desligou, inclusive por e-mail, e com que antecedência avisar dos compromissos.",
+      "Que tipos de aviso você ligou ou desligou, a escolha de receber também por e-mail, quando há envio, e com que antecedência avisar dos compromissos.",
     para: "Não avisar do que você desligou.",
     prazo: "Enquanto a conta existir.",
     recebe,

@@ -5,10 +5,13 @@ import ShellKit
 public struct Aparelho: Sendable {
     public let nome: String
     public let versao: String
+    /// A versão do contrato que este app fala: as rotas do aplicativo recusam a antiga.
+    public let contrato: Int
 
-    public init(nome: String, versao: String) {
+    public init(nome: String, versao: String, contrato: Int = 1) {
         self.nome = String(nome.prefix(100))
         self.versao = versao
+        self.contrato = contrato
     }
 }
 
@@ -74,6 +77,8 @@ public actor Acesso: PortaDeEntrada, Portador {
     private var leuAInstalacao = false
     private var aberta: Espera?
     private var trocando = false
+    /// A entrada com senha em andamento: cancelar a interrompe na rede.
+    private var comSenha: Task<RecusaDaEntrada?, Never>?
     private var aviso: AvisoDoAcesso?
     /// Cada entrada ou cancelamento invalida o que ainda está a caminho dos anteriores.
     private var geracao = 0
@@ -173,6 +178,64 @@ public actor Acesso: PortaDeEntrada, Portador {
         return situacao()
     }
 
+    // MARK: - Entrada com senha (ADR 0141)
+
+    public func opcoesDaEntrada() async -> OpcoesDaEntrada {
+        await emissao.opcoes(versao: aparelho.versao, contrato: aparelho.contrato)
+    }
+
+    /// O serviço confere a senha e devolve um código, que se troca pelo par como o do navegador.
+    /// A senha não é guardada: vive neste pedido. Com o acesso trancado o macOS não é perguntado:
+    /// vale a conta que a pessoa digitou, e o par novo substitui o que não abria.
+    ///
+    /// Cancelada ou substituída, a tentativa volta como `.entrada`, sem recusa.
+    public func entrarComSenha(_ pedido: PedidoComSenha) async -> FimDaEntrada {
+        // Com o diálogo do Chaveiro aberto, a resposta dele ainda grava o que estava guardado.
+        if perguntando { return .acesso(situacao()) }
+        let vez = await encerrarTentativa()
+        guard vez == geracao else { return .acesso(SituacaoDoAcesso(.entrada)) }
+        // Gravado antes do primeiro pedido: repetir é o mesmo aparelho.
+        guard let instalacao = try? instalacao() else { return .recusa(.semCofre) }
+        // Só o verificador interessa: ninguém ouve no endereço de retorno.
+        let tentativa = Tentativa(porta: Emissao.portaDoAplicativo, agora: agora())
+        trocando = true
+        let naRede = Task { await self.concluir(pedido, tentativa, instalacao, vez) }
+        comSenha = naRede
+        let fim = await naRede.value
+        // Cancelaram, ou outra entrada começou: o que voltou não é para ninguém.
+        guard vez == geracao else { return .acesso(SituacaoDoAcesso(.entrada)) }
+        (trocando, comSenha) = (false, nil)
+        if let recusa = fim { return .recusa(recusa) }
+        return .acesso(situacao())
+    }
+
+    /// Nulo quando o par está guardado. Depois de um cancelamento, o valor não é lido.
+    private func concluir(
+        _ pedido: PedidoComSenha, _ tentativa: Tentativa, _ instalacao: String, _ vez: Int
+    ) async -> RecusaDaEntrada? {
+        let codigo: String
+        let conta: String
+        switch await emissao.entrar(
+            pedido, desafio: tentativa.desafio, fuso: pedido.fuso ?? TimeZone.current.identifier,
+            versao: aparelho.versao, contrato: aparelho.contrato)
+        {
+        case .recusa(let recusa): return recusa
+        case .codigo(let novo, let daConta): (codigo, conta) = (novo, daConta)
+        }
+        guard vez == geracao else { return nil }
+        let (nova, falha) = await trocarCodigo(codigo, tentativa, instalacao)
+        guard vez == geracao else { return nil }
+        guard let nova else { return falha == .semInternet ? .semInternet : .indisponivel }
+        guard nova.conta == conta else { return .indisponivel }
+        guard (try? gravar(nova)) != nil else { return .semCofre }
+        return nil
+    }
+
+    public func recuperarSenha(email: String, desafio: DesafioRespondido?) async -> RecusaDaEntrada? {
+        await emissao.recuperar(
+            email: email, desafio: desafio, versao: aparelho.versao, contrato: aparelho.contrato)
+    }
+
     // MARK: - Saída
 
     public func contaGuardada() -> String? { guardada()?.conta }
@@ -209,6 +272,8 @@ public actor Acesso: PortaDeEntrada, Portador {
         geracao += 1
         let vez = geracao
         renovando?.tarefa.cancel()
+        comSenha?.cancel()
+        comSenha = nil
         limparRetomada()
         entregarAosLeitores(.failure(FalhaDeAcesso.semSessao))
         (trocando, aviso) = (false, nil)
@@ -260,27 +325,34 @@ public actor Acesso: PortaDeEntrada, Portador {
         var falha: AvisoDoAcesso? = .falhou
         var nova: Sessao?
         if let instalacao = try? instalacao() {
-            let resposta = await emissao.pedir([
-                "grant_type": "authorization_code", "client_id": Tentativa.aplicativo, "code": codigo,
-                "code_verifier": tentativa.verificador, "redirect_uri": tentativa.retorno,
-                "installation_id": instalacao, "device_name": aparelho.nome, "app_version": aparelho.versao,
-            ])
-            switch resposta {
-            case .tokens(let tokens):
-                if let conta = tokens.conta, let id = tokens.aparelho {
-                    nova = Sessao(
-                        origem: origem.absoluteString, conta: conta, aparelho: id, acesso: tokens.acesso,
-                        vence: agora().addingTimeInterval(tokens.segundos), renovacao: tokens.renovacao)
-                }
-            case .semInternet: falha = .semInternet
-            case .recusada, .semResposta, .contaExcluida, .contaSuspensa: break
-            }
+            (nova, falha) = await trocarCodigo(codigo, tentativa, instalacao)
         }
         // Cancelaram enquanto a troca estava fora: o que voltou não é para ninguém.
         guard vez == geracao else { return }
-        if let nova, (try? gravar(nova)) != nil { falha = nil }
+        if let nova, (try? gravar(nova)) != nil { falha = nil } else { falha = falha ?? .falhou }
         (trocando, aviso) = (false, falha)
         await voltou()
+    }
+
+    /// O código pelo par deste aparelho. Sem sessão, a falha diz o que contar à pessoa.
+    private func trocarCodigo(_ codigo: String, _ tentativa: Tentativa, _ instalacao: String) async
+        -> (Sessao?, AvisoDoAcesso?)
+    {
+        let resposta = await emissao.pedir([
+            "grant_type": "authorization_code", "client_id": Tentativa.aplicativo, "code": codigo,
+            "code_verifier": tentativa.verificador, "redirect_uri": tentativa.retorno,
+            "installation_id": instalacao, "device_name": aparelho.nome, "app_version": aparelho.versao,
+        ])
+        switch resposta {
+        case .tokens(let tokens):
+            guard let conta = tokens.conta, let id = tokens.aparelho else { return (nil, .falhou) }
+            let nova = Sessao(
+                origem: origem.absoluteString, conta: conta, aparelho: id, acesso: tokens.acesso,
+                vence: agora().addingTimeInterval(tokens.segundos), renovacao: tokens.renovacao)
+            return (nova, nil)
+        case .semInternet: return (nil, .semInternet)
+        case .recusada, .semResposta, .contaExcluida, .contaSuspensa: return (nil, .falhou)
+        }
     }
 
     // MARK: - Uso e renovação
@@ -529,7 +601,7 @@ public actor Acesso: PortaDeEntrada, Portador {
             let dados = (try? cofre.ler(Self.itemDaInstalacao)).flatMap { $0 }
             // O que não tem o formato não é o valor que o app sorteou: vale como ausente.
             valorDaInstalacao = dados.map { String(decoding: $0, as: UTF8.self) }.flatMap { texto in
-                texto.range(of: #"\A[A-Za-z0-9_-]{43}\z"#, options: .regularExpression) != nil ? texto : nil
+                Expressao.casa(texto, #"\A[A-Za-z0-9_-]{43}\z"#) ? texto : nil
             }
         }
         return valorDaInstalacao

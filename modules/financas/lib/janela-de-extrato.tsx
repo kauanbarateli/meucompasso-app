@@ -51,7 +51,9 @@ export function JanelaDeExtrato({
   const sequencia = useRef(0);
   const mapaAlterado = useRef(false);
   const concluido = useRef(false);
-  const [conta, setConta] = useState(contas[0]?.id ?? "");
+  const [contaEscolhida, setConta] = useState(contas[0]?.id ?? "");
+  // A janela pode abrir com a leitura anterior vazia, enquanto a conta recém-criada chega.
+  const conta = contaEscolhida || contas[0]?.id || "";
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [conteudo, setConteudo] = useState<string | null>(null);
   const [loteId, setLoteId] = useState(() => ids.novo());

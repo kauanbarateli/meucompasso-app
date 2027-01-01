@@ -63,8 +63,10 @@ const SITUACOES = [
 const ATRASO = 30_000;
 
 /** O acesso sintético e os dados pertencem ao ensaio; não usa rede nem guarda conteúdo em logs. */
-export function criarClickUpSimulado() {
+export function criarClickUpSimulado({ semUltimaPagina = false } = {}) {
   const contas = new Map<string, DadosSimuladosClickUp>();
+  /** Espaços ou espaços de trabalho que a chave, viva, não alcança. */
+  const negados = new Set<string>();
   const espera = new Map<string, { depois: number; segundos: number }>();
   let pedidos = 0;
   let relogio = Date.parse("2026-03-16T14:00:00Z");
@@ -162,6 +164,7 @@ export function criarClickUpSimulado() {
     const partes = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     if (partes[0] !== "api" || partes[1] !== "v2") return new Response(null, { status: 404 });
     const [, , tipo, chave, recurso] = partes;
+    if (chave && negados.has(`${acesso}:${chave}`)) return new Response(null, { status: 401 });
     if (
       pedido.method === "POST" &&
       chave &&
@@ -173,6 +176,16 @@ export function criarClickUpSimulado() {
       );
       if (tipo === "list" && !lista) return new Response(null, { status: 404 });
       const corpo = (await pedido.json()) as Record<string, unknown>;
+      // Como na API: os obrigatórios só são cobrados quando o pedido manda cobrar.
+      if (tipo === "list" && corpo.check_required_custom_fields === true) {
+        const enviados = new Set(
+          (Array.isArray(corpo.custom_fields) ? corpo.custom_fields : []).map(
+            (campo: { id?: unknown }) => campo.id,
+          ),
+        );
+        if (conta.camposObrigatorios?.[chave]?.some((c) => c.required && !enviados.has(c.id)))
+          return Response.json({ err: "Campo obrigatório ausente." }, { status: 400 });
+      }
       publicacoes.push({ tipo: tipo === "task" ? "comentario" : "tarefa", destino: chave, corpo });
       const id = `criado-${++proximoId}`;
       const gravar = () => {
@@ -230,7 +243,10 @@ export function criarClickUpSimulado() {
     if (pedido.method !== "GET") return new Response(null, { status: 404 });
     if (tipo === "list" && chave && recurso === "task") {
       const tasks = conta.tasks.filter((tarefa) => tarefa.list.id === chave);
-      return Response.json({ tasks: tasks.slice(0, 100), last_page: tasks.length <= 100 });
+      return Response.json({
+        tasks: tasks.slice(0, 100),
+        ...(!semUltimaPagina && { last_page: tasks.length <= 100 }),
+      });
     }
     if (tipo === "list" && chave && recurso === "field")
       return Response.json({ fields: conta.camposObrigatorios?.[chave] ?? [] });
@@ -285,7 +301,10 @@ export function criarClickUpSimulado() {
           (!espacos.length || espacos.includes(t.space.id)),
       );
       const tasks = atribuidas.slice(numero * 100, (numero + 1) * 100);
-      return Response.json({ tasks, last_page: (numero + 1) * 100 >= atribuidas.length });
+      return Response.json({
+        tasks,
+        ...(!semUltimaPagina && { last_page: (numero + 1) * 100 >= atribuidas.length }),
+      });
     }
     return new Response(null, { status: 404 });
   };
@@ -293,6 +312,10 @@ export function criarClickUpSimulado() {
     transportar,
     registrar(acesso: string, dados: DadosSimuladosClickUp) {
       contas.set(acesso, dados);
+    },
+    /** A chave segue valendo, e este espaço deixa de responder a ela. */
+    negar(acesso: string, espaco: string) {
+      negados.add(`${acesso}:${espaco}`);
     },
     revogar(acesso: string) {
       contas.delete(acesso);

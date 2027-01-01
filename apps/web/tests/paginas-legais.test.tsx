@@ -7,6 +7,7 @@ import PrivacidadeAntiga from "../app/privacidade/[versao]/page.tsx";
 import Privacidade from "../app/privacidade/page.tsx";
 import TermosAntigos from "../app/termos/[versao]/page.tsx";
 import Termos from "../app/termos/page.tsx";
+import { versaoAtual } from "../legal/textos.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -48,35 +49,44 @@ describe.each([
 it("descreve as cópias de segurança sem expor as pendências de publicação", async () => {
   const tela = await html(Privacidade());
   expect(tela).toContain("<h2>Cópias de segurança</h2>");
-  expect(tela).toContain("cópias cifradas do banco de dados e dos arquivos em outro serviço");
-  expect(tela).toContain(
-    "uma cópia por dia durante sete dias e uma por semana até completar 30 dias",
-  );
-  expect(tela).toContain("podem ficar nessas cópias por até 30 dias");
-  expect(tela).toContain("aplicamos a exclusão antes de liberar o acesso");
+  // A verdade de hoje: nenhuma cópia própria, e nenhuma promessa de recuperação.
+  expect(tela).toContain("Ainda não fazemos cópia de segurança do serviço");
+  expect(tela).toContain("6 horas no plano gratuito");
+  expect(tela).not.toContain("cópias cifradas");
+  expect(tela).not.toContain("Ainda será definido");
   expect(tela).not.toContain("Fornecedor das cópias de segurança");
   expect(tela).not.toContain("País do processamento das cópias de segurança");
   expect(tela).not.toContain("será informado antes da publicação");
 });
 
+it("a versão 2 permanece acessível, sem o texto novo nem o aviso de rascunho", async () => {
+  const tela = await html(PrivacidadeAntiga({ params: Promise.resolve({ versao: "2" }) }));
+  expect(tela).toContain("Versão 2, de 29 de dezembro de 2026");
+  expect(tela).toContain("não recebe arquivos");
+  expect(tela).not.toContain("Rascunho à espera de revisão jurídica");
+  expect(tela).not.toContain("Virgínia do Norte");
+});
 it.each([
-  ["privacidade", Privacidade, PrivacidadeAntiga],
-  ["termos", Termos, TermosAntigos],
+  ["privacidade", Privacidade, PrivacidadeAntiga, 3, 31],
+  ["termos", Termos, TermosAntigos, 1, 28],
 ])(
-  "%s: se diz rascunho, mostra número e data e tem endereço próprio",
-  async (nome, Atual, Antiga) => {
+  "%s: mostra número, data e situação e cada versão tem endereço próprio",
+  async (nome, Atual, Antiga, numero, dia) => {
     semConfiguracao();
     const tela = await html(Atual());
-    expect(tela).toContain("Rascunho à espera de revisão jurídica");
-    expect(tela).toContain("Versão 1, de 26 de dezembro de 2026");
-    expect(tela).toContain(`href="/${nome}/1"`);
+    expect(tela.includes("Rascunho à espera de revisão jurídica")).toBe(
+      nome === "privacidade" && versaoAtual("privacidade").rascunho,
+    );
+    expect(tela).toContain(`Versão ${numero}, de ${dia} de dezembro de 2026`);
+    expect(tela).toContain(`href="/${nome}/${numero}"`);
     expect(tela).toContain(lerProduto().nome);
     expect(tela).not.toContain("{produto}");
 
-    expect(await html(Antiga({ params: Promise.resolve({ versao: "1" }) }))).toContain(
-      "Versão 1, de 26 de dezembro de 2026",
-    );
-    for (const versao of ["2", "0", "01", "abc"]) {
+    // A versão 1, aprovada, continua no endereço dela e não se diz rascunho.
+    const primeira = await html(Antiga({ params: Promise.resolve({ versao: "1" }) }));
+    expect(primeira).toContain("Versão 1, de 28 de dezembro de 2026");
+    expect(primeira).not.toContain("Rascunho à espera de revisão jurídica");
+    for (const versao of [String(numero + 1), "0", "01", "abc"]) {
       await expect(Antiga({ params: Promise.resolve({ versao }) })).rejects.toMatchObject({
         digest: expect.stringContaining("404"),
       });

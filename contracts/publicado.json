@@ -153,5 +153,17 @@
   "ponte-mac/v1/pedido.leitura-agenda-google.exemplo.json": "c073e265abd441fb7ac300c57fdbaa0cfab3e1c0a106b2f810f32f41e905b436",
   "ponte-mac/v1/pedido.pendencia-agenda-google.exemplo.json": "4b4226af772b8adbbec141c11f279a720309c131357ae280176c27430bda00d7",
   "ponte-mac/v1/pedido.transcricao-ocorrencia.exemplo.json": "57793f0474094af143488c5b41b8c3c502994ace00f8515d335a270bf772641b",
-  "ponte-mac/v1/pedido.abrir-criacao-de-conta.exemplo.json": "20f915c5e8abd2dc7a3c6d860bc5e3a6e3a8d1ed16c127b57e92aa7c2bdc1410"
+  "ponte-mac/v1/pedido.abrir-criacao-de-conta.exemplo.json": "20f915c5e8abd2dc7a3c6d860bc5e3a6e3a8d1ed16c127b57e92aa7c2bdc1410",
+  "ponte-mac/v1/pedido.abrir-confirmacao-de-email.exemplo.json": "511d447fea1d470b7a024ff27309f8ae6e454ed4cbc35b630d454cb0af4b4def",
+  "ponte-mac/v1/pedido.abrir-conexoes.exemplo.json": "08500a5eab136e77267e14ff77e9fb691cf330af96c74c2eef5ed4af7b9f3e38",
+  "ponte-mac/v1/pedido.entrada-do-app.exemplo.json": "079a7ca51aae3d689598b686d7e84c98d6cba436615cef6a20c30b7135d66c36",
+  "ponte-mac/v1/pedido.abrir-documento.exemplo.json": "8be9a8029d81f97eb3ef48d5439fb2eb3a5de790b015fa9f9ffe9e3eebcb7dfd",
+  "ponte-mac/v1/pedido.entrar-com-senha.exemplo.json": "b345f32f8b70f7a5895019f660eda95579f6856be6262bef6a95e49d4136ff80",
+  "ponte-mac/v1/pedido.criar-conta.exemplo.json": "ce4804f8c7c45f9bd15b8e73d99d96188eda413853e193abdb653b93af9adbf0",
+  "ponte-mac/v1/pedido.recuperar-senha.exemplo.json": "e1076142bff34bb5cf312eca4dcaa71057c83a2b3ef8c98f0700040d27ad55d3",
+  "ponte-mac/v1/resposta.recusa-da-entrada.exemplo.json": "ca4c997f095ac5c513a16429b6b757f190a0240ee7da43599964945947c26f82",
+  "ponte-mac/v1/resposta.desafio-da-entrada.exemplo.json": "6c82ecedd4eb16b646f6ed8d50c9ad7bbc7d37de9a3588af41f33ebe7b9b8be2",
+  "ponte-mac/v1/resposta.entrada-do-app-sem-envio.exemplo.json": "38d37d2e7725f1ba0041667d001e8bfebdb75303bb693a600fff23e283c964b0",
+  "ponte-mac/v1/resposta.entrada-do-app.exemplo.json": "87fa6e6ee680bd64fb6c2917497174d6a098d5660032fec03b4149968870c641",
+  "ponte-mac/v1/pedido.conectar-por-chave.exemplo.json": "b2d659e700b9974f2652b9a95ba72a686cb92d316754dfc818e620725d1f1d3e"
 }

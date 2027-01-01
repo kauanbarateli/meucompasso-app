@@ -7,6 +7,7 @@ import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 vi.mock("next/server.js", async (original) => ({
@@ -72,7 +73,7 @@ it.each([1, 10, 40])(
       email,
       senha: "trilha-sintetica-original",
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     });
     expect(criada.status).toBe(200);
     const { data } = await criada.json();

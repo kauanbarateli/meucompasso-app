@@ -13,7 +13,7 @@ test("Drive no Mac escolhe pela ponte, mostra a fila e esvazia a Lixeira como op
     "Usa a ponte simulada do Mac.",
   );
   await app.abrir();
-  await page.getByRole("link", { name: "Drive", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).waitFor();
   const chamadas = await page.evaluateHandle(
     ({ OBJETO, SELECAO, TRANSFERENCIA }) => {
       type Pedido = { type: string; name?: string; operation?: { command: string } };
@@ -70,7 +70,8 @@ test("Drive no Mac escolhe pela ponte, mostra a fila e esvazia a Lixeira como op
     "href",
     "/drive",
   );
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await expect(page).toHaveURL(/\/drive$/);
   await page.getByRole("button", { name: "Adicionar arquivo" }).click();
   await expect(page.getByText("Novo.pdf")).toBeVisible();
@@ -95,4 +96,43 @@ test("Drive no Mac escolhe pela ponte, mostra a fila e esvazia a Lixeira como op
       }),
     ]),
   );
+});
+
+test("o Painel do Mac mostra os totais do Drive na unidade que se lê", async ({
+  app,
+  page,
+}, info) => {
+  test.skip(
+    !["mac-chromium", "mac-webkit"].includes(info.project.name),
+    "Usa a ponte simulada do Mac.",
+  );
+  await app.abrir();
+  const cartao = page
+    .locator(".bloco-registrado")
+    .filter({ has: page.getByRole("heading", { name: "Drive", exact: true }) });
+  await expect(cartao.getByRole("link", { name: "Abrir Drive", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    type Pedido = { type: string; name?: string };
+    const canal = (
+      window as unknown as {
+        webkit: { messageHandlers: { ponte: { postMessage(pedido: Pedido): Promise<unknown> } } };
+      }
+    ).webkit.messageHandlers.ponte;
+    const original = canal.postMessage.bind(canal);
+    canal.postMessage = async (pedido) =>
+      pedido.type === "consultar" && pedido.name === "drive"
+        ? {
+            contract: "ponte-mac/v1",
+            ok: true,
+            data: {
+              items: [],
+              total_bytes: 2_410_000_000,
+              trash_bytes: 4_750_000,
+              uploads_available: true,
+            },
+          }
+        : original(pedido);
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(cartao).toContainText("2,4 GB usados, 4,8 MB na lixeira");
 });

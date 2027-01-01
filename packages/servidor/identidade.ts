@@ -4,12 +4,13 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import { type Id, identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Instante } from "@app/base/tempo";
 import { oauthProvider, verifyOAuthQueryParams } from "@better-auth/oauth-provider";
-import { type BetterAuthOptions, betterAuth } from "better-auth";
+import { APIError, type BetterAuthOptions, betterAuth } from "better-auth";
 import { getCookies, getSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { jwt } from "better-auth/plugins";
@@ -221,6 +222,24 @@ export interface Identidade extends VerificadorDeSessao {
    * errada devolve nulo. A regra da senha é de quem chama.
    */
   cadastrar(dados: { nome: string; email: string; senha: string }): Promise<SessaoAberta | null>;
+  /**
+   * Marca a sessão que a entrada do aplicativo acabou de abrir: ela vence com o código, e
+   * apagá-la não tranca o Cofre da pessoa.
+   */
+  marcarEntradaDoAplicativo(cookies: readonly string[]): Promise<void>;
+  /**
+   * O código de uso único do aplicativo da lista, para uma sessão que acabou de conferir a senha
+   * dentro dele (ADR 0141). A senha digitada no próprio app é o aceite: não há tela no meio. A
+   * troca do código segue igual, com o verificador que só o app tem.
+   */
+  codigoDoAplicativo(dados: {
+    cookies: readonly string[];
+    cliente: string;
+    retorno: string;
+    desafioDoCodigo: string;
+    /** Os cabeçalhos de quem chamou, de onde sai só o endereço de rede. */
+    rede: Headers;
+  }): Promise<string>;
   /** Nulo quando o e-mail e a senha não conferem. */
   abrirSessao(dados: { email: string; senha: string }): Promise<SessaoAberta | null>;
   /** Devolve a prova interna para ser reconferida na transação; nunca sai do serviço. */
@@ -292,6 +311,10 @@ export interface FontesDaIdentidade {
   criarContaNaEntrada?: () => boolean;
   /** Endereço público do serviço. */
   origem: string;
+  /** O cabeçalho em que a borda entrega o endereço de quem chama (`CABECALHO_DE_REDE`). */
+  cabecalhoDeRede?: string | undefined;
+  /** A biblioteca liga o limite dela em produção. Só a prova o liga fora de lá; nada o desliga. */
+  limiteDaBibliotecaLigado?: boolean;
   /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
   capacidadesDosAplicativos?: readonly CapacidadeDoAplicativo[] | undefined;
   /** O que se pode dar a um agente de fora; a pessoa escolhe quais, no aceite. */
@@ -312,6 +335,8 @@ export interface FontesDaIdentidade {
 }
 
 const DIA = 60 * 60 * 24;
+/** Quanto vale o código de uso único, em segundos. */
+const VALIDADE_DO_CODIGO = 600;
 const VALIDADE_DA_SESSAO = 30 * DIA;
 // O navegador guarda o identificador emitido na entrada. A validade deslizante de 30 dias é
 // controlada no banco, para nenhuma leitura atrasada poder recolocar o cookie de outra conta.
@@ -353,7 +378,33 @@ async function comDerivadoPronto<T>(senha: string, criar: () => Promise<T>): Pro
   return derivadoPronto.run({ senha, derivado: await hashPassword(senha) }, criar);
 }
 
-export function opcoesDeLogin({ conexoes, segredo, origem }: FontesDaIdentidade) {
+const campoDeRede = (nome: string | undefined) => {
+  const campo = nome?.trim() ?? "";
+  return /^[!#$%&'*+.^_`|~0-9a-z-]+$/i.test(campo) ? campo : undefined;
+};
+
+/**
+ * A biblioteca conta as tentativas por endereço, e sem ele soma as de todo mundo. Um pedido que o
+ * serviço refaz por dentro leva o endereço de quem chamou, só o do cabeçalho configurado e só se
+ * for um endereço.
+ */
+function enderecoDeRede(de: Headers, nome: string | undefined): Record<string, string> {
+  const campo = campoDeRede(nome);
+  const valor = campo ? de.get(campo)?.trim() : undefined;
+  return campo && valor && isIP(valor) ? { [campo]: valor } : {};
+}
+
+/** O limite da biblioteca recusou: não é senha errada nem falha do serviço. */
+export class LimiteDaBiblioteca extends Error {}
+
+export function opcoesDeLogin({
+  conexoes,
+  segredo,
+  origem,
+  cabecalhoDeRede,
+  limiteDaBibliotecaLigado,
+}: FontesDaIdentidade) {
+  const campo = campoDeRede(cabecalhoDeRede);
   const banco = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: conexoes }) });
   return {
     // Sem a transação, uma queda no meio do cadastro deixa o acesso pela metade, e o e-mail sem saída.
@@ -368,7 +419,11 @@ export function opcoesDeLogin({ conexoes, segredo, origem }: FontesDaIdentidade)
     },
     // Trinta dias sem uso, como o Mac sem contato.
     session: { expiresIn: VALIDADE_DA_SESSAO, updateAge: DIA },
-    advanced: { database: { generateId: "uuid" as const } },
+    advanced: {
+      database: { generateId: "uuid" as const },
+      ...(campo && { ipAddress: { ipAddressHeaders: [campo] } }),
+    },
+    ...(limiteDaBibliotecaLigado && { rateLimit: { enabled: true } }),
     // Nada sai da máquina, e o registro da biblioteca levaria e-mail.
     telemetry: { enabled: false },
     logger: { disabled: true },
@@ -385,6 +440,7 @@ export function opcoesDeLogin({ conexoes, segredo, origem }: FontesDaIdentidade)
         loginPage: "/oauth/entrada",
         consentPage: "/oauth/aceite",
         allowDynamicClientRegistration: false,
+        codeExpiresIn: VALIDADE_DO_CODIGO,
         storeTokens: "hashed",
         refreshTokenReuseInterval: JANELA_DE_REPETICAO_S,
         grantTypes: ["authorization_code", "refresh_token"],
@@ -413,6 +469,20 @@ export function ligacoesDaEntrada(pedido: Request, criarConta: boolean) {
     ? `<p><a href="/criar-conta${doMac ? "?origem=app" : ""}" rel="noreferrer">Criar conta</a></p>`
     : "";
   return `${criar}<p><a href="/recuperar-senha" rel="noreferrer">Esqueci a senha</a></p>`;
+}
+
+/**
+ * A sessão apagada entre a leitura e a renovação, por uma saída ou uma troca de senha no mesmo
+ * instante, chega da biblioteca como um 401 lançado. É falta de sessão; o resto continua sendo
+ * falha, para uma queda do banco não pôr ninguém para fora.
+ */
+async function semSessaoPerdida<T>(consulta: Promise<T>): Promise<T | null> {
+  try {
+    return await consulta;
+  } catch (erro) {
+    if (erro instanceof APIError && erro.status === "UNAUTHORIZED") return null;
+    throw erro;
+  }
 }
 
 export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
@@ -530,6 +600,18 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       agora,
     });
     if (!registrado) return recusa("invalid_grant");
+    // Trocado o código, a sessão da entrada do aplicativo não tem mais para que existir. Só ela:
+    // a sessão do navegador que autorizou pelo caminho antigo continua.
+    // Uma falha aqui não derruba a entrada já feita: a sessão vence sozinha com o código.
+    await fontes.conexoes
+      .query(
+        `DELETE FROM identity."session" WHERE entrada_do_aplicativo AND id IN (
+           SELECT "sessionId" FROM identity."oauthRefreshToken" WHERE "authorizationCodeId" = $1)`,
+        [concessao],
+      )
+      .catch((erro: unknown) =>
+        console.error(JSON.stringify({ evento: "identidade", falha: descreverFalha(erro) })),
+      );
     // O agente não precisa saber o identificador da conta nem o do aparelho dele.
     if (deFora) return resposta;
     const tokens = (await resposta.json()) as Record<string, unknown>;
@@ -711,6 +793,56 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     }
   }
 
+  /** Devolve o retorno da biblioteca com o código, já preso à concessão; nulo se ela mudou. */
+  async function registrarResposta(dados: {
+    cabecalhos: Headers;
+    titular: string;
+    cliente: string;
+    consulta: string;
+    aceitou: boolean;
+    gravada: { version: number; generation: string };
+  }): Promise<string | null> {
+    const { titular, cliente, aceitou, gravada } = dados;
+    const resultado = await login.api.oauth2Consent({
+      headers: dados.cabecalhos,
+      body: { accept: aceitou, oauth_query: dados.consulta },
+    });
+    if (!aceitou) return resultado.url;
+    const codigo = new URL(resultado.url).searchParams.get("code");
+    if (!codigo) throw new Error("Autorização sem código.");
+    const registro = await fontes.conexoes.query(
+      `INSERT INTO identity.authorization_code_grant (code_hash, owner_id, client_id, generation, version)
+       SELECT $1, owner_id, client_id, generation, version FROM identity.authorized_client
+       WHERE owner_id = $2 AND client_id = $3 AND generation = $4 AND version = $5 AND revoked_at IS NULL`,
+      [resumoDe(codigo), titular, cliente, gravada.generation, gravada.version],
+    );
+    return registro.rowCount ? resultado.url : null;
+  }
+
+  const cabecalhosDaEntrada = (cookies: readonly string[]) =>
+    new Headers({
+      cookie: cookies.map((cookie) => cookie.split(";", 1)[0]).join("; "),
+      origin: fontes.origem,
+    });
+
+  /** Sem renovar: a sessão curta seria esticada para trinta dias pela própria leitura. */
+  async function sessaoDaEntrada(cabecalhos: Headers) {
+    const acesso = await login.api.getSession({
+      headers: cabecalhos,
+      query: { disableRefresh: true },
+    });
+    if (!acesso) throw new Error("Sessão da entrada indisponível.");
+    return acesso;
+  }
+
+  const prenderAoCodigo = (sessao: string) =>
+    fontes.conexoes.query(
+      `UPDATE identity."session" SET entrada_do_aplicativo = true,
+         "expiresAt" = least("expiresAt", clock_timestamp() + make_interval(secs => $2))
+       WHERE id = $1`,
+      [sessao, VALIDADE_DO_CODIGO],
+    );
+
   const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO, fontes.segredo);
   const disputa = disputaDeEndereco(fontes.conexoes, fontes.segredo, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
@@ -793,6 +925,67 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           : await login.handler(pedido);
       return pedido.method === "GET" ? semCookieDeSessao(resposta) : resposta;
     },
+    async marcarEntradaDoAplicativo(cookies) {
+      const { session } = await sessaoDaEntrada(cabecalhosDaEntrada(cookies));
+      await prenderAoCodigo(session.id);
+    },
+    async codigoDoAplicativo({ cookies, cliente, retorno, desafioDoCodigo, rede }) {
+      const app = aplicativo(cliente);
+      const capacidades = (fontes.capacidadesDosAplicativos ?? []).map((c) => c.nome).sort();
+      if (!app || capacidades.length === 0) throw new Error("Aplicativo não autorizado.");
+      const cabecalhos = cabecalhosDaEntrada(cookies);
+      const pedido = new URL("/oauth/oauth2/authorize", fontes.origem);
+      pedido.search = new URLSearchParams({
+        response_type: "code",
+        client_id: cliente,
+        redirect_uri: retorno,
+        scope: "openid offline_access",
+        state: randomBytes(32).toString("base64url"),
+        code_challenge: desafioDoCodigo,
+        code_challenge_method: "S256",
+        prompt: "consent",
+      }).toString();
+      const sessao = await sessaoDaEntrada(cabecalhos);
+      // A biblioteca confere o cliente, o retorno e o desafio, e assina o pedido.
+      const resposta = await login.handler(
+        new Request(pedido, {
+          headers: {
+            ...Object.fromEntries(cabecalhos),
+            ...enderecoDeRede(rede, fontes.cabecalhoDeRede),
+          },
+        }),
+      );
+      if (resposta.status === 429) throw new LimiteDaBiblioteca();
+      const aceite = new URL(resposta.headers.get("location") ?? "", fontes.origem);
+      if (aceite.pathname !== "/oauth/aceite") throw new Error("Autorização recusada.");
+      const assinados = new Set(["sig", "ba_param", ...aceite.searchParams.getAll("ba_param")]);
+      const consulta = new URLSearchParams(
+        [...aceite.searchParams].filter(([chave]) => assinados.has(chave)),
+      ).toString();
+      const gravada = await responderPedido({
+        titular: sessao.user.id,
+        cliente,
+        pedido: aceite.searchParams.get("sig") ?? "",
+        aceitou: true,
+        canal: app.canal,
+        capacidades,
+        vista: undefined,
+      });
+      if (typeof gravada === "string") throw new Error("A concessão mudou.");
+      const destino = await registrarResposta({
+        cabecalhos,
+        titular: sessao.user.id,
+        cliente,
+        consulta,
+        aceitou: true,
+        gravada,
+      });
+      const codigo = destino && new URL(destino).searchParams.get("code");
+      if (!codigo) throw new Error("A concessão mudou.");
+      // De novo depois do código: as leituras da biblioteca no caminho podem tê-la renovado.
+      await prenderAoCodigo(sessao.session.id);
+      return codigo;
+    },
     async tratarEntrada(pedido) {
       const parametros = new URL(pedido.url).searchParams;
       const assinados = new Set(["sig", "ba_param", ...parametros.getAll("ba_param")]);
@@ -835,6 +1028,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
               origin: fontes.origem,
               "content-type": "application/json",
               accept: "application/json",
+              ...enderecoDeRede(pedido.headers, fontes.cabecalhoDeRede),
             },
             body: JSON.stringify({
               email,
@@ -844,6 +1038,12 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           }),
         ),
       );
+      // Recusada pelo limite, a senha nem foi conferida: não pode contar como senha errada.
+      if (resposta.status === 429)
+        return new Response("Muitas tentativas. Aguarde e tente novamente.", {
+          status: 429,
+          headers: cabecalhos,
+        });
       if (!resposta.ok)
         return new Response("Não foi possível entrar", { status: 401, headers: cabecalhos });
       const resultado = (await resposta.json()) as { url?: unknown };
@@ -873,7 +1073,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           "Retorno não atendido: endereço IPv6. No próprio computador, use 127.0.0.1",
           { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } },
         );
-      const sessao = await login.api.getSession({ headers: pedido.headers });
+      const sessao = await semSessaoPerdida(login.api.getSession({ headers: pedido.headers }));
       if (!sessao) return new Response("Entre na sua conta", { status: 401 });
       const cliente = parametros.get("client_id") ?? "";
       const app = aplicativo(cliente);
@@ -965,23 +1165,16 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           });
         if (gravada === "mudou")
           return new Response("As capacidades mudaram; revise o pedido", { status: 409 });
-        const resultado = await login.api.oauth2Consent({
-          headers: pedido.headers,
-          body: { accept: aceitou, oauth_query: consulta },
+        const destino = await registrarResposta({
+          cabecalhos: pedido.headers,
+          titular: sessao.user.id,
+          cliente,
+          consulta,
+          aceitou,
+          gravada,
         });
-        if (aceitou) {
-          const codigo = new URL(resultado.url).searchParams.get("code");
-          if (!codigo) return new Response("Não foi possível continuar", { status: 400 });
-          const registro = await fontes.conexoes.query(
-            `INSERT INTO identity.authorization_code_grant (code_hash, owner_id, client_id, generation, version)
-             SELECT $1, owner_id, client_id, generation, version FROM identity.authorized_client
-             WHERE owner_id = $2 AND client_id = $3 AND generation = $4 AND version = $5 AND revoked_at IS NULL`,
-            [resumoDe(codigo), sessao.user.id, cliente, gravada.generation, gravada.version],
-          );
-          if (!registro.rowCount)
-            return new Response("A concessão mudou; tente novamente", { status: 409 });
-        }
-        return Response.redirect(resultado.url, 303);
+        if (!destino) return new Response("A concessão mudou; tente novamente", { status: 409 });
+        return Response.redirect(destino, 303);
       }
       if (pedido.method !== "GET") return new Response(null, { status: 405 });
       const escapar = (valor: string) =>
@@ -1115,10 +1308,9 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         };
       }
       if (!cookie) return null;
-      const response = await login.api.getSession({
-        headers: pedido.headers,
-        query: { disableRefresh: !renovar },
-      });
+      const response = await semSessaoPerdida(
+        login.api.getSession({ headers: pedido.headers, query: { disableRefresh: !renovar } }),
+      );
       if (!response) return null;
       return {
         titular: identificador(response.user.id),

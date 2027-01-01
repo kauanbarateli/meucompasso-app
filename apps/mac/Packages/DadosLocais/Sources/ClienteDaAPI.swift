@@ -109,7 +109,7 @@ public actor ClienteDaAPI: Servico {
     }
 
     /// As que o serviço responde lendo um provedor na hora, com o prazo longo.
-    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp", "configuracaoCriacaoClickUp", "pessoasComentarioClickUp", "navegarDriveGoogle", "pesquisarGmail", "mensagemGmail", "metadadosDaCopiaDoGoogle", "perguntaLivre", "historicoDeDelegacoesDoProjeto", "leituraAgendaGoogle"]
+    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp", "configuracaoCriacaoClickUp", "pessoasComentarioClickUp", "navegarDriveGoogle", "pesquisarGmail", "mensagemGmail", "metadadosDaCopiaDoGoogle", "perguntaLivre", "historicoDeDelegacoesDoProjeto", "leituraAgendaGoogle", "procurarCapas"]
     /// Consultas cujo parâmetro é texto digitado. A mesma lista está no cliente da web.
     static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar", "previaDoPlano", "previaDaRegra", "transcricaoDaOcorrencia"])
 
@@ -256,7 +256,7 @@ public actor ClienteDaAPI: Servico {
         // O serviço só lê um corpo grande de quem anuncia o comando.
         let campos = (try? JSONSerialization.jsonObject(with: operacao)) as? [String: Any]
         if let nome = campos?["command"] as? String,
-            nome.range(of: "^[A-Za-z]{1,64}$", options: .regularExpression) != nil
+            Expressao.casa(nome, "[A-Za-z]{1,64}")
         {
             envio.setValue(nome, forHTTPHeaderField: "x-app-command")
         }
@@ -270,6 +270,54 @@ public actor ClienteDaAPI: Servico {
         guard let formato = RespostaDoContrato.privadas[nome] else { return RespostaDoServico(Self.semResposta) }
         return await autenticado(
             pedido("POST", "/api/v1/privadas/\(nome)", entrada), tela: tela, leitura: .privada(formato)).resposta
+    }
+
+    /// A chave colada no app vai uma vez ao serviço (ADR 0145): sem cópia, fila ou registro.
+    public func conectarPorChave(_ chave: PedidoComChave, tela: Int) async -> RespostaDoServico {
+        var corpo: [String: Any] = ["chave": chave.chave, "permissoes": chave.permissoes]
+        corpo["reconectar"] = chave.reconectar
+        if chave.trazer { corpo["trazer"] = true }
+        // A ponte só deixa passar letras no nome do serviço, que entra no endereço.
+        guard Expressao.casa(chave.servico, "[a-z]{1,32}"),
+            let dados = try? JSONSerialization.data(withJSONObject: corpo)
+        else { return RespostaDoServico(Self.semResposta) }
+        var envio = pedido("POST", "/api/conexoes/\(chave.servico)/chave", dados)
+        // O serviço confere a chave no fornecedor antes de responder.
+        envio.timeoutInterval = 30
+        return await autenticado(envio, tela: tela, leitura: .chave).resposta
+    }
+
+    /// A imagem da capa escolhida, com o mesmo acesso das consultas. Sem cópia neste Mac.
+    public func capa(_ numero: Int, tela: Int) async -> CapaDoServico {
+        guard RotaDaCapa.numeros.contains(numero) else { return .semImagem(status: 404) }
+        let resposta = await autenticado(
+            pedido("GET", "/api/v1/capas/\(numero)"), tela: tela, leitura: .capa).resposta
+        switch resposta.resultado {
+        case .dados(let dados):
+            guard let tipo = Self.tipoDaImagem(dados) else { return .semImagem(status: 503) }
+            return .imagem(dados, tipo: tipo)
+        case .falha("sem_sessao", _): return .semImagem(status: 401)
+        case .falha("nao_encontrado", _): return .semImagem(status: 404)
+        default: return .semImagem(status: 503)
+        }
+    }
+
+    /// JPEG ou PNG, pelo começo dos bytes e até o tamanho que o serviço aceita.
+    private static func tipoDaImagem(_ dados: Data) -> String? {
+        guard dados.count <= 2 * 1024 * 1024 else { return nil }
+        if dados.starts(with: [0xFF, 0xD8, 0xFF]) { return "image/jpeg" }
+        if dados.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return "image/png" }
+        return nil
+    }
+
+    /// A rota da capa não responde em JSON: vale o status, e o corpo só quando é imagem.
+    private func lerCapa(_ dados: Data, status: Int?) -> ResultadoDoServico {
+        switch status {
+        case 200? where Self.tipoDaImagem(dados) != nil: .dados(dados)
+        case 401?: Self.outraTela
+        case 404?: .falha(codigo: "nao_encontrado", mensagem: "Sem capa.")
+        default: Self.semResposta
+        }
     }
 
     /// Confere quem pode ler a cópia sem enviar um pedido novo nem mudar a conta da tela.
@@ -579,9 +627,14 @@ public actor ClienteDaAPI: Servico {
         case finalizacaoDeArquivo
         /// A entrada da conta de ensaio: fica no app e não segue para a página.
         case entrada
+        /// A conexão por chave: a página recebe só qual conexão nasceu.
+        case chave
+        /// Os bytes de uma imagem, entregues pela rota local.
+        case capa
     }
 
     private func interpretar(_ dados: Data, status: Int?, _ leitura: Leitura) -> ResultadoDoServico {
+        if case .capa = leitura { return lerCapa(dados, status: status) }
         if case .recebimento = leitura, dados.count > 700 * 1024 { return Self.semResposta }
         guard let status, let corpo = try? JSONSerialization.jsonObject(with: dados) as? [String: Any]
         else { return Self.semResposta }
@@ -591,12 +644,14 @@ public actor ClienteDaAPI: Servico {
             if case .recebimento = leitura, let frase = LeitorDaCopia.recusasDoRecebimento[codigo] {
                 return .falha(codigo: codigo, mensagem: frase)
             }
-            guard let frase = RespostaDoContrato.frases[codigo] else { return Self.semResposta }
+            let propria: String? =
+                if case .chave = leitura { RespostaDoContrato.frasesDaChave[codigo] } else { nil }
+            guard let frase = propria ?? RespostaDoContrato.frases[codigo] else { return Self.semResposta }
             if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
                 UUID(uuidString: pedido) != nil {
                 switch leitura {
                 case .consulta, .lote, .consultaDeFora, .privada, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
-                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
+                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo, .chave, .capa: break
                 }
             }
             return .falha(codigo: codigo, mensagem: frase)
@@ -609,6 +664,8 @@ public actor ClienteDaAPI: Servico {
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo
             case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]
+            case .chave: RespostaDoContrato.chave.ler(corpo)
+            case .capa: nil
             }
         guard let valor,
             let json = try? JSONSerialization.data(

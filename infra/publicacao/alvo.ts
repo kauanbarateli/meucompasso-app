@@ -44,6 +44,42 @@ export const SEGREDOS_SORTEADOS = [
 ];
 /** Exigido só onde há envio de verdade. Vai como `número:segredo`, e a impressão é do atual. */
 export const SEGREDO_DO_EMAIL = "EMAIL_SEGREDO";
+/**
+ * Cifra o que as conexões guardam, como a chave do ClickUp: sem ele, publicado, ninguém conecta.
+ * Vai como `número:base64`, a primeira é a atual, e a impressão é dela (ADR 0034).
+ */
+export const SEGREDO_DAS_CONEXOES = "CONEXOES_CHAVES";
+const CHAVES_DAS_CONEXOES =
+  /^[1-9]\d{0,5}:([A-Za-z0-9+/]{43}=)(,[1-9]\d{0,5}:[A-Za-z0-9+/]{43}=)*$/;
+/**
+ * Configuração que não é sorteada e que o serviço recebe quando quem publica a tem. Sem ela o
+ * serviço sobe e fica fechado para contas novas (`cadastroAberto`).
+ */
+export const CONFIGURACAO_DO_SERVICO = [
+  "RESPONSAVEL_PELOS_DADOS",
+  "CONTATO_PARA_DADOS",
+  "CADASTRO_ABERTO",
+  "CADASTRO_SO_PARA",
+  "CABECALHO_DE_REDE",
+  "AGENDADOR",
+  "BUSCA_DE_CAPAS",
+  "OPEN_LIBRARY_CONTATO",
+];
+/**
+ * O armazenamento dos arquivos vai inteiro ou não vai: sem ele o serviço sobe e os arquivos ficam
+ * indisponíveis. O endereço, a região e o nome do bucket não são segredo; as duas credenciais são.
+ */
+export const ENDERECO_DO_ARMAZENAMENTO = [
+  "ARMAZENAMENTO_ORIGEM",
+  "ARMAZENAMENTO_REGIAO",
+  "ARMAZENAMENTO_BUCKET",
+];
+export const CREDENCIAIS_DO_ARMAZENAMENTO = [
+  "ARMAZENAMENTO_CHAVE",
+  "ARMAZENAMENTO_SEGREDO",
+  "ARMAZENAMENTO_REMOCAO_CHAVE",
+  "ARMAZENAMENTO_REMOCAO_SEGREDO",
+];
 /** 32 bytes sorteados, na escrita mais curta: base64url. */
 export const BYTES_DO_SEGREDO = 32;
 const TAMANHO_MINIMO = 43;
@@ -156,6 +192,14 @@ export function travar({
     }
     return valor;
   };
+  // Produção aberta sem a lista seria cadastro para qualquer pessoa.
+  if (
+    ambiente.nome === "producao" &&
+    variaveis.CADASTRO_ABERTO === "sim" &&
+    !variaveis.CADASTRO_SO_PARA
+  ) {
+    throw new Error("Recusado: a produção não abre o cadastro sem CADASTRO_SO_PARA.");
+  }
   const migrador = exigir("BANCO_MIGRADOR_URL");
   const endereco = exigir("BANCO_SERVICO_URL");
   const segredos = Object.fromEntries(SEGREDOS_SORTEADOS.map((nome) => [nome, exigir(nome)]));
@@ -175,6 +219,26 @@ export function travar({
   }
   for (const [nome, valor] of Object.entries(segredos)) {
     conferirSegredo({ nome, valor, ambiente, ambientes });
+  }
+  const chaves = exigir(SEGREDO_DAS_CONEXOES);
+  const [, chaveAtual] = CHAVES_DAS_CONEXOES.exec(chaves) ?? [];
+  if (!chaveAtual) {
+    throw new Error(`Recusado: ${SEGREDO_DAS_CONEXOES} não está como número:base64.`);
+  }
+  conferirSegredo({ nome: SEGREDO_DAS_CONEXOES, valor: chaveAtual, ambiente, ambientes });
+  servico[SEGREDO_DAS_CONEXOES] = chaves;
+  for (const nome of CONFIGURACAO_DO_SERVICO) {
+    // O fluxo entrega vazio o que não foi gravado: aí a variável não vai.
+    if (variaveis[nome]) servico[nome] = exigir(nome);
+  }
+  // Uma sem a outra subiria com a busca de capas desligada, sem ninguém saber (ADR 0147).
+  if (servico.BUSCA_DE_CAPAS || servico.OPEN_LIBRARY_CONTATO) {
+    exigir("BUSCA_DE_CAPAS");
+    exigir("OPEN_LIBRARY_CONTATO");
+  }
+  const armazenamento = [...ENDERECO_DO_ARMAZENAMENTO, ...CREDENCIAIS_DO_ARMAZENAMENTO];
+  if (armazenamento.some((nome) => variaveis[nome])) {
+    for (const nome of armazenamento) servico[nome] = exigir(nome);
   }
   if (ambiente.enviaEmail) {
     const valor = exigir(SEGREDO_DO_EMAIL);

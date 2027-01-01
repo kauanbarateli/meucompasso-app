@@ -85,6 +85,8 @@ let recusas = 0;
 let renovacoes = 0;
 /** Só a prova do índice roda a busca; nas outras o aviso não teria quem o atenda. */
 let comBusca = false;
+/** O Drive que não responde a uma pessoa até ser solto, e quantas cópias dela esperam. */
+let mudo: { titular: Id; solto: Promise<void>; presas: number; comOutra: number } | null = null;
 
 function cairEm(passagem: Parameters<typeof cair.add>[0]) {
   if (cair.delete(passagem)) throw new Error("Processo interrompido.");
@@ -133,6 +135,11 @@ beforeAll(async () => {
       async metadados(ler, { conexao, item, sinal }) {
         const titular = await ler(async (contexto) => contexto.titular);
         const escolhido = itens.get(item);
+        if (mudo?.titular === titular) {
+          mudo.presas++;
+          await mudo.solto;
+          mudo.presas--;
+        } else if (mudo) mudo.comOutra = Math.max(mudo.comOutra, mudo.presas);
         chamadasDeMetadados++;
         // A primeira leitura vem antes da chave; a segunda, depois dos bytes.
         if (chamadasDeMetadados === 1) cairEm("antes_da_chave");
@@ -206,6 +213,7 @@ beforeEach(() => {
   recusas = 0;
   renovacoes = 0;
   comBusca = false;
+  mudo = null;
 });
 
 async function pessoa() {
@@ -557,4 +565,32 @@ test("o prazo da renovação conta da primeira recusa, não do pedido", async ()
   await rodar();
   expect(renovacoes).toBe(1);
   expect(await copiaDe(a, id)).toMatchObject({ estado: "pronta" });
+});
+
+test("com o Drive mudo para uma pessoa, as cinco cópias dela não seguram a cópia de outra", async () => {
+  const [muda, outra] = [await pessoa(), await pessoa()];
+  let soltar = () => {};
+  const solto = new Promise<void>((resolver) => {
+    soltar = resolver;
+  });
+  const calado = { titular: muda.titular, solto, presas: 0, comOutra: 0 };
+  mudo = calado;
+  const delas = [];
+  for (let i = 0; i < 5; i++) delas.push((await copiar(muda, "binario")).id);
+  ambiente.relogio.avancar(1_000);
+  const { id } = await copiar(outra, "binario");
+
+  const passagem = executor.executar();
+  try {
+    await expect
+      .poll(async () => (await copiaDe(outra, id)).estado, { timeout: 10_000 })
+      .toBe("pronta");
+    // Enquanto a outra tinha o que fazer, a muda não passou de duas vagas.
+    expect(calado.comOutra).toBeLessThanOrEqual(2);
+  } finally {
+    soltar();
+    await passagem;
+  }
+  await rodar();
+  for (const copia of delas) expect((await copiaDe(muda, copia)).estado).toBe("pronta");
 });

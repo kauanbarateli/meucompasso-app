@@ -1,76 +1,103 @@
 import { randomBytes } from "node:crypto";
 import { lerProduto } from "@app/base/produto";
-import { expect, test } from "./casca.ts";
+import { botaoDeCriar, preencherCadastro } from "./cadastro-pela-tela.ts";
+import { expect, passarPelaConfiguracao, test } from "./casca.ts";
 
 const perto = (medido: number | undefined, esperado: number) =>
   expect(medido).toBeCloseTo(esperado, 0);
+
+test("Tarefas herda a tipografia de página da base", async ({ page, app, casca }) => {
+  test.skip(casca !== "memoria", "A conta sintética permite abrir a lista diretamente.");
+  await app.abrir();
+  await page.goto("/tarefas");
+  const titulo = page.getByRole("heading", { level: 1, name: "Tarefas", exact: true });
+  await expect(titulo).toHaveCSS("font-family", /^(["']?)IBM Plex Sans Condensed\1(?:,|$)/);
+  await expect(titulo).toHaveCSS("font-size", "30px");
+  await expect(titulo).toHaveCSS("line-height", "36px");
+});
 
 test("menu usa assinatura, ícones e rodapé nas medidas aprovadas", async ({ page, app, casca }) => {
   test.skip(casca !== "memoria", "A conta sintética permite conferir o avatar.");
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
+  // A Cápsula usa o ícone inteiro, sem recortar a assinatura.
+  const gatilho = page.getByRole("button", { name: "Abrir menu", exact: true });
   const assinatura = page.getByRole("img", { name: lerProduto().nome, exact: true });
-  await expect(assinatura).toBeVisible();
   const marca = await assinatura.boundingBox();
-  perto(marca?.x, 21);
-  perto(marca?.y, 23);
-  perto(marca?.width, 170);
-  perto(marca?.height, 35.2381);
-  const tarefas = page.getByRole("link", { name: "Tarefas", exact: true });
-  const cores = await tarefas.locator("svg").evaluate((icone) => {
-    const prova = document.createElement("span");
-    prova.style.color = "var(--mc-texto-apoio)";
-    document.body.append(prova);
-    const apoio = getComputedStyle(prova).color;
-    prova.remove();
-    return { icone: getComputedStyle(icone).color, apoio };
-  });
-  expect(cores.icone).toBe(cores.apoio);
+  perto(marca?.width, 32);
+  perto(marca?.height, 32);
+  perto((await gatilho.locator(".menu-marca").boundingBox())?.width, 32);
   const conta = page.getByRole("link", { name: /minha conta/i });
+  const avatar = await conta.locator(".conta-avatar").boundingBox();
+  perto(avatar?.width, 38);
+  perto(avatar?.height, 38);
+  perto(avatar?.x, 31);
+  perto((await conta.boundingBox())?.height, 44);
+  await gatilho.click();
+  await expect(assinatura).toBeVisible();
+  const expanded = await assinatura.boundingBox();
+  perto(expanded?.width, 32);
+  perto(expanded?.height, 32);
+  const tarefas = page.getByRole("link", { name: "Tarefas", exact: true });
+  const cores = await tarefas.locator("svg").evaluate((icone) => ({
+    icone: getComputedStyle(icone).color,
+    texto: getComputedStyle(icone.closest("a") as Element).color,
+  }));
+  expect(cores.icone).toBe(cores.texto);
   const caixa = await conta.boundingBox();
-  perto(caixa?.x, 12);
-  perto(caixa?.y, 827);
-  perto(caixa?.width, 192);
+  perto(caixa?.x, 25);
+  perto(caixa?.width, 272);
   perto(caixa?.height, 56);
   const nome = await conta.locator(".conta-rodape-texto > span").first().boundingBox();
   const subtitulo = await conta.locator(".conta-rodape-subtitulo").boundingBox();
-  perto(nome?.x, 67);
-  perto(nome?.y, 835);
+  perto(nome?.x, 80);
   perto(nome?.width, 109);
   perto(nome?.height, 19);
-  perto(subtitulo?.y, 857);
-  const avatar = await conta.locator(".conta-avatar").boundingBox();
-  perto(avatar?.x, 21);
-  perto(avatar?.y, 836);
-  perto(avatar?.width, 38);
-  perto(avatar?.height, 38);
-  const ajustes = await conta.locator("svg").boundingBox();
-  perto(ajustes?.x, 178);
-  perto(ajustes?.y, 844);
+  perto((subtitulo?.y ?? 0) - (nome?.y ?? 0), 22);
+  const ajustes = await conta.locator(".conta-ajustes").boundingBox();
   perto(ajustes?.width, 18);
-});
+  perto(ajustes?.height, 18);
 
+  // A assinatura completa segue a proporção da arte no Índice fixo e no painel do celular.
+  await page.getByRole("button", { name: "Fixar menu", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Desafixar menu", exact: true })).toBeEnabled();
+  await assinatura.evaluate((img: HTMLImageElement) => img.decode());
+  const fixed = await assinatura.boundingBox();
+  perto(fixed?.width, 147);
+  perto(fixed?.height, (147 * 44) / 187.5);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gatilho.click();
+  await expect(page.getByRole("textbox", { name: "Ir para uma área" })).toBeVisible();
+  const ampla = await assinatura.boundingBox();
+  perto(ampla?.width, 166);
+  perto(ampla?.height, (166 * 44) / 187.5);
+});
 for (const largura of [1280, 1440, 1728]) {
-  test(`divisor da conta mede 174 pixels em ${largura}`, async ({ page, app }) => {
+  test(`a conta é centralizada na Cápsula sem o antigo divisor de 174 px em ${largura}`, async ({
+    page,
+    app,
+  }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
-    // Com o nome já lido, o rodapé tem a altura final, e o divisor, o lugar dele.
-    await expect(page.locator(".conta-rodape-subtitulo")).toBeVisible();
-    const divisor = await page.locator(".menu-conta").evaluate((elemento) => {
-      const caixa = elemento.getBoundingClientRect();
-      const estilo = getComputedStyle(elemento, "::before");
+    await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
+    const rodape = await page.locator(".menu-conta").evaluate((el) => {
+      const r = el.getBoundingClientRect();
       return {
-        x: caixa.left + Number.parseFloat(estilo.left),
-        y: caixa.top + Number.parseFloat(estilo.top),
-        largura: Number.parseFloat(estilo.width),
-        recuoDireito: Number.parseFloat(estilo.right),
+        centro: r.x + r.width / 2,
+        largura: r.width,
+        divisor: getComputedStyle(el, "::before").display,
       };
     });
-    expect(divisor).toEqual({ x: 20, y: 813, largura: 174, recuoDireito: 10 });
+    expect(rodape).toEqual({ centro: 50, largura: 62, divisor: "none" });
   });
 }
 
-test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ page, app, casca }) => {
+// Com 96 px reservados à Cápsula, o conteúdo começa 120 px antes.
+test("cabeçalho com controles da imagem e primeira linha do panorama", async ({
+  page,
+  app,
+  casca,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
   // O quadro é o do Painel sem o aviso de e-mail, que toda conta nova vê até confirmar. Antes de
@@ -85,24 +112,60 @@ test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ 
   await expect(cabecalho.locator("p").first()).toBeVisible();
   const faixa = await cabecalho.boundingBox();
   const foto = await cabecalho.locator("img").boundingBox();
-  const bloco = await page.locator(".tarefas-de-hoje").boundingBox();
+  const bloco = await page.locator(".projetos-do-painel").boundingBox();
   const data = await cabecalho.locator("p").boundingBox();
   const saudacao = await cabecalho.locator("h1").boundingBox();
   const perfil = await cabecalho.getByRole("button", { name: /^Escolher perfil:/ }).boundingBox();
-  // O quadro 3-162 inclui os controles de perfil acima da saudação.
-  perto(faixa?.height, 198);
-  perto(foto?.height, 205);
-  perto(perfil?.x, 250);
-  perto(perfil?.y, 19);
-  perto(saudacao?.y, 72);
-  perto(bloco?.x, 250);
-  perto(bloco?.y, 168);
-  perto(data?.x, 252);
-  perto(data?.y, 122);
-  const camadas = await cabecalho.evaluate(
-    (elemento) => getComputedStyle(elemento, "::before").backgroundImage,
-  );
-  expect(camadas.match(/linear-gradient/g)).toHaveLength(2);
+  // A faixa agora se dissolve no fundo antes da linha de Projetos.
+  // Perfil, personalização e imagem ocupam a primeira linha, com margem de 32 px.
+  perto(faixa?.height, 160);
+  perto(foto?.height, 198);
+  perto(perfil?.x, 128);
+  perto(perfil?.y, 12);
+  perto(saudacao?.y, 60);
+  perto(bloco?.x, 128);
+  perto(bloco?.y, 160);
+  perto(data?.x, 128);
+  perto(data?.y, 100);
+  const mascara = await cabecalho.locator("img").evaluate((el) => getComputedStyle(el).maskImage);
+  expect(mascara).toContain("linear-gradient");
+});
+
+test("o Timbro fica sem disco, com o alvo inteiro e foco de teclado", async ({
+  page,
+  app,
+  casca,
+  browserName,
+}) => {
+  await app.abrir();
+  const botao = page.getByRole("button", { name: "Perguntar ao Timbro" });
+  await expect(botao).toBeVisible();
+  await expect(botao).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(botao).toHaveCSS("border-width", "0px");
+  await expect(botao).toHaveCSS("box-shadow", "none");
+  expect(await botao.boundingBox()).toMatchObject({ width: 56, height: 56 });
+  const imagem = botao.locator("img");
+  await expect(imagem).toHaveCSS("width", "48px");
+  await expect(imagem).toHaveCSS("height", "48px");
+  await expect(imagem).toHaveAttribute("alt", "");
+  await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
+  // A sessão da web precisa ter ligado os controles antes de navegar por Tab.
+  if (casca === "next") await expect(page.locator("html[data-vigia]")).toBeAttached();
+  await botao.focus();
+  await expect(botao).toBeFocused();
+  // No Safari, Opção inclui os botões no percurso do teclado.
+  const opcao = browserName === "webkit" ? "Alt+" : "";
+  await page.keyboard.press(`${opcao}Shift+Tab`);
+  await expect(botao).not.toBeFocused();
+  await page.keyboard.press(`${opcao}Tab`);
+  await expect(botao).toBeFocused();
+  await expect(botao).toHaveCSS("outline-style", "solid");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seta = await page.locator(".projetos-do-painel .bloco-acao button").boundingBox();
+  const timbro = await botao.boundingBox();
+  if (!seta || !timbro) throw new Error("Falta a ação de Projetos ou o Timbro.");
+  expect(seta.x + seta.width).toBeLessThan(timbro.x);
 });
 
 test("Ajustes preserva posição e cabeçalho do perfil", async ({ page, app }) => {
@@ -110,29 +173,46 @@ test("Ajustes preserva posição e cabeçalho do perfil", async ({ page, app }) 
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
   const titulo = await page.getByRole("heading", { name: "Ajustes", exact: true }).boundingBox();
-  const apoio = await page.getByText("Conta e preferências").boundingBox();
-  const bloco = page.locator(".conta-perfil");
+  await expect(page.getByText("Conta e preferências")).toHaveCount(0);
+  const bloco = page.locator(".conta-identidade");
   const caixa = await bloco.boundingBox();
   const tituloPerfil = await bloco.getByRole("heading", { name: "Meu perfil" }).boundingBox();
   const icone = await bloco.locator("header svg").boundingBox();
-  perto(titulo?.x, 250);
-  perto(titulo?.y, 23);
-  perto(apoio?.x, 251);
-  perto(apoio?.y, 67);
-  perto(caixa?.x, 250);
-  perto(caixa?.y, 113);
-  perto(caixa?.width, 442);
-  perto(tituloPerfil?.x, 303);
-  perto(tituloPerfil?.y, 131);
-  perto(icone?.x, 273);
-  perto(icone?.y, 135);
+  perto(titulo?.x, 130);
+  perto(titulo?.y, 26);
+  perto(titulo?.height, 36);
+  expect(await page.locator(".ajustes-lista").boundingBox()).toMatchObject({
+    x: 130,
+    y: 88,
+    width: 442,
+  });
+  perto(caixa?.x, 596);
+  perto(caixa?.y, 88);
+  perto(caixa?.width, 690);
+  perto(tituloPerfil?.x, 653);
+  perto(tituloPerfil?.y, 109);
+  perto(icone?.x, 621);
+  perto(icone?.y, 114);
   perto(icone?.width, 20);
+  const linhas = bloco.locator("dt .icone");
+  await expect(linhas).toHaveCount(3);
+  for (const item of await linhas.all()) perto((await item.boundingBox())?.x, 621);
+  const aparencia = page.locator(".conta-aparencia");
+  await expect(aparencia.getByRole("heading", { name: "Aparência" })).toBeVisible();
+  expect(await aparencia.boundingBox()).toMatchObject({ x: 596, width: 690 });
+  await expect(aparencia.getByRole("combobox", { name: "Tema" })).toHaveCSS("min-height", "44px");
   const personalizar = await page
     .getByRole("button", { name: "Personalizar", exact: true })
     .boundingBox();
-  perto(personalizar?.y, 34);
+  perto(personalizar?.y, 24);
   perto(personalizar?.width, 177);
   perto(personalizar?.height, 40);
+  perto((await aparencia.boundingBox())?.y, (caixa?.y ?? 0) + (caixa?.height ?? 0) + 24);
+  await page.locator("#abrir-ajustes-perfil").click();
+  const links = page.locator(".conta-atalhos");
+  await expect(links.getByRole("heading", { name: "Links do Painel" })).toBeVisible();
+  const perfil = await bloco.boundingBox();
+  perto((await links.boundingBox())?.y, (perfil?.y ?? 0) + (perfil?.height ?? 0) + 24);
 });
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";
@@ -181,22 +261,23 @@ test("contador e trilha seguem as medidas com um, dois e três algarismos", asyn
     expect(medidas.largura).toBeGreaterThanOrEqual(19);
     expect(medidas.largura).toBeGreaterThanOrEqual(medidas.larguraTexto);
     perto(medidas.altura, 18);
-    perto(medidas.textoDireita, 186);
+    perto(medidas.textoDireita, 75);
     expect(medidas.fonte).toBe("600 13px/18px");
-    expect(medidas.cor).toBe("rgb(95, 106, 122)");
+    expect(medidas.cor).toBe("rgb(88, 91, 98)");
     await page.evaluate(() => document.documentElement.setAttribute("data-mc-theme", "grafite"));
-    await expect(contador).toHaveCSS("color", "rgb(183, 184, 189)");
+    await expect(contador).toHaveCSS("color", "rgb(188, 189, 197)");
     await page.evaluate(() => document.documentElement.setAttribute("data-mc-theme", "claro"));
     const trilha = page.locator(".tarefas-de-hoje progress");
     const relacao = await trilha.evaluate((el) => ({
       y: el.getBoundingClientRect().y - (el.closest("section")?.getBoundingClientRect().y ?? 0),
       altura: el.getBoundingClientRect().height,
     }));
-    perto(relacao.y, 30);
+    // A trilha de 5 px fica no cabeçalho compacto do panorama.
+    perto(relacao.y, 25);
     perto(relacao.altura, 5);
     for (const [tema, cor] of [
-      ["claro", "rgb(230, 235, 242)"],
-      ["grafite", "rgb(65, 66, 72)"],
+      ["claro", "rgb(241, 243, 250)"],
+      ["grafite", "rgb(48, 53, 72)"],
     ] as const) {
       await page.evaluate(
         (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
@@ -261,17 +342,20 @@ test("primeiro acesso usa cabeçalho do painel e preserva nome longo", async ({ 
   test.skip(casca !== "next", "O cadastro é da casca web.");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/criar-conta");
-  await page.getByLabel("Nome").fill(NOME);
-  await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-  await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
   const consultas: string[] = [];
   page.on("request", (pedido) => {
     if (/\/api\/v1\/consultas\/(minhaConta|tarefasDeHoje)/.test(pedido.url()))
       consultas.push(pedido.url());
   });
-  await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-  await page.getByRole("button", { name: "Criar conta" }).click();
+  await preencherCadastro(page, {
+    nome: NOME,
+    email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+    senha: `cavalo-${randomBytes(6).toString("hex")}`,
+  });
+  await botaoDeCriar(page).click();
   await expect(page).toHaveURL(/primeiro-acesso$/);
+  await passarPelaConfiguracao(page);
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
   const conta = page.getByRole("link", { name: `${NOME} — Minha conta` });
   await expect(conta).toBeVisible();
   const nome = conta.locator(".conta-rodape-texto > span").first();
@@ -280,10 +364,10 @@ test("primeiro acesso usa cabeçalho do painel e preserva nome longo", async ({ 
   const subtitulo = await conta.locator(".conta-rodape-subtitulo").boundingBox();
   const icone = await conta.locator(".conta-ajustes").boundingBox();
   perto(rodape?.height, 56);
-  perto(subtitulo?.y, 857);
-  perto(icone?.x, 178);
-  perto(caixa?.x, 67);
-  perto(caixa?.y, 835);
+  perto((subtitulo?.y ?? 0) - (rodape?.y ?? 0), 30);
+  perto(icone?.x, 191);
+  perto(caixa?.x, 80);
+  perto((caixa?.y ?? 0) - (rodape?.y ?? 0), 8);
   perto(caixa?.width, 109);
   perto(caixa?.height, 19);
   await expect(nome).toHaveCSS("text-overflow", "ellipsis");
@@ -299,11 +383,13 @@ test("primeiro acesso usa cabeçalho do painel e preserva nome longo", async ({ 
   const acoes = page.locator(".painel-acoes");
   await expect(acoes.getByRole("button")).toHaveCount(2);
   const canto = await acoes.boundingBox();
-  perto(canto?.y, 24);
-  perto((canto?.x ?? 0) + (canto?.width ?? 0), 1406);
-  // Quadro 5-18: os blocos começam em 168, na faixa com perfis menos a sobreposição.
-  perto((await page.locator(".primeiro-registro").boundingBox())?.y, 168);
-  perto((await page.locator(".primeira-previa").boundingBox())?.y, 168);
+  // O topo do panorama reserva 12 px antes dos controles e 30 acima das ações.
+  perto(canto?.y, 42);
+  perto((canto?.x ?? 0) + (canto?.width ?? 0), 1408);
+  // Faixa de 160 px com 30 px de sobreposição dos blocos do primeiro acesso.
+  perto((await page.locator(".painel-cabecalho").boundingBox())?.height, 160);
+  perto((await page.locator(".primeiro-registro").boundingBox())?.y, 130);
+  perto((await page.locator(".primeira-previa").boundingBox())?.y, 130);
   for (const [largura, altura] of [
     [390, 844],
     [320, 844],

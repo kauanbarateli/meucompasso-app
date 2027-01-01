@@ -1,5 +1,6 @@
 /** Duas contas sintéticas, A e B, com algumas tarefas criadas pelo caminho dos comandos. */
 import { randomBytes, randomFillSync } from "node:crypto";
+import { textosAtuais } from "../../apps/web/legal/textos.ts";
 import { aceitar, contaNoServidor } from "../../modules/conta/servidor.ts";
 import { tarefasNoServidor } from "../../modules/tarefas/servidor.ts";
 import { criarGeradorDeIds } from "../../packages/base/gerador-de-ids.ts";
@@ -30,7 +31,7 @@ const PESSOAS = [
 ];
 
 /** O que as contas sintéticas aceitam: sem o aceite, parariam na tela dele antes do Painel. */
-const ACEITES = { privacidade: 1, termos: 1 };
+const ACEITES = textosAtuais();
 
 /** Num banco que já existia, as contas sintéticas, e só elas, aceitam o que passou a ser pedido. */
 export async function aceitarPelasSinteticas(admin: BancoLocal) {

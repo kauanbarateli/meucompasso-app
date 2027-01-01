@@ -36,6 +36,9 @@
       "$ref": "#/$defs/capaNativa"
     },
     {
+      "$ref": "#/$defs/menuNoMac"
+    },
+    {
       "$ref": "#/$defs/saida"
     },
     {
@@ -61,9 +64,163 @@
     },
     {
       "$ref": "#/$defs/widget"
+    },
+    {
+      "$ref": "#/$defs/entradaDoApp"
+    },
+    {
+      "$ref": "#/$defs/entrarComSenha"
+    },
+    {
+      "$ref": "#/$defs/criarConta"
+    },
+    {
+      "$ref": "#/$defs/recuperarSenha"
+    },
+    {
+      "$ref": "#/$defs/abrirDocumento"
+    },
+    {
+      "$ref": "#/$defs/conectarPorChave"
     }
   ],
   "$defs": {
+    "conectarPorChave": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "input"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "conectarPorChave" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["servico", "chave", "permissoes"],
+          "properties": {
+            "servico": { "type": "string", "pattern": "^[a-z]{1,32}$" },
+            "chave": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "pattern": "^[^\\u0000]*$"
+            },
+            "permissoes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": { "type": "string", "pattern": "^[a-z_]{1,100}$" }
+            },
+            "reconectar": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "trazer": { "const": true }
+          }
+        }
+      }
+    },
+    "entradaDoApp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "entradaDoApp" }
+      }
+    },
+    "abrirDocumento": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "document"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "abrirDocumento" },
+        "document": { "enum": ["termos", "privacidade"] }
+      }
+    },
+    "entrarComSenha": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "input"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "entrarComSenha" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["email", "senha"],
+          "properties": {
+            "email": { "$ref": "#/$defs/emailDigitado" },
+            "senha": { "$ref": "#/$defs/senhaDigitada" },
+            "aceite": { "$ref": "#/$defs/aceite" },
+            "desafio": { "$ref": "#/$defs/desafioRespondido" }
+          }
+        }
+      }
+    },
+    "criarConta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "input"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "criarConta" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nome", "email", "senha", "aceite"],
+          "properties": {
+            "nome": { "type": "string", "minLength": 1, "maxLength": 400 },
+            "email": { "$ref": "#/$defs/emailDigitado" },
+            "senha": { "$ref": "#/$defs/senhaDigitada" },
+            "aceite": { "$ref": "#/$defs/aceite" },
+            "desafio": { "$ref": "#/$defs/desafioRespondido" },
+            "fuso": { "type": "string", "pattern": "^[A-Za-z0-9_+/-]{1,64}$" }
+          }
+        }
+      }
+    },
+    "recuperarSenha": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "input"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "recuperarSenha" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["email"],
+          "properties": {
+            "email": { "$ref": "#/$defs/emailDigitado" },
+            "desafio": { "$ref": "#/$defs/desafioRespondido" }
+          }
+        }
+      }
+    },
+    "emailDigitado": { "type": "string", "minLength": 1, "maxLength": 320 },
+    "senhaDigitada": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\u0000]*$"
+    },
+    "aceite": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 8,
+      "propertyNames": { "pattern": "^[a-z_]{1,40}$" },
+      "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+    },
+    "desafioRespondido": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "resposta"],
+      "properties": {
+        "token": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "resposta": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
     "comandos": {
       "type": "object",
       "additionalProperties": false,
@@ -393,7 +550,7 @@
               "maximum": 1
             },
             "purpose": {
-              "enum": ["foto_perfil", "capa_painel", "capa_projeto"]
+              "enum": ["foto_perfil", "capa_painel", "capa_projeto", "capa_livro"]
             },
             "project": {
               "type": "object",
@@ -428,23 +585,78 @@
                   ]
                 }
               }
-            }
-          },
-          "if": {
-            "properties": {
-              "purpose": {
-                "const": "capa_projeto"
+            },
+            "book": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "version", "photo_id", "pending_photo_id"],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "photo_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pending_photo_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
               }
             }
           },
-          "then": {
-            "required": ["project"]
-          },
-          "else": {
-            "not": {
-              "required": ["project"]
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "capa_projeto"
+                  }
+                }
+              },
+              "then": {
+                "required": ["project"]
+              },
+              "else": {
+                "not": {
+                  "required": ["project"]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "purpose": {
+                    "const": "capa_livro"
+                  }
+                }
+              },
+              "then": {
+                "required": ["book"]
+              },
+              "else": {
+                "not": {
+                  "required": ["book"]
+                }
+              }
             }
-          }
+          ]
         },
         {
           "type": "object",
@@ -615,7 +827,8 @@
                     "configuracaoCriacaoClickUp",
                     "pessoasComentarioClickUp",
                     "historicoDeDelegacoesDoProjeto",
-                    "perguntaLivre"
+                    "perguntaLivre",
+                    "procurarCapas"
                   ]
                 }
               },
@@ -688,7 +901,7 @@
           "const": "copia"
         },
         "action": {
-          "enum": ["situacao", "ler", "recuperar"]
+          "enum": ["situacao", "ler", "recuperar", "menuLer"]
         },
         "leitura": {
           "$ref": "#/$defs/id"
@@ -716,6 +929,53 @@
         "properties": {
           "leitura": false,
           "pagina": false
+        }
+      }
+    },
+    "codigoDoMenu": {
+      "type": "string",
+      "pattern": "^[a-z_]{1,32}$"
+    },
+    "menuNoMac": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action", "preferencia"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "copia"
+        },
+        "action": {
+          "const": "menuGuardar"
+        },
+        "preferencia": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["format", "menu_shortcuts", "collapsed_groups", "summaries"],
+          "properties": {
+            "format": {
+              "$ref": "#/$defs/codigoDoMenu"
+            },
+            "menu_shortcuts": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/codigoDoMenu"
+              }
+            },
+            "collapsed_groups": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/codigoDoMenu"
+              }
+            },
+            "summaries": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -963,7 +1223,9 @@
             "abrirAceite",
             "abrirDriveGoogle",
             "abrirAgendaGoogle",
-            "abrirCriacaoDeConta"
+            "abrirCriacaoDeConta",
+            "abrirConfirmacaoDeEmail",
+            "abrirConexoes"
           ]
         }
       }
@@ -1903,6 +2165,38 @@
           "if": {
             "properties": {
               "name": {
+                "const": "procurarCapas"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,200}$"
+                  },
+                  "author": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,200}$"
+                  },
+                  "isbn": {
+                    "type": "string",
+                    "pattern": "^[0-9Xx -]{9,20}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
                 "const": "previaDaRegra"
               }
             }
@@ -2269,6 +2563,30 @@
           "if": {
             "properties": {
               "name": {
+                "const": "mesDaAgenda"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
                 "const": "semanaDaAgenda"
               }
             }
@@ -2328,6 +2646,7 @@
                     "curso",
                     "previaDoPlano",
                     "perguntaLivre",
+                    "procurarCapas",
                     "previaDaRegra",
                     "planoDeEstudos",
                     "planoNaExclusaoDoCurso",
@@ -2358,7 +2677,8 @@
                     "notas",
                     "previaDosAvisos",
                     "reservasDaTarefa",
-                    "semanaDaAgenda"
+                    "semanaDaAgenda",
+                    "mesDaAgenda"
                   ]
                 }
               }

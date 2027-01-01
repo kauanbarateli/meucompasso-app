@@ -28,14 +28,19 @@ export function ConfirmarExclusao({
       </DialogoCabecalho>
       <DialogoCorpo>
         <p>
-          Você selecionou {quantidade} {nome}. Confirme para continuar.
+          Você selecionou {quantidade} {nome}.
         </p>
       </DialogoCorpo>
       <DialogoRodape>
-        <Botao variante="suave" onClick={() => dialogo.current?.close()}>
+        <Botao
+          variante="texto"
+          className="dialogo-cancelar"
+          onClick={() => dialogo.current?.close()}
+        >
           Cancelar
         </Botao>
         <Botao
+          variante="perigo"
           onClick={() => {
             dialogo.current?.close();
             aoConfirmar();

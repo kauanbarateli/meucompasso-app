@@ -75,6 +75,9 @@ const DOS_REGISTROS: Record<string, Local> = {
     registrosVinculaveis(leitura, { id, tipo }, REGISTRO),
 };
 
+/** As respostas que contam ou listam tarefas, e que têm onde dizer que uma origem faltou. */
+const COM_TAREFAS = new Set([INTEIRAS.projetos, INTEIRAS.detalheDoProjeto]);
+
 const CONTADOS = new Set(["tarefa", "curso", "projeto", "projeto_da_tarefa", "vinculo_de_projeto"]);
 /** O que ainda vai chegar à cópia. O recusado espera a pessoa, e a conta é a do serviço. */
 const A_CAMINHO = new Set(["salvo_neste_aparelho", "aguardando_envio", "recebido"]);
@@ -158,6 +161,8 @@ export function ligarProjetosAoMotor<Porta extends PortaDeDados & { retomar?(): 
   relogio: Relogio,
   aceitaDadosLocais: () => boolean,
   semRede: () => boolean,
+  /** Origens com tarefas da conta que a cópia não leva: o que sai só dela diz que faltam. */
+  foraDaCopia: () => Promise<readonly string[]> = async () => [],
 ): Porta & { retomar(): Promise<void> } {
   const envio = criarEnvioGuardado({
     base,
@@ -276,7 +281,9 @@ export function ligarProjetosAoMotor<Porta extends PortaDeDados & { retomar?(): 
     };
     const quando = { agora: relogio.agora(), fuso: motor.fuso() };
     const lido = await local(leitura, parametros ?? {}, quando);
-    if (aceitaDadosLocais()) return lido;
+    const faltam = COM_TAREFAS.has(local) && lido ? await foraDaCopia() : [];
+    if (aceitaDadosLocais())
+      return faltam.length ? { ...(lido as object), indisponiveis: faltam } : lido;
   }
 
   /** Nulo é o "não encontrado" do serviço. */

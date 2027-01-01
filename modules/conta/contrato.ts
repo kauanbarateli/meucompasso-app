@@ -1,6 +1,16 @@
 /** O que o cadastro e a consulta aceitam. A regra da senha é do domínio: aqui só o tamanho. */
 import { z } from "zod";
-import { enderecoDoAtalho, regiaoConhecida, tiposDeAtalho } from "./dominio.ts";
+import {
+  cenasDoTopo,
+  destinosDoMenu,
+  enderecoDoAtalho,
+  escolhasDoTopo,
+  formatosDoMenu,
+  gruposDoMenu,
+  MAXIMO_DE_ATALHOS_DO_MENU,
+  regiaoConhecida,
+  tiposDeAtalho,
+} from "./dominio.ts";
 
 export const LIMITES = { nome: 100, email: 254, senhaLida: 1024 } as const;
 
@@ -81,9 +91,14 @@ export const respostaFusoDaConta = z
 
 /** A resposta da própria conta é validada antes de chegar à interface. */
 export const respostaMinhaConta = z.object({
+  // Vazio só no app local, antes de a pessoa escrever o nome: o serviço sempre tem um.
   nome: z
     .string()
-    .refine((nome) => nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
+    .refine(
+      (nome) =>
+        nome === "" ||
+        (nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
+    ),
   email: z.email().max(LIMITES.email).nullable(),
   emailConfirmado: z.boolean(),
   trocaEmailPendente: z.boolean(),
@@ -115,6 +130,23 @@ export const respostaAparencia = aparenciaDoServico.extend({
   version: z.number().int().positive(),
 });
 
+const semRepetir = (itens: readonly string[]) => new Set(itens).size === itens.length;
+
+/** A preferência de menu nos nomes de rede: a resposta, o comando e a cópia do Mac (ADR 0142). */
+export const preferenciaDoMenuDoServico = z.strictObject({
+  format: z.enum(formatosDoMenu),
+  menu_shortcuts: z.array(z.enum(destinosDoMenu)).max(MAXIMO_DE_ATALHOS_DO_MENU).refine(semRepetir),
+  collapsed_groups: z.array(z.enum(gruposDoMenu)).refine(semRepetir),
+  summaries: z.boolean(),
+});
+export const respostaDaPreferenciaDoMenu = preferenciaDoMenuDoServico.extend({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+});
+export type PreferenciaDoMenuNaTela = z.infer<typeof respostaDaPreferenciaDoMenu>;
+/** Só o que desenha o menu, sem conta nem versão: o que o Mac guarda para a primeira pintura. */
+export type DesenhoDoMenu = z.infer<typeof preferenciaDoMenuDoServico>;
+
 const nomeDoPerfil = z
   .string()
   .trim()
@@ -142,6 +174,7 @@ export const atalhosDoPerfil = z
 export const alteracaoDoPerfil = z
   .strictObject({
     name: nomeDoPerfil.optional(),
+    preferred_name: nomeDoPerfil.nullable().optional(),
     photo_id: z.uuid().nullable().optional(),
     links: atalhosDoPerfil.optional(),
   })
@@ -151,7 +184,9 @@ export const alteracaoDoPerfil = z
 export const respostaDoPerfil = z.strictObject({
   id: z.uuid(),
   version: z.number().int().positive(),
-  name: nomeDoPerfil,
+  // Vazio só no app local, antes de a pessoa escrever o nome.
+  name: nomeDoPerfil.or(z.literal("")),
+  preferred_name: nomeDoPerfil.nullable(),
   email: z.email().max(LIMITES.email).nullable(),
   fuso: z.string().min(1),
   photo_id: z.uuid().nullable(),
@@ -166,11 +201,39 @@ export const capaDoPainel = z.strictObject({
   focus_y: z.number().int().min(0).max(10000),
 });
 export const alteracaoDaCapa = z.strictObject({ cover: capaDoPainel });
-export const respostaDaCapa = z.strictObject({
+/** A escolha da imagem do topo (ADR 0143). */
+export const alteracaoDaEscolhaDaCapa = z.strictObject({ choice: z.enum(escolhasDoTopo) });
+/** Apagar a foto é ação própria: trocar de imagem não a apaga. */
+export const apagamentoDaFotoDaCapa = z.strictObject({ photo_id: z.null() });
+
+/** A resposta de antes da escolha, e a da miniatura que o Mac guarda: só a imagem que aparece. */
+export const respostaDaCapaDeAntes = z.strictObject({
   id: z.uuid(),
   version: z.number().int().positive(),
   cover: capaDoPainel,
 });
+
+/**
+ * `cover` é o que aparece; `photo`, a foto guardada, em uso ou não; `photo_available` diz se a foto
+ * própria pode ser oferecida. O serviço de antes responde só `cover`, e o resto se deduz dele.
+ */
+export const respostaDaCapa = respostaDaCapaDeAntes
+  .extend({
+    choice: z.enum(escolhasDoTopo).optional(),
+    scene: z.enum(cenasDoTopo).optional(),
+    photo: capaDoPainel.extend({ image_id: z.uuid() }).nullable().optional(),
+    photo_available: z.boolean().optional(),
+  })
+  .transform(({ choice, scene, photo, photo_available, ...resto }) => {
+    const { image_id, focus_x, focus_y } = resto.cover;
+    const foto = photo !== undefined ? photo : image_id ? { image_id, focus_x, focus_y } : null;
+    return {
+      ...resto,
+      choice: scene ?? choice ?? (foto ? ("foto_propria" as const) : ("gravura_1" as const)),
+      photo: foto,
+      photo_available: photo_available ?? foto !== null,
+    };
+  });
 
 /** Os agentes de fora conectados (MC26-01). */
 export const respostaDosAgentes = z.strictObject({
@@ -187,3 +250,58 @@ export const respostaDosAgentes = z.strictObject({
   ),
 });
 export type AgenteNaTela = z.infer<typeof respostaDosAgentes>["agents"][number];
+
+/** Os aparelhos com o app instalado, o atual primeiro (MS-60). */
+export const respostaDosAparelhos = z.strictObject({
+  devices: z.array(
+    z.strictObject({
+      id: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      client_id: z.string(),
+      name: z.string(),
+      app_version: z.string(),
+      created_at: z.string(),
+      last_contact_at: z.string(),
+      access_expired: z.boolean(),
+      current: z.boolean(),
+    }),
+  ),
+});
+export type AparelhoNaTela = z.infer<typeof respostaDosAparelhos>["devices"][number];
+
+/** Progresso pertence à conta e usa os mesmos identificadores em todas as cascas. */
+export const etapaDoOnboarding = z.enum([
+  "boas_vindas",
+  "perfil",
+  "painel",
+  "cofre",
+  "contas",
+  "revisao",
+]);
+const etapasDoOnboarding = z
+  .array(etapaDoOnboarding)
+  .max(6)
+  .refine((etapas) => new Set(etapas).size === etapas.length);
+export const mudancaDoOnboarding = z
+  .strictObject({
+    current_step: etapaDoOnboarding.optional(),
+    completed_steps: etapasDoOnboarding.optional(),
+    skipped_steps: etapasDoOnboarding.optional(),
+    // Concluir não se desfaz.
+    finished: z.literal(true).optional(),
+    resume_seen: z.literal(true).optional(),
+  })
+  .refine((campos) => Object.keys(campos).length > 0);
+
+/** O que a consulta `onboarding` devolve; nulo quando a conta ainda não tem registro. */
+export const respostaDoOnboarding = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  current_step: etapaDoOnboarding,
+  completed_steps: etapasDoOnboarding,
+  skipped_steps: etapasDoOnboarding,
+  finished: z.boolean(),
+  /** UTC com milissegundos; nulo enquanto a conclusão espera na fila do Mac. */
+  finished_at: z.iso.datetime().nullable(),
+  resume_seen: z.boolean(),
+});
+export type OnboardingNaTela = z.infer<typeof respostaDoOnboarding>;

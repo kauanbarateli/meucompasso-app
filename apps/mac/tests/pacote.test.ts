@@ -3,10 +3,9 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lerProduto } from "@app/base/produto";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const ASSINATURA = "assinatura.svg";
 
 let pasta: string;
 let arquivos: string[];
@@ -41,9 +40,30 @@ describe("pacote do app de Mac", () => {
     expect(modulos.some((id) => id.endsWith("apps/web/vitrine-interface.tsx"))).toBe(true);
   });
 
-  it("leva a assinatura pública da web sem alterar o arquivo", async () => {
-    const original = await readFile(new URL(`../../web/public/${ASSINATURA}`, import.meta.url));
-    expect(await readFile(join(pasta, ASSINATURA))).toEqual(original);
+  it.each(["assinatura", "icone"] as const)("leva %s da web sem alterações", async (key) => {
+    const path = lerProduto().marca[key]?.replace(/^\.?\//, "");
+    if (!path) throw new Error(`Falta configurar a marca (${key}).`);
+    const original = await readFile(new URL(`../../web/public/${path}`, import.meta.url));
+    expect(await readFile(join(pasta, path))).toEqual(original);
+  });
+
+  it("monta as duas paletas com os traços originais e sem estilo interno", async () => {
+    const html = await readFile(join(pasta, "index.html"), "utf8");
+    expect(html).toContain('href="/assinatura-mac.css"');
+    const css = await readFile(join(pasta, "assinatura-mac.css"), "utf8");
+    const original = lerProduto().marca.assinatura;
+    if (!original) throw new Error("Assinatura ausente.");
+    const ler = (arquivo: string) => readFile(join(pasta, arquivo), "utf8");
+    const tracos = (svg: string) =>
+      svg.replace(/<style>[\s\S]*?<\/style>/, "").replace(/fill="[^"]+"/g, "");
+    const desenho = tracos(await ler(original));
+    for (const tema of ["claro", "grafite"]) {
+      const arquivo = `assinatura-${tema}.svg`;
+      expect(css).toContain(arquivo);
+      const svg = await ler(arquivo);
+      expect(svg).not.toContain("<style");
+      expect(tracos(svg)).toEqual(desenho);
+    }
   });
 
   it("copia o aviso de cada biblioteca de terceiro que leva", async () => {

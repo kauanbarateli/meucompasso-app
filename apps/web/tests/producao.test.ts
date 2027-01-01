@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { versaoAtual } from "../legal/textos.ts";
 
 const PRODUCAO = { NODE_ENV: "production" } as const;
 const EM_PROVA = { ...PRODUCAO, COMPILACAO_DE_PROVA: "1" };
@@ -125,7 +126,6 @@ it("a verificação de produção aponta credencial ausente somente pelo nome", 
         ARMAZENAMENTO_ORIGEM: "https://arquivos.invalid",
         ARMAZENAMENTO_REGIAO: "sintetica",
         ARMAZENAMENTO_BUCKET: "sintetico",
-        ARMAZENAMENTO_NOSNIFF: "1",
         ARMAZENAMENTO_CHAVE: "teste-chave-inofensiva",
         ARMAZENAMENTO_SEGREDO: "teste-segredo-inofensivo",
       },
@@ -139,33 +139,84 @@ it("a verificação de produção aponta credencial ausente somente pelo nome", 
   }
 });
 
-it.each([
-  {
-    caso: "sem compilação de prova, bloqueia com as pendências das cópias de segurança",
-    env: PRODUCAO,
-    status: 1,
-    mensagem: "Publicação bloqueada",
-  },
-  {
-    caso: "em compilação de prova, avisa das pendências das cópias de segurança e passa",
-    env: EM_PROVA,
-    status: 0,
-    mensagem: "Compilação de prova",
-  },
-])("$caso", ({ env, status, mensagem }) => {
-  const pasta = mkdtempSync(join(tmpdir(), "producao-privacidade-"));
+const APROVACOES = ["Aprovação da política de privacidade", "Aprovação dos termos de uso"];
+
+/**
+ * O verificador de verdade ao lado de textos sintéticos, para a trava ser provada com o
+ * repositório antes e depois da aprovação.
+ */
+function compilarCom(rascunho: boolean, pendentes: string[], env: NodeJS.ProcessEnv) {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-textos-"));
+  try {
+    const real = (caminho: string) => JSON.stringify(new URL(caminho, import.meta.url).href);
+    mkdirSync(join(pasta, "legal"));
+    mkdirSync(join(pasta, "servidor"));
+    writeFileSync(
+      join(pasta, "verificar-producao.mjs"),
+      readFileSync(new URL("../verificar-producao.mjs", import.meta.url), "utf8"),
+    );
+    writeFileSync(
+      join(pasta, "servidor", "configuracao-do-armazenamento.ts"),
+      `export { verificarArmazenamentoReal } from ${real("../servidor/configuracao-do-armazenamento.ts")};`,
+    );
+    writeFileSync(
+      join(pasta, "legal", "textos.ts"),
+      [
+        `import { pendenciasDePublicacao as conta, TEXTOS } from ${real("../legal/textos.ts")};`,
+        "const atual = (versoes, pendenciasDePublicacao) =>",
+        `  [{ ...versoes.at(-1), rascunho: ${rascunho}, pendenciasDePublicacao }];`,
+        "export const pendenciasDePublicacao = () => conta({",
+        `  privacidade: atual(TEXTOS.privacidade, ${JSON.stringify(pendentes)}),`,
+        "  termos: atual(TEXTOS.termos, []),",
+        "});",
+      ].join("\n"),
+    );
+    writeFileSync(join(pasta, "manifesto.json"), "{}");
+    return spawnSync(
+      process.execPath,
+      [join(pasta, "verificar-producao.mjs"), join(pasta, "manifesto.json")],
+      { encoding: "utf8", env },
+    );
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
+it("texto em rascunho barra a compilação de produção, e só a de prova passa, avisando", () => {
+  const barrada = compilarCom(true, [], PRODUCAO);
+  expect(barrada.status).toBe(1);
+  expect(barrada.stderr).toContain("Publicação bloqueada");
+  for (const nome of APROVACOES) expect(barrada.stderr).toContain(nome);
+
+  const prova = compilarCom(true, [], EM_PROVA);
+  expect(prova.status).toBe(0);
+  expect(prova.stderr).toContain("Compilação de prova");
+  for (const nome of APROVACOES) expect(prova.stderr).toContain(nome);
+});
+
+it("texto aprovado compila, e um campo por preencher ainda barra", () => {
+  expect(compilarCom(false, [], PRODUCAO).status).toBe(0);
+  const barrada = compilarCom(false, ["um campo por preencher"], PRODUCAO);
+  expect(barrada.status).toBe(1);
+  expect(barrada.stderr).toContain("um campo por preencher");
+  expect(barrada.stderr).not.toContain("Aprovação");
+});
+
+it("o repositório de hoje compila só se os dois textos estiverem aprovados", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-estado-"));
   try {
     const manifesto = join(pasta, "manifesto.json");
     writeFileSync(manifesto, "{}");
     const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
     const resultado = spawnSync(process.execPath, [script, manifesto], {
       encoding: "utf8",
-      env,
+      env: PRODUCAO,
     });
-    expect(resultado.status).toBe(status);
-    expect(resultado.stderr).toContain(mensagem);
-    expect(resultado.stderr).toContain("Fornecedor das cópias de segurança");
-    expect(resultado.stderr).toContain("País do processamento das cópias de segurança");
+    const emRascunho = [versaoAtual("privacidade"), versaoAtual("termos")].map((v) => v.rascunho);
+    expect(resultado.status).toBe(emRascunho.includes(true) ? 1 : 0);
+    for (const [i, nome] of APROVACOES.entries()) {
+      expect(resultado.stderr.includes(nome)).toBe(emRascunho[i]);
+    }
   } finally {
     rmSync(pasta, { recursive: true, force: true });
   }

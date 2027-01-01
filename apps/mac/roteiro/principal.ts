@@ -7,7 +7,9 @@ import "@app/ui/estilos.css";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { observarErrosDaInterface } from "@app/cliente/diagnostico";
 import { useProtegerRascunho } from "@app/cliente/interface";
+import { canalDoApp, relatarDiagnosticoDoMac } from "@app/cliente/mac";
 import type { AlteracaoDoArmazem, LinhaDoArmazem } from "@app/sync/armazem";
 import type { PedidoDeRecebimento } from "@app/sync/protocolo";
 import { criarServidorEmMemoria } from "@app/sync/servidor";
@@ -45,7 +47,20 @@ const lerAcesso = (): SituacaoSimulada => {
 };
 let segurarEnvio = false;
 let envioSegurado: (() => void) | undefined;
+// A cópia simples pode responder depois de a fila estar disponível, como na ponte nativa.
+let liberarCopia: () => void;
+const copiaPresa =
+  busca.has("segurarCopia") &&
+  new Promise<void>((resolve) => {
+    liberarCopia = resolve;
+  });
 const ponteSimulada = {
+  soltarCopia() {
+    if (copiaPresa) liberarCopia();
+  },
+  tamanhoDaFila() {
+    return [...linhasDoSync.keys()].filter((id) => id.startsWith("fila.")).length;
+  },
   segurarProximoEnvio() {
     segurarEnvio = true;
   },
@@ -57,6 +72,10 @@ const ponteSimulada = {
     envioSegurado = undefined;
   },
   semSessao: false,
+  /** A próxima entrada ou cadastro responde esta recusa. */
+  recusaDaEntrada: null as null | Record<string, unknown>,
+  /** A próxima entrada ou cadastro fica no caminho até ser cancelada. */
+  segurarEntrada: false,
   /** Vencido o prazo sem contato: o app cobre pedindo internet. */
   semContato: false,
   /** O que o app diz dos alertas deste Mac. */
@@ -74,6 +93,8 @@ const ponteSimulada = {
     abertas: 0,
   },
   semInternet: busca.get("semInternet") === "sim",
+  /** Depois de uma atualização do app, o Chaveiro nega a chave da cópia até a pessoa liberar. */
+  chaveTrancada: busca.get("chave")?.startsWith("trancada") ?? false,
   horaDoServico: busca.get("hora") ?? undefined,
   /** A entrada no navegador terminou com uma conta que não é a da tela. */
   entrouOutraConta: false,
@@ -95,6 +116,8 @@ const ponteSimulada = {
     sessionStorage.setItem("aceite-simulado", "pendente");
   },
 };
+/** A entrada segurada: chamar é o app a devolvendo cancelada. */
+let cancelarSegurada: (() => void) | undefined;
 const aceitePendente = () => {
   const guardado = sessionStorage.getItem("aceite-simulado");
   return guardado === "pendente" || (guardado !== "feito" && busca.get("aceite") === "pendente");
@@ -104,6 +127,7 @@ const horaDaCopia = busca.get("hora") ?? undefined;
 declare global {
   interface Window {
     ponteSimulada: typeof ponteSimulada;
+    avisosDeDiagnosticoDeProva: unknown[];
   }
 }
 window.ponteSimulada = ponteSimulada;
@@ -120,6 +144,17 @@ const servidorDoSync = criarServidorEmMemoria({
 const sessaoDoSync = servidorDoSync.abrirSessao("conta-a");
 const linhasDoSync = new Map<string, LinhaDoArmazem["valor"]>();
 let revisaoDoSync = idsDoSync.novo();
+/** Só no roteiro com dados sintéticos, o armazém sobrevive ao fechamento da página. */
+const guardarOArmazem = busca.get("armazem") === "persistente";
+const armazemGuardado = guardarOArmazem && localStorage.getItem("armazem-do-motor");
+if (armazemGuardado) {
+  const lido = JSON.parse(armazemGuardado) as {
+    revisao: typeof revisaoDoSync;
+    linhas: [string, LinhaDoArmazem["valor"]][];
+  };
+  revisaoDoSync = lido.revisao;
+  for (const [id, valor] of lido.linhas) linhasDoSync.set(id, valor);
+}
 // O emissor sintético do teste nativo dá validade de uma hora; a margem é de um minuto.
 let acessoSimuladoVence = Date.now() + 60 * 60_000;
 
@@ -132,11 +167,37 @@ type Mensagem =
         | "abrirAceite"
         | "abrirDriveGoogle"
         | "abrirAgendaGoogle"
-        | "abrirCriacaoDeConta";
+        | "abrirCriacaoDeConta"
+        | "abrirConfirmacaoDeEmail"
+        | "abrirConexoes";
     }
+  | { type: "entradaDoApp" }
+  | {
+      type: "conectarPorChave";
+      input: {
+        servico: string;
+        chave: string;
+        permissoes: string[];
+        reconectar?: string;
+        trazer?: true;
+      };
+    }
+  | { type: "diagnostico"; code: string; screen: string }
+  | { type: "entrarComSenha" | "criarConta"; input: { email: string; senha: string } }
+  | { type: "recuperarSenha"; input: { email: string } }
+  | { type: "abrirDocumento"; document: "termos" | "privacidade" }
   | {
       type: "copia";
-      action: "situacao" | "ler" | "recuperar" | "motorLer" | "motorGravar" | "motorReceber";
+      preferencia?: unknown;
+      action:
+        | "menuLer"
+        | "menuGuardar"
+        | "situacao"
+        | "ler"
+        | "recuperar"
+        | "motorLer"
+        | "motorGravar"
+        | "motorReceber";
       recebimento?: PedidoDeRecebimento;
       revisao?: string;
       mudancas?: AlteracaoDoArmazem[];
@@ -177,6 +238,10 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
     ponteSimulada.pedidosDeRede.push(mensagem.type === "copia" ? mensagem.action : mensagem.type);
   }
   const sobreOAcesso = { contract: "ponte-mac/v1", ok: true };
+  if (mensagem.type === "diagnostico") {
+    window.avisosDeDiagnosticoDeProva?.push({ code: mensagem.code, screen: mensagem.screen });
+    return sobreOAcesso;
+  }
   // Cada uma passa pelo `postMessage` de agora: o roteiro que intercepta uma consulta a alcança.
   if (mensagem.type === "consultarLote") {
     const { webkit } = window as unknown as {
@@ -209,8 +274,11 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
     location.replace("/?acesso=conectado");
   }
   // Cancelar depois de a entrada terminar não desfaz nada, como no app.
-  if (mensagem.type === "cancelarEntrada" && lerAcesso().status !== "conectado")
-    ponteSimulada.acessar({ status: "entrada" });
+  if (mensagem.type === "cancelarEntrada") {
+    cancelarSegurada?.();
+    cancelarSegurada = undefined;
+    if (lerAcesso().status !== "conectado") ponteSimulada.acessar({ status: "entrada" });
+  }
   if (
     [
       "acesso",
@@ -220,9 +288,48 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       "abrirDriveGoogle",
       "abrirAgendaGoogle",
       "abrirCriacaoDeConta",
+      "abrirConfirmacaoDeEmail",
+      "abrirConexoes",
     ].includes(mensagem.type)
   ) {
     return { ...sobreOAcesso, access: lerAcesso() };
+  }
+  // A entrada com a senha. A recusa tem o formato do contrato; o sucesso, o do acesso.
+  if (mensagem.type === "entradaDoApp") {
+    const textos = [
+      { documento: "termos", versao: 1 },
+      { documento: "privacidade", versao: 1 },
+    ];
+    const envio = busca.get("envio") === "desligado" && { envio: "desligado" };
+    const data = { cadastro: busca.get("cadastro") ?? "aberto", textos, ...envio };
+    return { ...sobreOAcesso, data };
+  }
+  if (mensagem.type === "entrarComSenha" || mensagem.type === "criarConta") {
+    if (ponteSimulada.segurarEntrada) {
+      ponteSimulada.segurarEntrada = false;
+      await new Promise<void>((cancelada) => {
+        cancelarSegurada = cancelada;
+      });
+      return { ...sobreOAcesso, access: { status: "entrada" } };
+    }
+    const marcada = ponteSimulada.recusaDaEntrada;
+    ponteSimulada.recusaDaEntrada = null;
+    if (marcada) return { contract: "ponte-mac/v1", ok: false, error: marcada };
+    const recusa =
+      mensagem.input.senha === "senha sintética errada"
+        ? { code: "credenciais", message: "E-mail ou senha incorretos." }
+        : mensagem.input.email === "repetida@exemplo.invalid"
+          ? { code: "email_em_uso", message: "Este e-mail já tem uma conta." }
+          : null;
+    if (recusa) return { contract: "ponte-mac/v1", ok: false, error: recusa };
+    ponteSimulada.acessar({ status: "conectado" });
+    return { ...sobreOAcesso, access: lerAcesso() };
+  }
+  if (mensagem.type === "recuperarSenha") return { ...sobreOAcesso };
+  // Como no app: com a senha a caminho, qualquer resposta sobre o acesso diz "entrando".
+  if (mensagem.type === "abrirDocumento") {
+    const access = cancelarSegurada ? { status: "entrando" } : lerAcesso();
+    return { ...sobreOAcesso, access };
   }
   if (mensagem.type === "alertas") {
     const { alertas } = ponteSimulada;
@@ -257,6 +364,36 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
     return { ...sobreOAcesso, data: { pendencias: saiu ? 0 : pendencias, saiu } };
   }
   if (mensagem.type === "copia") {
+    if (ponteSimulada.chaveTrancada) {
+      // Como no app: sem a chave, o motor não abre e a casca diz que a chave está bloqueada.
+      const comFila = busca.get("chave") === "trancada-com-fila";
+      if (mensagem.action === "recuperar") ponteSimulada.chaveTrancada = false;
+      else {
+        const falhar = (code: string) => ({
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code, message: "A cópia deste Mac está trancada." },
+        });
+        if (mensagem.action?.startsWith("motor"))
+          return falhar(comFila ? "copia_trancada_com_fila" : "copia_trancada");
+        if (mensagem.action === "situacao" || mensagem.action === "ler")
+          return {
+            ...sobreOAcesso,
+            data: { situacao: "chave_bloqueada", pendencias: comFila ? 1 : 0 },
+          };
+        return falhar("sem_resposta");
+      }
+    }
+    if (mensagem.action === "menuGuardar") {
+      sessionStorage.setItem("menu-da-copia", JSON.stringify(mensagem.preferencia));
+      return { ...sobreOAcesso, data: null };
+    }
+    if (mensagem.action === "menuLer") {
+      return {
+        ...sobreOAcesso,
+        data: JSON.parse(sessionStorage.getItem("menu-da-copia") ?? "null"),
+      };
+    }
     if (busca.has("consumo") && mensagem.action === "motorLer")
       return {
         ...sobreOAcesso,
@@ -291,6 +428,11 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
         }
       }
       revisaoDoSync = idsDoSync.novo();
+      if (guardarOArmazem)
+        localStorage.setItem(
+          "armazem-do-motor",
+          JSON.stringify({ revisao: revisaoDoSync, linhas: [...linhasDoSync] }),
+        );
       return { ...sobreOAcesso, data: { revisao: revisaoDoSync } };
     }
     if (busca.has("consumo") && mensagem.action === "motorReceber" && mensagem.recebimento) {
@@ -318,24 +460,28 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       ? { situacao: "dados_de", hora }
       : { situacao: "ao_vivo" };
     if (mensagem.action !== "ler") return { ...sobreOAcesso, data: situacao };
+    if (copiaPresa) await copiaPresa;
     return {
       ...sobreOAcesso,
       data: {
         leitura: "1d9f1dbc-36fe-4586-96ba-b231c38f2952",
         hora,
         fuso: "America/Sao_Paulo",
-        tarefas: [
-          {
-            id: "01990000-0000-7000-8000-000000000011",
-            version: 1,
-            title: "Tarefa guardada neste Mac",
-            description: "Descrição sintética",
-            due_on: "2026-01-01",
-            due_time: null,
-            status: "open",
-            completed_at: null,
-          },
-        ],
+        // A tarefa pendente ainda não faz parte da cópia confirmada.
+        tarefas: guardarOArmazem
+          ? []
+          : [
+              {
+                id: "01990000-0000-7000-8000-000000000011",
+                version: 1,
+                title: "Tarefa guardada neste Mac",
+                description: "Descrição sintética",
+                due_on: "2026-01-01",
+                due_time: null,
+                status: "open",
+                completed_at: null,
+              },
+            ],
         proxima: null,
       },
     };
@@ -363,12 +509,21 @@ async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, un
       throw new FalhaDeDados("sem_internet", "Sem internet. Confira a conexão e tente de novo.");
     }
     if (mensagem.type === "consultar") {
+      // Só a primeira resposta da Agenda chega atrasada, como na abertura com rede lenta.
+      if (mensagem.name === "agendaDoSeuDia" && busca.has("agendaLenta")) {
+        busca.delete("agendaLenta");
+        await new Promise((pronto) => setTimeout(pronto, 1_500));
+      }
       return { ...feito, data: await servico.consultar(mensagem.name, mensagem.params) };
     }
     if (mensagem.type === "preverExtrato") {
       if (!servico.consultarComCorpo)
         throw new FalhaDeDados("nao_encontrado", "Sem prévia sintética.");
       return { ...feito, data: await servico.consultarComCorpo("extratos/previa", mensagem.body) };
+    }
+    // Este serviço simulado não tem cofre: o roteiro que conecta uma chave responde no lugar.
+    if (mensagem.type === "conectarPorChave") {
+      throw new FalhaDeDados("servico_indisponivel", "Serviço indisponível.");
     }
     if (mensagem.type !== "enviar") throw new Error(mensagem.type);
     const receipt = await servico.enviar(mensagem.operation);
@@ -408,6 +563,17 @@ Object.assign(window, {
   },
 });
 
+// Como no `principal.tsx` do app, a falha de uma parte da tela vai ao diagnóstico pela ponte.
+if (busca.has("diagnosticoDeProva")) {
+  window.avisosDeDiagnosticoDeProva = [];
+  const canal = canalDoApp();
+  observarErrosDaInterface(
+    new EventTarget(),
+    () => "painel",
+    (aviso) => relatarDiagnosticoDoMac(canal, aviso),
+  );
+}
+
 /** Uma tela com texto protegido e nenhuma janela aberta. */
 function TelaDeTexto() {
   const [texto, setTexto] = useState("");
@@ -435,7 +601,7 @@ const telasComAcoes =
       ? { ...tela, Tela: () => createElement(AcoesDeTarefasDeProva, { modo: modoDasAcoes }) }
       : tela,
   );
-const raiz = document.getElementById("raiz");
+const raiz = document.getElementById("app-mac");
 if (raiz && pedidas.has("cor6")) {
   void import("./cor6-harness.tsx").then(({ Cor6Harness, Mc06Harness }) => {
     createRoot(raiz).render(
@@ -450,9 +616,10 @@ if (raiz && pedidas.has("cor6")) {
       ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
       ...(pedidas.has("telaDeTexto") && {
         telas: [
-          ...TELAS,
+          // A lista de destinos é fechada. Só neste cenário, Notas abre o editor de prova.
+          ...TELAS.filter((tela) => tela.id !== "notas"),
           {
-            id: "texto",
+            id: "notas",
             titulo: "Texto de prova",
             endereco: "/texto",
             icone: "lista" as const,

@@ -4,10 +4,11 @@ import WebKit
 /// Uma janela e um identificador por rascunho; o texto nunca vai ao armazenamento nativo.
 @MainActor
 final class JanelaDeCaptura: NSObject, NSWindowDelegate {
+    private static let semChave = "Falta liberar a chave da cópia deste Mac, em Ajustes."
     private weak var casca: Casca?
     private let janela: NSWindow
     let texto = NSTextView()
-    private let aviso = NSTextField(labelWithString: "")
+    let aviso = NSTextField(labelWithString: "")
     private let salvar = NSButton(title: "Guardar", target: nil, action: nil)
     private var titular: String?
     private var identificador = UUID().uuidString.lowercased()
@@ -56,13 +57,14 @@ final class JanelaDeCaptura: NSObject, NSWindowDelegate {
     }
 
     func abrir() {
-        guard let casca, let conta = casca.conta, !casca.resumoBloqueado, !casca.terminandoSaida else {
+        guard let casca, let conta = casca.conta, !casca.resumoBloqueado || casca.chaveDaCopiaPresa,
+              !casca.terminandoSaida else {
             casca?.abrirEntradaDaCaptura?()
             return
         }
         if titular != conta { limpar(); titular = conta }
         anterior = NSWorkspace.shared.frontmostApplication
-        if texto.isEditable { aviso.stringValue = "" }
+        if texto.isEditable { aviso.stringValue = casca.resumoBloqueado ? Self.semChave : "" }
         janela.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         janela.makeFirstResponder(texto)
@@ -109,9 +111,11 @@ final class JanelaDeCaptura: NSObject, NSWindowDelegate {
         return alerta.runModal() == .alertSecondButtonReturn
     }
 
-    @objc private func guardar() {
-        guard let casca, let titular, casca.conta == titular, !casca.resumoBloqueado,
+    @objc func guardar() {
+        guard let casca, let titular, casca.conta == titular,
+              !casca.resumoBloqueado || casca.chaveDaCopiaPresa,
               !casca.terminandoSaida else { bloquear(); casca?.abrirEntradaDaCaptura?(); return }
+        guard !casca.resumoBloqueado else { aviso.stringValue = Self.semChave; return }
         let escrito = texto.string
         guard !escrito.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             aviso.stringValue = "Escreva algo para guardar."; return
@@ -138,8 +142,12 @@ final class JanelaDeCaptura: NSObject, NSWindowDelegate {
             prazo.invalidate()
             self.salvar.isEnabled = true
             self.texto.isEditable = true
-            guard casca.webView === pagina, casca.conta == titular, !casca.resumoBloqueado,
-                  !casca.terminandoSaida, (try? resposta.get()) as? Bool == true else {
+            let atual = casca.webView === pagina && casca.conta == titular && !casca.terminandoSaida
+            if atual, (try? resposta.get()) as? String == "copia_trancada" {
+                self.aviso.stringValue = Self.semChave
+                return
+            }
+            guard atual, !casca.resumoBloqueado, (try? resposta.get()) as? Bool == true else {
                 self.aviso.stringValue = "Não foi possível confirmar a guarda. Seu texto continua aqui."
                 return
             }

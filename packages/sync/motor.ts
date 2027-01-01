@@ -785,6 +785,23 @@ export function criarMotor({
       return;
     }
     const entrada = acaoDe(pendencia.comando.command);
+    // A criação que já tinha chegado, reenviada depois de o recibo ser apagado, volta recusada
+    // porque o identificador existe. Com a cópia trazendo o mesmo conteúdo, está salva. Com algo do
+    // registro atrás dela na fila, fica: o que a cita só tem saída pelo cartão dela.
+    if (entrada.acao === "criar" && recibo.result === "rejected" && recibo.code === "invalido") {
+      const { entity_id, operation_id, changes } = pendencia.comando;
+      const salvo = tx.registro(entity_id, pendencia.type)?.fields;
+      if (
+        doRegistro(tx, entity_id, pendencia.type).length === 1 &&
+        salvo &&
+        Object.entries(changes).every(
+          ([campo, { next }]) => JSON.stringify(salvo[campo] ?? null) === JSON.stringify(next),
+        )
+      ) {
+        tx.retirar(operation_id);
+        return;
+      }
+    }
     const semGravar = entrada.acao === "criar" ? undefined : entrada.semGravar;
     if (semGravar && recibo.result === "applied" && recibo.change_number === null) {
       pendencia.estado = "corrigir";
@@ -1441,7 +1458,13 @@ export function criarMotor({
       const aSair = vivas.filter((p) => p.estado !== "recebido");
       const marcos = tx.marcos();
       const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos, naFila));
-      if (comoNova || correcoes || !mesmas) {
+      // Excluir assim mesmo: o que o serviço recusou como inválido, ou como outro conteúdo sob o
+      // mesmo identificador, sairia igual, seria recusado de novo e seguraria a exclusão.
+      const recusadaNaFrente =
+        comExclusao &&
+        (presa.estado === "atencao" || presa.recusa?.code === "conflito_de_recibo") &&
+        acaoDe(presa.comando.command).acao !== "excluir";
+      if (comoNova || correcoes || !mesmas || recusadaNaFrente) {
         const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
         const camposExibidos =
           presa.estado === "conflito"

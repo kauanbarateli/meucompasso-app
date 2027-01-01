@@ -1,7 +1,8 @@
 import { identificador } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
 import { ProvedorDoCliente } from "@app/cliente/interface";
-import { AvisoDeEmailPendente } from "@app/conta/interface";
+import { AvisoDeEmailPendente, CriarConta, RecuperarSenha } from "@app/conta/interface";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -70,11 +71,36 @@ describe("aviso de e-mail por confirmar", () => {
   });
 });
 
-describe("conexões no ambiente de uso", () => {
-  const linha = "sem conta de verdade";
-  const conexoes = (ligado: boolean) =>
+describe("sem envio de e-mail, as telas não prometem mensagem", () => {
+  const tela = (semEmail: boolean, conteudo: ReactNode) =>
     renderToStaticMarkup(
-      <AmbienteDeUso ligado={ligado}>
+      <AmbienteDeUso ligado={false} semEmail={semEmail}>
+        {conteudo}
+      </AmbienteDeUso>,
+    );
+  const promessa = "Vamos enviar um link de confirmação.";
+
+  it("criar conta só promete o link quando há envio", () => {
+    const criar = <CriarConta marca="Marca" textos={{}} documentos={null} criar={async () => {}} />;
+    expect(tela(false, criar)).toContain(promessa);
+    expect(tela(true, criar)).not.toContain(promessa);
+    expect(tela(true, criar)).toContain("Use um e-mail ao qual você tenha acesso.");
+  });
+
+  it("esqueci a senha diz antes de a pessoa preencher", () => {
+    const esqueci = <RecuperarSenha marca="Marca" pedirLink={async () => {}} />;
+    expect(tela(false, esqueci)).toContain("Recupere seu acesso");
+    expect(tela(false, esqueci)).toContain("<input");
+    expect(tela(true, esqueci)).toContain("Ainda não enviamos e-mail");
+    expect(tela(true, esqueci)).not.toContain("<input");
+  });
+});
+
+describe("conexões no ambiente de uso", () => {
+  const linha = "o Google daqui é simulado";
+  const conexoes = (ligado: boolean, google = false) =>
+    renderToStaticMarkup(
+      <AmbienteDeUso ligado={ligado} google={google}>
         <AvisoDeEnsaioDasConexoes />
       </AmbienteDeUso>,
     );
@@ -82,5 +108,16 @@ describe("conexões no ambiente de uso", () => {
   it("diz que é um ensaio só no ambiente de uso", () => {
     expect(conexoes(true)).toContain(linha);
     expect(conexoes(false)).toBe("");
+  });
+
+  it("com o Google simulado ou de verdade, diz que o ClickUp muda de verdade", () => {
+    for (const google of [false, true])
+      expect(conexoes(true, google)).toContain("uma alteração confirmada muda o seu ClickUp");
+  });
+
+  it("com o Google de verdade ligado, não diz que ele é simulado", () => {
+    expect(conexoes(true, true)).not.toContain(linha);
+    expect(conexoes(true, true)).toContain("o Google daqui é de verdade");
+    expect(conexoes(false, true)).toBe("");
   });
 });

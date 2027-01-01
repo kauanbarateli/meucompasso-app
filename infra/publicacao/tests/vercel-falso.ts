@@ -75,7 +75,7 @@ export interface Chamada {
   variaveis: string[];
 }
 
-type Rota = "alias" | "deployment" | "project";
+type Rota = "alias" | "deployment" | "project" | "env";
 
 interface Pedido {
   type: "promote" | "rollback";
@@ -403,10 +403,11 @@ export async function vercelFalso({
     if (organizacao.startsWith("team_") && url.searchParams.get("teamId") !== organizacao) {
       return recusar(403, "forbidden", "Not authorized");
     }
-    const [, , rota, ref = ""] = url.pathname.split("/");
+    const [, , rota, ref = "", parte] = url.pathname.split("/");
     const procurado = decodeURIComponent(ref);
     const nomes: Record<string, Rota> = { aliases: "alias", deployments: "deployment" };
-    const trocada = trocadas.get(nomes[rota ?? ""] ?? "project");
+    const qual: Rota = parte === "env" ? "env" : (nomes[rota ?? ""] ?? "project");
+    const trocada = trocadas.get(qual);
     if (trocada === "mudo") return;
     if (trocada) return void resposta.writeHead(trocada.status).end(trocada.corpo);
     if (rota === "aliases") {
@@ -419,6 +420,15 @@ export async function vercelFalso({
         return recusar(404, "not_found", "The alias was not found");
       }
       return responder(200, { alias: procurado, deploymentId: atual.id, projectId: atual.projeto });
+    }
+    if (qual === "env") {
+      if (!historicos.has(procurado)) return recusar(404, "not_found", "Project not found");
+      const envs = Object.keys(variaveisDe.get(procurado) ?? {}).map((key) => ({
+        key,
+        type: "sensitive",
+        target: ["production"],
+      }));
+      return responder(200, { envs });
     }
     if (rota === "projects") {
       if (!historicos.has(procurado)) return recusar(404, "not_found", "Project not found");
@@ -457,6 +467,9 @@ export async function vercelFalso({
     implantacoes,
     noAr,
     variaveis: (projeto: string) => variaveisDe.get(projeto) ?? {},
+    /** Como quem cola uma variável direto no painel, fora do comando. */
+    colar: (projeto: string, nome: string, valor: string) =>
+      void variaveisDe.set(projeto, { ...variaveisDe.get(projeto), [nome]: valor }),
     falhar: (passo: Passo, mensagem = `falha simulada em ${passo}`) => falhas.set(passo, mensagem),
     /** Daqui em diante essa leitura da API responde isto. */
     responder: (rota: Rota, resposta: Resposta) => trocadas.set(rota, resposta),

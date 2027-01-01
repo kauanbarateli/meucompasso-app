@@ -73,7 +73,7 @@ test("autoriza os dois serviços, retorna com foco e desconecta a conta escolhid
   await expect(tarefas).toContainText("Confirmar alterações");
   const primeira = await agenda.boundingBox();
   const segunda = await tarefas.boundingBox();
-  expect(primeira?.width).toBe(660);
+  expect(primeira?.width).toBe(640);
   expect(primeira?.height).toBe(102);
   expect((segunda?.y ?? 0) - (primeira?.y ?? 0)).toBe(107);
   await capturar(page, "contas");
@@ -269,4 +269,54 @@ test("só o provedor escolhido indica a espera da autorização", async ({ page 
   }
   await expect(tarefas).toBeEnabled();
   await expect(seletor.getByRole("status")).toBeEmpty();
+});
+
+test("mostra o motivo que o servidor manda quando o serviço não abre", async ({ page }) => {
+  await entrar(page, await criarConta());
+  await page.goto(DESTINO);
+  await secao(page).getByRole("button", { name: "Conectar serviço" }).click();
+  const seletor = page.getByRole("dialog", { name: "Conectar serviço" });
+  const mensagem = "Muitas tentativas de conexão em pouco tempo. Aguarde alguns minutos.";
+  await page.route("**/api/conexoes/agenda-simulada/autorizar", (rota) =>
+    rota.fulfill({
+      status: 429,
+      json: { error: { code: "muitas_tentativas", message: mensagem } },
+    }),
+  );
+
+  await seletor.getByRole("button", { name: "Agenda simulada", exact: true }).click();
+
+  await expect(seletor.getByRole("alert")).toContainText(mensagem);
+});
+
+test("conta do Google sem acesso diz o que houve mesmo sem o motivo", async ({ page }) => {
+  await entrar(page, await criarConta());
+  const google = {
+    servico: "google",
+    nome: "Google",
+    descricao: "Agenda",
+    icone: "calendar-days",
+  } as const;
+  const conta: Contas["conexoes"][number] = {
+    ...google,
+    id: "00000000-0000-4000-8000-000000000001",
+    version: 1,
+    rotulo: "Conta 1",
+    situacao: "precisa_reconectar",
+    motivo: null,
+    acesso: null,
+    permissoes: [],
+    conectadaEm: "2026-12-26T11:00:00.000Z",
+    atualizadaEm: null,
+  };
+  await page.route("**/api/v1/consultas/contasConectadas", (rota) =>
+    rota.fulfill({ json: { data: { servicos: [google], conexoes: [conta], conectando: [] } } }),
+  );
+  await page.goto(DESTINO);
+
+  await secao(page)
+    .getByRole("button", { name: /Google · Conta 1/ })
+    .click();
+
+  await expect(page.getByRole("dialog").getByText(/O acesso venceu ou foi retirado/)).toBeVisible();
 });

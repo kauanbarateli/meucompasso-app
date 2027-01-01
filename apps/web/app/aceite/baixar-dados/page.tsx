@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { aceitePendente } from "../../../servidor/aceite.ts";
 import { BaixarDadosDaConta } from "../../../telas/baixar-dados.tsx";
-import "../../../telas/entrada.css";
+import "@app/ui/entrada.css";
 
 export const metadata = { title: "Baixar meus dados" };
 

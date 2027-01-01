@@ -95,6 +95,22 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/pt-BR.lproj"
 cp "$binario" "$app/Contents/MacOS/$arquivo"
 cp -R "$raiz/dist/mac/pacote" "$app/Contents/Resources/pacote"
 
+# O ícone sai do PNG gerado do desenho que o produto.json aponta. O app de ensaio e o de teste
+# levam o mesmo símbolo em placa clara, para ninguém os confundir com o de verdade.
+desenho="$(ler "$produto" brand.icon 2>/dev/null || ler "$raiz/produto.json" brand.icon)"
+imagem="$raiz/apps/web/public/${desenho#./}"
+imagem="${imagem%.svg}.png"
+[ -z "$ensaio$teste" ] || imagem="$raiz/apps/mac/icone-de-teste.png"
+tamanhos="$(mktemp -d)"
+mkdir "$tamanhos/icone.iconset"
+for lado in 16 32 128 256 512; do
+  sips -z "$lado" "$lado" "$imagem" --out "$tamanhos/icone.iconset/icon_${lado}x$lado.png" >/dev/null
+  sips -z $((lado * 2)) $((lado * 2)) "$imagem" \
+    --out "$tamanhos/icone.iconset/icon_${lado}x$lado@2x.png" >/dev/null
+done
+iconutil -c icns -o "$app/Contents/Resources/icone.icns" "$tamanhos/icone.iconset"
+rm -rf "$tamanhos"
+
 info="$app/Contents/Info.plist"
 plutil -create xml1 "$info"
 texto() { plutil -insert "$1" -string "$2" "$info"; }
@@ -110,6 +126,7 @@ texto CFBundleShortVersionString "${versao:-$(ler "$identidade" versao)}"
 texto CFBundleVersion "${compilacao:-$(ler "$identidade" compilacao)}"
 texto LSMinimumSystemVersion "$(ler "$identidade" sistemaMinimo)"
 texto NSPrincipalClass NSApplication
+texto CFBundleIconFile icone
 # A assinatura do pacote fixa o destino. O serviço nunca escolhe outra origem ou bucket.
 if [ -n "${ARMAZENAMENTO_ORIGEM:-}" ] && [ -n "${ARMAZENAMENTO_BUCKET:-}" ]; then
   texto OrigemDoArmazenamento "$ARMAZENAMENTO_ORIGEM"

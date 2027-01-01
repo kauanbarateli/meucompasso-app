@@ -182,7 +182,7 @@ test("o filtro por conta funciona pelo teclado, esconde a conta e diz quando nad
   await expect(pessoal).toBeVisible();
   await expect(trabalho).toBeVisible();
 
-  const contas = page.getByRole("button", { name: "Contas", exact: true });
+  const contas = page.getByRole("button", { name: "Calendários", exact: true });
   await expect(contas).toHaveAttribute("aria-expanded", "false");
   await contas.focus();
   await page.keyboard.press("Enter");
@@ -205,9 +205,7 @@ test("o filtro por conta funciona pelo teclado, esconde a conta e diz quando nad
   const proprios = lista.getByRole("checkbox").first();
   await proprios.uncheck();
   await lista.getByRole("checkbox", { name: "Conta pessoal" }).uncheck();
-  await expect(
-    page.getByText("Nenhuma conta selecionada. Escolha uma conta para ver compromissos."),
-  ).toBeVisible();
+  await expect(page.getByText("Nenhuma conta selecionada.")).toBeVisible();
 });
 
 test("uma leitura antiga não desfaz a escolha nova enquanto o serviço confirma", async ({
@@ -222,7 +220,7 @@ test("uma leitura antiga não desfaz a escolha nova enquanto o serviço confirma
   await expect(
     page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Contas", exact: true }).click();
+  await page.getByRole("button", { name: "Calendários", exact: true }).click();
   const conta = page.getByRole("checkbox", { name: "Conta de trabalho" });
   const leituraIniciada = Promise.withResolvers<void>();
   const liberarLeitura = Promise.withResolvers<void>();
@@ -267,7 +265,7 @@ test("uma recusa explícita devolve a marca anterior e avisa", async ({ page, ap
   await expect(
     page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Contas", exact: true }).click();
+  await page.getByRole("button", { name: "Calendários", exact: true }).click();
   guardado.recusarProximo = true;
   await page.getByRole("checkbox", { name: "Conta de trabalho" }).click();
   await expect(
@@ -698,12 +696,21 @@ test("criação e alteração no Google preservam texto ao pedir saída", async 
   await app.abrir();
   await comDuasContas(page, true);
   await page.getByRole("link", { name: "Agenda", exact: true }).click();
-  const novo = page.getByRole("button", { name: "Novo evento no Google" });
-  await novo.click();
+  const novo = page.getByRole("button", { name: /^Novo evento/ });
+  await expect(novo).toHaveCount(1);
+  // O botão já aparece enquanto a semana ainda não informou os calendários disponíveis.
+  await expect(novo).toBeEnabled();
+  await expect(novo).toHaveAttribute("aria-expanded", "false");
+  const google = page.getByRole("button", { name: "Google Agenda", exact: true });
+  await novo.press("Enter");
+  await expect(novo).toHaveAttribute("aria-expanded", "true");
+  await google.press("Enter");
   const criar = page.getByRole("dialog", { name: "Criar evento no Google" });
+  await expect(criar).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(criar).toHaveCount(0);
   await novo.click();
+  await google.click();
   const diaInteiro = criar.getByRole("checkbox", { name: "Dia inteiro" });
   await diaInteiro.check();
   await page.keyboard.press("Escape");
@@ -756,3 +763,84 @@ test("criação e alteração no Google preservam texto ao pedir saída", async 
   await alterar.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(alterar).toHaveCount(0);
 });
+
+for (const caso of [
+  { motivo: "rate_limited", estado: "proposed", texto: "pediu para esperar" },
+  { motivo: "not_applied", estado: "proposed", texto: "Nada mudou" },
+  { motivo: "confirmation_expired", estado: "proposed", texto: "Passaram 10 minutos" },
+  { motivo: "no_permission", estado: "refused", texto: "não permite mais alterar" },
+  { motivo: "version_changed", estado: "proposed", texto: "mudou no Google" },
+] as const) {
+  test(`Agenda explica ${caso.motivo} na confirmação`, async ({ page, app, casca }) => {
+    test.skip(casca !== "next", "O roteiro simula a operação externa na API web.");
+    const id = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d02";
+    await page.route("**/api/v1/consultas/leituraAgendaGoogle*", (rota) =>
+      rota.fulfill({
+        json: {
+          data: {
+            etag: "versao-sintetica",
+            descricao: "",
+            titulo: "Consulta sintética",
+            inicio: "2027-03-16T13:00:00Z",
+            fim: "2027-03-16T17:00:00Z",
+            local: null,
+            selo: "sintetico",
+            resumo: "",
+            conta: "Conta pessoal",
+            calendario: "Agenda",
+            convidadosIncompletos: false,
+            convidados: [],
+            operacao: { id, situacao: caso.estado },
+          },
+        },
+      }),
+    );
+    await page.route("**/api/v1/consultas/detalheDaOperacao*", (rota) =>
+      rota.fulfill({
+        json: {
+          data: {
+            id,
+            version: 1,
+            status: caso.estado,
+            reason: caso.motivo,
+            seal: "selo-sintetico",
+            expired: caso.motivo === "confirmation_expired",
+            checking: false,
+            can_repropose: false,
+            repropose_from: null,
+            content: {
+              title: "Consulta sintética",
+              action: "Salvar alteração",
+              account: "Conta pessoal",
+              destination: "Agenda",
+              consequence: "O horário será alterado.",
+              observed_version: "versao-sintetica",
+              changes: [
+                { field: "start", before: "2027-03-16T13:00:00Z", after: "2027-03-16T14:00:00Z" },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    await app.abrir();
+    await comDuasContas(page, true);
+    await page.getByRole("link", { name: "Agenda", exact: true }).click();
+    await page.getByRole("button", { name: /Consulta sintética.*Conta pessoal/ }).click();
+    await page
+      .getByRole("dialog", { name: "Consulta sintética" })
+      .getByRole("button", { name: "Alterar no Google" })
+      .click();
+    const edicao = page.getByRole("dialog", { name: "Alterar evento no Google" });
+    await edicao.getByRole("button", { name: "Abrir edição" }).click();
+    const confirmacao = page.getByRole("dialog", { name: "Conferir alteração" });
+    await expect(confirmacao).toContainText(caso.texto);
+    if (caso.motivo === "version_changed") {
+      await expect(confirmacao).toContainText("Fim");
+      await expect(confirmacao).toContainText("14:00");
+    }
+    if (caso.motivo === "confirmation_expired") {
+      await expect(confirmacao.getByRole("button", { name: "Conferir de novo" })).toBeVisible();
+    }
+  });
+}

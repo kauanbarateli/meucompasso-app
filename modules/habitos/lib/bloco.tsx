@@ -2,10 +2,10 @@
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { useId } from "react";
+import { CartaoDoHabito } from "./cartao.tsx";
 import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
 import { NovoHabito, useAbertura } from "./janelas.tsx";
-import { Avisos, CaixaDoDia, ENDERECO, Pendencias, SemLeitura, TITULO } from "./pecas.tsx";
-import { comecaEm, DIAS, INICIAIS } from "./textos.ts";
+import { Avisos, ENDERECO, Pendencias, SemLeitura, TITULO } from "./pecas.tsx";
 import { CONSULTA, useRotina } from "./usar-rotina.ts";
 
 export function HabitosDoPainel() {
@@ -28,16 +28,39 @@ export function HabitosDoPainel() {
   const motivo = useId();
   const { semInternet } = useHabitosNoMac();
   const { navegacao } = useCliente();
-  if (!rotina) {
+  const verHabitos = (
+    <a
+      href={ENDERECO}
+      className="botao botao--suave botao-icone"
+      aria-label="Ver hábitos"
+      onClick={(evento) => {
+        // Com tecla de abrir em outra aba, quem decide é o navegador.
+        if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+        evento.preventDefault();
+        navegacao.irPara(ENDERECO);
+      }}
+    >
+      <Icone nome="seta-diagonal" tamanho={17} />
+    </a>
+  );
+  if (!rotina || semPermissao) {
     return erro ? (
       <SemLeitura titulo={TITULO} semPermissao={semPermissao} tentarDeNovo={tentarDeNovo} />
     ) : (
-      <Bloco titulo={TITULO} icone="alvo" className="habitos-do-painel">
-        <Esqueleto rotulo="Carregando hábitos…" />
+      <Bloco titulo={TITULO} icone="alvo" className="habitos-do-painel" acao={verHabitos}>
+        <Esqueleto
+          rotulo="Carregando hábitos…"
+          modelo={
+            <div className="habitos-vazio">
+              <p>Nenhum hábito ainda.</p>
+              <Botao variante="suave">Novo hábito</Botao>
+            </div>
+          }
+        />
       </Bloco>
     );
   }
-  const dias = rotina.habitos[0]?.dias ?? [];
+  const { feitos, total } = rotina.meta;
   return (
     <>
       <Bloco
@@ -45,19 +68,14 @@ export function HabitosDoPainel() {
         icone="alvo"
         className="habitos-do-painel"
         acao={
-          <a
-            href={ENDERECO}
-            className="botao botao--suave botao-icone"
-            aria-label="Ver hábitos"
-            onClick={(evento) => {
-              // Com tecla de abrir em outra aba, quem decide é o navegador.
-              if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
-              evento.preventDefault();
-              navegacao.irPara(ENDERECO);
-            }}
-          >
-            <Icone nome="seta-diagonal" tamanho={17} />
-          </a>
+          <>
+            {rotina.habitos.length > 0 && (
+              <span className="habitos-andamento">
+                {total ? `${feitos} de ${total} na semana` : "Sem meta nesta semana"}
+              </span>
+            )}
+            {verHabitos}
+          </>
         }
       >
         <Avisos
@@ -81,53 +99,17 @@ export function HabitosDoPainel() {
             </Botao>
           </div>
         ) : (
-          <table className="habitos-lista" aria-label={TITULO}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="leitor">Hábito</span>
-                </th>
-                {dias.map(({ dia }, posicao) => (
-                  <th
-                    key={dia}
-                    scope="col"
-                    className={`habitos-lista-dia${dia === rotina.hoje ? " habitos-coluna--hoje" : ""}`}
-                  >
-                    <span aria-hidden="true">{INICIAIS[posicao]}</span>
-                    <span className="leitor">{DIAS[posicao]}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rotina.habitos.map((habito) => (
-                <tr key={habito.id} className="habitos-lista-linha">
-                  <th scope="row" className="habitos-lista-habito">
-                    {habito.nome}
-                    {habito.pausado ? (
-                      <span className="habito-frequencia">Pausado</span>
-                    ) : (
-                      habito.comecaEm && (
-                        <span className="habito-frequencia">{comecaEm(habito.comecaEm)}</span>
-                      )
-                    )}
-                  </th>
-                  {habito.dias.map((dia) => (
-                    <td key={dia.dia} className="habitos-lista-celula">
-                      <CaixaDoDia
-                        habito={habito}
-                        dia={dia}
-                        hoje={rotina.hoje}
-                        // No Painel, só o dia de hoje muda.
-                        podeMudar={dia.dia === rotina.hoje}
-                        marcar={marcar}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="habitos-mosaico" aria-label={TITULO}>
+            {rotina.habitos.map((habito, indice) => (
+              <CartaoDoHabito
+                key={habito.id}
+                habito={habito}
+                hoje={rotina.hoje}
+                ilustrado={indice < 4}
+                marcar={marcar}
+              />
+            ))}
+          </ul>
         )}
       </Bloco>
       {criando && (

@@ -1,16 +1,26 @@
 "use client";
 
 import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
-import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arquivos/interface";
+import {
+  type LugarDoDrive,
+  type PortaDeArquivos,
+  TelaDoDrive,
+  tamanhoNoPainel,
+} from "@app/arquivos/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
+import {
+  substituirEndereco,
+  useCliente,
+  useConsulta,
+  useJanelaAberta,
+} from "@app/cliente/interface";
 import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { useAreas } from "@app/painel/interface";
 import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
 import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ENDERECOS } from "./enderecos.ts";
 
 const MUDANCA = "drive:navegacao";
@@ -128,7 +138,9 @@ export function criarPorta(conta: string): PortaDeArquivos {
 }
 
 export function DriveWeb() {
-  const { dados } = useCliente();
+  const { dados, navegacao } = useCliente();
+  const navegacaoAtual = useRef(navegacao);
+  navegacaoAtual.current = navegacao;
   const { dados: conta } = useMinhaConta();
   const arquivos = useMemo(() => criarPorta(dados.conta), [dados.conta]);
   const atual = useSyncExternalStore(observar, lugar, () => null);
@@ -142,7 +154,7 @@ export function DriveWeb() {
       definirFalaInicial(idDoDrive.safeParse(url.searchParams.get("fala")).data ?? null);
       url.searchParams.delete("transcricao");
       url.searchParams.delete("fala");
-      history.replaceState(history.state, "", url);
+      substituirEndereco(navegacaoAtual.current, url);
       abrirTranscricao(pedida);
     }
     lerDestino();
@@ -244,13 +256,12 @@ function useAcompanhamentoDoDrive() {
 
 function DriveNoPainel() {
   const { dados, erro } = useUsoDoDrive();
-  const inteiro = new Intl.NumberFormat("pt-BR");
   return (
     <Bloco titulo="Drive" icone="drive">
       {dados ? (
         <p>
-          {inteiro.format(dados.total_bytes)} bytes usados, {inteiro.format(dados.trash_bytes)}{" "}
-          bytes na lixeira
+          {tamanhoNoPainel(dados.total_bytes)} usados, {tamanhoNoPainel(dados.trash_bytes)} na
+          lixeira
         </p>
       ) : (
         <p>{erro ? "O uso do Drive está indisponível." : "Carregando o uso do Drive…"}</p>

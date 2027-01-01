@@ -5,6 +5,7 @@ import { semEntrada } from "../contrato.ts";
 import type { MinhaConta } from "../dominio.ts";
 import { APARENCIA_INICIAL_DO_SERVICO } from "./aparencia-servidor.ts";
 import { contaJaLida } from "./fuso-da-conta.ts";
+import { type EscolhaGuardada, menuJaLido } from "./menu-servidor.ts";
 
 interface Linhas {
   perfil: { name: string; email: string | null } | undefined;
@@ -19,7 +20,7 @@ export const minhaConta: Consulta<object, Linhas> = {
   entrada: semEntrada,
   async carregar(contexto) {
     const { banco, fuso, titular } = contexto;
-    // A linha da conta também alimenta a consulta adicional de fuso na primeira pintura.
+    // A linha da conta também alimenta as consultas adicionais da primeira pintura: fuso e menu.
     const { rows } = await sql<
       NonNullable<Linhas["perfil"]> & {
         version: number;
@@ -31,13 +32,18 @@ export const minhaConta: Consulta<object, Linhas> = {
         transparency: boolean | null;
         reduce_motion: boolean | null;
         appearance_version: number | null;
+        menu: EscolhaGuardada | null;
       }
     >`
       SELECT COALESCE(p.display_name, i.name) AS name, i.email,
              a.version, a.timezone, a.declined_timezones,
              ap.theme, ap.transparency, ap.reduce_motion, ap.version AS appearance_version,
              current_owner_email_confirmed() AS confirmado,
-             current_owner_email_change_pending() AS troca_pendente
+             current_owner_email_change_pending() AS troca_pendente,
+             (SELECT jsonb_build_object('format', m.format, 'menu_shortcuts', m.menu_shortcuts,
+                'collapsed_groups', m.collapsed_groups, 'summaries', m.summaries,
+                'version', m.version)
+              FROM menu_preferences m WHERE m.owner_id = a.owner_id) AS menu
       FROM current_owner_profile() i
       JOIN accounts a ON a.owner_id = ${titular}
       LEFT JOIN account_profiles p ON p.owner_id = a.owner_id
@@ -56,6 +62,7 @@ export const minhaConta: Consulta<object, Linhas> = {
       timezone: linha.timezone,
       declined_timezones: linha.declined_timezones,
     });
+    menuJaLido.set(contexto, linha.menu ?? undefined);
     const aparencia =
       linha.theme !== null &&
       linha.transparency !== null &&

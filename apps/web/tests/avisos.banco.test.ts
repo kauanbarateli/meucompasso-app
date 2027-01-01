@@ -272,6 +272,44 @@ describe("adiar, ver e desligar", () => {
   });
 });
 
+it("a linha da conta diz quando os valores estão à mostra, e a da tarefa nunca", async () => {
+  const conta = ambiente.novoId();
+  await aplicar(a, "criarContaAPagar", {
+    entity_id: conta,
+    changes: {
+      name: { next: "Aluguel 2 de 12" },
+      amount_cents: { next: 1234567 },
+      due_on: { next: "2026-03-16" },
+      alert_time: { next: "17:00" },
+    },
+  });
+  const tarefa = await tarefaComAviso(a);
+  // O aviso da conta a pagar nasce na fila, e não no comando que a cria.
+  await fila();
+  const porItem = async () =>
+    new Map((await central(a)).proximos.map((linha) => [linha.item, linha]));
+  const ocultar = (versao: number, oculto: boolean) =>
+    aplicar(a, "mudarValoresOcultos", {
+      entity_id: a.titular,
+      observed_version: versao,
+      changes: { hidden: { seen: !oculto, next: oculto } },
+    });
+
+  expect((await porItem()).get(conta)).toMatchObject({
+    titulo: "Aluguel 2 de 12",
+    valoresAVista: true,
+  });
+  expect((await porItem()).get(tarefa)).not.toHaveProperty("valoresAVista");
+
+  await ocultar(1, true);
+  // O nome continua vindo: quem decide o que escrever é a Central.
+  expect((await porItem()).get(conta)).toMatchObject({ titulo: "Aluguel 2 de 12" });
+  expect((await porItem()).get(conta)).not.toHaveProperty("valoresAVista");
+
+  await ocultar(2, false);
+  expect((await porItem()).get(conta)).toHaveProperty("valoresAVista", true);
+});
+
 it("o canal de e-mail começa desligado e a escolha é isolada por conta", async () => {
   const preferencias = async (pessoa: Pessoa) =>
     (

@@ -3,8 +3,9 @@
 import { randomBytes } from "node:crypto";
 import type { BrowserContext, Page, Response, Route } from "@playwright/test";
 import { esperarAcoesRecuadas } from "./botoes-livres.ts";
+import { botaoDeCriar, preencherCadastro } from "./cadastro-pela-tela.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
+import { cartaoDaNota, expect, notaSalva, passarPelaConfiguracao, test } from "./casca.ts";
 import { QUADROS, type QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 import {
   chegarIntegracao,
@@ -844,6 +845,12 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       break;
     case "novo-evento":
       await botao(page, "Novo evento").click();
+      // Com o Google ligado, a tela pergunta antes em qual calendário criar.
+      await page
+        .getByRole("group", { name: "Em qual calendário?" })
+        .getByRole("button")
+        .first()
+        .click();
       await expect(janela(page, "Novo evento")).toBeVisible();
       break;
     case "avisos": {
@@ -1121,15 +1128,13 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
 
   await preparar("conta", async () => {
     await page.goto("/criar-conta");
-    await page.getByLabel("Nome", { exact: true }).fill("Pessoa Sintética");
-    await page
-      .getByLabel("E-mail", { exact: true })
-      .fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-    await page
-      .getByLabel("Senha", { exact: true })
-      .fill(`sintetica-${randomBytes(8).toString("hex")}`);
-    await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-    await botao(page, "Criar conta").click();
+    await preencherCadastro(page, {
+      nome: "Pessoa Sintética",
+      email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+      senha: `sintetica-${randomBytes(8).toString("hex")}`,
+    });
+    await botaoDeCriar(page).click();
+    await passarPelaConfiguracao(page);
     const tipos = page.getByRole("group", { name: "Tipo de registro" });
     for (const nome of ["Tarefa", "Leitura", "Conta", "Nota", "Hábito"]) {
       await expect(tipos.getByRole("button", { name: nome, exact: true })).toBeVisible();
@@ -1166,7 +1171,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   }
   const projeto = await prepararDados(page, preparar);
   await preparar("fonte de tarefas para IA", async () => {
-    await page.goto("/ajustes");
+    await page.goto("/ajustes/inteligencia-artificial");
     const fonte = page.locator("#ajustes-inteligencia-artificial").getByRole("switch", {
       name: "Tarefas",
       exact: true,

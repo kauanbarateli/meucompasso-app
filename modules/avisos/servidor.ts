@@ -210,7 +210,7 @@ export function criarAvisosNoServidor({
       desativavel: true,
       para: {
         conexoes: [],
-        avisos: ["Todos os avisos, no app e por e-mail"],
+        avisos: ["Todos os avisos"],
         trabalhos: ["Marcação da hora de cada aviso"],
       },
       pausar: SEM_PENDENCIAS,

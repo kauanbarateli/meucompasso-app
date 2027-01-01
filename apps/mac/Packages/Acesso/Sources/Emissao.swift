@@ -1,4 +1,5 @@
 import Foundation
+import ShellKit
 
 /// O endereço de troca e renovação do serviço.
 struct Emissao: Sendable {
@@ -24,7 +25,7 @@ struct Emissao: Sendable {
         case semResposta
     }
 
-    private static let naoAlcancou: Set<URLError.Code> = [
+    static let naoAlcancou: Set<URLError.Code> = [
         .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
         .dataNotAllowed, .internationalRoamingOff,
     ]
@@ -34,16 +35,22 @@ struct Emissao: Sendable {
 
     private let endereco: URL
     private let encerramento: URL
-    private let sessao: URLSession
+    let aplicativo: URL
+    let sessao: URLSession
 
     init(origem: URL, rede: URLSessionConfiguration) {
         self.endereco = origem.appendingPathComponent("oauth/oauth2/token")
         self.encerramento = origem.appendingPathComponent("oauth/aparelho/encerrar")
+        self.aplicativo = origem.appendingPathComponent("api/aplicativo")
         rede.timeoutIntervalForRequest = 15
         rede.timeoutIntervalForResource = 15
         rede.waitsForConnectivity = false
+        // Nem cookie nem cópia de resposta: a senha e o par não deixam rastro na sessão.
         rede.httpShouldSetCookies = false
+        rede.httpCookieAcceptPolicy = .never
+        rede.httpCookieStorage = nil
         rede.urlCache = nil
+        rede.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.sessao = URLSession(configuration: rede, delegate: SemDesvio(), delegateQueue: nil)
     }
 
@@ -118,7 +125,7 @@ struct Emissao: Sendable {
 
     private static func texto(_ valor: Any?, como formato: String) -> String? {
         (valor as? String).flatMap { texto in
-            texto.range(of: "\\A\(formato)\\z", options: .regularExpression) != nil ? texto : nil
+            Expressao.casa(texto, formato) ? texto : nil
         }
     }
 
@@ -131,8 +138,8 @@ struct Emissao: Sendable {
     }
 }
 
-/// Um redirecionamento levaria o código ou o token a outro endereço.
-private final class SemDesvio: NSObject, URLSessionTaskDelegate {
+/// Um redirecionamento levaria a senha, o código ou o token a outro endereço.
+final class SemDesvio: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest

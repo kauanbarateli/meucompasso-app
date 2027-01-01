@@ -7,20 +7,35 @@
 import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 import type { Fornecedor } from "../servidor/fornecedores.ts";
 import privacidade1 from "./privacidade-1.ts";
+import privacidade2 from "./privacidade-2.ts";
+import privacidade3 from "./privacidade-3.ts";
 import termos1 from "./termos-1.ts";
 import type { Documento, VersaoDeTexto } from "./versao.ts";
 
 /** Da mais antiga para a atual. */
 export const TEXTOS: Record<Documento, readonly VersaoDeTexto[]> = {
-  privacidade: [privacidade1],
+  privacidade: [privacidade1, privacidade2, privacidade3],
   termos: [termos1],
 };
 
 export const versaoAtual = (documento: Documento): VersaoDeTexto =>
   TEXTOS[documento].at(-1) as VersaoDeTexto;
 
+const APROVACAO: Record<Documento, string> = {
+  privacidade: "Aprovação da política de privacidade",
+  termos: "Aprovação dos termos de uso",
+};
+
+/** O que impede publicar: o texto atual ainda em rascunho e os campos por preencher dele. */
 export const pendenciasDePublicacao = (textos = TEXTOS): string[] =>
-  Object.values(textos).flatMap((versoes) => versoes.at(-1)?.pendenciasDePublicacao ?? []);
+  Object.values(textos).flatMap((versoes) => {
+    const atual = versoes.at(-1);
+    if (!atual) return [];
+    return [
+      ...(atual.rascunho ? [APROVACAO[atual.documento]] : []),
+      ...(atual.pendenciasDePublicacao ?? []),
+    ];
+  });
 
 /** O número atual de cada texto: é o que o cadastro pede que se aceite. */
 export const textosAtuais = (): Record<string, number> =>
@@ -55,7 +70,7 @@ export const dadoDoInventario = ({
   prazo,
 }: Extract<DeclaracaoDeTabela, { guarda: string }>) => ({ nome: guarda, paraQue: para, prazo });
 
-export const fraseDoFornecedor = ({ nome, papel, pais, dados, situacao }: Fornecedor) =>
-  `${nome}: ${papel.toLowerCase()}. País do processamento: ${pais}. Recebe: ${dados}${
-    situacao === "previsto" ? " Previsto para a publicação." : ""
+export const fraseDoFornecedor = ({ id, nome, papel, pais, dados, situacao }: Fornecedor) =>
+  `${id === "armazenamento" ? `${nome}. ${papel}` : `${nome}: ${papel.toLowerCase()}`}. País do processamento: ${pais}. Recebe: ${dados}${
+    situacao === "previsto" ? " Previsto; ainda não está em uso." : ""
   }`;

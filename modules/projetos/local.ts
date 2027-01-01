@@ -32,7 +32,7 @@ export const catalogoLocalDeProjetos: Catalogo = {
     type: "projeto",
     acao: "criar",
     campos: ["name"],
-    camposOpcionais: ["description"],
+    camposOpcionais: ["description", "cover_scene"],
   },
   editarProjeto: { type: "projeto", acao: "editar" },
   arquivarProjeto: { type: "projeto", acao: "editar" },
@@ -117,6 +117,7 @@ export async function leituraDosProjetosDoMotor(visao: Visao): Promise<LeituraLo
         description: texto(fields.description) ?? "",
         archived: fields.archived === true,
         cover_id: texto(fields.cover_id),
+        cover_scene: texto(fields.cover_scene),
         pending_cover_id: texto(fields.pending_cover_id),
         created_at: texto(fields.created_at) ?? desde(id),
       });

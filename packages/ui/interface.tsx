@@ -18,6 +18,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleDashed,
   CircleDot,
@@ -36,6 +37,7 @@ import {
   Files,
   FileText,
   Film,
+  Flag,
   Flame,
   FolderClosed,
   Folders,
@@ -45,14 +47,17 @@ import {
   HardDrive,
   House,
   Image,
+  KeyRound,
   LayoutDashboard,
   Link2,
+  Link2Off,
   List,
   LoaderCircle,
   LockKeyhole,
   LockKeyholeOpen,
   Mail,
   Minus,
+  Notebook,
   NotebookPen,
   PanelsTopLeft,
   Pause,
@@ -69,6 +74,7 @@ import {
   SquareCheckBig,
   Target,
   Timer,
+  Trash2,
   TvMinimal,
   UserRound,
   Utensils,
@@ -82,12 +88,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { focarTitulo } from "./foco.ts";
 
 const ContextoDaAcaoDoCabecalho = createContext<ReactNode>(null);
 
@@ -196,6 +204,7 @@ const icones = {
   aparencia: SlidersHorizontal,
   alvo: Target,
   avancar: ChevronRight,
+  voltar: ChevronLeft,
   aviso: AlertTriangle,
   broto: Sprout,
   busca: Search,
@@ -260,6 +269,11 @@ const icones = {
   tarefas: SquareCheckBig,
   "tempo-leitura": Timer,
   vinculo: Link2,
+  "link-quebrado": Link2Off,
+  chave: KeyRound,
+  caderno: Notebook,
+  bandeira: Flag,
+  excluir: Trash2,
   marcador: Bookmark,
   seta: ArrowRight,
 };
@@ -283,7 +297,7 @@ export function Icone({
   );
 }
 
-type VarianteBotao = "principal" | "horizonte" | "suave" | "contorno" | "texto";
+type VarianteBotao = "principal" | "horizonte" | "suave" | "contorno" | "texto" | "perigo";
 export function Botao({
   variante = "principal",
   className = "",
@@ -551,6 +565,29 @@ export function Grupo({ className = "", ...props }: ComponentProps<"fieldset">) 
   return <fieldset className={`grupo ${className}`} {...props} />;
 }
 
+function TituloDoBloco({
+  titulo,
+  aoAbrir,
+}: {
+  titulo: string;
+  aoAbrir: (acionador: HTMLButtonElement) => void;
+}) {
+  const botao = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const antesDaCarga = useCliqueAntesDaCarga(botao, `titulo-do-bloco:${id}`);
+  return (
+    <button
+      ref={botao}
+      {...antesDaCarga}
+      type="button"
+      className="bloco-titulo-botao"
+      onClick={(evento) => aoAbrir(evento.currentTarget)}
+    >
+      {titulo}
+    </button>
+  );
+}
+
 export function Bloco({
   titulo,
   children,
@@ -575,17 +612,7 @@ export function Bloco({
       <header className="bloco-cabecalho">
         {icone && <Icone nome={icone} />}
         <h3>
-          {aoAbrirTitulo ? (
-            <button
-              type="button"
-              className="bloco-titulo-botao"
-              onClick={(evento) => aoAbrirTitulo(evento.currentTarget)}
-            >
-              {titulo}
-            </button>
-          ) : (
-            titulo
-          )}
+          {aoAbrirTitulo ? <TituloDoBloco titulo={titulo} aoAbrir={aoAbrirTitulo} /> : titulo}
         </h3>
         {contador && <span className="bloco-contador">{contador}</span>}
         {progresso && (
@@ -1077,7 +1104,31 @@ export function PilhaAvisos({
   );
 }
 
-export function Esqueleto({ rotulo, anunciar = true }: { rotulo: string; anunciar?: boolean }) {
+export function Esqueleto({
+  rotulo,
+  anunciar = true,
+  modelo,
+}: {
+  rotulo: string;
+  anunciar?: boolean;
+  modelo?: ReactNode;
+}) {
+  if (modelo)
+    return (
+      <div className="esqueleto-com-modelo">
+        <div className="esqueleto-modelo" aria-hidden="true" inert>
+          {modelo}
+        </div>
+        <div className="esqueleto-sobre-modelo">
+          {anunciar && (
+            <span className="leitor" role="status">
+              {rotulo}
+            </span>
+          )}
+          <div className="esqueleto" aria-hidden="true" />
+        </div>
+      </div>
+    );
   return (
     <div>
       {anunciar && (
@@ -1097,7 +1148,7 @@ export function TelaEstado({
   children,
 }: {
   titulo: string;
-  descricao: string;
+  descricao?: string;
   icone?: NomeIcone;
   andamento?: boolean;
   children?: ReactNode;
@@ -1106,7 +1157,7 @@ export function TelaEstado({
     <section className="bloco tela-estado">
       <Icone nome={icone} className={andamento ? "icone--girar" : ""} />
       <h3>{titulo}</h3>
-      <p role={andamento ? "status" : undefined}>{descricao}</p>
+      {descricao && <p role={andamento ? "status" : undefined}>{descricao}</p>}
       {children}
     </section>
   );
@@ -1121,3 +1172,4 @@ export {
   servicoDesteMac,
   tituloSemServico,
 } from "./servico-parado.ts";
+export { focarTitulo };

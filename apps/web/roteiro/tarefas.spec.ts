@@ -106,11 +106,11 @@ test("a tarefa criada pela lista aparece sem recarregar a página", async ({ pag
   await app.enviando(() =>
     page.getByRole("checkbox", { name: "Concluir Nova tarefa sintética" }).click(),
   );
-  await expect(page.getByText("1 de 1 concluídas", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 de 1 concluída", { exact: true })).toBeVisible();
   const menu = page.locator(`a[href="${ENDERECOS.tarefas}"]`).first();
   await expect(menu.getByRole("status")).toHaveCount(0);
   await page.locator(`nav a[href="${ENDERECOS.painel}"]`).first().click();
-  await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "1 de 1 concluída" })).toBeVisible();
 });
 
 test("Lista e Painel contam a mesma leitura com e sem atrasada", async ({ page, app }) => {
@@ -125,9 +125,9 @@ test("Lista e Painel contam a mesma leitura com e sem atrasada", async ({ page, 
   await janela.getByRole("button", { name: "Salvar tarefa" }).click();
   await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   const conferir = (name: string) => expect(page.getByRole("progressbar", { name })).toBeVisible();
-  await conferir("0 de 1 concluídas");
+  await conferir("0 de 1 concluída");
   await painel.click();
-  await conferir("0 de 1 concluídas");
+  await conferir("0 de 1 concluída");
   await app.tarefaDeOntem("Tarefa atrasada");
   await page.reload();
   await conferir("0 de 2 concluídas");
@@ -161,7 +161,10 @@ test("confirma o envio sem recibo mesmo depois de reler outra versão", async ({
   const reabrir = page.getByRole("checkbox", { name: `Reabrir ${titulo}` });
   await expect(reabrir).toBeChecked();
   const repetido = casca === "next" ? page.waitForRequest("**/api/v1/comandos") : null;
-  await alerta.getByRole("button", { name: "Confirmar alteração anterior" }).click();
+  // O botão fica ao lado da frase anunciada, no mesmo aviso, e não dentro dela.
+  const aviso = page.locator(".tarefas-aviso").filter({ has: alerta });
+  await expect(alerta.getByRole("button")).toHaveCount(0);
+  await aviso.getByRole("button", { name: "Confirmar alteração anterior" }).click();
   if (primeiro && repetido)
     expect((await repetido).postDataJSON()).toEqual((await primeiro).postDataJSON());
   await expect(alerta).toBeHidden();
@@ -192,10 +195,10 @@ test("Lista e Painel viram o dia juntos sem rede", async ({ page, app, casca }) 
     window.memoria.derrubarConsultas = true;
   });
   await page.clock.runFor(6 * 60_000);
-  await expect(page.getByRole("progressbar", { name: "0 de 1 concluídas" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Atrasadas · 1" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "0 de 1 concluída" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atrasadas 1 tarefa" })).toBeVisible();
   await page.locator(`nav a[href="${ENDERECOS.painel}"]`).first().click();
-  await expect(page.getByRole("progressbar", { name: "0 de 1 concluídas" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "0 de 1 concluída" })).toBeVisible();
 });
 
 test("falha na primeira leitura do dia não mostra lista vazia", async ({ page, app, casca }) => {

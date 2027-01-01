@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEXTOS } from "../legal/textos.ts";
+import { TEXTOS, versaoAtual } from "../legal/textos.ts";
 import { cadastroAberto } from "../servidor/cadastro.ts";
 
 describe("o interruptor do cadastro", () => {
@@ -52,14 +52,20 @@ describe("o interruptor do cadastro", () => {
     termos: TEXTOS.termos.map((versao) => ({ ...versao, rascunho: false })),
   };
 
+  const RASCUNHOS = {
+    privacidade: TEXTOS.privacidade.map((versao) => ({ ...versao, rascunho: true })),
+    termos: TEXTOS.termos.map((versao) => ({ ...versao, rascunho: true })),
+  };
+
   it("fora de casa, não abre com texto em rascunho", () => {
     const publicado = { CADASTRO_ABERTO: "sim", APP_ORIGEM: "https://exemplo.com", ...RESPONDE };
     expect(cadastroAberto(publicado, REVISADOS)).toBe(true);
     for (const documento of ["privacidade", "termos"] as const) {
-      const textos = { ...REVISADOS, [documento]: TEXTOS[documento] };
+      const textos = { ...REVISADOS, [documento]: RASCUNHOS[documento] };
       expect(cadastroAberto(publicado, textos), documento).toBe(false);
     }
-    expect(cadastroAberto(publicado), "os textos de hoje são rascunho").toBe(false);
+    // O ensaio da política 3 não libera o cadastro público antes da aprovação.
+    expect(cadastroAberto(publicado)).toBe(!versaoAtual("privacidade").rascunho);
     expect(cadastroAberto({ APP_ORIGEM: "http://localhost:3000" })).toBe(true);
   });
 
@@ -67,7 +73,11 @@ describe("o interruptor do cadastro", () => {
     const publicado = { CADASTRO_ABERTO: "sim", APP_ORIGEM: "https://exemplo.com", ...RESPONDE };
     const textos = {
       ...REVISADOS,
-      privacidade: TEXTOS.privacidade.map((versao) => ({ ...versao, rascunho: false })),
+      privacidade: TEXTOS.privacidade.map((versao) => ({
+        ...versao,
+        rascunho: false,
+        pendenciasDePublicacao: ["um campo por preencher"],
+      })),
     };
     expect(cadastroAberto(publicado, textos)).toBe(false);
   });

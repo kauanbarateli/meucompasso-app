@@ -37,9 +37,33 @@ test("o teclado move o cartão, devolve o foco e atualiza Lista e Painel", async
   ).toBeVisible();
   await page.getByRole("button", { name: "Lista", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: `Reabrir ${titulo}` })).toBeChecked();
-  await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "1 de 1 concluída" })).toBeVisible();
   await page.locator('nav a[href="/"]').first().click();
-  await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "1 de 1 concluída" })).toBeVisible();
+});
+
+test("Desfazer devolve à coluna de origem o cartão concluído pelo teclado", async ({
+  page,
+  app,
+}) => {
+  const titulo = "Preparar o próximo encontro";
+  await abrirQuadro(page, app, titulo);
+  const mover = alca(page, titulo);
+  await mover.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(
+    coluna(page, "Concluídas").getByRole("button", { name: titulo, exact: true }),
+  ).toBeVisible();
+  const desfazer = page.getByRole("button", { name: "Desfazer", exact: true });
+  await expect(desfazer).toBeVisible();
+  await desfazer.press("Enter");
+  await expect(
+    coluna(page, "A fazer").getByRole("button", { name: titulo, exact: true }),
+  ).toBeVisible();
+  await expect(desfazer).toBeHidden();
 });
 
 test("o ponteiro indica a coluna vazia e consegue soltar o cartão", async ({ page, app }) => {
@@ -88,6 +112,11 @@ test("a visão e o filtro se mantêm no endereço e Escape devolve o cartão", a
   const titulo = "Tarefa com visualização no endereço";
   await abrirQuadro(page, app, titulo);
   await page.getByLabel("Situação", { exact: true }).selectOption("open");
+  // A troca de filtro monta o Quadro de novo um instante depois, e o foco dado antes se perde.
+  // Recarregado, o filtro vem do endereço e o Quadro monta uma vez só.
+  await page.reload();
+  await expect(page.getByLabel("Situação", { exact: true })).toHaveValue("open");
+  await expect(alca(page, titulo)).toBeVisible();
   // Cada passo conferido: sem o cartão na mão, o Escape não teria o que devolver.
   await alca(page, titulo).focus();
   await expect(alca(page, titulo)).toBeFocused();
@@ -228,7 +257,10 @@ test("capturas do quadro nos dois temas", async ({ page, app, casca }) => {
       .filter({ has: page.getByRole("button", { name: titulo, exact: true }) });
   await cartao(terceira).getByRole("button", { name: "Iniciar" }).click();
   await expect(emAndamento.getByRole("button", { name: terceira, exact: true })).toBeVisible();
-  await cartao(segunda).getByRole("checkbox").check();
+  // O cartão também tem uma caixa de seleção para o lote.
+  await cartao(segunda)
+    .getByRole("checkbox", { name: `Concluir ${segunda}`, exact: true })
+    .click();
   await expect(concluidas.getByRole("button", { name: segunda, exact: true })).toBeVisible();
   await retratar("preenchido");
 
@@ -391,10 +423,35 @@ test.describe("capturas das situações de Tarefas", () => {
     await page.locator('nav a[href="/tarefas"]').first().click();
   });
 
+  async function situacao(page: Page, valor: string) {
+    const filtros = page.getByRole("button", { name: /^Filtros,/ });
+    if (await filtros.isVisible()) await filtros.click();
+    await page.getByLabel("Situação", { exact: true }).selectOption(valor);
+    if (await filtros.isVisible()) await page.keyboard.press("Escape");
+  }
+
   test("menu e medidas nas três larguras", async ({ page }, info) => {
     const menu = page.getByRole("combobox", { name: "Ações de Verificar o endereço de entrega" });
     const medidas: unknown[] = [];
     await fotografar(page, info, [1440, 420, 320], async ({ tema, width, capturar }) => {
+      // O botão de contexto é o caminho visível para ações no celular.
+      if (width < 720) {
+        const botao = page.getByRole("button", {
+          name: "Menu da tarefa Verificar o endereço de entrega",
+        });
+        await botao.focus();
+        const caixa = await botao.boundingBox();
+        if (!caixa) throw new Error("Faltou o botão do menu.");
+        expect(caixa.x).toBeGreaterThanOrEqual(0);
+        expect(caixa.x + caixa.width).toBeLessThanOrEqual(width);
+        expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44);
+        medidas.push({ tema, caixa, width });
+        await capturar("acionador-do-menu");
+        await botao.press("Enter");
+        await expect(page.getByRole("menu")).toBeVisible();
+        await page.keyboard.press("Escape");
+        return;
+      }
       await menu.scrollIntoViewIfNeeded();
       const caixa = await menu.evaluate((seletor) => {
         const campo = seletor as HTMLSelectElement;
@@ -434,7 +491,6 @@ test.describe("capturas das situações de Tarefas", () => {
       test(`situações, prazos e reabertura · ${tema} · ${largura}`, async ({ page }, info) => {
         const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
         const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
-        const filtro = page.getByLabel("Situação", { exact: true });
         await fotografar(
           page,
           info,
@@ -458,7 +514,7 @@ test.describe("capturas das situações de Tarefas", () => {
               await expect(detalhe).toBeHidden();
             }
 
-            await filtro.selectOption("cancelled");
+            await situacao(page, "cancelled");
             await tarefa("Separar referências para a reunião").click();
             await expect(
               detalhe.getByRole("button", { name: "Reabrir", exact: true }),
@@ -474,7 +530,7 @@ test.describe("capturas das situações de Tarefas", () => {
             ).toBeVisible();
             await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
             await expect(detalhe).toBeHidden();
-            await filtro.selectOption("");
+            await situacao(page, "");
           },
           tema,
         );
@@ -485,22 +541,23 @@ test.describe("capturas das situações de Tarefas", () => {
   test("criação, restauração e falta de permissão", async ({ page }, info) => {
     const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
     const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
-    const filtro = page.getByLabel("Situação", { exact: true });
     await fotografar(page, info, [1440, 768, 320], async ({ capturar }) => {
       const restaurar = "Verificar o endereço de entrega";
       await tarefa(restaurar).click();
       await detalhe.getByRole("button", { name: "Excluir tarefa", exact: true }).click();
       await detalhe.getByRole("button", { name: "Confirmar exclusão", exact: true }).click();
       await expect(detalhe).toBeHidden();
-      await filtro.selectOption("deleted");
-      await expect(page.getByRole("heading", { name: "Excluídas · 1", exact: true })).toBeVisible();
+      await situacao(page, "deleted");
+      await expect(
+        page.getByRole("heading", { name: "Excluídas 1 tarefa", exact: true }),
+      ).toBeVisible();
       await page
         .getByRole("listitem")
         .filter({ has: page.getByText(restaurar, { exact: true }) })
         .getByRole("button", { name: "Restaurar", exact: true })
         .click();
       await expect(page.getByText("Nenhuma tarefa nesta lista.")).toBeVisible();
-      await filtro.selectOption("");
+      await situacao(page, "");
       await expect(tarefa(restaurar)).toBeVisible();
       await capturar("depois-de-restaurar");
 

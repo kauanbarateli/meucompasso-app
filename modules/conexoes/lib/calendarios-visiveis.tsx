@@ -150,7 +150,11 @@ export function CalendariosVisiveis({
   return (
     <section className="conexoes-calendarios" aria-labelledby={titulo}>
       <h3 id={titulo}>Calendários visíveis</h3>
-      {falhaDaOrigem && <p role="status">Não foi possível atualizar os calendários do Google.</p>}
+      {falhaDaOrigem && (
+        <p role="status">
+          Não foi possível atualizar os calendários do Google. O app tenta de novo sozinho.
+        </p>
+      )}
       {falhaDaLeitura ? (
         <>
           <p role="status">{falhaDaLeitura}</p>
@@ -186,7 +190,7 @@ export function CalendariosVisiveis({
                         timeStyle: "short",
                         timeZone: fuso,
                       }).format(new Date(calendario.atrasadaDesde))}
-                      .
+                      . O app tenta de novo sozinho.
                     </p>
                   ) : visivel(calendario) &&
                     (calendario.carregando ||

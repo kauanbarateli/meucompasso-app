@@ -71,21 +71,22 @@ test("6-53 · as medidas do quadro, com as quatro linhas", async ({ page }) => {
   await abrir(page, "Proposta");
   const medidas = await caixas(page);
 
-  expect(medidas.raio).toBe("21px");
-  perto(medidas.janela, { l: 484, a: 456 });
+  // MS-01 usa o raio do diálogo, intervalos de 24 px e linha de seção de 28 px.
+  expect(medidas.raio).toBe("24px");
+  perto(medidas.janela, { l: 484, a: 458 });
   perto(medidas.titulo, { x: 28, y: 25, a: 31 });
-  perto(medidas.origem, { x: 28, y: 79, a: 20 });
-  perto(medidas.objeto, { x: 28, y: 122, l: 428, a: 26 });
+  perto(medidas.origem, { x: 28, y: 80, a: 20 });
+  perto(medidas.objeto, { x: 28, y: 124, l: 428, a: 28 });
   expect(medidas.valores).toHaveLength(4);
-  for (const [linha, y] of [173, 205, 237, 269].entries()) {
+  for (const [linha, y] of [176, 208, 240, 272].entries()) {
     perto(medidas.rotulos[linha], { x: 28 });
     perto(medidas.valores[linha], { x: 216, y, a: 20 });
   }
   perto(medidas.pares, { x: 28, l: 428 });
-  perto(medidas.consequencia, { x: 28, y: 327 });
-  perto(medidas.rodape, { y: 373, a: 83 });
-  perto(medidas.botoes[0], { x: 24, y: 395, l: 111, a: 40 });
-  perto(medidas.botoes[1], { x: 289, y: 395, l: 170, a: 40 });
+  perto(medidas.consequencia, { x: 28, y: 331 });
+  perto(medidas.rodape, { y: 375, a: 83 });
+  perto(medidas.botoes[0], { x: 24, y: 397, l: 111, a: 40 });
+  perto(medidas.botoes[1], { x: 290, y: 397, l: 170, a: 40 });
 });
 
 test("o foco começa em Cancelar, e Enter não confirma", async ({ page }) => {

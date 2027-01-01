@@ -21,7 +21,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { LIMITES } from "../contrato.ts";
+import { type CenaDaPasta, LIMITES } from "../contrato.ts";
+import { CapasDaPasta } from "./capa-gravuras.tsx";
 import type { TarefaNaTela } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { tarefasSemProjeto } from "./textos.ts";
@@ -109,7 +110,7 @@ function Rodape({
   enviando,
 }: {
   fechar: () => void;
-  acao: string;
+  acao: "Adicionar" | "Salvar" | "Excluir";
   enviando: boolean;
 }) {
   return (
@@ -117,7 +118,11 @@ function Rodape({
       <Botao variante="texto" onClick={fechar}>
         Cancelar
       </Botao>
-      <Botao type="submit" carregando={enviando}>
+      <Botao
+        type="submit"
+        variante={acao === "Excluir" ? "perigo" : "principal"}
+        carregando={enviando}
+      >
         {acao}
       </Botao>
     </>
@@ -139,7 +144,14 @@ export function JanelaDoNome({
   permiteEstudos = false,
 }: {
   /** Nulo: projeto novo. */
-  projeto: { id: string; version: number; nome: string; descricao: string } | null;
+  projeto: {
+    id: string;
+    version: number;
+    nome: string;
+    descricao: string;
+    cena?: CenaDaPasta | null | undefined;
+    capa_id: string | null;
+  } | null;
   acionador: HTMLElement;
   aoFechar: () => void;
   aoSalvar: (id: string, nome: string, estudos: boolean) => void;
@@ -153,6 +165,8 @@ export function JanelaDoNome({
   const [novoId] = useState(() => ids.novo());
   const [nome, setNome] = useState(atual?.nome ?? "");
   const [descricao, setDescricao] = useState(atual?.descricao ?? "");
+  const anterior = atual?.cena ?? null;
+  const [cena, escolher] = useState<CenaDaPasta | null>(anterior);
   const [estudos, setEstudos] = useState(false);
   const [conferido, setConferido] = useState(false);
   const { enviar, enviando, falha, noAr } = useEnvio();
@@ -165,7 +179,8 @@ export function JanelaDoNome({
     setConferido(true);
     if (falta) return;
     const novo = nome.trim();
-    if (atual && novo === atual.nome && descricao === atual.descricao) return fechar();
+    if (atual && novo === atual.nome && descricao === atual.descricao && cena === anterior)
+      return fechar();
     const recibo = await enviar(
       atual
         ? {
@@ -173,6 +188,7 @@ export function JanelaDoNome({
             entity_id: atual.id,
             observed_version: atual.version,
             changes: {
+              ...(cena !== anterior && { cover_scene: { seen: anterior, next: cena } }),
               ...(novo !== atual.nome && { name: { seen: atual.nome, next: novo } }),
               ...(descricao !== atual.descricao && {
                 description: { seen: atual.descricao, next: descricao },
@@ -183,7 +199,11 @@ export function JanelaDoNome({
             command: "criarProjeto",
             entity_id: novoId,
             observed_version: null,
-            changes: { name: { next: novo }, description: { next: descricao } },
+            changes: {
+              name: { next: novo },
+              description: { next: descricao },
+              ...(cena && { cover_scene: { next: cena } }),
+            },
           },
     );
     if (!recibo) return;
@@ -193,8 +213,9 @@ export function JanelaDoNome({
 
   return (
     <Moldura
-      titulo={atual ? "Renomear projeto" : "Novo projeto"}
+      titulo={atual ? "Editar projeto" : "Novo projeto"}
       mudou={(dialogo) =>
+        cena !== anterior ||
         (dialogo?.querySelector<HTMLInputElement>('input[id$="-nome"]')?.value ?? nome) !==
           (atual?.nome ?? "") ||
         (dialogo?.querySelector<HTMLInputElement>('input[id$="-descricao"]')?.value ??
@@ -236,6 +257,7 @@ export function JanelaDoNome({
           onChange={(evento) => setEstudos(evento.currentTarget.checked)}
         />
       )}
+      <CapasDaPasta cena={cena} escolher={escolher} temFoto={!!atual?.capa_id} />
       <Falha texto={falha} />
     </Moldura>
   );

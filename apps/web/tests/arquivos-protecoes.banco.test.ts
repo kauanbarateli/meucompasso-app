@@ -25,7 +25,6 @@ async function bancada() {
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   const exemplo = {
     ...MODULO_DE_TESTE,
@@ -154,7 +153,6 @@ it("posse antiga não publica enquanto a nova posse ainda confere", async () => 
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   let soltarAntiga!: () => void,
     soltarNova!: () => void,

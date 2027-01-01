@@ -189,6 +189,8 @@ export function hospedagemLocal({ pasta, origem }: { pasta: string; origem: stri
   };
 
   const hospedagem: Hospedagem & { desligar(): void; pid(versao: string): number | undefined } = {
+    // Aqui não há variável guardada: o servidor recebe só as que cada publicação passa.
+    nomesDasVariaveis: async () => [],
     async atual() {
       const estado = ler();
       return descrever(estado, estado.atual);

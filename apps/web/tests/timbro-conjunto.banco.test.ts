@@ -19,6 +19,7 @@ import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { criarResumoComIa } from "../servidor/resumo-ia.ts";
 
 const executar = promisify(execFile);
+const conjuntoDisponivel = Boolean(process.env.TB_CONJUNTO_TIMBRO);
 let ambiente: Ambiente;
 let a: Pessoa;
 let b: Pessoa;
@@ -208,6 +209,7 @@ const servidor = createServer(async (entrada: IncomingMessage, saida: ServerResp
 });
 
 beforeAll(async () => {
+  if (!conjuntoDisponivel) return;
   ambiente = await abrirAmbiente({ conta: CONTA, modulos: MODULOS });
   identidade = criarIdentidade({
     conexoes: ambiente.banco.conexoes,
@@ -284,89 +286,96 @@ beforeAll(async () => {
   porta = (servidor.address() as AddressInfo).port;
 });
 afterAll(async () => {
+  if (!conjuntoDisponivel) return;
   await new Promise<void>((resolve) => servidor.close(() => resolve()));
   await ambiente?.fechar();
 });
 
-it("pareia e envia pelo cliente real, com revisão, retirada, calendário e troca de conta", async () => {
-  const raiz = process.env.TB_CONJUNTO_TIMBRO;
-  if (!raiz) throw new Error("Informe a pasta isolada do Timbro por TB_CONJUNTO_TIMBRO.");
-  const swift = await executar(
-    "swift",
-    [
-      "test",
-      "--package-path",
-      "Packages/TimbroKit",
-      "--jobs",
-      "4",
-      "--disable-automatic-resolution",
-      "--filter",
-      "JointPublicationTests",
-    ],
-    {
-      cwd: raiz,
-      timeout: 180_000,
-      maxBuffer: 2_000_000,
-      env: { ...process.env, TB_CONJUNTO_ORIGEM: `http://127.0.0.1:${porta}` },
-    },
-  );
-  expect(swift.stdout).toContain("1 test in 1 suite passed");
-  const transcricoes = await ambiente.comoAdmin<{ id: string; version: number }>(
-    "SELECT id,version FROM drive_transcripts WHERE owner_id=$1 ORDER BY id",
-    [a.titular],
-  );
-  expect(transcricoes).toHaveLength(3);
-  expect(
-    await ambiente.comoAdmin("SELECT id FROM drive_transcripts WHERE owner_id=$1", [b.titular]),
-  ).toEqual([]);
-  await criarExecutor({
-    ...ambiente.fontes,
-    modulos: [criarReunioesNoServidor(ia.prever), ia.modulo],
-  }).executar();
-  const indexadas = await ambiente.comoAdmin(
-    "SELECT id FROM meeting_search_entries WHERE owner_id=$1",
-    [a.titular],
-  );
-  expect(indexadas.length).toBeGreaterThan(0);
-  for (const { id } of transcricoes) {
-    const sugestoes = await a.consulta("sugestoesDaReuniao", { id });
-    expect(sugestoes.status).toBe(200);
-  }
-  // A concessão sintética recebe um código real e o banco de teste o faz vencer.
-  pessoa = a;
-  const verificador = "v".repeat(64);
-  const retorno = "http://127.0.0.1:45001/retorno";
-  const parametros = new URLSearchParams({
-    response_type: "code",
-    client_id: "timbro",
-    redirect_uri: retorno,
-    scope: "openid offline_access",
-    state: "estado-sintetico",
-    code_challenge: createHash("sha256").update(verificador).digest("base64url"),
-    code_challenge_method: "S256",
-  });
-  const autorizado = await autorizar(new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`));
-  const codigo = new URL(autorizado.headers.get("location") ?? "").searchParams.get("code");
-  expect(codigo).toBeTruthy();
-  await ambiente.comoAdmin(
-    `UPDATE identity."verification" SET "expiresAt" = clock_timestamp() - interval '1 second'`,
-  );
-  const vencido = await identidade.tratarAutorizacao(
-    new Request(`${ORIGEM}/oauth/oauth2/token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: "timbro",
-        grant_type: "authorization_code",
-        code: codigo ?? "",
-        redirect_uri: retorno,
-        code_verifier: verificador,
-        installation_id: "a".repeat(43),
-        device_name: "Mac sintético",
-        app_version: "1.0.0",
+it.skipIf(!conjuntoDisponivel)(
+  "pareia e envia pelo cliente real, com revisão, retirada, calendário e troca de conta",
+  async () => {
+    const raiz = process.env.TB_CONJUNTO_TIMBRO;
+    if (!raiz) throw new Error("Informe a pasta isolada do Timbro por TB_CONJUNTO_TIMBRO.");
+    const swift = await executar(
+      "swift",
+      [
+        "test",
+        "--package-path",
+        "Packages/TimbroKit",
+        "--jobs",
+        "4",
+        "--disable-automatic-resolution",
+        "--filter",
+        "JointPublicationTests",
+      ],
+      {
+        cwd: raiz,
+        timeout: 180_000,
+        maxBuffer: 2_000_000,
+        env: { ...process.env, TB_CONJUNTO_ORIGEM: `http://127.0.0.1:${porta}` },
+      },
+    );
+    expect(swift.stdout).toContain("1 test in 1 suite passed");
+    const transcricoes = await ambiente.comoAdmin<{ id: string; version: number }>(
+      "SELECT id,version FROM drive_transcripts WHERE owner_id=$1 ORDER BY id",
+      [a.titular],
+    );
+    expect(transcricoes).toHaveLength(3);
+    expect(
+      await ambiente.comoAdmin("SELECT id FROM drive_transcripts WHERE owner_id=$1", [b.titular]),
+    ).toEqual([]);
+    await criarExecutor({
+      ...ambiente.fontes,
+      modulos: [criarReunioesNoServidor(ia.prever), ia.modulo],
+    }).executar();
+    const indexadas = await ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1",
+      [a.titular],
+    );
+    expect(indexadas.length).toBeGreaterThan(0);
+    for (const { id } of transcricoes) {
+      const sugestoes = await a.consulta("sugestoesDaReuniao", { id });
+      expect(sugestoes.status).toBe(200);
+    }
+    // A concessão sintética recebe um código real e o banco de teste o faz vencer.
+    pessoa = a;
+    const verificador = "v".repeat(64);
+    const retorno = "http://127.0.0.1:45001/retorno";
+    const parametros = new URLSearchParams({
+      response_type: "code",
+      client_id: "timbro",
+      redirect_uri: retorno,
+      scope: "openid offline_access",
+      state: "estado-sintetico",
+      code_challenge: createHash("sha256").update(verificador).digest("base64url"),
+      code_challenge_method: "S256",
+    });
+    const autorizado = await autorizar(
+      new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`),
+    );
+    const codigo = new URL(autorizado.headers.get("location") ?? "").searchParams.get("code");
+    expect(codigo).toBeTruthy();
+    await ambiente.comoAdmin(
+      `UPDATE identity."verification" SET "expiresAt" = clock_timestamp() - interval '1 second'`,
+    );
+    const vencido = await identidade.tratarAutorizacao(
+      new Request(`${ORIGEM}/oauth/oauth2/token`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: "timbro",
+          grant_type: "authorization_code",
+          code: codigo ?? "",
+          redirect_uri: retorno,
+          code_verifier: verificador,
+          installation_id: "a".repeat(43),
+          device_name: "Mac sintético",
+          app_version: "1.0.0",
+        }),
       }),
-    }),
-    ambiente.relogio.agora(),
-  );
-  expect(vencido.status).toBe(400);
-}, 240_000);
+      ambiente.relogio.agora(),
+    );
+    expect(vencido.status).toBe(400);
+  },
+  240_000,
+);

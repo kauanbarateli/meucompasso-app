@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { botaoDeCriar, preencherCadastro } from "./cadastro-pela-tela.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
-import { criarConta, entrar, expect, test } from "./casca.ts";
+import { comEnvio, criarConta, entrar, expect, passarPelaConfiguracao, test } from "./casca.ts";
 
 test("contador mostra atrasadas e muda antes da confirmação", async ({ page, app }) => {
   await app.abrir();
@@ -27,15 +28,16 @@ test("cadastro leva ao primeiro acesso com menu e depois ao perfil real", async 
   const email = `${randomBytes(6).toString("hex")}@exemplo.invalid`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/criar-conta");
-  await page.getByLabel("Nome").fill("Pessoa Sintética");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
-  await page.getByLabel("Fuso horário").selectOption("America/Sao_Paulo");
-  await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-  await page.getByRole("button", { name: "Criar conta" }).click();
+  await preencherCadastro(page, {
+    nome: "Pessoa Sintética",
+    email: email,
+    senha: `cavalo-${randomBytes(6).toString("hex")}`,
+  });
+  await botaoDeCriar(page).click();
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
+  await passarPelaConfiguracao(page);
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
-  expect((await page.locator(".primeiro-registro").boundingBox())?.x).toBe(250);
+  expect((await page.locator(".primeiro-registro").boundingBox())?.x).toBe(96 + 34);
   await page.getByRole("button", { name: "Fazer depois" }).click();
   await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
   await page.getByRole("link", { name: /Minha conta/ }).click();
@@ -131,11 +133,13 @@ test("troca de conta na mesma aba descarta resposta atrasada e contador anterior
   }, ENDERECOS.tarefas);
   await page.context().clearCookies();
   await page.goto("/criar-conta");
-  await page.getByLabel("Nome").fill("Bruno Sintético");
-  await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-  await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
-  await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-  await page.getByRole("button", { name: "Criar conta" }).click();
+  await preencherCadastro(page, {
+    nome: "Bruno Sintético",
+    email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+    senha: `cavalo-${randomBytes(6).toString("hex")}`,
+  });
+  await botaoDeCriar(page).click();
+  await passarPelaConfiguracao(page);
   await page.getByRole("button", { name: "Fazer depois" }).click();
   await expect(page.getByRole("heading", { name: /Bruno/ })).toBeVisible();
   soltar();
@@ -165,11 +169,13 @@ for (const tema of ["light", "dark"] as const) {
       tema: tema === "dark" ? "grafite" : "claro",
       largura: 1440,
     });
-    await page.getByLabel("Nome").fill("Pessoa Sintética");
-    await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
-    await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
-    await page.getByRole("checkbox", { name: /li e aceito/i }).check();
-    await page.getByRole("button", { name: "Criar conta" }).click();
+    await preencherCadastro(page, {
+      nome: "Pessoa Sintética",
+      email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+      senha: `cavalo-${randomBytes(6).toString("hex")}`,
+    });
+    await botaoDeCriar(page).click();
+    await passarPelaConfiguracao(page);
     await page.getByLabel("Título da tarefa").fill("Organizar os próximos passos");
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await capturarParaAprovacao(page, {
@@ -368,7 +374,7 @@ test("comando aplicado depois da pintura antiga aparece na releitura da recarga"
 test("informa o risco de e-mail pendente e permite dispensar o aviso", async ({ page, app }) => {
   await app.abrir();
   const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
-  await expect(aviso).toContainText("esquecer a senha");
+  await expect(aviso).toContainText(/esquecer a senha|Guarde sua senha/);
   await aviso.getByRole("button", { name: "Dispensar aviso" }).click();
   await expect(aviso).toBeHidden();
   await page.getByRole("link", { name: "Minha conta" }).click();
@@ -433,16 +439,21 @@ test("o aviso de e-mail segue a margem dos blocos, com altura contida", async ({
   }
 });
 
-test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
-  await app.abrir();
-  await page.route("**/api/confirmar-email", async (rota) => {
-    expect(rota.request().postDataJSON()).toEqual({ codigo: "123456" });
-    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+test.describe(() => {
+  // O código só é pedido onde há envio.
+  test.use(comEnvio);
+
+  test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
+    await app.abrir();
+    await page.route("**/api/confirmar-email", async (rota) => {
+      expect(rota.request().postDataJSON()).toEqual({ codigo: "123456" });
+      await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+    });
+    const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+    await aviso.getByLabel("Código de confirmação").fill("123456");
+    await aviso.getByRole("button", { name: "Confirmar e-mail" }).click();
+    await expect(aviso.getByRole("status")).toHaveText("E-mail confirmado.");
   });
-  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
-  await aviso.getByLabel("Código de confirmação").fill("123456");
-  await aviso.getByRole("button", { name: "Confirmar e-mail" }).click();
-  await expect(aviso.getByRole("status")).toHaveText("E-mail confirmado.");
 });
 
 test("o link retira o segredo do endereço e espera confirmação explícita", async ({

@@ -240,7 +240,6 @@ it("a leitura assinada de PDF fixa o tipo, força anexo e impede farejamento", a
     regiao: "local",
     bucket: "privado",
     enviar: simulador.atender,
-    cabecalhosSeguros: true,
   });
   const bytes = new ReadableStream<Uint8Array>({
     start(c) {
@@ -313,4 +312,34 @@ it("a leitura em memória expira e mantém tipo e disposição fixos", async () 
   expect(await resposta.text()).toBe("abc");
   instante += 60_000;
   expect((await armazenamento.atender(new Request(url))).status).toBe(403);
+});
+
+it.each([
+  ["image/jpeg", "attachment; filename=imagem.jpg"],
+  ["image/png", "attachment; filename=imagem.png"],
+])("a leitura de %s sai como anexo, sem depender de nosniff", async (tipo, disposicao) => {
+  const agora = () => new Date("2026-01-01T12:00:00Z");
+  const acesso = { accessKeyId: "SINTETICA", secretAccessKey: "segredo-sintetico" };
+  const s3 = criarArmazenamentoS3({
+    acesso,
+    agora,
+    origem: "https://armazenamento.exemplo.invalid",
+    regiao: "local",
+    bucket: "privado",
+    enviar: criarSimuladorS3({ acesso, agora }).atender,
+  });
+  const leitura = { chave: "definitiva", tipo, imagemReprocessada: true };
+  const assinado = new URL(await s3.enderecoLeitura(leitura));
+  expect(assinado.searchParams.get("response-content-disposition")).toBe(disposicao);
+
+  const memoria = criarArmazenamentoEmMemoria({ agora });
+  const resposta = await memoria.atender(new Request(await memoria.enderecoLeitura(leitura)));
+  expect(resposta.status).toBe(404);
+  await memoria.gravar({
+    chave: "definitiva",
+    tamanho: 3,
+    bytes: new Blob(["abc"]).stream(),
+  });
+  const lida = await memoria.atender(new Request(await memoria.enderecoLeitura(leitura)));
+  expect(lida.headers.get("content-disposition")).toBe(disposicao);
 });

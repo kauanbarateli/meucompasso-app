@@ -36,6 +36,31 @@ final class PedidoDeImagemTests: XCTestCase {
         XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
     }
 
+    func testSoACapaDeLivroLevaOLivroEInteiro() {
+        let id = "11111111-1111-4111-8111-111111111111"
+        let livro: [String: Any] = ["id": id, "version": 2, "photo_id": id, "pending_photo_id": NSNull()]
+        var pedido: [String: Any] = ["contract": Ponte.contrato, "type": "recortarImagem",
+            "selection_id": id, "x": 0, "y": 0, "width": 1, "height": 0.5, "purpose": "capa_livro"]
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+        pedido["book"] = livro
+        guard case .success(.drive(.recortarImagem(_, _, _, _, _, _, let dono))) = Ponte.ler(pedido) else {
+            return XCTFail("capa de livro recusada")
+        }
+        let uuid = UUID(uuidString: id)!
+        XCTAssertEqual(dono, DonoDaCapa(tipo: .livro, id: uuid, versao: 2, capa: uuid, pendente: nil))
+        pedido["book"] = livro.filter { $0.key != "version" }
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+        pedido["book"] = livro.merging(["cover_id": NSNull()]) { $1 }
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+        // O campo do outro dono não entra junto.
+        pedido["book"] = livro
+        pedido["project"] = ["id": id, "version": 2, "cover_id": NSNull(), "pending_cover_id": id]
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+        pedido["project"] = nil
+        pedido["purpose"] = "capa_projeto"
+        XCTAssertEqual(Ponte.ler(pedido), .failure(.campoInvalido))
+    }
+
     func testLeituraDeImagemAceitaSomenteIdentificador() {
         let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "lerImagem",
             "object_id": "11111111-1111-4111-8111-111111111111"]

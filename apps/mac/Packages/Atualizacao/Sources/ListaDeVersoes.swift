@@ -19,7 +19,9 @@ public struct Versao: Comparable, Sendable, Equatable {
     private let partes: [Int]
 
     public init?(_ nome: String, compilacao: Int) {
-        guard nome.range(of: #"\A\d{1,6}\.\d{1,6}\.\d{1,6}\z"#, options: .regularExpression) != nil,
+        // O motor do sistema: o de `range(of:)` interrompe o processo no macOS 15 em alguns formatos.
+        let formato = try? NSRegularExpression(pattern: #"\A\d{1,6}\.\d{1,6}\.\d{1,6}\z"#)
+        guard formato?.firstMatch(in: nome, range: NSRange(location: 0, length: nome.utf16.count)) != nil,
             compilacao >= 0
         else { return nil }
         self.nome = nome

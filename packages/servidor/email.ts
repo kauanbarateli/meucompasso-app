@@ -192,6 +192,18 @@ async function travarContaComPrazo(conexao: PoolClient, titular: string): Promis
   return ativa;
 }
 
+/**
+ * A troca de senha e a de e-mail seguram a credencial e o acesso, nessa ordem, e só depois apagam
+ * os links. Quem vai segurar um link toma os dois antes, logo depois da conta; senão as duas
+ * operações se esperam.
+ */
+async function travarAcesso(conexao: PoolClient, titular: string) {
+  await conexao.query('SELECT 1 FROM identity.account WHERE "userId" = $1 ORDER BY id FOR SHARE', [
+    titular,
+  ]);
+  await conexao.query('SELECT 1 FROM identity."user" WHERE id = $1 FOR KEY SHARE', [titular]);
+}
+
 export function criarCorreio(fontes: FontesDoCorreio): Correio {
   const { conexoes, provedor, remetente, agora, registrar } = fontes;
   if (!ENDERECO.test(remetente)) throw new Error("O endereço de remetente é inválido.");
@@ -387,6 +399,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     return emTransacao(conexoes, async (conexao) => {
       // A exclusão segura a conta antes dos links e da fila.
       await travarContaComPrazo(conexao, linha.owner_id);
+      await travarAcesso(conexao, linha.owner_id);
       const posse = await conexao.query(
         `SELECT 1 FROM identity.email_outbox WHERE ${daPosse} FOR UPDATE`,
         [linha.id, linha.lease_number],
@@ -760,6 +773,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
           if (mensagem.tipo === "aviso" && (!conta || !ocorrencia || !cancelamento)) return;
           // Primeiro a conta, antes do callback, do link e de qualquer linha da fila.
           await conexao.query("SELECT public.conta_ativa_para_limpeza($1::uuid)", [owner_id]);
+          if (mensagem.tipo === "recuperacao") await travarAcesso(conexao, owner_id);
           if (aoGravar && !(await aoGravar(conexao))) return;
           if (await suprimido(conexao, para, mensagem.tipo)) {
             await contar(conexao, "suprimido");

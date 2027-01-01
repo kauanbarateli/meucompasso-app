@@ -8,7 +8,7 @@ const ENVIOS = ["cccccccc-cccc-4ccc-8ccc-cccccccccccc", "cccccccc-cccc-4ccc-8ccc
 test("sonda: trocar de tela durante o envio", async ({ app, page }, info) => {
   test.skip(info.project.name !== "mac-chromium", "Só a ponte simulada do Mac.");
   await app.abrir();
-  await page.getByRole("link", { name: "Drive", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).waitFor();
   const pedidos = await page.evaluateHandle(
     ({ ITEM, SELECOES, ENVIOS }) => {
       type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
@@ -74,7 +74,8 @@ test("sonda: trocar de tela durante o envio", async ({ app, page }, info) => {
     { ITEM, SELECOES, ENVIOS },
   );
   const lista = page.getByRole("list", { name: "Envios" });
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar arquivo" }).click();
   await expect(page.getByRole("progressbar").first()).toBeVisible();
   await page.waitForTimeout(1500);
@@ -82,7 +83,8 @@ test("sonda: trocar de tela durante o envio", async ({ app, page }, info) => {
   await page.getByRole("link", { name: "Painel", exact: true }).click();
   await page.waitForTimeout(500);
   const ate = (await pedidos.jsonValue()).length;
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.waitForTimeout(1500);
   console.log("SONDA depois de voltar:", JSON.stringify(await lista.innerText()));
   console.log(

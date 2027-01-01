@@ -231,9 +231,7 @@ export function Comparacao({
     <div className="nota-versoes">
       {cabecalho}
       <p>Esta nota mudou em dois lugares. Nada se perde até você escolher.</p>
-      {lidas.items.length > 1 && (
-        <p>Há {lidas.items.length} versões guardadas. Escolha uma de cada vez.</p>
-      )}
+      {lidas.items.length > 1 && <p>{lidas.items.length} versões guardadas.</p>}
       {(aviso ?? falha) && (
         <p className="nota-problema" role="alert">
           {aviso ?? falha}

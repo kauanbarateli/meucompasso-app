@@ -9,12 +9,12 @@ import {
   Icone,
   TelaEstado,
 } from "@app/ui";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CentralLida, LinhaDaCentral } from "../contrato.ts";
 import type { Adiamento } from "../dominio.ts";
 import { useEnvio } from "./envio.ts";
 import { SEM_INTERNET, semInternet } from "./sem-internet.ts";
-import { quando, SEM_TITULO } from "./textos.ts";
+import { quando, tituloDoAviso } from "./textos.ts";
 
 /** A tela que abre o item de um tipo, e o parâmetro que diz qual. Quem monta o app sabe. */
 export type EnderecoDoItem = (
@@ -28,6 +28,11 @@ const ADIAR: readonly { opcao: Adiamento; rotulo: string }[] = [
   { opcao: "1_hora", rotulo: "Adiar 1 hora" },
   { opcao: "amanha_9h", rotulo: "Adiar até amanhã às 9h" },
 ];
+
+function diaDoAviso(linha: LinhaDaCentral, tela: CentralLida, aba: Aba) {
+  const instante = aba === "proximos" ? linha.devido : linha.horario;
+  return quando(instante, tela.fuso, tela.agora).split(" às ")[0];
+}
 
 /** O que a linha diz além do título, sempre em palavras. */
 function situacao(linha: LinhaDaCentral, tela: CentralLida, aba: Aba) {
@@ -55,9 +60,10 @@ export function Central({
   enderecoDoItem: EnderecoDoItem;
   aoFechar: () => void;
 }) {
-  const nome = useId();
+  const preferencias = useRef(false);
   const { navegacao } = useCliente();
-  const { dados, erro, semPermissao, tentarDeNovo, revalidar } = consulta;
+  const { erro, semPermissao, tentarDeNovo, revalidar } = consulta;
+  const dados = semPermissao || semInternet(erro) ? undefined : consulta.dados;
   const { enviar, enviando, falha, noAr } = useEnvio();
   // Quem chega pelo número do sino quer ver o que tocou.
   const [aba, setAba] = useState<Aba>(() => (dados?.naoVistos ? "historico" : "proximos"));
@@ -78,6 +84,10 @@ export function Central({
     aoFechar: () => {
       const para = destino.current;
       aoFechar();
+      if (preferencias.current) {
+        navegacao.irPara("/ajustes/avisos");
+        return;
+      }
       const endereco = para && enderecoDoItem(para.tipo);
       if (!para || !endereco) return;
       // A tela do item lê o parâmetro quando nasce.
@@ -154,7 +164,7 @@ export function Central({
   return (
     <Dialogo
       ref={dialogoRef}
-      aria-labelledby={nome}
+      aria-label="Central de avisos"
       className="avisos-janela"
       acionador={acionador}
       onCancel={(evento) => {
@@ -164,7 +174,31 @@ export function Central({
       onClose={finalizar}
     >
       <DialogoCabecalho>
-        <h2 id={nome}>Central de avisos</h2>
+        <div className="avisos-cabecalho">
+          <h2>Avisos</h2>
+          {dados && (
+            <p>
+              Hoje,{" "}
+              {new Intl.DateTimeFormat("pt-BR", {
+                day: "numeric",
+                month: "long",
+                timeZone: dados.fuso,
+              }).format(new Date(dados.agora))}
+            </p>
+          )}
+        </div>
+        {!semPermissao && (
+          <Botao
+            className="avisos-preferencias"
+            disabled={enviando}
+            onClick={() => {
+              preferencias.current = true;
+              fechar();
+            }}
+          >
+            Preferências
+          </Botao>
+        )}
         <Botao
           variante="texto"
           className="botao-icone dialogo-fechar"
@@ -175,7 +209,15 @@ export function Central({
         </Botao>
       </DialogoCabecalho>
       <DialogoCorpo>
-        {!dados || semInternet(erro) ? (
+        {dados && Boolean(erro) && (
+          <div role="alert">
+            <p>Não foi possível atualizar os avisos.</p>
+            <Botao variante="contorno" onClick={tentarDeNovo}>
+              Tentar de novo
+            </Botao>
+          </div>
+        )}
+        {!dados ? (
           erro ? (
             <TelaEstado
               titulo="Central de avisos"
@@ -186,7 +228,7 @@ export function Central({
                     ? SEM_INTERNET
                     : "Não foi possível carregar os avisos."
               }
-              icone={semInternet(erro) ? "offline" : "erro"}
+              icone={semPermissao ? "permissao" : semInternet(erro) ? "offline" : "erro"}
             >
               <Botao variante="contorno" onClick={tentarDeNovo}>
                 Tentar de novo
@@ -198,7 +240,7 @@ export function Central({
         ) : linha ? (
           <div className="avisos-aberto">
             <h3 ref={titulo} tabIndex={-1}>
-              {linha.titulo ?? SEM_TITULO}
+              {tituloDoAviso(linha.titulo, linha.tipo, linha.valoresAVista)}
             </h3>
             {linha.atrasado && <p>Atrasado. Horário original:</p>}
             <p>{quando(linha.horario, dados.fuso, dados.agora)}</p>
@@ -263,27 +305,43 @@ export function Central({
             ))}
             {lista.length ? (
               <ul className="avisos-lista">
-                {lista.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="avisos-linha"
-                      ref={(elemento) => {
-                        if (elemento) linhas.current.set(item.id, elemento);
-                        else linhas.current.delete(item.id);
-                      }}
-                      onClick={() => setAberto(item.id)}
-                    >
-                      <Icone nome="sino" />
-                      <span className="avisos-texto">
-                        <span>{item.titulo ?? SEM_TITULO}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{situacao(item, dados, aba)}</span>
-                      </span>
-                      <Icone nome="avancar" />
-                    </button>
-                  </li>
-                ))}
+                {lista.map((item, indice) => {
+                  const anterior = lista[indice - 1];
+                  const dia = diaDoAviso(item, dados, aba);
+                  const comecaDia = !anterior || diaDoAviso(anterior, dados, aba) !== dia;
+                  return (
+                    <li key={item.id}>
+                      {comecaDia && <h3>{dia}</h3>}
+                      <button
+                        type="button"
+                        className="avisos-linha"
+                        ref={(elemento) => {
+                          if (elemento) linhas.current.set(item.id, elemento);
+                          else linhas.current.delete(item.id);
+                        }}
+                        onClick={() => setAberto(item.id)}
+                      >
+                        <Icone
+                          nome={
+                            item.tipo === "contaapagar"
+                              ? "carteira"
+                              : item.tipo === "compromisso"
+                                ? "calendario"
+                                : item.tipo === "tarefa"
+                                  ? "tarefas"
+                                  : "sino"
+                          }
+                          tamanho={19}
+                        />
+                        <span className="avisos-texto">
+                          <span>{tituloDoAviso(item.titulo, item.tipo, item.valoresAVista)}</span>
+                          <span>{situacao(item, dados, aba)}</span>
+                        </span>
+                        <Icone nome="avancar" tamanho={16} />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               !(aba === "proximos" && tudoDesligado) && (

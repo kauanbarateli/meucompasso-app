@@ -94,7 +94,7 @@ struct DriveTransporte: Sendable {
 
     func baixar(_ arquivo: Leitura, para temporario: URL) async throws {
         guard (1...TipoDoDrive.limiteDoArquivoGuardado).contains(arquivo.size),
-            arquivo.sha256.range(of: #"\A[0-9a-f]{64}\z"#, options: .regularExpression) != nil
+            Expressao.casa(arquivo.sha256, #"\A[0-9a-f]{64}\z"#)
         else { throw FalhaDoDrive.integridade }
         let pedido = try destino.pedido(arquivo.url, para: .ler, cabecalhos: [:])
         let (bytes, resposta) = try await leitura.bytes(for: pedido)

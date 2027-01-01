@@ -54,6 +54,10 @@ const PUBLICAS: Record<string, string> = {
   "/api/operacao/diagnostico":
     "sem segredo de sessão; recebe eventos filtrados com origem e cotas verificadas",
   "/api/entrar": "abre a sessão",
+  "/api/aplicativo/entrada": "o app pergunta, antes de qualquer conta, se há cadastro e os textos",
+  "/api/aplicativo/entrar": "é a entrada do app: senha e código, sem sessão",
+  "/api/aplicativo/criar-conta": "é o cadastro do app, com as travas do cadastro do site",
+  "/api/aplicativo/recuperar-senha": "pede o link com resposta igual para qualquer endereço",
   "/api/conta": "cria a conta e abre a sessão",
   "/api/saude":
     "diz só a versão no ar, para quem publica e vigia; o banco fica em /api/saude/banco",
@@ -546,11 +550,10 @@ describe("com sessão e texto por aceitar", () => {
           continue;
         }
         // Método que o caminho não tem não executa nada, com ou sem aceite.
-        const escritaDeArquivo = /\/arquivos\/(pedir|finalizar)$/.test(endereco);
+        const postDeArquivo = /\/arquivos\/(pedir|finalizar|leituras)$/.test(endereco);
         const inexistente =
           (endereco === "/api/v1/consultas/[nome]" && metodo !== "GET") ||
-          (endereco.startsWith("/api/v1/arquivos/") &&
-            metodo !== (escritaDeArquivo ? "POST" : "GET"));
+          (endereco.startsWith("/api/v1/arquivos/") && metodo !== (postDeArquivo ? "POST" : "GET"));
         if (inexistente) {
           expect([metodo, resposta.status]).toEqual([metodo, 404]);
           continue;

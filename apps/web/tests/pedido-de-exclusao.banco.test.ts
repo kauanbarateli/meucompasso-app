@@ -98,6 +98,34 @@ it("o registro em arquivo só vale em endereço local, e sem configuração não
     expect(registroDeExclusoesDoAmbiente({ NODE_ENV }, "http://localhost:3227")).toBeUndefined();
 });
 
+it.each(["POST", "DELETE"] as const)(
+  "a rota de exclusão %s não age sobre a conta de outra sessão",
+  async (metodo) => {
+    const a = await ambiente.pessoa();
+    const b = await ambiente.pessoa();
+    const rota = await import("../app/api/exclusao/route.ts");
+    const antes = { a: await marcas(a.titular), b: await marcas(b.titular) };
+    const pedir = (titular: string) =>
+      rota[metodo](
+        new Request(`${ORIGEM}/api/exclusao`, {
+          method: metodo,
+          headers: {
+            cookie: a.cookie,
+            origin: ORIGEM,
+            "x-app-account": titular,
+            "content-type": "application/json",
+          },
+          ...(metodo === "POST" && { body: JSON.stringify({ senha: SENHA }) }),
+        }),
+      );
+    const alheia = await pedir(b.titular);
+    const ausente = await pedir(ambiente.novoId());
+    expect(alheia.status).toBe(ausente.status);
+    expect(await alheia.text()).toBe(await ausente.text());
+    expect({ a: await marcas(a.titular), b: await marcas(b.titular) }).toEqual(antes);
+  },
+);
+
 it("sem registro configurado, o pedido é recusado e a conta segue ativa", async () => {
   const { titular, email } = await comSenha("sem-registro");
   const cookie = await ambiente.identidade.entrar({ email, senha: SENHA });

@@ -41,18 +41,16 @@ export async function conectarSimuladores(page: Page) {
   await janela(page, "Conectar serviço")
     .getByRole("button", { name: "ClickUp", exact: true })
     .click();
-  await botao(page, "Conceder tudo").click();
-  await expect(page).toHaveURL((url) => url.pathname === "/ajustes/conexoes");
-  await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();
+  const chave = page.getByLabel("Chave do ClickUp", { exact: true });
+  await chave.fill("pk_1_SINTETICAFALSA");
+  await chave.press("Enter");
+  // A janela passa a mostrar a conta ligada.
+  await expect(botao(page, "Trocar chave")).toBeVisible();
   const clickup = janela(page, "ClickUp");
-  await clickup.getByRole("button", { name: "Atualizar espaços" }).click();
-  const espaco = clickup.getByRole("checkbox", { name: "Espaço de exemplo" });
-  await expect(espaco).toBeVisible();
-  await espaco.focus();
-  await espaco.press("Space");
-  await expect(clickup.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
-  await clickup.getByRole("button", { name: "Trazer minhas tarefas" }).click();
-  await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
+  // Conectar já escolhe os espaços e começa a carga; o botão se habilita quando ela acaba.
+  await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeEnabled({
+    timeout: 75_000,
+  });
   await clickup.getByRole("button", { name: "Voltar", exact: true }).click();
   await page.goto("/tarefas");
   await expect(page.getByText("Tarefa de exemplo", { exact: true }).first()).toBeVisible();
@@ -465,8 +463,9 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
     }
     case "6-165": {
       await page.goto("/ajustes/conexoes");
-      await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();
+      await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
       const clickup = janela(page, "ClickUp");
+      await clickup.getByText("Filtrar por espaço ou lista").click();
       await expect(clickup.getByRole("checkbox", { name: "Espaço de exemplo" })).toBeChecked();
       await expect(clickup.getByRole("checkbox", { name: "Lista de exemplo" })).toBeChecked();
       await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
@@ -475,7 +474,7 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
     case "21-6593":
     case "22-2528":
       await page.goto("/ajustes/conexoes");
-      await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();
+      await page.getByRole("button", { name: /ClickUp · Conta sintética 1/ }).click();
       await expect(
         janela(page, "ClickUp").getByRole("button", { name: "Atualizar agora" }),
       ).toBeVisible();
@@ -490,11 +489,28 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       await tarefa.getByRole("button", { name: "Alterar no ClickUp", exact: true }).click();
       const alteracao = janela(page, "Alterar no ClickUp");
       await alteracao.getByLabel("Situação no ClickUp", { exact: true }).selectOption("complete");
-      await alteracao.getByRole("button", { name: "Revisar mudança", exact: true }).click();
+      const revisar = alteracao.getByRole("button", { name: "Revisar mudança", exact: true });
+      await revisar.click();
       const confirmacao = janela(page, "Tarefa do ClickUp");
-      await expect(
-        confirmacao.getByRole("button", { name: "Concluir nos dois", exact: true }),
-      ).toBeVisible();
+      const concluir = confirmacao.getByRole("button", { name: "Concluir nos dois", exact: true });
+      // Propor, reler a tarefa e ler a operação são três pedidos: o roteiro diz em qual parou.
+      await expect
+        .poll(
+          async () => {
+            if (await concluir.isVisible()) return "proposta visível";
+            const avisos = await page.getByRole("dialog").getByRole("alert").allTextContents();
+            // A carga periódica pode trocar a cópia com a janela aberta: a tela pede outra revisão.
+            if (
+              avisos.some((aviso) => aviso.includes("revise a mudança de novo")) &&
+              (await revisar.isVisible())
+            )
+              await revisar.click();
+            const botoes = await confirmacao.getByRole("button").allTextContents();
+            return [...avisos, ...botoes].join(" | ") || "Nenhuma proposta, aviso ou botão";
+          },
+          { timeout: 20_000 },
+        )
+        .toBe("proposta visível");
       return async () => {
         if (await confirmacao.isVisible())
           await confirmacao.getByRole("button", { name: "Cancelar", exact: true }).click();

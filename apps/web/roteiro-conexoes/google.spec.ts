@@ -130,6 +130,10 @@ test("conecta só a identidade quando a pessoa recusa a Agenda", async ({ page }
   await linha.click();
   const detalhe = page.getByRole("dialog", { name: "Google" });
   await expect(detalhe.getByText("Falta permitir a consulta da agenda.")).toBeVisible();
+  // Aqui faltam duas: a frase não pode mandar marcar uma só.
+  await expect(
+    detalhe.getByText("Reconecte e marque na tela do Google o que falta."),
+  ).toBeVisible();
   await expect(detalhe.getByRole("button", { name: "Reconectar" })).toBeVisible();
   await expect(detalhe.getByRole("heading", { name: "Calendários visíveis" })).toHaveCount(0);
   await capturar(page, "agenda-recusada");

@@ -10,8 +10,8 @@ describe("assinatura configurável", () => {
     expect(html).toContain("<img");
     expect(html).toContain('src="/outra-marca.svg"');
     expect(html).toContain('alt="Produto Sintético"');
-    expect(html).toContain('width="170"');
-    expect(html).toContain('height="35.2381"');
+    expect(html).toContain('width="150"');
+    expect(html).toContain('height="35"');
   });
 
   it("sem marca, entrega o nome em texto", () => {

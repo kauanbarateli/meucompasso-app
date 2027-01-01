@@ -21,6 +21,8 @@ import { origemDeRede, resumoDaOrigemDesconhecida } from "./origem-de-rede.ts";
 type Montagem = ReturnType<typeof montagem>;
 type Tratar = (pedido: Request, corpo: unknown, servico: Montagem) => Promise<Response>;
 const mensagem = "Se houver uma conta com este e-mail, o link chega em alguns minutos.";
+const semEnvio =
+  "Ainda não enviamos e-mail, então não há como receber um link de nova senha. Se precisar de ajuda, escreva para o contato da política de privacidade.";
 const linkInvalido = "Este link não vale mais. Peça outro para definir uma nova senha.";
 const recusar = (status: number, code: string, message: string) =>
   responder(status, { error: { code, message } });
@@ -110,6 +112,8 @@ export const recuperar = rota(
   ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
+    // Antes de procurar a conta: a resposta é a mesma para qualquer endereço.
+    if (!entregarRecuperacao) return recusar(503, "sem_envio", semEnvio);
     if (process.env.ABUSO_LIMITES_ATIVOS === "sim") {
       try {
         const limiteRede = Number(process.env.LIMITE_RECUPERACAO_REDE_HORA ?? "10");
@@ -157,32 +161,30 @@ export const recuperar = rota(
         );
       }
     }
-    if (entregarRecuperacao) {
-      const agora = relogio.agora();
-      // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
-      const preparar = async () => {
-        let mensagem: MensagemDeEmail | undefined;
-        const enviar = (para: string, link: string) => {
-          mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
-        };
-        await comPrazoDaCopia(banco, () =>
-          solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email),
-        );
-        if (mensagem) return mensagem;
-        const email = entrada.data.email.trim().toLowerCase();
-        const token = await identidade.disputa.emitir(email, agora);
-        if (!token) return undefined;
-        const link = new URL("/recuperar-conta", origem);
-        link.hash = token;
-        return {
-          tipo: "disputa" as const,
-          para: email,
-          link: link.href,
-          ...modeloDeEmail("disputa"),
-        };
+    const agora = relogio.agora();
+    // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
+    const preparar = async () => {
+      let mensagem: MensagemDeEmail | undefined;
+      const enviar = (para: string, link: string) => {
+        mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
       };
-      depoisDaResposta(() => entregarRecuperacao(preparar));
-    }
+      await comPrazoDaCopia(banco, () =>
+        solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email),
+      );
+      if (mensagem) return mensagem;
+      const email = entrada.data.email.trim().toLowerCase();
+      const token = await identidade.disputa.emitir(email, agora);
+      if (!token) return undefined;
+      const link = new URL("/recuperar-conta", origem);
+      link.hash = token;
+      return {
+        tipo: "disputa" as const,
+        para: email,
+        link: link.href,
+        ...modeloDeEmail("disputa"),
+      };
+    };
+    depoisDaResposta(() => entregarRecuperacao(preparar));
     return recebido();
   },
   { emFalha: recebido, protegeCopia: true },

@@ -9,6 +9,7 @@ import {
   type CanalDaPonte,
   canalDoApp,
   canalEmLote,
+  conectarPorChaveNoMac,
   recusaDoPedido,
 } from "../mac.ts";
 import { recusaDoPedidoPrivado } from "../privadas.ts";
@@ -572,6 +573,8 @@ describe("entrada do Mac pela ponte", () => {
     ["entrar", "pedido.entrar.exemplo.json"],
     ["cancelar", "pedido.cancelar-entrada.exemplo.json"],
     ["abrirAceite", "pedido.abrir-aceite.exemplo.json"],
+    ["abrirConfirmacaoDeEmail", "pedido.abrir-confirmacao-de-email.exemplo.json"],
+    ["abrirConexoes", "pedido.abrir-conexoes.exemplo.json"],
   ] as const)("%s manda só o que o contrato diz", async (pedido, exemplo) => {
     const { acesso, enviadas } = canal(ler("resposta.acesso.exemplo.json"));
 
@@ -605,6 +608,151 @@ describe("entrada do Mac pela ponte", () => {
     ["vem uma falha", ler("resposta.sem-internet.exemplo.json")],
   ])("sem acesso quando %s", async (_caso, resposta) => {
     expect((await falha(canal(resposta).acesso.entrar()))[0]).toBe("sem_resposta");
+  });
+});
+
+describe("entrada com senha pela ponte", () => {
+  function canal(resposta: unknown) {
+    const enviadas: unknown[] = [];
+    const acesso = acessoDoMac({
+      async postMessage(mensagem) {
+        enviadas.push(mensagem);
+        if (resposta instanceof Error) throw resposta;
+        return resposta;
+      },
+    });
+    return { acesso, enviadas };
+  }
+  const conectado = { contract: "ponte-mac/v1", ok: true, access: { status: "conectado" } };
+
+  it("manda só o que o contrato diz e lê o acesso aberto", async () => {
+    for (const [pedido, exemplo] of [
+      ["entrarComSenha", "pedido.entrar-com-senha.exemplo.json"],
+      ["criarConta", "pedido.criar-conta.exemplo.json"],
+    ] as const) {
+      const { acesso, enviadas } = canal(conectado);
+      await expect(acesso[pedido](ler(exemplo).input)).resolves.toEqual({
+        acesso: { situacao: "conectado" },
+      });
+      expect(enviadas).toStrictEqual([ler(exemplo)]);
+    }
+  });
+
+  it.each([
+    ["resposta.recusa-da-entrada.exemplo.json", "aceite"],
+    ["resposta.desafio-da-entrada.exemplo.json", "desafio_necessario"],
+  ])("entrega a recusa de %s com o que a tela precisa", async (arquivo, codigo) => {
+    const { error } = ler(arquivo);
+    const { acesso } = canal(ler(arquivo));
+    const { code, message, ...resto } = error;
+
+    await expect(
+      acesso.entrarComSenha({ email: "a@exemplo.invalid", senha: "x" }),
+    ).resolves.toEqual({ recusa: { codigo, mensagem: message, ...resto } });
+    expect(code).toBe(codigo);
+  });
+
+  it("a falha do canal não repete a senha", async () => {
+    const senha = "senha sintetica que nao vaza";
+    const { acesso } = canal(new Error(`falhou com ${senha}`));
+
+    const erro = await acesso
+      .entrarComSenha({ email: "a@exemplo.invalid", senha })
+      .catch((falha: unknown) => falha);
+
+    expect(erro).toBeInstanceOf(FalhaDeDados);
+    expect(JSON.stringify(erro, Object.getOwnPropertyNames(erro))).not.toContain(senha);
+  });
+
+  it("lê o que a entrada oferece; sem o campo do envio, há envio", async () => {
+    const resposta = ler("resposta.entrada-do-app.exemplo.json");
+    const { acesso, enviadas } = canal(resposta);
+
+    await expect(acesso.opcoesDaEntrada()).resolves.toStrictEqual({
+      cadastroAberto: true,
+      textos: resposta.data.textos,
+    });
+    expect(enviadas).toStrictEqual([ler("pedido.entrada-do-app.exemplo.json")]);
+  });
+
+  it("lê que o serviço não envia e-mail, e ignora o campo que não conhece", async () => {
+    const resposta = ler("resposta.entrada-do-app-sem-envio.exemplo.json");
+    // A leitura só pega o que nomeia: é o que deixa o app anterior aceitar um campo novo.
+    const data = { ...resposta.data, campo_de_uma_versao_seguinte: "x" };
+    const { acesso } = canal({ ...resposta, data });
+
+    await expect(acesso.opcoesDaEntrada()).resolves.toStrictEqual({
+      cadastroAberto: true,
+      textos: resposta.data.textos,
+      semEnvio: true,
+    });
+  });
+
+  it("pede o link e abre o documento", async () => {
+    const link = canal({ contract: "ponte-mac/v1", ok: true, data: {} });
+    await expect(
+      link.acesso.recuperarSenha(ler("pedido.recuperar-senha.exemplo.json").input),
+    ).resolves.toEqual({});
+    expect(link.enviadas).toStrictEqual([ler("pedido.recuperar-senha.exemplo.json")]);
+
+    const documento = canal(conectado);
+    await documento.acesso.abrirDocumento("privacidade");
+    expect(documento.enviadas).toStrictEqual([ler("pedido.abrir-documento.exemplo.json")]);
+  });
+});
+
+describe("chave de serviço pela ponte", () => {
+  const pedido = ler("pedido.conectar-por-chave.exemplo.json").input;
+  const conexao = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21";
+
+  function canal(resposta: unknown) {
+    const enviadas: unknown[] = [];
+    return {
+      enviadas,
+      conectar: () =>
+        conectarPorChaveNoMac(
+          {
+            async postMessage(mensagem) {
+              enviadas.push(mensagem);
+              if (resposta instanceof Error) throw resposta;
+              return resposta;
+            },
+          },
+          pedido,
+        ),
+    };
+  }
+
+  it("manda só o que o contrato diz, numa mensagem, e devolve a conexão", async () => {
+    const data = { situacao: "conectada", conexao, rotulo: "Ensaio" };
+    const { conectar, enviadas } = canal({ contract: "ponte-mac/v1", ok: true, data });
+
+    await expect(conectar()).resolves.toEqual({ conexao });
+
+    expect(enviadas).toStrictEqual([ler("pedido.conectar-por-chave.exemplo.json")]);
+  });
+
+  it.each([
+    ["chave_recusada", "O serviço não aceitou esta chave. Gere outra e tente de novo."],
+    ["sem_internet", "Essa ação precisa de internet."],
+  ])("a recusa %s chega com o código, sem a chave", async (code, message) => {
+    const { conectar } = canal({ contract: "ponte-mac/v1", ok: false, error: { code, message } });
+
+    await expect(falha(conectar())).resolves.toEqual([code, message]);
+  });
+
+  it.each([
+    ["a ponte recusa e a falha repete a chave", new Error(`campo_invalido: ${pedido.chave}`)],
+    ["a resposta vem sem a conexão", { contract: "ponte-mac/v1", ok: true, data: {} }],
+    ["a resposta é de outro formato", { ok: true }],
+  ])("sem conexão quando %s", async (_caso, resposta) => {
+    const erro = await canal(resposta)
+      .conectar()
+      .catch((ocorrido: unknown) => ocorrido);
+
+    expect(erro).toBeInstanceOf(FalhaDeDados);
+    expect((erro as FalhaDeDados).codigo).toBe("sem_resposta");
+    expect(JSON.stringify(erro, Object.getOwnPropertyNames(erro))).not.toContain(pedido.chave);
   });
 });
 

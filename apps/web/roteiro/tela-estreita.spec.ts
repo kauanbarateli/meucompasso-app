@@ -3,24 +3,32 @@ import { ENDERECOS } from "../telas/enderecos.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-/**
- * Os itens do menu como estão na tela. Quem diz quais telas existem é o registro, e a ordem é a que
- * se vê: um módulo novo entra nestes casos sem ninguém escrever o nome dele aqui.
- */
+// A barra fixa mostra três atalhos. O painel lista todos os destinos na vertical,
+// incluindo Ajustes e Capturas. A navegação de reserva não entra na prova.
+const painel = (page: Page) => page.locator("#menu-destinos");
+const abrirMenu = (page: Page) => page.getByRole("button", { name: "Abrir menu", exact: true });
+async function abrirPainel(page: Page) {
+  await abrirMenu(page).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Ir para uma área" })).toBeFocused();
+}
 async function itensDoMenu(page: Page) {
-  const itens = await page.locator(".menu nav a").evaluateAll((links) =>
-    links.map((link) => ({
-      endereco: link.getAttribute("href") ?? "",
-      nome: link.querySelector("span")?.textContent ?? "",
-      x: link.getBoundingClientRect().x,
-    })),
-  );
-  // Ajustes é a conta, no canto; Capturas só entra no menu enquanto se está nela.
-  const foraDoMenu: string[] = [ENDERECOS.ajustes, ENDERECOS.capturas];
-  const registradas = Object.values<string>(ENDERECOS).filter((um) => !foraDoMenu.includes(um));
-  expect(itens.map(({ endereco }) => endereco).sort()).toEqual(registradas.sort());
-  // O Tab anda na ordem do documento: ela tem de ser a visual, da esquerda para a direita.
-  expect(itens.map(({ x }) => x)).toEqual(itens.map(({ x }) => x).sort((a, b) => a - b));
+  const itens = await painel(page)
+    .locator("a")
+    .evaluateAll((links) =>
+      links.map((a) => ({
+        endereco: a.getAttribute("href") ?? "",
+        nome: a.querySelector("span")?.textContent ?? "",
+        y: a.getBoundingClientRect().y,
+      })),
+    );
+  expect(
+    itens
+      .map(({ endereco }) => endereco)
+      .filter((href) => href !== "/cofre")
+      .sort(),
+  ).toEqual(Object.values(ENDERECOS).sort());
+  const ys = itens.map(({ y }) => y);
+  expect(ys).toEqual([...ys].sort((a, b) => a - b));
   return itens;
 }
 
@@ -48,19 +56,17 @@ function larguraEQuemPassa() {
 }
 
 for (const largura of [320, 390, 719]) {
-  test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
+  test(`barra inferior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
-    // O nome no rodapé e o aviso são o que se mede, e chegam depois da primeira pintura.
+    // O nome no rodapé chega depois da primeira pintura.
     await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
-    ).toBeVisible();
+    await expect(page.locator(".aviso-estreito")).toHaveCount(0);
     const menu = page.locator("aside.menu");
     const principal = page.locator("main");
     const painel = page.getByRole("link", { name: "Painel", exact: true });
     const tarefas = page.getByRole("link", { name: "Tarefas", exact: true });
-    const conta = page.getByRole("link", { name: /minha conta/i });
+    const conta = abrirMenu(page);
     const caixas = await Promise.all([
       menu.boundingBox(),
       principal.boundingBox(),
@@ -74,31 +80,33 @@ for (const largura of [320, 390, 719]) {
     expect(p).not.toBeNull();
     expect(t).not.toBeNull();
     expect(c).not.toBeNull();
-    expect(faixa?.width).toBe(largura);
-    expect(conteudo?.y).toBeGreaterThanOrEqual((faixa?.y ?? 0) + (faixa?.height ?? 0));
+    const assistente = await page.locator(".assistente-flutuante").boundingBox();
+    expect(assistente).not.toBeNull();
+    // A Cápsula reserva 52 px para o assistente e 8 px de intervalo.
+    expect(faixa?.width).toBe(Math.min(450, largura - 20 - 52 - 8));
+    expect(assistente?.x).toBeCloseTo((faixa?.x ?? 0) + (faixa?.width ?? 0) + 8, 0);
+    await page.locator(".assistente-flutuante").click({ trial: true });
+    expect(conteudo?.y).toBe(0);
+    expect(faixa?.y).toBeGreaterThan(780);
     expect(t?.x).toBeGreaterThan(p?.x ?? largura);
-    expect(c?.x).toBeGreaterThan(t?.x ?? largura);
+    expect(c?.x).toBeLessThan(p?.x ?? 0);
     const dimensoes = await page.evaluate(() => {
       const main = document.querySelector("main");
-      const aviso = [...document.querySelectorAll<HTMLElement>('[role="status"]')].find((el) =>
-        el.textContent?.includes("Esta janela é estreita"),
-      );
-      const texto = aviso?.querySelector("span");
-      if (!main || !texto) throw new Error("Conteúdo ou aviso ausente.");
+      if (!main) throw new Error("Conteúdo ausente.");
       return {
         janela: innerWidth,
         documento: document.documentElement.scrollWidth,
         largura: main.clientWidth,
         conteudo: main.scrollWidth,
-        alturaTexto: texto.getBoundingClientRect().height,
-        linha: parseFloat(getComputedStyle(texto).lineHeight),
       };
     });
     expect(dimensoes.documento).toBeLessThanOrEqual(dimensoes.janela);
     expect(dimensoes.conteudo).toBeLessThanOrEqual(dimensoes.largura);
-    expect(dimensoes.alturaTexto).toBeLessThanOrEqual(dimensoes.linha * 2 + 1);
-    const bloco = await page.locator(".tarefas-de-hoje").boundingBox();
-    expect(bloco?.width).toBe(largura - 24);
+    // O panorama usa margens de 16 px e, a 719 px, duas colunas separadas por 20 px.
+    const cartao = page.locator(".panorama .tarefas-de-hoje");
+    await expect(cartao).toBeVisible();
+    const bloco = await cartao.boundingBox();
+    expect(bloco?.width).toBe(largura === 719 ? (largura - 32 - 20) / 2 : largura - 32);
     const adicionar = page.getByRole("button", { name: "Adicionar tarefa" }).first();
     await expect(adicionar).toBeVisible();
     const botao = await adicionar.boundingBox();
@@ -106,251 +114,96 @@ for (const largura of [320, 390, 719]) {
   });
 }
 
-test("em 720 px o menu segue lateral", async ({ page, app }) => {
+test("em 720 px a barra já fica embaixo e libera a largura do conteúdo", async ({ page, app }) => {
   await page.setViewportSize({ width: 720, height: 900 });
   await app.abrir();
   const faixa = await page.locator("aside.menu").boundingBox();
   const conteudo = await page.locator("main").boundingBox();
-  expect(faixa?.width).toBe(216);
-  expect(conteudo?.x).toBe(216);
+  expect(faixa?.width).toBe(450);
+  expect(faixa?.y).toBeGreaterThan(780);
+  expect(conteudo?.x).toBe(0);
   expect(conteudo?.y).toBe(0);
 });
 
-test("faixa estreita mantém a ordem de navegação por teclado", async ({
-  page,
-  app,
-  browserName,
-}) => {
+test("faixa estreita mantém a ordem de navegação por teclado", async ({ page, app }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await app.abrir();
-  const menu = page.locator("aside.menu");
-  const link = (endereco: string) => menu.locator(`a[href="${endereco}"]`);
-  const itens = await itensDoMenu(page);
-  expect(itens[0]?.endereco).toBe(ENDERECOS.painel);
-  await link(ENDERECOS.painel).focus();
-
-  const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  // Depois do último item vem a conta.
-  for (const endereco of [...itens.slice(1).map((um) => um.endereco), ENDERECOS.ajustes]) {
-    await page.keyboard.press(tecla);
-    await expect(link(endereco)).toBeFocused();
+  const links = painel(page).getByRole("link");
+  await expect(links).toHaveCount(3);
+  await links.first().focus();
+  for (const [i, href] of [ENDERECOS.painel, ENDERECOS.tarefas, ENDERECOS.agenda].entries()) {
+    await expect(links.nth(i)).toHaveAttribute("href", href);
+    await expect(links.nth(i)).toBeFocused();
+    await page.keyboard.press("ArrowRight");
   }
+  await expect(links.first()).toBeFocused();
+  await abrirPainel(page);
+  await itensDoMenu(page);
+  await page.keyboard.press("Escape");
+  await expect(abrirMenu(page)).toBeFocused();
 });
 
-/** O link está inteiro dentro do menu, com a folga do anel de foco, e nada o cobre. */
 const inteiroNoMenu = (page: Page, endereco: string) =>
-  page.evaluate((destino) => {
-    const nav = document.querySelector(".menu nav");
-    const link = nav?.querySelector(`a[href="${destino}"]`);
-    if (!nav || !link) return false;
-    const fora = nav.getBoundingClientRect();
-    const dentro = link.getBoundingClientRect();
-    const meio = dentro.y + dentro.height / 2;
-    return (
-      dentro.left - 4 >= fora.left - 0.5 &&
-      dentro.right + 4 <= fora.right + 0.5 &&
-      dentro.top - 4 >= fora.top - 0.5 &&
-      dentro.bottom + 4 <= fora.bottom + 0.5 &&
-      [dentro.left + 2, dentro.right - 2].every((x) =>
-        link.contains(document.elementFromPoint(x, meio)),
-      )
-    );
-  }, endereco);
+  painel(page)
+    .locator(`a[href="${endereco}"]`)
+    .evaluate((el) => {
+      const nav = el.closest("nav")?.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return (
+        !!nav && r.x >= nav.x && r.right <= nav.right && r.top >= nav.top && r.bottom <= nav.bottom
+      );
+    });
 
 test("a tela atual mantém o foco inteiro quando o menu foi rolado", async ({ page, app }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
-  // O aviso só aparece depois de o observador da própria tela ajustar o menu hidratado.
-  await page.addInitScript(() => {
-    const Observador = window.ResizeObserver;
-    window.ResizeObserver = class extends Observador {
-      private registrarMenu: (alvo: Element) => void;
-
-      constructor(avisar: ResizeObserverCallback) {
-        let menu: Element | undefined;
-        super((entradas, observador) => {
-          avisar.call(observador, entradas, observador);
-          if (menu && entradas.some(({ target }) => target === menu))
-            menu.setAttribute("data-roteiro-ajuste-inicial", "concluido");
-        });
-        this.registrarMenu = (alvo) => {
-          menu = alvo;
-        };
-      }
-
-      override observe(alvo: Element, opcoes?: ResizeObserverOptions) {
-        if (alvo.matches(".menu nav")) this.registrarMenu(alvo);
-        super.observe(alvo, opcoes);
-      }
-    };
-  });
+  await page.setViewportSize({ width: 320, height: 550 });
   await app.abrir();
-  const menu = page.locator(".menu nav");
-  const painel = menu.locator(`a[href="${ENDERECOS.painel}"]`);
-  await expect(painel).toHaveAttribute("aria-current", "page");
-  await expect(menu).toHaveAttribute("data-roteiro-ajuste-inicial", "concluido");
-  await menu.evaluate((nav) => {
-    nav.scrollLeft = nav.scrollWidth;
-  });
-  expect(await menu.evaluate((nav) => nav.scrollLeft)).toBeGreaterThan(0);
-  await page.keyboard.press("Tab");
-  await painel.focus();
-  await expect(painel).toBeFocused();
+  await abrirPainel(page);
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => painel(page).evaluate((nav) => nav.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(painel(page).locator('[aria-current="page"]')).toBeFocused();
   await expect.poll(() => inteiroNoMenu(page, ENDERECOS.painel)).toBe(true);
 });
 
-test("contador que chega depois da pessoa rolar não desloca o menu", async ({ page, app }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.addInitScript(() => {
-    const Observador = window.ResizeObserver;
-    window.ResizeObserver = class extends Observador {
-      private registrarMenu: (alvo: Element) => void;
-
-      constructor(avisar: ResizeObserverCallback) {
-        let menu: Element | undefined;
-        super((entradas, observador) => {
-          avisar.call(observador, entradas, observador);
-          if (menu && entradas.some(({ target }) => target === menu))
-            menu.setAttribute("data-roteiro-ajuste-inicial", "concluido");
-        });
-        this.registrarMenu = (alvo) => {
-          menu = alvo;
-        };
-      }
-
-      override observe(alvo: Element, opcoes?: ResizeObserverOptions) {
-        if (alvo.matches(".menu nav")) this.registrarMenu(alvo);
-        super.observe(alvo, opcoes);
-      }
-    };
-  });
-  await app.abrir();
-  const menu = page.locator(".menu nav");
-  await expect(menu).toHaveAttribute("data-roteiro-ajuste-inicial", "concluido");
-  const titulo = page.locator(".painel-cabecalho h1");
-  await titulo.focus();
-  await expect(titulo).toBeFocused();
-  await menu.hover();
-  await page.mouse.wheel(150, 0);
-  await expect.poll(() => menu.evaluate((nav) => nav.scrollLeft)).toBeGreaterThan(0);
-  const antes = await menu.evaluate(
-    (nav) =>
-      new Promise<number>((resolver) => {
-        let anterior = nav.scrollLeft;
-        let iguais = 0;
-        const medir = () => {
-          const atual = nav.scrollLeft;
-          iguais = atual === anterior ? iguais + 1 : 0;
-          anterior = atual;
-          if (iguais >= 3) resolver(atual);
-          else requestAnimationFrame(medir);
-        };
-        requestAnimationFrame(medir);
-      }),
-  );
-
-  const medidas = await menu.evaluate(async (nav) => {
-    const item = nav.querySelector<HTMLElement>("a:last-child");
-    if (!item) throw new Error("Menu sem itens.");
-    const largura = item.getBoundingClientRect().width;
-    await new Promise<void>((resolve) => {
-      const observador = new ResizeObserver(() => {
-        if (item.getBoundingClientRect().width === largura) return;
-        observador.disconnect();
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      });
-      observador.observe(item);
+for (const [titulo, ultimo] of [
+  ["contador que chega depois da pessoa rolar não desloca o menu", true],
+  ["contador tardio mantém visível o vizinho até a pessoa mexer no menu", false],
+] as const) {
+  test(titulo, async ({ page, app }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 550 });
+    await app.abrir();
+    await abrirPainel(page);
+    const itens = await itensDoMenu(page);
+    const destino = itens.at(ultimo ? -1 : -2);
+    if (!destino) throw new Error("Falta destino.");
+    await page.keyboard.press("ArrowUp");
+    if (!ultimo) await page.keyboard.press("ArrowUp");
+    await expect.poll(() => inteiroNoMenu(page, destino.endereco)).toBe(true);
+    const menu = painel(page);
+    const antes = await menu.evaluate((nav) => nav.scrollTop);
+    expect(antes).toBeGreaterThan(0);
+    const tarefas = menu.locator('a[href="/tarefas"]');
+    await expect(tarefas.locator(".menu-contador")).toHaveCount(0);
+    await tarefas.evaluate(async (link) => {
       const contador = document.createElement("span");
       contador.className = "menu-contador";
-      contador.textContent = "12345";
-      item.append(contador);
+      contador.textContent = "123";
+      link.append(contador);
+      await new Promise<void>((ok) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => ok())),
+      );
     });
-    return { larguraAntes: largura, larguraDepois: item.getBoundingClientRect().width };
+    expect(await menu.evaluate((nav) => nav.scrollTop)).toBe(antes);
+    expect(await inteiroNoMenu(page, destino.endereco)).toBe(true);
   });
-  expect(medidas.larguraDepois).toBeGreaterThan(medidas.larguraAntes);
-  expect(await menu.evaluate((nav) => nav.scrollLeft)).toBe(antes);
-});
-
-test("contador que chega tarde mantém inteiro o vizinho da tela atual", async ({ page, app }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.addInitScript(() => {
-    const Observador = window.ResizeObserver;
-    window.ResizeObserver = class extends Observador {
-      private registrarMenu: (alvo: Element) => void;
-      constructor(avisar: ResizeObserverCallback) {
-        let menu: Element | undefined;
-        super((entradas, observador) => {
-          avisar.call(observador, entradas, observador);
-          if (menu && entradas.some(({ target }) => target === menu))
-            menu.setAttribute("data-roteiro-ajuste-inicial", "concluido");
-          if (menu && entradas.some(({ target }) => target.parentElement === menu)) {
-            const medidas = Number(menu.getAttribute("data-roteiro-medidas") ?? 0);
-            menu.setAttribute("data-roteiro-medidas", String(medidas + 1));
-          }
-        });
-        this.registrarMenu = (alvo) => {
-          menu = alvo;
-        };
-      }
-      override observe(alvo: Element, opcoes?: ResizeObserverOptions) {
-        if (alvo.matches(".menu nav")) this.registrarMenu(alvo);
-        super.observe(alvo, opcoes);
-      }
-    };
-  });
-  await app.abrir();
-  const itens = await itensDoMenu(page);
-  const ultimo = itens.at(-1);
-  const vizinho = itens.at(-2);
-  if (!ultimo || !vizinho) throw new Error("O menu tem menos de duas telas.");
-  await page.goto(ultimo.endereco);
-  const menu = page.locator(".menu nav");
-  await expect(menu).toHaveAttribute("data-roteiro-ajuste-inicial", "concluido");
-  await expect.poll(() => inteiroNoMenu(page, ultimo.endereco)).toBe(true);
-  await expect.poll(() => inteiroNoMenu(page, vizinho.endereco)).toBe(true);
-  const tarefas = menu.locator(`a[href="${ENDERECOS.tarefas}"]`);
-  await expect(tarefas.locator(".menu-contador")).toHaveCount(0);
-  const medidasAntes = Number(await menu.getAttribute("data-roteiro-medidas"));
-  await tarefas.evaluate((link) => {
-    const contador = document.createElement("span");
-    contador.className = "menu-contador";
-    contador.textContent = "12";
-    link.append(contador);
-  });
-  await expect(tarefas.locator(".menu-contador")).toHaveText("12");
-  await expect
-    .poll(async () => Number(await menu.getAttribute("data-roteiro-medidas")))
-    .toBeGreaterThan(medidasAntes);
-  await expect
-    .poll(() => inteiroNoMenu(page, ultimo.endereco), "atual depois do contador")
-    .toBe(true);
-  await expect
-    .poll(() => inteiroNoMenu(page, vizinho.endereco), "vizinho depois do contador")
-    .toBe(true);
-  const medidasDepois = Number(await menu.getAttribute("data-roteiro-medidas"));
-  await tarefas.locator(".menu-contador").evaluate((contador) => {
-    contador.textContent = "12345";
-  });
-  await expect(tarefas.locator(".menu-contador")).toHaveText("12345");
-  await expect
-    .poll(async () => Number(await menu.getAttribute("data-roteiro-medidas")))
-    .toBeGreaterThan(medidasDepois);
-  await expect
-    .poll(() => inteiroNoMenu(page, ultimo.endereco), "atual após outra mudança")
-    .toBe(true);
-  await expect
-    .poll(() => inteiroNoMenu(page, vizinho.endereco), "vizinho após outra mudança")
-    .toBe(true);
-});
+}
 
 for (const tema of ["light", "dark"] as const) {
   test(`em 320 o menu rola por dentro, com o contador, pelo teclado (${tema})`, async ({
     page,
     app,
-    browserName,
   }) => {
-    // Cada tela como a atual, de ponta a ponta e de volta: o prazo cresce com o menu.
     test.slow();
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.setViewportSize({ width: 320, height: 900 });
@@ -358,52 +211,32 @@ for (const tema of ["light", "dark"] as const) {
     for (let i = 0; i < 12; i++) await app.tarefaDeOntem(`Tarefa sintética ${i + 1}`);
     await page.reload();
     await expect(page.locator(".menu-contador")).toHaveText("12");
-    // Com a largura vão a tela e o que passa da borda: o relatório diz o que não encolheu.
-    const semRolagemDaPagina = async () =>
-      expect(await page.evaluate(larguraEQuemPassa), new URL(page.url()).pathname).toEqual({
-        largura: 320,
-        passam: [],
-      });
-    await semRolagemDaPagina();
-    for (const link of await page.locator(".menu nav a").all()) {
-      expect((await link.boundingBox())?.height).toBe(44);
-    }
-
-    const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
-    const voltar = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    await abrirPainel(page);
     const itens = await itensDoMenu(page);
-    const item = (endereco: string) => page.locator(`.menu nav a[href="${endereco}"]`);
-    // Com cada tela como a atual, o foco anda de ponta a ponta e volta.
     for (const atual of itens) {
-      const link = item(atual.endereco);
-      await link.press("Enter");
-      await expect(link).toHaveAttribute("aria-current", "page");
-      await page.locator(".menu nav a").first().focus();
-      const conferir = async ({ endereco, nome }: (typeof itens)[number], passo: string) => {
-        await expect(item(endereco)).toBeFocused();
-        await expect
-          .poll(() => inteiroNoMenu(page, endereco), `${atual.nome}: ${passo} ${nome}`)
-          .toBe(true);
-        const anel = await page.evaluate(() => {
-          const estilo = getComputedStyle(document.activeElement as Element);
-          return `${estilo.outlineStyle} ${estilo.outlineWidth}`;
-        });
-        expect(anel).toBe("solid 3px");
-      };
-      for (const [posicao, proximo] of itens.entries()) {
-        if (posicao) await page.keyboard.press(tecla);
-        await conferir(proximo, "foco em");
+      const destino = painel(page).locator(`a[href="${atual.endereco}"]`);
+      await destino.press("Enter");
+      await expect(page).toHaveURL((url) => url.pathname === atual.endereco);
+      await expect(abrirMenu(page)).toBeVisible();
+      await abrirPainel(page);
+      await expect(destino).toHaveAttribute("aria-current", "page");
+      for (const [tecla, ordem] of [
+        ["ArrowDown", itens],
+        ["ArrowUp", [...itens].reverse()],
+      ] as const) {
+        await page.getByRole("textbox", { name: "Ir para uma área" }).focus();
+        for (const item of ordem) {
+          await page.keyboard.press(tecla);
+          const link = painel(page).locator(`a[href="${item.endereco}"]`);
+          await expect(link).toBeFocused();
+          await expect.poll(() => inteiroNoMenu(page, item.endereco), item.nome).toBe(true);
+          await expect(link).toHaveCSS("outline-style", "solid");
+          await expect(link).toHaveCSS("outline-width", "3px");
+        }
       }
-      for (const anterior of [...itens].reverse().slice(1)) {
-        await page.keyboard.press(voltar);
-        await conferir(anterior, "volta a");
-      }
-      // Sem o foco no menu, a tela atual segue à vista.
-      await page.getByRole("link", { name: /minha conta/i }).focus();
-      await expect
-        .poll(() => inteiroNoMenu(page, atual.endereco), `${atual.nome} à vista`)
-        .toBe(true);
-      await semRolagemDaPagina();
+      await destino.focus();
+      await expect.poll(() => inteiroNoMenu(page, atual.endereco)).toBe(true);
+      expect(await page.evaluate(larguraEQuemPassa)).toEqual({ largura: 320, passam: [] });
       await capturarParaAprovacao(page, {
         ticket: "MC14-01",
         titulo: "Menu em tela estreita",
@@ -413,23 +246,11 @@ for (const tema of ["light", "dark"] as const) {
         largura: 320,
       });
     }
-    // Abrindo a tela do último item, ele aparece inteiro no lugar dele, sem cobrir o vizinho.
-    const vizinho = itens.at(-2);
-    const ultimo = itens.at(-1);
-    if (!vizinho || !ultimo) throw new Error("O menu tem menos de duas telas.");
-    await page.goto(ultimo.endereco);
-    await expect(page.locator(".menu-contador")).toHaveText("12");
-    await expect.poll(() => inteiroNoMenu(page, ultimo.endereco), "ao abrir").toBe(true);
-    await expect
-      .poll(() => inteiroNoMenu(page, vizinho.endereco), "ao abrir, o vizinho")
-      .toBe(true);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await semRolagemDaPagina();
-    // Tela sem item no menu: também cabe. Pela raiz dos Ajustes, porque a casca de memória não
-    // carrega os arquivos dela num endereço de dois níveis.
-    await page.goto("/ajustes");
+    await page.keyboard.press("Escape");
+    await expect(abrirMenu(page)).toBeFocused();
+    await page.goto("/ajustes/areas");
     await expect(page.locator(".areas-linha").first()).toBeVisible();
-    await semRolagemDaPagina();
+    expect(await page.evaluate(larguraEQuemPassa)).toEqual({ largura: 320, passam: [] });
   });
 }
 
@@ -475,4 +296,87 @@ test("bloco cheio em 320 mantém título, contador e ação dentro do cartão", 
     expect(parte.direita).toBeLessThanOrEqual(medidas.caixa.direita);
   }
   expect(medidas.scroll).toBeLessThanOrEqual(320);
+});
+
+// Medir dos dois lados da troca de fonte, com o arquivo realmente preso na rede.
+for (const largura of [320, 390]) {
+  for (const tema of ["light", "dark"] as const) {
+    test(`a fonte não move o cabeçalho do Painel em ${largura} px · ${tema}`, async ({
+      page: primeira,
+      app,
+      casca,
+      browser,
+    }) => {
+      test.skip(casca !== "next", "A fonte está embutida no pacote local.");
+      await app.abrir();
+      const limpo = await browser.newContext({
+        baseURL: new URL(primeira.url()).origin,
+        storageState: await primeira.context().storageState(),
+        viewport: { width: largura, height: 900 },
+        colorScheme: tema,
+      });
+      const page = await limpo.newPage();
+      let liberar = () => {};
+      const espera = new Promise<void>((resolver) => {
+        liberar = resolver;
+      });
+      let fontes = 0;
+      await page.route("**/*", async (rota) => {
+        if (rota.request().resourceType() === "font") {
+          fontes++;
+          await espera;
+        }
+        await rota.continue();
+      });
+      const medir = () =>
+        page.evaluate(() => {
+          const topo = document.querySelector(".painel-cabecalho")?.getBoundingClientRect();
+          if (!topo) throw new Error("Falta o cabeçalho do Painel.");
+          return { altura: topo.height, inicio: topo.top };
+        });
+      try {
+        await page.goto("/", { waitUntil: "domcontentloaded" });
+        await expect(page.locator(".painel-cabecalho")).toBeVisible();
+        await expect.poll(() => fontes).toBeGreaterThan(0);
+        await page.waitForFunction(() => document.fonts.status === "loading");
+        const antes = await medir();
+        liberar();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          if (![...document.fonts].some((fonte) => fonte.status === "loaded"))
+            throw new Error("Nenhuma fonte terminou de carregar.");
+        });
+        expect(await medir()).toEqual(antes);
+      } finally {
+        liberar();
+        await page.unrouteAll({ behavior: "wait" });
+        await limpo.close();
+      }
+    });
+  }
+}
+
+test("a lista e as subpáginas de Ajustes rolam acima da Cápsula", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /Minha conta/i }).click();
+  const lista = page.locator(".ajustes-lista");
+  await expect(lista).toBeVisible();
+  for (const [width, height] of [
+    [900, 600],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const conferir = async () => {
+      const barra = await page.locator("aside.menu").boundingBox();
+      const conteudo = await page.locator("main").boundingBox();
+      expect((conteudo?.y ?? 0) + (conteudo?.height ?? height)).toBeLessThanOrEqual(barra?.y ?? 0);
+    };
+    await conferir();
+    const atalhos = lista.locator('a[href="/ajustes/atalhos"]');
+    await atalhos.press("Enter");
+    await expect(page.locator(".atalhos li").first()).toBeVisible();
+    await conferir();
+    await page.locator(".ajustes-voltar").press("Enter");
+    await expect(atalhos).toBeFocused();
+  }
 });

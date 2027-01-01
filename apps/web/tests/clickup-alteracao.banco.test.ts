@@ -93,12 +93,7 @@ beforeAll(async () => {
     transportar: simulado.transportar,
     alteracao: { operacoes: ligacao.operacoes, contaQueAltera: ligacao.contaQueAltera },
   });
-  const origem = origemDeTarefasClickUp(
-    autorizadas,
-    (conta, consulta) =>
-      ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
-    ligacao.operacoes,
-  );
+  const origem = origemDeTarefasClickUp(autorizadas, ligacao.operacoes);
 
   const projetos = criarProjetosNoServidor({
     modulos: () => modulos,
@@ -740,11 +735,16 @@ it("outra conta não lê, não propõe nem confirma a mudança de uma tarefa que
 
   expect((await b.p.consulta("alteracaoClickUp", { tarefa: a.tarefa })).status).toBe(404);
   expect((await b.p.consulta("detalheDaOperacao", { id })).status).toBe(404);
-  const alheia = await b.p.comando("proporAlteracaoClickUp", {
-    entity_id: ambiente.novoId(),
-    changes: { task_id: { next: a.tarefa }, status: { next: "complete" } },
-  });
-  expect(alheia.corpo.receipt.result).toBe("rejected");
+  const tentar = (tarefa: string) =>
+    b.p.comando("proporAlteracaoClickUp", {
+      entity_id: ambiente.novoId(),
+      changes: { task_id: { next: tarefa }, status: { next: "complete" } },
+    });
+  const alheia = await tentar(a.tarefa);
+  const ausente = await tentar(ambiente.novoId());
+  expect(alheia.status).toBe(ausente.status);
+  for (const resposta of [alheia, ausente])
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "sem_permissao" });
 });
 
 it("comentário preserva o texto, recusa outra conta e não repete após resposta perdida", async () => {
@@ -758,11 +758,16 @@ it("comentário preserva o texto, recusa outra conta e não repete após respost
     responsaveis_avisados: { next: ["Responsável sintético"] },
     acompanhantes_avisados: { next: ["Acompanhante sintético"] },
   };
-  const alheia = await b.p.comando("proporComentarioClickUp", {
-    entity_id: ambiente.novoId(),
-    changes,
-  });
-  expect(alheia.corpo.receipt.result).toBe("rejected");
+  const tentar = (tarefa: string) =>
+    b.p.comando("proporComentarioClickUp", {
+      entity_id: ambiente.novoId(),
+      changes: { ...changes, task_id: { next: tarefa } },
+    });
+  const alheia = await tentar(a.tarefa);
+  const ausente = await tentar(ambiente.novoId());
+  expect(alheia.status).toBe(ausente.status);
+  for (const resposta of [alheia, ausente])
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "sem_permissao" });
   const proposta = await a.p.comando("proporComentarioClickUp", { entity_id: id, changes });
   expect(proposta.corpo.receipt.result).toBe("applied");
   expect(

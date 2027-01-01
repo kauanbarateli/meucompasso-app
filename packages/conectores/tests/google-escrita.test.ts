@@ -279,3 +279,117 @@ it("compara a descrição escolhida com a origem para comprovar a resposta perdi
     situacao: "encontrado",
   });
 });
+
+/** O corpo de erro no formato do guia de erros da Agenda. */
+const erroDoGoogle = (code: number, reason: string, domain = "usageLimits") =>
+  Response.json(
+    { error: { errors: [{ domain, reason, message: reason }], code, message: reason } },
+    { status: code },
+  );
+
+async function responder(passo: "agenda" | "evento" | "escrita", recusa: () => Response) {
+  const escritas: string[] = [];
+  const conector = criarConectorDaAgendaGoogle({
+    async transportar(requisicao: Request) {
+      const agenda = new URL(requisicao.url).pathname.includes("/calendarList/");
+      if (agenda) return passo === "agenda" ? recusa() : Response.json({ accessRole: "owner" });
+      if (requisicao.method === "GET")
+        return passo === "evento"
+          ? recusa()
+          : Response.json({
+              etag: '"versao-1"',
+              organizer: { self: true },
+              start: { dateTime: "2026-12-30T10:00:00-03:00" },
+              end: { dateTime: "2026-12-30T11:00:00-03:00" },
+            });
+      escritas.push(requisicao.method);
+      return recusa();
+    },
+    async comAcesso(_titular, _conta, usar) {
+      await usar("sintetico");
+      return true;
+    },
+  });
+  const resposta = await conector.executar(pedido, new AbortController().signal);
+  return { resposta, escritas };
+}
+
+it.each(["agenda", "evento", "escrita"] as const)(
+  "o limite de uso na chamada de %s pede espera, com 403 ou 429",
+  async (passo) => {
+    for (const [code, reason] of [
+      [403, "rateLimitExceeded"],
+      [403, "userRateLimitExceeded"],
+      [403, "quotaExceeded"],
+      [403, "dailyLimitExceeded"],
+      [429, "rateLimitExceeded"],
+    ] as const) {
+      const { resposta, escritas } = await responder(passo, () => erroDoGoogle(code, reason));
+
+      expect(resposta, `${code} ${reason}`).toEqual({
+        situacao: "limite_de_uso",
+        esperarSegundos: 60,
+      });
+      expect(escritas).toHaveLength(passo === "escrita" ? 1 : 0);
+    }
+  },
+);
+
+it.each(["agenda", "evento", "escrita"] as const)(
+  "o 403 sem motivo de limite na chamada de %s continua sendo falta de permissão",
+  async (passo) => {
+    const { resposta } = await responder(passo, () =>
+      erroDoGoogle(403, "forbiddenForNonOrganizer", "calendar"),
+    );
+
+    expect(resposta).toEqual({ situacao: "sem_permissao" });
+  },
+);
+
+it.each(["agenda", "evento"] as const)(
+  "falha ao ler %s acontece antes de gravar, e não deixa a operação incerta",
+  async (passo) => {
+    const falhas = [
+      () => new Response(null, { status: 500 }),
+      () => new Response(null, { status: 503 }),
+      () => {
+        throw new Error("Rede sintética caída.");
+      },
+    ];
+    for (const falha of falhas) {
+      const { resposta, escritas } = await responder(passo, falha);
+
+      expect(resposta).toEqual({
+        situacao: "limite_de_uso",
+        esperarSegundos: 60,
+        semResposta: true,
+      });
+      expect(escritas).toEqual([]);
+    }
+  },
+);
+
+it.each(["agenda", "evento"] as const)(
+  "resposta boa e quebrada ao ler %s não deixa a operação incerta",
+  async (passo) => {
+    for (const corpo of ["{quebrado", "[]", ""]) {
+      const { resposta, escritas } = await responder(passo, () => new Response(corpo));
+
+      expect(resposta, corpo).toEqual({
+        situacao: "limite_de_uso",
+        esperarSegundos: 60,
+        semResposta: true,
+      });
+      expect(escritas).toEqual([]);
+    }
+  },
+);
+
+it.each(["agenda", "evento"] as const)(
+  "401 ao ler %s fica em dúvida: renovar resolve, e o texto da proposta não se apaga",
+  async (passo) => {
+    await expect(responder(passo, () => new Response(null, { status: 401 }))).rejects.toThrow(
+      "Credencial do Google recusada.",
+    );
+  },
+);

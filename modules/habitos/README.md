@@ -1,14 +1,14 @@
 # `@app/habitos`
 
-Promete guardar os hábitos de um titular, com meta semanal, a marca de cada dia e os períodos parados, e mostrar a semana, o mês, a meta e a sequência.
+Promete guardar os hábitos de um titular, com meta semanal, a marca de cada dia e os períodos parados, mostrar a semana, o mês, a meta, a sequência e os postais, e guardar a aparência do personagem.
 
 | Porta | Promete |
 |---|---|
-| `dominio.ts` | a semana, a situação de cada dia, a sequência e a rotina que as telas mostram |
-| `contrato.ts` | campos aceitos por comando e consulta, os limites e as origens da marca |
+| `dominio.ts` | a semana, a situação de cada dia, a sequência, o postal, as opções do personagem e a rotina que as telas mostram |
+| `contrato.ts` | campos aceitos por comando e consulta, a aparência do personagem, os limites e as origens da marca |
 | `interface.tsx` | `TelaHabitos`, `HabitosDoPainel`, `blocoDeHabitos`, o registro do bloco, e `ProvedorDeHabitosNoMac`, por onde o app do Mac entrega a fila |
-| `local.ts` | as três consultas sobre a cópia do Mac, o catálogo de `marcarDia` e `desmarcarDia` e as marcas na fila |
-| `servidor.ts` | `criarHabito`, `editarHabito`, `pausarHabito`, `retomarHabito`, `arquivarHabito`, `desarquivarHabito`, `marcarDia`, `desmarcarDia`; `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`; exportar e excluir os dados |
+| `local.ts` | as consultas de hábitos e o personagem sobre a cópia do Mac, os catálogos das marcas e do personagem e as marcas na fila |
+| `servidor.ts` | `criarHabito`, `editarHabito`, `pausarHabito`, `retomarHabito`, `arquivarHabito`, `desarquivarHabito`, `marcarDia`, `desmarcarDia`, `mudarPersonagemDeHabitos`; `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `personagemDeHabitos`; exportar e excluir os dados |
 
 Capacidades: `habitos.ler` e `habitos.escrever`.
 
@@ -30,10 +30,10 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 - Limite conhecido ([ADR 0031](../../docs/adr/0031-marca-de-habito-vale-o-ultimo-pedido.md)): um envio antigo que chegue depois da releitura ainda é aceito se o dia voltou ao valor que ele viu. A pessoa vê a marca e a desfaz com um clique.
   Saída estudada e não adotada: gastar o identificador antigo com outro conteúdo, para o atrasado cair em `conflito_de_recibo`.
 - "Novo hábito" e "Editar hábito" perguntam antes de descartar o que mudou; editar também pergunta ao pausar e arquivar.
-- No Painel só o dia de hoje muda. Os dias passados se marcam na tela Hábitos.
-- A marca se vê pela forma: marcado tem o check; hoje, o anel e o mais; passado sem marca, o menos; pausado, a pausa; o que não chegou fica vazio.
+- No Painel só o dia de hoje muda. Os quatro primeiros cartões ilustram a meta em quatro estágios. Um toque alterna a marca manual. Com origem exclusiva nos Estudos, apenas informa a origem. Os dias passados se marcam na tela Hábitos.
+- A marca se vê pela forma: marcado tem o check; hoje, o anel e o mais; passado sem marca, o menos; pausado, a pausa; o que não chegou fica vazio; o dia fora dos escolhidos tem o contorno tracejado.
 - O mês é uma grade: cada dia diz a data e quantos registros, e se percorre pelas setas. A cor nunca é o único sinal: o dia com marca traz o número.
-- O hábito nasce com o alvo. O ícone se escolhe na edição, entre alvo, passos, livro, formatura, broto e chama.
+- Novo hábito sugere um dos seis ícones pelo nome até a primeira escolha manual. Na edição, o ícone só muda por escolha explícita.
 - A rotina se ajusta pela largura do bloco, e não pela da janela. Abaixo de 700, cada hábito vira um grupo, com os sete dias numa linha; a tabela e a leitura continuam as mesmas, por isso os papéis vêm escritos.
 
 ## No Mac, sem internet ([ADR 0079](../../docs/adr/0079-habitos-sem-internet-no-mac.md))
@@ -46,7 +46,9 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 ## Regras da semana
 
 - A semana começa na segunda, para todas as contas. O dia é o do fuso da conta. O hoje da tela vem do relógio da casca até o MC14-02.
-- A meta é de 1 a 7 vezes e tem vigência por semana. Mudar vale da semana corrente, inteira, em diante. As passadas guardam a delas.
+- A meta é "vezes por semana", de 1 a 7, ou dias da semana escolhidos, em que o número é o de dias ([ADR 0146](../../docs/adr/0146-habitos-por-dia-da-semana.md)). Ela tem vigência por semana: mudar vale da semana corrente, inteira, em diante. As passadas guardam a delas.
+- Com dias escolhidos, a semana se cumpre com todos eles marcados. Marcar fora deles é permitido e conta como extra: não cumpre, não quebra e não entra no postal.
+- Hoje conta o hábito com dias só quando hoje é um deles, ou quando foi marcado.
 - Um dia conta uma vez.
 - Marca-se do dia de hoje para trás, até a segunda da semana em que o hábito nasceu. O futuro não se marca.
 - Com um dia parado e a meta por cumprir, a semana é pausada: não é falha nem sucesso. A meta já cumprida continua cumprida. Retomada na própria semana, ela segue em andamento até acabar.
@@ -56,10 +58,17 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 
 A regra consultou o módulo de hábitos do projeto anterior, sem copiar código: ele não tem licença declarada.
 
+## Personagem e postais ([ADR 0144](../../docs/adr/0144-personagem-e-postais-de-habitos.md))
+
+- A aparência é uma por conta, em listas fechadas: corte, cor do cabelo, óculos, cor da pele do desenho (`tom_1` a `tom_4`), camiseta e a chave que mostra o personagem e os postais. A linha nasce quando a pessoa salva; antes disso vale `APARENCIA_INICIAL_DO_PERSONAGEM`. Ocultar não apaga nada.
+- O tom é cor do desenho: o código é neutro e nada se infere dele.
+- O postal não se guarda. É um por hábito que já cumpriu a meta quatro semanas seguidas, com o dia que fechou a quarta. `montarRotina` entrega os `postais` do mais antigo para o mais novo, com os de hábitos arquivados junto.
+- Corrigir um registro tira, devolve ou muda o dia do postal. Quebrar a sequência depois não o tira. A semana pausada não soma nem quebra.
+
 Testar: `pnpm vitest run modules/habitos` (os testes com banco precisam do Docker).
 
-Cliente de fora do aplicativo, com `habitos.ler` e `habitos.escrever`, lê, cria, edita, marca, pausa e arquiva. Nenhum comando de hábitos apaga de vez, então nada é reservado com `soNoAplicativo` (ADR 0029).
+Cliente de fora do aplicativo, com `habitos.ler` e `habitos.escrever`, lê, cria, edita, marca, pausa e arquiva. Nenhum comando de hábitos apaga de vez, então nenhum deles é reservado com `soNoAplicativo` (ADR 0029). O personagem é: só o aplicativo o lê e muda.
 
-A cópia inclui hábitos, metas, marcas e períodos parados, com rótulos de leitura. As quatro listas são lidas no mesmo retrato do módulo. **Ameaça:** uma leitura sem filtro revelaria hábitos de outra conta. **Motivo:** cada consulta filtra o titular e o banco aplica a política por linha. **Limite:** esta leitura materializa o módulo antes de escrever suas páginas.
+A cópia inclui hábitos, metas, marcas, períodos parados e a escolha do personagem, com rótulos de leitura. Tudo é lido no mesmo retrato do módulo. **Ameaça:** uma leitura sem filtro revelaria hábitos de outra conta. **Motivo:** cada consulta filtra o titular e o banco aplica a política por linha. **Limite:** esta leitura materializa o módulo antes de escrever suas páginas.
 
 A porta de interface fornece a montagem do primeiro hábito, com a meta inicial de três dias por semana.

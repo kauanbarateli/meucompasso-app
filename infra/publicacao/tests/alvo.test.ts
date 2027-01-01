@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { carregarAmbientes, impressaoDoBanco, impressaoDoSegredo, travar } from "../alvo.ts";
 import { regraDaLinha } from "../lib/formatos.ts";
+import { semSegredos } from "../lib/redacao.ts";
 
 const banco = (nome: string) => `${nome}.exemplo.invalid:5432/app`;
 const url = (usuario: string, hospedeiro: string) => `postgresql://${usuario}@${hospedeiro}`;
@@ -17,6 +18,8 @@ const sortear = () =>
     (typeof NOMES)[number],
     string
   >;
+const chaveNova = () => randomBytes(32).toString("base64");
+const CHAVES = { ensaio: chaveNova(), producao: chaveNova() };
 const SEGREDOS = { ensaio: sortear(), producao: sortear() };
 const impressoesDe = (ambiente: string, valores: Record<string, string>) =>
   Object.fromEntries(
@@ -29,6 +32,7 @@ const impressoesDe = (ambiente: string, valores: Record<string, string>) =>
 const variaveisDe = (hospedeiro: string, segredos = SEGREDOS.producao) => ({
   BANCO_MIGRADOR_URL: url("dono", hospedeiro),
   BANCO_SERVICO_URL: url("app_service", hospedeiro),
+  CONEXOES_CHAVES: `1:${CHAVES.producao}`,
   ...segredos,
 });
 
@@ -38,7 +42,10 @@ const gravar = (
   impressao: string | null,
   {
     onde = pasta,
-    segredos = impressoesDe(nome, SEGREDOS[nome as "ensaio" | "producao"] ?? {}),
+    segredos = impressoesDe(nome, {
+      ...SEGREDOS[nome as "ensaio" | "producao"],
+      CONEXOES_CHAVES: CHAVES[nome as "ensaio" | "producao"],
+    }),
   }: { onde?: string; segredos?: Record<string, string> | null } = {},
 ) =>
   writeFileSync(
@@ -131,11 +138,84 @@ describe("trava de alvo", () => {
     expect(Object.keys(servico).sort()).toEqual([
       "APP_ORIGEM",
       "BANCO_SERVICO_URL",
+      "CONEXOES_CHAVES",
       "CRON_SECRET",
       "RECIBO_CHAVE",
       "SAUDE_SEGREDO",
       "SESSAO_SEGREDO",
     ]);
+  });
+
+  it("as chaves das conexões vão ao serviço, e a atual é conferida", () => {
+    const anterior = chaveNova();
+    const com = (CONEXOES_CHAVES: string) => () =>
+      pedir(producao, { ...variaveisDe(banco("producao")), CONEXOES_CHAVES });
+    const duas = `2:${CHAVES.producao},1:${anterior}`;
+
+    expect(com(duas)().servico.CONEXOES_CHAVES).toBe(duas);
+    expect(com("")).toThrow(/CONEXOES_CHAVES/);
+    expect(com(CHAVES.producao)).toThrow(/número:base64/);
+    expect(com(`1:${anterior}`)).toThrow(/impressão não bate/);
+    expect(com(`1:${CHAVES.ensaio}`)).toThrow(/é um segredo de ensaio/);
+  });
+
+  it("o que se diz na tela esconde a chave com e sem o número", () => {
+    const chave = chaveNova();
+    const texto = semSegredos(`a ${chave} b 1:${chave}`, { CONEXOES_CHAVES: `1:${chave}` });
+
+    expect(texto).not.toContain(chave);
+  });
+
+  it("a configuração que não é sorteada só vai quando existe", () => {
+    const { servico } = pedir(producao, {
+      ...variaveisDe(banco("producao")),
+      CADASTRO_ABERTO: "sim",
+      CADASTRO_SO_PARA: "resumo-sintetico",
+      CABECALHO_DE_REDE: "x-forwarded-for",
+      CONTATO_PARA_DADOS: "",
+    });
+
+    expect(servico.CADASTRO_ABERTO).toBe("sim");
+    expect(servico.CABECALHO_DE_REDE).toBe("x-forwarded-for");
+    expect(servico).not.toHaveProperty("CONTATO_PARA_DADOS");
+    expect(servico).not.toHaveProperty("RESPONSAVEL_PELOS_DADOS");
+  });
+
+  it("o armazenamento dos arquivos vai inteiro ou não vai", () => {
+    const armazenamento = {
+      ARMAZENAMENTO_ORIGEM: "https://arquivos.exemplo.invalid",
+      ARMAZENAMENTO_REGIAO: "sintetica",
+      ARMAZENAMENTO_BUCKET: "sintetico",
+      ARMAZENAMENTO_CHAVE: "chave-sintetica",
+      ARMAZENAMENTO_SEGREDO: "segredo-sintetico",
+      ARMAZENAMENTO_REMOCAO_CHAVE: "chave-de-remocao",
+      ARMAZENAMENTO_REMOCAO_SEGREDO: "segredo-de-remocao",
+    };
+    const base = variaveisDe(banco("producao"));
+
+    expect(pedir(producao, { ...base, ...armazenamento }).servico).toMatchObject(armazenamento);
+    expect(pedir(producao, base).servico).not.toHaveProperty("ARMAZENAMENTO_ORIGEM");
+    expect(() =>
+      pedir(producao, { ...base, ...armazenamento, ARMAZENAMENTO_REMOCAO_SEGREDO: "" }),
+    ).toThrow(/ARMAZENAMENTO_REMOCAO_SEGREDO/);
+  });
+
+  it("a busca de capas e o contato vão juntos ou não vão", () => {
+    const busca = { BUSCA_DE_CAPAS: "ligada", OPEN_LIBRARY_CONTATO: "contato@exemplo.invalid" };
+    const base = variaveisDe(banco("producao"));
+
+    expect(pedir(producao, { ...base, ...busca }).servico).toMatchObject(busca);
+    const { servico } = pedir(producao, { ...base, BUSCA_DE_CAPAS: "", OPEN_LIBRARY_CONTATO: "" });
+    for (const nome of Object.keys(busca)) {
+      expect(servico).not.toHaveProperty(nome);
+      expect(() => pedir(producao, { ...base, ...busca, [nome]: "" })).toThrow(nome);
+    }
+  });
+
+  it("a produção não abre o cadastro sem a lista de quem pode", () => {
+    const variaveis = { ...variaveisDe(banco("producao")), CADASTRO_ABERTO: "sim" };
+
+    expect(() => pedir(producao, variaveis)).toThrow("CADASTRO_SO_PARA");
   });
 
   it("o remetente anotado no ambiente chega ao serviço", () => {
@@ -163,7 +243,11 @@ describe("trava de alvo", () => {
     const atual = randomBytes(32).toString("base64url");
     gravar("producao", impressaoDoBanco(url("x", banco("producao"))), {
       onde,
-      segredos: impressoesDe("producao", { ...SEGREDOS.producao, EMAIL_SEGREDO: atual }),
+      segredos: impressoesDe("producao", {
+        ...SEGREDOS.producao,
+        CONEXOES_CHAVES: CHAVES.producao,
+        EMAIL_SEGREDO: atual,
+      }),
     });
     const arquivo = join(onde, "producao.json");
     const ficha = JSON.parse(readFileSync(arquivo, "utf8"));
@@ -211,7 +295,7 @@ describe("trava de alvo", () => {
     }
   });
 
-  it("os ambientes do repositório são dois bancos diferentes, e inventados", () => {
+  it("os ambientes do repositório são dois bancos diferentes, em endereços https", () => {
     const doRepositorio = carregarAmbientes(
       fileURLToPath(new URL("../../ambientes/", import.meta.url)),
     );
@@ -219,10 +303,14 @@ describe("trava de alvo", () => {
 
     expect([...doRepositorio.keys()].sort()).toEqual(["ensaio", "producao"]);
     for (const ambiente of doRepositorio.values()) {
-      expect(Object.keys(ambiente.impressoesDosSegredos ?? {}).sort()).toEqual([...NOMES].sort());
+      expect(Object.keys(ambiente.impressoesDosSegredos ?? {}).sort()).toEqual(
+        [...NOMES, "CONEXOES_CHAVES"].sort(),
+      );
     }
     expect(new Set(impressoes).size).toBe(2);
-    for (const { origem } of doRepositorio.values()) expect(origem).toMatch(/exemplo\.invalid$/);
+    // Inventados até a primeira publicação; depois, os de verdade.
+    for (const { origem } of doRepositorio.values()) expect(origem).toMatch(/^https:\/\/[^/]+$/);
+    expect(new Set([...doRepositorio.values()].map(({ origem }) => origem)).size).toBe(2);
     // A impressão não pode parecer segredo à busca, ou a verificação para em todo mundo.
     for (const nome of doRepositorio.keys()) {
       const ficha = fileURLToPath(new URL(`../../ambientes/${nome}.json`, import.meta.url));
@@ -385,16 +473,28 @@ describe("o comando que sorteia os segredos", () => {
         readFileSync(arquivo, "utf8")
           .trim()
           .split("\n")
-          .map((linha) => linha.split("=") as [string, string]),
+          // O base64 das chaves das conexões termina em "=": corta só no primeiro.
+          .map((linha) => [
+            linha.slice(0, linha.indexOf("=")),
+            linha.slice(linha.indexOf("=") + 1),
+          ]),
       );
       expect(statSync(arquivo).mode & 0o777).toBe(0o600);
-      const gravados = [...NOMES, "EMAIL_SEGREDO"].map((nome) => `ENSAIO_${nome}`);
+      const gravados = [...NOMES, "EMAIL_SEGREDO", "CONEXOES_CHAVES"].map(
+        (nome) => `ENSAIO_${nome}`,
+      );
       expect(Object.keys(valores).sort()).toEqual(gravados.sort());
       const doEmail = (valores.ENSAIO_EMAIL_SEGREDO ?? "").replace(/^1:/, "");
       expect(valores.ENSAIO_EMAIL_SEGREDO).toBe(`1:${doEmail}`);
       expect(impressoesDosSegredos.EMAIL_SEGREDO).toBe(
         impressaoDoSegredo("EMAIL_SEGREDO", "ensaio", doEmail),
       );
+      const [, dasConexoes = ""] =
+        /^1:([A-Za-z0-9+/]{43}=)$/.exec(valores.ENSAIO_CONEXOES_CHAVES ?? "") ?? [];
+      expect(impressoesDosSegredos.CONEXOES_CHAVES).toBe(
+        impressaoDoSegredo("CONEXOES_CHAVES", "ensaio", dasConexoes),
+      );
+      expect(saida.stdout).not.toContain(dasConexoes);
       for (const nome of NOMES) {
         const valor = valores[`ENSAIO_${nome}`] as string;
         expect(Buffer.from(valor, "base64url")).toHaveLength(32);

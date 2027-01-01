@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { conferirCofre } from "../lib/cofre.ts";
 import { resumoDe } from "../lib/contratos.ts";
+import { conferirNome } from "../lib/nome.ts";
 import { conferirTokensVisuais } from "../lib/tokens-visuais.ts";
 import { REGRAS, verificarFronteiras } from "../verificar.ts";
 
@@ -296,6 +297,26 @@ describe("fronteiras", () => {
         arquivo,
         alvo,
       });
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+
+  it("reconhece as palavras de uma marca cadastrada sem espaço", () => {
+    const raiz = mkdtempSync(join(tmpdir(), "marca-"));
+    try {
+      writeFileSync(
+        join(raiz, "produto.json"),
+        JSON.stringify({ name: "BarcoAzul", short_name: "BarcoAzul" }),
+      );
+      for (const alvo of ["BarcoAzul", "barco azul", "BARCO_AZUL", "barco-azul"]) {
+        writeFileSync(join(raiz, "tela.ts"), alvo);
+        expect(conferirNome(raiz, ["produto.json", "tela.ts"])).toEqual([
+          { regra: "nome-do-produto", arquivo: "tela.ts", alvo },
+        ]);
+      }
+      writeFileSync(join(raiz, "tela.ts"), "barco");
+      expect(conferirNome(raiz, ["tela.ts"])).toEqual([]);
     } finally {
       rmSync(raiz, { recursive: true, force: true });
     }

@@ -96,6 +96,7 @@ import {
 // novo-modulo: imports
 import { type ComponentProps, createElement, Fragment, useMemo } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
+import { comRetomada } from "./com-retomada.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
@@ -255,7 +256,13 @@ const SeuDiaDaCasca = () => {
     fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
   });
 };
-const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
+const TelaDaAgendaComAviso = () => {
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(telaDaAgenda.Tela, {
+    noEvento: NoEventoDaAgenda,
+    fusoInicial: pessoa?.fuso,
+  });
+};
 
 const ProjetosComEstudos = () =>
   createElement<ComponentProps<typeof TelaProjetos>>(TelaProjetos, {
@@ -377,6 +384,8 @@ export function useComandosDaCasca(
   );
 }
 
+const PerfilComRetomada = comRetomada(MeuPerfilWeb);
+
 const SecaoDeAtalhos = () => createElement(AjustesDeAtalhos, { comandos: useComandosDaCasca() });
 
 /** "Perfil do painel" abre a lista de Aparência (20-1176): a linha é do Painel, a seção, da Conta. */
@@ -392,7 +401,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/perfil",
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
-    Secao: MeuPerfilWeb,
+    Secao: PerfilComRetomada,
   },
   {
     id: "conexoes",
@@ -400,7 +409,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Contas e conexões",
     icone: "plug",
     endereco: "/ajustes/conexoes",
-    lugar: { coluna: "larga", ordem: 1 },
+    lugar: { coluna: "larga", ordem: 3 },
     precisaDeInternet: true,
     Secao: ConexoesWeb,
   },
@@ -408,9 +417,9 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     id: "excluir-conta",
     modulo: "conta",
     titulo: "Excluir minha conta",
-    icone: "lista",
+    icone: "excluir",
     endereco: "/ajustes/excluir-conta",
-    lugar: { coluna: "larga", ordem: 10 },
+    lugar: { coluna: "larga", ordem: 9 },
     precisaDeInternet: true,
     Secao: ExcluirContaWeb,
   },
@@ -420,7 +429,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Timbro",
     icone: "permissao",
     endereco: "/ajustes/timbro",
-    lugar: { coluna: "larga", ordem: 9 },
+    lugar: { coluna: "larga", ordem: 5 },
     precisaDeInternet: true,
     Secao: AjustesDeTranscricao,
   },
@@ -430,7 +439,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Dispositivos",
     icone: "permissao",
     endereco: "/ajustes/dispositivos",
-    lugar: { coluna: "larga", ordem: 2 },
+    lugar: { coluna: "larga", ordem: 4 },
     precisaDeInternet: true,
     Secao: DispositivosDeTranscricao,
   },
@@ -440,7 +449,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Baixar meus dados",
     icone: "lista",
     endereco: "/ajustes/baixar-dados",
-    lugar: { coluna: "larga", ordem: 3 },
+    lugar: { coluna: "larga", ordem: 8 },
     precisaDeInternet: true,
     Secao: SecaoBaixarDados,
   },
@@ -450,7 +459,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Aparência",
     icone: "aparencia",
     endereco: "/ajustes/aparencia",
-    lugar: { coluna: "larga", ordem: 4 },
+    lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: AparenciaComPerfil,
   },
@@ -460,7 +469,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Avisos",
     icone: "sino",
     endereco: "/ajustes/avisos",
-    lugar: { coluna: "larga", ordem: 5 },
+    lugar: { coluna: "larga", ordem: 2 },
     precisaDeInternet: true,
     Secao: AjustesDeAvisos,
   },
@@ -471,7 +480,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Inteligência artificial",
     icone: "permissao",
     endereco: "/ajustes/inteligencia-artificial",
-    lugar: { coluna: "larga", ordem: 6 },
+    lugar: { coluna: "estreita", ordem: 6 },
     precisaDeInternet: true,
     Secao: SecaoDoAssistente,
   },
@@ -481,7 +490,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Atalhos do teclado",
     icone: "lista",
     endereco: "/ajustes/atalhos",
-    lugar: { coluna: "larga", ordem: 7 },
+    lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: SecaoDeAtalhos,
   },
@@ -491,7 +500,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Agentes conectados",
     icone: "permissao",
     endereco: "/ajustes/agentes",
-    lugar: { coluna: "estreita", ordem: 8 },
+    lugar: { coluna: "estreita", ordem: 7 },
     precisaDeInternet: true,
     Secao: AjustesDeAgentes,
   },
@@ -501,7 +510,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Áreas",
     icone: "lista",
     endereco: "/ajustes/areas",
-    lugar: { coluna: "larga", ordem: 8 },
+    lugar: { coluna: "larga", ordem: 7 },
     precisaDeInternet: true,
     Secao: AjustesDeAreas,
   },
@@ -511,7 +520,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Ajuda e suporte",
     icone: "informacao",
     endereco: "/ajustes/suporte",
-    lugar: { coluna: "estreita", ordem: 7 },
+    lugar: { coluna: "estreita", ordem: 8 },
     precisaDeInternet: false,
     Secao: SuporteNaWeb,
   },

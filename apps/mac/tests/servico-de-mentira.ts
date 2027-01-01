@@ -13,6 +13,15 @@ import { criarDadosEmMemoria } from "../../web/roteiro/memoria/dados.ts";
 /** Duas contas sintéticas, cada uma com os próprios dados. */
 export const CONTA_A = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14";
 export const CONTA_B = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15";
+/** A senha sintética das duas contas, para a entrada dentro do app. */
+export const SENHA_DE_ENSAIO = "senha-sintetica-de-ensaio-7431";
+export const EMAIL_A = "a@exemplo.invalid";
+const CONTAS_POR_EMAIL: Record<string, string> = {
+  [EMAIL_A]: CONTA_A,
+  "b@exemplo.invalid": CONTA_B,
+};
+/** O endereço de retorno que o app manda na troca, e que ninguém ouve. */
+const RETORNO_DO_APP = "http://127.0.0.1:49152/retorno";
 const segredo = (nome: string) => `${nome}-${randomBytes(24).toString("base64url")}`;
 const resumo = (texto: string) => createHash("sha256").update(texto).digest("base64url");
 
@@ -139,12 +148,58 @@ export function servicoDeMentira(porta: number, { tarefas = 0 } = {}) {
     resposta.end(corpo);
   }
 
+  /**
+   * As rotas que só o app chama (`/api/aplicativo`), como no serviço: conferem a senha e devolvem
+   * o código que a troca de sempre gasta. Com cookie, origem ou autorização, recusam.
+   */
+  function doAplicativo(
+    caminho: string,
+    pedido: IncomingMessage,
+    corpo: string,
+    resposta: ServerResponse,
+  ) {
+    const dados = (data: unknown) => responder(resposta, 200, JSON.stringify({ data }));
+    const falha = (status: number, code: string, message: string) =>
+      responder(resposta, status, JSON.stringify({ error: { code, message } }));
+    const { cookie, authorization, origin } = pedido.headers;
+    if (cookie || authorization || origin) return falha(403, "sem_permissao", "Pedido recusado.");
+    switch (caminho) {
+      case "/api/aplicativo/entrada":
+        return dados({
+          cadastro: "aberto",
+          textos: [
+            { documento: "termos", versao: 1 },
+            { documento: "privacidade", versao: 1 },
+          ],
+        });
+      case "/api/aplicativo/recuperar-senha":
+        return dados({});
+      case "/api/aplicativo/entrar":
+      case "/api/aplicativo/criar-conta": {
+        const { email, senha, code_challenge } = JSON.parse(corpo) as Record<string, string>;
+        const conta = CONTAS_POR_EMAIL[email ?? ""];
+        if (!conta || senha !== SENHA_DE_ENSAIO) {
+          return falha(401, "credenciais", "E-mail ou senha incorretos.");
+        }
+        const codigo = segredo("codigo");
+        estado.segredos.add(codigo).add(senha);
+        codigos.set(codigo, { desafio: code_challenge ?? "", retorno: RETORNO_DO_APP, conta });
+        return dados({ codigo, conta });
+      }
+      default:
+        return falha(404, "indisponivel", "Rota que o ensaio não tem.");
+    }
+  }
+
   async function atender(pedido: IncomingMessage, resposta: ServerResponse) {
     const url = new URL(pedido.url ?? "/", `http://127.0.0.1:${porta}`);
     estado.enderecos.push(url.href);
     let corpo = "";
     for await (const parte of pedido) corpo += parte;
 
+    if (url.pathname.startsWith("/api/aplicativo/")) {
+      return doAplicativo(url.pathname, pedido, corpo, resposta);
+    }
     if (url.pathname === "/oauth/oauth2/authorize") {
       const busca = url.search;
       return responder(

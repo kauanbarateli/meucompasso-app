@@ -29,6 +29,32 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertEqual(pedido.cabecalhos["x-app-contract"], "1")
     }
 
+    func testAChaveColadaVaiUmaVezAoServicoENaoVolta() async throws {
+        let conexao = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21"
+        Servidor.responder(
+            200,
+            #"{"situacao":"conectada","conexao":"\#(conexao)","rotulo":"Ensaio","chave":"pk_1_CHAVESINTETICA000"}"#)
+        let chave = PedidoComChave(
+            servico: "clickup", chave: "pk_1_CHAVESINTETICA000", permissoes: ["consultar_tarefas"],
+            trazer: true)
+
+        let resultado = try await cliente(PortadorDeMentira()).conectarPorChave(chave, tela: 1).resultado
+
+        guard case .dados(let dados) = resultado else { return XCTFail("\(resultado)") }
+        XCTAssertFalse(String(decoding: dados, as: UTF8.self).contains(chave.chave))
+        XCTAssertEqual(Servidor.pedidos.count, 1)
+        let pedido = try XCTUnwrap(Servidor.pedidos.first)
+        XCTAssertEqual(pedido.metodo, "POST")
+        XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/conexoes/clickup/chave")
+        XCTAssertEqual(pedido.cabecalhos["authorization"], "Bearer acesso-1")
+        XCTAssertNil(pedido.cabecalhos["cookie"])
+        XCTAssertEqual(
+            pedido.objeto,
+            ["chave": chave.chave, "permissoes": ["consultar_tarefas"], "trazer": true] as NSDictionary)
+        XCTAssertFalse("\(chave)".contains(chave.chave))
+        XCTAssertFalse(String(reflecting: chave).contains(chave.chave))
+    }
+
     func testAContaDaTelaSaiSemIrARede() async throws {
         let resultado = try await cliente(PortadorDeMentira()).conta(tela: 1).resultado
 
@@ -149,6 +175,51 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertTrue(Servidor.pedidos.isEmpty)
         let nova = await cliente.conta(tela: 2).resultado
         XCTAssertEqual(nova, .conta("conta-b"))
+    }
+
+    /// Cada caminho envia um identificador alheio pela conta A. O simulador segura uma resposta
+    /// válida enquanto a credencial passa a B: a resposta antiga não pode chegar à tela.
+    func testConsultaEnvioEPrivadaEmVooNaoChegamDepoisDaTrocaDeConta() async throws {
+        let idDeB = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+        for tipo in ["consultar", "enviar", "privada", "preverExtrato"] {
+            Servidor.zerar()
+            let portador = PortadorDeMentira()
+            let cliente = try cliente(portador)
+            _ = await cliente.conta(tela: 1)
+            let corpo: String
+            switch tipo {
+            case "consultar": corpo = #"{"data":null}"#
+            case "enviar": corpo = Servidor.reciboAplicado
+            case "preverExtrato": corpo = #"{"data":{"oculto":false,"versaoDaPreferencia":1,"codificacao":"utf-8","separador":null,"linhas":[]}}"#
+            default: corpo = #"{"data":{"bloqueado":true}}"#
+            }
+            let retida = Servidor.prender(200, corpo)
+            let pedido = Task {
+                switch tipo {
+                case "consultar":
+                    return await cliente.consultar("detalheDaTarefa", parametros: ["id": idDeB], tela: 1).resultado
+                case "enviar":
+                    return await cliente.enviar(Data(#"{"entity_id":"\#(idDeB)","command":"editarTarefa"}"#.utf8), tela: 1).resultado
+                case "preverExtrato":
+                    return await cliente.preverExtrato(Data(#"{"account_id":"\#(idDeB)"}"#.utf8), tela: 1).resultado
+                default:
+                    return await cliente.privada("bloquearCofre", entrada: Data(#"{"id":"\#(idDeB)"}"#.utf8), tela: 1).resultado
+                }
+            }
+            await retida.chegou()
+            XCTAssertEqual(Servidor.pedidos.count, 1, tipo)
+            let enviado = try XCTUnwrap(Servidor.pedidos.first)
+            XCTAssertEqual(enviado.cabecalhos["authorization"], "Bearer acesso-1", tipo)
+            XCTAssertTrue(enviado.url.contains(idDeB) || enviado.corpo.contains(idDeB), tipo)
+            await portador.trocarConta("conta-b")
+            retida.soltar()
+            let resultado = await pedido.value
+            guard case .falha("sem_sessao", _) = resultado else {
+                XCTFail("\(tipo): resposta da conta anterior chegou: \(resultado)")
+                continue
+            }
+            XCTAssertEqual(Servidor.pedidos.count, 1, tipo)
+        }
     }
 
     func testOPedidoDaFilaDeUmaContaNaoSaiComOAcessoDeOutra() async throws {

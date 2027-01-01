@@ -1,6 +1,7 @@
 import type { Fuso } from "@app/base/tempo";
 import { FalhaDeDados, type PortaDeDados, type Recibo } from "@app/cliente/dados";
 import { regiaoConhecida } from "@app/conta/dominio";
+import { comConfiguracaoSintetica } from "./configuracao.ts";
 
 /** Dados sintéticos da consulta para o roteiro em memória. */
 export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): PortaDeDados {
@@ -9,6 +10,7 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
     id: "00000000-0000-4000-8000-000000000001",
     version: 1,
     name: "Clara Sintética",
+    preferred_name: null as string | null,
     email: "clara@exemplo.invalid",
     fuso: fuso ?? "America/Sao_Paulo",
     photo_id: null as string | null,
@@ -26,19 +28,26 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
     recusados: [] as string[],
   };
   const conhecido = () => regiaoConhecida(daConta.fuso);
-  return {
+  return comConfiguracaoSintetica({
     ...porta,
     consultar(nome, parametros) {
       if (nome === "exemploLento")
         return new Promise((resolve) =>
           setTimeout(() => resolve({ texto: "Chegou depois" }), 5500),
         );
-      if (nome === "capaDoPainel")
+      if (nome === "capaDoPainel") {
+        const armazenamento = window.memoria?.armazenamentoDeProva;
+        if (armazenamento === "falha")
+          return Promise.reject(new FalhaDeDados("sem_resposta", "Sem resposta."));
         return Promise.resolve({
           id: perfil.id,
           version: perfil.version,
           cover: { image_id: null, focus_x: 5000, focus_y: 5000 },
+          ...(armazenamento !== "sem_sinal" && {
+            photo_available: armazenamento !== "desligado",
+          }),
         });
+      }
       if (nome === "fusoDaConta")
         return Promise.resolve({
           ...daConta,
@@ -136,12 +145,16 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
         return recusado;
       }
       const name = operacao.changes.name?.next;
+      const preferido = operacao.changes.preferred_name?.next;
       const photo = operacao.changes.photo_id?.next;
       const links = operacao.changes.links?.next;
       perfil = {
         ...perfil,
         version: perfil.version + 1,
         ...(typeof name === "string" && { name }),
+        ...(preferido === null || typeof preferido === "string"
+          ? { preferred_name: preferido }
+          : {}),
         ...(photo === null || typeof photo === "string" ? { photo_id: photo } : {}),
         ...(Array.isArray(links) ? { links } : {}),
       };
@@ -156,5 +169,5 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
       recibos.set(operacao.operation_id, recibo);
       return recibo;
     },
-  };
+  });
 }

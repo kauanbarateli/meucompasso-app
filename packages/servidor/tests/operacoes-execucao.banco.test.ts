@@ -7,6 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { armazemEmMemoria } from "../../sync/memoria.ts";
 import { criarMotor, type Transporte } from "../../sync/motor.ts";
 import type { Pessoa } from "../../testes/ambiente.ts";
+import { criarOperacoes } from "../operacoes.ts";
+import { criarExecutor } from "../trabalhos.ts";
 import {
   abrirOperacoes,
   type Cena,
@@ -150,6 +152,36 @@ describe("o provedor responde", () => {
 
     expect((await detalhe(a, id)).status).toBe("done");
     expect(na()).toEqual({ chamadas: 2, gravacoes: 1, conferencias: 0 });
+  });
+});
+
+describe("o banco recusa a gravação da resposta", () => {
+  it("sem vaga no pool, grava de novo sem chamar o provedor outra vez", async () => {
+    const id = await confirmada(cena, a);
+    const { ambiente, simulador } = cena;
+    let recusas = 0;
+    const operacoes = criarOperacoes({
+      banco: {
+        async comoPessoa(titular, trabalho) {
+          // Depois de o provedor responder, a primeira gravação não acha conexão.
+          if (simulador.chamadas.length && !recusas++)
+            throw Object.assign(new Error("timeout exceeded when trying to connect"), {
+              code: "53300",
+            });
+          return ambiente.banco.comoPessoa(titular, trabalho);
+        },
+      },
+      conectores: [simulador],
+      chave: "chave-de-teste",
+      ids: { novo: () => ambiente.novoId() },
+      relogio: async () => ambiente.relogio.agora(),
+    });
+
+    await criarExecutor({ ...ambiente.fontes, modulos: [operacoes.modulo] }).executar();
+
+    expect(recusas).toBeGreaterThan(1);
+    expect(na()).toMatchObject({ chamadas: 1, gravacoes: 1 });
+    expect(await detalhe(a, id)).toMatchObject({ status: "done" });
   });
 });
 

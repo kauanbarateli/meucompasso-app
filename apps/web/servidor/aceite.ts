@@ -9,10 +9,11 @@ import { comPrazoDaCopia } from "@app/servidor/banco";
 import { lerComSessao, temCookieDeSessao } from "@app/servidor/identidade";
 import { exigidos, textosAtuais, versaoAtual } from "../legal/textos.ts";
 import type { Documento } from "../legal/versao.ts";
-import { cadastroPausado } from "./cadastro.ts";
+import { cadastroPausado, contaPodeNascer } from "./cadastro.ts";
 import { responder } from "./entrada.ts";
 import { montagem } from "./montagem.ts";
 import { reservarCadastro } from "./teto-de-cadastro.ts";
+import { destinoDaVolta, nomeDaVolta } from "./volta.ts";
 
 async function sessaoDaWeb(pedido: Request) {
   if (!temCookieDeSessao(pedido.headers.get("cookie"))) return null;
@@ -25,7 +26,7 @@ async function sessaoDaWeb(pedido: Request) {
  * O que o titular ainda precisa aceitar. Sem conta (o cadastro parou no meio), tudo, e a
  * conta nasce com o aceite.
  */
-async function pendentes(titular: Parameters<typeof aceitar>[1]) {
+export async function pendentes(titular: Parameters<typeof aceitar>[1]) {
   const conta = await montagem().banco.lerComoPessoa(titular, (banco) =>
     contaNoServidor.ler(banco, titular),
   );
@@ -50,7 +51,7 @@ export async function aceitePendente(cookie: string | null) {
   return { conta: sessao.titular, semConta, fuso, textos: faltam.map(versaoAtual) };
 }
 
-const regiaoEscolhida = (valor: FormDataEntryValue | null) => {
+export const regiaoEscolhida = (valor: FormDataEntryValue | null) => {
   try {
     return typeof valor === "string" ? fuso(valor) : null;
   } catch {
@@ -122,7 +123,8 @@ async function entradaDoFormulario(pedido: Request) {
   const { corpo: campos } = lido;
   if (campos.get("conta") !== sessao.titular) {
     const voltar = destinoDeVolta(campos.get("voltar"));
-    return para(daTelaDoAceite({ erro: "conta", voltar }));
+    const volta = nomeDaVolta(campos.get("volta"));
+    return para(daTelaDoAceite({ erro: "conta", voltar, volta }));
   }
   return { sessao: lido.sessao, campos };
 }
@@ -142,8 +144,11 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   }
   const { semConta, faltam } = situacao;
   const voltar = destinoDeVolta(campos.get("voltar"));
-  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }));
-  if (!faltam.length) return para(voltar ?? "/");
+  const volta = nomeDaVolta(campos.get("volta"));
+  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar, volta }));
+  // A autorização que esperava vale mais; depois, a tela que o app pediu.
+  const depois = voltar ?? destinoDaVolta(volta) ?? "/";
+  if (!faltam.length) return para(depois);
   if (campos.get("aceite") !== "on") return tentarDeNovo("marque");
 
   const atuais = textosAtuais();
@@ -153,7 +158,9 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   }
   const regiao = semConta ? regiaoEscolhida(campos.get("fuso")) : null;
   if (semConta && !regiao) return tentarDeNovo("fuso");
-  if (semConta && cadastroPausado()) return tentarDeNovo("pausado");
+  if (semConta && (cadastroPausado() || !(await contaPodeNascer(sessao.titular)))) {
+    return tentarDeNovo("pausado");
+  }
   const servico = montagem();
   const gravados = await comPrazoDaCopia(servico.banco, async () => {
     const vaga = semConta ? await reservarCadastro(servico.banco.conexoes) : undefined;
@@ -172,7 +179,7 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   for (const { documento, versao } of gravados) {
     console.log(JSON.stringify({ evento: "aceite", documento, versao, contagem: 1 }));
   }
-  return para(voltar ?? "/");
+  return para(depois);
 }
 
 export async function sairPelaRota(pedido: Request): Promise<Response> {

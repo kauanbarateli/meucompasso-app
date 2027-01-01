@@ -1,4 +1,5 @@
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { abrirDestino } from "./abrir-destino.ts";
 import { expect, test } from "./casca.ts";
 
 for (const origem of ["/", ENDERECOS.biblioteca]) {
@@ -16,7 +17,7 @@ for (const origem of ["/", ENDERECOS.biblioteca]) {
     await app.abrir();
     await app.tarefaDeOntem("Tarefa para editar");
     if (origem !== "/") {
-      await page.locator(`nav a[href="${origem}"]`).first().click();
+      await abrirDestino(page, origem);
       await expect(page).toHaveURL(origem);
     }
     // As três entradas são deste documento, mesmo quando apontam para rotas diferentes.

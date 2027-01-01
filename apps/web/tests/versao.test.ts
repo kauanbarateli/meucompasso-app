@@ -1,10 +1,10 @@
 /** A mínima que o serviço publica e as rotas fora de `/api/v1`. Sem banco e sem ambiente. */
 import { readFileSync } from "node:fs";
 import { recusarPorVersao } from "@app/servidor/api";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { criarContaPelaRota } from "../servidor/cadastro.ts";
 import { entrar } from "../servidor/entrada.ts";
-import { atenderAgendador, VERSOES_MINIMAS } from "../servidor/montagem.ts";
+import { APP_DO_ENVIO_REAL, atenderAgendador, VERSOES_MINIMAS } from "../servidor/montagem.ts";
 
 const ler = (caminho: string) =>
   JSON.parse(readFileSync(new URL(`../../../${caminho}`, import.meta.url), "utf8"));
@@ -25,6 +25,15 @@ describe("versão mínima no serviço", () => {
     expect((await resposta.json()).error.code).toBe("app_desatualizado");
   });
 
+  it("com o agendador desligado, a visita responde sem montar nada", async () => {
+    vi.stubEnv("AGENDADOR", "desligado");
+    const resposta = await atenderAgendador(
+      new Request("http://localhost:3000/api/trabalhos", { method: "POST" }),
+    );
+    vi.unstubAllEnvs();
+    expect(resposta.status).toBe(204);
+  });
+
   it("aceita o app e o contrato que este repositório compila", () => {
     const { versao } = ler("apps/mac/identidade.json");
     const [, contrato] = ler(
@@ -34,5 +43,7 @@ describe("versão mínima no serviço", () => {
       headers: { "x-app-version": versao, "x-app-contract": contrato },
     });
     expect(recusarPorVersao(pedido, VERSOES_MINIMAS)).toBeNull();
+    // O app daqui também confirma envio de verdade.
+    expect(recusarPorVersao(pedido, { ...VERSOES_MINIMAS, app: APP_DO_ENVIO_REAL })).toBeNull();
   });
 });

@@ -7,6 +7,18 @@ export interface FiltroDoGmail {
   depois: string | null;
   antes: string | null;
   comAnexo: boolean;
+  /** `depois` e `antes` no fuso da pessoa, em segundos desde 1970: o começo e o fim do intervalo. */
+  limites?: { desde: number | null; ate: number | null };
+}
+/** A pesquisa mostra uma página só, das mensagens mais recentes. */
+export const LIMITE_DA_PESQUISA_GMAIL = 25;
+/** A origem recusou de um jeito que a pessoa pode resolver. */
+export class RecusaDoGmail extends Error {
+  readonly motivo: "sem_permissao" | "reconectar" | "api_desativada";
+  constructor(motivo: "sem_permissao" | "reconectar" | "api_desativada") {
+    super("O Gmail recusou o pedido.");
+    this.motivo = motivo;
+  }
 }
 export interface AnexoDoGmail {
   id: string;
@@ -43,7 +55,7 @@ export interface TransporteDoGmail {
   abrir(acesso: string, id: string, sinal: AbortSignal): Promise<MensagemDoGmail | null>;
 }
 
-/** Sem rede própria: a composição só instala um transporte sintético neste ticket. */
+/** Sem rede própria: quem monta escolhe o transporte, simulado ou o de `gmail-api.ts`. */
 export function conectorDoGmail(transportar: TransporteDoGmail) {
   return {
     procurar: (acesso: string, filtro: FiltroDoGmail, sinal: AbortSignal) =>

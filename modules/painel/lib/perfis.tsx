@@ -1,6 +1,6 @@
-import { criarOperacao, FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
-import { useCliente, useConsulta, useJanelaComRascunho } from "@app/cliente/interface";
-import { Botao, Campo, CampoEscolha, Dialogo, Icone, PerguntaDeDescarte, Selecao } from "@app/ui";
+import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
+import { Botao, Campo, Dialogo, Icone, PerguntaDeDescarte } from "@app/ui";
 import {
   createContext,
   type ReactNode,
@@ -13,26 +13,37 @@ import {
 } from "react";
 import { mudancaDoPainel } from "../contrato.ts";
 import {
-  alterarBloco,
   type BlocoNoPerfil,
+  blocosDeAreasAtivas,
   blocosVisiveis,
   criarPerfil,
+  type EstadoDosPerfis as Estado,
   excluirPerfil,
-  ID_DO_ESTADO_DO_PAINEL,
-  moverBloco,
-  opcoesDosBlocos,
+  ID_DO_DESENHO_NOVO,
+  LIMITE_DE_PERFIS,
+  ordemDoPanorama,
   type PerfilDoPainel,
+  panoramaInicial,
   perfilDeModelo,
+  perfisDaPessoa,
   type RegistroDeBloco,
   renomearPerfil,
   restaurarPerfil,
+  usarDesenhoNovo,
   visaoGeral,
+  voltarParaArrumacao,
 } from "../dominio.ts";
+import { useAreas } from "./areas.tsx";
+import { ProfileBlocks } from "./perfis-blocos.tsx";
+import { escreverPerfis as escrever, lerPerfis as ler } from "./perfis-gravados.ts";
+import { type Dados, useProfileSync } from "./perfis-rede.ts";
 import "./perfis.css";
 
-type Dados = { version: number; state: string | null; conflito?: { outro: string | null } };
-type Estado = { selecionado: string; perfis: PerfilDoPainel[] };
+type Destination = "list" | "preview" | "previous";
+type Mudanca = "editar" | "selecionar" | "desenho";
 type Contexto = {
+  panorama: boolean;
+  espera: string | null;
   blocos: BlocoNoPerfil[];
   controles: ReactNode;
   /** Para quem abre as janelas de fora dos controles, como a tela de Ajustes. */
@@ -45,55 +56,29 @@ type Contexto = {
 const contexto = createContext<Contexto | null>(null);
 export const usePerfisDoPainel = () => useContext(contexto);
 
-function escrever(estado: Estado): string {
-  const blocos = (items: readonly BlocoNoPerfil[]) =>
-    items.map(({ id, visivel, tamanho }) => ({ id, visible: visivel, size: tamanho }));
-  return JSON.stringify({
-    selected: estado.selecionado,
-    profiles: estado.perfis.map((perfil) => ({
-      id: perfil.id,
-      name: perfil.nome,
-      blocks: blocos(perfil.blocos),
-      defaults: blocos(perfil.padrao),
-    })),
-  });
-}
-function ler(texto: string): Estado {
-  if (!mudancaDoPainel.safeParse({ state: texto }).success) throw new Error("Perfis inválidos.");
-  const lido = JSON.parse(texto) as {
-    selected: string;
-    profiles: {
-      id: string;
-      name: string;
-      blocks: { id: string; visible: boolean; size: "larga" | "estreita" }[];
-      defaults: { id: string; visible: boolean; size: "larga" | "estreita" }[];
-    }[];
-  };
-  const blocos = (items: (typeof lido.profiles)[number]["blocks"]) =>
-    items.map(({ id, visible, size }) => ({ id, visivel: visible, tamanho: size }));
-  if (!lido.profiles.length || !lido.profiles.some((perfil) => perfil.id === lido.selected))
-    throw new Error("Perfis inválidos.");
-  return {
-    selecionado: lido.selected,
-    perfis: lido.profiles.map((perfil) => ({
-      id: perfil.id,
-      nome: perfil.name,
-      blocos: blocos(perfil.blocks),
-      padrao: blocos(perfil.defaults),
-    })),
-  };
-}
-
 /** "Personalizar", no cabeçalho de Ajustes (20-854). */
-function BotaoPersonalizar() {
+function BotaoPersonalizar({
+  falha,
+  precisaReler,
+  ocupado,
+  tentar,
+}: {
+  falha: string | null;
+  precisaReler: boolean;
+  ocupado: boolean;
+  tentar: () => void;
+}) {
   const perfis = usePerfisDoPainel();
   return (
     <Botao
       className="perfis-personalizar"
-      disabled={!perfis?.perfil.disponivel}
-      onClick={(e) => perfis?.perfil.abrir("editar", e.currentTarget)}
+      disabled={ocupado || (!perfis?.perfil.disponivel && !falha)}
+      title={falha ?? undefined}
+      aria-label={falha ? `${falha} ${precisaReler ? "Tentar perfis" : "Personalizar"}` : undefined}
+      onClick={(e) => (precisaReler ? tentar() : perfis?.perfil.abrir("editar", e.currentTarget))}
     >
-      <Icone nome="ajustes" tamanho={16} /> Personalizar
+      <Icone nome={falha ? "aviso" : "ajustes"} tamanho={16} />
+      {precisaReler ? "Tentar perfis" : "Personalizar"}
     </Botao>
   );
 }
@@ -118,6 +103,98 @@ export function LinhaDoPerfilDoPainel() {
   );
 }
 
+/** Só segura a disposição. O perfil recebido continua disponível, sem outra leitura ou gravação. */
+function useColunasProvisorias(
+  falhou: boolean,
+  dadosValidos: boolean,
+  atual: PerfilDoPainel,
+  personalizar: RefObject<HTMLButtonElement | null>,
+) {
+  const { registroDeJanelas } = useCliente();
+  const [provisoria, setProvisoria] = useState<PerfilDoPainel | null>(null);
+  const foco = useRef<{ bloco: string; rotulo: string | null } | null>(null);
+  if (falhou && !dadosValidos && !provisoria) setProvisoria(atual);
+
+  useLayoutEffect(() => {
+    if (!provisoria || !dadosValidos) return;
+    // Mesmo sem texto, uma janela aberta pertence ao bloco que a troca pode desmontar.
+    function aplicar() {
+      if (
+        document.querySelector("dialog[open]") ||
+        registroDeJanelas?.temTexto() ||
+        registroDeJanelas?.algumaSegurada()
+      )
+        return;
+      const alvo = document.activeElement;
+      if (alvo?.closest(".painel")) {
+        const bloco = alvo.closest<HTMLElement>("[data-bloco]")?.dataset.bloco ?? "dia";
+        const rotulo = alvo.getAttribute("aria-label") ?? alvo.textContent?.trim() ?? null;
+        foco.current = { bloco, rotulo };
+      }
+      setProvisoria(null);
+    }
+    // O diálogo devolve o foco no evento close. Deixe o acionador recebê-lo antes da troca.
+    let quadro = 0;
+    const aoFechar = () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(aplicar);
+    };
+    const parar = registroDeJanelas?.observar(aoFechar);
+    document.addEventListener("close", aoFechar, true);
+    aplicar();
+    return () => {
+      parar?.();
+      document.removeEventListener("close", aoFechar, true);
+      cancelAnimationFrame(quadro);
+    };
+  }, [provisoria, dadosValidos, registroDeJanelas]);
+
+  useLayoutEffect(() => {
+    if (provisoria) return;
+    const anterior = foco.current;
+    foco.current = null;
+    // Se a ação ficou onde estava ou a pessoa já mudou de foco, não o desvie.
+    if (!anterior || document.activeElement !== document.body) return;
+    const bloco = document.querySelector(`.painel [data-bloco="${CSS.escape(anterior.bloco)}"]`);
+    const acao = anterior.rotulo
+      ? bloco?.querySelector<HTMLElement>(`[aria-label="${CSS.escape(anterior.rotulo)}"]`)
+      : null;
+    acao?.focus();
+    if (document.activeElement === document.body) personalizar.current?.focus();
+  }, [provisoria, personalizar]);
+  return provisoria;
+}
+
+/** Só os títulos entram na prévia. Montar os componentes aqui repetiria suas consultas. */
+function PreviaDoDesenho({
+  perfil,
+  registros,
+  substitui,
+}: {
+  perfil: PerfilDoPainel;
+  registros: readonly RegistroDeBloco[];
+  substitui: boolean;
+}) {
+  const { desativadas } = useAreas({ relerAoMontar: false });
+  const ativos = blocosDeAreasAtivas(registros, desativadas);
+  const visiveis = blocosVisiveis(perfil, ativos);
+  return (
+    <figure className="perfis-previa">
+      <ol className="perfis-mapa" aria-label="Ordem dos blocos">
+        {ordemDoPanorama(visiveis).map((bloco) => (
+          <li key={bloco?.id ?? "dia"} data-resumo={bloco?.id ?? "dia"}>
+            {bloco
+              ? (ativos.find((registro) => registro.id === bloco.id)?.titulo ?? bloco.id)
+              : "Seu dia"}
+          </li>
+        ))}
+      </ol>
+
+      {substitui && <p>Ao confirmar, você substitui os ajustes anteriores do desenho novo.</p>}
+    </figure>
+  );
+}
+
 export function ProvedorDePerfis({
   registros,
   emAjustes = false,
@@ -129,21 +206,33 @@ export function ProvedorDePerfis({
   children?: ReactNode;
 }) {
   const cliente = useCliente();
-  const consulta = useConsulta<Dados>("perfisDoPainel", { mudaComDia: false });
+  const consulta = useProfileSync();
+  const [semPerfilInicial] = useState(!consulta.dados);
+  const [inicial, setInicial] = useState(consulta.dados?.state === null);
   const [estado, setEstado] = useState<Estado>(() => {
+    // A primeira resposta da web ou a memória da sessão já pode trazer um perfil salvo.
+    if (consulta.dados?.state) {
+      try {
+        return ler(consulta.dados.state);
+      } catch {
+        // A mesma validação na montagem oferece a releitura e impede gravar por cima.
+      }
+    }
     const geral = visaoGeral(registros);
     return { selecionado: geral.id, perfis: [geral] };
   });
   const [erro, setErro] = useState<string | null>(null);
-  const [conflito, setConflito] = useState<Estado | null>(null);
-  const [ocupado, mudarOcupado] = useState(false);
+  const [conflito, setConflito] = useState<{ pedido: Estado; tipo: Mudanca } | null>(null);
+  const referencia = useRef<Dados | undefined>(undefined);
+  const [saving, mudarOcupado] = useState(false);
+  const ocupado = saving || !!consulta.pending?.sending;
   const ocupadoAtual = useRef(false);
   function setOcupado(valor: boolean) {
     ocupadoAtual.current = valor;
     mudarOcupado(valor);
   }
   const [dadosValidos, setDadosValidos] = useState(false);
-  const [janela, setJanela] = useState<"escolher" | "editar" | null>(null);
+  const [janela, setJanela] = useState<"escolher" | "editar" | "previa" | null>(null);
   const [acionador, setAcionador] = useState<HTMLElement | null>(null);
   const [rascunho, mudarRascunho] = useState<PerfilDoPainel | null>(null);
   const rascunhoAtual = useRef<PerfilDoPainel | null>(null);
@@ -155,8 +244,21 @@ export function ProvedorDePerfis({
   const controleDaJanela = useRef<{ fechar: () => void; salvo: () => void } | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const [criando, setCriando] = useState(false);
+  const [destination, setDestination] = useState<Destination | null>(null);
+
+  const cancelSwitch = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (destination) cancelSwitch.current?.focus();
+  }, [destination]);
+  function cancelChange() {
+    setDestination(null);
+    requestAnimationFrame(() =>
+      dialogo.current?.querySelector<HTMLButtonElement>(`[data-switch="${destination}"]`)?.focus(),
+    );
+  }
   const dialogo = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
     if (!consulta.dados) return;
     try {
       const geral = visaoGeral(registros);
@@ -165,6 +267,7 @@ export function ProvedorDePerfis({
           ? ler(consulta.dados.state)
           : { selecionado: geral.id, perfis: [geral] },
       );
+      setInicial(consulta.dados.state === null);
       setDadosValidos(true);
       setErro(null);
     } catch {
@@ -178,63 +281,100 @@ export function ProvedorDePerfis({
     return () => window.removeEventListener("perfis-do-painel-atualizados", atualizar);
   }, [consulta.revalidar]);
   useEffect(() => {
-    if (janela) dialogo.current?.showModal();
+    if (!janela) return;
+    if (!dialogo.current?.open) dialogo.current?.showModal();
+    else titulo.current?.focus();
   }, [janela]);
   const escolhido =
     estado.perfis.find((perfil) => perfil.id === estado.selecionado) ?? estado.perfis[0];
   if (!escolhido) throw new Error("Nenhum perfil no Painel.");
   // Com o tipo dito, a certeza vale também dentro das funções declaradas abaixo.
-  const atual: PerfilDoPainel = escolhido;
+  const atual: PerfilDoPainel = inicial ? panoramaInicial(escolhido) : escolhido;
+  const panorama = inicial || atual.id === ID_DO_DESENHO_NOVO;
+  const pessoais = perfisDaPessoa(estado.perfis);
+  const reservado = rascunho?.id === ID_DO_DESENHO_NOVO;
+  const cheio = estado.perfis.length >= LIMITE_DE_PERFIS;
+  const semEspaco = pessoais.length >= LIMITE_DE_PERFIS;
+  const rotulo =
+    janela === "escolher"
+      ? "Perfis do painel"
+      : janela === "previa"
+        ? "Prévia do desenho novo"
+        : "Personalizar painel";
   const sujo =
-    janela === "editar" && rascunho !== null && JSON.stringify(rascunho) !== JSON.stringify(atual);
+    janela === "editar" &&
+    rascunho !== null &&
+    JSON.stringify(rascunho) !== JSON.stringify(inicialDaJanela.current);
 
-  async function salvar(proximo: Estado): Promise<boolean> {
-    if (!consulta.dados || !dadosValidos || ocupadoAtual.current) return false;
-    const anterior = consulta.dados;
+  async function salvar(proximo: Estado, tipo: Mudanca = "editar", confirmado = false) {
+    const anterior = consulta.ler();
+    if (!anterior || !dadosValidos || ocupadoAtual.current || consulta.pending?.sending)
+      return false;
+    if (!confirmado && (conflito || anterior.conflito || consulta.pending?.remote)) return false;
+    // A confirmação da fila do Mac avança a versão sem mudar a escolha já vista.
+    // Compare o registro inteiro e envie a versão mais recente, inclusive após a volta do foco.
+    if (!confirmado && referencia.current && referencia.current.state !== anterior.state) {
+      setConflito({ pedido: proximo, tipo });
+      return false;
+    }
     const state = escrever(proximo);
-    const operacao = criarOperacao(
-      {
-        command: "mudarPainel",
-        entity_id: ID_DO_ESTADO_DO_PAINEL,
-        observed_version: anterior.version,
-        changes: { state: { seen: anterior.state, next: state } },
-      },
-      cliente,
-    );
+    if (!mudancaDoPainel.safeParse({ state }).success) {
+      setConflito(null);
+      setErro("Não há espaço para essa alteração. Revise os perfis e tente de novo.");
+      return false;
+    }
+    if (consulta.defer(anterior, state)) {
+      registrar(anterior.version, true);
+      return true;
+    }
+    const operacao = consulta.operation(anterior, state);
     setOcupado(true);
     setErro(null);
     try {
       const recibo = await cliente.dados.enviar(operacao);
       if (recibo.result !== "applied") {
-        if (recibo.result === "conflict") setConflito(proximo);
-        setErro(
-          recibo.result === "conflict"
-            ? "Este perfil mudou em outro aparelho. Confira antes de salvar."
-            : (recibo.message ?? "Não foi possível salvar os perfis."),
-        );
+        if (recibo.result === "conflict") setConflito({ pedido: proximo, tipo });
         await consulta.revalidar();
+        if (recibo.result !== "conflict")
+          setErro(recibo.message ?? "Não foi possível salvar os perfis.");
         return false;
       }
-      setEstado(proximo);
-      consulta.alterar(() => ({ version: recibo.version ?? anterior.version, state }));
+      registrar(recibo.version ?? anterior.version);
       return true;
     } catch (falha) {
       if (falha instanceof FalhaGuardadaNaFila) {
-        setEstado(proximo);
-        consulta.alterar(() => ({ version: anterior.version, state }));
+        registrar(anterior.version);
+        return true;
+      }
+      if (
+        falha instanceof FalhaDeDados &&
+        falha.codigo === "sem_resposta" &&
+        consulta.defer(anterior, state, operacao)
+      ) {
+        registrar(anterior.version, true);
         return true;
       }
       if (falha instanceof FalhaDeDados && falha.codigo === "conflito") {
+        setConflito({ pedido: proximo, tipo });
         await consulta.revalidar();
-        setErro("Este perfil mudou em outro aparelho. Escolha o que manter.");
       } else setErro("Não foi possível salvar os perfis. Tente novamente.");
       return false;
     } finally {
       setOcupado(false);
     }
+
+    function registrar(version: number, pending = false) {
+      const dados = { version, state };
+      referencia.current = dados;
+      setInicial(false);
+      setEstado(proximo);
+      if (!pending) consulta.alterar(() => dados);
+    }
   }
   function abrir(qual: "escolher" | "editar", alvo: HTMLElement) {
+    referencia.current = consulta.ler();
     setAcionador(alvo);
+    setAnuncio("");
     setCriando(false);
     setErro(null);
     inicialDaJanela.current = structuredClone(atual);
@@ -246,81 +386,223 @@ export function ProvedorDePerfis({
     else controleDaJanela.current?.fechar();
   }
   function finalizarJanela() {
+    setDestination(null);
     setJanela(null);
     setRascunho(null);
+    setConflito(null);
+    setErro(null);
   }
   async function escolher(id: string) {
-    if (id === estado.selecionado || (await salvar({ ...estado, selecionado: id }))) fechar(true);
-  }
-  async function gravarPerfil(perfil: PerfilDoPainel) {
     if (
-      await salvar({
-        ...estado,
-        perfis: estado.perfis.map((item) => (item.id === perfil.id ? perfil : item)),
-      })
+      (!inicial && id === estado.selecionado) ||
+      (await salvar({ ...estado, selecionado: id }, "selecionar"))
     )
       fechar(true);
   }
+  function mostrarLista() {
+    referencia.current = consulta.ler();
+    setConflito(null);
+    setErro(null);
+    setJanela("escolher");
+  }
+  async function goTo(target: Destination, current: Estado) {
+    setDestination(null);
+    setCriando(false);
+    setAnuncio("");
+    if (target === "list") return mostrarLista();
+    if (target === "preview") return setJanela("previa");
+    const anterior = voltarParaArrumacao(current);
+    if (!anterior) mostrarLista();
+    else if (await salvar(anterior, "selecionar")) fechar(true);
+  }
+  function change(target: Destination) {
+    if (!sujo) return void goTo(target, estado);
+    setDestination(target);
+  }
+  function discardChange() {
+    if (!destination) return;
+    setRascunho(inicialDaJanela.current);
+    void goTo(destination, estado);
+  }
+  async function usar(perfil: PerfilDoPainel) {
+    const proximo = usarDesenhoNovo({ ...estado, selecionado: perfil.id }, perfil.blocos);
+    if (!proximo) return mostrarLista();
+    if (await salvar(proximo, "desenho")) fechar(true);
+  }
+  async function gravarPerfil() {
+    if (!rascunho) return;
+    let perfil: PerfilDoPainel;
+    try {
+      perfil = renomearPerfil(rascunho, rascunho.nome);
+    } catch {
+      setErro("Informe um nome válido.");
+      return;
+    }
+    const initialLayout = inicial && perfil.nome === atual.nome;
+    if (initialLayout && !sujo) return fechar(true);
+    // Se outro aparelho excluiu o perfil, a versão local precisa conter o rascunho.
+    // A divergência ainda exige uma escolha em salvar antes de restaurá-lo.
+    const next = initialLayout
+      ? usarDesenhoNovo(estado, perfil.blocos)
+      : {
+          selecionado: perfil.id,
+          perfis: estado.perfis.some((item) => item.id === perfil.id)
+            ? estado.perfis.map((item) => (item.id === perfil.id ? perfil : item))
+            : [...estado.perfis, perfil],
+        };
+    if (!next) return;
+    const kind = initialLayout || reservado ? "desenho" : "editar";
+    if (!(await salvar(next, kind))) return;
+    if (!destination) return fechar(true);
+    inicialDaJanela.current = perfil;
+    setRascunho(perfil);
+    await goTo(destination, next);
+  }
   async function novo(modelo: "trabalho" | "faculdade" | "copiar") {
+    if (cheio) return;
     const id = cliente.ids.novo();
     const perfil =
       modelo === "copiar"
-        ? criarPerfil(id, `${atual.nome} (cópia)`, atual)
+        ? criarPerfil(id, `${[...atual.nome].slice(0, 72).join("")} (cópia)`, atual)
         : perfilDeModelo(id, modelo, registros);
     const proximo = { selecionado: id, perfis: [...estado.perfis, perfil] };
     if (await salvar(proximo)) {
       inicialDaJanela.current = structuredClone(perfil);
       setRascunho(perfil);
+      setJanela("editar");
       setCriando(false);
       setAnuncio(`Perfil ${perfil.nome} criado.`);
     }
   }
   async function resolverConflito(escolha: "meu" | "outro") {
+    if (ocupadoAtual.current) return;
     const porta = cliente.dados as typeof cliente.dados & {
       resolverConflitoPainel?: (escolha: "meu" | "outro") => Promise<void>;
     };
     try {
-      if (consulta.dados?.conflito && porta.resolverConflitoPainel) {
+      if (consulta.pending?.remote) {
+        consulta.resolve(escolha);
+        if (sujo) return;
+      } else if (consulta.dados?.conflito && porta.resolverConflitoPainel) {
+        setOcupado(true);
         await porta.resolverConflitoPainel(escolha);
         await consulta.revalidar();
+        if (sujo) return;
       } else if (conflito && escolha === "meu") {
-        if (!(await salvar(conflito))) return;
+        // Reaplique só a escolha sobre a versão atual. Uma troca não substitui os
+        // perfis que a pessoa criou ou editou em outro aparelho.
+        const { pedido, tipo } = conflito;
+        let proximo = pedido;
+        if (tipo === "selecionar") {
+          if (!pessoais.some((item) => item.id === pedido.selecionado)) return mostrarLista();
+          proximo = { ...estado, selecionado: pedido.selecionado };
+        } else if (tipo === "desenho") {
+          if (semEspaco) {
+            setConflito(null);
+            setErro("Exclua um dos 50 perfis para usar o desenho novo.");
+            return;
+          }
+          const desenho = pedido.perfis.find((item) => item.id === ID_DO_DESENHO_NOVO);
+          const origem = voltarParaArrumacao(pedido);
+          if (!desenho || !origem || !pessoais.some((item) => item.id === origem.selecionado))
+            return mostrarLista();
+          proximo = { selecionado: desenho.id, perfis: [...pessoais, desenho] };
+        }
+        if (!(await salvar(proximo, tipo, true))) return;
       }
       setConflito(null);
       setErro(null);
       fechar(true);
     } catch {
       setErro("Não foi possível resolver o conflito. Tente novamente.");
+    } finally {
+      setOcupado(false);
     }
   }
-  const avisoDeConflito = (conflito || consulta.dados?.conflito) && (
+  const avisoDeConflito = (conflito || consulta.dados?.conflito || consulta.pending?.remote) && (
     <div role="alert" className="perfis-conflito">
-      <p>O Painel mudou em outro aparelho. Escolha qual versão manter.</p>
-      <Botao variante="contorno" onClick={() => void resolverConflito("meu")}>
+      <p>{erro ?? "O Painel mudou em outro aparelho. Escolha qual versão manter."}</p>
+      <Botao variante="contorno" disabled={ocupado} onClick={() => void resolverConflito("meu")}>
         Usar minha versão
       </Botao>
-      <Botao variante="contorno" onClick={() => void resolverConflito("outro")}>
+      <Botao variante="contorno" disabled={ocupado} onClick={() => void resolverConflito("outro")}>
         Usar versão atual
       </Botao>
     </div>
   );
+  const pendingNotice =
+    !avisoDeConflito &&
+    consulta.pending &&
+    (consulta.pending.failed ? (
+      <div className="perfis-conflito" role="alert">
+        <p>Perfis ainda não enviados.</p>
+        <Botao variante="contorno" onClick={() => void consulta.send()}>
+          Tentar novamente
+        </Botao>
+      </div>
+    ) : (
+      <span className="perfis-espera" role="status">
+        {consulta.pending.sending ? "Enviando perfis…" : "Aguardando conexão"}
+      </span>
+    ));
+  const falhaDaLeitura = consulta.erro
+    ? consulta.erro instanceof FalhaDeDados && consulta.erro.codigo === "sem_permissao"
+      ? "Você não tem permissão para abrir os perfis."
+      : "Não foi possível carregar os perfis."
+    : !dadosValidos && erro
+      ? erro
+      : null;
+  const mensagemForaDaJanela =
+    !janela && !conflito && !consulta.dados?.conflito ? (falhaDaLeitura ?? erro) : null;
+  // Na primeira leitura, espere o efeito aplicar a ordem salva antes de montar os blocos.
+  // Se a ordem veio no HTML ou da memória da sessão, a releitura não interrompe o uso.
+  const personalizar = useRef<HTMLButtonElement>(null);
+  const provisoria = useColunasProvisorias(
+    !emAjustes && !!falhaDaLeitura,
+    dadosValidos,
+    atual,
+    personalizar,
+  );
+  const aguardando = !falhaDaLeitura && !provisoria && semPerfilInicial && !dadosValidos;
+  const lendo = !falhaDaLeitura && (!consulta.dados || !dadosValidos);
+  const espera = aguardando
+    ? consulta.demorado
+      ? "Os perfis estão demorando para carregar."
+      : "Carregando perfis…"
+    : null;
   const controles = (
     <>
-      {!janela && avisoDeConflito}
+      {!janela && (avisoDeConflito || pendingNotice)}
       {emAjustes ? (
-        <BotaoPersonalizar />
+        <BotaoPersonalizar
+          falha={mensagemForaDaJanela}
+          precisaReler={Boolean(falhaDaLeitura)}
+          ocupado={ocupado}
+          tentar={consulta.tentarDeNovo}
+        />
       ) : (
         <div className="perfis-controles">
           <Botao
             variante="suave"
-            disabled={!consulta.dados || !dadosValidos || ocupado}
-            onClick={(e) => abrir("escolher", e.currentTarget)}
-            aria-label={`Escolher perfil: ${atual.nome}`}
+            disabled={ocupado || (lendo && !provisoria)}
+            aria-disabled={lendo && !!provisoria}
+            onClick={(e) => {
+              if (falhaDaLeitura) consulta.tentarDeNovo();
+              else abrir("escolher", e.currentTarget);
+            }}
+            title={mensagemForaDaJanela ?? undefined}
+            aria-label={
+              mensagemForaDaJanela
+                ? `${mensagemForaDaJanela} ${falhaDaLeitura ? "Tentar novamente" : "Escolher perfil"}`
+                : `Escolher perfil: ${atual.nome}`
+            }
           >
-            <Icone nome="perfis" tamanho={16} /> <span>{atual.nome}</span>{" "}
+            <Icone nome={mensagemForaDaJanela ? "aviso" : "perfis"} tamanho={16} />{" "}
+            <span>{falhaDaLeitura ? "Tentar perfis" : atual.nome}</span>{" "}
             <Icone nome="detalhe" tamanho={14} />
           </Botao>
           <Botao
+            ref={personalizar}
             variante="suave"
             disabled={!consulta.dados || !dadosValidos || ocupado}
             onClick={(e) => abrir("editar", e.currentTarget)}
@@ -330,31 +612,39 @@ export function ProvedorDePerfis({
           </Botao>
         </div>
       )}
-      {erro && !janela && !conflito && !consulta.dados?.conflito && (
-        <p role="alert" className="perfis-situacao">
-          {erro}
-        </p>
+      {mensagemForaDaJanela && (
+        <span role="alert" className="leitor">
+          {mensagemForaDaJanela}
+        </span>
       )}
-      {!consulta.dados && !consulta.erro && (
-        <p role="status" className="perfis-situacao">
-          Carregando perfis…
-        </p>
+      {emAjustes && espera && (
+        <span role="status" className="leitor">
+          {espera}
+        </span>
       )}
-      {consulta.erro && (
-        <p role="alert" className="perfis-situacao">
-          {consulta.erro instanceof FalhaDeDados && consulta.erro.codigo === "sem_permissao"
-            ? "Você não tem permissão para abrir os perfis."
-            : "Não foi possível carregar os perfis."}{" "}
-          <button type="button" onClick={consulta.tentarDeNovo}>
-            Tentar novamente
-          </button>
-        </p>
-      )}
+    </>
+  );
+  return (
+    <contexto.Provider
+      value={{
+        panorama: !provisoria && panorama,
+        espera,
+        blocos: blocosVisiveis(provisoria ?? atual, registros),
+        controles,
+        perfil: {
+          nome: atual.nome,
+          disponivel: !!consulta.dados && dadosValidos && !ocupado,
+          abrir,
+        },
+      }}
+    >
+      {children}
+      {/* Os botões da janela não herdam o estilo dos controles sobre a capa. */}
       {janela && (
         <JanelaDePerfil
           dialogo={dialogo}
           acionador={acionador}
-          rotulo={janela === "escolher" ? "Perfis do painel" : "Personalizar painel"}
+          rotulo={rotulo}
           controle={controleDaJanela}
           ocupado={() => ocupadoAtual.current}
           mudou={() => {
@@ -365,24 +655,50 @@ export function ProvedorDePerfis({
               atual.nome;
             return JSON.stringify({ ...atual, nome }) !== JSON.stringify(inicialDaJanela.current);
           }}
+          cancelChange={destination ? cancelChange : null}
           aoFechar={finalizarJanela}
         >
           <header>
-            <h2>{janela === "escolher" ? "Perfis do painel" : "Personalizar painel"}</h2>
+            <h2 ref={titulo} tabIndex={-1}>
+              {rotulo}
+            </h2>
             <Botao
               variante="texto"
               className="botao-icone dialogo-fechar"
-              onClick={() => fechar()}
+              onClick={() => (destination ? cancelChange() : fechar())}
               aria-label="Fechar"
             >
               <Icone nome="fechar" tamanho={18} />
             </Botao>
           </header>
-          {janela === "escolher" ? (
+          {janela === "previa" && rascunho ? (
             <>
-              <p>Cada perfil mantém seus próprios resumos.</p>
+              <PreviaDoDesenho
+                perfil={rascunho}
+                registros={registros}
+                substitui={pessoais.length !== estado.perfis.length}
+              />
+              <div className="perfis-rodape">
+                <Botao variante="contorno" disabled={ocupado} onClick={() => fechar()}>
+                  Cancelar
+                </Botao>
+                <Botao disabled={ocupado || !!avisoDeConflito} onClick={() => void usar(rascunho)}>
+                  Usar o desenho novo
+                </Botao>
+              </div>
+            </>
+          ) : janela === "escolher" ? (
+            <>
+              {pessoais.length === 0 ? (
+                <>
+                  <p>Você ainda não tem um perfil em colunas.</p>
+                  <Botao disabled={ocupado} onClick={() => void novo("copiar")}>
+                    Criar uma cópia em colunas
+                  </Botao>
+                </>
+              ) : null}
               <ul className="perfis-lista">
-                {estado.perfis.map((perfil) => (
+                {pessoais.map((perfil) => (
                   <li key={perfil.id}>
                     <button
                       type="button"
@@ -400,7 +716,7 @@ export function ProvedorDePerfis({
                         tamanho={19}
                       />
                       <span className="perfis-nome">{perfil.nome}</span>
-                      {perfil.id === estado.selecionado && <span>Atual</span>}
+                      {!panorama && perfil.id === estado.selecionado && <span>Atual</span>}
                       <Icone nome="avancar" tamanho={17} />
                     </button>
                   </li>
@@ -408,194 +724,184 @@ export function ProvedorDePerfis({
               </ul>
             </>
           ) : (
-            rascunho && (
-              <>
-                <Botao
-                  variante="contorno"
-                  disabled={ocupado || sujo || estado.perfis.length >= 50}
-                  aria-expanded={criando}
-                  onClick={() => setCriando(!criando)}
-                >
-                  Novo perfil
-                </Botao>
-                {criando && (
-                  // biome-ignore lint/a11y/useSemanticElements: o fieldset traria a moldura do navegador.
-                  <div className="perfis-comecar" role="group" aria-labelledby="perfis-comecar">
-                    <span id="perfis-comecar">Começar com</span>
-                    <Botao
-                      variante="contorno"
-                      disabled={ocupado || sujo}
-                      onClick={() => void novo("trabalho")}
-                    >
-                      Trabalho
-                    </Botao>
-                    <Botao
-                      variante="contorno"
-                      disabled={ocupado || sujo}
-                      onClick={() => void novo("faculdade")}
-                    >
-                      Faculdade
-                    </Botao>
-                    <Botao
-                      variante="contorno"
-                      disabled={ocupado || sujo}
-                      onClick={() => void novo("copiar")}
-                    >
-                      Copiar o atual
-                    </Botao>
-                  </div>
-                )}
-                <Campo
-                  id="perfis-nome-do-perfil"
-                  rotulo="Nome do perfil"
-                  value={rascunho.nome}
-                  maxLength={80}
-                  onChange={(e) => setRascunho({ ...rascunho, nome: e.currentTarget.value })}
-                />
-                <h3>Blocos</h3>
-                <ol className="perfis-blocos">
-                  {opcoesDosBlocos(rascunho, registros).map((bloco) => (
-                    <li key={bloco.id}>
-                      <strong>
-                        {registros.find((registro) => registro.id === bloco.id)?.titulo ?? bloco.id}
-                      </strong>
-                      {!bloco.disponivel ? (
-                        <span>Indisponível</span>
-                      ) : (
-                        <>
-                          <Selecao
-                            rotulo="Mostrar"
-                            superficie="janela"
-                            checked={bloco.visivel}
-                            onChange={(e) =>
-                              setRascunho(
-                                alterarBloco(rascunho, registros, bloco.id, {
-                                  visivel: e.currentTarget.checked,
-                                }),
-                              )
-                            }
-                          />
-                          <CampoEscolha
-                            id={`perfis-tamanho-${bloco.id}`}
-                            rotulo="Tamanho"
-                            variante="linha"
-                            value={bloco.tamanho}
-                            onChange={(e) =>
-                              setRascunho(
-                                alterarBloco(rascunho, registros, bloco.id, {
-                                  tamanho: e.currentTarget.value as "larga" | "estreita",
-                                }),
-                              )
-                            }
-                          >
-                            <option value="larga">Largo</option>
-                            <option value="estreita">Estreito</option>
-                          </CampoEscolha>
-                          {(["subir", "descer"] as const).map((direcao) => (
-                            <Botao
-                              key={direcao}
-                              variante="texto"
-                              aria-label={`${direcao === "subir" ? "Subir" : "Descer"} ${registros.find((registro) => registro.id === bloco.id)?.titulo ?? bloco.id}`}
-                              onClick={() => {
-                                const novoPerfil = moverBloco(
-                                  rascunho,
-                                  registros,
-                                  bloco.id,
-                                  direcao,
-                                );
-                                setRascunho(novoPerfil);
-                                const posicao =
-                                  novoPerfil.blocos.findIndex((item) => item.id === bloco.id) + 1;
-                                setAnuncio(`${bloco.id} na posição ${posicao}.`);
-                              }}
-                            >
-                              {direcao === "subir" ? "Subir" : "Descer"}
-                            </Botao>
-                          ))}
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-                <p className="perfis-anuncio" role="status" aria-live="polite">
-                  {anuncio}
-                </p>
+            rascunho &&
+            (destination && !avisoDeConflito ? (
+              <div className="perfis-trocar">
+                <p>Salvar alterações antes de trocar?</p>
                 <div className="perfis-rodape">
                   <Botao
-                    variante="contorno"
+                    ref={cancelSwitch}
+                    variante="texto"
                     disabled={ocupado}
-                    onClick={() => setRascunho(restaurarPerfil(rascunho))}
+                    onClick={cancelChange}
                   >
-                    Restaurar
+                    Cancelar
                   </Botao>
-                  <Botao
-                    variante="contorno"
-                    disabled={ocupado || sujo}
-                    onClick={() => void novo("copiar")}
-                  >
-                    Duplicar
-                  </Botao>
-                  <Botao
-                    variante="contorno"
-                    disabled={ocupado || sujo || estado.perfis.length === 1}
-                    onClick={() => {
-                      const resultado = excluirPerfil(
-                        estado.perfis,
-                        rascunho.id,
-                        estado.selecionado,
-                      );
-                      if (resultado.situacao === "excluido")
-                        void salvar({
-                          perfis: resultado.perfis,
-                          selecionado: resultado.selecionado,
-                        }).then((feito) => {
-                          if (feito) fechar(true);
-                        });
-                    }}
-                  >
-                    Excluir
+                  <Botao variante="contorno" disabled={ocupado} onClick={discardChange}>
+                    Descartar
                   </Botao>
                   <Botao
                     disabled={ocupado || !rascunho.nome.trim()}
-                    onClick={() => {
-                      try {
-                        void gravarPerfil(renomearPerfil(rascunho, rascunho.nome));
-                      } catch {
-                        setErro("Informe um nome válido.");
-                      }
-                    }}
+                    onClick={() => void gravarPerfil()}
                   >
                     Salvar
                   </Botao>
                 </div>
-                {sujo && (
-                  <p>
-                    Salve ou descarte as alterações antes de criar, duplicar ou excluir um perfil.
+              </div>
+            ) : (
+              <>
+                <div className="perfis-corpo" inert={ocupado || !!avisoDeConflito}>
+                  <div className="perfis-desenho">
+                    <Botao variante="suave" data-switch="list" onClick={() => change("list")}>
+                      Trocar perfil
+                    </Botao>
+                    {panorama ? (
+                      <Botao
+                        variante="texto"
+                        data-switch="previous"
+                        onClick={() => change("previous")}
+                      >
+                        Voltar à minha arrumação
+                      </Botao>
+                    ) : (
+                      <Botao
+                        variante="texto"
+                        disabled={semEspaco}
+                        data-switch="preview"
+                        onClick={() => change("preview")}
+                      >
+                        Usar o desenho novo
+                      </Botao>
+                    )}
+                    <Botao
+                      variante="contorno"
+                      disabled={ocupado || sujo || cheio}
+                      aria-expanded={criando}
+                      onClick={() => setCriando(!criando)}
+                    >
+                      Novo perfil
+                    </Botao>
+                  </div>
+                  {cheio && !avisoDeConflito && !erro && (
+                    <p>
+                      {semEspaco
+                        ? "Exclua um dos 50 perfis para usar o desenho novo."
+                        : "O limite de 50 perfis inclui o desenho novo."}
+                    </p>
+                  )}
+
+                  {criando && (
+                    // biome-ignore lint/a11y/useSemanticElements: o fieldset traria a moldura do navegador.
+                    <div className="perfis-comecar" role="group" aria-labelledby="perfis-comecar">
+                      <span id="perfis-comecar">Começar com</span>
+
+                      <Botao
+                        variante="contorno"
+                        disabled={ocupado || sujo}
+                        onClick={() => void novo("trabalho")}
+                      >
+                        Trabalho
+                      </Botao>
+                      <Botao
+                        variante="contorno"
+                        disabled={ocupado || sujo}
+                        onClick={() => void novo("faculdade")}
+                      >
+                        Faculdade
+                      </Botao>
+                      <Botao
+                        variante="contorno"
+                        disabled={ocupado || sujo}
+                        onClick={() => void novo("copiar")}
+                      >
+                        Copiar o atual
+                      </Botao>
+                    </div>
+                  )}
+                  {!reservado && (
+                    <Campo
+                      id="perfis-nome-do-perfil"
+                      rotulo="Nome do perfil"
+                      value={rascunho.nome}
+                      maxLength={80}
+                      onChange={(e) => setRascunho({ ...rascunho, nome: e.currentTarget.value })}
+                    />
+                  )}
+                  <ProfileBlocks
+                    profile={rascunho}
+                    records={registros}
+                    panorama={panorama}
+                    update={setRascunho}
+                    announce={setAnuncio}
+                  />
+                </div>
+                {!avisoDeConflito && !erro && !pendingNotice && (
+                  <p className="leitor" role="status" aria-live="polite">
+                    {anuncio}
                   </p>
                 )}
-                {estado.perfis.length === 1 && <p>O último perfil não pode ser excluído.</p>}
+                {!avisoDeConflito && (
+                  <div className="perfis-rodape">
+                    {!reservado && (
+                      <Botao
+                        variante="contorno"
+                        disabled={ocupado}
+                        onClick={() => setRascunho(restaurarPerfil(rascunho))}
+                      >
+                        Restaurar
+                      </Botao>
+                    )}
+                    <Botao
+                      variante="contorno"
+                      disabled={ocupado || sujo || cheio}
+                      onClick={() => void novo("copiar")}
+                    >
+                      {panorama ? "Duplicar em colunas" : "Duplicar"}
+                    </Botao>
+                    {!reservado && (
+                      <Botao
+                        variante="texto"
+                        className="perfis-excluir"
+                        title={
+                          pessoais.length <= 1
+                            ? "O último perfil não pode ser excluído."
+                            : undefined
+                        }
+                        disabled={ocupado || sujo || pessoais.length <= 1}
+                        onClick={() => {
+                          const resultado = excluirPerfil(
+                            estado.perfis,
+                            rascunho.id,
+                            estado.selecionado,
+                          );
+                          if (resultado.situacao === "excluido")
+                            void salvar({
+                              perfis: resultado.perfis,
+                              selecionado: resultado.selecionado,
+                            }).then((feito) => {
+                              if (feito) fechar(true);
+                            });
+                        }}
+                      >
+                        Excluir
+                      </Botao>
+                    )}
+                    <Botao
+                      className="perfis-salvar"
+                      disabled={ocupado || !rascunho.nome.trim()}
+                      onClick={() => void gravarPerfil()}
+                    >
+                      Salvar
+                    </Botao>
+                  </div>
+                )}
               </>
-            )
+            ))
           )}
           {avisoDeConflito}
-          {erro && !conflito && !consulta.dados?.conflito && <p role="alert">{erro}</p>}
+          {!avisoDeConflito && (erro ? <p role="alert">{erro}</p> : pendingNotice)}
         </JanelaDePerfil>
       )}
-    </>
-  );
-  return (
-    <contexto.Provider
-      value={{
-        blocos: blocosVisiveis(atual, registros),
-        controles,
-        perfil: {
-          nome: atual.nome,
-          disponivel: !!consulta.dados && dadosValidos && !ocupado,
-          abrir,
-        },
-      }}
-    >
-      {children}
     </contexto.Provider>
   );
 }
@@ -608,6 +914,7 @@ function JanelaDePerfil({
   ocupado,
   mudou,
   aoFechar,
+  cancelChange,
   children,
 }: {
   dialogo: RefObject<HTMLDialogElement | null>;
@@ -617,6 +924,7 @@ function JanelaDePerfil({
   ocupado: () => boolean;
   mudou: () => boolean;
   aoFechar: () => void;
+  cancelChange: (() => void) | null;
   children: ReactNode;
 }) {
   const janela = useJanelaComRascunho({ dialogoRef: dialogo, ocupado, mudou, aoFechar });
@@ -634,7 +942,8 @@ function JanelaDePerfil({
       className="perfis-janela"
       onCancel={(evento) => {
         evento.preventDefault();
-        janela.fechar();
+        if (cancelChange) cancelChange();
+        else janela.fechar();
       }}
       onClose={janela.finalizar}
     >

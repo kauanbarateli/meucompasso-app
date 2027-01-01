@@ -107,7 +107,7 @@ export function Gastos({ extrato }: { extrato: ExtratoLido }) {
         <div className={gastos.total ? "gastos-corpo" : undefined}>
           <div>
             <div className="gastos-resumo" role="status">
-              <p className="financas-grande">{formatarReais(gastos.total)}</p>
+              <p className="financas-apoio">{formatarReais(gastos.total)}</p>
               <p>
                 {fraseDoTotal(periodo, gastos)} {comparacao}
               </p>

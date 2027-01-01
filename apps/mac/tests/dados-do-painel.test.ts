@@ -158,6 +158,10 @@ describe("capa guardada no Mac", () => {
       version: 2,
       cover: { image_id: id, focus_x: 2500, focus_y: 7500 },
     });
+    // Quem pede só o serviço recebe a falha, e não a cópia.
+    await expect(
+      dados.consultar("capaDoPainel", undefined, { somenteServico: true }),
+    ).rejects.toMatchObject({ codigo: "sem_resposta" });
     const antes = pedidos.length;
     codigo = "sem_sessao";
     await expect(dados.consultar("capaDoPainel")).rejects.toMatchObject({ codigo });

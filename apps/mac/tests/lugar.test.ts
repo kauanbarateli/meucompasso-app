@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ describe("onde um ensaio pode instalar", () => {
     join(homedir(), "Library/Application Support"),
     "/Applications",
     tmpdir(),
+    realpathSync(tmpdir()),
   ])("recusa %s", (caminho) => {
     expect(() => exigirPastaDeEnsaio(caminho)).toThrow(/só instala em pasta temporária/);
   });

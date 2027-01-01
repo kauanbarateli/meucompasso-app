@@ -61,6 +61,11 @@ export interface Hospedagem {
    * Põe no ar o que está registrado, se uma troca ficou pela metade. Diz o que fez, ou `null`.
    */
   consertar(variaveis: Record<string, string>): Promise<string | null>;
+  /**
+   * Os nomes das variáveis de produção que a hospedagem já guarda, para conferir antes de
+   * publicar. Só os nomes. Sem a lista inteira, lança.
+   */
+  nomesDasVariaveis(): Promise<string[]>;
   /** A que atende agora, `null` se nada atende. Sem saber, lança `NoArDesconhecido`. */
   atual(): Promise<Publicacao | null>;
   /** A implantação desta versão que tem aprovação gravada, ou `null`. */

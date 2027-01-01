@@ -3,6 +3,7 @@ import type { Contexto } from "@app/servidor/modulo";
 import { LIMITES } from "../contrato.ts";
 import { montarProgressoDeLeitura, montarSemanaDeLeitura, obraDaLeituraAtual } from "../dominio.ts";
 import { posicaoNaSerie, type Situacao, situacaoDaObra } from "./assistir.ts";
+import { comCapa } from "./capas.ts";
 import {
   ativos,
   camposDoAssistido,
@@ -34,7 +35,7 @@ export function paraDominio(registro: {
 
 export async function carregarBiblioteca(contexto: Contexto) {
   const livros = await obras(contexto)
-    .select(camposDoLivro)
+    .select([...camposDoLivro, "pending_photo_id"])
     .orderBy("created_at", "desc")
     .orderBy("id", "desc")
     .execute();
@@ -57,7 +58,7 @@ export function montarBiblioteca({
   const porLivro = Map.groupBy(registros, ({ obra }) => obra);
   return {
     livros: livros.map((livro) => ({
-      ...livro,
+      ...comCapa(livro),
       progresso: montarProgressoDeLeitura({
         total: livro.page_count,
         registros: porLivro.get(livro.id) ?? [],
@@ -92,7 +93,7 @@ export function montarLeituraAtual(linhas: Awaited<ReturnType<typeof carregarLei
   return {
     fuso,
     livro: {
-      ...livro,
+      ...comCapa(livro),
       progresso: montarProgressoDeLeitura({ total: livro.page_count, registros }),
     },
   };

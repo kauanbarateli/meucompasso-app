@@ -1,3 +1,5 @@
+import "./assinatura.css";
+
 const pastaLocal =
   typeof window !== "undefined" && window.location.protocol === "file:"
     ? new URL(".", window.location.href).href
@@ -11,7 +13,15 @@ export function enderecoDaAssinatura(endereco: string, baseLocal = pastaLocal) {
 }
 
 /** A marca é configurada em produto.json; sem arquivo, o nome continua acessível. */
-export function Assinatura({ nome, endereco }: { nome: string; endereco: string | null }) {
+export function Assinatura({
+  nome,
+  endereco,
+  compact = false,
+}: {
+  nome: string;
+  endereco: string | null;
+  compact?: boolean;
+}) {
   if (!endereco) return <strong className="menu-marca">{nome}</strong>;
   return (
     <span className="menu-marca">
@@ -20,8 +30,8 @@ export function Assinatura({ nome, endereco }: { nome: string; endereco: string 
         className="menu-assinatura"
         src={enderecoDaAssinatura(endereco)}
         alt={nome}
-        width={170}
-        height={35.2381}
+        width={compact ? 32 : 150}
+        height={compact ? 32 : 35}
       />
     </span>
   );

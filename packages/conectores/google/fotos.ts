@@ -1,4 +1,4 @@
-/** Fotografias de teste, sem transporte de rede nem endereço público. */
+/** A regra da foto, a mesma para o simulador e para os contatos de verdade (`fotos-api.ts`). */
 export interface ContatoComFoto {
   nome: string | null;
   enderecos: readonly string[];
@@ -17,15 +17,18 @@ export function fotoConferida(tipo: string | null, imagem: Uint8Array | null): U
   const png = [137, 80, 78, 71, 13, 10, 26, 10];
   const jpeg = [255, 216, 255];
   const assinatura = tipo === "image/png" ? png : tipo === "image/jpeg" ? jpeg : null;
-  return assinatura?.every((valor, indice) => imagem[indice] === valor) ? imagem.slice() : null;
+  // Cópia de verdade: num Buffer, `slice` devolve só uma vista da mesma memória.
+  return assinatura?.every((valor, indice) => imagem[indice] === valor)
+    ? new Uint8Array(imagem)
+    : null;
 }
 
-/** A origem é escolhida antes da chamada; sem correspondência única não se associa foto. */
-export function selecionarFoto(
+/** O contato do endereço, só quando o endereço e o nome apontam para um único. */
+export function contatoUnico<C extends Pick<ContatoComFoto, "nome" | "enderecos">>(
   endereco: string | null,
   nome: string | null,
-  contatos: readonly ContatoComFoto[],
-): { tipo: "image/png" | "image/jpeg"; imagem: Uint8Array } | null {
+  contatos: readonly C[],
+): C | null {
   if (!endereco || !nome) return null;
   const coincidentes = contatos.filter((contato) => contato.enderecos.includes(endereco));
   if (coincidentes.length !== 1) return null;
@@ -40,7 +43,17 @@ export function selecionarFoto(
       .length !== 1
   )
     return null;
-  if (contato.padrao || (contato.tipo !== "image/png" && contato.tipo !== "image/jpeg"))
+  return contato;
+}
+
+/** A origem é escolhida antes da chamada; sem correspondência única não se associa foto. */
+export function selecionarFoto(
+  endereco: string | null,
+  nome: string | null,
+  contatos: readonly ContatoComFoto[],
+): { tipo: "image/png" | "image/jpeg"; imagem: Uint8Array } | null {
+  const contato = contatoUnico(endereco, nome, contatos);
+  if (!contato || contato.padrao || (contato.tipo !== "image/png" && contato.tipo !== "image/jpeg"))
     return null;
   const imagem = fotoConferida(contato.tipo, contato.imagem);
   return imagem ? { tipo: contato.tipo, imagem } : null;

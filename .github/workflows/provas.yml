@@ -28,13 +28,14 @@ env:
 #   provas/foco-<rótulo>                  prova curta: os poucos roteiros e testes de .github/foco.json
 #   provas/foco-tipos-<rótulo>            só tipos, estilo e fronteiras
 #   provas/uso-<rótulo>                   o ambiente de uso: tipos, o roteiro:uso, atualizar e subir de verdade
+#   provas/carga-<rótulo>                 25 pessoas com perfil completo e fornecedores mudos, uns 45 min
 #   provas/foco-ensaio-publicacao         o ensaio inteiro da publicação, com dois bancos e a hospedagem de mentira
 #   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-') }}
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -50,7 +51,7 @@ jobs:
           retention-days: 1
 
   tipos:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && (!startsWith(github.ref_name, 'provas/foco-') || startsWith(github.ref_name, 'provas/foco-tipos-')) }}
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && (!startsWith(github.ref_name, 'provas/foco-') || startsWith(github.ref_name, 'provas/foco-tipos-'))) && !startsWith(github.ref_name, 'provas/carga-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -109,7 +110,7 @@ jobs:
 
   # Os testes de apps/mac rodam no trabalho `testes-mac`, menos os que usam banco, que rodam aqui.
   testes:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-') }}
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -273,7 +274,7 @@ jobs:
 
   # `build` é `next build` seguido de `verificar-producao`.
   compilacao:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-') }}
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -328,10 +329,10 @@ jobs:
 
   # Cada parte compila o seu: passar a compilação de um trabalho para os outros alongaria a espera.
   roteiro:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-') }}
+    if: ${{ (!startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') && !startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/uso-')) && !startsWith(github.ref_name, 'provas/carga-') }}
     needs: plano
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -504,6 +505,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A busca de segredos recusa histórico cortado, e o checkout corta até o de um commit só.
+      - run: git fetch --unshallow --no-tags origin "$GITHUB_REF"
       - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -537,6 +540,52 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: relatorio-ensaio-publicacao
+          path: parte.json
+          retention-days: 1
+
+  carga:
+    if: ${{ startsWith(github.ref_name, 'provas/carga-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O relatório só leva contagens; a saída crua não vai para a tela.
+      - name: carga
+        run: pnpm carga:completa > "$RUNNER_TEMP/carga.saida" 2>&1
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
+          const parte = { nome: "carga", situacao: SITUACAO, segundos: Math.round(Date.now() / 1000 - Number(INICIO)), nomes: [] };
+          const linhas = (arquivo) => readFileSync(arquivo, "utf8").replace(/\u001b\[[0-9;]*m/g, "").split("\n").map((uma) => uma.trimEnd().slice(0, 300)).filter(Boolean);
+          const relatorio = "infra/carga/relatorio-completo.txt";
+          if (existsSync(relatorio)) parte.nomes = linhas(relatorio);
+          else {
+            parte.situacao = "failure";
+            const saida = join(RUNNER_TEMP, "carga.saida");
+            parte.nomes = ["(a carga não chegou ao relatório)", ...(existsSync(saida) ? linhas(saida).slice(-30) : [])];
+          }
+          console.log(parte.nomes.join("\n"));
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-carga
           path: parte.json
           retention-days: 1
 
@@ -691,6 +740,11 @@ jobs:
                   const texto = anexo.body ? Buffer.from(anexo.body, "base64").toString("utf8") : readFileSync(anexo.path, "utf8");
                   for (const linha of texto.split("\n").filter(Boolean).slice(0, 200)) percurso.push(`percurso: ${umaLinha(linha)}`);
                 }
+                // Registro de diagnóstico que o próprio roteiro montou: inteiro, em pedaços.
+                for (const resultado of teste.results ?? []) for (const { message = "" } of resultado.errors ?? []) {
+                  const registro = /(?:Registro temporário do toque|Âncoras[^:]{0,40}|Medidas? (?:do Painel|por dentro)[^:]{0,40}|(?:Estado|Ponteiro) após falha[^:]{0,30}): (\{.*\})/.exec(message.replace(/\u001b\[[0-9;]*m/g, ""))?.[1] ?? "";
+                  for (let ponto = 0; ponto < Math.min(registro.length, 24000); ponto += 280) percurso.push(`registro ${String(ponto / 280).padStart(3, "0")}: ${registro.slice(ponto, ponto + 280)}`);
+                }
                 if (teste.status === "unexpected") caiu(`[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`, `linha ${(teste.results?.at(-1)?.errors ?? []).find((um) => um.location)?.location.line ?? "?"}: ${(teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · ")}`);
                 // Medidas que o roteiro imprime em JSON, juntas quando iguais e separadas por desfecho.
                 for (const resultado of teste.results ?? []) for (const { text = "" } of resultado.stdout ?? []) for (const linha of text.split("\n")) {
@@ -768,12 +822,12 @@ jobs:
           }
           // Medidas impressas em JSON pelos testes do vitest.
           const saidaDoVitest = join(RUNNER_TEMP, "vitest.saida");
-          if (existsSync(saidaDoVitest)) for (const linha of readFileSync(saidaDoVitest, "utf8").split("\n")) {
+          if (existsSync(saidaDoVitest)) for (const linha of readFileSync(saidaDoVitest, "utf8").replace(/\u001b\[[0-9;]*m/g, "").split("\n")) {
             if (/^\{.*\}$/.test(linha.trim()) && !linha.trim().startsWith('{"evento":')) impressas.set(linha.trim().slice(0, 1200), (impressas.get(linha.trim().slice(0, 1200)) ?? 0) + 1);
           }
           const porQuantidade = [...impressas].sort(([, uma], [, outra]) => outra - uma);
-          medidas.push(...porQuantidade.slice(0, 20).map(([chave, quantas]) => `medida ${quantas}x ${chave}`));
-          if (porQuantidade.length > 20) medidas.push(`(mais ${porQuantidade.length - 20} medidas diferentes)`);
+          medidas.push(...porQuantidade.slice(0, 220).map(([chave, quantas]) => `medida ${quantas}x ${chave}`));
+          if (porQuantidade.length > 220) medidas.push(`(mais ${porQuantidade.length - 220} medidas diferentes)`);
           parte.nomes.push(...medidas, ...percurso);
           console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
           writeFileSync("parte.json", JSON.stringify(parte));
@@ -912,6 +966,9 @@ jobs:
         run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: swift --version
       - name: testes do Swift
+        env:
+          # Sem isto, as últimas linhas se perdem quando o processo morre no meio.
+          NSUnbufferedIO: "YES"
         run: swift test -Xswiftc -DENSAIO --package-path apps/mac --scratch-path dist/mac/swift > "$RUNNER_TEMP/swift.log" 2>&1
       - name: relatar
         if: ${{ !cancelled() }}
@@ -919,7 +976,7 @@ jobs:
           SITUACAO: ${{ job.status }}
         run: |
           node --input-type=module <<'FIM'
-          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
           import { join } from "node:path";
           const anotar = (nomes) => {
             for (const nome of nomes.slice(0, 10)) {
@@ -944,6 +1001,31 @@ jobs:
               pulados: quantos("skipped"),
               nomes: casos.filter((caso) => caso[3] === "failed").map((caso) => `${caso[1]} › ${caso[2]}`),
             });
+            // Onde caiu e o que esperava. Os testes só têm dado sintético; o caminho da máquina sai.
+            if (parte.falharam > 0) parte.nomes.push(...new Set(log.split("\n").filter((linha) => /\.swift:\d+: error: /.test(linha)).map((linha) => linha.replaceAll(`${process.cwd()}/`, "").replace(/^.*\/(\w+\.swift:\d+: error: )/, "$1").trim().slice(0, 300)).slice(0, 12)));
+            // Valores sintéticos que o próprio teste escreve para explicar uma queda.
+            if (parte.falharam > 0) parte.nomes.push(...(log.match(/^reaberto: .*/gm) ?? []).slice(0, 5).map((linha) => linha.slice(0, 300)));
+            // Morreu no meio: diz em que caso estava e o motivo do processo.
+            if (SITUACAO !== "success" && parte.falharam === 0) {
+              const abertos = [...log.matchAll(/^Test Case '-\[([\w.]+) (\w+)\]' started/gm)].map((caso) => `${caso[1]} › ${caso[2]}`);
+              const fechados = new Set(casos.map((caso) => `${caso[1]} › ${caso[2]}`));
+              const motivos = log.split("\n").filter((linha) => /Fatal error|unexpected signal|Precondition|Assertion failed|terminated|crash|error:/i.test(linha)).map((linha) => linha.replaceAll(`${process.cwd()}/`, "").trim().slice(0, 300));
+              const ultimo = log.match(/^caso do contrato .*/gm)?.at(-1);
+              if (ultimo) motivos.unshift(ultimo.slice(0, 200));
+              // O macOS demora a gravar o relatório da queda.
+              const pasta = `${process.env.HOME}/Library/Logs/DiagnosticReports`;
+              for (let vez = 0; vez < 12 && !(existsSync(pasta) && readdirSync(pasta).some((nome) => nome.endsWith(".ips"))); vez += 1) await new Promise((pronto) => setTimeout(pronto, 5000));
+              motivos.push(`relatórios de queda: ${existsSync(pasta) ? readdirSync(pasta).join(", ").slice(0, 200) || "nenhum" : "sem pasta"}`);
+              const quedas = existsSync(pasta) ? readdirSync(pasta).filter((nome) => nome.endsWith(".ips")).sort((um, outro) => Number(/xctest|swiftpm/i.test(outro)) - Number(/xctest|swiftpm/i.test(um))).slice(0, 1) : [];
+              for (const nome of quedas) {
+                const bruto = readFileSync(join(pasta, nome), "utf8");
+                const queda = JSON.parse(bruto.slice(bruto.indexOf("\n") + 1));
+                const linha = (queda.threads ?? []).find((uma) => uma.triggered);
+                motivos.push(`queda: ${queda.exception?.type ?? "?"} ${queda.termination?.indicator ?? ""} ${JSON.stringify(queda.asi ?? {}).slice(0, 300)}`);
+                for (const quadro of (linha?.frames ?? []).slice(0, 22)) if (quadro.symbol) motivos.push(`  em ${quadro.symbol.slice(0, 200)}`);
+              }
+              parte.nomes.push(...abertos.filter((caso) => !fechados.has(caso)).map((caso) => `parou em ${caso}`), ...[...new Set(motivos)].slice(0, 32));
+            }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
             anotar(parte.nomes);
@@ -987,6 +1069,16 @@ jobs:
         run: |
           pnpm vitest run apps/mac/tests --project unidade --reporter=json \
             --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
+      - name: montar e conferir o app local
+        if: ${{ success() && startsWith(github.ref_name, 'provas/so-mac-testes-app-local') }}
+        run: bash apps/mac/local/provar.sh "$RUNNER_TEMP/entrega"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'provas/so-mac-testes-app-local') }}
+        with:
+          name: app-local
+          path: ${{ runner.temp }}/entrega
+          if-no-files-found: error
+          retention-days: 3
       - name: relatar
         if: ${{ !cancelled() }}
         env:
@@ -1055,13 +1147,17 @@ jobs:
   # O app assinado de verdade, com tela, serviço e banco: só com provas/so-mac-ensaio-.
   ensaio-mac:
     if: ${{ startsWith(github.ref_name, 'provas/so-mac-ensaio-') }}
-    runs-on: xcode-27
+    runs-on: ${{ contains(github.ref_name, 'macos15') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      # O macOS 15 vem com um Xcode antigo na frente: usa o mais novo que a máquina tiver.
+      - name: xcode do macOS 15
+        if: ${{ contains(github.ref_name, 'macos15') }}
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -1087,6 +1183,9 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/docker"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: montar o app de ensaio
+        env:
+          # Compilação de prova: os textos com pendência não impedem o ensaio, só a publicação.
+          COMPILACAO_DE_PROVA: "1"
         run: bash apps/mac/scripts/ensaiar.sh compilar > "$RUNNER_TEMP/montar.log" 2>&1
       # O mesmo que `ensaiar.sh rodar`, com o relatório em arquivo.
       - name: ensaiar
@@ -1110,7 +1209,7 @@ jobs:
             }
           };
           const { SITUACAO, INICIO, PARTE, TOTAL, RUNNER_TEMP } = process.env;
-          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 300);
+          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 1800);
           // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
           const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
           const parte = {
@@ -1171,7 +1270,7 @@ jobs:
     # Os dois navegadores abrem o pacote do app como página comum e rodam em Linux, onde não há espera.
     # A casca precisa do Mac. Com provas/so-mac-roteiro-, os três vão para o Mac: é a prova final.
     runs-on: ${{ (matrix.projeto == 'mac-casca' || startsWith(github.ref_name, 'provas/so-mac-roteiro-')) && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -1485,7 +1584,7 @@ jobs:
           git push --quiet --force "https://github.com/$GITHUB_REPOSITORY.git" "capturas:refs/heads/capturas/$id"
 
   resultado:
-    needs: [plano, tipos, testes, compilacao, roteiro, foco, ensaio-publicacao, uso]
+    needs: [plano, tipos, testes, compilacao, roteiro, foco, ensaio-publicacao, uso, carga]
     if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1500,7 +1599,7 @@ jobs:
       - name: gravar
         env:
           TOKEN: ${{ github.token }}
-          ESPERADAS: ${{ startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && 'ensaio-publicacao' || startsWith(github.ref_name, 'provas/foco-tipos-') && 'tipos' || startsWith(github.ref_name, 'provas/foco-') && 'foco' || startsWith(github.ref_name, 'provas/uso-') && 'tipos uso' || 'tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4' }}
+          ESPERADAS: ${{ startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && 'ensaio-publicacao' || startsWith(github.ref_name, 'provas/carga-') && 'carga' || startsWith(github.ref_name, 'provas/foco-tipos-') && 'tipos' || startsWith(github.ref_name, 'provas/foco-') && 'foco' || startsWith(github.ref_name, 'provas/uso-') && 'tipos uso' || 'tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4' }}
           DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
           # `sim` só depois que os trabalhos do Mac acabam.
           COM_O_MAC: nao
@@ -1543,7 +1642,7 @@ jobs:
                 ? ""
                 : `, ${uma.passaram} passaram, ${uma.falharam} falharam, ${uma.pulados} pulados`;
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
-            linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
+            linhas.push(...(uma.nomes ?? []).slice(0, 260).map((nome) => `  ${nome}`));
           }
           linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
@@ -1653,7 +1752,7 @@ jobs:
                 ? ""
                 : `, ${uma.passaram} passaram, ${uma.falharam} falharam, ${uma.pulados} pulados`;
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
-            linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
+            linhas.push(...(uma.nomes ?? []).slice(0, 260).map((nome) => `  ${nome}`));
           }
           linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);

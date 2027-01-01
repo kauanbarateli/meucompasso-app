@@ -8,6 +8,9 @@ export const LIMITES = {
   iniciosPorSessao: 10,
   iniciosJanelaMinutos: 10,
   contasGoogle: 3,
+  contasPorChave: 3,
+  /** Quantas chaves uma conta experimenta dentro da janela de inícios. */
+  chavesPorConta: 10,
   /** A cópia de uma conta que precisa reconectar: escondida na hora, apagada depois disto. */
   copiaDias: 30,
 } as const;
@@ -18,6 +21,7 @@ export const RESULTADOS = [
   "conectado_em_parte",
   "ja_conectado",
   "recusado",
+  "conta_barrada",
   "sem_permissoes",
   "outra_identidade",
   "pedido_invalido",
@@ -36,11 +40,29 @@ export const pedidoDeAutorizacao = z.strictObject({
     .optional(),
 });
 
+/** A chave só vai do aplicativo ao serviço, e nunca volta. */
+export const pedidoDeChave = z.strictObject({
+  chave: z.string().max(400),
+  permissoes: z.array(z.string().max(100)).min(1).max(10),
+  reconectar: z.uuid().toLowerCase().optional(),
+  /** A pessoa pediu, no mesmo clique, que o conteúdo da conta venha sem outra escolha. */
+  trazer: z.literal(true).optional(),
+});
+export type RecusaDaChave =
+  | "chave_invalida"
+  | "chave_recusada"
+  | "chave_sem_acesso"
+  | "outra_conta"
+  | "limite_de_contas"
+  | "muitas_tentativas"
+  | "servico_indisponivel";
+
 /** Só vai num sentido: conectar é outro caminho. */
 export const desconexao = z.object({ connected: z.literal(false) });
 export const desligarFotos = z.object({ photos_enabled: z.literal(false) });
 export const desligarAgenda = z.object({ agenda_enabled: z.literal(false) });
 export const desligarGmail = z.object({ gmail_enabled: z.literal(false) });
+export const desligarEnvioDoGmail = z.object({ gmail_send_enabled: z.literal(false) });
 export const desligarDrive = z.object({ drive_enabled: z.literal(false) });
 
 export const iconeDeServico = z.enum(["plug", "calendar-days", "mail"]);
@@ -49,6 +71,8 @@ const servico = z.object({
   nome: z.string(),
   descricao: z.string(),
   icone: iconeDeServico.optional(),
+  entrada: z.enum(["autorizacao", "chave"]).optional(),
+  permissoes: z.array(z.object({ id: z.string(), nome: z.string() })).optional(),
 });
 
 export const respostaContas = z.object({
@@ -69,6 +93,8 @@ export const respostaContas = z.object({
         "desconectando",
       ]),
       motivo: z.enum(["expirada", "recusada", "revogada"]).nullable(),
+      /** O que sair por esta conexão é simulado. */
+      envio_simulado: z.boolean().optional(),
       /** Do que foi concedido. Nulo: nada. */
       acesso: z.enum(["consultar", "editar", "confirmar"]).nullable(),
       permissoes: z.array(

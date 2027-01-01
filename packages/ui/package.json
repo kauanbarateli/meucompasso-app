@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./interface.tsx",
+    "./gravuras": "./gravuras.ts",
     "./estilos.css": "./estilos.css",
+    "./entrada.css": "./entrada.css",
     "./recorte-de-imagem": "./recorte-de-imagem.tsx",
     "./confirmacao": "./confirmacao.tsx",
     "./confirmacao.css": "./confirmacao.css",

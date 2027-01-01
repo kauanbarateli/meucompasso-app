@@ -7,7 +7,7 @@ test("o Mac mostra como texto o corpo hostil da mensagem", async ({ app, page },
     "Usa a ponte simulada do Mac.",
   );
   await app.abrir();
-  await page.getByRole("link", { name: "Drive", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).waitFor();
   await page.evaluate((conta) => {
     type Pedido = { type: string; name?: string };
     const canal = (
@@ -52,7 +52,8 @@ test("o Mac mostra como texto o corpo hostil da mensagem", async ({ app, page },
       return original(pedido);
     };
   }, CONTA);
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Pesquisar no Gmail" }).click();
   await page.getByRole("button", { name: "Pesquisar", exact: true }).click();
   await page.getByRole("button", { name: "Mensagem sintética" }).click();

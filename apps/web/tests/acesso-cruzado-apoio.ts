@@ -83,6 +83,123 @@ export const esquemaDe = (tipo: z.ZodType) =>
 export const entradaDe = (tipo: z.ZodType, id: string, nome?: string) =>
   (nome && entradaSinteticaDaConsulta(nome, id)) || objeto(esquemaDe(tipo), id);
 
+/** Campos de comando cujo contrato não pode ser preenchido só pelo JSON Schema. */
+export function entradaDoComando(tipo: z.ZodType, id: string, nome: string) {
+  switch (nome) {
+    case "alterarPreferenciaGoogle":
+      return { filter: { own_visible: false, hidden_connections: [] } };
+    case "editarPreferenciaDeAviso":
+      return { enabled: false };
+    case "mudarRepeticao":
+      return { paused: true };
+    case "criarPasta":
+      return { name: "Pasta sintética", parent_id: null };
+    case "salvarOnboarding":
+      return { current_step: "perfil" };
+    case "trocarFuso":
+      return { timezone: "America/Sao_Paulo" };
+    case "recusarFuso":
+      return { declined_timezone: "America/Sao_Paulo" };
+    case "marcarDia":
+      return { day_2026_03_16: true };
+    case "desmarcarDia":
+      return { day_2026_03_16: false };
+    case "salvarAtalhos":
+      return { combos: '{"captura.capturar":"Alt+Shift+KeyV"}' };
+    case "alterarFonteDaIa":
+      return { enabled: false };
+    case "mudarAparencia":
+      return { theme: "claro" };
+    case "mudarPreferenciaDoMenu":
+      return { format: "veleiro" };
+    case "mudarPersonagemDeHabitos":
+      return { tone: "tom_2" };
+    case "alterarCapaDoPainel":
+      return { cover: { image_id: null, focus_x: 5000, focus_y: 5000 } };
+    case "escolherCapaDoPainel":
+      return { choice: "gravura_2" };
+    case "apagarFotoDaCapa":
+      return { photo_id: null };
+    case "criarPreferenciaDeAviso":
+      return { item_type: "contaapagar", enabled: true };
+    case "organizarNota":
+      return { notebook_id: null, archived: false };
+    case "criarNota":
+      return {
+        title: "Nota sintética",
+        content: documentoDoTexto("Texto sintético"),
+        notebook_id: null,
+      };
+    case "salvarNota":
+      return { title: "Nota sintética", content: documentoDoTexto("Texto sintético") };
+    case "guardarVersaoDaNota":
+      return { note_id: id, title: "Nota sintética", content: documentoDoTexto("Texto sintético") };
+    case "criarEscolhaDeModulo":
+      return { module: "habitos", hidden: false, disabled: false };
+    case "mudarEscolhaDeModulo":
+      return { hidden: true };
+    case "criarEvento":
+      return Object.fromEntries(
+        Object.entries(camposParaCriarEvento(definicaoAgendaSintetica)).map(([campo, valor]) => [
+          campo,
+          valor.next,
+        ]),
+      );
+    case "registrarAssistido":
+      return { work_id: id, season: null, episode: null, minute: 20, confirmed_rewind: false };
+    case "alterarCapaDoLivro":
+      return { photo_id: null };
+    case "alterarCapaDoProjeto":
+      return { cover_id: null };
+    case "iniciarSessaoEstudo":
+    case "registrarSessaoEstudo": {
+      const andando = nome === "iniciarSessaoEstudo";
+      return {
+        state: JSON.stringify({
+          course_id: id,
+          subject_id: id,
+          lesson_id: null,
+          plan_id: null,
+          planned_id: null,
+          day: "2026-03-16",
+          status: andando ? "andando" : "concluida",
+          accumulated_ms: 0,
+          started_at: andando ? "2026-03-16T14:00:00Z" : null,
+          minutes: andando ? null : 30,
+          complete_lesson: false,
+          note: "Sintética",
+        }),
+      };
+    }
+    case "aceitarCurso":
+      return {
+        state: JSON.stringify({
+          name: "Curso sintético",
+          project_id: null,
+          notebook_id: null,
+          subjects: [],
+        }),
+        notebook_name: null,
+      };
+    case "aceitarPlano":
+      return {
+        state: JSON.stringify({
+          course_id: id,
+          subject_id: id,
+          exam_on: "2026-03-20",
+          minutes_per_day: 30,
+          weekdays: [1],
+          from: 540,
+          to: 600,
+          removed: [],
+          sessions: [],
+        }),
+      };
+    default:
+      return entradaDe(tipo, id);
+  }
+}
+
 /** O mesmo, para o esquema que a ferramenta de um agente publica. */
 export const entradaDoEsquema = (esquema: object, id: string) => objeto(esquema as Esquema, id);
 

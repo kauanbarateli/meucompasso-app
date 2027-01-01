@@ -3,6 +3,8 @@ import { ler, lerJson } from "./arquivos.ts";
 const semAcento = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "");
 const palavrasDe = (nome: string) =>
   semAcento(nome)
+    // O próprio nome cadastrado pode juntar palavras com uma maiúscula.
+    .replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, "$1 $2")
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 const SEPARADOR = "[\\s\\-_.]*";

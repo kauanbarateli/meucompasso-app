@@ -1,7 +1,12 @@
 import { type DiaCivil, diaCivil, type Fuso, paredeDe } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
-import { useCallback, useEffect, useState } from "react";
+import {
+  acrescentarEndereco,
+  type PortaDeNavegacao,
+  substituirEndereco,
+  useCliente,
+} from "@app/cliente/interface";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { respostaSemanaDaAgenda } from "../contrato.ts";
 import { type Categoria, inicioDaSemana, type Ocorrencia } from "../dominio.ts";
@@ -40,37 +45,43 @@ export type HorarioDaSemana = Ocorrencia & {
 };
 export type Semana = Omit<SemanaLida, "occurrences"> & { occurrences: HorarioDaSemana[] };
 
-function normalizar(semana: SemanaLida): Semana {
-  return {
-    ...semana,
-    occurrences: semana.occurrences.map((horario, indice) => {
-      if (!("busy" in horario)) {
-        const { task_id, location, ...ocorrencia } = horario;
-        return {
-          ...ocorrencia,
-          ...(task_id && { task_id }),
-          ...(location !== undefined && { location }),
-        };
-      }
-      const parede = paredeDe(horario.starts_at, semana.time_zone);
-      const date = diaCivil(parede.slice(0, 10));
+/** O horário como a tela o usa, venha ele da semana ou do mês. */
+export function normalizarHorarios(
+  horarios: SemanaLida["occurrences"],
+  fuso: SemanaLida["time_zone"],
+): HorarioDaSemana[] {
+  return horarios.map((horario, indice) => {
+    if (!("busy" in horario)) {
+      const { task_id, location, ...ocorrencia } = horario;
       return {
-        ...horario,
-        event_id: `ocupado-${indice}`,
-        original_date: date,
-        title: "Ocupado",
-        category: "work",
-        has_description: false,
-        schedule: {
-          date,
-          time_zone: semana.time_zone,
-          time: parede.slice(11),
-          duration_minutes: (Date.parse(horario.ends_at) - Date.parse(horario.starts_at)) / 60_000,
-        },
+        ...ocorrencia,
+        ...(task_id && { task_id }),
+        ...(location !== undefined && { location }),
       };
-    }),
-  };
+    }
+    const parede = paredeDe(horario.starts_at, fuso);
+    const date = diaCivil(parede.slice(0, 10));
+    return {
+      ...horario,
+      event_id: `ocupado-${indice}`,
+      original_date: date,
+      title: "Ocupado",
+      category: "work",
+      has_description: false,
+      schedule: {
+        date,
+        time_zone: fuso,
+        time: parede.slice(11),
+        duration_minutes: (Date.parse(horario.ends_at) - Date.parse(horario.starts_at)) / 60_000,
+      },
+    };
+  });
 }
+
+const normalizar = (semana: SemanaLida): Semana => ({
+  ...semana,
+  occurrences: normalizarHorarios(semana.occurrences, semana.time_zone),
+});
 export interface PosicaoNaSemana {
   dia: DiaCivil;
   minuto: number;
@@ -139,17 +150,21 @@ function semanaNoEndereco(): DiaCivil | null {
   }
 }
 
-function escreverEndereco(semana: DiaCivil, substituir: boolean) {
+/** Escrita pela casca, a semana chega ao roteador do site, que senão volta ao endereço anterior. */
+function escreverEndereco(navegacao: PortaDeNavegacao, semana: DiaCivil, substituir: boolean) {
   const url = new URL(location.href);
   if (url.searchParams.get("semana") === semana) return;
   url.searchParams.set("semana", semana);
-  if (substituir) history.replaceState(history.state, "", url);
-  else history.pushState(history.state, "", url);
+  if (substituir) substituirEndereco(navegacao, url);
+  else acrescentarEndereco(navegacao, url);
 }
 
 /** A resposta de outra semana nunca cobre a seleção. Uma falha da semana atual conserva o dado. */
 export function useSemanaDaAgenda() {
   const { dados: porta, navegacao } = useCliente();
+  // O objeto da navegação é novo a cada desenho: a leitura não recomeça por causa dele.
+  const navegacaoAtual = useRef(navegacao);
+  navegacaoAtual.current = navegacao;
   const [solicitada, setSolicitada] = useState<DiaCivil | null>(null);
   const [pedido, setPedido] = useState(0);
   const [estado, setEstado] = useState<{
@@ -188,7 +203,7 @@ export function useSemanaDaAgenda() {
         if (!lida.success)
           throw new FalhaDeDados("formato_invalido", "Não foi possível ler a semana.");
         if (!vigente) return;
-        escreverEndereco(lida.data.starts_on, true);
+        escreverEndereco(navegacaoAtual.current, lida.data.starts_on, true);
         setEstado({ semana: solicitada, dados: normalizar(lida.data) });
       })
       .catch((erro: unknown) => {
@@ -211,7 +226,7 @@ export function useSemanaDaAgenda() {
     reler,
     irPara(dia: DiaCivil) {
       const semana = inicioDaSemana(dia);
-      escreverEndereco(semana, false);
+      escreverEndereco(navegacao, semana, false);
       setSolicitada(semana);
     },
   };

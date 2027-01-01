@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { SituacaoDoCofre } from "../contrato.ts";
 import { recusaDaSenhaDoCofre, SENHA_MAXIMA, senhaDoCofreAceita } from "../dominio.ts";
+import { mensagemDaCota } from "./cota.ts";
 import { prepararAbertura, prepararTroca } from "./formato.ts";
 import { useFocoDaPergunta } from "./pergunta.ts";
 
@@ -13,6 +14,21 @@ type SituacaoConfirmada = Exclude<SituacaoDoCofre, { state: "empty" }>;
 type Via = "senha" | "recuperacao";
 type Preparado = Awaited<ReturnType<typeof prepararTroca>>;
 type Passo = "credencial" | "senha" | "guardar" | "confirmar";
+
+/**
+ * Recusas com que o serviço diz que nada foi gravado. Sem resposta e falha dele ficam de fora, e
+ * também `sem_sessao`, `aceite_pendente`, `conta_suspensa`, `conta_excluida` e
+ * `app_desatualizado`: o app do Mac pode devolver esses cinco no lugar do recibo de uma troca já
+ * gravada, porque a recusa é de outro pedido ou o acesso mudou no meio.
+ */
+const NADA_GRAVADO = [
+  "sem_permissao",
+  "invalido",
+  "nao_encontrado",
+  "modulo_desativado",
+  "modulo_desligado",
+  "limite_gravacoes_conta_nova",
+];
 
 /** A chave, as provas e a operação pendente vivem apenas enquanto esta tela estiver montada. */
 export function TrocaDoCofre({
@@ -87,12 +103,13 @@ export function TrocaDoCofre({
       .catch((falha: unknown) => {
         if (!controle.signal.aborted) {
           setErro(
-            falha instanceof FalhaDeDados && falha.codigo === "sem_permissao"
-              ? "Não foi possível conferir. Verifique os dados ou aguarde para tentar de novo."
-              : avisoSemConcluir(
-                  "Não foi possível concluir. Confira a conexão e tente de novo.",
-                  falha,
-                ),
+            mensagemDaCota(falha, cliente.relogio.agora()) ??
+              (falha instanceof FalhaDeDados && falha.codigo === "sem_permissao"
+                ? "Não foi possível conferir. Verifique os dados ou aguarde para tentar de novo."
+                : avisoSemConcluir(
+                    "Não foi possível concluir. Confira a conexão e tente de novo.",
+                    falha,
+                  )),
           );
         }
       })
@@ -202,9 +219,21 @@ export function TrocaDoCofre({
         },
         cliente,
       );
+      // Verdadeiro quando um envio anterior ficou sem resposta: uma recusa agora não o desfaz.
+      const emDuvida = incerto;
       setIncerto(true);
       aoMudarIncerteza(true);
-      const recibo = await criarOperacoesPrivadas(cliente.dados.conta).enviar(operacao.current);
+      const recibo = await criarOperacoesPrivadas(cliente.dados.conta)
+        .enviar(operacao.current)
+        .catch((falha: unknown) => {
+          const nadaFoiGravado =
+            falha instanceof FalhaDeDados && NADA_GRAVADO.includes(falha.codigo);
+          if (!sinal.aborted && !emDuvida && nadaFoiGravado) {
+            setIncerto(false);
+            aoMudarIncerteza(false);
+          }
+          throw falha;
+        });
       sinal.throwIfAborted();
       if (recibo.result !== "applied") {
         anterior.current = null;
@@ -301,7 +330,7 @@ export function TrocaDoCofre({
               disabled={ocupado}
               onChange={(evento) => setSenha(evento.target.value)}
             />
-            {senha && <p>{recusaDaSenhaDoCofre(senha)}</p>}
+            {senha && <p className="erro">{recusaDaSenhaDoCofre(senha)}</p>}
             <Botao carregando={ocupado} disabled={!senhaDoCofreAceita(senha)} onClick={gerar}>
               Gerar nova chave
             </Botao>
@@ -340,7 +369,7 @@ export function TrocaDoCofre({
               Confirme a nova chave
             </h2>
             <p>Digite os dois grupos indicados da chave que guardou.</p>
-            <div className="cofre-acoes">
+            <div className="cofre-grupos">
               <Campo
                 spellCheck={false}
                 autoComplete="off"

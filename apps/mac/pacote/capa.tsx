@@ -1,3 +1,4 @@
+import { type PortaDeCapaDeLivro, ProvedorDeCapaDeLivro } from "@app/biblioteca/interface";
 import { type CanalDaPonte, driveDoMac } from "@app/cliente/mac";
 import { ProvedorDeCapaDoPainel, ProvedorDeFotoDoPerfil } from "@app/conta/interface";
 import { type PortaNativaDeCapaDeProjeto, ProvedorDeCapaDeProjeto } from "@app/projetos/interface";
@@ -22,7 +23,8 @@ export function CapaDoMac({
     const capa = criarRecorteDoMac(canal, "capa_painel");
     const foto = criarRecorteDoMac(canal, "foto_perfil");
     const projeto = criarRecorteDoMac(canal, "capa_projeto");
-    return { drive, capa, foto, projeto };
+    const livro = criarRecorteDoMac(canal, "capa_livro");
+    return { drive, capa, foto, projeto, livro };
   }, [canal]);
   const capa = useMemo(
     () => ({
@@ -80,10 +82,37 @@ export function CapaDoMac({
       },
     };
   }, [portas, semInternet]);
+  const livro = useMemo<PortaDeCapaDeLivro>(
+    () => ({
+      nativa: {
+        semInternet,
+        escolher: portas.livro.escolher,
+        descartar: portas.livro.descartar,
+        async enviar(id, recorte, visto, sinal, avisar) {
+          const { id: obra, version, photo_id, pending_photo_id } = visto;
+          await portas.livro.enviar(id, recorte, sinal, avisar, {
+            id: obra,
+            version,
+            photo_id,
+            pending_photo_id,
+          });
+        },
+      },
+      // Sem internet, a foto já vista; sem ela, a capa ilustrada continua no lugar.
+      async ler(id: string, sinal: AbortSignal) {
+        const imagem = await portas.drive.lerImagem(id);
+        if (sinal.aborted) throw new DOMException("Cancelado", "AbortError");
+        return imagem;
+      },
+    }),
+    [portas, semInternet],
+  );
   return (
     <ProvedorDeCapaDoPainel porta={capa}>
       <ProvedorDeFotoDoPerfil porta={foto}>
-        <ProvedorDeCapaDeProjeto porta={projeto}>{children}</ProvedorDeCapaDeProjeto>
+        <ProvedorDeCapaDeProjeto porta={projeto}>
+          <ProvedorDeCapaDeLivro porta={livro}>{children}</ProvedorDeCapaDeLivro>
+        </ProvedorDeCapaDeProjeto>
       </ProvedorDeFotoDoPerfil>
     </ProvedorDeCapaDoPainel>
   );

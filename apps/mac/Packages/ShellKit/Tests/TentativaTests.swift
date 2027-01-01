@@ -30,7 +30,7 @@ final class TentativaTests: XCTestCase {
         XCTAssertNotEqual(uma.verificador, outra.verificador)
         XCTAssertNotEqual(uma.estado, uma.verificador)
         for valor in [uma.estado, uma.verificador] {
-            XCTAssertNotNil(valor.range(of: #"\A[A-Za-z0-9_-]{43}\z"#, options: .regularExpression), valor)
+            XCTAssertTrue(Expressao.casa(valor, "[A-Za-z0-9_-]{43}"), valor)
         }
         XCTAssertEqual(uma.desafio, Tentativa.desafio(de: uma.verificador))
     }

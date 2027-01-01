@@ -59,11 +59,7 @@ beforeAll(async () => {
     retorno: () => "https://exemplo.invalid/retorno",
     registrar: () => {},
   });
-  const tarefas = criarTarefasNoServidor([
-    origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
-      ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
-    ),
-  ]);
+  const tarefas = criarTarefasNoServidor([origemDeTarefasClickUp(autorizadas)]);
   ambiente = await abrirAmbiente({
     modulos: [contaNoServidor, tarefas, conexoes.modulo, clickup],
     conta: contaNoServidor,

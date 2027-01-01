@@ -78,11 +78,7 @@ beforeAll(async () => {
     transportar: simulado.transportar,
     alteracao: { operacoes: ligacao.operacoes, contaQueAltera: ligacao.contaQueAltera },
   });
-  const tarefas = criarTarefasNoServidor([
-    origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
-      ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
-    ),
-  ]);
+  const tarefas = criarTarefasNoServidor([origemDeTarefasClickUp(autorizadas)]);
   const financas = criarFinancasNoServidor({ ids });
   const opcoes = {
     modulos: [tarefas, financas, clickup],
@@ -448,7 +444,17 @@ it("[guarda] outra conta não prepara a proposta externa", async () => {
     observed_version: 1,
     changes: { operation_id: { seen: null, next: ambiente.novoId() } },
   });
-  expect(alheia.corpo.receipt.result).not.toBe("applied");
+  const ausente = await outra.comando("prepararProposta", {
+    entity_id: ambiente.novoId(),
+    observed_version: 1,
+    changes: { operation_id: { seen: null, next: ambiente.novoId() } },
+  });
+  expect(alheia.status).toBe(ausente.status);
+  expect(ausente.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(alheia.corpo.receipt).toMatchObject({
+    result: "rejected",
+    code: ausente.corpo.receipt.code,
+  });
   expect((await ver(p, id)).operation_id).toBeNull();
 });
 

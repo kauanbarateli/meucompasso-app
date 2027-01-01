@@ -97,6 +97,9 @@ const ROTAS_AINDA_SEM_PROVA = [
   "/.well-known/oauth-protected-resource/api/mcp",
   "/api",
   "/api/[...caminho]",
+  "/api/aplicativo/criar-conta",
+  "/api/aplicativo/entrada",
+  "/api/aplicativo/recuperar-senha",
   "/api/aceite",
   "/api/cancelar-avisos",
   "/api/comecar-outra-conta",
@@ -136,8 +139,17 @@ const ROTAS_AINDA_SEM_PROVA = [
   "/oauth/[...caminho]",
 ] as const;
 
-// Ao fechar uma lacuna, mova a rota para cá com o teste específico que a comprova.
-const ROTAS_COM_PROVA: Record<string, string> = {};
+// Provas por cenário não eliminam a lacuna de outros caminhos da mesma rota.
+const ROTAS_COM_PROVA: Record<string, string> = {
+  "/api/v1/capas/[coverId]":
+    "capas.banco.test.ts: a imagem passa pelo servidor, só para quem tem sessão",
+  "/api/aplicativo/entrar":
+    "aplicativo-entrada.banco.test.ts: senha errada e conta ausente respondem igual",
+  "/api/conexoes/[servico]/chave":
+    "acesso-cruzado-clickup-chave.banco.test.ts: a conta A tenta a conexão da conta B pela rota",
+  "/api/v1/consultas/[nome]": "acesso-cruzado.banco.test.ts: detalheDaTarefa pela rota",
+  "/api/v1/lote-de-consultas": "acesso-cruzado.banco.test.ts: detalheDaTarefa pela rota",
+};
 
 it("não acrescenta rota sem registrar sua prova ou a lacuna", () => {
   const existentes = Object.keys(

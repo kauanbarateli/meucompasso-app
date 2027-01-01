@@ -1,3 +1,4 @@
+import { RegrasPessoais } from "@app/assistente/interface";
 import { fuso } from "@app/base/tempo";
 import { blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useConsulta, useDiaDeHoje } from "@app/cliente/interface";
@@ -203,7 +204,18 @@ function DadosDeProva() {
   );
 }
 
+// O editor saiu de Ajustes. Só a casca de prova o monta para exercitar histórico e rascunho.
 export const SECOES_DE_PROVA: readonly SecaoDeAjustes[] = [
+  {
+    id: "regras-de-prova",
+    modulo: "prova",
+    titulo: "Regras de prova",
+    icone: "lista",
+    endereco: "/ajustes/regras-de-prova",
+    lugar: { coluna: "larga", ordem: 3 },
+    precisaDeInternet: false,
+    Secao: RegrasPessoais,
+  },
   {
     id: "dados-de-prova",
     modulo: "prova",

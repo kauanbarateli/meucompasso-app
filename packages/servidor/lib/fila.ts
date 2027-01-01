@@ -4,7 +4,7 @@
  */
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 import type { Transacao } from "../modulo.ts";
 import { LIMITES } from "./limites.ts";
 import { type AlertaDeOperacao, IDADE_DA_FILA_MS } from "./regras-diagnostico.ts";
@@ -66,17 +66,90 @@ export async function recuperarVencidas(
 
 /**
  * Toma, de cada módulo, os vencidos mais antigos que cabem no limite dele. De cada conta
- * conectada, só o mais antigo, e nenhum enquanto outro dela estiver em curso.
+ * conectada, só o mais antigo, e nenhum enquanto outro dela estiver em curso. No módulo que
+ * divide as vagas por pessoa, vem primeiro o mais antigo de cada uma, depois o segundo, até o
+ * teto. Quem chama já segura a trava da fila: a conta do que está em curso vale até o fim.
  */
 export function consultaDeTomada(
   modulos: readonly string[],
   agora: Instante,
   /** `módulo:tipo` do que ainda roda numa conta em exclusão. */
   revogacoes: readonly string[] = [],
+  /** Os módulos que dividem as vagas por pessoa. */
+  porPessoa: readonly string[] = [],
 ) {
+  const inteiros = modulos.filter((id) => !porPessoa.includes(id));
+  const divididos = modulos.filter((id) => porPessoa.includes(id));
   const vencido = (j: string) =>
     sql`${sql.ref(`${j}.status`)} = 'pending'
         AND coalesce(${sql.ref(`${j}.run_at`)}, ${sql.ref(`${j}.created_at`)}) <= ${agora}`;
+  /** Conta suspensa só anda para revogar o que a exclusão dela precisa revogar. */
+  const podeAndar = (j: string, ativa: RawBuilder<unknown>) => sql`CASE
+            WHEN ${ativa} THEN true
+            WHEN ${sql.ref(`${j}.kind`)} || ':' || ${sql.ref(`${j}.entity_type`)}
+                = ANY(${[...revogacoes]}::text[])
+              THEN public.em_revogacao(${sql.ref(`${j}.owner_id`)})
+            ELSE false
+          END`;
+  const naVezDaConta = sql`(j.connection_id IS NULL OR (
+            NOT EXISTS (
+              SELECT 1 FROM jobs r
+              WHERE r.connection_id = j.connection_id AND r.status = 'running'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM jobs o
+              WHERE o.connection_id = j.connection_id AND ${vencido("o")}
+                AND (coalesce(o.run_at, o.created_at), o.id)
+                  < (coalesce(j.run_at, j.created_at), j.id)
+            )
+          ))`;
+  // Para dividir é preciso olhar todos os vencidos do módulo, e não só os que cabem.
+  const divisao = divididos.length
+    ? sql`vencidos AS MATERIALIZED (
+      SELECT j.ctid AS linha, j.owner_id, j.kind, j.entity_type, j.id,
+        coalesce(j.run_at, j.created_at) AS quando
+      FROM jobs j
+      WHERE j.kind = ANY(${divididos}::text[]) AND ${vencido("j")} AND ${naVezDaConta}
+    ), pessoas AS MATERIALIZED (
+      -- A situação da conta se pergunta uma vez por pessoa, e não por trabalho.
+      SELECT d.owner_id, public.conta_ativa_para_limpeza(d.owner_id) AS ativa
+      FROM (SELECT DISTINCT owner_id FROM vencidos) d
+    ), elegiveis AS (
+      SELECT v.linha, v.owner_id, v.kind, v.id, v.quando
+      FROM vencidos v JOIN pessoas p USING (owner_id)
+      WHERE ${podeAndar("v", sql`p.ativa`)}
+    ), em_curso AS (
+      SELECT kind, owner_id, count(*) AS quantos FROM jobs
+      WHERE status = 'running' AND kind = ANY(${divididos}::text[])
+      GROUP BY kind, owner_id
+    ), tetos AS (
+      SELECT kind, CASE WHEN count(*) > 1 THEN ${LIMITES.porPessoa}::int
+                        ELSE ${LIMITES.porPessoaSozinha}::int END AS teto
+      FROM (SELECT kind, owner_id FROM elegiveis UNION SELECT kind, owner_id FROM em_curso) u
+      GROUP BY kind
+    ), numerados AS (
+      SELECT e.linha, e.kind, e.quando, e.id, coalesce(c.quantos, 0)
+        + row_number() OVER (PARTITION BY e.kind, e.owner_id ORDER BY e.quando, e.id) AS vez
+      FROM elegiveis e LEFT JOIN em_curso c USING (kind, owner_id)
+    ), na_fila AS (
+      SELECT n.linha, n.kind,
+        row_number() OVER (PARTITION BY n.kind ORDER BY n.vez, n.quando, n.id) AS posicao
+      FROM numerados n JOIN tetos t USING (kind)
+      WHERE n.vez <= t.teto
+    ),`
+    : sql``;
+  const dosDivididos = divididos.length
+    ? sql`UNION ALL
+      SELECT d.linha FROM (
+        SELECT j.ctid AS linha FROM jobs j
+        WHERE j.status = 'pending' AND j.ctid = ANY (ARRAY(
+          SELECT f.linha FROM na_fila f
+          WHERE f.posicao <= ${LIMITES.porModulo}
+            - coalesce((SELECT sum(c.quantos) FROM em_curso c WHERE c.kind = f.kind), 0)
+        ))
+        FOR UPDATE SKIP LOCKED
+      ) d`
+    : sql``;
   return sql<{
     titular: Id;
     id: Id;
@@ -89,37 +162,21 @@ export function consultaDeTomada(
     venceEm: Date;
     naExclusao: boolean;
   }>`
-    WITH escolhidos AS MATERIALIZED (
+    WITH ${divisao} escolhidos AS MATERIALIZED (
       SELECT c.linha
-      FROM unnest(${[...modulos]}::text[]) AS m (kind)
+      FROM unnest(${inteiros}::text[]) AS m (kind)
       CROSS JOIN LATERAL (
         SELECT j.ctid AS linha FROM jobs j
         WHERE j.kind = m.kind AND ${vencido("j")}
-          AND CASE
-            WHEN public.conta_ativa_para_limpeza(j.owner_id) THEN true
-            -- Conta suspensa só anda para revogar o que a exclusão dela precisa revogar.
-            WHEN j.kind || ':' || j.entity_type = ANY(${[...revogacoes]}::text[])
-              THEN public.em_revogacao(j.owner_id)
-            ELSE false
-          END
-          AND (j.connection_id IS NULL OR (
-            NOT EXISTS (
-              SELECT 1 FROM jobs r
-              WHERE r.connection_id = j.connection_id AND r.status = 'running'
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM jobs o
-              WHERE o.connection_id = j.connection_id AND ${vencido("o")}
-                AND (coalesce(o.run_at, o.created_at), o.id)
-                  < (coalesce(j.run_at, j.created_at), j.id)
-            )
-          ))
+          AND ${podeAndar("j", sql`public.conta_ativa_para_limpeza(j.owner_id)`)}
+          AND ${naVezDaConta}
         ORDER BY coalesce(j.run_at, j.created_at), j.id
         LIMIT greatest(${LIMITES.porModulo} - (
           SELECT count(*) FROM jobs r WHERE r.kind = m.kind AND r.status = 'running'
         ), 0)
         FOR UPDATE SKIP LOCKED
       ) c
+      ${dosDivididos}
     )
     UPDATE jobs SET
       status = 'running',
@@ -147,6 +204,7 @@ export async function tomar(
     verificarCorreio = false,
     verificarExclusoes = false,
     revogacoes = [] as readonly string[],
+    porPessoa = [] as readonly string[],
     comDesistencia = [] as readonly string[],
     conferirFila = undefined as
       | ((banco: Transacao, agora: Instante) => Promise<AlertaDeOperacao | null>)
@@ -201,7 +259,8 @@ export async function tomar(
       alertaFila,
     };
   const recuperadas = await recuperarVencidas(banco, agora, comDesistencia);
-  const { rows } = await consultaDeTomada(modulos, agora, revogacoes).execute(banco);
+  const consulta = consultaDeTomada(modulos, agora, revogacoes, porPessoa);
+  const { rows } = await consulta.execute(banco);
   return {
     recuperadas,
     aEncerrar: recuperadas.filter((linha) => linha.status === "running") as Posse[],

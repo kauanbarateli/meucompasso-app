@@ -8,6 +8,7 @@ import type {
   EntradaLivro,
   EntradaSerie,
 } from "../contrato.ts";
+import { soltarFoto } from "./foto-servidor.ts";
 import { acompanharAObra } from "./notas.ts";
 import { tabelas, todasAsObras, todosOsRegistros } from "./tabelas.ts";
 
@@ -73,6 +74,7 @@ export const livro: Entidade = {
         "season_episodes",
         "duration_minutes",
         "status",
+        "cover_id",
         "deleted_at",
         "changed_at",
         "changed_channel",
@@ -114,12 +116,15 @@ export const livro: Entidade = {
   },
   async atualizar(contexto, id, { versao, campos, agora, canal }) {
     const { status, deleted, ...dados } = campos as AlteracaoDeObra & { deleted?: boolean };
+    if (dados.cover_id !== undefined || deleted) await soltarFoto(contexto, id, deleted === true);
     await tabelas(contexto)
       .updateTable("works")
       .set({
         ...dados,
         ...(status === undefined ? {} : { status, status_at: agora }),
         ...(deleted === undefined ? {} : { deleted_at: deleted ? agora : null }),
+        // Livro excluído não deixa leitura em andamento para trás.
+        ...(deleted ? { reading_session: null } : {}),
         changed_at: agora,
         changed_channel: canal,
         version: versao,

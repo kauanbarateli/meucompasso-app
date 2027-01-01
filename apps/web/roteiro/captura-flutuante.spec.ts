@@ -3,7 +3,12 @@ import type { ElementHandle, Page } from "@playwright/test";
 import { expect, test } from "./casca.ts";
 
 const rolarAteOFim = (page: Page) =>
-  page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    // Em janelas pequenas, Ajustes rola dentro do conteúdo, acima da Cápsula.
+    const conteudo = document.querySelector("main");
+    conteudo?.scrollTo(0, conteudo.scrollHeight);
+  });
 
 /** A ação mais baixa da tela, e a mais à direita entre as da mesma altura: a que o botão alcança. */
 async function ultimaAcao(page: Page) {
@@ -68,7 +73,12 @@ for (const [largura, altura] of [
       await page.goto(caminho);
       await page.waitForLoadState("networkidle");
       await expect(page.getByText(/^Carregando/)).toHaveCount(0);
-      await expect(page.locator(".captura-flutuante")).toBeVisible();
+      // Na Cápsula até 1000 px, Capturar faz parte da barra. A última ação
+      // continua tendo de receber o clique em todos os pontos de prova.
+      const flutuante = page.locator(".captura-flutuante");
+      const barra = page.locator(".navegador-captura button");
+      await expect(largura <= 1000 ? barra : flutuante).toBeVisible();
+      await expect(largura <= 1000 ? flutuante : barra).toBeHidden();
     };
 
     await abrir("/drive");

@@ -25,6 +25,10 @@ export interface Contexto {
   sessao?: string;
   /** A sessão pertence ao aplicativo; ausente vale como falso. */
   doAplicativo?: boolean;
+  /** O app instalado que fez o pedido. O navegador e os trabalhos não têm. */
+  aparelho?: { cliente: string; id: string };
+  /** A versão que o app do Mac declarou neste comando. O navegador não declara. */
+  versaoDoApp?: string;
   cadastro?: Instante | undefined;
   /** Capacidade da sessão deste pedido. Ausente vale como falso, inclusive em trabalhos. */
   temCapacidade?(capacidade: string): boolean;
@@ -432,6 +436,8 @@ export type Ler = <T>(consulta: (contexto: Contexto) => Promise<T>) => Promise<T
  * vez. Chamada a serviço de fora não entra em `gravar`: desfazer a transação não a desfaz.
  */
 export interface Trabalho<Preparado = unknown> {
+  /** O trabalho chama serviço de fora: a fila divide as vagas do módulo entre as pessoas. */
+  dividePorPessoa?: boolean;
   /** Falso cancela, sem efeito. */
   permitido?(contexto: Contexto, alvo: Alvo): Promise<boolean>;
   preparar?(alvo: Alvo, ler: Ler): Promise<Preparado>;
@@ -537,6 +543,12 @@ export interface FinalidadeDeArquivo {
     objeto: Id;
     versao: Id;
   }): Promise<boolean>;
+  /** Autoriza de uma só vez as imagens visíveis da mesma finalidade. Ausência não permite lote. */
+  imagensVisiveis?(
+    banco: Transacao,
+    titular: Id,
+    objetos: readonly Id[],
+  ): Promise<ReadonlySet<string>>;
   /** A entrada que o módulo mantém para este objeto, quando a finalidade exige uma. */
   lerEntrada?(
     banco: Transacao,

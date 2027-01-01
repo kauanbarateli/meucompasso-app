@@ -48,6 +48,10 @@ const EXEMPLARES = [
       WHERE t.owner_id = $1 LIMIT 1`,
   `INSERT INTO appearance (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
      VALUES ($1, 'grafite', false, true, 2, now(), 'web') ON CONFLICT DO NOTHING`,
+  `INSERT INTO menu_preferences (owner_id, format, menu_shortcuts, collapsed_groups, summaries,
+       version, changed_at, changed_channel)
+     VALUES ($1, 'borda', ARRAY['painel', 'cofre'], ARRAY['pessoal'], false, 2, now(), 'web')
+     ON CONFLICT DO NOTHING`,
   `INSERT INTO policy_acceptances (owner_id, document, text_version) VALUES ($1, 'termos', 1)
      ON CONFLICT DO NOTHING`,
   `INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
@@ -105,6 +109,10 @@ const EXEMPLARES = [
      SELECT owner_id, id, '2026-03-18', now() FROM habits WHERE owner_id = $1`,
   `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
      SELECT owner_id, id, 'pause', '2026-03-19' FROM habits WHERE owner_id = $1`,
+  `INSERT INTO habit_characters (owner_id, haircut, hair_color, glasses, tone, shirt, visible,
+       version, changed_at, changed_channel)
+     VALUES ($1, 'cachos', 'ruivo', 'sem', 'tom_3', 'verde', false, 2, now(), 'web')
+     ON CONFLICT DO NOTHING`,
   `INSERT INTO captures (owner_id, id, version, content, created_at, changed_at, changed_channel)
      VALUES ($1, gen_random_uuid(), 1, 'Captura sintética', now(), now(), 'web')`,
   `INSERT INTO notebooks (owner_id, id, version, name, created_at, changed_at, changed_channel)

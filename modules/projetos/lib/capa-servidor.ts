@@ -65,6 +65,8 @@ const entidade: Entidade = {
       .updateTable("projects")
       .set({
         cover_id: proximaCapa,
+        // Uma reserva, falha ou remoção da foto guardada não desfaz a gravura.
+        ...(proximaCapa && proximaCapa !== anterior.cover_id && { cover_scene: null }),
         pending_cover_id: proximaPendencia,
         version: versao,
         changed_at: agora,

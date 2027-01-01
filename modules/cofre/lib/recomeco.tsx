@@ -1,9 +1,10 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
-import { Botao, Campo, PerguntaDeDescarte, Selecao } from "@app/ui";
+import { Botao, Campo, Icone, PerguntaDeDescarte, Selecao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import type { SituacaoDoCofre } from "../contrato.ts";
+import { mensagemDaCota } from "./cota.ts";
 import { useFocoDaPergunta } from "./pergunta.ts";
 
 type SituacaoConfirmada = Exclude<SituacaoDoCofre, { state: "empty" }>;
@@ -79,7 +80,12 @@ export function RecomecoDoCofre({
       aoConcluir();
     } catch (falha) {
       if (ativa.current) {
-        if (falha instanceof FalhaDeDados && falha.codigo === "sem_permissao") {
+        const cota = mensagemDaCota(falha, cliente.relogio.agora());
+        if (cota) {
+          setIncerto(false);
+          operacao.current = null;
+          setErro(cota);
+        } else if (falha instanceof FalhaDeDados && falha.codigo === "sem_permissao") {
           setIncerto(false);
           operacao.current = null;
           setErro(
@@ -114,9 +120,12 @@ export function RecomecoDoCofre({
         <h2 ref={titulo} tabIndex={-1}>
           Apagar o Cofre e recomeçar
         </h2>
-        <p>
-          Todos os itens cifrados deste Cofre serão apagados definitivamente. Sem a senha e sem a
-          chave, ninguém pode recuperá-los.
+        <p className="cofre-atencao">
+          <Icone nome="aviso" tamanho={18} />
+          <span>
+            Todos os itens cifrados deste Cofre serão apagados definitivamente. Sem a senha e sem a
+            chave, ninguém pode recuperá-los.
+          </span>
         </p>
         <p>Os demais dados da conta continuam como estão.</p>
         <Campo
@@ -156,6 +165,7 @@ export function RecomecoDoCofre({
             Voltar
           </Botao>
           <Botao
+            className="cofre-apagar"
             carregando={ocupado}
             disabled={!incerto && (!senha || !confirmado)}
             onClick={() => void apagar()}

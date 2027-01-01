@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
 import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 const entregas = vi.hoisted(() => ({ pendentes: new Set<Promise<void>>() }));
@@ -105,7 +106,7 @@ describe.skipIf(process.env.MEDIR_ABUSO !== "1")(
             email: com,
             senha: SENHA,
             fuso: "UTC",
-            aceite: { privacidade: 1, termos: 1 },
+            aceite: textosAtuais(),
           },
           rede,
         );

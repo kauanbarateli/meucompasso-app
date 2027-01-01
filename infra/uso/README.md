@@ -12,6 +12,7 @@ compila uma com a outra no ar.
 | `pnpm uso:situacao` | diz o que está no ar, se o banco pede senha e onde ficam os dados |
 | `pnpm uso:atualizar` | copia o banco, compila o código atual, migra e sobe |
 | `pnpm uso:caixa` | mostra o último e-mail, com o código e o link |
+| `pnpm uso:google` | liga o Google de verdade; `--remover` volta ao simulado |
 
 Nenhum comando apaga dado.
 
@@ -32,7 +33,42 @@ Cada exclusão de conta é anotada em `exclusoes/exclusoes.jsonl`, na pasta do a
 banco: restaurar uma cópia não apaga a anotação. O pedido dá sete dias para desistir; vencidos,
 o agendador apaga a conta na visita seguinte.
 
-Em Ajustes, as conexões dizem que são um ensaio: tudo o que se conecta ali é simulado.
+Em Ajustes, o aviso de ensaio diz o que é de verdade: o ClickUp conectado por chave sempre é, e
+uma alteração confirmada muda o ClickUp de quem deu a chave; o Google é simulado até ser ligado.
+
+## Google de verdade
+
+`pnpm uso:google` pede, no terminal, o ID e o segredo de um cliente do Google do tipo Aplicativo
+da Web; o segredo não aparece na tela nem vai por argumento. Os dois ficam em `google.json`, na
+pasta do ambiente, só do usuário (0600), e só o serviço os recebe: nem a compilação, nem o
+agendador, nem as cópias. Nada vem do ambiente do terminal. No fim o comando mostra os dois
+endereços que o cliente precisa ter cadastrados e religa o serviço que estiver no ar. Conecte
+pelo navegador em `http://localhost:3227`.
+
+- Uma versão compilada antes deste comando sobe no simulado; `uso:atualizar` a troca.
+  `uso:situacao` diz "Google: ligado" ou "Google: simulado".
+- Conta do Google simulado já conectada passa a pedir reconexão, e a credencial dela não sai desta
+  máquina. Não é uma conta do Google: desconecte-a e conecte a verdadeira.
+- `uso:google --remover` avisa, pede confirmação, apaga as chaves e volta ao simulado. Desconecte
+  antes as contas verdadeiras, ou retire o acesso em <https://myaccount.google.com/permissions>:
+  sem as chaves o serviço não consegue revogá-las.
+
+Com o Google de verdade entram a leitura da agenda e os arquivos escolhidos no seletor. O resto
+é perguntado pelo comando, um de cada vez, e fica desligado sem um sim:
+
+| Opção | Variável | Escopo a acrescentar no Google |
+|---|---|---|
+| Criar, alterar e excluir eventos | `GOOGLE_AGENDA_ESCRITA=sim` | `calendar.events.owned` |
+| Pesquisar e abrir mensagens do Gmail | `GOOGLE_GMAIL_LEITURA=sim` | `gmail.readonly` |
+| Enviar pelo Gmail (só com a leitura ligada) | `GOOGLE_GMAIL_ENVIO=sim` | `gmail.send` |
+| Foto dos participantes, pelos seus contatos | `GOOGLE_CONTATOS_FOTOS=sim` | `contacts.readonly` |
+
+Fora do ambiente de uso, a variável é configurada à mão; sem ela, nada muda.
+
+Um envio que ficou sem resposta não é repetido: a operação fica por conferir, e a conferência
+procura a mensagem na caixa da própria conta, pelo identificador. Se o Gmail o tiver trocado, só
+vale uma enviada igual em tudo (destinatários, assunto, texto e anexos), única, entre um minuto
+antes e dez depois da chamada.
 
 ## Agendador
 
@@ -68,8 +104,8 @@ qualquer programa do mesmo usuário, como o arquivo. **Limite:** quem já roda c
 o arquivo, o ambiente do processo do serviço e comanda o Docker, por dentro do qual se entra sem
 senha (é por ali que a cópia e a volta passam). A senha barra quem só alcança a porta.
 
-Uma versão de antes da senha não entra no banco. O bloco de volta abaixo já trata disso; voltando
-só o código, sem o bloco, rode antes:
+Uma versão de antes da senha não entra no banco. O segundo bloco de volta, abaixo, já trata disso;
+voltando só o código, sem o bloco, rode antes:
 
 ```sh
 docker start uso-local-banco-1 &&
@@ -87,6 +123,13 @@ compilação sem a anotação responde `desconhecida`.
 `uso:atualizar` confere se as dependências instaladas são as do `pnpm-lock.yaml`, compila com a
 versão antiga no ar, para o serviço, copia o banco e os arquivos, aplica as migrações (todas ou
 nenhuma) e troca. `uso:subir` não migra depois da primeira vez.
+
+Com o banco à frente do código (ele tem migração que o código não conhece), `uso:atualizar` recusa
+antes de compilar e de parar o serviço, e diz para voltar o código à versão mais nova. O
+`uso:subir` também recusa, antes de ligar, e confere ainda a compilação que vai servir: se só ela é
+antiga, o caminho é `uso:atualizar`. A mesma conferência vale para a versão anterior que
+voltaria ao ar depois de uma migração que não entrou. A volta a uma cópia sobe normalmente: banco,
+compilação e código voltam juntos.
 
 Chamado por `pnpm`, o próprio pnpm instala antes o que faltar (`verifyDepsBeforeRun`), com o
 serviço ainda no ar; a conferência do comando vale para quando isso não acontece.
@@ -114,28 +157,56 @@ A passagem da primeira versão do ambiente para a de agora é provada em
 `infra/banco/tests/atualizacao-do-ambiente.banco.test.ts`: conta, tarefas e arquivo continuam, e o
 esquema fica igual ao de uma instalação nova.
 
-Voltar perde o que foi escrito depois da cópia; por isso não há comando para isso. Volte o código
-para a versão anterior (`git`), rode `pnpm install --frozen-lockfile` e cole o bloco abaixo
-**inteiro**. Troque `<cópia>` pelo caminho da cópia sem o `.dump`, `<pasta>` pela pasta que
+Voltar perde o que foi escrito depois da cópia; por isso não há comando para isso. São dois
+blocos, cada um colado **inteiro**. A mensagem de falha do `uso:atualizar` já os traz preenchidos.
+Para montar à mão, troque `<cópia>` pelo caminho da cópia sem o `.dump`, `<pasta>` pela pasta que
 `uso:situacao` mostra, e `<compilação>` pela outra de `.next-uso` e `.next-uso-b`, diferente da que
-`compilacao-atual` diz. As aspas ficam: a pasta tem espaço no nome. A mensagem de falha do
-`uso:atualizar` já traz o bloco preenchido.
+`compilacao-atual` diz. As aspas ficam: a pasta tem espaço no nome.
+
+Conta apagada depois da cópia não volta: o primeiro bloco reaplica, na base restaurada e antes de
+ela valer, o que está em `exclusoes/exclusoes.jsonl`.
+
+A primeira linha dele só lê esse registro, com tudo ainda no ar. Se alguma linha não se lê, ela
+sai com erro, diz o número da linha e nada muda. Para resolver:
+
+1. Guarde uma cópia do arquivo.
+2. Cada anotação começa em `{` e termina em `}`, uma por linha. Se há duas emendadas na linha,
+   separe-as. Se só sobrou um pedaço, tire-o **sabendo que uma conta, reunião ou conversa apagada
+   pode voltar**.
+3. Cole o bloco de novo. Se ele já tinha passado dali numa tentativa anterior, remova antes a base
+   `app_volta` (`docker start uso-local-banco-1 && docker exec uso-local-banco-1 dropdb -U postgres
+   app_volta`) e mova a pasta `arquivos.volta`.
+
+Para desistir da volta, `pnpm uso:subir` religa a versão atual. Sem o arquivo, a conferência só
+avisa: é o normal enquanto nada foi apagado, e é o que mostra quem apontou para a pasta errada.
+
+Primeiro, com o código **como está** (o da versão anterior pode não ter o passo das exclusões):
 
 ```sh
+node infra/uso/volta.ts --conferir "<pasta>" &&
 pnpm uso:parar &&
 docker start uso-local-banco-1 &&
 until docker exec uso-local-banco-1 pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done &&
-{ test -f infra/uso/senha.ts || docker exec -u postgres uso-local-banco-1 sh -c 'f="$PGDATA/pg_hba.conf"; test ! -e "$f.sem-senha" || { cp "$f.sem-senha" "$f" && psql -U postgres -qc "SELECT pg_reload_conf()"; }'; } &&
 docker cp "<cópia>.dump" uso-local-banco-1:/tmp/volta.dump &&
 docker exec uso-local-banco-1 createdb -U postgres -O app_migrator app_volta &&
 docker exec uso-local-banco-1 pg_restore -U postgres --exit-on-error -d app_volta /tmp/volta.dump &&
 test ! -e "<pasta>/arquivos.volta" &&
 cp -R "<cópia>-arquivos" "<pasta>/arquivos.volta" &&
+node infra/uso/volta.ts "<pasta>" &&
 docker exec uso-local-banco-1 psql -v ON_ERROR_STOP=1 -U postgres -d postgres --single-transaction -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'app'" -c "ALTER DATABASE app RENAME TO app_substituida" -c "ALTER DATABASE app_volta RENAME TO app" &&
 mv "<pasta>/arquivos" "<cópia>-arquivos-substituidos" &&
 mv "<pasta>/arquivos.volta" "<pasta>/arquivos" &&
 { test ! -e "<pasta>/atualizacao-em-curso.json" || mv "<pasta>/atualizacao-em-curso.json" "<cópia>-em-curso.json"; } &&
-printf %s <compilação> > "<pasta>/compilacao-atual" &&
+printf %s <compilação> > "<pasta>/compilacao-atual"
+```
+
+Depois volte o código para a versão anterior (`git`) e cole:
+
+```sh
+pnpm install --frozen-lockfile &&
+docker start uso-local-banco-1 &&
+until docker exec uso-local-banco-1 pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done &&
+{ test -f infra/uso/senha.ts || docker exec -u postgres uso-local-banco-1 sh -c 'f="$PGDATA/pg_hba.conf"; test ! -e "$f.sem-senha" || { cp "$f.sem-senha" "$f" && psql -U postgres -qc "SELECT pg_reload_conf()"; }'; } &&
 pnpm uso:subir
 ```
 
@@ -148,7 +219,7 @@ terminou) e `app_substituida` (o banco trocado numa volta anterior), com `dropdb
 `arquivos.volta`, na do ambiente, movida para outro lugar.
 
 Se ele parar **depois** da troca de nomes (`app` já é a cópia), rode as linhas que faltam, uma a
-uma e na ordem (arquivos, anotação e marca), antes do `uso:subir`.
+uma e na ordem (arquivos, anotação e marca), antes do segundo bloco.
 
 O limite de 20 s por transação do papel `app_service` é do servidor de banco, e não da base: ele
 continua depois da volta.

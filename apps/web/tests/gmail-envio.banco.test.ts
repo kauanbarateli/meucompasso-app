@@ -4,7 +4,7 @@ import { criarEnvioGmailSimulado } from "@app/conectores/google/simulador-envio-
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarOperacoes } from "@app/servidor/operacoes";
 import { criarExecutor } from "@app/servidor/trabalhos";
-import { type Ambiente, abrirAmbiente } from "@app/testes/ambiente";
+import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 
@@ -15,6 +15,7 @@ let modulos: Parameters<typeof criarExecutor>[0]["modulos"];
 beforeAll(async () => {
   const conector = criarConectorDeEnvioGmail({
     transporte: fake.transporte,
+    appMinimo: "0.2.0",
     async comAcesso(titular, conexao, _permissao, usar) {
       const conta = autorizacoes.get(conexao);
       if (!conta || conta.titular !== titular) return false;
@@ -220,4 +221,71 @@ it.each([false, true])("conferência manual encerra sem reenviar; enviada=%s", a
     );
   await executar();
   expect(fake.contagens().chamadas).toBe(antes + 1);
+});
+
+it("o app anterior ao envio real é mandado atualizar, e nada é confirmado", async () => {
+  const pessoa = await ambiente.pessoa();
+  await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+  const conexao = ambiente.novoId();
+  autorizacoes.set(conexao, { titular: pessoa.titular, acesso: `acesso-${conexao}` });
+  fake.registrar(`acesso-${conexao}`);
+  const criado = await pessoa.comando("criarRascunhoGmail", {
+    changes: {
+      draft: {
+        next: {
+          connection: conexao,
+          to: ["pessoa@exemplo.invalid"],
+          cc: [],
+          subject: "Assunto",
+          body: "Texto sintético",
+          attachments: [],
+          thread: null,
+          message_id: null,
+          references: [],
+        },
+      },
+    },
+  });
+  const proposta = ambiente.novoId();
+  await pessoa.comando("proporEnvioGmail", {
+    entity_id: proposta,
+    changes: { draft_id: { next: criado.corpo.receipt.entity_id }, draft_version: { next: 1 } },
+  });
+  const ver = async () => (await pessoa.consulta("detalheDaOperacao", { id: proposta })).corpo.data;
+  const confirmar = async (versao: string) => {
+    const visto = await ver();
+    return ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: {
+          ...pessoa.cabecalhos,
+          origin: ORIGEM,
+          "content-type": "application/json",
+          "x-app-version": versao,
+          "x-app-contract": "1",
+        },
+        body: JSON.stringify(
+          pessoa.envelope("confirmarOperacao", {
+            entity_id: proposta,
+            observed_version: visto.version,
+            changes: {
+              status: { seen: "proposed", next: "confirmed" },
+              seal: { seen: visto.seal, next: visto.seal },
+              expired: { seen: false, next: false },
+            },
+          }),
+        ),
+      }),
+    );
+  };
+
+  const antigo = await confirmar("0.1.0");
+
+  expect(antigo.status).toBe(426);
+  expect((await antigo.json()).error.code).toBe("app_desatualizado");
+  expect((await ver()).status).toBe("proposed");
+
+  const novo = await confirmar("0.2.0");
+
+  expect((await novo.json()).receipt.result).toBe("applied");
 });

@@ -1,16 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { abrirDestino } from "../../web/roteiro/abrir-destino.ts";
 
 test("o Drive do Google aparece no Mac e exige internet", async ({ page, context }) => {
   await page.goto("/");
-  await page.locator('nav a[href="/drive"]').first().click();
-  await expect(
-    page.getByText("Nenhuma conta Google conectada. Abra Ajustes para conectar uma conta."),
-  ).toBeVisible();
+  await abrirDestino(page, "/drive");
+  await expect(page.getByText("Nenhuma conta Google conectada.")).toBeVisible();
   await context.setOffline(true);
   await expect(page.getByText("Conecte-se à internet para acessar o Drive no Mac.")).toBeVisible();
-  await expect(
-    page.getByText("Nenhuma conta Google conectada. Abra Ajustes para conectar uma conta."),
-  ).toHaveCount(0);
+  await expect(page.getByText("Nenhuma conta Google conectada.")).toHaveCount(0);
   await context.setOffline(false);
 });
 
@@ -57,7 +54,7 @@ test("a mesma navegação ampla mostra arquivos e abre o original no navegador",
       proxima: null,
     };
   });
-  await page.locator('nav a[href="/drive"]').first().click();
+  await abrirDestino(page, "/drive");
   await page.getByLabel("Conta Google").selectOption("00000000-0000-4000-8000-000000000101");
   await expect(page.getByRole("heading", { name: "Navegar no Google Drive" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Arquivo sintético" })).toHaveAttribute(

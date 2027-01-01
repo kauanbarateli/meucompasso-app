@@ -22,6 +22,13 @@ export const mesComAno = (mes: string) => {
   const nome = nomeDoMes(mes);
   return `${nome.slice(0, 1).toUpperCase()}${nome.slice(1)} de ${mes.slice(0, 4)}`;
 };
+/** Só avisa quando o vencimento fica fora do mês que a pessoa acompanha. */
+export function contaEmOutroMes(vencimento: string, referencia: string | null | undefined) {
+  const mes = vencimento.slice(0, 7);
+  if (!referencia || mes === referencia.slice(0, 7) || !nomeDoMes(mes)) return null;
+  return { mes, texto: `Conta salva em ${nomeDoMes(mes)} de ${mes.slice(0, 4)}.` };
+}
+
 /** "31 de dezembro de 2026". */
 export const dataPorExtenso = (dia: string) =>
   `${Number(dia.slice(8, 10))} de ${nomeDoMes(dia)} de ${dia.slice(0, 4)}`;

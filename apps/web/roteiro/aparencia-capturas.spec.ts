@@ -16,6 +16,8 @@ for (const tema of ["light", "dark"] as const) {
       await page.setViewportSize({ width: largura, height: 900 });
       await page.emulateMedia({ colorScheme: tema });
       await app.abrir();
+      if (largura <= 1000)
+        await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
       await page.getByRole("link", { name: /Minha conta/ }).click();
       await expect(page.getByRole("heading", { name: "Aparência" })).toBeVisible();
       await page.getByRole("heading", { name: "Aparência" }).scrollIntoViewIfNeeded();

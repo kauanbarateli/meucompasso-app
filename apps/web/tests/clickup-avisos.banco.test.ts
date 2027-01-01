@@ -115,8 +115,11 @@ function rota(registrar?: (registro: object) => void) {
     disparar,
   });
 }
-function pedido(envio: { bytes: Uint8Array; assinatura: string }) {
-  return new Request("https://exemplo.invalid/aviso", {
+function pedido(
+  envio: { bytes: Uint8Array; assinatura: string },
+  endereco = "https://exemplo.invalid/aviso",
+) {
+  return new Request(endereco, {
     method: "POST",
     headers: { "x-signature": envio.assinatura },
     body: new Uint8Array(envio.bytes).buffer,
@@ -210,10 +213,28 @@ it("isola canais e não aceita a assinatura da outra conta", async () => {
   const canalB = await canalPara(b);
   const envio = canalA.provedor.emitir({ evento: "um", tarefa: "tarefa", sequencia: 2 });
   if (!envio) throw new Error("Canal sintético suspenso.");
-  expect((await rota()(pedido(envio), canalB.id)).status).toBe(401);
-  expect((await contagens(b)).eventos).toEqual([]);
-  expect((await rota()(pedido(envio), canalA.id)).status).toBe(204);
-  expect((await contagens(a)).eventos).toHaveLength(1);
+  const antes = await contagens(b);
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    montagem: () => ({ receberAvisoClickUp: rota() }),
+  }));
+  try {
+    const { POST } = await import("../app/api/webhooks/clickup/[canal]/route.ts");
+    const enviar = (canal: string) =>
+      POST(pedido(envio, `https://exemplo.invalid/api/webhooks/clickup/${canal}`), {
+        params: Promise.resolve({ canal }),
+      });
+    const alheia = await enviar(canalB.id);
+    const ausente = await enviar(ambiente.novoId());
+    expect(alheia.status).toBe(401);
+    expect(ausente.status).toBe(alheia.status);
+    expect(await alheia.text()).toBe(await ausente.text());
+    expect(await contagens(b)).toEqual(antes);
+    expect((await enviar(canalA.id)).status).toBe(204);
+    expect((await contagens(a)).eventos).toHaveLength(1);
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
 });
 
 it("diagnóstico não contém dados do aviso nem assinatura", async () => {

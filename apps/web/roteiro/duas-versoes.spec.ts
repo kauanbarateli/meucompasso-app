@@ -1,6 +1,8 @@
 /** A mesma nota mudada em duas abas: comparar, escolher pelo teclado e ficar com as duas. */
+
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { abrirDestino } from "./abrir-destino.ts";
 import { esperarBotoesLivres } from "./botoes-livres.ts";
 import { capturarVariantes } from "./capturas.ts";
 import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
@@ -26,7 +28,7 @@ test("a edição recusada aparece ao lado da que ficou, e as duas viram notas", 
   page.setDefaultTimeout(15_000);
   await app.abrir();
   await expect(page.locator("html[data-vigia]")).toBeAttached();
-  await page.locator(`a[href="${ENDERECOS.notas}"]`).first().click();
+  await abrirDestino(page, ENDERECOS.notas);
   await page.getByRole("button", { name: "Nova nota", exact: true }).click();
   // Digitado antes de o título ter o foco, o começo se perde.
   await expect(page.getByRole("textbox", { name: "Título" })).toBeFocused();

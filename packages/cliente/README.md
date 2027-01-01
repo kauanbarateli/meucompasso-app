@@ -6,6 +6,7 @@ As portas por onde uma tela fala com quem a monta: dados e navegação, e o que 
 |---|---|
 | `dados.ts` | `PortaDeDados` (a conta da tela, comandos e consultas), o envelope do comando (`criarOperacao`), o recibo e `FalhaDeDados` |
 | `envio.ts` | o conflito por campo e o rascunho que esperam a pessoa, como a casca os entrega à tela |
+| `local.ts` | `abrirDadosLocais`: a mesma `PortaDeDados` gravando no aparelho, sem fila, conta nem envio. Recebe o armazém e as áreas e não conhece nenhuma delas. `enviar` só responde depois de o armazém confirmar; falha do disco é `FalhaDeDados` com `falha_no_disco` |
 | `http.ts` | o adaptador do navegador: `/api/v1` na mesma origem |
 | `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta` e `PortaDeNavegacao` |
 | `rascunho.ts` | depósito cifrado, ainda sem ligação com telas e serviço |
@@ -21,6 +22,7 @@ As portas por onde uma tela fala com quem a monta: dados e navegação, e o que 
 - **No Mac, a conta vem do app.** `abrirDadosDoMac` a pergunta antes de a tela ser montada, e o app prende a tela a ela. Sem resposta, como na abertura sem rede, `conta` é um valor que não é de ninguém e o envio não sai: guardado com esse valor, ele seria esquecido ao recarregar.
 - **O relógio das telas é o do serviço.** O adaptador do navegador entrega a hora de cada resposta (cabeçalho `Date`, com precisão de um segundo), e a casca corrige o relógio que passa às telas.
 - **A tela relê quando a página volta a ter o foco.** A casca informa recarga ou retorno de página preservada; sem essa informação, a tela relê por segurança.
+- **O endereço da tela muda pela casca.** Use `substituirEndereco` (na mesma entrada) ou `acrescentarEndereco` (entrada nova, que Voltar desfaz). Escrever em `history` com o estado de agora leva junto as marcas do roteador do site, que volta ao endereço anterior.
 - **Mudança que alcança tudo**, como a do fuso: `useRelerTudo` refaz cada leitura guardada.
 - **O dia vira sozinho**, com a página aberta. O provedor mantém um temporizador para todas as telas; `useDiaDeHoje(fuso)` compartilha esse dia, que compara datas pelo relógio corrigido e nunca marca mais que um minuto adiante, porque o temporizador não conta o repouso do computador. Na virada ele redesenha e relê; antes dela não consulta nada.
 - A consulta pode receber um validador de contrato; ele também confere dados da primeira pintura antes de entregá-los à tela.

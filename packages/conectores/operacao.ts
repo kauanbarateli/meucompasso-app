@@ -34,7 +34,8 @@ export type RespostaExterna =
   | { situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida" }
   | { situacao: "sem_permissao" }
   | { situacao: "recusado"; motivo: "list_changed" | "rejected" }
-  | { situacao: "limite_de_uso"; esperarSegundos: number };
+  /** `semResposta`: a origem não respondeu antes do envio. Adia igual, mas ninguém pediu espera. */
+  | { situacao: "limite_de_uso"; esperarSegundos: number; semResposta?: true };
 
 export type Conferencia =
   { situacao: "encontrado" } | { situacao: "nada_mudou" } | { situacao: "nao_da_para_provar" };
@@ -48,6 +49,8 @@ export interface Conector {
    * conhecido, e a ausência nunca prova.
    */
   gravaAteMs: number | null;
+  /** A confirmação vinda de um app do Mac abaixo desta versão é recusada. Ausente: qualquer um. */
+  appMinimo?: string;
   /**
    * Chama a origem uma vez, sem nova tentativa por conta própria. Lançar, ou não voltar antes
    * de o sinal abortar, quer dizer que a resposta se perdeu.

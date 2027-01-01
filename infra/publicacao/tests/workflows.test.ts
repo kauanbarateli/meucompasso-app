@@ -2,7 +2,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { SEGREDO_DO_EMAIL, SEGREDOS_SORTEADOS } from "../alvo.ts";
+import {
+  CONFIGURACAO_DO_SERVICO,
+  SEGREDO_DAS_CONEXOES,
+  SEGREDO_DO_EMAIL,
+  SEGREDOS_SORTEADOS,
+} from "../alvo.ts";
+import { configuracaoDoEnsaio } from "../lib/versoes-do-ensaio.ts";
 
 interface Passo {
   uses?: string;
@@ -125,6 +131,10 @@ jobs:
     expect(travasQueFaltam(condicao.replace("&&", "||"))).toEqual(TRAVAS);
   });
 
+  it("a verificação comum não liga a folga de prazo, que é só do publicador", () => {
+    expect(ler("verificar.yml")).not.toContain("VERIFICAR_COM_FOLGA");
+  });
+
   it("publicar só acontece depois de verificar", () => {
     const { jobs, on } = publicacao();
 
@@ -169,6 +179,7 @@ jobs:
     const variaveis = passos[publica]?.env ?? {};
     const exigidas = [
       ...["BANCO_MIGRADOR_URL", "BANCO_SERVICO_URL", ...SEGREDOS_SORTEADOS, SEGREDO_DO_EMAIL],
+      ...[SEGREDO_DAS_CONEXOES, ...CONFIGURACAO_DO_SERVICO],
       ...["VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"],
       "VERCEL_AUTOMATION_BYPASS_SECRET",
     ];
@@ -195,4 +206,23 @@ jobs:
       /migracoes\.ts[\s\S]*pnpm verificar[\s\S]*@app\/web build[\s\S]*segredos\.ts/,
     );
   });
+});
+
+it("o ensaio tem um valor, mesmo vazio, para cada segredo que o fluxo pede", () => {
+  const fluxo = parse(ler("publicar.yml")) as {
+    jobs: Record<string, { steps?: { env?: Record<string, string> }[] }>;
+  };
+  const pedidos = Object.values(fluxo.jobs).flatMap(({ steps = [] }) =>
+    steps.flatMap(({ env = {} }) => Object.keys(env)),
+  );
+  const tem = new Set([
+    ...["BANCO_MIGRADOR_URL", "BANCO_SERVICO_URL"],
+    ...[...SEGREDOS_SORTEADOS, SEGREDO_DO_EMAIL, SEGREDO_DAS_CONEXOES],
+    ...["VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID", "VERCEL_AUTOMATION_BYPASS_SECRET"],
+    ...Object.keys(configuracaoDoEnsaio("ensaio")),
+  ]);
+  expect(pedidos.filter((nome) => !tem.has(nome))).toEqual([]);
+  // Como na publicação de verdade: o agendador do ensaio fica desligado.
+  expect(configuracaoDoEnsaio("ensaio").AGENDADOR).toBe("desligado");
+  expect(configuracaoDoEnsaio("producao").AGENDADOR).toBe("");
 });

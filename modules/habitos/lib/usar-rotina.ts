@@ -49,6 +49,7 @@ function semPendencias() {
     emAndamento: new Set<string>(),
     /** Operações sem resposta. Pedido o mesmo, ela sai de novo, e o serviço devolve o recibo. */
     semRecibo: new Map<string, Operacao>(),
+    telas: 0,
     recusa: null as string | null,
     /** O que este aparelho gravou em cada dia, para notar quando outro mudar. */
     confirmados: new Map<string, DiaConfirmado>(),
@@ -92,9 +93,32 @@ export function useRotina({ soHoje = false } = {}) {
     ({ queridos }) => queridos.size > 0,
   );
   const { queridos, emAndamento, semRecibo, recusa, confirmados, mudancas } = pendencias;
+  // A memória da conta sobrevive à troca de tela. A mensagem fora da rotina
+  // é genérica, sem o nome do hábito, e não desvia o foco da página de destino.
+  useEffect(() => {
+    pendencias.telas++;
+    document.getElementById("aviso-marca-habito")?.remove();
+    return () => {
+      pendencias.telas--;
+    };
+  }, [pendencias]);
+  function avisarForaDaTela() {
+    if (pendencias.telas || document.getElementById("aviso-marca-habito")) return;
+    const aviso = document.createElement("aside");
+    aviso.id = "aviso-marca-habito";
+    aviso.className = "habito-aviso-externo";
+    aviso.setAttribute("role", "alert");
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.textContent = "Dispensar";
+    fechar.addEventListener("click", () => aviso.remove());
+    document.body.append(aviso);
+    aviso.append("Uma marca ficou sem confirmação. Confira em Hábitos.", fechar);
+  }
   const pendentes = queridos;
   const recusar = (mensagem: string | null) => {
     pendencias.recusa = mensagem;
+    if (mensagem) avisarForaDaTela();
     publicar();
   };
   const arquivado = (id: string) =>
@@ -125,6 +149,7 @@ export function useRotina({ soHoje = false } = {}) {
             causa,
           );
     queridos.set(chave, { ...querido, parado, aviso: frase });
+    avisarForaDaTela();
   }
 
   /** O que o serviço já mostra como querido deixa de ser pendência. */
@@ -323,21 +348,20 @@ export function useRotina({ soHoje = false } = {}) {
   });
 
   // A tela mostra a vontade por cima do que está gravado; a memória só recebe o confirmado.
-  const rotina =
-    dados &&
-    montarRotina({
-      // Passada a meia-noite, a tela vira o dia com o que tem, mesmo sem a releitura.
-      hoje: diaDoRelogio && diaDoRelogio > dados.hoje ? diaDoRelogio : dados.hoje,
-      fuso: dados.fuso,
-      habitos: dados.habitos.map((habito) => ({
-        ...habito,
-        marcas: [...pendentes.values()].reduce(
-          (marcas, { id, dia, marcado, parado }) =>
-            !parado && id === habito.id ? comMarca(marcas, dia, marcado) : marcas,
-          habito.marcas,
-        ),
-      })),
-    });
+  const linhas = dados && {
+    // Passada a meia-noite, a tela vira o dia com o que tem, mesmo sem a releitura.
+    hoje: diaDoRelogio && diaDoRelogio > dados.hoje ? diaDoRelogio : dados.hoje,
+    fuso: dados.fuso,
+    habitos: dados.habitos.map((habito) => ({
+      ...habito,
+      marcas: [...pendentes.values()].reduce(
+        (marcas, { id, dia, marcado, parado }) =>
+          !parado && id === habito.id ? comMarca(marcas, dia, marcado) : marcas,
+        habito.marcas,
+      ),
+    })),
+  };
+  const rotina = linhas && montarRotina(linhas);
 
   // Toda pendência tem na tela um jeito de resolver: a sem botão no dia entra nesta lista.
   const semBotao = [...pendentes].flatMap(([chave, { id, dia, marcado, aviso }]): Pendencia[] => {
@@ -406,6 +430,7 @@ export function useRotina({ soHoje = false } = {}) {
   return {
     pendencias: { itens: [...paradasNaFila, ...semBotao], tentar, descartar },
     mudancas: { textos: [...mudancas.values()], entendi },
+    linhas,
     rotina,
     erro,
     semPermissao: erro instanceof FalhaDeDados && erro.codigo === "sem_permissao",

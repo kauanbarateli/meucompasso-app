@@ -18,6 +18,18 @@ function pacote(nome: string, raiz: string) {
 }
 
 describe("licenças das dependências da interface", () => {
+  it("distribui os dois pesos locais da IBM Plex Sans Condensed com o aviso da IBM", () => {
+    expect(registro).toContain("IBM Plex Sans Condensed (Medium 500, Bold 700)");
+    expect(registro).toContain('Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"');
+    expect(registro).toContain("Copyright 2019 IBM Corp. All rights reserved.");
+    const css = readFileSync(join(ui, "tokens.css"), "utf8");
+    for (const peso of [500, 700]) {
+      const arquivo = `ibm-plex-sans-condensed-${peso}.woff2`;
+      expect(readFileSync(join(ui, arquivo)).toString("ascii", 0, 4)).toBe("wOF2");
+      expect(css).toContain(arquivo);
+    }
+  });
+
   it("registra o aviso distribuído de cada dependência usada pelas cascas", () => {
     const dependencias = [
       ...Object.keys(manifesto(join(ui, "package.json")).dependencies ?? {}).map((nome) =>

@@ -7,7 +7,7 @@ import { criarApi } from "@app/servidor/api";
 import type { Canal } from "@app/servidor/modulo";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { exigidos, textosAtuais } from "../legal/textos.ts";
+import { exigidos, TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -152,11 +152,36 @@ describe("o que o aplicativo exige", () => {
     ).toEqual({ termos: 2 });
   });
 
-  it("hoje é a versão 1 dos dois textos", () => {
+  it("a versão 2 não exigia novo aceite, a 3 exige e os termos continuam na 1", () => {
+    expect(exigidos({ ...TEXTOS, privacidade: TEXTOS.privacidade.slice(0, 2) })).toEqual(V1);
+    expect(textosAtuais()).toEqual({ privacidade: 3, termos: 1 });
     expect(exigidos()).toEqual(textosAtuais());
-    expect(exigidos()).toEqual(V1);
   });
 });
+
+it.each([1, 2])(
+  "quem aceitou a versão %i só volta a gravar e ler depois da 3",
+  async (privacidade) => {
+    const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, { privacidade, termos: 1 });
+    const api = apiQueExige(exigidos());
+    const envio = nova(pessoa);
+    const recusado = await pedir(api, "/api/v1/comandos", pessoa.cabecalhos, envio);
+    const bloqueada = await pedir(api, "/api/v1/consultas/listaDeTarefas", pessoa.cabecalhos);
+    for (const resposta of [recusado, bloqueada]) {
+      expect(resposta.status).toBe(403);
+      expect(resposta.corpo).toMatchObject(RECUSA);
+    }
+    expect(await recibosDe(pessoa.titular)).toEqual([]);
+    await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+
+    const comando = await pedir(api, "/api/v1/comandos", pessoa.cabecalhos, envio);
+    const consulta = await pedir(api, "/api/v1/consultas/listaDeTarefas", pessoa.cabecalhos);
+
+    expect([comando.status, consulta.status]).toEqual([200, 200]);
+    expect(comando.corpo.receipt.result).toBe("applied");
+  },
+);
 
 /** As três portas da web para quem está com aceite pendente. */
 describe("na web", () => {
@@ -170,7 +195,13 @@ describe("na web", () => {
       },
       body: new URLSearchParams(campos),
     });
-  const MARCADO = { aceite: "on", privacidade: "1", termos: "1" };
+  const ATUAIS = textosAtuais();
+  /** O que a tela manda: a versão atual de cada texto. */
+  const MARCADO = {
+    aceite: "on",
+    privacidade: String(ATUAIS.privacidade),
+    termos: String(ATUAIS.termos),
+  };
   const aceitesDe = (titular: string) =>
     ambiente.comoAdmin(
       "SELECT document, text_version FROM policy_acceptances WHERE owner_id = $1 ORDER BY 1",
@@ -189,7 +220,23 @@ describe("na web", () => {
 
     expect(paraOnde(resposta)).toEqual([303, "/"]);
     expect(await aceitesDe(pessoa.titular)).toEqual([
-      { document: "privacidade", text_version: 1 },
+      { document: "privacidade", text_version: ATUAIS.privacidade },
+      { document: "termos", text_version: ATUAIS.termos },
+    ]);
+  });
+
+  it("quem aceitou a versão atual não é chamado a aceitar de novo, e nada novo se grava", async () => {
+    const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, ATUAIS);
+    const POST = await rota();
+
+    const resposta = await POST(
+      formulario("/api/aceite", pessoa.cookie, { ...MARCADO, conta: pessoa.titular }),
+    );
+
+    expect(paraOnde(resposta)).toEqual([303, "/"]);
+    expect(await aceitesDe(pessoa.titular)).toEqual([
+      { document: "privacidade", text_version: ATUAIS.privacidade },
       { document: "termos", text_version: 1 },
     ]);
   });
@@ -197,6 +244,8 @@ describe("na web", () => {
   it.each([
     ["desmarcado", { privacidade: "1", termos: "1" }, "/aceite?erro=marque"],
     ["versão que já não é a atual", { ...MARCADO, termos: "9" }, "/aceite?erro=mudou"],
+    ["a política 2", { ...MARCADO, privacidade: "2" }, "/aceite?erro=mudou"],
+    ["a política anterior", { ...MARCADO, privacidade: "1" }, "/aceite?erro=mudou"],
     ["sem a versão de um texto", { aceite: "on", termos: "1" }, "/aceite?erro=mudou"],
   ])("não grava %s", async (_caso, campos, destino) => {
     const pessoa = await ambiente.pessoa();
@@ -209,6 +258,38 @@ describe("na web", () => {
     expect(paraOnde(resposta)).toEqual([303, destino]);
     expect(await aceitesDe(pessoa.titular)).toEqual([]);
   });
+
+  it.each(["aceite", "sair"] as const)(
+    "%s não age sobre outra conta informada no formulário",
+    async (caminho) => {
+      const a = await ambiente.pessoa();
+      const b = await ambiente.pessoa();
+      const POST =
+        caminho === "aceite" ? await rota() : (await import("../app/api/sair/route.ts")).POST;
+      const sessoes = () =>
+        ambiente.comoAdmin(
+          'SELECT id, "userId" FROM identity."session" WHERE "userId" = ANY($1::uuid[]) ORDER BY id',
+          [[a.titular, b.titular]],
+        );
+      const antes = {
+        sessoes: await sessoes(),
+        a: await aceitesDe(a.titular),
+        b: await aceitesDe(b.titular),
+      };
+      const pedir = (conta: string) =>
+        POST(formulario(`/api/${caminho}`, a.cookie, { ...MARCADO, conta }));
+      const alheia = await pedir(b.titular);
+      const ausente = await pedir(ambiente.novoId());
+      expect(paraOnde(alheia)).toEqual(paraOnde(ausente));
+      expect(alheia.status).toBe(303);
+      expect(await alheia.text()).not.toContain(b.titular);
+      expect({
+        sessoes: await sessoes(),
+        a: await aceitesDe(a.titular),
+        b: await aceitesDe(b.titular),
+      }).toEqual(antes);
+    },
+  );
 
   it("recusa o aceite sem sessão e o vindo de outra origem", async () => {
     const pessoa = await ambiente.pessoa();

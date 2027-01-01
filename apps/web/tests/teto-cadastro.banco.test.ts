@@ -2,6 +2,7 @@ import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as comecarOutra } from "../app/api/comecar-outra-conta/route.ts";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -31,7 +32,7 @@ const dados = (email = `${crypto.randomUUID()}@exemplo.invalid`) => ({
   email,
   senha: "trilha-sintetica-original",
   fuso: "UTC",
-  aceite: { privacidade: 1, termos: 1 },
+  aceite: textosAtuais(),
 });
 const enviar = (rota: (pedido: Request) => Promise<Response>, caminho: string, corpo: object) =>
   rota(
@@ -87,7 +88,7 @@ it("o teto é conferido antes de separar o endereço ainda não confirmado", asy
       nome: "Outra pessoa sintética",
       senha: "outra-senha-sintetica-longa",
       fuso: "UTC",
-      aceite: { privacidade: 1, termos: 1 },
+      aceite: textosAtuais(),
     });
     expect(resposta.status).toBe(503);
     const [registro] = await ambiente.comoAdmin<{ email: string }>(

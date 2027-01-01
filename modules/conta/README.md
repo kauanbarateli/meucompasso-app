@@ -5,17 +5,20 @@ Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha a consul
 
 | Porta | Promete |
 |---|---|
-| `interface.tsx` | perfil, saudação e acesso à conta pela consulta `minhaConta`; a troca do fuso, na linha de Meu perfil, e a `SugestaoDeFuso` |
-| `dominio.ts` | os tipos `Conta` e `MinhaConta` e a regra da senha |
+| `interface.tsx` | as telas sem sessão (Entrar, Criar conta, Esqueci a senha), sem rede nem ponte: cada lado passa o que envia e traduz a recusa para `RecusaDaEntrada`; perfil, saudação e acesso à conta pela consulta `minhaConta`; a preferência de menu (`usePreferenciaDoMenu`); a troca do fuso, na linha de Meu perfil, e a `SugestaoDeFuso` |
+| `dominio.ts` | os tipos `Conta` e `MinhaConta`, a regra da senha e as listas fechadas do menu, com `destinosVisiveis` |
 | `contrato.ts` | o que o cadastro e a consulta aceitam, e os limites |
-| `servidor.ts` | `cadastrar`, que exige o aceite; `aceitar`; `contaNoServidor`: a consulta `minhaConta`, ler e criar a conta, exportar e excluir os dados |
+| `local.ts` | o que o Mac faz com a conta sem serviço: o primeiro acesso e o menu na fila (o perfil não) e a leitura da cópia |
+| `servidor.ts` | `cadastrar`, que exige o aceite; `aceitar`; `contaNoServidor`: as consultas `minhaConta` e `preferenciaDoMenu`, o comando `mudarPreferenciaDoMenu`, ler e criar a conta, exportar e excluir os dados |
 
 **Agentes conectados** ([ADR 0125](../../docs/adr/0125-agentes-de-fora-por-mcp.md)): a consulta `agentesConectados` diz o que cada agente de fora pode fazer e quando usou o acesso, e o comando `encerrarAgente` o revoga na hora. O que sai junto, como as propostas pendentes, quem diz é a montagem (`contaComRevogacaoDeAgente`).
+
+**Aparelhos conectados**: a consulta `aparelhosDaConta` lista os apps instalados ligados à conta, o atual primeiro e marcado, e o comando `desconectarOutrosAparelhos` encerra os demais. Os agentes ficam na lista própria, e a sessão do navegador não é um aparelho: pedido pelo navegador, o comando encerra todos os da lista.
 
 ## Invariantes
 
 - `minhaConta` devolve `{ nome, email, emailConfirmado, trocaEmailPendente, fuso }` de quem está na sessão, sem parâmetro. Pede a capacidade `conta.ler`, que cliente autorizado nenhum recebe por padrão. Nome e e-mail não entram em sessão, diagnóstico nem recibo ([ADR 0024](../../docs/adr/0024-login-dentro-do-servico.md)).
-- O perfil tem uma linha por titular; nome, foto e atalhos alteram-se pelo caminho comum de comandos. A foto só pode apontar para um objeto pronto do titular. Fotos antigas permanecem disponíveis para desfazer até a exclusão da conta.
+- O perfil tem uma linha por titular; nome, foto e atalhos alteram-se pelo caminho comum de comandos. A foto só pode apontar para um objeto pronto do titular. Trocar ou remover a foto apaga a anterior na mesma transação, e não há desfazer ([ADR 0148](../../docs/adr/0148-foto-trocada-e-apagada.md)).
 - Atalhos guardam HTTPS sem credenciais; LinkedIn e Instagram aceitam somente seus domínios e subdomínios. A ordem é explícita.
 
 - `minhaConta` devolve `{ nome, email, fuso }` de quem está na sessão, sem parâmetro. Pede a capacidade `conta.ler`, que cliente autorizado nenhum recebe por padrão. Nome e e-mail não entram em sessão, diagnóstico nem recibo ([ADR 0024](../../docs/adr/0024-login-dentro-do-servico.md)).
@@ -25,7 +28,7 @@ Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha a consul
 - A busca de cidade não depende de acento. Os nomes em português de fora do Brasil são uma lista própria (`lib/cidades.ts`); o resto sai do identificador que o sistema oferece.
 - Não existe conta sem fuso, e o banco recusa região que não conhece. A interface valida a resposta; se o navegador não reconhecer a região, preserva a navegação e mostra a falha no perfil.
 - Conta criada pelo cadastro nasce com o aceite da versão atual de cada texto, na mesma transação, com o instante do banco. Quem monta diz quais são as versões. A linha não muda, e repetir não cria outra. Não se guarda endereço de rede nem navegador (LG-03).
-- A conta nasce com o e-mail por confirmar e já entra. Painel e Meu perfil mostram aviso dispensável enquanto o endereço não está confirmado. A confirmação exige o código ou link e a sessão da própria conta; no Mac o aviso orienta a confirmar pelo navegador. A troca exige senha e só substitui o endereço depois de confirmado. Só um e-mail confirmado pode receber recuperação.
+- A conta nasce com o e-mail por confirmar e já entra. Painel e Meu perfil mostram aviso dispensável enquanto o endereço não está confirmado. A confirmação exige o código ou link e a sessão da própria conta; no Mac o aviso tem o botão que abre Meu perfil no navegador, diz onde está a caixa de e-mail quando o serviço é o deste Mac e sai sozinho ao voltar ao app. A troca exige senha e só substitui o endereço depois de confirmado. Só um e-mail confirmado pode receber recuperação.
 - A senha tem de 8 a 128 caracteres, não é só de espaços, não é o e-mail nem a parte antes do `@`, e não está nas listas de senhas fracas. A comparação não distingue maiúsculas. Tudo se mede na forma NFKC, a que a biblioteca de login guarda, e a identidade a entrega assim no cadastro e na entrada: acento composto ou decomposto é a mesma senha. O mínimo conta o que a pessoa vê (uma bandeira vale um); o máximo conta unidades do JavaScript, como a biblioteca, então 128 emojis não cabem. A regra é conferida antes de o e-mail ser procurado, então a recusa não diz se ele existe.
 - Cadastro repetido com o mesmo e-mail e a mesma senha entra na conta que já existe: resposta perdida não duplica nada. Com outra senha, responde só que o e-mail já tem cadastro, sem nome, data nem situação.
 
@@ -63,4 +66,10 @@ A exportação da conta inclui os próprios dias e séries de atividade ainda gu
 Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.
 A aparência é da conta e pode ser alterada nos Ajustes das duas cascas. A leitura ao voltar ao foco busca a escolha atual; sem rede permanece a última aparência aplicada, e a gravação pede conexão. A primeira pintura usa somente as escolhas guardadas no aparelho. Exclusão com prazo chega em ticket próprio. Testar: `pnpm vitest run modules/conta apps/web`.
 
-A capa do Painel pertence à conta, usa imagem privada conferida e foco normalizado; a alteração só aponta para arquivo pronto do titular. A herança por perfil e os limites estão no [ADR 0085](../../docs/adr/0085-imagem-do-painel.md).
+A preferência de menu (formato, atalhos do menu, grupos recolhidos e resumos) é da conta, numa linha própria, para não disputar a versão com a aparência: sem escolha vale a Cápsula, e os destinos e grupos são listas fechadas ([ADR 0142](../../docs/adr/0142-preferencia-de-menu-da-conta.md)). Área oculta ou desativada é pulada sem mudar a escolha. Na web o menu sai no primeiro desenho com os dados da sessão; no Mac, pelo último menu guardado na cópia, e a mudança sem internet espera na fila. Sai na exportação e na exclusão da conta.
+
+A capa do Painel pertence à conta. A escolha (dez gravuras, sem imagem ou foto própria, [ADR 0150](../../docs/adr/0150-capas-prontas.md)) fica à parte da foto: trocar a escolha guarda a foto, enviar outra apaga a anterior ([ADR 0148](../../docs/adr/0148-foto-trocada-e-apagada.md)), `apagarFotoDaCapa` apaga a que está guardada, e sem arquivos no servidor a foto própria não é oferecida ([ADR 0143](../../docs/adr/0143-imagem-do-topo-do-painel.md)). A foto é uma imagem privada conferida, com foco normalizado; a alteração só aponta para arquivo pronto do titular. A herança por perfil e os limites estão no [ADR 0085](../../docs/adr/0085-imagem-do-painel.md).
+
+O envio da foto do perfil só é oferecido quando o serviço responde `photo_available: true` em `capaDoPainel`. A tela pede essa leitura com `somenteServico`: a cópia do Mac não responde por ela, e sem o sinal ou com a leitura em falha não há botão. A foto que já existe continua removível.
+
+O onboarding guarda a etapa atual, etapas concluídas e puladas e o instante de conclusão pelo caminho comum de comandos. Contas existentes na migração já estão concluídas; contas novas começam nas boas-vindas. O nome preferido é opcional e aparece na saudação. A linha do onboarding nasce com a conta, por gatilho. O Mac mantém cópia dos dois registros e fila só do onboarding (o perfil é gravado direto; o envio recusado é descartado e vale o da conta); ambos saem na exportação e exclusão da conta.

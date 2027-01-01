@@ -3,7 +3,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   root: "roteiro/memoria",
-  base: "./",
+  // O servidor de teste parte da raiz mesmo ao recarregar /ajustes/menu.
+  base: "/",
   publicDir: "../../public",
   envDir: false,
   build: { outDir: "../../../../dist/roteiro-memoria", emptyOutDir: true },

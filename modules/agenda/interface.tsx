@@ -190,10 +190,43 @@ function AgendaDoPainel() {
     ocorrencia: HorarioDaSemana;
     acionador: HTMLElement;
   }>();
+  const verAgenda = (
+    <a
+      className="agenda-ver"
+      href={telaDaAgenda.endereco}
+      aria-label="Ver agenda"
+      onClick={(evento) => {
+        if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+        evento.preventDefault();
+        navegacao.irPara(telaDaAgenda.endereco);
+      }}
+    >
+      <Icone nome="seta-diagonal" />
+    </a>
+  );
   if (!dados && !erro) {
     return (
-      <Bloco titulo="Agenda" icone="calendario">
-        <Esqueleto rotulo="Carregando Agenda…" />
+      <Bloco titulo="Agenda" icone="calendario" className="agenda-do-painel" acao={verAgenda}>
+        <Esqueleto
+          rotulo="Carregando Agenda…"
+          modelo={
+            <>
+              <ol className="agenda-dias">
+                {["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((dia) => (
+                  <li key={dia}>
+                    <time>
+                      <span>{dia}.</span>
+                      <strong>00</strong>
+                    </time>
+                  </li>
+                ))}
+              </ol>
+              <Botao variante="texto">
+                <Icone nome="mais" tamanho={16} /> Adicionar compromisso
+              </Botao>
+            </>
+          }
+        />
       </Bloco>
     );
   }
@@ -234,20 +267,7 @@ function AgendaDoPainel() {
     minute: "2-digit",
     hourCycle: "h23",
   });
-  const verAgenda = (
-    <a
-      className="agenda-ver"
-      href={telaDaAgenda.endereco}
-      aria-label="Ver agenda"
-      onClick={(evento) => {
-        if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
-        evento.preventDefault();
-        navegacao.irPara(telaDaAgenda.endereco);
-      }}
-    >
-      <Icone nome="seta-diagonal" />
-    </a>
-  );
+
   return (
     <Bloco titulo="Agenda" icone="calendario" className="agenda-do-painel" acao={verAgenda}>
       {dados.google?.accounts

@@ -20,6 +20,10 @@ function tituloDe(id: string) {
     .join(" ");
 }
 
+/** Um item de registro, já na forma que o formatador aceita. */
+const entrada = (campos: readonly string[]) =>
+  `  {\n${campos.map((campo) => `    ${campo},\n`).join("")}  },\n`;
+
 function criarArquivo(raiz: string, caminho: string, conteudo: string) {
   const destino = join(raiz, caminho);
   mkdirSync(join(destino, ".."), { recursive: true });
@@ -115,11 +119,13 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
     dados.dependencies[`@app/${id}`] = "workspace:*";
     writeFileSync(manifesto, `${JSON.stringify(dados, null, 2)}\n`);
   }
-  substituir(
-    raiz,
+  // O import entra antes da marca: o formatador reordena os imports e leva junto o comentário
+  // que está logo acima de cada um.
+  const importar = (caminho: string, linha: string) =>
+    substituir(raiz, caminho, "// novo-modulo: imports\n", `${linha}\n// novo-modulo: imports\n`);
+  importar(
     "apps/web/servidor/montagem.ts",
-    "// novo-modulo: imports\n",
-    `// novo-modulo: imports\nimport { ${nome}NoServidor } from "@app/${id}/servidor";\n`,
+    `import { ${nome}NoServidor } from "@app/${id}/servidor";`,
   );
   substituir(
     raiz,
@@ -127,43 +133,35 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
     "  // novo-modulo: areas\n",
     `  // novo-modulo: areas\n  ${nome}NoServidor,\n`,
   );
-  // No site os pontos de registro são marcas, e não o texto do código vizinho, que muda.
-  substituir(
-    raiz,
-    "apps/web/telas/painel.ts",
-    "// novo-modulo: imports\n",
-    `// novo-modulo: imports\nimport { ${chave} } from "@app/${id}/interface";\n`,
-  );
-  substituir(
-    raiz,
-    "apps/web/telas/painel.ts",
-    "  // novo-modulo: ajustes\n",
-    `  // novo-modulo: ajustes\n  { id: "${id}", modulo: "${id}", titulo: "${titulo}", icone: "painel", endereco: "/ajustes/${id}", lugar: { coluna: "larga", ordem: 20 }, precisaDeInternet: ${!semInternet}, Secao: ${chave} },\n`,
-  );
-  substituir(
-    raiz,
-    "apps/web/telas/painel.ts",
-    "  // novo-modulo: telas\n",
-    `  // novo-modulo: telas\n  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },\n`,
-  );
-  substituir(
-    raiz,
-    "apps/mac/pacote/painel.tsx",
-    'import { Bloco, Botao } from "@app/ui";',
-    `import { ${chave} } from "@app/${id}/interface";\nimport { Bloco, Botao } from "@app/ui";`,
-  );
-  substituir(
-    raiz,
-    "apps/mac/pacote/painel.tsx",
-    '  {\n    id: "inteligencia-artificial",',
-    `  { id: "${id}", modulo: "${id}", titulo: "${titulo}", icone: "painel", endereco: "/ajustes/${id}", lugar: { coluna: "larga", ordem: 20 }, precisaDeInternet: ${!semInternet}, Secao: ${chave} },\n  {\n    id: "inteligencia-artificial",`,
-  );
-  substituir(
-    raiz,
-    "apps/mac/pacote/painel.tsx",
-    '  {\n    id: "drive",\n    modulo: "arquivos",',
-    `  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },\n  {\n    id: "drive",\n    modulo: "arquivos",`,
-  );
+  // As duas cascas recebem o mesmo texto, junto das mesmas marcas: a paridade compara as duas.
+  // Os pontos de registro são marcas, e não o texto do código vizinho, que muda.
+  const ajustes = entrada([
+    `id: "${id}"`,
+    `modulo: "${id}"`,
+    `titulo: "${titulo}"`,
+    `icone: "painel"`,
+    `endereco: "/ajustes/${id}"`,
+    `lugar: { coluna: "larga", ordem: 20 }`,
+    `precisaDeInternet: ${!semInternet}`,
+    `Secao: ${chave}`,
+  ]);
+  // Toda tela declara o assistente, e a paridade lista só quem não o aceita: a nova aceita.
+  const tela = entrada([
+    `id: "${id}"`,
+    "aceitaAssistente: true",
+    `titulo: "${titulo}"`,
+    `endereco: "/${id}"`,
+    `icone: "painel"`,
+    `Tela: ${chave}`,
+  ]);
+  for (const painel of ["apps/web/telas/painel.ts", "apps/mac/pacote/painel.tsx"]) {
+    importar(painel, `import { ${chave} } from "@app/${id}/interface";`);
+    for (const [marca, texto] of [
+      ["  // novo-modulo: ajustes\n", ajustes],
+      ["  // novo-modulo: telas\n", tela],
+    ] as const)
+      substituir(raiz, painel, marca, `${marca}${texto}`);
+  }
   const mapa = join(raiz, "config/fronteiras/mapa-de-modulos.json");
   const relacoes = JSON.parse(readFileSync(mapa, "utf8")) as Record<string, string[]>;
   relacoes[id] = [];
@@ -183,7 +181,7 @@ async function main() {
       throw new Error("Responda s ou n para a opção sem internet.");
     criarModulo(id, semInternet === "s");
     stdout.write(
-      `Módulo ${id} criado. Rode pnpm install para atualizar o workspace e pnpm verificar.\n`,
+      `Módulo ${id} criado. Rode pnpm install, pnpm estilo:corrigir e pnpm verificar.\n`,
     );
   } catch (erro) {
     stdout.write(`${erro instanceof Error ? erro.message : String(erro)}\n`);

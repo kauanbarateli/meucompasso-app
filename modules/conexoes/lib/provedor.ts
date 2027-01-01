@@ -22,7 +22,21 @@ export interface Provedor {
   permissoes: readonly Permissao[];
   /** A identidade autorizada pode continuar ligada mesmo sem acesso ao conteúdo. */
   aceitaSomenteIdentidade?: boolean;
+  /** Nada sai de verdade por ele. A falta vale como serviço de verdade. */
+  simulado?: true;
   autorizador: Autorizador;
+  /**
+   * A pessoa conecta colando a própria chave. Sem renovação nem revogação do lado de lá:
+   * desconectar apaga a chave aqui, na hora.
+   */
+  porChave?: {
+    /** Conferido antes de a chave ir para qualquer cabeçalho: o erro de um inválido a repetiria. */
+    formato: RegExp;
+    /** A resposta é conferida por `respostaDaChave`. */
+    conferir(chave: string, sinal: AbortSignal): Promise<unknown>;
+  };
+  /** Não há tela de autorização do provedor: só a chave. */
+  semAutorizacao?: boolean;
   /** Disponível somente em um provedor sintético registrado explicitamente. */
   buscarFoto?(
     acesso: string,
@@ -30,6 +44,8 @@ export interface Provedor {
     endereco: string | null,
     sinal: AbortSignal,
   ): Promise<{ tipo: "image/png" | "image/jpeg"; imagem: Uint8Array } | null>;
+  /** Apaga da memória o que foi lido para mostrar fotos. */
+  esquecerFotos?(): void;
   seletorDrive?: {
     endereco(pedido: { estado: string; desafio: string }): string;
     trocarCodigo(codigo: string, verificador: string, sinal: AbortSignal): Promise<void>;
@@ -73,9 +89,13 @@ export interface Provedor {
   ): Promise<PontoDoEvento | null>;
   /**
    * A autorização valeu, pela primeira vez ou de novo: o provedor remonta o que mantém para a
-   * conta, na transação dela e sem chamar o serviço.
+   * conta, na transação dela e sem chamar o serviço. `trazer`: a pessoa pediu o conteúdo no mesmo
+   * clique, e o provedor deixa a busca na fila.
    */
-  aoAutorizar?(contexto: NaConta, alvo: { conexao: Id; geracao: number }): Promise<void>;
+  aoAutorizar?(
+    contexto: NaConta,
+    alvo: { conexao: Id; geracao: number; trazer?: boolean },
+  ): Promise<void>;
   /**
    * Apaga a cópia local do conteúdo que veio desta conexão, na transação de quem pede. Com
    * `permissoes`, só o que dependia delas. Sem ele, o provedor não guarda cópia.
@@ -97,6 +117,8 @@ export interface Credencial {
   renovacao: string | null;
   venceEm: Instante | null;
   renovarEm?: Instante | null | undefined;
+  /** A chave que a pessoa colou: não há revogação do lado de lá. */
+  daPessoa?: true;
 }
 
 const texto = z.string().min(1).max(200);
@@ -134,6 +156,17 @@ export const respostaDaTroca = z.discriminatedUnion("situacao", [
     renovacao: credencial.nullable(),
     validadeSegundos: validade,
   }),
+]);
+
+export const respostaDaChave = z.discriminatedUnion("situacao", [
+  z.object({
+    situacao: z.literal("valida"),
+    identidade: z.object({ id: z.string().min(1).max(255), rotulo: z.string().min(1).max(254) }),
+  }),
+  z.object({ situacao: z.literal("recusada") }),
+  /** A chave existe, e o serviço não a deixa ler. */
+  z.object({ situacao: z.literal("proibida") }),
+  z.object({ situacao: z.literal("limite") }),
 ]);
 
 export const respostaDaRenovacao = z.discriminatedUnion("situacao", [

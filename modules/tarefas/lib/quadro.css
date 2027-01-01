@@ -1,27 +1,3 @@
-.tarefas-visualizacao {
-  display: inline-flex;
-  min-width: 0;
-  margin: 0;
-  border: 0;
-  gap: var(--mc-stroke-1);
-  padding: var(--mc-space-4);
-  border-radius: var(--mc-radius-12);
-  background: var(--mc-superficie-divisor);
-}
-.tarefas-visualizacao .botao {
-  min-width: 94px;
-  min-height: 34px;
-  border-radius: var(--mc-radius-9);
-}
-.tarefas-visualizacao :where(.botao) + .botao {
-  min-width: 104px;
-}
-.tarefas-visualizacao [aria-pressed="true"] {
-  color: var(--mc-texto-principal);
-  background: var(--mc-superficie-painel);
-  box-shadow: var(--mc-shadow-painel);
-}
-
 .quadro-tarefas {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

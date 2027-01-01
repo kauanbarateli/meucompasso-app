@@ -13,7 +13,7 @@ import { criarApi } from "@app/servidor/api";
 import type { Contexto } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import casos from "../../../contracts/timbro/v1/casos.json" with { type: "json" };
 import exemplo from "../../../contracts/timbro/v1/transcricao.exemplo.json" with { type: "json" };
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -133,6 +133,86 @@ it("isola a publicação por conta e cliente, inclusive na tentativa de autoriza
   // Outra publicação da mesma sessão é permitida: autorização sem texto não reserva a revisão.
   expect((await enviar("PUT", caminho(ambiente.novoId()), tokenAOutro, dados)).status).toBe(200);
   expect((await enviar("GET", caminho(id), tokenA)).status).toBe(200);
+});
+
+it.each(["GET", "DELETE"] as const)(
+  "a rota Timbro %s trata publicação alheia como inexistente e preserva a dona",
+  async (metodo) => {
+    const id = ambiente.novoId();
+    expect((await enviar("PUT", caminho(id), tokenA, manual(ambiente.novoId()))).status).toBe(200);
+    const linhas = () =>
+      ambiente.comoAdmin("SELECT * FROM meeting_publications WHERE owner_id = $1 ORDER BY id", [
+        a.titular,
+      ]);
+    const antes = await linhas();
+    expect(antes.length).toBeGreaterThan(0);
+    vi.doMock("../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../servidor/montagem.ts")>()),
+      montagem: () => ({ fontes: ambiente.fontes }),
+    }));
+    try {
+      const rota = await import("../app/api/v1/timbro/[...caminho]/route.ts");
+      const pedir = (alvo: string) =>
+        rota[metodo](
+          new Request(`${ORIGEM}${caminho(alvo)}`, {
+            method: metodo,
+            headers: { authorization: `Bearer ${tokenB}` },
+          }),
+        );
+      const alheia = await pedir(id);
+      const ausente = await pedir(ambiente.novoId());
+      expect(alheia.status).toBe(404);
+      expect(ausente.status).toBe(404);
+      const normalizar = ({ requestId: _pedido, ...corpo }: Record<string, unknown>) => corpo;
+      expect(normalizar((await alheia.json()) as Record<string, unknown>)).toEqual(
+        normalizar((await ausente.json()) as Record<string, unknown>),
+      );
+      expect(await linhas()).toEqual(antes);
+    } finally {
+      vi.doUnmock("../servidor/montagem.ts");
+    }
+  },
+);
+
+it("o envio Timbro não usa autorização de outra conta", async () => {
+  const sessionId = ambiente.novoId();
+  const publicacao = ambiente.novoId();
+  expect((await enviar("PUT", caminho(publicacao), tokenA, manual(sessionId))).status).toBe(200);
+  const linhas = () =>
+    ambiente.comoAdmin("SELECT * FROM meeting_publications WHERE owner_id = $1 ORDER BY id", [
+      a.titular,
+    ]);
+  const antes = await linhas();
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    montagem: () => ({ fontes: ambiente.fontes }),
+  }));
+  try {
+    const { PUT } = await import("../app/api/v1/timbro/[...caminho]/route.ts");
+    const enviarPara = (publicationId: string) =>
+      PUT(
+        new Request(`${ORIGEM}/api/v1/timbro/transcripts/${sessionId}`, {
+          method: "PUT",
+          headers: {
+            authorization: `Bearer ${tokenB}`,
+            "content-type": "application/json",
+            "idempotency-key": ambiente.novoId(),
+          },
+          body: JSON.stringify({ ...exemplo, sessionId, publicationId }),
+        }),
+      );
+    const alheia = await enviarPara(publicacao);
+    const ausente = await enviarPara(ambiente.novoId());
+    expect(alheia.status).toBe(404);
+    expect(ausente.status).toBe(alheia.status);
+    const normalizar = ({ requestId: _pedido, ...corpo }: Record<string, unknown>) => corpo;
+    expect(normalizar((await alheia.json()) as Record<string, unknown>)).toEqual(
+      normalizar((await ausente.json()) as Record<string, unknown>),
+    );
+    expect(await linhas()).toEqual(antes);
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
 });
 
 it("recusa ausência de sessão ou capacidade e veda tarefas e Drive ao Timbro", async () => {
@@ -527,17 +607,15 @@ it("a cópia eliminada da lixeira do Drive não retorna num reenvio antigo", asy
     ),
   ).toEqual([]);
   const trabalhos = await ambiente.comoAdmin<{ kind: string; entity_type: string; status: string }>(
-    "SELECT kind, entity_type, status FROM jobs WHERE owner_id = $1 AND entity_id = $2",
+    "SELECT kind, entity_type, status FROM jobs WHERE owner_id = $1 AND entity_id = $2 ORDER BY kind, id",
     [a.titular, documentId],
   );
-  expect(trabalhos).toHaveLength(2);
-  expect(trabalhos).toEqual(
-    Array.from({ length: 2 }, () => ({
-      kind: "busca",
-      entity_type: "itemDoDrive",
-      status: "pending",
-    })),
-  );
+  expect(trabalhos).toEqual([
+    { kind: "busca", entity_type: "itemDoDrive", status: "pending" },
+    { kind: "busca", entity_type: "itemDoDrive", status: "pending" },
+    { kind: "reunioes", entity_type: "itemDoDrive", status: "pending" },
+    { kind: "reunioes", entity_type: "itemDoDrive", status: "pending" },
+  ]);
   expect(
     await ambiente.comoAdmin(
       "SELECT id FROM meeting_search_entries WHERE owner_id = $1 AND transcript_id = $2",
@@ -562,6 +640,23 @@ it("a cópia eliminada da lixeira do Drive não retorna num reenvio antigo", asy
   expect(await entradas()).toEqual([{ owner_id: b.titular }]);
   await executor.executar();
   expect(await entradas()).toEqual([{ owner_id: b.titular }]);
+  const reunioes = MODULOS.find(({ id }) => id === "reunioes");
+  if (!reunioes) throw new Error("Módulo de reuniões ausente.");
+  await criarExecutor({ ...ambiente.fontes, modulos: [reunioes] }).executar();
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, documentId],
+    ),
+  ).toEqual([]);
+  expect(await entradas()).toEqual([{ owner_id: b.titular }]);
+  expect(await buscarTrecho()).not.toContain(documentId);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT status FROM jobs WHERE owner_id=$1 AND entity_id=$2 AND kind='reunioes' AND entity_type='itemDoDrive' ORDER BY id",
+      [a.titular, documentId],
+    ),
+  ).toEqual([{ status: "done" }, { status: "done" }]);
   const reenvio = await publicar(dados, chave);
   expect(reenvio.status).toBe(410);
   expect(await reenvio.json()).toMatchObject({ code: "reuniao_retirada" });

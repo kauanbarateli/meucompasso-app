@@ -33,6 +33,15 @@ import { type EstadoDaSessao, estadoDaSessao } from "./sessao-contrato.ts";
 type Linha = { id: string; version: number; state: string };
 type Planejada = { id: string; lesson_id: string | null; date: string };
 
+const cronometroDaSessao = (estado: EstadoDaSessao) =>
+  estado.status === "andando" && estado.started_at
+    ? {
+        situacao: "andando" as const,
+        acumuladoMs: estado.accumulated_ms,
+        inicio: instante(estado.started_at),
+      }
+    : { situacao: "pausado" as const, acumuladoMs: estado.accumulated_ms, inicio: null };
+
 export function SessaoDoPlano({
   curso,
   materia,
@@ -186,6 +195,23 @@ export function SessaoDoPlano({
       setMostrarCampos(true);
     }
   }, [modoJanela, atual, cliente.relogio, avisarRascunho]);
+  // O que a pessoa lê é o que grava: até ela editar, o campo da janela acompanha o relógio.
+  useEffect(() => {
+    if (!modoJanela || !atual || aberta === "corrigir" || !abriuAtual.current) return;
+    if (minutosTocados.current || relogioInvalido.current || enviandoAgora.current) return;
+    let contados: string;
+    try {
+      contados = String(
+        encerrarCronometro(cronometroDaSessao(atual.estado), cliente.relogio.agora()),
+      );
+    } catch {
+      return; // O clique explica o relógio incorreto.
+    }
+    if (contados === valoresAtuais.current.minutos) return;
+    referencia.current = { ...referencia.current, minutos: contados };
+    avisarRascunho({ minutos: contados });
+    setMinutos(contados);
+  });
   useEffect(() => {
     if (!modoJanela || aberta !== "corrigir" || !ultima || rascunhoAtual.current) return;
     const versao = `${ultima.id}:${ultima.version}`;
@@ -542,7 +568,7 @@ export function SessaoDoPlano({
       setMostrarCampos(true);
       return;
     }
-    let valor = Number(minutos);
+    const valor = Number(minutos);
     const emEncerramento =
       !modoJanela && aberta === "encerrar" ? registroDoFormulario.current : null;
     if (
@@ -567,19 +593,8 @@ export function SessaoDoPlano({
     }
     if (modoJanela && atual && !minutosTocados.current) {
       try {
-        const cronometro =
-          atual.estado.status === "andando" && atual.estado.started_at
-            ? {
-                situacao: "andando" as const,
-                acumuladoMs: atual.estado.accumulated_ms,
-                inicio: instante(atual.estado.started_at),
-              }
-            : {
-                situacao: "pausado" as const,
-                acumuladoMs: atual.estado.accumulated_ms,
-                inicio: null,
-              };
-        valor = encerrarCronometro(cronometro, cliente.relogio.agora());
+        // Só confere o relógio: o número gravado é o que está no campo.
+        encerrarCronometro(cronometroDaSessao(atual.estado), cliente.relogio.agora());
       } catch {
         relogioInvalido.current = true;
         setErro("Confira o relógio e corrija a duração antes de encerrar.");

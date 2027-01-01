@@ -56,7 +56,13 @@ export function montarContas(
   };
   const novos = new Set(abertos.filter((a) => !a.connection_id).map((a) => a.service));
   return {
-    servicos: [...provedores.keys()].map(apresentar),
+    servicos: [...provedores.values()].map((provedor) => ({
+      ...apresentar(provedor.servico),
+      entrada: provedor.porChave ? ("chave" as const) : ("autorizacao" as const),
+      ...(provedor.porChave && {
+        permissoes: provedor.permissoes.map(({ id, nome }) => ({ id, nome })),
+      }),
+    })),
     conexoes: conexoes.map((conexao) => {
       const doProvedor = provedores.get(conexao.servico)?.permissoes ?? [];
       const concedidas = permissoes
@@ -96,6 +102,7 @@ export function montarContas(
         id: conexao.id,
         version: conexao.versao,
         ...apresentar(conexao.servico),
+        ...(provedores.get(conexao.servico)?.simulado && { envio_simulado: true }),
         rotulo: conexao.rotulo,
         situacao,
         motivo: conexao.servico === GOOGLE ? null : conexao.motivo,

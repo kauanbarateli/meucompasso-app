@@ -107,7 +107,8 @@ async function preparar(page: Page, casca: "next" | "memoria") {
 test("abre e busca o texto literal, com indicação da voz", async ({ app, casca, page }) => {
   await app.abrir();
   await preparar(page, casca);
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Reunião sintética curta" })).toBeVisible();
   await expect(page.getByText("Só texto, sem áudio.")).toBeVisible();
@@ -133,7 +134,8 @@ test("abre e busca o texto literal, com indicação da voz", async ({ app, casca
 test("carrega a reunião sintética de quatro horas por páginas", async ({ app, casca, page }) => {
   await app.abrir();
   await preparar(page, casca);
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page
     .getByRole("button", { name: "Reunião sintética de quatro horas", exact: true })
     .click();
@@ -145,7 +147,8 @@ test("carrega a reunião sintética de quatro horas por páginas", async ({ app,
 test("mostra que a transcrição não foi encontrada", async ({ app, casca, page }) => {
   await app.abrir();
   await preparar(page, casca);
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião ausente", exact: true }).click();
   await expect(page.getByText("Transcrição não encontrada.")).toBeVisible();
   await page.getByRole("button", { name: "Voltar ao Drive" }).click();
@@ -195,7 +198,8 @@ test("oferece dois eventos e vincula somente a escolha confirmada", async ({
   });
   await app.abrir();
   await preparar(page, casca);
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await page.getByRole("button", { name: "Escolher evento" }).click();
   await expect(page.getByRole("radio")).toHaveCount(2);
@@ -230,7 +234,8 @@ test("o resumo mostra custo e leva do ponto à fala mesmo com a lista filtrada",
     await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) =>
       rota.fulfill({ json: { data: resumo } }),
     );
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByText("Ponto sintético")).toBeVisible();
   await expect(page.getByText(/Custo previsto: até/)).toContainText("2 partes");
@@ -263,7 +268,8 @@ test("sem autorização o texto continua legível e o resumo orienta os ajustes"
         },
       }),
     );
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByText(/autorize o Drive nos Ajustes/)).toBeVisible();
   await expect(page.getByText("<script>texto sintético</script>", { exact: true })).toBeVisible();
@@ -322,7 +328,8 @@ test("gera e apaga um resumo depois de mostrar o custo", async ({ app, casca, pa
       });
     });
   }
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByText(/Custo previsto: até/)).toBeVisible();
   await page.getByRole("button", { name: "Gerar resumo" }).click();
@@ -362,7 +369,8 @@ test("uma falha ao ler o resumo permite tentar novamente", async ({ app, casca, 
       return rota.fulfill({ json: { data: resumo } });
     });
   }
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   // A frase segue a causa: a casca em memória não responde; o serviço do `next` responde com erro.
   await expect(
@@ -400,7 +408,8 @@ test("não mistura resumo de revisão nova com a transcrição antiga", async ({
     await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) =>
       rota.fulfill({ json: { data: resumo } }),
     );
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByText("Resumo da revisão nova")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Atualizar transcrição" })).toBeVisible();
@@ -429,7 +438,8 @@ test("o resumo pronto deixa de ser consultado periodicamente", async ({ app, cas
       chamadas++;
       return rota.fulfill({ json: { data: resumo } });
     });
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
   await expect(page.getByText("Resumo sem sondagem")).toBeVisible();
   const contagem = () =>
@@ -573,7 +583,8 @@ async function prepararSugestoes(page: Page, casca: "next" | "memoria") {
 }
 
 async function abrirReuniao(page: Page) {
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
 }
 
@@ -723,11 +734,26 @@ test("o detalhe da tarefa mostra o dia da reunião no fuso da conta", async ({
   ).toBeVisible();
 });
 
-test("desfaz uma tarefa da regra e a sugestão volta à reunião", async ({ app, casca, page }) => {
+test("Ajustes não consulta nem oferece regras pessoais", async ({ app, page }) => {
+  let consultas = 0;
+  page.on("request", (pedido) => {
+    if (pedido.url().includes("/consultas/regrasPessoais")) consultas++;
+  });
   await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/inteligencia-artificial"]').click();
+  await expect(page.getByRole("heading", { name: "Ações propostas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Regras pessoais" })).toHaveCount(0);
+  expect(consultas).toBe(0);
+});
+
+test("desfaz uma tarefa da regra e a sugestão volta à reunião", async ({ casca, page }) => {
+  test.skip(casca !== "memoria", "O editor só existe na montagem de prova.");
+  await page.goto("/?secoesDeProva=1");
   await preparar(page, casca);
   const servico = await prepararSugestoes(page, casca);
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/regras-de-prova"]').click();
   await expect(page.getByRole("heading", { name: "Regras pessoais" })).toBeVisible();
   await page.getByText("Histórico", { exact: true }).click();
   await page.getByRole("button", { name: "Desfazer", exact: true }).click();
@@ -796,7 +822,8 @@ test("rascunho da fala resiste à virtualização na reunião longa", async ({ a
   await app.abrir();
   await preparar(page, casca);
   await prepararSugestoes(page, casca);
-  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Drive", exact: true }).click();
   await page
     .getByRole("button", { name: "Reunião sintética de quatro horas", exact: true })
     .click();
@@ -811,12 +838,15 @@ test("rascunho da fala resiste à virtualização na reunião longa", async ({ a
   await expect(fala.getByLabel("Título da tarefa")).toHaveValue("Título após a rolagem");
 });
 
-test("regra pessoal conserva a escrita quando a consulta falha", async ({ app, casca, page }) => {
-  test.skip(casca !== "next", "A falha da consulta é simulada pelo serviço de prova.");
-  const regras = {
-    daily_limit: 5,
-    rules: [],
-    models: [
+test("regra pessoal conserva a escrita quando a consulta falha", async ({ casca, page }) => {
+  test.skip(casca !== "memoria", "O editor só existe na montagem de prova.");
+  await page.goto("/?secoesDeProva=1");
+  await prepararSugestoes(page, casca);
+  await page.evaluate(() => {
+    const regras = window.memoria.sugestoesDeProva?.regras;
+    if (!regras) throw new Error("Falta a regra de prova.");
+    regras.rules = [];
+    regras.models = [
       {
         name: "reuniao",
         title: "Registrar promessas",
@@ -825,27 +855,23 @@ test("regra pessoal conserva a escrita quando a consulta falha", async ({ app, c
         calendars: [{ id: "calendario-sintetico", name: "Calendário sintético" }],
         examples: [],
       },
-    ],
-  };
-  let falhar = false;
-  await page.route("**/api/v1/consultas/regrasPessoais", (rota) =>
-    falhar
-      ? rota.fulfill({
-          status: 503,
-          json: { error: { code: "indisponivel", message: "Indisponível." } },
-        })
-      : rota.fulfill({ json: { data: regras } }),
-  );
-  await app.abrir();
+    ];
+  });
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/regras-de-prova"]').click();
   await page.getByLabel("Calendário", { exact: true }).selectOption("calendario-sintetico");
   await page.getByLabel("Como seu nome aparece nas reuniões").fill("Pessoa sintética");
   await page.getByRole("checkbox", { name: "Só o que tiver prazo" }).check();
   await page.getByRole("link", { name: "Tarefas", exact: true }).first().click();
-  falhar = true;
+  await page.evaluate(() => {
+    window.memoria.falhaDasRegras = true;
+  });
   await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.locator('a[href="/ajustes/regras-de-prova"]').click();
   await expect(page.getByText("Não foi possível carregar as regras.")).toBeVisible();
-  falhar = false;
+  await page.evaluate(() => {
+    window.memoria.falhaDasRegras = false;
+  });
   await page.getByRole("button", { name: "Tentar de novo" }).last().click();
   await expect(page.getByLabel("Calendário", { exact: true })).toHaveValue("calendario-sintetico");
   await expect(page.getByLabel("Como seu nome aparece nas reuniões")).toHaveValue(

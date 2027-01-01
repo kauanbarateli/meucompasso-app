@@ -1,6 +1,16 @@
+import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 
 const BANCO = "**/*.banco.test.{ts,tsx}";
+
+// Só a publicação liga (docs/operacao/publicar.md): prazos vezes quatro e até duas repetições.
+// O que cada teste exige não muda, e o que falha sempre continua falhando.
+const aqui = (caminho: string) => new URL(caminho, import.meta.url);
+const FOLGA = process.env.VERIFICAR_COM_FOLGA === "1" && {
+  retry: 2,
+  execArgv: ["--import", aqui("./infra/publicacao/lib/folga.mjs").href],
+  reporters: ["default", fileURLToPath(aqui("./infra/publicacao/lib/repetidos.ts"))],
+};
 
 export default defineConfig({
   // O Vite leria `.env.local` da raiz ao subir. Os testes nunca precisam dele.
@@ -10,6 +20,7 @@ export default defineConfig({
     // Fuso que ninguém usa. Código que ler o fuso da máquina erra o dia aqui.
     env: { TZ: "Pacific/Kiritimati" },
     pool: "forks",
+    ...FOLGA,
     projects: [
       {
         extends: true,

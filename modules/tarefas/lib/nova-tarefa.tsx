@@ -17,6 +17,7 @@ import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } fr
 import { type EscolhaDePrazo, prazoDaEscolha, type Tarefa } from "../dominio.ts";
 import { terminarEnvio } from "./retomada.ts";
 import { type PedidoDaTarefa, SalvamentoRecusado } from "./salvamento.ts";
+import { useSemConta } from "./sem-conta.tsx";
 import { mesmoTitulo, recusaDoTitulo } from "./titulo.ts";
 import { useSalvamento } from "./usar-salvamento.ts";
 import "./lista.css";
@@ -79,6 +80,7 @@ export function NovaTarefa({
   aoMudar: () => void;
   aoFechar: () => void;
 }) {
+  const semConta = useSemConta();
   const { dados, relogio, aceitesConfirmados = 0 } = useCliente();
   const janela = useRef<HTMLDialogElement>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -147,7 +149,7 @@ export function NovaTarefa({
   const { salvar, aviso } = useSalvamento(
     confirmarRecuperada,
     () => campo.current?.value ?? "",
-    !salvarNesteMac,
+    !semConta && !salvarNesteMac,
   );
   const avisoDaJanela = aviso ?? avisoDaSessao ?? motivoDaCorrecao;
 
@@ -170,7 +172,7 @@ export function NovaTarefa({
     !descartado.current &&
     !salva &&
     titulo.length > 0 &&
-    (protegido.oferta !== null || protegido.falha);
+    (semConta || protegido.oferta !== null || protegido.falha);
   useEffect(() => {
     if (perguntando) continuarEditando.current?.focus();
   }, [perguntando]);
@@ -182,7 +184,7 @@ export function NovaTarefa({
       if (!emAndamento.current) perguntar(true);
     },
     aoFechar: () => {
-      terminarEnvio();
+      if (!semConta) terminarEnvio();
       aoMudar();
       aoFechar();
     },
@@ -229,7 +231,7 @@ export function NovaTarefa({
       const tarefa = local ? await local(pedido, fuso, !prazoMudou) : await salvar(pedido, fuso);
       if (!tarefa) return;
       void protegido.finalizar();
-      setSalvaNesteMac(Boolean(local));
+      setSalvaNesteMac(semConta || Boolean(local));
       aoSalvar(tarefa);
       setSalva(tarefa);
       aoMudar();
@@ -354,8 +356,12 @@ export function NovaTarefa({
                 </option>
                 <option value="sem_data">{ROTULOS.sem_data}</option>
               </CampoEscolha>
-              <span aria-hidden="true">·</span>
-              <span>{escolha === "hoje" ? "Tarefa pessoal" : "Pessoal"}</span>
+              {!semConta && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{escolha === "hoje" ? "Tarefa pessoal" : "Pessoal"}</span>
+                </>
+              )}
             </p>
             {!perguntando && !tarefaInicial && protegido.porta && (
               <AvisoDeRascunho estado={protegido} Botao={Botao} />
@@ -415,7 +421,7 @@ export function NovaTarefa({
                 disabled={indisponivel}
                 aria-describedby={indisponivel ? motivoIndisponivel : undefined}
               >
-                Salvar tarefa
+                {semConta && falha ? "Tentar de novo" : "Salvar tarefa"}
               </Botao>
             </DialogoRodape>
           )}

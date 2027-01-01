@@ -17,8 +17,10 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
+import { sql } from "kysely";
 import { textosAtuais } from "../legal/textos.ts";
 import { type DesfechoDoEnvio, recusaDeProva } from "./envios.ts";
+import { COM_DATA_DE_HOJE } from "./relogio-das-capturas.ts";
 
 /** Mantém a página se o navegador perguntar e deixa a prova conferir se isso ocorreu. */
 export function ouvirAvisosDeSaida(page: Page) {
@@ -55,6 +57,8 @@ export function acompanharPedidosDaApi(page: Page) {
 
 export interface OpcoesDoRoteiro {
   casca: "next" | "memoria";
+  /** A casca web ligada ao serviço que envia e-mail, quando o do projeto não envia. */
+  servidorComEnvio: string | undefined;
 }
 
 export interface Acesso {
@@ -70,6 +74,32 @@ function ambiente(nome: string): string {
   return valor;
 }
 
+/** Atravessa a configuração inicial deixando cada etapa para depois, até o primeiro registro. */
+export async function passarPelaConfiguracao(pagina: Page) {
+  await pagina.getByRole("button", { name: "Vamos começar" }).click();
+  const etapa = pagina.locator(".moldura-rotulo");
+  const abrir = pagina.getByRole("button", { name: "Abrir meu dia" });
+  const adiar = pagina.getByRole("button", {
+    name: /^(Usar só o nome|Decidir depois|Configurar o Cofre depois|Agora não|Revisar e começar)$/,
+  });
+  // Sem serviço para conectar, a etapa das contas só tem "Continuar".
+  const semServico = pagina.getByText("Não há serviço para conectar agora.");
+  await expect(etapa).toBeVisible();
+  for (let passo = 0; passo < 5 && !(await abrir.isVisible()); passo++) {
+    const antes = (await etapa.textContent()) ?? "";
+    await expect(adiar.or(semServico).first()).toBeVisible();
+    await ((await semServico.isVisible())
+      ? pagina.getByRole("button", { name: "Continuar", exact: true })
+      : adiar.first()
+    ).click();
+    await expect(etapa).not.toHaveText(antes);
+  }
+  await abrir.click();
+  await expect(
+    pagina.getByRole("heading", { name: "O que você quer organizar primeiro?" }),
+  ).toBeVisible();
+}
+
 /** Conta sintética nova, sem tarefa, no banco descartável desta execução. */
 export async function criarConta(
   regiao = "America/Sao_Paulo",
@@ -77,6 +107,8 @@ export async function criarConta(
   {
     semAceite = false,
     nome = process.env.CAPTURAS === "1" ? "Pessoa Sintética" : "Clara Sintética",
+    /** Deixa a configuração inicial por fazer, como a de quem acaba de se cadastrar. */
+    comConfiguracao = false,
   } = {},
 ): Promise<Acesso> {
   const endereco = ambiente("BANCO_SERVICO_URL");
@@ -93,13 +125,17 @@ export async function criarConta(
       senha: randomBytes(12).toString("hex"),
     };
     const titular = await identidade.criarAcesso({ ...acesso, nome });
-    await banco.comoPessoa(titular, (transacao) =>
-      contaNoServidor.criar(
+    await banco.comoPessoa(titular, async (transacao) => {
+      await contaNoServidor.criar(
         transacao,
         { titular, fuso: fuso(regiao) },
         instante(new Date().toISOString()),
-      ),
-    );
+      );
+      // Como as contas que já existem, esta não é levada à configuração.
+      if (!comConfiguracao)
+        await sql`UPDATE account_onboarding SET current_step = 'revisao',
+          finished_at = statement_timestamp() WHERE owner_id = ${titular}`.execute(transacao);
+    });
     if (!semAceite) await aceitar(banco, titular, textosAtuais());
     return { ...acesso, titular };
   } finally {
@@ -308,7 +344,12 @@ function cascaEmMemoria(page: Page): Casca {
       await page.evaluate(() => {
         window.memoria.segurar = true;
       });
-      return (fim) => page.evaluate((como) => window.memoria.soltar(como), fim);
+      return async (fim) => {
+        // No pacote do Mac a leitura de antes do envio espera o lote. Solto antes de chegar, o
+        // envio ficaria preso para sempre.
+        await page.waitForFunction(() => !window.memoria.segurar);
+        await page.evaluate((como) => window.memoria.soltar(como), fim);
+      };
     },
     async enviando(acao) {
       await acao();
@@ -344,12 +385,13 @@ export async function fixarHoraDasConsultas(contexto: BrowserContext) {
 
 export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
   casca: ["next", { option: true }],
+  servidorComEnvio: [undefined, { option: true }],
   page: async ({ page }, usar, info) => {
     if (process.env.CAPTURAS === "1") {
       info.setTimeout(info.timeout + 180_000);
       await page.addInitScript(() => sessionStorage.setItem("capturas-sinteticas", "1"));
       // Os testes que instalam o relógio precisam fazê-lo antes de qualquer outra operação nele.
-      if (process.env.MC30_PERCURSO !== "1") {
+      if (process.env.MC30_PERCURSO !== "1" && !process.env[COM_DATA_DE_HOJE]) {
         if (!readFileSync(info.file, "utf8").includes(".clock.install(")) {
           await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
         }
@@ -363,6 +405,20 @@ export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
   },
 });
 export { expect };
+
+/**
+ * `test.use(comEnvio)` nos casos que dependem do e-mail: abre o serviço que o envia, de faz de
+ * conta. Sem `servidorComEnvio` no projeto, o servidor de sempre já serve.
+ */
+export const comEnvio = {
+  baseURL: async (
+    {
+      baseURL,
+      servidorComEnvio,
+    }: { baseURL: string | undefined; servidorComEnvio: string | undefined },
+    usar: (endereco: string | undefined) => Promise<void>,
+  ) => usar(servidorComEnvio ?? baseURL),
+};
 
 /** A pasta das capturas do motor em uso, para um não gravar por cima do outro. */
 export const capturasDoMotor = (pasta: string) =>

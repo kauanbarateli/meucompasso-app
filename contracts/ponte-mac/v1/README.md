@@ -30,6 +30,9 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `resumoDaBarra` | `account`, `open`, `completed` e `next` (`start` pronto, `title` opcional e, só sem internet, `copied` com a hora da cópia, `HH:mm` ou `dd/MM HH:mm`; `null`; ou `sem_internet` quando a Agenda não pode ser consultada) | `data`: confirma a entrega à barra nativa |
 | `alertas` | `action`: `situacao`, `pedir`, `ligar`, `desligar`, `mostrarTitulo` ou `esconderTitulo`. A página não diz o que avisar nem quando | `data` com `permissao` (`indefinida`, `concedida` ou `negada`), `ligados` e `titulo`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
+| `abrirConfirmacaoDeEmail` | nenhum: abre Meu perfil no serviço, onde o e-mail se confirma | `access` |
+| `abrirConexoes` | nenhum: abre Contas e conexões no serviço | `access` |
+| `conectarPorChave` | `input`: `servico`, `chave`, `permissoes` e, quando cabe, `reconectar` (a conexão que troca de chave) e `trazer` (só `true`). A página não diz conta nem endereço | `data` com `conexao`, ou `error` |
 
 O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.
 
@@ -40,6 +43,10 @@ O app não manda nada sem pedido. Link externo não é mensagem: a política de 
 ## Tema da janela
 
 A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJanela.postMessage`, sem resposta. O único argumento é uma string: `sistema`, `claro` ou `grafite` (ver [exemplos](tema.exemplos.json)). A mensagem só é ouvida no quadro principal de `pacote://app` e na página atual. Valor ou origem inválidos são ignorados. A primeira pintura segue o sistema, e a troca de página na mudança de conta devolve a janela ao sistema até a próxima mensagem. O canal de dados acima continua independente do tema.
+
+## Chave de um serviço
+
+`conectarPorChave` leva ao serviço a chave colada no app (ADR 0145). O app só a aceita do quadro principal da origem fechada, na janela da conta aberta, e a manda uma vez para `/api/conexoes/<servico>/chave` com o acesso dessa conta. A chave não entra em fila, cópia local, registro, diagnóstico nem resposta, e não há nova tentativa. Sem internet, nada é guardado: a pessoa cola de novo.
 
 ## Prévia de extrato
 
@@ -55,6 +62,7 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | `resumoDaReuniao` | `id`, `estimate` | identificador da transcrição obrigatório; `estimate=1` pede também a previsão de custo |
 | `previaDoPlano` | `pedido` | a janela do plano em texto, no corpo do pedido, obrigatório |
 | `perguntaLivre` | `id`, `pergunta` | os dois obrigatórios: identificador da conversa e o texto, até 2000, no corpo do pedido |
+| `procurarCapas` | `title`, `author`, `isbn` | `title` ou `isbn`; texto até 200, no corpo do pedido |
 | `previaDaRegra` | `model`, `scope` | os dois obrigatórios: modelo da regra e o escopo em texto, até 2000, no corpo do pedido |
 | `catalogoClickUp`, `calendariosDoGoogle` | `conexao` | identificador da conexão, obrigatório |
 | `propostasDoAssistente` | `conversa`, `revelar` | identificadores, opcionais |
@@ -75,12 +83,15 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | `listaDeTarefas` | `status` | `open`, `in_progress`, `paused`, `done`, `cancelled` ou `deleted` |
 | `eventosDoGoogle` | `conexao`, `atualizar` | identificador da conexão obrigatório e `atualizar` opcional como `true` ou `false` |
 | `semanaDaAgenda` | `date` | dia civil em `AAAA-MM-DD`, opcional; sem ele, o serviço usa o dia da conta |
+| `mesDaAgenda` | `date` | qualquer dia do mês pedido, em `AAAA-MM-DD`, opcional; sem ele, o mês do dia da conta |
 
 Consulta fora da tabela não leva `params`. `resumoDaReuniao`, `sugestoesDaReuniao` e `metadadosDaCopiaDoGoogle` também não saem sem eles. Parâmetro desconhecido, `params` vazio ou valor fora do formato são `campo_invalido`, decidido no app. A tabela está em `Ponte.swift` e em `packages/cliente/mac.ts`; consulta nova com parâmetro muda os dois.
 
 ## A consulta de fora
 
 `procurarNoClickUp` e `tarefaNoClickUp` leem um provedor na hora. São consultas com texto digitado: o app as manda por `POST /api/v1/consultas/<nome>`, com a entrada no corpo, e espera o prazo longo. Só existem com internet: a cópia não responde por elas e nada do que vem é guardado. Sem rede, a resposta é `sem_internet` e a tela diz que a busca precisa de internet.
+
+`procurarCapas` procura a capa de um livro pelo nosso servidor (ADR 0147). Responde `situacao`: `ok`, `desligada` ou `indisponivel`. Cada capa traz `preview`, um endereço do nosso servidor; o app do Mac atende esse endereço dentro do pacote, por GET e fora da ponte (formato em `modules/biblioteca/README.md`). Quando a imagem não abre, vale a capa ilustrada. O mesmo vale para `capa` nos livros.
 
 ## A conta
 
@@ -90,6 +101,8 @@ Consulta fora da tabela não leva `params`. `resumoDaReuniao`, `sugestoesDaReuni
 - Sem sessão, o app entra antes de responder. Sem serviço alcançado, a resposta é a falha, e a tela não envia nada enquanto não souber a conta.
 
 ## A entrada
+
+`entradaDoApp` responde em `data` com `cadastro` (`aberto` ou `fechado`), `textos` (a versão vigente de cada um) e, só quando o serviço não envia e-mail, `envio: "desligado"`; sem o campo, há envio. O app lê apenas o que nomeia, então um campo novo não quebra o app já instalado (ver os exemplos [com envio](resposta.entrada-do-app.exemplo.json) e [sem envio](resposta.entrada-do-app-sem-envio.exemplo.json)).
 
 `access.status` diz onde o acesso deste Mac está: `indisponivel` (não há serviço publicado), `automatico` (a conta de ensaio, que entra sozinha), `entrada`, `entrando` (esperando o navegador voltar), `conectado`, `pausado` (o acesso venceu ou foi encerrado; nada é apagado) ou `trancado` (o macOS não entregou o que está guardado no Chaveiro sem perguntar). `access.notice`, quando há, diz por que a última tentativa não deu: `recusada`, `vencida`, `sem_internet` ou `falhou`.
 
@@ -167,8 +180,16 @@ A cópia aceita `capaLer` sem identificador de conta e `capaGuardar` com identif
 A operação privada local `copiarNoCofre` recebe apenas `{text}` (até 65.536 bytes UTF-8), não chama o serviço e não registra o texto. A resposta confirma somente a cópia. A casca agenda a limpeza após 30 segundos e a faz apenas se a contagem de mudanças da área de transferência continuar igual; a limpeza continua após sair da tela ou bloquear.
 A cada leitura de `escolhasDeModulos` que o serviço responde, o app guarda cifrados na cópia os identificadores das áreas desativadas. A cópia aceita `areasLer`, sem parâmetro, e responde `{"desativadas": [...]}`: é o que a busca respeita sem internet.
 
+Para a primeira pintura, a página entrega à cópia o desenho do menu que está mostrando: `menuGuardar` leva `preferencia` com formato, atalhos do menu, grupos recolhidos e resumos, sem conta nem versão, e o app confere os códigos antes de cifrar. `menuLer`, sem parâmetro, responde o mesmo objeto ou `null`. A conta é a ativa, como na leitura das áreas (ADR 0142).
+
 `pesquisarGmail` e `mensagemGmail` usam POST com campos fechados, somente serviço e prazo longo. Não alimentam a cópia local; o conteúdo da mensagem vem como texto sem interpretação de marcação.
 A foto de participante é pedida por conexão, evento e posição, sem endereço; a resposta aceita somente imagem PNG ou JPEG limitada.
 As consultas `respostaProntaDeHoje` e `respostaProntaDeAvisos` passam pela ponte com o formato de resposta pronta, sem cópia local; sem rede, o assistente informa que precisa de internet.
 
 O envio privado usa o mesmo comando do serviço sem passar pela fila de cópia. A autorização do passe é opcional no envelope: quando fornecida, deve ter o formato previsto; a exigência de passe ou de outra prova é sempre decidida pelo comando no servidor. O exemplo sem passe é sintético e exercita a mesma porta em Swift e TypeScript.
+
+## Arquivos do app sem conta
+
+O [contrato das notas locais](notas.md) descreve a extensão exclusiva da janela
+local, inclusive a inscrição no aviso de alterações. A janela conectada continua
+recusando esses pedidos.

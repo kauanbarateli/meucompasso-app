@@ -1,6 +1,7 @@
 /** A tela Hábitos: a semana, o mês, a meta e os arquivados. */
-// biome-ignore-all lint/a11y/noRedundantRoles: a tabela se reorganiza no estreito, e sem os papéis escritos há navegador que deixa de anunciá-la como tabela.
-import { criarOperacao } from "@app/cliente/dados";
+
+import type { DiaCivil } from "@app/base/tempo";
+import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import {
   AcaoDoCabecalho,
@@ -13,205 +14,54 @@ import {
 } from "@app/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
+import { Calendario, Postais } from "./calendario.tsx";
 import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
+import { Enseada, type Expressao, Personagem } from "./ilustracoes.tsx";
 import { EditarHabito, NovoHabito, useAbertura } from "./janelas.tsx";
-import { Mes } from "./mes.tsx";
-import {
-  Avisos,
-  CaixaDoDia,
-  IconeDoHabito,
-  LegendaDoEstudo,
-  type Marcar,
-  Pendencias,
-  SemLeitura,
-} from "./pecas.tsx";
-import {
-  comecaEm,
-  diaAbreviado,
-  ICONE,
-  intervaloDaSemana,
-  nomeDoMes,
-  numeroDoDia,
-  registros,
-  textoDaSequencia,
-  vezesPorSemana,
-} from "./textos.ts";
+import { Avisos, IconeDoHabito, type Marcar, Pendencias, SemLeitura } from "./pecas.tsx";
+import { usePersonagem, Vestuario } from "./personagem.tsx";
+import { Semana } from "./semana.tsx";
+import { nomeDoDia } from "./textos.ts";
 import { useRotina } from "./usar-rotina.ts";
 
-function RotinaDaSemana({
-  rotina,
-  marcar,
-  editar,
-  semInternet,
-}: {
-  rotina: Rotina;
-  marcar: Marcar;
-  editar: (habito: HabitoNaRotina, acionador: HTMLElement) => void;
-  /** O identificador da frase que explica o botão parado, quando falta internet. */
-  semInternet: string | undefined;
-}) {
-  const dias = rotina.habitos[0]?.dias ?? [];
-  const resumo = `${rotina.marcadosHoje} de ${rotina.habitosHoje} ${rotina.habitosHoje === 1 ? "hábito" : "hábitos"} hoje`;
-  return (
-    <Bloco
-      titulo="Rotina da semana"
-      icone="calendario-marcado"
-      className="habitos-rotina"
-      contador={intervaloDaSemana(dias.map(({ dia }) => dia))}
-      acao={
-        <span className="habitos-hoje">
-          <span>{resumo}</span>
-          <progress
-            value={rotina.marcadosHoje}
-            max={Math.max(rotina.habitosHoje, 1)}
-            aria-label={resumo}
-          />
-        </span>
-      }
-    >
-      <div className="habitos-rolagem">
-        <table role="table" className="habitos-tabela" aria-label="Rotina da semana">
-          <thead role="rowgroup">
-            <tr role="row">
-              <th role="columnheader" scope="col" className="habitos-coluna-nome">
-                Hábito e frequência
-              </th>
-              {dias.map(({ dia }) => (
-                <th
-                  key={dia}
-                  role="columnheader"
-                  scope="col"
-                  className={dia === rotina.hoje ? "habitos-coluna--hoje" : undefined}
-                  aria-current={dia === rotina.hoje ? "date" : undefined}
-                >
-                  <span className="habitos-dia">{diaAbreviado(dia)}</span>
-                  <span className="habitos-numero">{numeroDoDia(dia)}</span>
-                </th>
-              ))}
-              <th role="columnheader" scope="col" className="habitos-coluna-sequencia">
-                <span className="habito-sequencia-conteudo">Sequência</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {rotina.habitos.map((habito) => (
-              <tr role="row" key={habito.id}>
-                <th role="rowheader" scope="row">
-                  <span className="habito-nome">
-                    <IconeDoHabito habito={habito} />
-                    <span className="habito-titulo">
-                      <button
-                        type="button"
-                        className="habito-editar"
-                        aria-label={`${habito.nome}: editar`}
-                        aria-describedby={semInternet}
-                        disabled={Boolean(semInternet)}
-                        onClick={(evento) => editar(habito, evento.currentTarget)}
-                      >
-                        {habito.nome}
-                      </button>
-                      <span className="habito-frequencia">{vezesPorSemana(habito.meta)}</span>
-                    </span>
-                  </span>
-                </th>
-                {habito.dias.map((dia) => (
-                  <td role="cell" key={dia.dia}>
-                    <CaixaDoDia
-                      habito={habito}
-                      dia={dia}
-                      hoje={rotina.hoje}
-                      podeMudar
-                      marcar={marcar}
-                    />
-                  </td>
-                ))}
-                <td
-                  role="cell"
-                  className={
-                    habito.comecaEm
-                      ? "habito-sequencia habito-sequencia--estreia"
-                      : "habito-sequencia"
-                  }
-                >
-                  <span className="habito-sequencia-conteudo">
-                    {habito.pausado ? (
-                      <>
-                        <Icone nome="pausa" tamanho={18} />
-                        Pausado
-                      </>
-                    ) : habito.comecaEm ? (
-                      comecaEm(habito.comecaEm)
-                    ) : (
-                      <>
-                        <Icone nome="chama" tamanho={18} />
-                        {textoDaSequencia(habito.sequencia)}
-                      </>
-                    )}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <LegendaDoEstudo habitos={rotina.habitos} />
-    </Bloco>
-  );
+function expressao(r: Rotina): Expressao {
+  if (r.meta.total > 0 && r.meta.feitos === r.meta.total) return 3;
+  return r.marcadosHoje === 0 ? 0 : r.marcadosHoje === 1 ? 1 : 2;
 }
 
-function MetaDaSemana({ rotina }: { rotina: Rotina }) {
-  const { percentual, feitos, total } = rotina.meta;
-  const resumo = `${feitos} de ${total} registros`;
-  return (
-    <Bloco
-      titulo="Meta semanal"
-      icone="alvo"
-      className="habitos-meta"
-      acao={percentual !== null && <strong className="habitos-percentual">{percentual}%</strong>}
-    >
-      {percentual === null ? (
-        <p>
-          {rotina.habitos.every(({ resultado }) => resultado === "pausada")
-            ? "Sem meta nesta semana: os hábitos estão pausados."
-            : "Sem meta nesta semana."}
-        </p>
-      ) : (
-        <>
-          <p className="habitos-total">{resumo}</p>
-          <progress
-            className="habitos-meta-barra"
-            value={feitos}
-            max={total}
-            aria-label={`Meta da semana: ${resumo}`}
-          />
-        </>
-      )}
-      <ul>
-        {rotina.habitos.map((habito) => (
-          <li key={habito.id}>
-            <Icone nome={ICONE[habito.icone].desenho} tamanho={18} />
-            <span className="habito-meta-nome">{habito.nome}</span>
-            <progress
-              className={`habito-barra habito-barra--${habito.icone}`}
-              value={Math.min(habito.feitas, habito.meta)}
-              max={habito.meta}
-              aria-hidden="true"
-            />
-            <span className="habito-contagem">
-              {habito.resultado === "pausada"
-                ? "Pausado"
-                : habito.resultado === "por_comecar" && habito.comecaEm
-                  ? comecaEm(habito.comecaEm)
-                  : `${habito.feitas} de ${habito.meta}`}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Bloco>
-  );
+type UltimaMarca = { id: string; dia: DiaCivil; marcado: boolean; nome: string; ordem: number };
+// O navegador pode considerar visível um botão debaixo da barra fixa.
+// Só reposiciona o foco de teclado de fato encoberto, sem mover a tela no toque.
+function revelarFoco(alvo: HTMLElement) {
+  if (alvo.closest("dialog, .habito-retorno") || !alvo.matches(":focus-visible")) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== alvo) return;
+    const { x, y, width, height } = alvo.getBoundingClientRect();
+    const acima = document.elementFromPoint(x + width / 2, y + height / 2);
+    if (!alvo.contains(acima)) alvo.scrollIntoView({ block: "center", behavior: "instant" });
+  });
 }
 
 export function TelaHabitos() {
+  const consulta = useRotina();
+  const aparencia = usePersonagem();
+  // Uma recusa descarta as janelas e seus rascunhos, inclusive se a permissão voltar.
+  return (
+    <ConteudoDaRotina
+      key={consulta.semPermissao ? "sem-acesso" : "rotina"}
+      consulta={consulta}
+      aparencia={aparencia}
+    />
+  );
+}
+
+function ConteudoDaRotina({
+  consulta,
+  aparencia,
+}: {
+  consulta: ReturnType<typeof useRotina>;
+  aparencia: ReturnType<typeof usePersonagem>;
+}) {
   // Cada abertura guarda quem a pediu: é para onde o foco volta.
   const {
     aberta: criando,
@@ -224,43 +74,90 @@ export function TelaHabitos() {
     encerrar: encerrarEdicao,
   } = useAbertura<{ habito: HabitoNaRotina; acionador: HTMLElement }>();
   const {
-    rotina,
+    rotina: lida,
+    linhas,
     erro,
     semPermissao,
     tentarDeNovo,
     revalidar,
     falha,
-    marcar,
+    marcar: gravar,
     pendencias,
     mudancas,
-  } = useRotina();
+  } = consulta;
+  const rotina = semPermissao ? undefined : lida;
+  const visual =
+    aparencia.erro instanceof FalhaDeDados && aparencia.erro.codigo === "sem_permissao"
+      ? undefined
+      : aparencia.dados;
+  const {
+    aberta: provador,
+    abrir: personalizar,
+    encerrar: fecharProvador,
+  } = useAbertura<{ acionador: HTMLElement }>();
+  const [periodo, ir] = useState<DiaCivil | null>(null);
+  const [ultima, lembrar] = useState<UltimaMarca | null>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const devolverFoco = () => titulo.current?.focus();
+  const ordem = useRef(0);
+  const marcar: Marcar = (id, dia, marcado) => {
+    const habito = rotina?.habitos.find((h) => h.id === id);
+    if (!habito) return;
+    gravar(id, dia, marcado);
+    lembrar({ id, dia, marcado, nome: habito.nome, ordem: ++ordem.current });
+  };
+  useEffect(() => {
+    if (!ultima) return;
+    const timer = setTimeout(() => lembrar(null), 7500);
+    return () => clearTimeout(timer);
+  }, [ultima]);
   const motivo = useId();
   const semInternet = useHabitosNoMac().semInternet ? motivo : undefined;
   const desarquivar = useDesarquivar(revalidar);
   const focarArquivado = useFocoNoArquivado(Boolean(editando), rotina);
   const nada = rotina && !rotina.habitos.length && !rotina.arquivados.length;
-  const semana = rotina?.habitos[0]?.dias.map(({ dia }) => dia);
+  const nivel = rotina && !falha ? expressao(rotina) : 0;
+  const saudacao = nada
+    ? "Vamos começar?"
+    : !visual?.visible
+      ? "Sua semana"
+      : ["Bom te ver!", "Boa!", "Que ritmo!", "Semana completa!"][nivel];
+  const total = rotina?.meta;
+  const ultimaLinha = linhas?.habitos.find((h) => h.id === ultima?.id);
+  const confirmacao =
+    ultima && !falha && ultimaLinha?.marcas.includes(ultima.dia) === ultima.marcado ? ultima : null;
 
   return (
-    <div className="painel habitos">
+    <div className="painel habitos" onFocusCapture={(e) => revelarFoco(e.target)}>
       <header className="habitos-cabecalho">
-        <div>
-          <h1 tabIndex={-1}>Hábitos</h1>
-          {semana && <p>Semana de {intervaloDaSemana(semana)}</p>}
+        <div className="habitos-data">
+          <h1 ref={titulo} tabIndex={-1}>
+            Hábitos
+          </h1>
+          <p>{rotina && nomeDoDia(rotina.hoje)}</p>
         </div>
         <AcaoDoCabecalho />
-        {rotina && (
-          <Botao
-            variante="horizonte"
-            data-comando="habitos.novo"
-            aria-describedby={semInternet}
-            disabled={Boolean(semInternet)}
-            onClick={(evento) => criar({ acionador: evento.currentTarget })}
-          >
-            <Icone nome="mais" tamanho={18} />
-            Novo hábito
-          </Botao>
-        )}
+        <Botao
+          variante="contorno"
+          className="habito-personalizar"
+          aria-label="Personagem"
+          disabled={!rotina || !visual}
+          onClick={(e) => personalizar({ acionador: e.currentTarget })}
+        >
+          <Icone nome="perfil" tamanho={18} />
+          <span>Personagem</span>
+        </Botao>
+        <Botao
+          variante="horizonte"
+          aria-label="Novo hábito"
+          data-comando="habitos.novo"
+          aria-describedby={semInternet}
+          disabled={!rotina || Boolean(semInternet)}
+          onClick={(evento) => criar({ acionador: evento.currentTarget })}
+        >
+          <Icone nome="mais" tamanho={18} />
+          <span>Novo hábito</span>
+        </Botao>
       </header>
       {!rotina && erro && (
         <SemLeitura titulo="Hábitos" semPermissao={semPermissao} tentarDeNovo={tentarDeNovo} />
@@ -277,38 +174,143 @@ export function TelaHabitos() {
             desatualizado={Boolean(erro)}
             tentarDeNovo={tentarDeNovo}
             mudancas={mudancas}
+            devolverFoco={devolverFoco}
           />
           {semInternet && (
             <p id={semInternet} className="habitos-desatualizados">
               Para criar, editar ou arquivar: {PRECISA_DE_INTERNET.toLowerCase()}
             </p>
           )}
-          <Pendencias {...pendencias} />
-          {nada && (
-            <TelaEstado
-              titulo="Nenhum hábito ainda"
-              descricao="Crie um hábito, escolha quantas vezes por semana e marque os dias."
-              icone="lista"
-            />
+          <Pendencias {...pendencias} devolverFoco={devolverFoco} />
+          {aparencia.erro && !visual && (
+            <p className="habitos-desatualizados" role="status">
+              Não foi possível abrir o personagem.{" "}
+              <Botao variante="texto" onClick={aparencia.tentarDeNovo}>
+                Tentar de novo
+              </Botao>
+            </p>
           )}
-          {rotina.habitos.length > 0 && (
-            <div className="habitos-blocos">
-              <RotinaDaSemana
-                rotina={rotina}
-                marcar={marcar}
-                editar={(habito, acionador) => editar({ habito, acionador })}
-                semInternet={semInternet}
-              />
-              <Bloco
-                titulo={nomeDoMes(rotina.hoje)}
-                icone="calendario"
-                className="habitos-mes"
-                contador={`${registros(rotina.mes.registros)} no mês`}
-              >
-                <Mes mes={rotina.mes} hoje={rotina.hoje} titulo={nomeDoMes(rotina.hoje)} />
-              </Bloco>
-              <MetaDaSemana rotina={rotina} />
+          <section
+            aria-label="Meta semanal"
+            className={visual?.visible ? "habitos-meta" : "habitos-meta habitos-discretos"}
+          >
+            <div className="habito-saudacao">
+              <h2>{saudacao}</h2>
+              {nada ? null : total && total.total > 0 ? (
+                <div aria-live="polite" aria-atomic="true">
+                  <p>
+                    <strong>
+                      {total.feitos} de {total.total}
+                    </strong>{" "}
+                    registros na semana <span className="leitor">{total.percentual}%</span>
+                  </p>
+                  <progress
+                    className="habitos-meta-barra"
+                    value={total.feitos}
+                    max={total.total}
+                    aria-label={`Meta da semana: ${total.feitos} de ${total.total} registros`}
+                  />
+                </div>
+              ) : (
+                <p>
+                  {rotina.habitos.length > 0 &&
+                  rotina.habitos.every((h) => h.resultado === "pausada")
+                    ? "Sem meta nesta semana: os hábitos estão pausados."
+                    : "Sem meta nesta semana."}
+                </p>
+              )}
             </div>
+            {visual?.visible && (
+              <>
+                <Enseada nivel={nivel} />
+                <button
+                  type="button"
+                  className="habito-amigo"
+                  onClick={(e) => personalizar({ acionador: e.currentTarget })}
+                >
+                  <Personagem visual={visual} nivel={nivel} aceno={confirmacao?.ordem ?? 0} />
+                  <span className="leitor">, personalizar</span>
+                </button>
+              </>
+            )}
+          </section>
+          {nada && (
+            <TelaEstado titulo="Nenhum hábito ainda" icone="lista">
+              <Botao
+                variante="horizonte"
+                disabled={Boolean(semInternet)}
+                aria-describedby={semInternet}
+                onClick={(e) => criar({ acionador: e.currentTarget })}
+              >
+                Criar hábito
+              </Botao>
+            </TelaEstado>
+          )}
+          {!nada && linhas && (
+            <div className="habitos-blocos">
+              <div>
+                {rotina.habitos.length > 0 ? (
+                  <Semana
+                    rotina={rotina}
+                    linhas={linhas}
+                    segunda={periodo && periodo < rotina.segunda ? periodo : rotina.segunda}
+                    ir={ir}
+                    marcar={marcar}
+                    editar={(habito, alvo) => editar({ habito, acionador: alvo })}
+                    semInternet={semInternet}
+                  />
+                ) : (
+                  <p>Seus hábitos estão arquivados. Você pode retomá-los abaixo.</p>
+                )}
+              </div>
+              <div>
+                <Calendario
+                  rotina={rotina}
+                  linhas={linhas}
+                  verSemana={(segunda) => {
+                    ir(segunda);
+                    requestAnimationFrame(() =>
+                      document.querySelector<HTMLElement>(".habitos-rotina h2")?.focus(),
+                    );
+                  }}
+                />
+                {visual?.visible && <Postais rotina={rotina} visual={visual} />}
+              </div>
+            </div>
+          )}
+          {confirmacao && (
+            <div className="habito-retorno" key={confirmacao.ordem}>
+              {visual?.visible && <Personagem visual={visual} nivel={nivel} decorativo />}
+              <span role="status">
+                {confirmacao.nome} · {confirmacao.marcado ? "Dia marcado" : "Marca desfeita"}
+              </span>
+              <button
+                type="button"
+                className="habito-link"
+                onClick={() => {
+                  gravar(confirmacao.id, confirmacao.dia, !confirmacao.marcado);
+                  lembrar(null);
+                }}
+              >
+                Desfazer
+              </button>
+              <button
+                type="button"
+                aria-label="Dispensar confirmação"
+                onClick={() => lembrar(null)}
+              >
+                <Icone nome="fechar" tamanho={16} />
+              </button>
+            </div>
+          )}
+          {visual && provador && (
+            <Vestuario
+              key={provador.abertura}
+              acionador={provador.acionador}
+              inicial={visual}
+              consulta={aparencia}
+              fechar={() => fecharProvador(provador.abertura)}
+            />
           )}
           {rotina.arquivados.length > 0 && (
             <Bloco titulo="Arquivados" className="habitos-arquivados">

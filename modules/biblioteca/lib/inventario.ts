@@ -1,6 +1,11 @@
 import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 
-export const inventario: readonly DeclaracaoDeTabela[] = [
+// A sessão tem prazo próprio, mas faz parte da linha da obra (ADR 0147).
+type TabelaDaBiblioteca = DeclaracaoDeTabela & {
+  leituraEmAndamento?: { nome: string; paraQue: string; prazo: string };
+};
+
+export const inventario: readonly TabelaDaBiblioteca[] = [
   {
     tabela: "public.works",
     colunas: {
@@ -22,13 +27,22 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_at: "tecnico",
       changed_channel: "tecnico",
       deleted_at: "tecnico",
+      cover_id: "texto",
+      photo_id: "identificacao",
+      pending_photo_id: "identificacao",
+      reading_session: "texto",
+    },
+    leituraEmAndamento: {
+      nome: "A leitura em andamento: o livro, a hora em que começou ou parou e o tempo contado.",
+      paraQue: "contar o tempo enquanto você lê, mesmo com o app fechado.",
+      prazo: "até você terminar ou descartar a leitura, excluir o livro ou excluir a conta.",
     },
     guarda:
-      "Os livros, filmes e séries que você cadastrou: título, autor, edição, ano, total de páginas, duração, episódios por temporada e situação.",
+      "Os livros, filmes e séries que você cadastrou: título, autor, edição, ano, total de páginas, duração, episódios por temporada, situação e a capa que você escolheu.",
     para: "Organizar a Biblioteca e mostrar onde você parou.",
     prazo:
       "Até você excluir a conta ou a obra. Quando você exclui uma obra, ela sai do banco na limpeza diária em até 93 dias.",
-    recebe: ["hospedagem", "banco"],
+    recebe: ["hospedagem", "banco", "open-library"],
   },
   {
     tabela: "public.progress_entries",

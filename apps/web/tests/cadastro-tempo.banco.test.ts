@@ -4,6 +4,7 @@
  */
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
 const PEDIDOS = 100;
@@ -41,7 +42,7 @@ describe.skipIf(!process.env.MEDIR_CADASTRO)("tempo do cadastro", () => {
             email,
             senha,
             fuso: "America/Sao_Paulo",
-            aceite: { privacidade: 1, termos: 1 },
+            aceite: textosAtuais(),
           }),
         }),
       );

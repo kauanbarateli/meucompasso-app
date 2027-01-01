@@ -7,12 +7,24 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { textosAtuais } from "../../../apps/web/legal/textos.ts";
+import { aceitar } from "../../../modules/conta/servidor.ts";
+import type { Id } from "../../../packages/base/identificadores.ts";
+import { criarBanco } from "../../../packages/servidor/banco.ts";
 import { type Armazem, criarArmazem } from "../armazem.ts";
 import { copiar } from "../copia.ts";
 import { registrarExclusao } from "../exclusoes.ts";
 import { restaurar } from "../restauracao.ts";
 import { criarArmazenamentoSimulado } from "../simulado.ts";
-import { entrar, enviarArquivo, excluirConta, pdf, reconhece, titulares } from "../sinteticos.ts";
+import {
+  entrar,
+  enviarArquivo,
+  excluirConta,
+  pdf,
+  reconhece,
+  semearDriveELivro,
+  titulares,
+} from "../sinteticos.ts";
 import { type Cenario, criarCenario } from "./apoio.ts";
 
 const AGORA = new Date("2026-03-16T13:00:00Z");
@@ -81,6 +93,40 @@ async function montagem() {
     },
   };
 }
+
+it("a conta restaurada só volta a gravar depois de aceitar a nova política", async () => {
+  const m = await montagem();
+  const [titular] = await titulares(m.origem.servidor);
+  if (!titular) throw new Error("Faltou a conta sintética.");
+  // O ponto é anterior à versão 3, independentemente da política usada no ensaio de hoje.
+  await cenario.sql(
+    m.origem.base,
+    "UPDATE policy_acceptances SET text_version = 2 WHERE owner_id = $1 AND document = 'privacidade'",
+    [titular],
+  );
+  await m.copiar();
+  const { base } = await m.voltar();
+  const acesso = cenario.servico(base);
+  const gravar = () => semearDriveELivro(acesso, { email: A, titular });
+  const livros = () => cenario.sql(base, "SELECT title FROM works WHERE owner_id = $1", [titular]);
+
+  await expect(gravar()).rejects.toThrow("criarPasta (403)");
+  expect(await livros()).toEqual([]);
+  const banco = criarBanco({
+    host: acesso.host,
+    port: acesso.porta,
+    user: acesso.usuario,
+    password: acesso.senha,
+    database: base,
+  });
+  try {
+    await aceitar(banco, titular as Id, textosAtuais());
+  } finally {
+    await banco.fechar();
+  }
+  await gravar();
+  expect(await livros()).toEqual([{ title: "Livro sintético" }]);
+});
 
 async function conteudoDe(
   armazenamento: ReturnType<typeof criarArmazenamentoSimulado>,

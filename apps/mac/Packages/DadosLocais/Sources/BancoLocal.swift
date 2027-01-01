@@ -51,13 +51,14 @@ public final class BancoLocal {
         try self.init(arquivo: arquivo, titular: titular, chave: chave, tabela: tabela, criarPasta: true)
     }
 
-    init(arquivo: URL, titular: String, chave: SymmetricKey, tabela: TabelaLocal, criarPasta: Bool) throws {
+    init(arquivo: URL, titular: String, chave: SymmetricKey, tabela: TabelaLocal, criarPasta: Bool,
+         exigirExistente: Bool = false) throws {
         self.chave = chave
         self.titular = titular
         self.contexto = Data("\(titular)\u{0}\(tabela.rawValue)\u{0}records\u{0}\(Self.versao)\u{0}".utf8)
 
         var endereco = arquivo
-        try Self.prepararArquivo(&endereco, criarPasta: criarPasta)
+        if !exigirExistente { try Self.prepararArquivo(&endereco, criarPasta: criarPasta) }
         var aberta: OpaquePointer?
         let status = sqlite3_open_v2(arquivo.path, &aberta, SQLITE_OPEN_READWRITE, nil)
         guard status == SQLITE_OK, let aberta else {
@@ -66,8 +67,14 @@ public final class BancoLocal {
         }
         conexao = aberta
         sqlite3_busy_timeout(conexao, 1_000)
-        try executar("PRAGMA journal_mode = DELETE; PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF;")
-        try migrar()
+        if exigirExistente {
+            // A base única nunca vira uma nova por acidente, nem recebe migração de versão desconhecida.
+            try executar("PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF; PRAGMA synchronous = FULL;")
+            try migrar(permitirCriacao: false)
+        } else {
+            try executar("PRAGMA journal_mode = DELETE; PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF;")
+            try migrar(permitirCriacao: true)
+        }
     }
 
     deinit { sqlite3_close(conexao) }
@@ -133,10 +140,32 @@ public final class BancoLocal {
         try transacao(inicio: "BEGIN", trabalho)
     }
 
+    #if PROVA_LOCAL
+    private var confirmed = 0
+    /// Quantas gravações confirmar antes de encerrar o processo no meio da seguinte:
+    /// `interrupt` são 40 linhas de prova; `golpe-<k>-<n>`, k comandos reais de Tarefas.
+    private static let strike: Int? = {
+        let mode = CommandLine.arguments.dropFirst().first ?? ""
+        if mode == "interrupt" { return 40 }
+        guard mode.hasPrefix("golpe-") else { return nil }
+        return Int(mode.split(separator: "-")[1])
+    }()
+    #endif
+
     private func transacao<T>(inicio: String, _ trabalho: () throws -> T) throws -> T {
         try executar(inicio)
         do {
             let resultado = try trabalho()
+            #if PROVA_LOCAL
+            if inicio == "BEGIN IMMEDIATE", let strike = Self.strike {
+                if confirmed == strike {
+                    try conferir(sqlite3_db_cacheflush(conexao))
+                    FileHandle.standardOutput.write(Data("\(strike) ACK, \(strike + 1) antes de COMMIT\n".utf8))
+                    _ = kill(getpid(), SIGKILL)
+                }
+                confirmed += 1
+            }
+            #endif
             try executar("COMMIT")
             return resultado
         } catch {
@@ -145,7 +174,7 @@ public final class BancoLocal {
         }
     }
 
-    private func migrar() throws {
+    private func migrar(permitirCriacao: Bool) throws {
         let consulta = try preparar("PRAGMA user_version")
         defer { sqlite3_finalize(consulta) }
         try conferir(sqlite3_step(consulta), esperado: SQLITE_ROW)
@@ -153,7 +182,7 @@ public final class BancoLocal {
         switch versao {
         case Self.versao:
             return
-        case 0:
+        case 0 where permitirCriacao:
             try transacao {
                 try executar("""
                     CREATE TABLE IF NOT EXISTS records (
@@ -226,12 +255,13 @@ public final class BancoLocal {
         return try ler("SELECT id, body FROM records", valores: [])
     }
 
-    func lerPagina(depois: String?, maximo: Int) throws -> LeituraDoBancoLocal {
-        try ler("SELECT id, body FROM records WHERE id > ? ORDER BY id LIMIT ?",
-                valores: [depois ?? "", String(maximo)])
+    func lerPagina(depois: String?, excluindo: String, maximo: Int, limiteDeBytes: Int) throws -> LeituraDoBancoLocal {
+        try ler("SELECT id, body FROM records WHERE id > ? AND id <> ? ORDER BY id LIMIT ?",
+                valores: [depois ?? "", excluindo, String(maximo)], byteLimit: limiteDeBytes)
     }
 
-    private func ler(_ comando: String, valores: [String]) throws -> LeituraDoBancoLocal {
+    private func ler(_ comando: String, valores: [String], byteLimit: Int = .max) throws -> LeituraDoBancoLocal {
+        var remaining = byteLimit
         let consulta = try preparar(comando)
         defer { sqlite3_finalize(consulta) }
         try vincular(valores, a: consulta)
@@ -252,6 +282,10 @@ public final class BancoLocal {
                 let selado = try AES.GCM.SealedBox(combined: corpo)
                 let aberto = try AES.GCM.open(selado, using: chave, authenticating: autenticar(id))
                 registros.append(RegistroCifradoLido(id: id, dados: aberto))
+                // Se a primeira linha exceder o teto, ainda precisamos saber se há
+                // outra depois dela para devolver o cursor de continuação.
+                remaining -= aberto.count + id.utf8.count
+                if remaining < 0 && registros.count > 1 { break }
             } catch {
                 ilegiveis += 1
             }

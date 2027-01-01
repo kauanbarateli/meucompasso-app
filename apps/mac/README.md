@@ -30,6 +30,10 @@ Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem interne
 
 Campo mudado nos dois lados mostra os dois valores, e a escolha vira um comando novo. Dia e hora são escolhidos juntos. Tarefa excluída em outro lugar não volta sozinha: o que foi escrito neste Mac fica como rascunho, para criar de novo ou descartar. `pacote/envio.ts` é a lógica; `pacote/indicador-do-envio.tsx` é a tela. Na cópia conferida, Lista, detalhe e Quadro usam a fila para criar, editar, mudar situação, mover e excluir. Uma exclusão ainda não enviada e sem dependentes pode ser desfeita.
 
+## Ícone
+
+O desenho é o que `produto.json` aponta em `brand.icon`, em `apps/web/public`: o símbolo da assinatura na grade do macOS. Depois de mudá-lo, `node apps/mac/scripts/desenhar-icone.ts` gera de novo os PNG, e um teste acusa quando um deles ficou para trás. `construir.sh` monta o `.icns` a partir do PNG; o app de ensaio e o de teste levam a placa clara (`icone-de-teste.png`). O macOS redesenha o ícone conforme o estilo de ícones escolhido em Ajustes.
+
 ## Comandos
 
 Todos são pesados e passam pela fila de comandos pesados desta máquina. Precisam do Xcode; os scripts usam `DEVELOPER_DIR` sem mudar o ajuste do sistema.
@@ -58,7 +62,7 @@ Os dois ensaios de instalação só rodam quando pedidos. Cada etapa (`-t "etapa
 
 ## Janela
 
-A janela tem mínimo de 900 × 600 pontos, lembra o tamanho e a posição e volta para um monitor presente ao reabrir. Os controles e a tela cheia são do macOS. O conteúdo e a barra lateral têm fundo sólido. No macOS 26 ou posterior, **Visualizar → Transparência da barra do título** alterna o vidro nativo do título. Reduzir transparência ou Aumentar contraste deixam o título sólido na hora, e o menu explica a restrição. Reduzir movimento desativa as animações configuráveis da janela. A escolha da transparência fica neste aparelho. O tema segue o sistema até a página informar Claro ou Grafite pela ponte.
+A janela tem mínimo de 900 × 600 pontos, lembra o tamanho e a posição e volta para um monitor presente ao reabrir. Os controles e a tela cheia são do macOS. O conteúdo e a barra lateral têm fundo sólido. No macOS 26 ou posterior, **Visualizar → Transparência da janela** alterna o vidro nativo do título e a transparência da página. Reduzir transparência ou Aumentar contraste deixam a janela sólida na hora, e o menu explica a restrição. Reduzir movimento desativa as animações configuráveis da janela. A escolha da transparência fica neste aparelho. O tema segue o sistema até a página informar Claro ou Grafite pela ponte.
 
 A prova de janela roda com `MC02_07_ENSAIO` na pasta de um app de ensaio isolado, `MC02_07_CAPTURAS` na pasta de saída e `MC02_07_MEDIDOR` no executável compilado a partir de `tests/medir-contraste.swift`. Rode `pnpm exec vitest run --project unidade --maxWorkers 1 apps/mac/tests/contraste-da-janela.test.ts` na fila de tela. O ensaio usa uma janela de fundo sintética, captura só pelo número da janela do app e registra as duas notificações do AppKit na ida e na volta da tela cheia. No macOS 15, o teste `testSistemaAnteriorCaiNoSolidoPelaDisponibilidadeRealDaAPI` cobre a variante sólida pela disponibilidade real do sistema.
 
@@ -66,18 +70,21 @@ A contraprova de vidro usa `MC02_07_COMPOSTAS` como pasta de saída e roda `apps
 
 ## Entrada
 
+Sem conta, a janela mostra o desenho de `/entrar`: a marca e um cartão no meio, com o estado (chegada, espera do navegador, recusa, serviço parado, pausa). As medidas são as do site, em `packages/ui/estilos.css`.
+
 | A compilação leva | O app |
 |---|---|
 | endereço do serviço e conta sintética (app de teste) | entra sozinho com a conta, por cookie que fica só na memória |
-| só o endereço do serviço | entra pelo navegador do sistema |
-| só o endereço, do app de verdade ligado a um serviço (`construir.sh --servico`) | entra pelo navegador; ver [App ligado ao ambiente](#app-ligado-ao-ambiente-deste-mac) |
-| nada | diz que a entrada ainda não está disponível: o serviço não tem endereço publicado |
+| só o endereço do serviço | entra ou cria a conta na própria janela; o navegador é a alternativa |
+| só o endereço, do app de verdade ligado a um serviço (`construir.sh --servico`) | o mesmo da linha acima; ver [App ligado ao ambiente](#app-ligado-ao-ambiente-deste-mac) |
+| nada | diz que a entrada ainda não está disponível |
 
-- **Entrar** abre o navegador do sistema, nunca uma janela do app. O navegador volta para `127.0.0.1`, numa porta que só fica aberta durante a tentativa: fecha no retorno, no cancelamento e aos 10 minutos. Estado e PKCE são de cada tentativa, e uma nova encerra a anterior. A página de retorno limpa o próprio endereço e não carrega nada de fora.
-- **No Chaveiro** ficam o acesso e a renovação, a conta, o identificador do aparelho e o valor de instalação, em itens do serviço `<identificador do app>.sessao`. A página nunca os recebe.
+- **Com senha, dentro do app** ([ADR 0141](../../docs/adr/0141-entrar-dentro-do-aplicativo.md)): vale em qualquer serviço que responda `/api/aplicativo/entrada`, publicado ou deste Mac. A ponte leva `entradaDoApp`, `entrarComSenha`, `criarConta`, `recuperarSenha` e `abrirDocumento` (termos ou privacidade). A senha vai da página ao Swift e do Swift às rotas `/api/aplicativo`, sem cookie, cópia, redirecionamento nem registro; o que volta é um código, trocado pelo par como o do navegador, e o par só é guardado se a conta for a mesma que a rota disse. Aberta a conta, o app troca a janela web sozinho: vai ao Painel, ou ao primeiro acesso em conta nova. Recusa volta à página com um código de lista fechada. Com o acesso pausado e a mesma conta, a janela fica, com o que estava escrito; com o acesso guardado trancado, vale a conta digitada. Cancelar interrompe o pedido na rede, e a tentativa cancelada ou substituída volta como `entrada`, sem recusa.
+- **Entrar pelo navegador** abre o navegador do sistema, nunca uma janela do app. O navegador volta para `127.0.0.1`, numa porta que só fica aberta durante a tentativa: fecha no retorno, no cancelamento e aos 10 minutos. Estado e PKCE são de cada tentativa, e uma nova encerra a anterior. A página de retorno limpa o próprio endereço e não carrega nada de fora.
+- **No Chaveiro** ficam o acesso e a renovação, a conta, o identificador do aparelho e o valor de instalação, em itens do serviço `<identificador do app>.sessao` (num serviço publicado, com o resumo do endereço no fim). A página nunca os recebe.
 - **Renovação:** uma por vez, anotada no Chaveiro antes de pedir, e continuada por quem reabrir o app. Sem resposta, o app repete o pedido; só a segunda recusa da concessão encerra o acesso. Encerrado, o app fica **pausado até entrar de novo**, sem apagar nada. Sem rede é outra coisa, e a tela distingue.
 - **Aceite pendente** para o app e oferece abrir `{serviço}/aceite` no navegador.
-- **Ao abrir, o app nunca faz o macOS pedir senha.** Com assinatura local, uma versão nova não lê calada os itens que a anterior criou: a tela mostra **o acesso guardado não abriu**, com um botão. Só depois dele o macOS pode perguntar; sem licença, entra-se de novo pelo navegador, e o serviço vê um aparelho novo.
+- **Ao abrir, o app nunca faz o macOS pedir senha.** Com assinatura local, uma versão nova não lê calada os itens que a anterior criou: a tela mostra **o acesso guardado não abriu**, com um botão. Só depois dele o macOS pode perguntar; sem licença, entra-se de novo, e o serviço vê um aparelho novo.
 
 O serviço já cadastra o aplicativo e os aparelhos ([ADR 0029](../../docs/adr/0029-aparelho-com-vida-propria.md)); falta a página Dispositivos.
 
@@ -96,9 +103,32 @@ Nenhum deles roda com `sudo`.
 
 - **Primeiro o ambiente, depois o app.** O app recusa resposta a que falta um campo que ele conhece. O instalador recusa um ambiente que não tenha o mesmo código do app, o que não responda e o que **no ar** ainda seja de antes: ele lê o commit em `/api/saude`, que o ambiente grava ao compilar.
 - **Serviço novo demais** para o app: quando o serviço passa a exigir outra versão ou contrato, o app mostra **Atualize o app** e guarda o que não foi enviado.
-- **Criar conta** aparece na entrada do app e na tela de entrada da autorização. A conta nasce no navegador, e o primeiro acesso termina mandando voltar ao aplicativo. O pedido de entrada pendente não passa pelo cadastro: depois dele, a pessoa clica em Entrar outra vez.
+- **Criar conta** é na própria janela do app (ADR 0141): aberta a conta, ele vai ao primeiro acesso. Pela alternativa do navegador, a tela de entrada da autorização também oferece criar conta: ela nasce no navegador, o primeiro acesso termina mandando voltar ao aplicativo e, como o pedido de entrada pendente não passa pelo cadastro, a pessoa clica em Entrar outra vez.
 - **Ligar o serviço.** O instalador deixa ao lado do app o `Ligar o serviço.command`: abre o Docker, espera e sobe o serviço pelo `node`, sem o `pnpm`, que poderia instalar pacotes sozinho. O PATH dele é só o do Homebrew, a pasta do `docker` e as do sistema. Sem resposta do serviço, o app diz que ele está parado e manda abrir esse atalho, em vez de "Sem internet". O início automático é um LaunchAgent gerado na pasta da instalação; só `inicio.sh instalar` o coloca nos itens de início.
 - **Remover** não toca no ambiente, no banco, na conta nem no app de teste. Antes, saia da conta no app (**Sair da conta…**): isso encerra o aparelho e apaga do Chaveiro o acesso e a chave da cópia. Sem sair, eles ficam, e o aparelho continua na conta até a troca da senha ou 30 dias sem contato. O número de instalação fica no Chaveiro de um jeito ou de outro, e a pasta `~/Library/Containers/<identificador>` só o macOS apaga.
+
+## App ligado ao serviço publicado
+
+O mesmo app de verdade, no mesmo lugar, ligado a um endereço `https`. Não precisa de banco, serviço, Docker nem da cópia do repositório para abrir.
+
+```sh
+bash apps/mac/scripts/instalar-publicado.sh https://<endereço do serviço>   # instala ou atualiza
+bash apps/mac/scripts/instalar-publicado.sh --entrei                        # depois da primeira entrada
+bash apps/mac/scripts/remover-do-ambiente.sh --ja-sai                       # tira o app
+```
+
+- **Entrar e criar conta** são na janela do app, como em [Entrada](#entrada); o navegador é a alternativa.
+- **Publique antes.** O instalador pergunta `/api/saude` e recusa o endereço que não responde e o serviço mais antigo que o app. Quando não dá para comparar as versões (publicação sem o histórico em comum, ou sem dizer a versão), para: confira a publicação e rode com `--sem-conferir-versao`.
+- **Endereço** é um nome de domínio, gravado em minúsculas. Número de IP e `localhost` são recusados.
+- **Nada passa de um serviço para o outro.** O instalador diz isso antes de montar. Antes de trocar, deixe o app enviar o que estiver por enviar.
+- **Dados por serviço.** A cópia, a fila, as chaves delas, a saída pendente, as transferências e o acesso de um serviço publicado ficam em `servicos/<resumo do endereço>/`, na pasta de dados do app, e no Chaveiro em itens próprios. Os do serviço deste Mac continuam onde sempre estiveram. Assim o app publicado começa pela entrada, sem tentar abrir o item que a compilação anterior criou. Os alertas agendados com o anterior são cancelados.
+- **Outro endereço é outro serviço.** Use o endereço definitivo: o que estiver por enviar a um endereço não sai para outro.
+- **A troca se desfaz sozinha.** O app é conferido como fechado logo antes, e uma falha no meio devolve o app e o recibo anteriores.
+- **O atalho "Ligar o serviço" fica até a primeira entrada** no publicado; `--entrei` confere que ela aconteceu, sem ler o acesso, e o tira. O início automático do serviço local sai já na instalação. O ambiente e o banco ficam.
+- **Para voltar ao ambiente**, rode `instalar-no-ambiente.sh`: a cópia, a fila e o acesso dele continuam lá. Como a compilação é outra, o macOS pode pedir a senha para abrir o acesso.
+- Sem internet, abre com a cópia da última entrada, como abaixo. A primeira entrada precisa de internet.
+
+`PROVA_SEM_SERVICO=1`, com `DESTINO` e `DADOS` próprios, monta sem perguntar nada ao endereço; no destino de sempre é recusado.
 
 ## App de teste
 
@@ -155,10 +185,10 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - Não há volta a um documento anterior: menu, gesto e histórico são recusados. Trocar de tela dentro da página continua valendo. Quando a conta muda, o app troca a janela web, e a página anterior e o histórico dela saem junto.
 - Link de fora abre no navegador do sistema. Não há segunda janela, e pedido de janela nova para um endereço do pacote não troca o documento, para não levar o que está escrito.
 - O dia e os prazos das telas saem do relógio do serviço, como no navegador, e não do relógio do Mac.
-- Quem fala com o serviço é o Swift. Resposta que repete um token é descartada antes de chegar à página. Com a conta de ensaio, a sessão fica só na memória; na entrada pelo navegador, o acesso fica no Chaveiro.
+- Quem fala com o serviço é o Swift. Resposta que repete um token é descartada antes de chegar à página. Com a conta de ensaio, a sessão fica só na memória; na entrada da pessoa, o acesso fica no Chaveiro.
 - O pedido fica preso à conta da tela: com cookie ela vai em `x-app-account`; com o token do aparelho, o app confere antes de enviar. Se o acesso passar a ser de outra conta, nada da tela vai para ela.
-- Sessão recusada cobre a tela sem descartar o que está escrito, e, coberta, a janela aberta não fecha com Voltar nem Esc, e a tela não troca por baixo do aviso: dali a pessoa entra de novo pelo navegador, sem a página recarregar. A mesma conta devolve texto, janela e foco; outra conta faz o app trocar a janela web; cancelar, falhar ou ficar sem internet mantém a cobertura com o motivo. "Sair desta página" recarrega do começo, e o que não foi salvo se perde. Entrando pelo navegador, só a casca decide: com texto por salvar em janela ou tela, ela cobre; sem texto, abre a entrada. Com a conta de ensaio, o Swift entra de novo sozinho; a página só vê a recusa quando a conta é outra ou a entrada falha.
-- Quem já entrou antes da Biblioteca precisa entrar de novo pelo navegador e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
+- Sessão recusada cobre a tela sem descartar o que está escrito, e, coberta, a janela aberta não fecha com Voltar nem Esc, e a tela não troca por baixo do aviso: dali a pessoa entra de novo, com a senha ou pelo navegador, sem a página recarregar. A mesma conta devolve texto, janela e foco; outra conta faz o app trocar a janela web; cancelar, falhar ou ficar sem internet mantém a cobertura com o motivo. "Sair desta página" recarrega do começo, e o que não foi salvo se perde. Sem a conta de ensaio, só a casca decide: com texto por salvar em janela ou tela, ela cobre; sem texto, abre a entrada. Com a conta de ensaio, o Swift entra de novo sozinho; a página só vê a recusa quando a conta é outra ou a entrada falha.
+- Quem já entrou antes da Biblioteca precisa entrar de novo e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
 - O mesmo vale para quem entrou antes de Hábitos: entra de novo e autoriza ver e mudar os hábitos.
 - Hábitos precisa de internet no app: o módulo não tem `local.ts`. Sem conexão, a tela diz que não carregou e oferece tentar de novo, e o que já estava na tela fica.
 - O mesmo vale para quem entrou antes de Finanças e Avisos: entra de novo e autoriza ver e mudar o dinheiro e os avisos.
@@ -280,7 +310,7 @@ Falta, com a conta da Apple:
 3. Confira se é o PDF novo e se `xattr -p com.apple.quarantine prova.pdf` confirma a marca no destino.
 4. Abra o PDF pelo Finder e anote se o macOS mostra um aviso.
 
-A miniatura da imagem do Painel fica na cópia cifrada da conta. A ponte confere a conta ativa, o estado da sessão e a capa atual antes de gravar; a leitura sem rede usa somente essa cópia. O seletor e o envio nativos aguardam a peça compartilhada.
+A miniatura da imagem do Painel fica na cópia cifrada da conta. A ponte confere a conta ativa, o estado da sessão e a capa atual antes de gravar; a leitura sem rede usa somente essa cópia. Com outra imagem em uso, a miniatura da foto continua guardada; sai na primeira leitura da conta depois que a foto é apagada. O seletor e o envio nativos aguardam a peça compartilhada.
 
 ## Captura pela barra
 

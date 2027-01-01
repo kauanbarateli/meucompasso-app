@@ -1,9 +1,9 @@
 {
-  "name": "Meu Compasso",
-  "short_name": "Compasso",
+  "name": "MindSail",
+  "short_name": "MindSail",
   "tagline": "Seu dia, seus projetos e seu dinheiro em um painel só.",
   "brand": {
-    "icon": null,
+    "icon": "./icone.svg",
     "wordmark": "./assinatura.svg"
   }
 }

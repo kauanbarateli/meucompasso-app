@@ -112,6 +112,7 @@ export function ProvedorDeCaptura({
   const { emOrdem, enviando } = useEnvio();
 
   const abrir = useCallback((modo: Modo = { tipo: "nova" }, acionador?: HTMLElement | null) => {
+    if (document.querySelector("dialog[open]")) return;
     const foco = document.activeElement;
     const alternativa =
       botaoFlutuante.current ?? document.querySelector<HTMLButtonElement>(".busca-botao");

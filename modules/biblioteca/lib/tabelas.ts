@@ -4,6 +4,19 @@ import type { Situacao } from "./assistir.ts";
 
 export type TipoDeObra = "book" | "series" | "film";
 
+/** O que vai em `works.reading_session`. */
+export interface SessaoGuardada {
+  id: string;
+  version: number;
+  status: "andando" | "pausada";
+  /** O tempo dos trechos já fechados. */
+  accumulated_ms: number;
+  /** O último toque: o começo do trecho em curso, ou a hora da pausa. */
+  marked_at: string;
+  changed_at: string;
+  channel: Canal;
+}
+
 interface LinhaVersionada {
   owner_id: string;
   version: number;
@@ -46,6 +59,11 @@ interface Tabelas {
       Date | string | null | undefined,
       Date | string | null
     >;
+    cover_id: ColumnType<number | null, number | null | undefined, number | null>;
+    photo_id: ColumnType<string | null, undefined, string | null>;
+    pending_photo_id: ColumnType<string | null, undefined, string | null>;
+    /** A leitura em andamento deste livro. Ver `sessao.ts`. */
+    reading_session: ColumnType<SessaoGuardada | null, string | null | undefined, string | null>;
   };
   progress_entries: LinhaVersionada & {
     id: Generated<string>;
@@ -132,6 +150,15 @@ export const camposDoAssistido = [
   "deleted_at",
 ] as const;
 
-export const camposDoLivro = ["id", "version", "title", "author", "edition", "page_count"] as const;
+export const camposDoLivro = [
+  "id",
+  "version",
+  "title",
+  "author",
+  "edition",
+  "page_count",
+  "cover_id",
+  "photo_id",
+] as const;
 
 export const ativos = (contexto: Contexto) => registros(contexto).where("deleted_at", "is", null);

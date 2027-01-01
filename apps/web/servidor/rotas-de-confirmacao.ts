@@ -31,6 +31,14 @@ async function titular(pedido: Request, servico: Servico) {
   return sessao;
 }
 
+const semEnvio = () =>
+  responder(503, {
+    error: {
+      code: "sem_envio",
+      message: "Ainda não enviamos e-mail: não há como confirmar nem trocar o endereço por aqui.",
+    },
+  });
+
 export async function enviarConfirmacao(
   servico: Servico,
   conta: import("@app/base/identificadores").Id,
@@ -82,6 +90,8 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
     )
       return recusa();
     const corpo = lido.corpo;
+    // Trocar sem poder mandar o código deixaria a troca pendente para sempre.
+    if (tipo !== "confirmar" && !servico.enviarEmail) return semEnvio();
     return await comPrazoDaCopia(servico.banco, async () => {
       if (tipo === "trocar") {
         const dados = trocarEmail.safeParse(corpo);

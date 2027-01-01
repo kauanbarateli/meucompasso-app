@@ -1,10 +1,15 @@
 import { type Id, identificador } from "@app/base/identificadores";
-import { pedidoDeAutorizacao, pedidoDeCalendariosDoGoogle } from "@app/conexoes/contrato";
+import {
+  pedidoDeAutorizacao,
+  pedidoDeCalendariosDoGoogle,
+  pedidoDeChave,
+} from "@app/conexoes/contrato";
 import type { Conexoes, Fim } from "@app/conexoes/servidor";
 import { contaComAceite, type FontesDaApi, Recusa } from "@app/servidor/api";
-import { lerComSessao } from "@app/servidor/identidade";
+import { lerComSessao, type Sessao } from "@app/servidor/identidade";
 import { exigirModuloLigado } from "@app/servidor/interruptores";
 import { marcaDaSessao } from "@app/servidor/marca-da-sessao";
+import type { Canal } from "@app/servidor/modulo";
 import { SegredoIlegivel } from "@app/servidor/segredos";
 
 type Fontes = Pick<
@@ -38,6 +43,11 @@ const ERROS = {
     "Muitas tentativas de conexão em pouco tempo. Aguarde alguns minutos e tente de novo.",
   ],
   indisponivel: [503, "Não foi possível concluir agora. Tente de novo."],
+  chave_invalida: [400, "Isto não parece uma chave do serviço. Copie a chave inteira."],
+  chave_recusada: [422, "O serviço não aceitou esta chave. Gere outra e tente de novo."],
+  chave_sem_acesso: [403, "O serviço não deixou esta chave ler a sua conta."],
+  outra_conta: [409, "Esta chave é de outra conta. Use a chave da mesma conta."],
+  servico_indisponivel: [503, "O serviço não respondeu. Tente de novo em instantes."],
 } as const;
 
 const cabecalhos = () =>
@@ -88,11 +98,12 @@ export function criarRotasDeConexao({
     nome: "autorizarConexao" | "retornoConexao",
     inicio: number,
     erro: unknown,
+    canal: Canal = "web",
   ) {
     registrar({
       evento: "comando",
       nome,
-      canal: "web",
+      canal,
       codigo: "indisponivel",
       duracao_ms: Math.round(performance.now() - inicio),
       request_id: ids.novo(),
@@ -106,6 +117,25 @@ export function criarRotasDeConexao({
     const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
     if (sessao?.canal !== "web") return null;
     return { ...sessao, sessao: marca };
+  }
+
+  /**
+   * A sessão do aplicativo do próprio aparelho: nem agente, nem timbro, nem acesso delegado. Só a
+   * entrada da chave a aceita (ADR 0145).
+   */
+  const doAplicativoDoMac = (sessao: Sessao) =>
+    sessao.canal === "mac" &&
+    sessao.doAplicativo &&
+    Boolean(sessao.aparelho) &&
+    Boolean(sessao.sessao);
+
+  /** Quem cola uma chave: o navegador, pelo cookie, ou o aplicativo do Mac, pela ponte. */
+  async function sessaoDaChave(pedido: Request) {
+    if (marcaDaSessao(pedido)) return sessaoDe(pedido);
+    const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
+    return sessao && doAplicativoDoMac(sessao)
+      ? { ...sessao, sessao: sessao.sessao as string }
+      : null;
   }
 
   function conferirAceite(titular: Id) {
@@ -147,6 +177,73 @@ export function criarRotasDeConexao({
   }
 
   return {
+    async chave(pedido: Request, servico: string) {
+      const inicio = performance.now();
+      const headers = cabecalhos();
+      if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
+      let canal: Canal = "web";
+      try {
+        const inicioDaSessao = relogio.agora();
+        const sessao = await sessaoDaChave(pedido);
+        // O cookie é um só para todas as abas: a tela diz a conta. O aplicativo, sem cookie, pode
+        // omitir; se disser, tem de ser a dele.
+        const tela = pedido.headers.get("x-app-account");
+        if (!sessao || (tela === null ? sessao.canal === "web" : tela !== sessao.titular))
+          return recusar("sem_sessao", headers);
+        canal = sessao.canal;
+        await conferirAceite(sessao.titular);
+        const lido = await lerComSessao(
+          sessao,
+          relogio,
+          () => corpo(pedido),
+          (agora) => sessoes.sessaoDe(pedido, agora, { renovar: false }),
+          inicioDaSessao,
+        );
+        if (lido.sessao.canal !== canal) return recusar("sem_sessao", headers);
+        const dados = pedidoDeChave.safeParse(lido.corpo);
+        if (!dados.success) return recusar("invalido", headers);
+        await interruptores?.exigirConector(servico);
+        await exigirConexoes(sessao.titular);
+        const fim = await conexoes.conectarPorChave({
+          titular: lido.sessao.titular,
+          sessao: sessao.sessao,
+          servico,
+          chave: dados.data.chave,
+          permissoes: dados.data.permissoes,
+          reconectar: dados.data.reconectar ? identificador(dados.data.reconectar) : undefined,
+          trazer: dados.data.trazer,
+          canal,
+          async sessaoAindaVale() {
+            const atual = await sessoes.sessaoDe(pedido, relogio.agora(), { renovar: false });
+            return (
+              atual?.canal === canal &&
+              atual.titular === sessao.titular &&
+              (canal === "web" || doAplicativoDoMac(atual))
+            );
+          },
+        });
+        if (fim.situacao !== "conectada") {
+          if (fim.situacao === "limite_de_contas")
+            return Response.json(
+              {
+                error: {
+                  code: fim.situacao,
+                  message: "Você já tem três contas deste serviço. Desconecte uma para adicionar.",
+                },
+              },
+              { status: 409, headers },
+            );
+          return recusar(fim.situacao, headers);
+        }
+        gatilho?.();
+        return Response.json(fim, { headers });
+      } catch (erro) {
+        const recusa = recusaDaPessoa(erro, headers);
+        if (recusa) return recusa;
+        registrarFalha("autorizarConexao", inicio, erro, canal);
+        return recusar("indisponivel", headers);
+      }
+    },
     async abrirSeletorDrive(pedido: Request) {
       const headers = cabecalhos();
       if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);

@@ -10,6 +10,7 @@ import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
 import { POST as trocarEmail } from "../app/api/trocar-email/route.ts";
 import { POST as trocar } from "../app/api/trocar-senha/route.ts";
 import { GET as oauthGet, POST as oauthPost } from "../app/oauth/[...caminho]/route.ts";
+import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
@@ -58,7 +59,7 @@ async function conta(confirmada = true) {
     email,
     senha: SENHA,
     fuso: "UTC",
-    aceite: { privacidade: 1, termos: 1 },
+    aceite: textosAtuais(),
   });
   expect(resposta.status).toBe(200);
   const { data } = await resposta.json();
@@ -252,6 +253,33 @@ it("uma fila de pedidos anônimos não atrasa o aviso de segurança", async () =
     await montagem().assentarEntregas();
     emissao.mockRestore();
   }
+});
+
+it("o link de recuperação autoriza só sua conta mesmo com outra sessão aberta", async () => {
+  const a = await conta();
+  const b = await conta();
+  const tokenDeB = await obterLink(b.email);
+  const conferirDeB = await enviar(
+    conferir,
+    "conferir-recuperacao",
+    { token: tokenDeB },
+    a.cabecalhos,
+  );
+  expect(conferirDeB.status).toBe(200);
+  const resposta = await enviar(
+    redefinir,
+    "nova-senha",
+    { token: tokenDeB, senha: NOVA },
+    a.cabecalhos,
+  );
+  expect(resposta.status).toBe(200);
+  expect((await consultarConta(a.cabecalhos)).status).toBe(200);
+  expect((await logar(a.email, SENHA)).status).toBe(200);
+  expect((await logar(b.email, SENHA)).status).toBe(401);
+  expect((await logar(b.email, NOVA)).status).toBe(200);
+  expect(
+    (await enviar(conferir, "conferir-recuperacao", { token: tokenDeB }, a.cabecalhos)).status,
+  ).toBe(410);
 });
 
 it("o mesmo link só troca a senha uma vez, mesmo com dois pedidos juntos", async () => {

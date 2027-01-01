@@ -6,7 +6,11 @@ import {
   type PortaDeDadosDoMac,
   recusaDoPedido,
 } from "@app/cliente/mac";
-import { respostaDaCapa } from "@app/conta/contrato";
+import {
+  type DesenhoDoMenu,
+  preferenciaDoMenuDoServico,
+  respostaDaCapaDeAntes,
+} from "@app/conta/contrato";
 import { filtroDeTarefas, respostaTarefasDeHoje, tarefaPedida } from "@app/tarefas/contrato";
 import type { TarefaDoDia } from "@app/tarefas/dominio";
 import {
@@ -17,7 +21,7 @@ import {
   tarefasDoSeuDia,
 } from "@app/tarefas/local";
 import { avisoSemServico } from "@app/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const CONTRATO = "ponte-mac/v1";
 
@@ -114,7 +118,8 @@ export async function lerCapaDaCopia(canal: CanalDaPonte, conta: string) {
     !/^[A-Za-z0-9+/]+={0,2}$/.test(dado.bytes)
   )
     throw new Error("A miniatura não está disponível.");
-  const resposta = respostaDaCapa.parse({
+  // A miniatura diz só a imagem que apareceu; a escolha vem do registro deste Mac (ADR 0143).
+  const resposta = respostaDaCapaDeAntes.parse({
     id: conta,
     version: dado.version,
     cover: { image_id: dado.image_id, focus_x: dado.focus_x, focus_y: dado.focus_y },
@@ -128,6 +133,19 @@ export async function lerAreasDaCopia(canal: CanalDaPonte): Promise<string[]> {
   if (!objeto(dado) || !Array.isArray(dado.desativadas))
     throw new Error("A lista de áreas não está disponível.");
   return dado.desativadas.filter((modulo): modulo is string => typeof modulo === "string");
+}
+
+/** O menu que a tela mostrou por último, para desenhar antes de o serviço responder (ADR 0142). */
+export async function lerMenuDaCopia(canal: CanalDaPonte): Promise<DesenhoDoMenu | null> {
+  const lido = preferenciaDoMenuDoServico.safeParse(await pedir(canal, "menuLer"));
+  return lido.success ? lido.data : null;
+}
+
+export async function guardarMenuNaCopia(canal: CanalDaPonte, menu: DesenhoDoMenu): Promise<void> {
+  const { format, menu_shortcuts, collapsed_groups, summaries } = menu;
+  await pedir(canal, "menuGuardar", {
+    preferencia: { format, menu_shortcuts, collapsed_groups, summaries },
+  });
 }
 
 const CONSULTAS_LOCAIS = new Set([
@@ -247,7 +265,7 @@ export type SituacaoDaCopia =
   | { situacao: "ao_vivo" }
   | { situacao: "carregando"; aviso?: "copia_perdida" | "nova_copia" }
   | { situacao: "dados_de"; hora: Instante; fuso?: string }
-  | { situacao: "chave_bloqueada" }
+  | { situacao: "chave_bloqueada"; pendencias: number | null; recusada?: boolean }
   | { situacao: "sem_espaco" }
   | { situacao: "precisa_decisao"; pendencias: number | null; recusada?: boolean };
 
@@ -255,7 +273,6 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
   if (!objeto(valor)) return { situacao: "ao_vivo" };
   switch (valor.situacao) {
     case "sem_espaco":
-    case "chave_bloqueada":
       return { situacao: valor.situacao };
     case "carregando":
       return {
@@ -272,20 +289,21 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
           ...(typeof valor.fuso === "string" && { fuso: fuso(valor.fuso) }),
         };
       break;
-    case "precisa_decisao":
-      if (
-        valor.pendencias === null ||
-        (typeof valor.pendencias === "number" &&
-          Number.isSafeInteger(valor.pendencias) &&
-          valor.pendencias >= 0)
-      ) {
-        return {
-          situacao: "precisa_decisao",
-          pendencias: valor.pendencias,
-          ...(valor.recusada === true && { recusada: true }),
-        };
-      }
-      break;
+    case "chave_bloqueada":
+    case "precisa_decisao": {
+      // Sem uma contagem que valha, não se diz que nada ficou.
+      const pendencias =
+        typeof valor.pendencias === "number" &&
+        Number.isSafeInteger(valor.pendencias) &&
+        valor.pendencias >= 0
+          ? valor.pendencias
+          : null;
+      return {
+        situacao: valor.situacao,
+        pendencias,
+        ...(valor.recusada === true && { recusada: true }),
+      };
+    }
   }
   return { situacao: "ao_vivo" };
 }
@@ -316,13 +334,21 @@ export function sondarVoltaDaRede(consultar: () => Promise<unknown>, revalidar: 
 }
 
 export function useSituacaoDaCopia(dados: PortaDeDadosDoMac | undefined, semRede: boolean) {
+  const faltaReler = useRef(false);
   useEffect(() => {
-    if (dados && semRede) {
-      return sondarVoltaDaRede(
-        () => dados.consultar("minhaConta"),
-        () => window.dispatchEvent(new Event("focus")),
-      );
+    if (!dados) return;
+    const reler = () => {
+      faltaReler.current = false;
+      window.dispatchEvent(new Event("focus"));
+    };
+    if (semRede) {
+      faltaReler.current = true;
+      return sondarVoltaDaRede(() => dados.consultar("minhaConta"), reler);
     }
+    // Outra resposta chegou antes da sonda: o que falhou ainda precisa ser lido de novo.
+    if (!faltaReler.current) return;
+    const relogio = setTimeout(reler, 2_000);
+    return () => clearTimeout(relogio);
   }, [dados, semRede]);
   const [situacao, guardar] = useState<SituacaoDaCopia>({ situacao: "ao_vivo" });
   useEffect(() => {

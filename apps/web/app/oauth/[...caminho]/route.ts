@@ -22,6 +22,7 @@ function obterIdentidade() {
       conexoes: banco.conexoes,
       segredo,
       origem,
+      cabecalhoDeRede: process.env.CABECALHO_DE_REDE,
       ...OPCOES_DOS_CLIENTES,
       criarContaNaEntrada: () => cadastroAberto(),
     });

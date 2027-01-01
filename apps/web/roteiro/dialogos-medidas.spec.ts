@@ -2,6 +2,11 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 import { esperarAcoesRecuadas } from "./botoes-livres.ts";
 import { expect, test } from "./casca.ts";
 
+// Um pedido desviado ainda pode correr quando o caso acaba: espera antes de fechar a página.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 async function medir(janela: Locator) {
   const formulario = janela.locator(":scope > form");
   await expect(janela).toBeVisible();

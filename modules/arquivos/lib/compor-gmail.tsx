@@ -70,11 +70,14 @@ class ErroDeRascunho extends Error {}
 export function ComporGmail({
   contas,
   autorizarEnvio,
+  simulado = false,
   inicial,
   aoFechar,
 }: {
   contas: readonly { conta: string; nome: string; envioAutorizado: boolean }[];
   autorizarEnvio?: ((conexao: string) => Promise<void>) | undefined;
+  /** Nada sai de verdade. Sem isso, o envio é da conta da pessoa. */
+  simulado?: boolean;
   inicial?: Rascunho;
   aoFechar(): void;
 }) {
@@ -348,7 +351,12 @@ export function ComporGmail({
           />
         )}
         <div className="gmail-conteudo" hidden={protecao.perguntando}>
-          <p>Somente simulador. O envio precisa de autorização separada em Contas e conexões.</p>
+          <p>
+            {simulado
+              ? "Somente simulador: nada é enviado de verdade."
+              : "Envia pela sua conta do Gmail, depois de confirmado."}{" "}
+            O envio precisa de autorização separada em Contas e conexões.
+          </p>
           {carregando && <p role="status">Carregando rascunhos…</p>}
           {erro && <p role="alert">{erro}</p>}
           {saida && (
@@ -455,6 +463,12 @@ export function ComporGmail({
               )}
               {operacao.status === "proposed" && (
                 <>
+                  {operacao.reason === "rate_limited" && (
+                    <p role="alert">
+                      O Gmail pediu para esperar, e nada foi enviado. Aguarde um pouco e confirme de
+                      novo.
+                    </p>
+                  )}
                   <p>O envio não pode ser desfeito.</p>
                   <div className="gmail-acoes">
                     <Botao

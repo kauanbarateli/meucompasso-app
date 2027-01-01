@@ -136,3 +136,31 @@ it.each([
     expect(cartoes).toMatchObject([{ acaoDaFila: "recusa", aviso }]);
   }
 });
+
+it("exclusão de projeto que só espera o envio não diz que o projeto mudou", async () => {
+  const { escolhasDosProjetos } = await import("../pacote/escolhas-da-fila.ts");
+  const comum = {
+    entityId: "projeto-sintetico",
+    criadaEm: "2026-12-27T12:00:00.000Z",
+    changes: {},
+    recibo: null,
+    recusa: null,
+    atual: { version: 2, epoca: "1", fields: { name: "Nome que ninguém mudou" } },
+    partida: { version: 2, epoca: "1" },
+  };
+  const excluir = { ...comum, operationId: "exclusao", command: "excluirProjeto" };
+  for (const pendencias of [
+    [{ ...excluir, estado: "conferir" as const }],
+    [
+      { ...comum, operationId: "edicao", command: "editarProjeto", estado: "conferir" as const },
+      { ...excluir, estado: "pendente" as const },
+    ],
+  ])
+    expect(escolhasDosProjetos({ registros: [], pendencias })).toEqual([]);
+
+  // Guardada antes de a cópia ser refeita, ela não sai sozinha: a escolha continua.
+  const refeita = { ...excluir, estado: "conferir" as const, partida: { version: 2, epoca: "0" } };
+  expect(escolhasDosProjetos({ registros: [], pendencias: [refeita] })).toMatchObject([
+    { acaoDaFila: "exclusao", exclusaoOperacao: "exclusao" },
+  ]);
+});

@@ -7,11 +7,12 @@ test("resumo mostra fatura mesmo sem cartão e preserva a privacidade", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   const resumo = page.getByRole("region", { name: "Resumo do mês" });
   await expect(resumo.getByRole("heading", { name: "Fatura do cartão" })).toBeVisible();
   await expect(resumo.getByRole("heading", { name: "Saldo após a fatura" })).toBeVisible();
-  await expect(resumo.getByRole("heading", { name: /^A pagar em / })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^A pagar em / })).toBeVisible();
   await expect(
     resumo.getByRole("heading", { name: "Fatura do cartão" }).locator(".."),
   ).toContainText("R$ 0,00");
@@ -19,16 +20,29 @@ test("resumo mostra fatura mesmo sem cartão e preserva a privacidade", async ({
     resumo.getByRole("heading", { name: "Saldo após a fatura" }).locator(".."),
   ).toContainText("Sem saldo");
   const valores = resumo.locator(".financas-grande");
-  await expect(valores).toHaveCount(5);
+  await expect(valores).toHaveCount(1);
   for (const valor of await valores.all()) await expect(valor).toHaveCSS("margin-bottom", "0px");
-  const caixa = await resumo.boundingBox();
-  expect(caixa?.height).toBeLessThanOrEqual(108);
+  // A V4 troca a faixa baixa de cinco números iguais por um saldo e totais de apoio.
+  await expect(resumo.getByRole("heading", { name: "Entradas" })).toBeVisible();
+  await expect(resumo.getByRole("heading", { name: "Saídas" })).toBeVisible();
+  await expect(resumo.getByRole("heading", { name: "No mês" })).toBeVisible();
+  const alturas = await resumo.evaluate((bloco) =>
+    Array.from(
+      bloco.querySelectorAll(
+        ".financas-grande, .financas-movimento strong, .financas-fatura > div",
+      ),
+      (el) => Number.parseFloat(getComputedStyle(el).fontSize),
+    ),
+  );
+  expect(alturas).toHaveLength(6);
+  expect(alturas[0]).toBeGreaterThan(Math.max(...alturas.slice(1)));
   if (casca === "next") {
     await resumo.getByRole("button", { name: "Ocultar valores" }).click();
     await expect(resumo.getByRole("button", { name: "Mostrar valores" })).toBeVisible();
-    await expect(resumo.getByText("••••••")).toHaveCount(5);
+    await expect(resumo.getByText("••••••")).toHaveCount(6);
     for (const valor of await valores.all()) await expect(valor).toHaveCSS("margin-bottom", "0px");
-    expect((await resumo.boundingBox())?.height).toBeLessThanOrEqual(108);
+    await expect(resumo).not.toContainText("R$");
+    await expect(resumo.locator(".financas-historico")).toHaveCount(0);
   }
 });
 
@@ -40,7 +54,8 @@ test("a conta nova mostra o mês no vencimento e o botão cabe em 320", async ({
   test.skip(casca !== "next", "O registro precisa do serviço autenticado.");
   await page.setViewportSize({ width: 320, height: 900 });
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   await page.getByRole("button", { name: "Nova conta", exact: true }).click();
   const conta = page.getByRole("dialog", { name: "Adicionar conta" });
   await expect(conta.getByLabel(/^Vencimento em /)).toBeVisible();
@@ -57,6 +72,7 @@ test("a conta nova mostra o mês no vencimento e o botão cabe em 320", async ({
   await conta.getByLabel(/^Vencimento em /).fill(hoje);
   await conta.getByRole("button", { name: "Salvar conta" }).click();
   await expect(conta).toBeHidden();
+  await expect(page.getByRole("button", { name: "Ver mês" })).toHaveCount(0);
   await page
     .getByRole("button", { name: /Conta sintética/ })
     .first()
@@ -76,7 +92,8 @@ test("a conta nova mostra o mês no vencimento e o botão cabe em 320", async ({
 test("cabeçalho cabe em 320 com espaço para o sino da casca", async ({ app, page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   await page.locator('summary[aria-label="Outras opções de criação"]').click();
   const direita = await page.locator(".financas-cabecalho").evaluate((cabecalho) => {
     const lugar = cabecalho.querySelector(".financas-cabecalho-acoes");
@@ -99,7 +116,8 @@ test("cabeçalho cabe em 320 com espaço para o sino da casca", async ({ app, pa
 test("resumo usa a fatura real e o saldo depois dela", async ({ app, page, casca }) => {
   test.skip(casca !== "next", "O cartão precisa do serviço autenticado.");
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Banco sintético");
@@ -141,7 +159,8 @@ test("resumo usa a fatura real e o saldo depois dela", async ({ app, page, casca
 test("compara gastos da semana atual e anterior e mostra o mês", async ({ app, page, casca }) => {
   test.skip(casca !== "next", "Os lançamentos precisam do serviço autenticado.");
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {
     headers: app.cabecalhos(),
   });
@@ -175,10 +194,11 @@ test("o cabeçalho de Contas usa ícones em linha e conserva a navegação por m
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   const contas = page.locator(".financas-do-mes");
   // O bloco também traz "Previsão de <mês>".
-  const titulo = contas.getByRole("heading", { name: /^Contas de / });
+  const titulo = contas.getByRole("heading", { name: /^A pagar em / });
   const anterior = contas.getByRole("button", { name: "Mês anterior", exact: true });
   const seguinte = contas.getByRole("button", { name: "Mês seguinte", exact: true });
   const adicionar = contas.getByRole("button", { name: "Adicionar conta a pagar", exact: true });
@@ -210,23 +230,26 @@ test("as colunas de Finanças não deixam vão e as ações de Lançamentos têm
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   const gastos = page.locator(".gastos");
   await expect(gastos.getByText("Nenhum gasto neste período.", { exact: false })).toBeVisible();
   const lancamentos = page.locator(".financas-lancamentos");
   const importar = lancamentos.getByRole("button", { name: "Importar extrato", exact: true });
-  const novo = lancamentos.getByRole("button", { name: "Novo lançamento", exact: true });
+  const novo = page
+    .locator(".financas-cabecalho")
+    .getByRole("button", { name: "Novo lançamento", exact: true });
   await expect(novo).toBeVisible();
-  const [gastoBox, lancamentoBox, importarBox, novoBox] = await Promise.all([
-    gastos.boundingBox(),
+  const [saldoBox, lancamentoBox, importarBox, novoBox] = await Promise.all([
+    page.locator(".financas-resumo").boundingBox(),
     lancamentos.boundingBox(),
     importar.boundingBox(),
     novo.boundingBox(),
   ]);
-  if (!gastoBox || !lancamentoBox || !importarBox || !novoBox)
+  if (!saldoBox || !lancamentoBox || !importarBox || !novoBox)
     throw new Error("Blocos incompletos.");
-  expect(lancamentoBox.y - (gastoBox.y + gastoBox.height)).toBeLessThanOrEqual(20);
-  expect(novoBox.x - (importarBox.x + importarBox.width)).toBeGreaterThanOrEqual(7);
+  expect(lancamentoBox.y - (saldoBox.y + saldoBox.height)).toBeCloseTo(40, 0);
+  expect(importarBox.y - (novoBox.y + novoBox.height)).toBeGreaterThanOrEqual(7);
 });
 
 test("os controles de Contas continuam acessíveis sem transbordar em 320", async ({
@@ -235,7 +258,8 @@ test("os controles de Contas continuam acessíveis sem transbordar em 320", asyn
 }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await app.abrir();
-  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Finanças", exact: true }).click();
   const contas = page.locator(".financas-do-mes");
   const anterior = contas.getByRole("button", { name: "Mês anterior", exact: true });
   const seguinte = contas.getByRole("button", { name: "Mês seguinte", exact: true });
@@ -257,4 +281,34 @@ test("os controles de Contas continuam acessíveis sem transbordar em 320", asyn
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(320);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("conta em outro mês oferece abrir o mês do vencimento", async ({ app, page, casca }) => {
+  test.skip(casca !== "next", "O registro precisa do serviço autenticado.");
+  await app.abrir();
+  const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {
+    headers: app.cabecalhos(),
+  });
+  const hoje: string = (await resposta.json()).data.hoje;
+  const data = new Date(`${hoje.slice(0, 7)}-01T12:00:00Z`);
+  data.setUTCMonth(data.getUTCMonth() + 1);
+  const vencimento = data.toISOString().slice(0, 10);
+  const mes = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(data);
+  await page.goto("/financas");
+  await page.getByRole("button", { name: "Nova conta", exact: true }).click();
+  const janela = page.getByRole("dialog", { name: "Adicionar conta" });
+  await janela.getByLabel("Nome da conta").fill("Conta de outro mês");
+  await janela.getByLabel("Valor em R$").fill("10,00");
+  await janela.getByLabel(/^Vencimento/).fill(vencimento);
+  await janela.getByRole("button", { name: "Salvar conta" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: `Conta salva em ${mes}.` }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ver mês" }).click();
+  await expect(page.getByRole("button", { name: /Conta de outro mês/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver mês" })).toHaveCount(0);
 });

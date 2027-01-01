@@ -77,7 +77,11 @@ test("cadastro de vídeo protege as quatro saídas e as escolhas ao lado do text
   app,
 }) => {
   await app.abrir();
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await page.getByRole("button", { name: "Adicionar filme ou série" }).click();
   const janela = page.getByRole("dialog", { name: "Adicionar filme ou série" });
   await janela.getByLabel("Tipo").selectOption("film");
@@ -97,7 +101,11 @@ test("progresso e edição de vídeo preservam valor inválido e o passo de excl
   app,
 }) => {
   await app.abrir();
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await video(page, "Filme sintético", "film");
   await page.getByRole("button", { name: "Atualizar progresso de Filme sintético" }).click();
   const progresso = page.getByRole("dialog", { name: "Atualizar progresso" });
@@ -119,7 +127,11 @@ test("progresso e edição de vídeo preservam valor inválido e o passo de excl
 
 test("fim de temporada protege a quantidade digitada", async ({ page, app }) => {
   await app.abrir();
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await video(page, "Série sintética", "series");
   await page.getByRole("button", { name: "Marcar episódio 1 como visto" }).click();
   const janela = page.getByRole("dialog", { name: "Fim da 1ª temporada" });
@@ -135,11 +147,16 @@ test("vínculo de nota conserva escolha e página após a fonte mudar", async ({
 }) => {
   test.skip(casca !== "next", "a nota é criada no serviço local");
   await app.abrir();
-  await page.getByRole("link", { name: "Notas", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page.locator("#menu-destinos").getByRole("link", { name: "Notas", exact: true }).click();
   await page.getByRole("button", { name: "Nova nota", exact: true }).click();
   await page.getByRole("textbox", { name: "Título" }).fill("Nota sintética");
   await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await livro(page);
   await page.getByRole("button", { name: "Notas de Livro sintético" }).click();
   const janela = page.getByRole("dialog", { name: "Notas de Livro sintético" });
@@ -169,7 +186,11 @@ test("falha da releitura da estante não desmonta o progresso de vídeo", async 
 }) => {
   test.skip(casca !== "next", "a releitura é interceptada na API local");
   await app.abrir();
-  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  await page
+    .locator("#menu-destinos")
+    .getByRole("link", { name: "Biblioteca", exact: true })
+    .click();
   await video(page, "Filme de releitura", "film");
   await page.getByRole("button", { name: "Atualizar progresso de Filme de releitura" }).click();
   const janela = page.getByRole("dialog", { name: "Atualizar progresso" });

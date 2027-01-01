@@ -14,7 +14,7 @@ const LONGO = "Ler vinte páginas antes de dormir";
 
 const rotina = (page: Page) =>
   page.locator("section", {
-    has: page.getByRole("heading", { name: "Rotina da semana", exact: true }),
+    has: page.getByRole("heading", { name: "Esta semana", exact: true }),
   });
 
 async function criar(page: Page, nome: string) {
@@ -94,12 +94,14 @@ test("capturas da linha da marca sem confirmação", async ({ page, app, casca }
         () => document.activeElement instanceof HTMLElement && document.activeElement.blur(),
       );
       await fotografar(page, largura, `linha-${tema}-${largura}.png`);
+      // A auditoria mede :focus-visible. O clique usado na preparação não liga o anel.
+      await page.keyboard.press("Tab");
       achados.push({ onde: `linha ${tema} ${largura}`, problemas: await auditarPagina(page) });
 
-      await primeira.getByRole("button", { name: "Descartar a marca" }).click();
+      await primeira.getByRole("button", { name: "Descartar a marca" }).press("Enter");
       await fotografar(page, largura, `linha-pergunta-${tema}-${largura}.png`);
       achados.push({ onde: `pergunta ${tema} ${largura}`, problemas: await auditarPagina(page) });
-      await primeira.getByRole("button", { name: "Voltar" }).click();
+      await primeira.getByRole("button", { name: "Voltar" }).press("Enter");
     }
   }
   expect(achados.filter(({ problemas }) => problemas.length)).toEqual([]);
