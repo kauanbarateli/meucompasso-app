@@ -1,0 +1,9 @@
+{
+  "response_type": "code",
+  "client_id": "app-mac",
+  "redirect_uri": "http://127.0.0.1:43000/retorno",
+  "scope": "openid offline_access",
+  "state": "estado-sintetico",
+  "code_challenge": "w1TpKUdYE9hUAcNSeeSRFioHDxfUxuHho_JHAfZ_vDM",
+  "code_challenge_method": "S256"
+}
