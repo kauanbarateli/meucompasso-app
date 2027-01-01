@@ -1,0 +1,17 @@
+# MindSail local para Mac
+
+O alvo `AppLocal` usa o nome de `produto.json`. O identificador fixo é `br.mindsail.mac`. A montagem confere o resumo do identificador e para se uma mudança de marca tentaria mudar o contêiner. Não use os instaladores do app conectado. Esta montagem não instala, não registra links, não pede conta e não usa o serviço de atualização. O WebKit precisou da permissão de cliente do sandbox para abrir a página (ADR 0152). A janela usa os arquivos incluídos no app e armazenamento temporário do WebKit. O banco fica em Application Support, na pasta `br.mindsail.mac.dados` do contêiner novo.
+
+## Encaixe de Tarefas
+
+Em `pagina/principal.tsx`, conserve o aviso de tema e substitua o exemplo pela `TelaLocal` de `../tela`. Instancie uma vez `localStore(undefined, onIssue)` de `./armazem.ts` e entregue como `armazem` a `abrirDadosLocais` do MS-80. Entregue a porta resultante à tela em `dados`. O identificador local é estável, sem login. A lista de áreas, o relógio e o fuso ficam na montagem do executor, fora do Swift.
+
+`onIssue` recebe `chave_perdida`, `banco_ilegivel` ou `versao_mais_nova` antes de o executor normalizar a falha de disco. Passe esse código para `TelaLocal` em `falha`. Não crie um banco alternativo. Erros de gravação sem confirmação exigem releitura. Uma revisão velha recebe `copia_mudou`.
+
+`motorLer` e `motorGravar` continuam em `ponte-mac/v1`. O app local chama o mesmo leitor de páginas e a mesma transação do armazém antigo. Não há cópia de área nem sessão de sincronização. A ponte de tema só altera a janela. Navegações são restritas ao documento principal, e a política de conteúdo de `Pacote` também restringe os recursos.
+
+## Provas
+
+Use uma fotografia do commit por `enviar-provas` com rótulo `so-mac-testes-app-local-...` no Mac do GitHub. O teste em `apps/mac/tests/app-local.test.ts` executa `provar.sh`. O passo posterior confere novamente o manifesto e a soma antes de entregar o artefato `app-local` por três dias. Descompacte o artefato para obter `MindSail.zip`, `SHA256.txt` e `provas.txt`. Confira com `shasum -a 256 -c SHA256.txt`. A assinatura é local, sem notarização.
+
+O roteiro `Provas/check.js` só entra na montagem com `PROVA_LOCAL`, de identidade terminada em `.prova`. Para o MS-82, adapte ali a criação e a leitura do exemplo à nova página. O teste usa o mesmo caminho para as duas versões. A interrupção força a escrita das páginas alteradas antes de SIGKILL, depois de 40 confirmações e antes do COMMIT seguinte. A versão de entrega é recompilada sem o roteiro e sem o ponto de interrupção. O ZIP é extraído, comparado e a assinatura é verificada de novo.
