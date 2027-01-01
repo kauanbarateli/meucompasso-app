@@ -1,0 +1,8 @@
+provas/so-mac-swift-ms83linha-antes (bbe23f5d268c528519f9cb12f91a7b684b235817): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 259 s, 543 passaram, 2 falharam, 2 pulados
+  DadosLocaisTests.PaginationTests › testOversizedConnectedRowKeepsNextPage
+  DadosLocaisTests.PaginationTests › testOversizedLocalRowKeepsNextPage
+  BancoLocal.swift:165: error: -[DadosLocaisTests.PaginationTests testOversizedConnectedRowKeepsNextPage] : failed: caught error: "linhaInvalida"
+  BancoLocal.swift:165: error: -[DadosLocaisTests.PaginationTests testOversizedLocalRowKeepsNextPage] : failed: caught error: "linhaInvalida"
