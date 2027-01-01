@@ -1,0 +1,71 @@
+#!/bin/bash
+set -euo pipefail
+[[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == macOS && "$1" == "$RUNNER_TEMP/entrega" ]] || exit 64
+cd "$(dirname "$0")/../../.."
+out="$1"
+name=$(plutil -extract name raw produto.json)
+# O Vitest já montou a prova. O passo de entrega só aceita o ZIP conferido.
+if [[ -e "$RUNNER_TEMP/local-ok" ]]; then
+  cd "$out"
+  shasum -a 256 -c SHA256.txt
+  cmp provas.txt "$RUNNER_TEMP/local-ok"
+  exit
+fi
+work=$(mktemp -d "$RUNNER_TEMP/local.XXXXXX")
+log="$work/build.log"
+cp apps/mac/identidade.json "$work/before.json"
+diagnose() {
+  echo "Falhou na linha $1."
+  grep -Em2 'error:|Error:|fatal:|failed|error during' "$log" || tail -4 "$log"
+}
+trap 'diagnose $LINENO' ERR
+pnpm --filter @app/mac exec vite build --config vite.local.ts > "$log" 2>&1
+test -s dist/mac/local/licencas.txt
+app="$work/prova/$name.app"
+binary="$app/Contents/MacOS/AppLocal"
+run() { python3 apps/mac/local/Provas/window.py "$binary" "$1" >> "$work/steps"; }
+verify() {
+  codesign --verify --deep --strict "$1"
+  [[ $(lipo -archs "$1/Contents/MacOS/AppLocal") = arm64 ]]
+  codesign -d --entitlements - --xml "$1" >"$work/rights" 2>"$work/verify.log"
+  python3 - "$work/rights" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    if plistlib.load(f) != {"com.apple.security.app-sandbox": True}:
+        raise SystemExit("permissões inesperadas")
+PY
+}
+for v in 1 2; do
+  bash apps/mac/local/montar.sh "$work" "$v" prova >"$log" 2>&1
+  verify "$app"
+  codesign --display --verbose=4 "$app" 2>"$work/sig"
+  grep '^CDHash=' "$work/sig" >> "$work/hashes"
+  if [[ $v = 1 ]]; then
+    run first
+    mv "$app" "$work/Anterior.app"
+  else
+    [[ $(sort -u "$work/hashes" | wc -l) -eq 2 ]]
+    run update
+    run network
+    run interrupt
+    run recover
+  fi
+done
+bash apps/mac/local/montar.sh "$work" 2 release >"$log" 2>&1
+release="$work/release/$name.app"
+verify "$release"
+[[ ! -e "$release/Contents/Resources/check.js" ]]
+cmp apps/mac/identidade.json "$work/before.json"
+diff -qr "$app/Contents/Resources/pagina" "$release/Contents/Resources/pagina"
+ditto -c -k --keepParent "$release" "$work/$name.zip"
+ditto -x -k "$work/$name.zip" "$work/reopened"
+verify "$work/reopened/$name.app"
+diff -qr "$release" "$work/reopened/$name.app"
+echo "OK sandbox arm64 zip" >> "$work/steps"
+mkdir "$out"
+cp "$work/$name.zip" "$out/"
+cp "$work/steps" "$out/provas.txt"
+cd "$out"
+shasum -a 256 "$name.zip" provas.txt > SHA256.txt
+cp provas.txt "$RUNNER_TEMP/local-ok"
+cat provas.txt SHA256.txt
