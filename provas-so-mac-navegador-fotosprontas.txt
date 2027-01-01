@@ -1,0 +1,8 @@
+provas/so-mac-navegador-fotosprontas (729d57b5e309150db0d38074b9db9cd896cea32b): VERMELHO
+minutos: 42
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 304 s, 219 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 809 s, 560 passaram, 0 falharam, 742 pulados
+roteiro-mac-webkit: success, 1268 s, 559 passaram, 0 falharam, 743 pulados
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
