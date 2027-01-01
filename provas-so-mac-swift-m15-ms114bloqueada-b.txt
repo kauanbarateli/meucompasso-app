@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-ms114bloqueada-b (372db222d96fa28e54bcab345d02f3cfc3bb6671): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 222 s, 568 passaram, 0 falharam, 7 pulados
