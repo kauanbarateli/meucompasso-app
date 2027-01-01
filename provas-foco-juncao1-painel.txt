@@ -1,0 +1,4 @@
+provas/foco-juncao1-painel (7abf2254a9a9c8fcaf67bb93131b1463bd2a169f): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 234 s, 40 passaram, 0 falharam, 0 pulados
