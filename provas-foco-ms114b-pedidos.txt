@@ -1,0 +1,4 @@
+provas/foco-ms114b-pedidos (e70110f00627cfbfd801805a18a813186ba86d2a): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 17 s, 30 passaram, 0 falharam, 7 pulados
