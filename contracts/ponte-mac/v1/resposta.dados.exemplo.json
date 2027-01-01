@@ -1,0 +1,11 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": true,
+  "data": {
+    "hoje": "2026-03-16",
+    "fuso": "America/Sao_Paulo",
+    "tarefas": [],
+    "abertas": 0,
+    "concluidas": 0
+  }
+}
