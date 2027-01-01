@@ -48,7 +48,7 @@ test("grava com 10 mil tarefas e 10 mil registros de outra área", async () => {
     if (!app) throw Error("O pacote não foi montado");
     binary = join(dir, app, "Contents/MacOS/AppLocal");
     linhas.push(`máquina: ${run("sysctl", ["-n", "machdep.cpu.brand_string"])}`);
-    for (const mode of ["first", "seed", "tempo", "notas", "tempo"]) await passo(mode);
+    for (const mode of ["first", "seed", "tempo", "notas", "tempo", "tempo", "tempo", "tempo"]) await passo(mode);
   } catch (error) {
     linhas.push(`erro: ${String(error).slice(-600)}`);
     throw error;
