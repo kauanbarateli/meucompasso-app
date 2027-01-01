@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "consultar",
+  "name": "listaDeTarefas",
+  "params": {
+    "status": "deleted"
+  }
+}
