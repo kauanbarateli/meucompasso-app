@@ -1,0 +1,512 @@
+/** Cadernos e notas em arquivos `.md`, sobre uma pasta em memória. Só dados inventados. */
+import { randomFillSync } from "node:crypto";
+import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
+import { relogioControlado } from "@app/base/relogio";
+import { fuso, instante } from "@app/base/tempo";
+import { type Comando, criarOperacao, FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
+import { abrirDadosLocais } from "@app/cliente/local";
+import { notasDoMac } from "@app/cliente/mac";
+import { describe, expect, it, vi } from "vitest";
+import { armazemDoMac } from "../../../packages/sync/tests/armazem-do-mac.ts";
+import {
+  respostaCadernos,
+  respostaExcluidas,
+  respostaNota,
+  respostaNotas,
+  respostaVersoes,
+} from "../contrato.ts";
+import { documentoDoTexto, escreverDocumento } from "../dominio.ts";
+import { montarAreaDeNotas } from "../local.ts";
+import { pastaEmMemoria } from "./pasta-em-memoria.ts";
+import { ponteEmMemoria } from "./ponte-em-memoria.ts";
+
+const AGORA = "2026-03-16T14:00:00.000Z";
+
+function aparelho(pasta = pastaEmMemoria(), disco = armazemDoMac()) {
+  const relogio = relogioControlado(instante(AGORA));
+  const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
+  /** Cada chamada é o app aberto de novo, sobre a mesma pasta e o mesmo banco. */
+  const abrir = () =>
+    abrirDadosLocais({
+      conta: "neste-mac",
+      armazem: disco.porta,
+      areas: [],
+      deFora: [montarAreaDeNotas(pasta.porta)],
+      relogio,
+      fuso: () => fuso("America/Sao_Paulo"),
+    });
+  const operacao = (
+    command: string,
+    entity_id: string,
+    observed_version: number | null,
+    changes: Record<string, unknown> = {},
+  ) =>
+    criarOperacao(
+      {
+        command,
+        entity_id,
+        observed_version,
+        changes: Object.fromEntries(
+          Object.entries(changes).map(([nome, next]) => [nome, { next }]),
+        ) as Comando["changes"],
+      },
+      { ids, relogio },
+    );
+  const enviar = (porta: PortaDeDados, ...pedido: Parameters<typeof operacao>) =>
+    porta.enviar(operacao(...pedido));
+  async function criar(porta: PortaDeDados, titulo: string, texto: string, caderno?: string) {
+    const id = ids.novo();
+    const recibo = await enviar(porta, "criarNota", id, null, {
+      title: titulo,
+      content: documentoDoTexto(texto),
+      notebook_id: caderno ?? null,
+    });
+    expect(recibo).toMatchObject({ result: "applied", version: 1 });
+    return id;
+  }
+  async function criarCaderno(porta: PortaDeDados, nome: string) {
+    const id = ids.novo();
+    const recibo = await enviar(porta, "criarCaderno", id, null, { name: nome });
+    expect(recibo).toMatchObject({ result: "applied", version: 1 });
+    return id;
+  }
+  return { pasta, disco, ids, abrir, operacao, enviar, criar, criarCaderno };
+}
+
+const lista = async (porta: PortaDeDados, filtro: Record<string, string> = {}) =>
+  respostaNotas.parse(await porta.consultar("notas", filtro)).items;
+const titulos = async (porta: PortaDeDados) =>
+  (await lista(porta)).map((nota) => nota.title).sort();
+const ler = async (porta: PortaDeDados, id: string) =>
+  respostaNota.parse(await porta.consultar("nota", { id }));
+const cadernos = async (porta: PortaDeDados) =>
+  respostaCadernos.parse(await porta.consultar("cadernos"));
+const excluidas = async (porta: PortaDeDados) =>
+  respostaExcluidas.parse(await porta.consultar("notasExcluidas")).items;
+
+const documento = (conteudo: string | null) => JSON.parse(conteudo ?? "null");
+const texto = (corrido: string) => documento(documentoDoTexto(corrido));
+const arquivo = (id: string, corpo: string) =>
+  `---\nid: ${id}\ncriada: ${AGORA}\n---\n\n${corpo}\n`;
+
+describe("Notas em arquivos", () => {
+  it("cria, lê, salva, renomeia e arquiva: o arquivo é a nota", async () => {
+    const { pasta, abrir, enviar, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Lista da feira", "Duas dúzias de ovos");
+    expect(pasta.caminhos()).toEqual(["Lista da feira.md"]);
+    expect(pasta.texto("Lista da feira.md")).toBe(arquivo(id, "Duas dúzias de ovos"));
+
+    const lida = await ler(porta, id);
+    expect(lida).toMatchObject({ title: "Lista da feira", version: 1, notebook_id: null });
+    expect(documento(lida.content)).toEqual(texto("Duas dúzias de ovos"));
+    expect(lida.somente_leitura).toBeUndefined();
+
+    const salvo = await enviar(porta, "salvarNota", id, 1, {
+      content: documentoDoTexto("Uma dúzia só"),
+    });
+    expect(salvo).toMatchObject({ result: "applied", version: 2 });
+    expect(pasta.texto("Lista da feira.md")).toBe(arquivo(id, "Uma dúzia só"));
+
+    const renomeada = await enviar(porta, "salvarNota", id, 2, { title: "Feira de sábado" });
+    expect(renomeada).toMatchObject({ result: "applied", version: 3 });
+    expect(pasta.caminhos()).toEqual(["Feira de sábado.md"]);
+
+    await enviar(porta, "organizarNota", id, 3, { archived: true });
+    expect(pasta.texto("Feira de sábado.md")).toContain("\narquivada: true\n");
+    expect(await lista(porta)).toEqual([]);
+    expect(await lista(porta, { archived: "true" })).toMatchObject([{ id, version: 4 }]);
+
+    await enviar(porta, "organizarNota", id, 4, { archived: false });
+    expect(pasta.texto("Feira de sábado.md")).toBe(arquivo(id, "Uma dúzia só"));
+    expect(await lista(porta)).toMatchObject([{ id, version: 5 }]);
+  });
+
+  it("mostra o que já estava na pasta e só mexe quando a pessoa edita", async () => {
+    const { pasta, abrir, enviar } = aparelho();
+    const antigo = "---\ntags:\n  - casa\naliases: [vidro]\n---\n\nTrocar o vidro\n";
+    pasta.porFora.escrever("Oficina/Janela.md", antigo);
+    pasta.porFora.escrever(".obsidian/ajustes.md", "Não é nota");
+    pasta.porFora.escrever("anexo.txt", "Nem isto");
+    const porta = abrir();
+
+    const [nota, ...outras] = await lista(porta);
+    expect(outras).toEqual([]);
+    expect(nota).toMatchObject({ title: "Janela", notebook_name: "Oficina" });
+    expect((await cadernos(porta)).items).toMatchObject([{ name: "Oficina", total: 1 }]);
+    const id = nota?.id as string;
+    expect(documento((await ler(porta, id)).content)).toEqual(texto("Trocar o vidro"));
+    expect(pasta.escritas).toEqual([]);
+
+    await enviar(porta, "salvarNota", id, 1, { content: documentoDoTexto("Trocar o vidro hoje") });
+    expect(pasta.texto("Oficina/Janela.md")).toBe(
+      `---\ntags:\n  - casa\naliases: [vidro]\nid: ${id}\ncriada: ${AGORA}\n---\n\nTrocar o vidro hoje\n`,
+    );
+  });
+
+  it("abre só para leitura o que o editor não conhece e o arquivo grande demais", async () => {
+    const { pasta, abrir, enviar } = aparelho();
+    const tabela = "| peça | medida |\n| --- | --- |\n| porta | 80 |\n";
+    const grande = "linha inventada\n\n".repeat(40_000);
+    pasta.porFora.escrever("Medidas.md", tabela);
+    pasta.porFora.escrever("Enorme.md", grande);
+    const porta = abrir();
+    const porTitulo = new Map((await lista(porta)).map((n) => [n.title, n.id]));
+    const medidas = porTitulo.get("Medidas") as string;
+
+    const lida = await ler(porta, medidas);
+    expect(lida.somente_leitura).toBe("markdown");
+    expect(lida.content).toBe(escreverDocumento([{ type: "code", text: tabela }]));
+    expect((await ler(porta, porTitulo.get("Enorme") as string)).somente_leitura).toBe("grande");
+
+    for (const [comando, mudanca] of [
+      ["salvarNota", { content: documentoDoTexto("Por cima") }],
+      ["salvarNota", { title: "Outro nome" }],
+      ["organizarNota", { archived: true }],
+    ] as const) {
+      expect(await enviar(porta, comando, medidas, 1, mudanca)).toMatchObject({
+        result: "rejected",
+        code: "somente_leitura",
+      });
+    }
+    expect(pasta.texto("Medidas.md")).toBe(tabela);
+    expect(pasta.texto("Enorme.md")).toBe(grande);
+    expect(pasta.escritas).toEqual([]);
+  });
+
+  it("dá o caminho do arquivo só de leitura, mesmo quando o título não é o nome", async () => {
+    const { pasta, abrir, criar } = aparelho();
+    const tabela = "| peça | medida |\n| --- | --- |\n| porta | 80 |\n";
+    const cabecalho = '---\ntitulo: "Peças: porta"\n---\n\n';
+    pasta.porFora.escrever("Oficina/Peças- porta.md", `${cabecalho}${tabela}`);
+    const porta = abrir();
+    const [parada] = await lista(porta);
+
+    expect(await ler(porta, parada?.id as string)).toMatchObject({
+      title: "Peças: porta",
+      somente_leitura: "markdown",
+      caminho: "Oficina/Peças- porta.md",
+    });
+
+    const editavel = await criar(porta, "Lista", "Texto comum");
+    expect((await ler(porta, editavel)).caminho).toBeUndefined();
+  });
+
+  it("guarda à parte o texto quando o arquivo mudou por fora, numa cópia só", async () => {
+    const { pasta, ids, abrir, operacao, enviar, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Diário", "Primeira versão");
+    pasta.porFora.escrever("Diário.md", arquivo(id, "Escrito em outro app"));
+
+    const pedido = operacao("salvarNota", id, 1, {
+      content: documentoDoTexto("Escrito no app"),
+    });
+    const recibo = await porta.enviar(pedido);
+    expect(recibo).toMatchObject({ result: "conflict", code: "guardada_a_parte", version: 2 });
+    expect(recibo.message).toContain('"Diário (cópia de conflito)"');
+    expect(await porta.enviar(pedido)).toEqual(recibo);
+    expect(pasta.texto("Diário.md")).toBe(arquivo(id, "Escrito em outro app"));
+    expect(pasta.caminhos()).toEqual(["Diário (cópia de conflito).md", "Diário.md"]);
+    expect(pasta.texto("Diário (cópia de conflito).md")).toContain("Escrito no app");
+
+    // O que a tela ainda tinha vai para a mesma cópia.
+    const resto = await enviar(porta, "guardarVersaoDaNota", ids.novo(), null, {
+      note_id: id,
+      title: "Diário",
+      content: documentoDoTexto("Escrito no app, e mais um pouco"),
+    });
+    expect(resto).toMatchObject({ result: "applied" });
+    expect(pasta.caminhos()).toEqual(["Diário (cópia de conflito).md", "Diário.md"]);
+    expect(pasta.texto("Diário (cópia de conflito).md")).toContain("e mais um pouco");
+    expect(await titulos(porta)).toEqual(["Diário", "Diário (cópia de conflito)"]);
+
+    const versoes = respostaVersoes.parse(await porta.consultar("versoesDaNota", { id }));
+    expect(versoes.items).toEqual([]);
+    expect(documento(versoes.nota?.content ?? null)).toEqual(texto("Escrito em outro app"));
+  });
+
+  it("segue o arquivo renomeado ou apagado por fora, sem trazer de volta", async () => {
+    const { pasta, abrir, enviar, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Receita", "Bolo de fubá");
+
+    pasta.porFora.mover("Receita.md", "Doces/Receita de bolo.md");
+    expect(await lista(porta)).toMatchObject([
+      { id, version: 1, title: "Receita de bolo", notebook_name: "Doces" },
+    ]);
+
+    pasta.porFora.apagar("Doces/Receita de bolo.md");
+    expect(await lista(porta)).toEqual([]);
+    expect((await cadernos(porta)).items).toEqual([]);
+    expect(pasta.caminhos()).toEqual([]);
+
+    // Quem ainda estava escrevendo não perde o texto.
+    const recibo = await enviar(porta, "salvarNota", id, 1, {
+      content: documentoDoTexto("Bolo de milho"),
+    });
+    expect(recibo).toMatchObject({ result: "conflict", code: "guardada_a_parte" });
+    expect(await titulos(porta)).toEqual(["Receita de bolo (cópia de conflito)"]);
+  });
+
+  it("põe o que o nome não aceita no cabeçalho e numera o nome repetido", async () => {
+    const { pasta, ids, abrir, enviar, criar } = aparelho();
+    const porta = abrir();
+    const barras = await criar(porta, "a/b: c", "x");
+    await criar(porta, "Nota", "um");
+    await criar(porta, "Nota", "dois");
+    const semNome = await criar(porta, "", "sem título ainda");
+
+    expect(pasta.caminhos()).toEqual(["Nota 2.md", "Nota.md", "Sem título.md", "a-b- c.md"]);
+    expect(await titulos(porta)).toEqual(["", "Nota", "Nota 2", "a/b: c"]);
+    expect(pasta.texto("a-b- c.md")).toContain('\ntitulo: "a/b: c"\n');
+    expect((await ler(porta, barras)).title).toBe("a/b: c");
+
+    await enviar(porta, "salvarNota", semNome, 1, { title: "Agora com nome" });
+    expect(pasta.texto("Agora com nome.md")).toBe(arquivo(semNome, "sem título ainda"));
+
+    expect(
+      await enviar(porta, "criarNota", ids.novo(), null, {
+        title: "",
+        content: escreverDocumento([]),
+        notebook_id: null,
+      }),
+    ).toMatchObject({ result: "rejected", code: "nota_vazia" });
+  });
+
+  it("exclui para .excluidas, restaura e só apaga quando a pessoa esvazia", async () => {
+    const { pasta, ids, abrir, enviar, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Velha", "um rascunho");
+
+    expect(await enviar(porta, "excluirNota", id, 1)).toMatchObject({ version: 2 });
+    expect(pasta.caminhos()).toEqual([".excluidas/Velha.md"]);
+    expect(await lista(porta)).toEqual([]);
+    expect(await excluidas(porta)).toMatchObject([
+      { id, title: "Velha", deleted_at: AGORA, notebook_name: null },
+    ]);
+
+    expect(await enviar(porta, "restaurarNota", id, 2, { deleted: false })).toMatchObject({
+      version: 3,
+    });
+    expect(pasta.caminhos()).toEqual(["Velha.md"]);
+
+    await enviar(porta, "excluirNota", id, 3);
+    const outra = await criar(porta, "Velha", "outra");
+    await enviar(porta, "excluirNota", outra, 1);
+    expect(pasta.caminhos()).toEqual([".excluidas/Velha 2.md", ".excluidas/Velha.md"]);
+
+    const esvaziar = await enviar(porta, "esvaziarNotasExcluidas", ids.novo(), null);
+    expect(esvaziar).toMatchObject({ result: "applied" });
+    expect(pasta.caminhos()).toEqual([]);
+    expect(await excluidas(porta)).toEqual([]);
+  });
+
+  it("guarda cada caderno numa subpasta: mover, renomear e excluir", async () => {
+    const { pasta, abrir, enviar, criar, criarCaderno } = aparelho();
+    const porta = abrir();
+    const casa = await criarCaderno(porta, "Casa");
+    const segunda = await criarCaderno(porta, "Casa");
+    const id = await criar(porta, "Tintas", "branco", casa);
+    expect(pasta.caminhos()).toEqual(["Casa/Tintas.md"]);
+
+    await enviar(porta, "organizarNota", id, 1, { notebook_id: segunda });
+    expect(pasta.caminhos()).toEqual(["Casa 2/Tintas.md"]);
+    // O caderno que ficou vazio continua.
+    expect((await cadernos(porta)).items.map((c) => c.total).sort()).toEqual([0, 1]);
+
+    expect(await enviar(porta, "renomearCaderno", segunda, 1, { name: "Lar" })).toMatchObject({
+      result: "applied",
+      version: 2,
+    });
+    expect(pasta.caminhos()).toEqual(["Lar/Tintas.md"]);
+
+    await enviar(porta, "excluirCaderno", segunda, 2, { deleted: true, notes_to: "quick" });
+    expect(pasta.caminhos()).toEqual(["Tintas.md"]);
+    await enviar(porta, "organizarNota", id, 2, { notebook_id: casa });
+    await enviar(porta, "excluirCaderno", casa, 1, { deleted: true, notes_to: "trash" });
+    expect(pasta.caminhos()).toEqual([".excluidas/Tintas.md"]);
+    expect((await cadernos(porta)).items).toEqual([]);
+  });
+
+  it("termina de renomear o caderno que uma queda deixou no meio", async () => {
+    const { pasta, abrir, operacao, criar, criarCaderno } = aparelho();
+    const porta = abrir();
+    const casa = await criarCaderno(porta, "Casa");
+    await criar(porta, "Um", "um", casa);
+    await criar(porta, "Dois", "dois", casa);
+
+    pasta.cair("mover", "antes", 1);
+    const pedido = operacao("renomearCaderno", casa, 1, { name: "Lar" });
+    await expect(porta.enviar(pedido)).rejects.toMatchObject({ codigo: "sem_resposta" });
+    expect(pasta.caminhos().map((c) => c.split("/")[0])).toEqual(["Casa", "Lar"]);
+
+    const reaberta = abrir();
+    expect((await cadernos(reaberta)).items).toMatchObject([{ id: casa, name: "Lar", total: 2 }]);
+    expect(pasta.caminhos()).toEqual(["Lar/Dois.md", "Lar/Um.md"]);
+    expect(await reaberta.enviar(pedido)).toMatchObject({ result: "applied" });
+  });
+
+  it.each(["antes", "depois"] as const)(
+    "conclui ao abrir o texto que caiu %s de chegar ao arquivo",
+    async (quando) => {
+      const { pasta, abrir, operacao, criar } = aparelho();
+      const porta = abrir();
+      const id = await criar(porta, "Plano", "versão um");
+
+      pasta.cair("gravar", quando);
+      const pedido = operacao("salvarNota", id, 1, { content: documentoDoTexto("versão dois") });
+      await expect(porta.enviar(pedido)).rejects.toMatchObject({ codigo: "sem_resposta" });
+
+      const reaberta = abrir();
+      expect(await lista(reaberta)).toMatchObject([{ id, version: 2 }]);
+      expect(pasta.caminhos()).toEqual(["Plano.md"]);
+      expect(pasta.texto("Plano.md")).toBe(arquivo(id, "versão dois"));
+      // A tela reenvia o mesmo pedido: nada é feito duas vezes.
+      expect(await reaberta.enviar(pedido)).toMatchObject({ result: "applied", version: 2 });
+      expect(pasta.caminhos()).toEqual(["Plano.md"]);
+    },
+  );
+
+  it("não duplica a nota nova quando a confirmação se perde", async () => {
+    const { pasta, ids, abrir, operacao } = aparelho();
+    const porta = abrir();
+    const id = ids.novo();
+    const pedido = operacao("criarNota", id, null, {
+      title: "Ideia",
+      content: documentoDoTexto("uma só"),
+      notebook_id: null,
+    });
+    pasta.cair("gravar", "depois");
+    await expect(porta.enviar(pedido)).rejects.toMatchObject({ codigo: "sem_resposta" });
+
+    const reaberta = abrir();
+    expect(await reaberta.enviar(pedido)).toMatchObject({ result: "applied", version: 1 });
+    expect(await lista(reaberta)).toMatchObject([{ id, title: "Ideia" }]);
+    expect(pasta.caminhos()).toEqual(["Ideia.md"]);
+  });
+
+  it("termina de trocar o nome que uma queda deixou para trás", async () => {
+    const { pasta, abrir, operacao, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Antigo", "texto");
+
+    pasta.cair("mover", "antes");
+    await expect(
+      porta.enviar(operacao("salvarNota", id, 1, { title: "Novo" })),
+    ).rejects.toMatchObject({ codigo: "sem_resposta" });
+    expect(pasta.caminhos()).toEqual(["Antigo.md"]);
+
+    expect(await lista(abrir())).toMatchObject([{ id, title: "Novo" }]);
+    expect(pasta.caminhos()).toEqual(["Novo.md"]);
+  });
+
+  it("não grava por cima do que mudou por fora enquanto o texto estava pendente", async () => {
+    const { pasta, abrir, operacao, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Carta", "começo");
+
+    pasta.cair("gravar", "antes");
+    await expect(
+      porta.enviar(operacao("salvarNota", id, 1, { content: documentoDoTexto("daqui") })),
+    ).rejects.toMatchObject({ codigo: "sem_resposta" });
+    pasta.porFora.escrever("Carta.md", arquivo(id, "de fora"));
+
+    expect(await titulos(abrir())).toEqual(["Carta", "Carta (cópia de conflito)"]);
+    expect(pasta.texto("Carta.md")).toBe(arquivo(id, "de fora"));
+    expect(pasta.texto("Carta (cópia de conflito).md")).toContain("\ndaqui\n");
+  });
+
+  it("refaz o índice a partir da pasta", async () => {
+    const primeiro = aparelho();
+    const { pasta, enviar, criar, criarCaderno } = primeiro;
+    const porta = primeiro.abrir();
+    const trabalho = await criarCaderno(porta, "Trabalho");
+    await criar(porta, "Reunião", "pauta", trabalho);
+    await criar(porta, "a/b", "barra");
+    const guardada = await criar(porta, "Guardada", "no arquivo");
+    await enviar(porta, "organizarNota", guardada, 1, { archived: true });
+    const fora = await criar(porta, "Fora", "excluída");
+    await enviar(porta, "excluirNota", fora, 1);
+
+    const resumo = async (aberta: PortaDeDados) => ({
+      notas: [...(await lista(aberta)), ...(await lista(aberta, { archived: "true" }))]
+        .map(({ id, title, notebook_name, archived }) => ({ id, title, notebook_name, archived }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+      excluidas: (await excluidas(aberta)).map(({ id, title }) => ({ id, title })),
+      cadernos: (await cadernos(aberta)).items.map(({ name, total }) => ({ name, total })),
+    });
+    const antes = await resumo(porta);
+    const arquivos = pasta.caminhos();
+    const gravados = pasta.escritas.length;
+
+    // Banco novo, mesma pasta.
+    expect(await resumo(aparelho(pasta).abrir())).toEqual(antes);
+    expect(pasta.caminhos()).toEqual(arquivos);
+    expect(pasta.escritas).toHaveLength(gravados);
+  });
+
+  it("não toma a pasta que sumiu por uma pasta vazia", async () => {
+    const { pasta, abrir, enviar, criar } = aparelho();
+    const porta = abrir();
+    const id = await criar(porta, "Fica", "aqui");
+
+    for (const [estado, codigo] of [
+      ["ausente", "pasta_ausente"],
+      ["sem_pasta", "sem_pasta"],
+    ] as const) {
+      pasta.situar(estado);
+      await expect(lista(porta)).rejects.toMatchObject({ codigo });
+      await expect(lista(porta)).rejects.toBeInstanceOf(FalhaDeDados);
+      await expect(
+        enviar(porta, "salvarNota", id, 1, { content: documentoDoTexto("não vai") }),
+      ).rejects.toMatchObject({ codigo });
+      await expect(
+        enviar(porta, "salvarNota", id, 1, { content: documentoDoTexto("não vai") }),
+      ).rejects.toBeInstanceOf(FalhaDeDados);
+    }
+
+    pasta.situar("disponivel");
+    expect(await lista(porta)).toMatchObject([{ id, version: 1, title: "Fica" }]);
+    expect(pasta.texto("Fica.md")).toBe(arquivo(id, "aqui"));
+  });
+});
+
+describe("Notas pela ponte do Mac", () => {
+  it("lê em blocos, grava, vê a edição de fora, exclui e esvazia", async () => {
+    const janela = new EventTarget();
+    vi.stubGlobal("addEventListener", janela.addEventListener.bind(janela));
+    vi.stubGlobal("removeEventListener", janela.removeEventListener.bind(janela));
+    const pasta = pastaEmMemoria();
+    // Passa de um bloco e parte uma letra de dois bytes ao meio.
+    const longo = `a${"ç".repeat(200_000)}\n`;
+    pasta.porFora.escrever("Longa.md", longo);
+    const ponte = ponteEmMemoria(pasta, janela);
+    const { abrir, enviar, criar, ids } = aparelho({ ...pasta, porta: notasDoMac(ponte.canal) });
+    const porta = abrir();
+    expect(ponte.acoes).toEqual([]);
+
+    expect(await lista(porta)).toMatchObject([
+      { title: "Longa", first_line: expect.stringMatching(/^aç+$/) },
+    ]);
+    expect(ponte.acoes.filter((acao) => acao === "ler")).toHaveLength(2);
+
+    const id = await criar(porta, "Recado", "Comprar pilhas");
+    expect(pasta.texto("Recado.md")).toBe(arquivo(id, "Comprar pilhas"));
+
+    pasta.porFora.escrever("Recado.md", arquivo(id, "Comprar lâmpadas"));
+    const lida = await ler(porta, id);
+    expect(documento(lida.content)).toEqual(texto("Comprar lâmpadas"));
+
+    await enviar(porta, "excluirNota", id, lida.version);
+    expect(pasta.caminhos()).toEqual([".excluidas/Recado.md", "Longa.md"]);
+    expect(await enviar(porta, "esvaziarNotasExcluidas", ids.novo(), null)).toMatchObject({
+      result: "applied",
+    });
+    expect(pasta.caminhos()).toEqual(["Longa.md"]);
+
+    pasta.situar("ausente");
+    await expect(lista(porta)).rejects.toMatchObject({ codigo: "pasta_ausente" });
+    expect(ponte.acoes.filter((acao) => acao === "observar")).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+});
