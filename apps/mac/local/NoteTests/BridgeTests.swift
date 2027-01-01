@@ -1,0 +1,71 @@
+import Foundation
+import XCTest
+import ShellKit
+@testable import NoteFiles
+
+final class BridgeTests: XCTestCase {
+    func testOnlyKnownFieldsAndShapes() throws {
+        let base = ["contract": Ponte.contrato, "type": "notas"]
+        func decode(_ action: String, _ fields: [String: Any]) throws -> NoteRequest {
+            var body = fields
+            body["action"] = action
+            for (name, value) in base { body[name] = value }
+            return try NoteRequest(body)
+        }
+        for name in ["escolher", "mostrar", "situacao"] {
+            XCTAssertNoThrow(try decode(name, [:]))
+            XCTAssertThrowsError(try decode(name, ["caminho": "A.md"]))
+        }
+        XCTAssertThrowsError(try decode("gravar", ["caminho": "A.md", "conteudo": "YQ=="]))
+        XCTAssertThrowsError(try decode("apagar", ["caminho": ".excluidas/A.md", "soma": NSNull()]))
+        XCTAssertThrowsError(try decode("ler", ["caminho": "A.md", "inicio": false, "soma": NSNull()]))
+        XCTAssertThrowsError(try decode("ler", ["caminho": "A.md", "inicio": 12, "soma": NSNull()]))
+        XCTAssertNoThrow(try decode("ler", ["caminho": "A.md", "inicio": 0, "soma": NSNull()]))
+        XCTAssertThrowsError(try decode("listar", ["cursor": "texto"]))
+        XCTAssertThrowsError(try decode("motorGravar", [:]))
+        XCTAssertThrowsError(try NoteRequest(["type": "notas", "action": "situacao"]))
+        let local = base.merging(["action": "situacao"]) { $1 }
+        if case .success = Ponte.ler(local) { XCTFail("O app conectado não atende o pedido local") }
+    }
+
+    func testPagesAndInvalidationAfterExternalChanges() async throws {
+        let fm = FileManager.default
+        let url = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: url, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: url) }
+        let folder = try NoteFolder(url)
+        let operations = NoteOperations()
+        let first = await operations.changed(folder)
+        XCTAssertFalse(first)
+        for i in 0...100 {
+            try Data("Nota de teste".utf8).write(to: url.appendingPathComponent("\(i).md"))
+        }
+        let added = await operations.changed(folder)
+        let stable = await operations.changed(folder)
+        XCTAssertTrue(added)
+        XCTAssertFalse(stable)
+        func page(_ cursor: String?) async throws -> [String: Any] {
+            let reply = try await operations.run(.list(cursor), in: folder)
+            return try XCTUnwrap(Ponte.resposta(reply)["data"] as? [String: Any])
+        }
+        let one = try await page(nil)
+        let cursor = try XCTUnwrap(one["proxima"] as? String)
+        let two = try await page(cursor)
+        let firstRows = try XCTUnwrap(one["arquivos"] as? [[String: Any]])
+        let lastRows = try XCTUnwrap(two["arquivos"] as? [[String: Any]])
+        XCTAssertEqual(firstRows.count, 100)
+        XCTAssertEqual(lastRows.count, 1)
+        XCTAssertEqual(Set((firstRows + lastRows).compactMap { $0["caminho"] as? String }).count, 101)
+        XCTAssertTrue(two["proxima"] is NSNull)
+        do { _ = try await page(cursor); XCTFail("Cursor já consumido") }
+        catch NoteError.changed {}
+        try Data("Outro editor".utf8).write(to: url.appendingPathComponent("0.md"))
+        let modified = await operations.changed(folder)
+        XCTAssertTrue(modified)
+        try fm.removeItem(at: url.appendingPathComponent("0.md"))
+        let removed = await operations.changed(folder)
+        let missing = await operations.changed(nil)
+        XCTAssertTrue(removed)
+        XCTAssertTrue(missing)
+    }
+}
