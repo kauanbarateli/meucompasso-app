@@ -1,0 +1,9 @@
+provas/so-mac-swift-ms114-arquivos (a009c64d43548c2c55dc88ea6d1c057d2204e0ff): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 71 s
+  error: SwiftCompile normal arm64 apps/mac/local/NoteFiles/Path.swift failed with a nonzero exit code. Command line:     cd apps
+  apps/mac/local/NoteFiles/Path.swift:101:22: [1;31merror: [1;39mcannot call value of non-function type '[(String.Type, @Sendable (UnsafePointer<CChar>?, UnsafeMutablePointer<stat>?) -> Int32)]' (aka 'Array<(String.Type, @Sendable (Optional<UnsafePointer<Int8>>, Optional<UnsafeMutablePointer<stat>>)
+  [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot call value of non-function type '[(String.Type, @Sendable (UnsafePointer<CChar>?, UnsafeMutablePointer<stat>?) -> Int32)]' (aka 'Array<(String.Type, @Sendable (Optional<UnsafePointer<Int8>>, Optional<UnsafeMutablePointer<stat>>) -> I
+  error: Build failed
+  error: fatalError
