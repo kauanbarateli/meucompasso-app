@@ -1,0 +1,50 @@
+provas/foco-tipos-ms85a4 (860414faa5777a0299ffcef616c4068bc45ed61f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  .github/foco.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      1 │ {·"testes":·["modules/conta/tests/local.test.ts"]·}
+        │  +                                               +
+  Checked 2541 files in 1867ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ fora-da-anatomia: modules/notas/arquivos.ts → arquivos.ts
+    No módulo, só as cinco portas na raiz; o resto fica em lib/ ou tests/.
+  ✖ fora-da-anatomia: modules/notas/markdown.ts → markdown.ts
+    No módulo, só as cinco portas na raiz; o resto fica em lib/ ou tests/.
+  ✖ fora-da-anatomia: modules/notas/pasta.ts → pasta.ts
+    No módulo, só as cinco portas na raiz; o resto fica em lib/ ou tests/.
+  ✖ nome-do-produto: modules/notas/arquivos.ts → MindSail
+    O nome do produto só aparece em produto.json e na documentação.
+  ✖ nome-do-produto: modules/notas/markdown.ts → MindSail
+    O nome do produto só aparece em produto.json e na documentação.
+  ✖ nome-do-produto: modules/notas/tests/arquivos.test.ts → MindSail
+    O nome do produto só aparece em produto.json e na documentação.
+  ✖ nome-do-produto: modules/notas/tests/markdown.test.ts → MindSail
+    O nome do produto só aparece em produto.json e na documentação.
