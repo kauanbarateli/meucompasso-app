@@ -1,0 +1,8 @@
+provas/foco-ms84b-locais (399c7f97c30ee258b95322102828320667806119): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 115 s, 34 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"tema":"claro","motor":"memoria","inicio":200,"distancia":2880,"p50":16,"p95":17,"max":17}
+  medida 1x passou {"tema":"claro","motor":"safari","inicio":463,"distancia":2880,"p50":16,"p95":18,"max":19}
+  medida 1x passou {"tema":"grafite","motor":"memoria","inicio":204,"distancia":2880,"p50":16,"p95":17,"max":17}
+  medida 1x passou {"tema":"grafite","motor":"safari","inicio":402,"distancia":2880,"p50":16,"p95":18,"max":20}
