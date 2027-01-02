@@ -1,0 +1,4 @@
+provas/foco-ms97bhistory (9a2153f38e2dab25246b689d43860ac20ab50f75): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 106 s, 2 passaram, 0 falharam, 0 pulados
