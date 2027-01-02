@@ -1,0 +1,56 @@
+first início
+first janela aberta
+first página pronta
+first OK first
+backupUILibraryCreate início
+backupUILibraryCreate janela aberta
+backupUILibraryCreate página pronta
+backupUILibraryCreate janela 37
+backupUILibraryCreate confere duas contas 2850,00
+backupUILibraryCreate confere despesa 45,79 e saldo 2804,21
+backupUILibraryCreate confere transferência 210,00 sem alterar gasto ou saldo total
+backupUILibraryCreate confere baixa 115,22 e desfazer recuperaram os dois totais
+backupUILibraryCreate foto resumo
+backupUILibraryCreate foto extrato
+backupUILibraryCreate confere extrato CSV acrescentou 23,10
+backupUILibraryCreate confere reversão preservou os anteriores
+backupUILibraryCreate foto parcelas
+backupUILibraryCreate confere parcelamento sem débito antes de pagar a fatura
+backupUILibraryCreate foto sem-rede
+backupUILibraryCreate foto estante
+backupUILibraryCreate OK backupUILibraryCreate
+backupUILibraryRead início
+backupUILibraryRead janela aberta
+backupUILibraryRead página pronta
+backupUILibraryRead janela 46
+backupUILibraryRead foto oculto
+backupUILibraryRead foto fatura
+backupUILibraryRead confere preferência, lançamento, transferência e parcelas após reabrir
+backupUILibraryRead foto pausa
+backupUILibraryRead foto painel
+backupUILibraryRead OK backupUILibraryRead
+backupUILibraryCopy início
+backupUILibraryCopy janela aberta
+backupUILibraryCopy página pronta
+backupUILibraryCopy OK backupUILibraryCopy
+backupUILibraryPurge início
+backupUILibraryPurge janela aberta
+backupUILibraryPurge página pronta
+backupUILibraryPurge janela 56
+backupUILibraryPurge foto financas-excluidas
+backupUILibraryPurge confere exclusão e restauração 2850,00 e 2804,21
+backupUILibraryPurge confere excluído novamente depois da cópia
+backupUILibraryPurge foto excluidas
+backupUILibraryPurge OK backupUILibraryPurge
+backupUILibraryRestore início
+backupUILibraryRestore janela aberta
+backupUILibraryRestore página pronta
+backupUILibraryRestore OK backupUILibraryRestore
+backupUILibraryReopen início
+backupUILibraryReopen janela aberta
+backupUILibraryReopen página pronta
+backupUILibraryReopen janela 65
+backupUILibraryReopen foto recuperada
+backupUILibraryReopen confere cópia recuperou saldo, duas contas, transferência, lançamento, vencimento e cartão
+backupUILibraryReopen foto restaurada
+backupUILibraryReopen OK backupUILibraryReopen

@@ -1,0 +1,15 @@
+capturas: 13 · 1.7 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+financas-app/estante.png
+financas-app/excluidas.png
+financas-app/extrato.png
+financas-app/fatura.png
+financas-app/financas-excluidas.png
+financas-app/oculto.png
+financas-app/painel.png
+financas-app/parcelas.png
+financas-app/pausa.png
+financas-app/recuperada.png
+financas-app/restaurada.png
+financas-app/resumo.png
+financas-app/sem-rede.png
