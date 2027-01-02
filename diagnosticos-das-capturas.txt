@@ -1,0 +1,55 @@
+PASSA começa vazio (0)
+PASSA sem queda, os nove comandos · pediu 9 · tela 9 · disco 9 
+PASSA queda dentro da gravação de criar projeto · pediu 1 · tela 0 · disco 0 
+PASSA queda dentro da gravação de criar tarefa do projeto · pediu 3 · tela 1 · disco 1 
+PASSA queda dentro da gravação de ligar tarefa ao projeto · pediu 3 · tela 1 · disco 2 
+PASSA queda dentro da gravação de reservar horário · pediu 4 · tela 3 · disco 3 
+PASSA queda dentro da gravação de excluir projeto · pediu 5 · tela 4 · disco 4 
+PASSA queda dentro da gravação de restaurar projeto · pediu 6 · tela 5 · disco 5 
+PASSA queda dentro da gravação de criar evento · pediu 7 · tela 6 · disco 6 
+PASSA queda dentro da gravação de excluir evento · pediu 8 · tela 7 · disco 7 
+PASSA queda dentro da gravação de restaurar evento · pediu 9 · tela 8 · disco 8 
+PASSA criar projeto, queda 0 ms depois do pedido · pediu 1 · tela 0 · disco 0 
+PASSA ligar tarefa ao projeto, queda 0 ms depois do pedido · pediu 3 · tela 1 · disco 1 
+PASSA reservar horário, queda 0 ms depois do pedido · pediu 4 · tela 3 · disco 3 
+PASSA excluir projeto, queda 0 ms depois do pedido · pediu 5 · tela 4 · disco 4 
+PASSA restaurar projeto, queda 0 ms depois do pedido · pediu 6 · tela 5 · disco 5 
+PASSA criar evento, queda 0 ms depois do pedido · pediu 7 · tela 6 · disco 6 
+PASSA excluir evento, queda 0 ms depois do pedido · pediu 8 · tela 7 · disco 7 
+PASSA restaurar evento, queda 0 ms depois do pedido · pediu 9 · tela 8 · disco 8 
+PASSA criar projeto, queda 4 ms depois do pedido · pediu 1 · tela 0 · disco 1 
+PASSA ligar tarefa ao projeto, queda 4 ms depois do pedido · pediu 3 · tela 1 · disco 2 
+PASSA reservar horário, queda 4 ms depois do pedido · pediu 4 · tela 3 · disco 4 
+PASSA excluir projeto, queda 4 ms depois do pedido · pediu 5 · tela 4 · disco 5 
+PASSA restaurar projeto, queda 4 ms depois do pedido · pediu 6 · tela 5 · disco 6 
+PASSA criar evento, queda 4 ms depois do pedido · pediu 7 · tela 6 · disco 7 
+PASSA excluir evento, queda 4 ms depois do pedido · pediu 8 · tela 7 · disco 8 
+PASSA restaurar evento, queda 4 ms depois do pedido · pediu 9 · tela 8 · disco 8 
+PASSA criar projeto, queda 15 ms depois do pedido · pediu 1 · tela 0 · disco 0 
+PASSA ligar tarefa ao projeto, queda 15 ms depois do pedido · pediu 3 · tela 1 · disco 2 
+PASSA reservar horário, queda 15 ms depois do pedido · pediu 4 · tela 3 · disco 4 
+PASSA excluir projeto, queda 15 ms depois do pedido · pediu 5 · tela 4 · disco 5 
+PASSA restaurar projeto, queda 15 ms depois do pedido · pediu 6 · tela 5 · disco 6 
+PASSA criar evento, queda 15 ms depois do pedido · pediu 7 · tela 6 · disco 7 
+PASSA excluir evento, queda 15 ms depois do pedido · pediu 8 · tela 7 · disco 8 
+PASSA restaurar evento, queda 15 ms depois do pedido · pediu 9 · tela 9 · disco 9 
+0: 
+1: projeto v1
+2: projeto v1 | tarefa v1
+3: projeto v1 | projeto_da_tarefa v2 ligado | tarefa v1
+4: projeto v1 | projeto_da_tarefa v2 ligado | reserva v1 | tarefa v1
+5: projeto v2 excluído | projeto_da_tarefa v2 ligado | reserva v1 | tarefa v1
+6: projeto v3 | projeto_da_tarefa v2 ligado | reserva v1 | tarefa v1
+7: evento v1 | projeto v3 | projeto_da_tarefa v2 ligado | reserva v1 | tarefa v1
+8: evento v2 excluído | projeto v3 | projeto_da_tarefa v2 ligado | reserva v1 | tarefa v1
+9: evento v3 | projeto v3 | projeto_da_tarefa v2 ligado | reserva v1 | tarefa v1
+pedido→disco: {"9→9":2,"1→0":3,"3→1":2,"3→2":3,"4→3":2,"5→4":2,"6→5":2,"7→6":2,"8→7":2,"9→8":3,"1→1":1,"4→4":2,"5→5":2,"6→6":2,"7→7":2,"8→8":2}
+PASSA há projetos excluídos para esvaziar (4)
+PASSA queda dentro do esvaziar: novos 0, sumidos 0, mudados 0 disco respondeu,0 ACK, 1 antes de COMMIT
+PASSA esvaziar: 4 de 4 projetos, alheios  disco respondeu,OK projetos-esvaziar
+sumidos ["projeto","projeto","projeto","projeto"] · mudados ["projeto_da_tarefa","projeto_da_tarefa","projeto_da_tarefa","projeto_da_tarefa"]
+PASSA esvaziar mantém tarefa: 28
+PASSA esvaziar mantém evento: 11
+PASSA esvaziar mantém reserva: 23
+integridade: ok
+falhas: 0
