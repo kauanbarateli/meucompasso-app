@@ -1,0 +1,4 @@
+provas/so-mac-swift-m15-j3 (92be1081fb25de1771a7e45d241701da21baa051): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 228 s, 587 passaram, 0 falharam, 7 pulados
