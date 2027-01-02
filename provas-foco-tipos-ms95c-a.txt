@@ -1,0 +1,50 @@
+provas/foco-tipos-ms95c-a (10dec0cb0e33fd18af469d5cdec817d48efc7449): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 45 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/pagina/dados.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       15  15 │   import { criarOperacao, FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
+       16  16 │   import { abrirDadosLocais } from "@app/cliente/local";
+       17     │ - import·{·type·CanalDaPonte,·capasDoMac,·fotosDoMac,·fotosDosLivros,·notasDoMac·}·from·"@app/cliente/mac";
+           17 │ + import·{
+           18 │ + ··type·CanalDaPonte,
+           19 │ + ··capasDoMac,
+           20 │ + ··fotosDoMac,
+           21 │ + ··fotosDosLivros,
+           22 │ + ··notasDoMac,
+           23 │ + }·from·"@app/cliente/mac";
+       18  24 │   import { areaDeAjustes } from "@app/conta/local";
+       19  25 │   import { aceiteDoCurso, estadoDoCurso } from "@app/estudos/contrato";
+      ······· │
+      112 118 │       },
+      113 119 │       async enviar(request) {
+      114     │ - ······if·(request.command·!==·"alterarObra"·||·!request.changes.cover_id)·return·port.enviar(request);
+          120 │ + ······if·(request.command·!==·"alterarObra"·||·!request.changes.cover_id)
+          121 │ + ········return·port.enviar(request);
+      115 122 │         const slot = fotosDoMac({ purpose: "capa_livro", owner_id: request.entity_id }, channel);
+      116 123 │         const current = await slot.ler();
+  modules/biblioteca/lib/foto-livro.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       14  14 │   export interface PortaNativaDeCapaDeLivro {
+       15  15 │     semInternet: boolean;
+       16     │ - ··escolher(owner?:·string):·Promise<{·id:·string;·width:·number;·height:·number;·thumbnail:·string·}·|·null>;
+           16 │ + ··escolher(
+           17 │ + ····owner?:·string,
+           18 │ + ··):·Promise<{·id:·string;·width:·number;·height:·number;·thumbnail:·string·}·|·null>;
+       17  19 │     descartar(id: string): Promise<void>;
+       18  20 │     enviar(
+  modules/biblioteca/lib/video.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       35  35 │   import { useEnvioDeLeitura } from "./cliente.ts";
+       36  36 │   import { EscolhaDeCapa } from "./escolha-de-capa.tsx";
+       37     │ - import·{·type·Escolha,·EstadoDaFoto,·useEnvioDaFoto,·useEscolha,·usePortaDaFoto·}·from·"./foto-livro.tsx";
+           37 │ + import·{
+           38 │ + ··type·Escolha,
+           39 │ + ··EstadoDaFoto,
+           40 │ + ··useEnvioDaFoto,
+           41 │ + ··useEscolha,
+           42 │ + ··usePortaDaFoto,
+           43 │ + }·from·"./foto-livro.tsx";
