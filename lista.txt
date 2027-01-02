@@ -1,0 +1,36 @@
+capturas: 34 · 4.4 MB
+roteiro: 14 passaram, 0 falharam, 0 pulados
+avisos/memoria-aberto-pelo-historico.png
+avisos/memoria-claro-ajustes.png
+avisos/memoria-claro-central.png
+avisos/memoria-claro-estreita.png
+avisos/memoria-claro-negada.png
+avisos/memoria-claro-ocultos.png
+avisos/memoria-claro-tarefa.png
+avisos/memoria-claro-vazia.png
+avisos/memoria-grafite-ajustes.png
+avisos/memoria-grafite-central.png
+avisos/memoria-grafite-estreita.png
+avisos/memoria-grafite-negada.png
+avisos/memoria-grafite-ocultos.png
+avisos/memoria-grafite-tarefa.png
+avisos/memoria-grafite-vazia.png
+avisos/memoria-historico.png
+avisos/memoria-preferencias-compactas.png
+avisos/safari-aberto-pelo-historico.png
+avisos/safari-claro-ajustes.png
+avisos/safari-claro-central.png
+avisos/safari-claro-estreita.png
+avisos/safari-claro-negada.png
+avisos/safari-claro-ocultos.png
+avisos/safari-claro-tarefa.png
+avisos/safari-claro-vazia.png
+avisos/safari-grafite-ajustes.png
+avisos/safari-grafite-central.png
+avisos/safari-grafite-estreita.png
+avisos/safari-grafite-negada.png
+avisos/safari-grafite-ocultos.png
+avisos/safari-grafite-tarefa.png
+avisos/safari-grafite-vazia.png
+avisos/safari-historico.png
+avisos/safari-preferencias-compactas.png
