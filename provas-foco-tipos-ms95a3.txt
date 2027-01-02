@@ -1,0 +1,50 @@
+provas/foco-tipos-ms95a3 (d9da8c2953d7ff52a9cda315bfe8525075ccd45a): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 40 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/tests/paridade-biblioteca-local.banco.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      224 224 │       const id = ambiente.novoId();
+      225 225 │       registros.add(id);
+      226     │ - ····await·passo(
+      227     │ - ······"registrarLeitura",
+      228     │ - ······id,
+      229     │ - ······null,
+      230     │ - ······novos({·work_id,·page,·minutes,·confirmed_rewind·}),
+      231     │ - ····);
+          226 │ + ····await·passo("registrarLeitura",·id,·null,·novos({·work_id,·page,·minutes,·confirmed_rewind·}));
+      232 227 │       return id;
+      233 228 │     }
+      ······· │
+      461 456 │       const medidas = await um.nota("Notas do farol");
+      462 457 │       const outra = await um.nota("Notas da série");
+      463     │ - ····const·referencia·=·(
+      464     │ - ······work_id:·string,
+      465     │ - ······note_id:·string,
+      466     │ - ······extra:·Record<string,·number>·=·{},
+      467     │ - ····)·=>
+          458 │ + ····const·referencia·=·(work_id:·string,·note_id:·string,·extra:·Record<string,·number>·=·{})·=>
+      468 459 │         novos({
+      469 460 │           work_id,
+  modules/biblioteca/lib/area-no-aparelho.ts:22:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━
+    × Some imports or exports are not organized.
+      20 │ import type { RegistroLocal } from "@app/sync/motor";
+      21 │ import { z } from "zod";
+    > 22 │ import {
+         │ ^^^^^^^^
+    > 23 │   type AlteracaoDeObra,
+          ...
+    > 79 │   tempoAte,
+    > 80 │ } from "./montagem.ts";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^
+      81 │ import { recusaDaReferencia } from "./referencia.ts";
+      82 │
+    i Sort the imported names.
+      20 │ import type { RegistroLocal } from "@app/sync/motor";
+      21 │ import { z } from "zod";
+    > 22 │ import {
+         │ ^^^^^^^^
+    > 23 │   type AlteracaoDeObra,
+          ...
