@@ -66,6 +66,13 @@ const DA_CONTA_DE_FORA = [
   "A conta não permite copiar este arquivo. Confira a conexão.",
 ];
 
+const DO_CLICKUP_NO_APP_LOCAL = [
+  "modules/clickup/lib/alteracao-local.ts",
+  "modules/clickup/lib/busca-local.ts",
+  "modules/clickup/lib/publicacao-local.ts",
+  "modules/conexoes/lib/contas-no-mac.ts",
+];
+
 /** O que escapar volta a dizer "sem internet" com o serviço deste Mac parado. */
 it("nenhuma tela do Mac escreve falta de internet por fora do lugar único", () => {
   const arquivos = execFileSync("git", ["ls-files", "modules", "packages/ui", "apps/mac/pacote"], {
@@ -76,6 +83,8 @@ it("nenhuma tela do Mac escreve falta de internet por fora do lugar único", () 
     .filter((nome) => /\.tsx?$/.test(nome) && !/(\.test\.|\/tests\/|servico-parado)/.test(nome))
     // O erro da cópia da Agenda é do domínio: quem o mostra é o app, que o embrulha.
     .filter((nome) => nome !== "modules/agenda/local.ts")
+    // A lógica do ClickUp no app local, sem serviço no meio: ali a falta de resposta é da rede.
+    .filter((nome) => !DO_CLICKUP_NO_APP_LOCAL.includes(nome))
     // Apagado e ainda não confirmado continua na lista do git.
     .filter((nome) => existsSync(new URL(`../../../${nome}`, import.meta.url)));
   const escapes = arquivos.flatMap((arquivo) =>
