@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Página de mudanças",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "request_id",
+        "status",
+        "server_time",
+        "epoch",
+        "snapshot",
+        "changes",
+        "cursor",
+        "has_more"
+      ],
+      "properties": {
+        "contract": { "const": "sync/v1" },
+        "request_id": { "type": "string" },
+        "status": { "const": "ok" },
+        "server_time": { "type": "string" },
+        "epoch": { "type": "string", "minLength": 1 },
+        "snapshot": { "type": "boolean" },
+        "cursor": { "type": "string", "minLength": 1 },
+        "has_more": { "type": "boolean" },
+        "changes": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "entity_id", "version", "operation", "fields"],
+                "properties": {
+                  "type": { "type": "string" },
+                  "entity_id": { "type": "string" },
+                  "version": { "type": "integer", "minimum": 1 },
+                  "operation": { "const": "upsert" },
+                  "fields": { "type": "object" }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "entity_id", "version", "operation"],
+                "properties": {
+                  "type": { "type": "string" },
+                  "entity_id": { "type": "string" },
+                  "version": { "type": "integer", "minimum": 1 },
+                  "operation": { "const": "delete" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "request_id", "status", "server_time", "epoch"],
+      "properties": {
+        "contract": { "const": "sync/v1" },
+        "request_id": { "type": "string" },
+        "status": { "const": "cursor_expired" },
+        "server_time": { "type": "string" },
+        "epoch": { "type": "string", "minLength": 1 }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "request_id", "error"],
+      "properties": {
+        "contract": { "const": "sync/v1" },
+        "request_id": { "type": "string" },
+        "error": { "type": "object", "x-formato": "erro.schema.json#/properties/error" }
+      }
+    }
+  ]
+}
