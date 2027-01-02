@@ -1,0 +1,4 @@
+{
+  // Comentário é aceito em tsconfig.
+  "extends": "./tsconfig.base.json"
+}
