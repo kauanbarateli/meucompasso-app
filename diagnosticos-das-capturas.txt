@@ -1,0 +1,2 @@
+/Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/local/Sources/Proof.swift:85:184: error: type 'WindowTrial' has no member 'synthetic'
+    |                                                                                                                                                                                        `- error: type 'WindowTrial' has no member 'synthetic'

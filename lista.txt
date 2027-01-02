@@ -1,0 +1,4 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms97bjunta6-avisos-app.spec.ts › Avisos no app montado · da criação até reabrir a cópia restaurada
+Error: Command failed: bash apps/mac/local/montar.sh /Users/runner/work/_temp/avisos-34b8EU 1 prova
