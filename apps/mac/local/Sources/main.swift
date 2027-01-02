@@ -1,0 +1,248 @@
+import AppKit
+import DadosLocais
+import LocalBackup
+import NoteFiles
+import ShellKit
+import WebKit
+
+@MainActor
+final class LocalApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+    private var window: NSWindow?
+    private var disk: LocalDisk?
+    private var notes: NoteBridge?
+    private var backups: BackupBridge?
+    private weak var page: WKWebView?
+    private(set) var saveAttempt: UUID?
+    #if PROVA_LOCAL
+    var blockedNavigation = false
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        guard Bundle.main.bundleIdentifier?.hasSuffix(".prova") == true,
+              CommandLine.arguments.dropFirst().first == "notes1",
+              urls.count == 1, let url = urls.first, url.lastPathComponent == "Notas" else { return }
+        NoteBridge.receiveTestFolder(url)
+    }
+    #endif
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        #if PROVA_LOCAL
+        proofMark("início")
+        #endif
+        let bundle = Bundle.main
+        guard let id = bundle.bundleIdentifier, id != Identidade.identificador,
+              let resources = bundle.resourceURL, let start = URL(string: Identidade.inicio),
+              let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return NSApp.terminate(nil) }
+        var directory = base.appendingPathComponent(id + ".dados", isDirectory: true)
+        #if PROVA_LOCAL
+        // A mesma permissão de pasta, agora com um banco que nunca viu as notas.
+        if CommandLine.arguments.dropFirst().first == "areaRebuild" {
+            directory = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        }
+        #endif
+        disk = LocalDisk(directory: directory)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let files = LocalFiles(resources.appendingPathComponent("pagina"))
+        config.setURLSchemeHandler(files, forURLScheme: Identidade.esquemaDoPacote)
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "paginas")
+        let frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        let view = WKWebView(frame: frame, configuration: config)
+        page = view
+        view.navigationDelegate = self
+        view.configuration.userContentController.add(WindowTheme(view), name: "temaDaJanela")
+        // O processo do WebKit pode iniciar enquanto o AppKit monta o menu e a janela.
+        view.load(URLRequest(url: start))
+
+        let name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "App"
+        notes = NoteBridge(base: base, name: name) { [weak view] in
+            guard let view, view.url?.absoluteString == Identidade.inicio else { return }
+            view.evaluateJavaScript("window.dispatchEvent(new Event('casca:notasAlteradas'))",
+                                    completionHandler: nil)
+        }
+        if let notes {
+            backups = BackupBridge(directory: directory, notes: notes)
+            backups?.start()
+        }
+        let menu = NSMenu()
+        let application = NSMenu()
+        application.addItem(withTitle: "Encerrar \(name)", action: #selector(NSApplication.terminate(_:)),
+                            keyEquivalent: "q")
+        menu.addItem(NSMenuItem())
+        menu.items[0].submenu = application
+        NSApp.mainMenu = menu
+
+        let window = NSWindow(contentRect: frame,
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.contentMinSize = NSSize(width: 320, height: 300)
+        window.title = name
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.contentView = view
+        window.center()
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+        #if PROVA_LOCAL
+        proofMark("janela aberta")
+        prove(view)
+        #endif
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard webView === page, action.targetFrame?.isMainFrame == true, !action.shouldPerformDownload,
+              action.request.url?.absoluteString == Identidade.inicio else {
+            #if PROVA_LOCAL
+            blockedNavigation = true
+            #endif
+            return .cancel
+        }
+        return .allow
+    }
+
+    func userContentController(_ controller: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard trusted(message, page), let disk else { return (nil, "origem_recusada") }
+        if message.name == "ponte", let fields = message.body as? [String: Any],
+           fields["type"] as? String == "copiaLocal", let backups {
+            let result = await backups.reply(fields, window: window)
+            return (Ponte.resposta(result), nil)
+        }
+        if message.name == "ponte", let fields = message.body as? [String: Any],
+           fields["type"] as? String == "notas", let notes {
+            let result = await notes.reply(fields, window: window)
+            return (Ponte.resposta(result), nil)
+        }
+        guard case .success(.copia(.motor(let request))) = Ponte.ler(message.body)
+        else { return (Ponte.resposta(.falha(codigo: "pedido_recusado", mensagem: "Pedido indisponível.")), nil) }
+        // Mesmo contrato e mesma origem. Só a leitura aceita o transporte em JSON.
+        if message.name == "paginas" {
+            guard case .ler = request else { return (nil, "pedido_recusado") }
+        }
+        #if PROVA_LOCAL
+        proofMark("ponte")
+        #endif
+        let result = await disk.process(request)
+        #if PROVA_LOCAL
+        proofMark("disco respondeu")
+        #endif
+        return (reply(for: result, serialized: message.name == "paginas"), nil)
+    }
+
+    private func reply(for result: ResultadoDoServico, serialized: Bool) -> Any {
+        // A página já está em JSON autenticado. Evita montar milhares de objetos
+        // Foundation e transferi-los um a um. Uma linha excepcionalmente grande
+        // segue pelo caminho comum, que mede o envelope após normalizar os escapes.
+        if serialized, case .dados(let bytes) = result, bytes.count < Ponte.limite,
+           let json = String(data: bytes, encoding: .utf8) {
+            let text = #"{"contract":"\#(Ponte.contrato)","ok":true,"data":\#(json)}"#
+            if text.utf8.count <= Ponte.limite { return text }
+        }
+        return Ponte.resposta(result)
+    }
+}
+
+// Há uma só janela. O botão pede o mesmo encerramento de ⌘Q, sem desmontar a página.
+extension LocalApp: NSWindowDelegate {
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === window else { return true }
+        if saveAttempt == nil { NSApp.terminate(sender) }
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard saveAttempt == nil else { return .terminateLater }
+        guard let page, let url = page.url else { return .terminateNow }
+        guard url.scheme == Identidade.esquemaDoPacote, url.host == Identidade.hostDoPacote,
+              url.port == nil, url.user == nil, url.password == nil else { return .terminateCancel }
+
+        let attempt = UUID()
+        saveAttempt = attempt
+        // Se a página parar de responder, cancele a saída. Uma resposta tardia
+        // não pode autorizar outra tentativa, mesmo que a pessoa já tenha voltado a editar.
+        let deadline = Timer(timeInterval: 30, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.finishSave(attempt, allow: false) }
+        }
+        RunLoop.main.add(deadline, forMode: .common)
+        page.callAsyncJavaScript(
+            "return await (window.salvarAntesDeFechar?.() ?? true)",
+            arguments: [:], in: nil, in: .page
+        ) { [weak self, weak page] result in
+            deadline.invalidate()
+            guard let self, let page, self.page === page,
+                  case .success(let value) = result, let flag = value as? NSNumber,
+                  CFGetTypeID(flag) == CFBooleanGetTypeID() else {
+                self?.finishSave(attempt, allow: false)
+                return
+            }
+            self.finishSave(attempt, allow: flag.boolValue)
+        }
+        return .terminateLater
+    }
+
+    private func finishSave(_ attempt: UUID, allow: Bool) {
+        guard saveAttempt == attempt else { return }
+        saveAttempt = nil
+        NSApp.reply(toApplicationShouldTerminate: allow)
+    }
+}
+
+@MainActor
+private func trusted(_ message: WKScriptMessage, _ page: WKWebView?) -> Bool {
+    let origin = message.frameInfo.securityOrigin
+    return page != nil && message.webView === page && Origem.aceita(
+        esquema: origin.protocol, host: origin.host, porta: origin.port,
+        quadroPrincipal: message.frameInfo.isMainFrame)
+}
+
+@MainActor
+private final class WindowTheme: NSObject, WKScriptMessageHandler {
+    private weak var page: WKWebView?
+    init(_ page: WKWebView) { self.page = page }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard trusted(message, page) else { return }
+        let theme = (message.body as? [String: Any])?["theme"] as? String ?? message.body as? String
+        switch theme {
+        case "claro": page?.window?.appearance = NSAppearance(named: .aqua)
+        case "grafite": page?.window?.appearance = NSAppearance(named: .darkAqua)
+        case "sistema": page?.window?.appearance = nil
+        default: break
+        }
+    }
+}
+
+private final class LocalFiles: NSObject, WKURLSchemeHandler {
+    private let files: Pacote
+    init(_ resources: URL) { files = Pacote(raiz: resources) }
+
+    func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        guard let url = task.request.url, task.request.httpMethod == "GET",
+              let file = files.recurso(url),
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                             headerFields: file.cabecalhos) else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        task.didReceive(response)
+        task.didReceive(file.dados)
+        task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+}
+
+#if PROVA_LOCAL
+if let mode = CommandLine.arguments.dropFirst().first, ["backupSeed", "backupStop", "backupCheck"].contains(mode) {
+    do { try BackupBenchmark.run(mode) }
+    catch { exit(69) }
+    exit(0)
+}
+#endif
+
+let app = NSApplication.shared
+let delegate = LocalApp()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+withExtendedLifetime(delegate) { app.run() }
