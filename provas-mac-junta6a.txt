@@ -1,6 +1,5 @@
 provas/mac-junta6a (5020a7699da98d555697b298e55e505ee29fdbaf): VERMELHO
 minutos: 183
-Mac: ainda por rodar; este texto é gravado de novo quando ele acabar
 compilacao: success, 26 s
 roteiro-1de4: success, 1663 s (preparo 70 s), 707 passaram, 0 falharam, 235 pulados
 roteiro-2de4: success, 1537 s (preparo 66 s), 635 passaram, 0 falharam, 381 pulados
