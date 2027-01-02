@@ -1,0 +1,8 @@
+provas/foco-junta7-medida (626e85b3e695b52ca32b183524ab1a8c1d1dd59f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 29 s, 1 passaram, 4 falharam, 0 pulados
+  1x linha 0 ⇒ Error: JUNTA7 r1 trazidas=0 abertura=36 carga=0 lista=58 preparo=845 passadas=594,175,76 | a=60/64 ; manutencao 4321=52/58 ; nada disso=52/54 ; jardim=51/52 ; adubo=52/53 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta7.test.ts:187:11 at file:///home/runner/work/meuc
+  1x linha 1 ⇒ Error: JUNTA7 r2 trazidas=0 abertura=32 carga=0 lista=52 preparo=768 passadas=520,170,79 | a=57/58 ; manutencao 4321=52/54 ; nada disso=51/53 ; jardim=51/56 ; adubo=50/52 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta7.test.ts:187:11 at file:///home/runner/work/meuc
+  1x linha 2 ⇒ Error: JUNTA7 r3 trazidas=1000 abertura=44 carga=631 lista=67 preparo=807 passadas=535,192,80 | a=76/95 ; manutencao 4321=71/74 ; nada disso=70/72 ; jardim=70/71 ; adubo=69/70 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta7.test.ts:187:11 at file:///home/runner/work
+  1x linha 3 ⇒ Error: JUNTA7 r4 trazidas=1000 abertura=42 carga=576 lista=65 preparo=801 passadas=521,190,90 | a=76/79 ; manutencao 4321=70/72 ; nada disso=71/72 ; jardim=70/71 ; adubo=71/73 at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/medida-junta7.test.ts:187:11 at file:///home/runner/work
