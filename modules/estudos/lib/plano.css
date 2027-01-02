@@ -1,0 +1,179 @@
+.plano {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.plano-janela {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  padding: var(--mc-space-24);
+  overflow-y: auto;
+}
+.plano-janela > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+}
+.plano-janela form {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+.plano-janela label {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.plano-janela fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.plano-janela fieldset label {
+  display: flex;
+  align-items: center;
+}
+.plano-janela .plano-conteudo {
+  flex-direction: column;
+}
+.plano-faixa,
+.plano-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.plano-acoes {
+  justify-content: flex-end;
+}
+.plano-janela section ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plano-janela section li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding: var(--mc-space-8) 0;
+}
+
+.plano-janela h2 {
+  margin: 0;
+  font: var(--mc-type-janela);
+  letter-spacing: var(--mc-type-janela-tracking);
+}
+.plano-janela > header {
+  margin-bottom: var(--mc-space-24);
+}
+.plano-janela .campo {
+  min-width: 0;
+}
+.plano-faixa > .campo {
+  flex: 1 1 calc(var(--mc-size-44) * 4);
+}
+.plano-janela fieldset legend {
+  width: 100%;
+  margin-bottom: var(--mc-space-8);
+  font: var(--mc-type-acao);
+}
+.plano-janela fieldset .selecao {
+  gap: var(--mc-space-8);
+}
+.plano-janela .plano-acoes {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-20);
+}
+.plano-rotulo {
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.plano-materia {
+  min-height: var(--mc-size-44);
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  padding: var(--mc-space-8) var(--mc-space-14);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+/* Criar plano de estudos (21-6840): cabeçalho e rodapé parados, o corpo rola. */
+.plano-janela.plano-criar {
+  padding: 0;
+  overflow: hidden;
+}
+.plano-janela.plano-criar[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.plano-janela.plano-criar > .dialogo-cabecalho {
+  margin: 0;
+}
+.plano-criar .plano-conteudo-da-janela {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* A regra comum de formulário em janela fixa uma altura mínima; o quadro tem a sua. */
+.plano-janela.plano-criar form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+.plano-criar .dialogo-corpo {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-end: var(--mc-space-16);
+  overflow-wrap: anywhere;
+}
+.plano-criar .dialogo-rodape {
+  flex: none;
+}
+.plano-criar .campo {
+  gap: var(--mc-space-9);
+}
+.plano-criar .plano-prova {
+  gap: var(--mc-space-15);
+  margin-block-start: calc(var(--mc-space-8) + var(--mc-space-15));
+}
+.plano-ajustes summary {
+  min-height: var(--mc-size-44);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  column-gap: var(--mc-space-8);
+  cursor: pointer;
+  color: var(--mc-acao-horizonte);
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.plano-ajustes summary:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.plano-ajustes summary .icone {
+  grid-row: span 2;
+  align-self: center;
+}
+.plano-ajustes[open] summary .icone {
+  transform: rotate(180deg);
+}
+.plano-ajustes-resumo {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+  letter-spacing: var(--mc-type-corpo-tracking);
+}
+.plano-ajustes-campos {
+  display: grid;
+  margin-block-start: var(--mc-space-8);
+  gap: var(--mc-space-16);
+}
