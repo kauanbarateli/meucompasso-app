@@ -1,0 +1,7 @@
+provas/foco-ms90a-5 (2728b687ad12abb35a3202a86fbecef98321a19d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 27 s, 30 passaram, 0 falharam, 0 pulados
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":1038,"a":120,"manutencao 4321":113,"nada disso":112}}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":1067,"a":123,"manutencao 4321":113,"nada disso":112}}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":1060,"a":120,"manutencao 4321":113,"nada disso":112}}
