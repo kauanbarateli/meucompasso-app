@@ -1,0 +1,5 @@
+provas/foco-ms95a2 (13ece76b03bae846de77cf0a3930597f7140ad9f): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 76 s, 515 passaram, 0 falharam, 226 pulados
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2303,"a":238,"manutencao 4321":223,"nada disso":215}}
