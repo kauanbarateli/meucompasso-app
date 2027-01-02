@@ -1,0 +1,4 @@
+provas/foco-j4-teclado (afe905804e47193e44c3728cc0f8913a0e315cf7): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 142 s, 40 passaram, 0 falharam, 0 pulados
