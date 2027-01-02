@@ -1,0 +1,7 @@
+provas/foco-ms96careas (b8df89d3f4aafa448091ba7b84fe8451f4510d36): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 162 s, 2622 passaram, 0 falharam, 226 pulados
+  medida 1x {"eventos":10000,"semana_ms":171,"mes_ms":448,"painel_ms":72,"criar_ms":15,"editar_ms":13,"excluir_ms":13,"reservar_ms":16,"excluidas_ms":14}
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":314,"hoje_ms":63,"criar_ms":29,"editar_ms":31,"mover_ms":109}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":4882,"a":362,"manutencao 4321":363,"nada disso":324}}
