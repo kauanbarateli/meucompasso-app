@@ -167,8 +167,9 @@ describe("busca com o texto já preparado", () => {
       respostaDaBusca
         .parse(await responder?.(acesso, { termo }, { agora: instante(AGORA), fuso: fuso("UTC") }))
         .grupos.flatMap(({ itens }) => itens.map(({ id }) => id));
+    const mesmo = ids.novo();
     const item = (titulo: string, texto: string): ItemDaBusca => ({
-      id: "a",
+      id: mesmo,
       titulo,
       texto,
       origem: null,
@@ -176,16 +177,16 @@ describe("busca com o texto já preparado", () => {
     });
 
     salvos = [item("Vaso", "barro")];
-    expect(await achados("barro")).toEqual(["a"]);
+    expect(await achados("barro")).toEqual([mesmo]);
     salvos = [item("Vaso", "louça")];
     expect(await achados("barro")).toEqual([]);
-    expect(await achados("louca")).toEqual(["a"]);
+    expect(await achados("louca")).toEqual([mesmo]);
     salvos = [item("Jarro", "louça")];
     expect(await achados("vaso")).toEqual([]);
     salvos = [];
     expect(await achados("louca")).toEqual([]);
     salvos = [item("Vaso", "barro")];
     expect(await achados("louca")).toEqual([]);
-    expect(await achados("barro")).toEqual(["a"]);
+    expect(await achados("barro")).toEqual([mesmo]);
   });
 });
