@@ -1,10 +1,4 @@
-provas/foco-ms-101-a (1eb5ea5d40f0c43bf6a707f2cb951f66824ddae2): VERMELHO
-minutos: 2
+provas/foco-ms-101-a (6b7fecc362eeb966305e7f1c990702182040732b): VERDE
+minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 94 s, 12 passaram, 4 falharam, 0 pulados
-  1x ClickUp no app local só envia depois de confirmar; sem internet nada sai e a pessoa confirma de novo ⇒ AssertionError: expected { …(15) } to match object { lida: true } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node
-  1x ClickUp no app local perdida a resposta de um envio que gravou, confere na origem e não envia outra vez ⇒ AssertionError: expected { …(15) } to match object { lida: true } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node
-  1x ClickUp no app local perdida a resposta de um envio que não gravou, termina em revisão sem repetir ⇒ AssertionError: expected { …(15) } to match object { lida: true } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node
-  1x ClickUp no app local a chave não fica no banco, nas respostas, nos recibos, nos pedidos nem no console ⇒ AssertionError: expected { …(15) } to match object { lida: true } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node
-  diferença: -   "lida": true,
-  diferença: +   "lida": false,
+foco: success, 18 s, 73 passaram, 0 falharam, 0 pulados
