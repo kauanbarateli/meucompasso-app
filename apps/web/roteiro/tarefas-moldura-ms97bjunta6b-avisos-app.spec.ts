@@ -1,4 +1,4 @@
-// capturas: ms97bjunta6 --project=memoria --data-de-hoje
+// capturas: ms97bjunta6b --project=memoria --data-de-hoje
 /** Captura só a janela isolada de Avisos no Mac do GitHub. */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
