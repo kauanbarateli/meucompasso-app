@@ -1,0 +1,10 @@
+{
+  "grant_type": "authorization_code",
+  "client_id": "app-mac",
+  "code": "codigo_sintetico_exemplo",
+  "code_verifier": "verificador_sintetico_do_exemplo_0123456789",
+  "redirect_uri": "http://127.0.0.1:43000/retorno",
+  "installation_id": "instalacao_sintetica_0123456789abcdefghijkl",
+  "device_name": "Mac de ensaio",
+  "app_version": "0.1.0"
+}
