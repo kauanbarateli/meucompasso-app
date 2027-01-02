@@ -1,0 +1,7 @@
+provas/foco-ms97b-unit-a (9a22da17d5439056f002555fc518865ff17d56f1): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 106 s, 2294 passaram, 0 falharam, 226 pulados
+  medida 1x {"eventos":10000,"semana_ms":78,"mes_ms":264,"painel_ms":36,"criar_ms":8,"editar_ms":7,"excluir_ms":7,"reservar_ms":7,"excluidas_ms":9}
+  medida 1x {"tarefas":10000,"notas":10000,"abrir_ms":149,"hoje_ms":38,"criar_ms":17,"editar_ms":17,"mover_ms":110}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":1620,"a":190,"manutencao 4321":166,"nada disso":156}}
