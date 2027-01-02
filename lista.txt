@@ -1,0 +1,18 @@
+capturas: 16 · 2.2 MB
+roteiro: 12 passaram, 0 falharam, 0 pulados
+moldura/memoria-claro-compacta.png
+moldura/memoria-claro-gravuras.png
+moldura/memoria-claro-mes.png
+moldura/memoria-claro-semana.png
+moldura/memoria-grafite-compacta.png
+moldura/memoria-grafite-gravuras.png
+moldura/memoria-grafite-mes.png
+moldura/memoria-grafite-semana.png
+moldura/safari-claro-compacta.png
+moldura/safari-claro-gravuras.png
+moldura/safari-claro-mes.png
+moldura/safari-claro-semana.png
+moldura/safari-grafite-compacta.png
+moldura/safari-grafite-gravuras.png
+moldura/safari-grafite-mes.png
+moldura/safari-grafite-semana.png
