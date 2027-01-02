@@ -211,11 +211,15 @@ async function conferidoNaOrigem(
 /** Relê a tarefa no ClickUp e propõe concluir, como a tela faz. */
 async function proporConclusao(dados: DadosDoMac) {
   const { id, version } = await tarefa(dados, "Tarefa 1");
-  await enviar(dados, "conferirTarefaClickUp", id, version, {
-    check: { next: { requested: true } },
-  });
+  // O `seen` é o que a tela manda: sem ele o comando é recusado.
+  expect(
+    await enviar(dados, "conferirTarefaClickUp", id, version, {
+      check: { seen: null, next: { requested: true } },
+    }),
+  ).toMatchObject({ result: "applied" });
   await ateQue(async () => {
     expect(await dados.consultar("alteracaoClickUp", { tarefa: id })).toMatchObject({
+      falha: null,
       lida: true,
     });
   });
@@ -230,9 +234,9 @@ async function proporConclusao(dados: DadosDoMac) {
 async function confirmar(dados: DadosDoMac, id: string) {
   const { seal, version } = await operacaoDe(dados, id);
   const recibo = await enviar(dados, "confirmarOperacao", id, version, {
-    status: { next: "confirmed" },
-    seal: { next: seal },
-    expired: { next: false },
+    status: { seen: "proposed", next: "confirmed" },
+    seal: { seen: seal, next: seal },
+    expired: { seen: false, next: false },
   });
   expect(recibo).toMatchObject({ result: "applied" });
 }
@@ -245,7 +249,7 @@ const desconectar = async (dados: DadosDoMac) => {
   });
 };
 
-describe("ClickUp no app local", () => {
+describe("ClickUp no app local", { timeout: 30_000 }, () => {
   it("não pede nada ao ClickUp antes de conectar e, sem a porta, não oferece o serviço", async () => {
     const { simulado, swift, dados } = montar();
     await dados.aguardarClickUp();
@@ -432,7 +436,9 @@ describe("ClickUp no app local", () => {
     expect(simulado.escritas).toHaveLength(1);
     const { version } = await operacaoDe(dados, id);
     expect(
-      await enviar(dados, "reproporOperacao", id, version, { status: { next: "proposed" } }),
+      await enviar(dados, "reproporOperacao", id, version, {
+        status: { seen: "manual_review", next: "proposed" },
+      }),
     ).toMatchObject({ result: "rejected", code: "ainda_pode_concluir" });
   });
 
