@@ -1,0 +1,1 @@
+{ "compilerOptions": { "paths": { "@app/base/*": ["./packages/base/lib/*"] } } }

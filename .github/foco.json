@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests", "modules/avisos", "modules/biblioteca", "modules/estudos", "modules/projetos", "modules/painel", "modules/agenda", "modules/notas", "modules/captura", "modules/busca", "modules/habitos", "modules/tarefas", "modules/financas", "packages/cliente", "packages/sync"]}
