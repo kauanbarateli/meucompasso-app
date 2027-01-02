@@ -1,0 +1,6 @@
+provas/foco-ms90c-areas-a (f838a49f4df7e1e55765069dfda65f767b089ac6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 19 s, 236 passaram, 0 falharam, 9 pulados
+  medida 1x {"eventos":10000,"semana_ms":109,"mes_ms":266,"painel_ms":49,"criar_ms":11,"editar_ms":9,"excluir_ms":9,"reservar_ms":9,"excluidas_ms":9}
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":1813,"a":148,"manutencao 4321":131,"nada disso":116}}
