@@ -1,0 +1,50 @@
+provas/foco-tipos-ms95a2 (71bb7d00a07d9608f48d665d68309922a8bd81c5): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 45 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/tests/biblioteca-no-mac.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      368 368 │               {
+      369 369 │                 id: livro,
+      370     │ - ··············titulo:·[{·texto:·"O·"·},·{·texto:·"farol",·destaque:·true·},·{·texto:·"·inventado"·}],
+          370 │ + ··············titulo:·[
+          371 │ + ················{·texto:·"O·"·},
+          372 │ + ················{·texto:·"farol",·destaque:·true·},
+          373 │ + ················{·texto:·"·inventado"·},
+          374 │ + ··············],
+      371 375 │               },
+      372 376 │             ],
+  apps/mac/tests/paridade-biblioteca-local.banco.test.ts:5:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━
+    × Sort these imports.
+       3 │  * leituras da Biblioteca, com o que ela mexe em Projetos, têm de sair iguais. Só dados inventados.
+       4 │  */
+     > 5 │ import {
+         │ ^^^^^^^^
+     > 6 │   filmeVinculavelNoApp,
+          ...
+    > 17 │ import { montarAreaDeTarefas } from "@app/tarefas/local";
+    > 18 │ import type { Recibo } from "@app/sync/protocolo";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      19 │ import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
+      20 │ import { afterAll, beforeAll, describe, expect, it } from "vitest";
+    i Safe fix: Organize imports and exports (Biome)
+        3   3 │    * leituras da Biblioteca, com o que ela mexe em Projetos, têm de sair iguais. Só dados inventados.
+        4   4 │    */
+        5     │ - import·{
+        6     │ - ··filmeVinculavelNoApp,
+        7     │ - ··livroVinculavelNoApp,
+        8     │ - ··montarAreaDeBiblioteca,
+        9     │ - ··serieVinculavelNoApp,
+       10     │ - }·from·"@app/biblioteca/local";
+       11     │ - import·{·fuso·}·from·"@app/base/tempo";
+            5 │ +
+            6 │ + import·{·fuso·}·from·"@app/base/tempo";
+            7 │ + import·{
+            8 │ + ··filmeVinculavelNoApp,
+            9 │ + ··livroVinculavelNoApp,
+           10 │ + ··montarAreaDeBiblioteca,
+           11 │ + ··serieVinculavelNoApp,
+           12 │ + }·from·"@app/biblioteca/local";
+       12  13 │   import type { Comando, Operacao } from "@app/cliente/dados";
