@@ -1,0 +1,89 @@
+.menu-local .notice-button {
+  position: relative;
+}
+.menu-local .notice-button .avisos-numero {
+  top: 0;
+  right: 0;
+}
+.notice-settings {
+  /* Reserve os controles enquanto a leitura termina, para o salto pelo sino. */
+  min-height: min(440px, calc(100dvh - var(--mc-space-48)));
+  margin-top: var(--mc-space-32);
+  scroll-margin-top: var(--mc-space-24);
+}
+.notice-settings:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+  border-radius: var(--mc-radius-9);
+}
+.notice-system {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+  padding-block: var(--mc-space-24);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+.notice-system > div:first-child {
+  flex: 1 1 320px;
+}
+.notice-system h2 {
+  font: var(--mc-type-linha-forte);
+  margin: 0;
+}
+.notice-system p {
+  font: var(--mc-type-corpo);
+  color: var(--mc-texto-apoio);
+  margin: var(--mc-space-6) 0 0;
+}
+.notice-settings .avisos-ajustes {
+  height: auto;
+}
+
+/* Na Cápsula com o sino, mantenha Ajustes ao alcance sem rolar em 900 × 600. */
+@media (min-width: 801px) and (max-height: 750px) {
+  .tarefas-locais .menu-local[data-formato="capsula"][data-aberto="false"] .menu > button {
+    flex: 0 0 var(--mc-size-48);
+    height: var(--mc-size-48);
+  }
+  .tarefas-locais .menu-local[data-formato="capsula"][data-aberto="false"] .menu .menu-item {
+    min-height: var(--mc-size-40);
+  }
+}
+@media (min-width: 801px) and (max-height: 640px) {
+  .tarefas-locais .menu-local[data-formato="capsula"][data-aberto="false"] .menu {
+    gap: var(--mc-space-2);
+  }
+  .tarefas-locais .menu-local[data-formato="capsula"][data-aberto="false"] :is(nav, .menu-busca) {
+    gap: 0;
+  }
+  .tarefas-locais .menu-local[data-formato="capsula"][data-aberto="false"] .menu .menu-item {
+    min-height: var(--mc-size-36);
+  }
+}
+
+/* Abaixo desta largura, nove destinos e três atalhos já não cabem lado a lado. */
+@media (max-width: 540px) {
+  .tarefas-locais .menu-local[data-formato] .menu:has(.notice-button) {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: var(--mc-space-2);
+    justify-content: space-between;
+  }
+  .tarefas-locais .menu-local[data-formato] .menu:has(.notice-button) nav {
+    order: 1;
+    flex-basis: 100%;
+    gap: 0;
+  }
+  .tarefas-locais .menu-local[data-formato] .menu .menu-busca:has(.notice-button) {
+    gap: var(--mc-space-8);
+  }
+}
+
+/* O fim da rolagem cobre o divisor com o fundo da janela inteira. */
+.avisos-janela .dialogo-corpo {
+  background-image:
+    linear-gradient(var(--mc-superficie-janela), var(--mc-superficie-janela)),
+    linear-gradient(transparent, var(--mc-superficie-divisor));
+}
