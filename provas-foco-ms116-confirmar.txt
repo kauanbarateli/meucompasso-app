@@ -1,0 +1,4 @@
+provas/foco-ms116-confirmar (bf41be4c02234ce4f9033901d74d5d7316ae7efc): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 15 s, 189 passaram, 0 falharam, 0 pulados
