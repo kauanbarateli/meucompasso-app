@@ -1,0 +1,196 @@
+capturas: 138 · 22.5 MB
+roteiro: 74 passaram, 4 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms101cuimac-clickup-janela.spec.ts › ClickUp · claro · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('#tarefas')
+Expected substring: "Confira a conexão em Ajustes"
+Received string:    "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+Timeout: 5000ms
+
+Call log:
+  - Expect "toContainText" locator('#tarefas') with timeout 5000ms
+  - waiting for locator('#tarefas')
+    14 × locator resolved to <main id="tarefas" class="casca-conteudo">…</main>
+       - unexpected value "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+
+vermelho: [safari] tarefas-moldura-ms101cuimac-clickup-janela.spec.ts › ClickUp · claro · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('#tarefas')
+Expected substring: "Confira a conexão em Ajustes"
+Received string:    "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+Timeout: 5000ms
+
+Call log:
+  - Expect "toContainText" locator('#tarefas') with timeout 5000ms
+  - waiting for locator('#tarefas')
+    14 × locator resolved to <main id="tarefas" class="casca-conteudo">…</main>
+       - unexpected value "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+
+vermelho: [memoria] tarefas-moldura-ms101cuimac-clickup-janela.spec.ts › ClickUp · grafite · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('#tarefas')
+Expected substring: "Confira a conexão em Ajustes"
+Received string:    "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+Timeout: 5000ms
+
+Call log:
+  - Expect "toContainText" locator('#tarefas') with timeout 5000ms
+  - waiting for locator('#tarefas')
+    14 × locator resolved to <main id="tarefas" class="casca-conteudo">…</main>
+       - unexpected value "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+
+vermelho: [safari] tarefas-moldura-ms101cuimac-clickup-janela.spec.ts › ClickUp · grafite · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toContainText(expected) failed
+
+Locator: locator('#tarefas')
+Expected substring: "Confira a conexão em Ajustes"
+Received string:    "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+Timeout: 5000ms
+
+Call log:
+  - Expect "toContainText" locator('#tarefas') with timeout 5000ms
+  - waiting for locator('#tarefas')
+    14 × locator resolved to <main id="tarefas" class="casca-conteudo">…</main>
+       - unexpected value "TarefasSábado, 16 de janeiro Nova tarefaTodasHojePróximasConcluídasPeríodoTodasHojePróximasConcluídasListaQuadroOrigemTodas as origensPessoalEstudosClickUpSituaçãoTodas as situaçõesA fazerEm andamentoPausadasConcluídasCanceladasExcluídasTarefa desatualizada. Abra o ClickUp em Ajustes.A fazer1ClickUpRevisar a capa do catálogo⋯A fazer · Desatualizada · Ordem só aquiSem dataA situação é da origem.Em andamento1ClickUpPreparar o catálogo para impressão⋯Em andamento · Desatualizada · Ordem só aquiSem dataA situação é da origem.Concluídas0Nenhuma tarefa concluída."
+
+avisos/memoria-aberto-pelo-historico.png
+avisos/memoria-claro-ajustes.png
+avisos/memoria-claro-central.png
+avisos/memoria-claro-estreita.png
+avisos/memoria-claro-negada.png
+avisos/memoria-claro-ocultos.png
+avisos/memoria-claro-tarefa.png
+avisos/memoria-claro-vazia.png
+avisos/memoria-grafite-ajustes.png
+avisos/memoria-grafite-central.png
+avisos/memoria-grafite-estreita.png
+avisos/memoria-grafite-negada.png
+avisos/memoria-grafite-ocultos.png
+avisos/memoria-grafite-tarefa.png
+avisos/memoria-grafite-vazia.png
+avisos/memoria-historico.png
+avisos/memoria-preferencias-compactas.png
+avisos/safari-aberto-pelo-historico.png
+avisos/safari-claro-ajustes.png
+avisos/safari-claro-central.png
+avisos/safari-claro-estreita.png
+avisos/safari-claro-negada.png
+avisos/safari-claro-ocultos.png
+avisos/safari-claro-tarefa.png
+avisos/safari-claro-vazia.png
+avisos/safari-grafite-ajustes.png
+avisos/safari-grafite-central.png
+avisos/safari-grafite-estreita.png
+avisos/safari-grafite-negada.png
+avisos/safari-grafite-ocultos.png
+avisos/safari-grafite-tarefa.png
+avisos/safari-grafite-vazia.png
+avisos/safari-historico.png
+avisos/safari-preferencias-compactas.png
+moldura/memoria-claro-01-ajustes.png
+moldura/memoria-claro-02-chave.png
+moldura/memoria-claro-03-recusada.png
+moldura/memoria-claro-04-sem-internet.png
+moldura/memoria-claro-05-trazendo.png
+moldura/memoria-claro-06-limite.png
+moldura/memoria-claro-07-listas.png
+moldura/memoria-claro-08-estreita.png
+moldura/memoria-claro-09-filtrada.png
+moldura/memoria-claro-10-vazia.png
+moldura/memoria-claro-11-sem-acesso.png
+moldura/memoria-claro-12-revogada.png
+moldura/memoria-claro-13-desconectar.png
+moldura/memoria-claro-14-desconectada.png
+moldura/memoria-claro-15-desatualizada.png
+moldura/memoria-claro-16-tarefas.png
+moldura/memoria-claro-17-busca.png
+moldura/memoria-claro-18-consulta.png
+moldura/memoria-claro-19-confirmar.png
+moldura/memoria-claro-20-confirmada.png
+moldura/memoria-claro-21-conferindo.png
+moldura/memoria-claro-22-criar.png
+moldura/memoria-claro-23-comentar.png
+moldura/memoria-claro-25-sem-envio.png
+moldura/memoria-claro-26-contas.png
+moldura/memoria-claro-27-identificador.png
+moldura/memoria-grafite-01-ajustes.png
+moldura/memoria-grafite-02-chave.png
+moldura/memoria-grafite-03-recusada.png
+moldura/memoria-grafite-04-sem-internet.png
+moldura/memoria-grafite-05-trazendo.png
+moldura/memoria-grafite-06-limite.png
+moldura/memoria-grafite-07-listas.png
+moldura/memoria-grafite-08-estreita.png
+moldura/memoria-grafite-09-filtrada.png
+moldura/memoria-grafite-10-vazia.png
+moldura/memoria-grafite-11-sem-acesso.png
+moldura/memoria-grafite-12-revogada.png
+moldura/memoria-grafite-13-desconectar.png
+moldura/memoria-grafite-14-desconectada.png
+moldura/memoria-grafite-15-desatualizada.png
+moldura/memoria-grafite-16-tarefas.png
+moldura/memoria-grafite-17-busca.png
+moldura/memoria-grafite-18-consulta.png
+moldura/memoria-grafite-19-confirmar.png
+moldura/memoria-grafite-20-confirmada.png
+moldura/memoria-grafite-21-conferindo.png
+moldura/memoria-grafite-22-criar.png
+moldura/memoria-grafite-23-comentar.png
+moldura/memoria-grafite-25-sem-envio.png
+moldura/memoria-grafite-26-contas.png
+moldura/memoria-grafite-27-identificador.png
+moldura/safari-claro-01-ajustes.png
+moldura/safari-claro-02-chave.png
+moldura/safari-claro-03-recusada.png
+moldura/safari-claro-04-sem-internet.png
+moldura/safari-claro-05-trazendo.png
+moldura/safari-claro-06-limite.png
+moldura/safari-claro-07-listas.png
+moldura/safari-claro-08-estreita.png
+moldura/safari-claro-09-filtrada.png
+moldura/safari-claro-10-vazia.png
+moldura/safari-claro-11-sem-acesso.png
+moldura/safari-claro-12-revogada.png
+moldura/safari-claro-13-desconectar.png
+moldura/safari-claro-14-desconectada.png
+moldura/safari-claro-15-desatualizada.png
+moldura/safari-claro-16-tarefas.png
+moldura/safari-claro-17-busca.png
+moldura/safari-claro-18-consulta.png
+moldura/safari-claro-19-confirmar.png
+moldura/safari-claro-20-confirmada.png
+moldura/safari-claro-21-conferindo.png
+moldura/safari-claro-22-criar.png
+moldura/safari-claro-23-comentar.png
+moldura/safari-claro-25-sem-envio.png
+moldura/safari-claro-26-contas.png
+moldura/safari-claro-27-identificador.png
+moldura/safari-grafite-01-ajustes.png
+moldura/safari-grafite-02-chave.png
+moldura/safari-grafite-03-recusada.png
+moldura/safari-grafite-04-sem-internet.png
+moldura/safari-grafite-05-trazendo.png
+moldura/safari-grafite-06-limite.png
+moldura/safari-grafite-07-listas.png
+moldura/safari-grafite-08-estreita.png
+moldura/safari-grafite-09-filtrada.png
+moldura/safari-grafite-10-vazia.png
+moldura/safari-grafite-11-sem-acesso.png
+moldura/safari-grafite-12-revogada.png
+moldura/safari-grafite-13-desconectar.png
+moldura/safari-grafite-14-desconectada.png
+moldura/safari-grafite-15-desatualizada.png
+moldura/safari-grafite-16-tarefas.png
+moldura/safari-grafite-17-busca.png
+moldura/safari-grafite-18-consulta.png
+moldura/safari-grafite-19-confirmar.png
+moldura/safari-grafite-20-confirmada.png
+moldura/safari-grafite-21-conferindo.png
+moldura/safari-grafite-22-criar.png
+moldura/safari-grafite-23-comentar.png
+moldura/safari-grafite-25-sem-envio.png
+moldura/safari-grafite-26-contas.png
+moldura/safari-grafite-27-identificador.png
