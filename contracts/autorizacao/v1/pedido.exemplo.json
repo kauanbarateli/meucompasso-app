@@ -1,0 +1,9 @@
+{
+  "response_type": "code",
+  "client_id": "mac-fluxo",
+  "redirect_uri": "https://mac-fluxo.exemplo.invalid/retorno",
+  "scope": "openid",
+  "state": "estado-sintetico",
+  "code_challenge": "w1TpKUdYE9hUAcNSeeSRFioHDxfUxuHho_JHAfZ_vDM",
+  "code_challenge_method": "S256"
+}
