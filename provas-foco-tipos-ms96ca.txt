@@ -1,0 +1,50 @@
+provas/foco-tipos-ms96ca (21c44fa2d760a7e3d228579dc310630b55540cbf): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/panorama.css:447:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 1)
+      445 │   font-size: var(--mc-font-size-13, 13px);
+      446 │ }
+    > 447 │ .overview-grid .finance-summary button {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      448 │   display: flex;
+      449 │   gap: var(--mc-space-6);
+    i This selector specificity is (0, 4, 1)
+      301 │   font: var(--mc-type-linha);
+      302 │ }
+    > 303 │ .menu-local[data-aberto="false"]:not([data-formato="indice"]) .menu-busca button {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      304 │   min-height: var(--mc-size-36);
+      305 │ }
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  apps/mac/local/tela/panorama.css:451:1 lint/style/noDescendingSpecificity ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Descending specificity selector found. This selector specificity is (0, 2, 1)
+      449 │   gap: var(--mc-space-6);
+      450 │ }
+    > 451 │ .overview-grid .finance-summary span {
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      452 │   flex: 1;
+      453 │   min-width: 0;
+    i This selector specificity is (0, 4, 1)
+      304 │   min-height: var(--mc-size-36);
+      305 │ }
+    > 306 │ .menu-local[data-aberto="false"]:not([data-formato="indice"]) .menu-busca span,
+          │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      307 │ .menu-local[data-aberto="false"]:is([data-formato="borda"], [data-formato="veleiro"]) .menu-busca {
+      308 │   display: none;
+    i Descending specificity selector may not be applied. Consider rearranging the order of the selectors. See MDN web docs for more details.
+  Checked 2638 files in 2s. No fixes applied.
+  Found 2 warnings.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some warnings were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
