@@ -1,0 +1,8 @@
+capturas: 6 · 0.8 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+biblioteca-app/estante.png
+biblioteca-app/excluidas.png
+biblioteca-app/painel.png
+biblioteca-app/pausa.png
+biblioteca-app/restaurada.png
+biblioteca-app/sem-rede.png

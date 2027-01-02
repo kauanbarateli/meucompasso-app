@@ -1,0 +1,38 @@
+first início
+first janela aberta
+first página pronta
+first OK first
+backupUILibraryCreate início
+backupUILibraryCreate janela aberta
+backupUILibraryCreate página pronta
+backupUILibraryCreate janela 37
+backupUILibraryCreate foto sem-rede
+backupUILibraryCreate foto estante
+backupUILibraryCreate OK backupUILibraryCreate
+backupUILibraryRead início
+backupUILibraryRead janela aberta
+backupUILibraryRead página pronta
+backupUILibraryRead janela 44
+backupUILibraryRead foto pausa
+backupUILibraryRead foto painel
+backupUILibraryRead OK backupUILibraryRead
+backupUILibraryCopy início
+backupUILibraryCopy janela aberta
+backupUILibraryCopy página pronta
+backupUILibraryCopy OK backupUILibraryCopy
+backupUILibraryPurge início
+backupUILibraryPurge janela aberta
+backupUILibraryPurge página pronta
+backupUILibraryPurge janela 52
+backupUILibraryPurge foto excluidas
+backupUILibraryPurge OK backupUILibraryPurge
+backupUILibraryRestore início
+backupUILibraryRestore janela aberta
+backupUILibraryRestore página pronta
+backupUILibraryRestore OK backupUILibraryRestore
+backupUILibraryReopen início
+backupUILibraryReopen janela aberta
+backupUILibraryReopen página pronta
+backupUILibraryReopen janela 61
+backupUILibraryReopen foto restaurada
+backupUILibraryReopen OK backupUILibraryReopen
