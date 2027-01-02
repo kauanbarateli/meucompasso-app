@@ -1,0 +1,4 @@
+provas/foco-j4-projetos (9a2ed63c2bc3e9a5b7090971d2624ef3b928e153): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 166 s, 48 passaram, 0 falharam, 0 pulados
