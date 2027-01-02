@@ -1,0 +1,23 @@
+capturas: 21 · 3.2 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+panorama/atalho-claro.png
+panorama/atalho-grafite.png
+panorama/busca-claro.png
+panorama/busca-grafite.png
+panorama/captura-claro.png
+panorama/captura-grafite.png
+panorama/confirmacao-claro.png
+panorama/confirmacao-grafite.png
+panorama/convertida-claro.png
+panorama/convertida-grafite.png
+panorama/excluidas-claro.png
+panorama/excluidas-grafite.png
+panorama/ocupado.png
+panorama/ordem-claro.png
+panorama/ordem-grafite.png
+panorama/original-claro.png
+panorama/original-grafite.png
+panorama/painel-claro.png
+panorama/painel-grafite.png
+panorama/recentes-claro.png
+panorama/recentes-grafite.png
