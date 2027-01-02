@@ -1,6 +1,5 @@
-provas/foco-ms117r (cca70a4026038b6317facc972d559dbe396cf243): VERMELHO
+provas/foco-ms117r (d1fc2cd74ec78dc93bf40f9a2cd90f2a320e75be): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 39 s, 430 passaram, 1 falharam, 226 pulados
-  1x busca com o texto já preparado não responde com o texto de antes quando o mesmo registro volta com outro ⇒ ZodError: [ { "origin": "string", "code": "invalid_format", "format": "uuid", "pattern": "/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/", "path": [ "grupos", 0, "itens", 0, "id"
-  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":2962,"a":112,"manutencao 4321":101,"nada disso":91}}
+foco: success, 16 s, 13 passaram, 0 falharam, 0 pulados
+  medida 1x {"tarefas":10000,"notas":1000,"busca_ms":{"preparo":802,"a":49,"manutencao 4321":46,"nada disso":44}}
