@@ -1,0 +1,50 @@
+provas/foco-tipos-ms9091ba (39c2ac6f6cd441878655ade9df71d988db880507): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/busca.tsx:82:48 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      80 │     const frame = requestAnimationFrame(() => {
+      81 │       if (done.current) return;
+    > 82 │       const archived = document.getElementById("desarquivar-" + id);
+         │                                                ^^^^^^^^^^^^^^^^^^^
+      83 │       const row = document.querySelectorAll<HTMLButtonElement>("#habitos .habito-editar")[index];
+      84 │       const target = archived ?? (habit && row?.textContent === habit.nome ? row : null);
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+       80  80 │       const frame = requestAnimationFrame(() => {
+       81  81 │         if (done.current) return;
+       82     │ - ······const·archived·=·document.getElementById("desarquivar-"·+·id);
+           82 │ + ······const·archived·=·document.getElementById(`desarquivar-${id}`);
+       83  83 │         const row = document.querySelectorAll<HTMLButtonElement>("#habitos .habito-editar")[index];
+       84  84 │         const target = archived ?? (habit && row?.textContent === habit.nome ? row : null);
+  apps/mac/local/tela/index.tsx:391:34 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      389 │               <TelaHabitos key={original?.type === "habito" ? original.id : "habitos"} semConta />
+      390 │               {original?.type === "habito" && (
+    > 391 │                 <FocusHabit key={original.id + "-foco"} id={original.id} />
+          │                                  ^^^^^^^^^^^^^^^^^^^^^
+      392 │               )}
+      393 │             </main>
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      389 389 │                 <TelaHabitos key={original?.type === "habito" ? original.id : "habitos"} semConta />
+      390 390 │                 {original?.type === "habito" && (
+      391     │ - ················<FocusHabit·key={original.id·+·"-foco"}·id={original.id}·/>
+          391 │ + ················<FocusHabit·key={`${original.id}-foco`}·id={original.id}·/>
+      392 392 │                 )}
+      393 393 │               </main>
+  apps/mac/local/tela/painel.tsx:192:27 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      190 │               {
+      191 │                 id: t.id,
+    > 192 │                 registro: "tarefa:" + t.id,
+          │                           ^^^^^^^^^^^^^^^^
+      193 │                 titulo: t.title,
+      194 │                 dia: diaCivil(t.due_on),
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      190 190 │                 {
+      191 191 │                   id: t.id,
