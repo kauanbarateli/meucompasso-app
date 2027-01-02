@@ -1,0 +1,1 @@
+{"tema":"grafite","motor":"safari","inicio":925,"distancia":2880,"p50":16,"p95":19,"max":24}
