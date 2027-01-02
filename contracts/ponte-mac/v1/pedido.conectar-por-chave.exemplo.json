@@ -1,0 +1,10 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "conectarPorChave",
+  "input": {
+    "servico": "clickup",
+    "chave": "pk_1_CHAVESINTETICA000",
+    "permissoes": ["consultar_tarefas", "alterar_tarefas"],
+    "trazer": true
+  }
+}
