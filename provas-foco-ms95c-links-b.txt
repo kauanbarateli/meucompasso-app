@@ -1,0 +1,4 @@
+provas/foco-ms95c-links-b (a812164bdcbb55ab8499e4bfb470fdfffcbfb982): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 154 s, 10 passaram, 0 falharam, 0 pulados
