@@ -1,0 +1,4 @@
+provas/so-mac-swift-ms93-copia-c (955f817f7b9a4753ee6d2d3ce822a508228a6e2a): VERDE
+minutos: 6
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 308 s, 583 passaram, 0 falharam, 4 pulados
