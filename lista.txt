@@ -1,0 +1,200 @@
+capturas: 62 · 7.8 MB
+roteiro: 6 passaram, 16 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Menu · claro · os quatro formatos e só as áreas prontas
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Menu · claro · os quatro formatos e só as áreas prontas
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Menu · grafite · os quatro formatos e só as áreas prontas
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Menu · grafite · os quatro formatos e só as áreas prontas
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · teclado, gravação recusada, restaurar e esvaziar · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · teclado, gravação recusada, restaurar e esvaziar · claro
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · curso, vínculo e volta do projeto · claro
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · curso, vínculo e volta do projeto · claro
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · plano na Agenda e sessão no hábito · claro
+Error: expect(locator).toHaveAttribute(expected) failed
+
+Locator: locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+Expected: "true"
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toHaveAttribute" locator('#habitos button.habito-caixa[aria-label$=", hoje"]') with timeout 5000ms
+  - waiting for locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · plano na Agenda e sessão no hábito · claro
+Error: expect(locator).toHaveAttribute(expected) failed
+
+Locator: locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+Expected: "true"
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toHaveAttribute" locator('#habitos button.habito-caixa[aria-label$=", hoje"]') with timeout 5000ms
+  - waiting for locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · teclado, gravação recusada, restaurar e esvaziar · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · teclado, gravação recusada, restaurar e esvaziar · grafite
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true }) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Restaurar Oficina de gravura', exact: true })
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · curso, vínculo e volta do projeto · grafite
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · curso, vínculo e volta do projeto · grafite
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: true
+Received: false
+vermelho: [memoria] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · plano na Agenda e sessão no hábito · grafite
+Error: expect(locator).toHaveAttribute(expected) failed
+
+Locator: locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+Expected: "true"
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toHaveAttribute" locator('#habitos button.habito-caixa[aria-label$=", hoje"]') with timeout 5000ms
+  - waiting for locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+
+vermelho: [safari] tarefas-moldura-mc30-01ms88bb-moldura.spec.ts › Estudos · plano na Agenda e sessão no hábito · grafite
+Error: expect(locator).toHaveAttribute(expected) failed
+
+Locator: locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+Expected: "true"
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toHaveAttribute" locator('#habitos button.habito-caixa[aria-label$=", hoje"]') with timeout 5000ms
+  - waiting for locator('#habitos button.habito-caixa[aria-label$=", hoje"]')
+
+MS82/memoria-claro-detalhe.png
+MS82/memoria-claro-lista.png
+MS82/memoria-claro-quadro.png
+MS82/memoria-grafite-detalhe.png
+MS82/memoria-grafite-lista.png
+MS82/memoria-grafite-quadro.png
+MS82/safari-claro-detalhe.png
+MS82/safari-claro-lista.png
+MS82/safari-claro-quadro.png
+MS82/safari-grafite-detalhe.png
+MS82/safari-grafite-lista.png
+MS82/safari-grafite-quadro.png
+moldura/memoria-claro-borda-aberto.png
+moldura/memoria-claro-borda.png
+moldura/memoria-claro-capsula.png
+moldura/memoria-claro-estudos-agenda.png
+moldura/memoria-claro-estudos-falha.png
+moldura/memoria-claro-estudos-inicio.png
+moldura/memoria-claro-estudos-plano.png
+moldura/memoria-claro-estudos-sessao.png
+moldura/memoria-claro-indice.png
+moldura/memoria-claro-tarefas.png
+moldura/memoria-claro-veleiro-aberto.png
+moldura/memoria-claro-veleiro.png
+moldura/memoria-grafite-borda-aberto.png
+moldura/memoria-grafite-borda.png
+moldura/memoria-grafite-capsula.png
+moldura/memoria-grafite-estudos-agenda.png
+moldura/memoria-grafite-estudos-falha.png
+moldura/memoria-grafite-estudos-inicio.png
+moldura/memoria-grafite-estudos-plano.png
+moldura/memoria-grafite-estudos-sessao.png
+moldura/memoria-grafite-indice.png
+moldura/memoria-grafite-tarefas.png
+moldura/memoria-grafite-veleiro-aberto.png
+moldura/memoria-grafite-veleiro.png
+moldura/memoria-teclado.png
+moldura/safari-claro-borda-aberto.png
+moldura/safari-claro-borda.png
+moldura/safari-claro-capsula.png
+moldura/safari-claro-estudos-agenda.png
+moldura/safari-claro-estudos-falha.png
+moldura/safari-claro-estudos-inicio.png
+moldura/safari-claro-estudos-plano.png
+moldura/safari-claro-estudos-sessao.png
+moldura/safari-claro-indice.png
+moldura/safari-claro-tarefas.png
+moldura/safari-claro-veleiro-aberto.png
+moldura/safari-claro-veleiro.png
+moldura/safari-grafite-borda-aberto.png
+moldura/safari-grafite-borda.png
+moldura/safari-grafite-capsula.png
+moldura/safari-grafite-estudos-agenda.png
+moldura/safari-grafite-estudos-falha.png
+moldura/safari-grafite-estudos-inicio.png
+moldura/safari-grafite-estudos-plano.png
+moldura/safari-grafite-estudos-sessao.png
+moldura/safari-grafite-indice.png
+moldura/safari-grafite-tarefas.png
+moldura/safari-grafite-veleiro-aberto.png
+moldura/safari-grafite-veleiro.png
+moldura/safari-teclado.png
