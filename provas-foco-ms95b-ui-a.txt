@@ -1,0 +1,4 @@
+provas/foco-ms95b-ui-a (6fac28f5fedc4444c15fe1495855effd72a4d117): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 106 s, 28 passaram, 0 falharam, 0 pulados
