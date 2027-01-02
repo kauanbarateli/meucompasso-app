@@ -1,0 +1,11 @@
+provas/foco-ms116-antes (b366100da5c361e26f013c8783c00097daa4662c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 11 s, 39 passaram, 3 falharam, 0 pulados
+  1x Retomada sem perder uma versão da nota separa o que esperava da nova edição feita sobre o texto de fora ⇒ AssertionError: expected [ 'Plano' ] to deeply equal [ Array(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:1051:36 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucomp
+  1x Retomada sem perder uma versão da nota mantém na fila o texto surpreendido por uma edição no instante da troca ⇒ AssertionError: expected false to be true // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:1069:25 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompas
+  1x Retomada sem perder uma versão da nota reconhece a cópia já escrita quando a confirmação se perdeu ⇒ AssertionError: expected [ 'Mar', …(2) ] to deeply equal [ 'Mar', 'Mar (cópia de conflito)' ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/arquivos.test.ts:1094:36 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/
+  diferença: -   "Plano (cópia de conflito)",
+  diferença: - true
+  diferença: + false
+  diferença: +   "Mar (cópia de conflito) 2",
