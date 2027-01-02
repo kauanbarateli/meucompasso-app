@@ -1,0 +1,4 @@
+provas/foco-ms97blinksb (a962fee65c33a06320dce17b841200ee4097ef86): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 246 s, 92 passaram, 0 falharam, 0 pulados
