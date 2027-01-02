@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms85b-junta6a (0c78eb814082124938c30e2918f02c8046184929): VERDE
+minutos: 13
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 721 s, 593 passaram, 0 falharam, 76 pulados
