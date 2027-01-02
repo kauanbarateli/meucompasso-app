@@ -1,0 +1,5 @@
+provas/foco-junta7-casos (fc67e49c58ad968112a7580bffe29f7759a7cf7e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 34 s, 8 passaram, 1 falharam, 0 pulados
+  1x três sincronias não mexem no que é local, nem repetem busca e aviso ⇒ Error: Sem a Tarefa 1 mudou 1. at tarefa (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/junta7.test.ts:156:22) at async /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/junta7.test.ts:326:7
