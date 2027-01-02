@@ -1,0 +1,868 @@
+capturas: 34 · 3.6 MB
+roteiro: 14 passaram, 64 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · colar, recusa, troca e saída sem rascunho
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · colar, recusa, troca e saída sem rascunho
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · sem rede, sem envio e sem texto de erro da porta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · sem rede, sem envio e sem texto de erro da porta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · carga e limite, listas e grupos com teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · carga e limite, listas e grupos com teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · none
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · none
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · denied
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · denied
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · revoked
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · revoked
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · desligar sem perder tarefas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · desligar sem perder tarefas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · acha as ações no menu estreito e busca por identificador
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · acha as ações no menu estreito e busca por identificador
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · mostra conta e destino antes de alterar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · mostra conta e destino antes de alterar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · sem resposta clara, não repete o pedido
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · sem resposta clara, não repete o pedido
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · criação só depois de confirmar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · criação só depois de confirmar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · comentário separado da anotação
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · comentário separado da anotação
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · sem internet ao confirmar uma mudança
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · sem internet ao confirmar uma mudança
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · confirma a conta e cancela a proposta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · claro · confirma a conta e cancela a proposta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · colar, recusa, troca e saída sem rascunho
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · colar, recusa, troca e saída sem rascunho
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · sem rede, sem envio e sem texto de erro da porta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · sem rede, sem envio e sem texto de erro da porta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · carga e limite, listas e grupos com teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · carga e limite, listas e grupos com teclado
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · none
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · none
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · denied
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · denied
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · revoked
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · revoked
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · desligar sem perder tarefas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · desligar sem perder tarefas
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · acha as ações no menu estreito e busca por identificador
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · acha as ações no menu estreito e busca por identificador
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · busca paginada e detalhe
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · mostra conta e destino antes de alterar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · mostra conta e destino antes de alterar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · sem resposta clara, não repete o pedido
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · sem resposta clara, não repete o pedido
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · criação só depois de confirmar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · criação só depois de confirmar
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · comentário separado da anotação
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · comentário separado da anotação
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · quadro conserva a origem e não move quando o acesso cai
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · sem internet ao confirmar uma mudança
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · sem internet ao confirmar uma mudança
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [memoria] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · confirma a conta e cancela a proposta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+vermelho: [safari] tarefas-moldura-mc30-01ms101cui-clickup-janela.spec.ts › ClickUp · grafite · confirma a conta e cancela a proposta
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+Expected: visible
+Error: strict mode violation: getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) resolved to 2 elements:
+    1) <img width="150" height="35" alt="MindSail" src="/assinatura.svg" class="menu-assinatura"/> aka getByRole('img', { name: 'MindSail' })
+    2) <button type="button" class="botao botao--texto ">Pular configuração</button> aka getByRole('button', { name: 'Pular configuração' })
+
+Call log:
+  - Expect "toBeVisible" getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura')) with timeout 5000ms
+  - waiting for getByRole('button', { name: 'Pular configuração', exact: true }).or(locator('.menu-assinatura'))
+
+avisos/memoria-aberto-pelo-historico.png
+avisos/memoria-claro-ajustes.png
+avisos/memoria-claro-central.png
+avisos/memoria-claro-estreita.png
+avisos/memoria-claro-negada.png
+avisos/memoria-claro-ocultos.png
+avisos/memoria-claro-tarefa.png
+avisos/memoria-claro-vazia.png
+avisos/memoria-grafite-ajustes.png
+avisos/memoria-grafite-central.png
+avisos/memoria-grafite-estreita.png
+avisos/memoria-grafite-negada.png
+avisos/memoria-grafite-ocultos.png
+avisos/memoria-grafite-tarefa.png
+avisos/memoria-grafite-vazia.png
+avisos/memoria-historico.png
+avisos/memoria-preferencias-compactas.png
+avisos/safari-aberto-pelo-historico.png
+avisos/safari-claro-ajustes.png
+avisos/safari-claro-central.png
+avisos/safari-claro-estreita.png
+avisos/safari-claro-negada.png
+avisos/safari-claro-ocultos.png
+avisos/safari-claro-tarefa.png
+avisos/safari-claro-vazia.png
+avisos/safari-grafite-ajustes.png
+avisos/safari-grafite-central.png
+avisos/safari-grafite-estreita.png
+avisos/safari-grafite-negada.png
+avisos/safari-grafite-ocultos.png
+avisos/safari-grafite-tarefa.png
+avisos/safari-grafite-vazia.png
+avisos/safari-historico.png
+avisos/safari-preferencias-compactas.png
