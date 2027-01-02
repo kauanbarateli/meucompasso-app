@@ -1,0 +1,15 @@
+capturas: 13 · 1.2 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+primeira-abertura-app/comecar.png
+primeira-abertura-app/conferir.png
+primeira-abertura-app/copia.png
+primeira-abertura-app/destino.png
+primeira-abertura-app/falha.png
+primeira-abertura-app/modelo-blank.png
+primeira-abertura-app/modelo-home.png
+primeira-abertura-app/modelo-school.png
+primeira-abertura-app/modelo-solo.png
+primeira-abertura-app/modelo-work.png
+primeira-abertura-app/painel-restore.png
+primeira-abertura-app/painel-solo.png
+primeira-abertura-app/painel-work.png
