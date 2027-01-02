@@ -1,0 +1,12 @@
+provas/foco-ms90a-2 (4c68d0db2a75d92d59f170287720c05b96be007e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 13 s, 31 passaram, 1 falharam, 0 pulados
+  1x busca no app local responde depressa com 10 mil tarefas e mil notas ⇒ AssertionError: expected [] to match object [ { tipo: 'nota', mais: true } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.
+  diferença: - [
+  diferença: -   {
+  diferença: -     "mais": true,
+  diferença: -     "tipo": "nota",
+  diferença: -   },
+  diferença: - ]
+  diferença: + []
