@@ -1,0 +1,16 @@
+{
+  "nome": "producao",
+  "origem": "https://producao.exemplo.invalid",
+  "remetente": "nao-responda@producao.exemplo.invalid",
+  "regiao": "gru1",
+  "projetoNaVercel": "prj_exemplo_producao",
+  "impressaoDoBanco": "24da9a0a32a309dd2004fc97be01ed7134a699be87ef00608f445ae12754f614",
+  "impressoesDosSegredos": {
+    "SESSAO_SEGREDO": "sha256:5982821bec25439a4b6238b2e109faf56b2aab1d8320e0ddbde348d7c094adc2",
+    "RECIBO_CHAVE": "sha256:4e5e66c6b034d7d79c774ea65f6e92cbf747b56429fa256430ee12d93d14df81",
+    "CRON_SECRET": "sha256:52e526bad6f240f09988680914fac53df4b1fa758c5261d2cde186f080741cee",
+    "SAUDE_SEGREDO": "sha256:8427be7425af8b957adebef4c1ce2d917abf57c838e8ffb20a97537e1f46cf8c",
+    "CONEXOES_CHAVES": "sha256:54e8a17eea531aa5fc2ab2bf1e89ff73763186b42e71fbc95d543f8cecb0d44d"
+  },
+  "depoisDe": "ensaio"
+}
