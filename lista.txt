@@ -1,0 +1,23 @@
+capturas: 6 · 0.5 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [safari] provahabitos.spec.ts › Hábitos encerrado à força no meio de cada gesto
+Error: expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 8
+
+- Array []
++ Array [
++   "queda dentro da gravação de marcar ontem · pediu 3 · tela 3 · disco 2 a tela dava 3 por salvos e o disco tem 2",
++   "queda dentro da gravação de desmarcar hoje · pediu 4 · tela 4 · disco 3 a tela dava 4 por salvos e o disco tem 3",
++   "marcar hoje, queda 0 ms depois do pedido · pediu 2 · tela 2 · disco 1 a tela dava 2 por salvos e o disco tem 1",
++   "marcar ontem, queda 0 ms depois do pedido · pediu 3 · tela 3 · disco 2 a tela dava 3 por salvos e o disco tem 2",
++   "desmarcar hoje, queda 0 ms depois do pedido · pediu 4 · tela 4 · disco 3 a tela dava 4 por salvos e o disco tem 3",
++   "marcar ontem, queda 2 ms depois do pedido · pediu 3 · tela 3 · disco 2 a tela dava 3 por salvos e o disco tem 2",
++ ]
+prova/claro-inicio.png
+prova/claro-menu.png
+prova/claro-semana.png
+prova/grafite-inicio.png
+prova/grafite-menu.png
+prova/grafite-semana.png

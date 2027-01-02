@@ -1,0 +1,37 @@
+menu: Tarefas,Notas,Hábitos,Ajustes
+PASSA o menu tem Tarefas, Notas e Hábitos, e Ajustes no pé
+PASSA começa vazio
+PASSA queda dentro da gravação de criar · pediu 1 · tela 0 · disco 0 
+PASSA queda dentro da gravação de marcar hoje · pediu 2 · tela 1 · disco 1 
+FALHA queda dentro da gravação de marcar ontem · pediu 3 · tela 3 · disco 2 a tela dava 3 por salvos e o disco tem 2
+FALHA queda dentro da gravação de desmarcar hoje · pediu 4 · tela 4 · disco 3 a tela dava 4 por salvos e o disco tem 3
+PASSA queda dentro da gravação de arquivar · pediu 5 · tela 4 · disco 4 
+PASSA queda dentro da gravação de desarquivar · pediu 6 · tela 5 · disco 5 
+PASSA criar, queda 0 ms depois do pedido · pediu 1 · tela 0 · disco 0 
+FALHA marcar hoje, queda 0 ms depois do pedido · pediu 2 · tela 2 · disco 1 a tela dava 2 por salvos e o disco tem 1
+FALHA marcar ontem, queda 0 ms depois do pedido · pediu 3 · tela 3 · disco 2 a tela dava 3 por salvos e o disco tem 2
+FALHA desmarcar hoje, queda 0 ms depois do pedido · pediu 4 · tela 4 · disco 3 a tela dava 4 por salvos e o disco tem 3
+PASSA arquivar, queda 0 ms depois do pedido · pediu 5 · tela 4 · disco 4 
+PASSA desarquivar, queda 0 ms depois do pedido · pediu 6 · tela 5 · disco 5 
+PASSA criar, queda 2 ms depois do pedido · pediu 1 · tela 0 · disco 1 
+PASSA marcar hoje, queda 2 ms depois do pedido · pediu 2 · tela 2 · disco 2 
+FALHA marcar ontem, queda 2 ms depois do pedido · pediu 3 · tela 3 · disco 2 a tela dava 3 por salvos e o disco tem 2
+PASSA desmarcar hoje, queda 2 ms depois do pedido · pediu 4 · tela 4 · disco 4 
+PASSA arquivar, queda 2 ms depois do pedido · pediu 5 · tela 4 · disco 4 
+PASSA desarquivar, queda 2 ms depois do pedido · pediu 6 · tela 5 · disco 6 
+PASSA criar, queda 6 ms depois do pedido · pediu 1 · tela 0 · disco 1 
+PASSA marcar hoje, queda 6 ms depois do pedido · pediu 2 · tela 2 · disco 2 
+PASSA marcar ontem, queda 6 ms depois do pedido · pediu 3 · tela 3 · disco 3 
+PASSA desmarcar hoje, queda 6 ms depois do pedido · pediu 4 · tela 4 · disco 4 
+PASSA arquivar, queda 6 ms depois do pedido · pediu 5 · tela 4 · disco 5 
+PASSA desarquivar, queda 6 ms depois do pedido · pediu 6 · tela 5 · disco 6 
+PASSA criar, queda 15 ms depois do pedido · pediu 1 · tela 0 · disco 1 
+PASSA marcar hoje, queda 15 ms depois do pedido · pediu 2 · tela 2 · disco 2 
+PASSA marcar ontem, queda 15 ms depois do pedido · pediu 3 · tela 3 · disco 3 
+PASSA desmarcar hoje, queda 15 ms depois do pedido · pediu 4 · tela 4 · disco 4 
+PASSA arquivar, queda 15 ms depois do pedido · pediu 5 · tela 4 · disco 5 
+PASSA desarquivar, queda 15 ms depois do pedido · pediu 6 · tela 5 · disco 6 
+PASSA sem queda, os seis gestos · pediu 6 · tela 6 · disco 6 
+pedido→disco: {"1→0":2,"2→1":2,"3→2":3,"4→3":2,"5→4":3,"6→5":2,"1→1":3,"2→2":3,"4→4":3,"6→6":4,"3→3":2,"5→5":2}
+integridade: ok
+falhas: 6
