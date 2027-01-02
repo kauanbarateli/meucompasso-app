@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests", "modules/tarefas/tests", "modules/clickup/tests", "modules/conexoes/tests", "packages/conectores/tests", "packages/cliente/tests", "packages/sync/tests"]}
