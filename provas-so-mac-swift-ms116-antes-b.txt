@@ -1,0 +1,16 @@
+provas/so-mac-swift-ms116-antes-b (76add8673eb96689c47454cc6c15db46c9981807): VERMELHO
+minutos: 6
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 314 s, 573 passaram, 4 falharam, 3 pulados
+  NoteFilesTests.MarkdownTests › testDirectRemovalRescuesLeftoversEvenWithoutAnEarlierList
+  NoteFilesTests.MarkdownTests › testInterruptedDeletesReturnToTrashAndNeverOverwrite
+  NoteFilesTests.MarkdownTests › testLookalikesAndLinksAreNotRecoveredOrRemoved
+  NoteFilesTests.MarkdownTests › testRecoveredWritesKeepUniqueBytesAndReleaseTheNotebook
+  Path.swift:169: error: -[NoteFilesTests.MarkdownTests testDirectRemovalRescuesLeftoversEvenWithoutAnEarlierList] : failed: caught error: "invalid"
+  MarkdownTests.swift:455: error: -[NoteFilesTests.MarkdownTests testInterruptedDeletesReturnToTrashAndNeverOverwrite] : XCTAssertEqual failed: ("0") is not equal to ("2")
+  Path.swift:169: error: -[NoteFilesTests.MarkdownTests testInterruptedDeletesReturnToTrashAndNeverOverwrite] : failed: caught error: "invalid"
+  MarkdownTests.swift:0: error: -[NoteFilesTests.MarkdownTests testLookalikesAndLinksAreNotRecoveredOrRemoved] : failed: caught error: "Error Domain=NSCocoaErrorDomain Code=516 "The file “.Saving-5FEAEB67-CB0A-493D-B0C4-B59D06DB7B8C” couldn’t be saved in the folder “Dia” because a file with the same n
+  MarkdownTests.swift:435: error: -[NoteFilesTests.MarkdownTests testRecoveredWritesKeepUniqueBytesAndReleaseTheNotebook] : XCTAssertEqual failed: ("1") is not equal to ("3")
+  MarkdownTests.swift:437: error: -[NoteFilesTests.MarkdownTests testRecoveredWritesKeepUniqueBytesAndReleaseTheNotebook] : XCTAssertEqual failed: ("1") is not equal to ("3")
+  MarkdownTests.swift:438: error: -[NoteFilesTests.MarkdownTests testRecoveredWritesKeepUniqueBytesAndReleaseTheNotebook] : XCTAssertEqual failed: ("[13 bytes]") is not equal to ("[13 bytes, 16 bytes, 7 bytes]")
+  Path.swift:169: error: -[NoteFilesTests.MarkdownTests testRecoveredWritesKeepUniqueBytesAndReleaseTheNotebook] : failed: caught error: "invalid"
