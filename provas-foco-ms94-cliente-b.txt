@@ -1,0 +1,4 @@
+provas/foco-ms94-cliente-b (8eb9a38483a90c39a0bd53f003fb991d90e6f4ec): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 6 passaram, 0 falharam, 0 pulados
