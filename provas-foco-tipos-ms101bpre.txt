@@ -1,0 +1,50 @@
+provas/foco-tipos-ms101bpre (957b024be7c37e0ae5a91fffdcd1d4a66e400a43): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  apps/mac/local/tela/clickup.tsx(309,10): error TS2741: Property 'id' is missing in type '{ rotulo: string; value: string; disabled: boolean; onChange: (event: ChangeEvent<HTMLSelectElement, HTMLSelectElement>) => void; children: ...; }' but required in type '{ rotulo: string; erro?: string | undefin
+  apps/mac/local/tela/clickup.tsx(664,18): error TS2741: Property 'id' is missing in type '{ key: string; rotulo: string; value: "done" | "in_progress" | "open"; disabled: boolean; onChange: (e: ChangeEvent<HTMLSelectElement, HTMLSelectElement>) => undefined; children: ...; }' but required in type '{ 
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/clickup.tsx:719:9 lint/a11y/useAriaPropsForRole ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × The element with the switch ARIA role does not have the required ARIA attributes.
+      717 │       <input
+      718 │         type="checkbox"
+    > 719 │         role="switch"
+          │         ^^^^^^^^^^^^^
+      720 │         checked={item.selected}
+      721 │         disabled={locked || !!item.sem_acesso}
+    i Assistive technologies expect an element with this role to provide these attributes. Without them, screen reader users may not understand the element.
+    i Add the missing ARIA attribute(s):
+    - aria-checked
+  Checked 2640 files in 2s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ tokens-visuais: apps/mac/local/tela/clickup.css → padding
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
+  ✖ tokens-visuais: apps/mac/local/tela/clickup.css → border-radius
+    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
