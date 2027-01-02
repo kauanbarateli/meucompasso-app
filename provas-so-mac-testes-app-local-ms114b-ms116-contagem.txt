@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms114b-ms116-contagem (11478cfd36dfc92260f4fbce411750943e557c8f): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
