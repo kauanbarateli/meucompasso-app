@@ -1,0 +1,4 @@
+provas/foco-ms97bsite (77c03ffac42422e3a00e42a937f5791d41d994e1): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 111 s, 6 passaram, 0 falharam, 1 pulados
