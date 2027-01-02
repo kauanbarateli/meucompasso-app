@@ -1,0 +1,4 @@
+provas/foco-tipos-ms104g (b317c6617be8c29cc48acf21c56bf39e56a89614): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 47 s
