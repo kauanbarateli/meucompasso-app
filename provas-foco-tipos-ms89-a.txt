@@ -1,0 +1,50 @@
+provas/foco-tipos-ms89-a (20d97bbcb59115db2c2c4ab11ab466cada79b665): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 48 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/tela/moldura.spec.tsx:590:39 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+    i Template literals are preferred over string concatenation.
+      588 │   const antes = await painel.evaluate((el) => el.scrollTop);
+      589 │   expect(antes).toBeGreaterThan(0);
+    > 590 │   pasta.porFora.escrever("Diário.md", longa + "\n\nFim do diário.");
+          │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      591 │   await avisarMudanca(page);
+      592 │   await expect(texto(page)).toContainText("Fim do diário.");
+    i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+    i Unsafe fix: Use a template literal.
+      588 588 │     const antes = await painel.evaluate((el) => el.scrollTop);
+      589 589 │     expect(antes).toBeGreaterThan(0);
+      590     │ - ··pasta.porFora.escrever("Diário.md",·longa·+·"\n\nFim·do·diário.");
+          590 │ + ··pasta.porFora.escrever("Diário.md",·`${longa}\n\nFim·do·diário.`);
+      591 591 │     await avisarMudanca(page);
+      592 592 │     await expect(texto(page)).toContainText("Fim do diário.");
+  apps/mac/tests/paridade-agenda-local.banco.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       19  19 │
+       20  20 │   const modulos: ModuloNoServidor[] = [];
+       21     │ - modulos.push(contaNoServidor,·tarefasNoServidor,·criarAgendaNoServidor(()·=>·{}));
+           21 │ + modulos.push(
+           22 │ + ··contaNoServidor,
+           23 │ + ··tarefasNoServidor,
+           24 │ + ··criarAgendaNoServidor(()·=>·{}),
+           25 │ + );
+       22  26 │
+       23  27 │   let ambiente: Ambiente;
+  modules/agenda/lib/area-no-aparelho.ts:32:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━
+    × Sort the imported names.
+      30 │   semanaPedida,
+      31 │ } from "../contrato.ts";
+    > 32 │ import {
+         │ ^^^^^^^^
+    > 33 │   conflitoDoHorario,
+          ...
+    > 43 │   TAREFA_AUSENTE,
+    > 44 │ } from "../dominio.ts";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^
+      45 │ import {
+      46 │   camposDoEvento,
+    i Safe fix: Organize imports and exports (Biome)
+       39  39 │     type Ocorrencia,
+       40  40 │     type Quando,
