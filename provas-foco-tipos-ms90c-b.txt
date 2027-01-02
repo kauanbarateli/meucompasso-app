@@ -1,0 +1,42 @@
+provas/foco-tipos-ms90c-b (f3ed8d28644a9c810a369b2b5ccf2f7e69afa97d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 37 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/local/pagina/dados.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       50  50 │         const { items } = (await porta.consultar("cadernos")) as { items: { id: string }[] };
+       51  51 │         const receipt = await porta.enviar(operacao);
+       52     │ - ······if·(receipt.result·!==·"applied"·||·items.some(({·id·})·=>·id·===·notebook_id))·return·receipt;
+           52 │ + ······if·(receipt.result·!==·"applied"·||·items.some(({·id·})·=>·id·===·notebook_id))
+           53 │ + ········return·receipt;
+       53  54 │         // Uma resposta perdida pode ser repetida mesmo depois de o curso ter sido excluído.
+       54  55 │         if (!(await porta.consultar("curso", { id: operacao.entity_id }))) return receipt;
+  Checked 2609 files in 2s. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
