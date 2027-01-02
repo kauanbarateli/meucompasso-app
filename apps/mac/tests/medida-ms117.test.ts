@@ -124,7 +124,11 @@ async function medir(versao: "antes" | "depois", linhas: Linhas) {
   return { preparo, passadas, consultas, respostas: respostas.join("\n") };
 }
 
-it("mede antes e depois", { timeout: 600_000 }, async () => {
+/** O relatório do GitHub só mostra o motivo de quem cai: cada linha da medida sai por um caso. */
+const saida: string[] = [];
+const dizer = (linha: string) => saida.push(linha);
+
+it("mede antes e depois", { timeout: 900_000 }, async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(AGORA));
   const linhas = await semear();
@@ -136,13 +140,14 @@ it("mede antes e depois", { timeout: 600_000 }, async () => {
       ["antes", antes],
       ["depois", depois],
     ] as const) {
-      const { respostas: _, ...numeros } = medida;
-      console.log(`MS117 ${JSON.stringify({ rodada, versao, ...numeros })}`);
+      const { preparo, passadas, consultas } = medida;
+      const termos = Object.entries(consultas).map(([t, [meio, pior]]) => `${t}=${meio}/${pior}`);
+      dizer(`r${rodada} ${versao} preparo=${preparo} passadas=${passadas} | ${termos.join(" ; ")}`);
     }
     // Os identificadores das notas saem do caminho e os dos registros são os mesmos nas duas.
     iguais.push(antes.respostas === depois.respostas);
   }
-  console.log(`MS117 respostas iguais ${JSON.stringify(iguais)}`);
+  dizer(`respostas iguais ${JSON.stringify(iguais)}`);
 
   // Onde o tempo vai, só no ramo e fora da medida.
   const dados = await aberto("depois", linhas);
@@ -165,6 +170,13 @@ it("mede antes e depois", { timeout: 600_000 }, async () => {
     porFuncao.set(nome, (porFuncao.get(nome) ?? 0) + (proprio.get(no.id) ?? 0));
   }
   for (const [nome, us] of [...porFuncao].sort((a, b) => b[1] - a[1]).slice(0, 25)) {
-    console.log(`MS117 perfil ${Math.round(us / 15000)}ms ${nome}`);
+    dizer(`perfil ${Math.round(us / 15000)}ms ${nome}`);
   }
 });
+
+for (let n = 0; n < 34; n++) {
+  it(`linha ${String(n).padStart(2, "0")}`, () => {
+    const linha = saida[n];
+    if (linha) throw new Error(`MS117 ${linha}`);
+  });
+}
