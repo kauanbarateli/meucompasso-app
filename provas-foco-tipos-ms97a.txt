@@ -1,0 +1,41 @@
+provas/foco-tipos-ms97a (88f00e5083dff6eca7d982033c583685c291669c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 31 s
+  $ tsc -b
+  apps/mac/local/pagina/avisos-no-app.ts(56,3): error TS2322: Type '(leitura: LeituraDaArea, ids: readonly string[]) => Map<Id, { prazo: DiaCivil; hora: string | null; ativo: boolean; mudadoEm: string; titulo: string | null; escolha: ...; }>' is not assignable to type '(leitura: LeituraDaArea, ids: re
+    Type 'Map<Id, { prazo: DiaCivil; hora: string | null; ativo: boolean; mudadoEm: string; titulo: string | null; escolha: { antecedencia: "na_hora" | null; hora: string | null; definidaEm: string; }; }>' is not assignable to type 'ReadonlyMap<string, ItemNoAparelho>'.
+      Types of property 'forEach' are incompatible.
+        Type '(callbackfn: (value: { prazo: DiaCivil; hora: string | null; ativo: boolean; mudadoEm: string; titulo: string | null; escolha: { antecedencia: "na_hora" | null; hora: string | null; definidaEm: string; }; }, key: Id, map: Map<...>) => void, thisArg?: any) => void' is not assignable to ty
+          Types of parameters 'callbackfn' and 'callbackfn' are incompatible.
+            Types of parameters 'value' and 'value' are incompatible.
+              Type '{ prazo: DiaCivil; hora: string | null; ativo: boolean; mudadoEm: string; titulo: string | null; escolha: { antecedencia: "na_hora" | null; hora: string | null; definidaEm: string; }; }' is not assignable to type 'ItemNoAparelho'.
+                The types of 'escolha.definidaEm' are incompatible between these types.
+                  Type 'string' is not assignable to type 'Instante'.
+                    Type 'string' is not assignable to type '{ readonly __tipo: "Instante"; }'.
+  packages/base/sha256.ts(21,24): error TS2304: Cannot find name 'TextEncoder'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2639 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
