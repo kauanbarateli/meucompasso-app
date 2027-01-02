@@ -1,0 +1,12 @@
+first início
+first janela aberta
+first página pronta
+first OK first
+backupUILibraryCreate início
+backupUILibraryCreate janela aberta
+backupUILibraryCreate página pronta
+backupUILibraryCreate janela 38
+backupUILibraryCreate confere duas contas 2850,00
+backupUILibraryCreate confere despesa 45,79 e saldo 2804,21
+backupUILibraryCreate confere transferência 210,00 sem alterar gasto ou saldo total
+backupUILibraryCreate Falhou: Error: .financas-do-mes Luz da oficina / Finanças

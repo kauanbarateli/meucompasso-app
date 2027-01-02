@@ -1,0 +1,9 @@
+capturas: 0 · 0.0 MB
+roteiro: 0 passaram, 1 falharam, 0 pulados
+vermelho: [memoria] tarefas-moldura-ms96capp1-financas-app.spec.ts › Biblioteca e Finanças no app montado · da criação até reabrir a cópia restaurada
+Error: início janela aberta página pronta janela 38 confere duas contas 2850,00 confere despesa 45,79 e saldo 2804,21 confere transferência 210,00 sem alterar gasto ou saldo total Falhou: Error: .financas-do-mes Luz da oficina / Finanças
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 0
+Received: 85
