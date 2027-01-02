@@ -1,0 +1,106 @@
+photoStart-work-pick início
+photoStart-work-pick janela aberta
+photoStart-work-pick janela 32
+photoStart-work-pick página pronta
+photoStart-work-pick foto comecar
+photoStart-work-pick foto modelo-work
+photoStart-work-pick OK photoStart-work-pick
+photoStart-work-resume início
+photoStart-work-resume janela aberta
+photoStart-work-resume janela 41
+photoStart-work-resume página pronta
+photoStart-work-resume OK photoStart-work-resume
+photoStart-work-fail início
+photoStart-work-fail janela aberta
+photoStart-work-fail janela 44
+photoStart-work-fail página pronta
+photoStart-work-fail foto falha
+photoStart-work-fail OK photoStart-work-fail
+photoStart-work-finish início
+photoStart-work-finish janela aberta
+photoStart-work-finish janela 49
+photoStart-work-finish página pronta
+photoStart-work-finish OK photoStart-work-finish
+photoStart-work-read início
+photoStart-work-read janela aberta
+photoStart-work-read janela 52
+photoStart-work-read página pronta
+photoStart-work-read foto painel-work
+photoStart-work-read OK photoStart-work-read
+photoStart-home-create início
+photoStart-home-create janela aberta
+photoStart-home-create janela 57
+photoStart-home-create página pronta
+photoStart-home-create foto modelo-home
+photoStart-home-create OK photoStart-home-create
+photoStart-home-read início
+photoStart-home-read janela aberta
+photoStart-home-read janela 62
+photoStart-home-read página pronta
+photoStart-home-read OK photoStart-home-read
+photoStart-solo-create início
+photoStart-solo-create janela aberta
+photoStart-solo-create janela 65
+photoStart-solo-create página pronta
+photoStart-solo-create foto modelo-solo
+photoStart-solo-create OK photoStart-solo-create
+photoStart-solo-old início
+photoStart-solo-old janela aberta
+photoStart-solo-old janela 70
+photoStart-solo-old página pronta
+photoStart-solo-old foto painel-solo
+photoStart-solo-old OK photoStart-solo-old
+photoStart-blank-create início
+photoStart-blank-create janela aberta
+photoStart-blank-create janela 75
+photoStart-blank-create página pronta
+photoStart-blank-create foto modelo-blank
+photoStart-blank-create OK photoStart-blank-create
+photoStart-blank-read início
+photoStart-blank-read janela aberta
+photoStart-blank-read janela 80
+photoStart-blank-read página pronta
+photoStart-blank-read OK photoStart-blank-read
+photoStart-skip-create início
+photoStart-skip-create janela aberta
+photoStart-skip-create janela 83
+photoStart-skip-create página pronta
+photoStart-skip-create OK photoStart-skip-create
+photoStart-skip-read início
+photoStart-skip-read janela aberta
+photoStart-skip-read janela 86
+photoStart-skip-read página pronta
+photoStart-skip-read OK photoStart-skip-read
+photoStart-school-create início
+photoStart-school-create janela aberta
+photoStart-school-create janela 89
+photoStart-school-create página pronta
+photoStart-school-create foto modelo-school
+photoStart-school-create foto destino
+photoStart-school-create OK photoStart-school-create
+photoStart-restore-recover início
+photoStart-restore-recover janela aberta
+photoStart-restore-recover janela 94
+photoStart-restore-recover página pronta
+photoStart-restore-recover foto conferir
+photoStart-restore-recover fila antes da troca 0
+photoStart-restore-recover fila durante a troca 0
+photoStart-restore-recover foto copia
+photoStart-restore-recover OK photoStart-restore-recover
+photoStart-restore-restored início
+photoStart-restore-restored janela aberta
+photoStart-restore-restored janela 100
+photoStart-restore-restored página pronta
+photoStart-restore-restored foto painel-restore
+photoStart-restore-restored OK photoStart-restore-restored
+first início
+first janela aberta
+first janela 105
+first página pronta
+first OK first
+confere início
+confere janela aberta
+confere janela 108
+confere página pronta
+confere estado {"tasks":[{"id":"01a2d5bb-088d-7239-afe9-d73acc0bcf79","title":"Preparar o roteiro da oficina","description":"Reservar dez minutos para perguntas.","status":"done","deleted":false,"version":3,"receipts":3}],"receipts":3}
+confere OK confere
