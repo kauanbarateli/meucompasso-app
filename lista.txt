@@ -1,0 +1,14 @@
+capturas: 12 · 0.9 MB
+roteiro: 1 passaram, 0 falharam, 0 pulados
+notas/ausente-claro.png
+notas/ausente-grafite.png
+notas/conflito-claro.png
+notas/conflito-grafite.png
+notas/excluidas-claro.png
+notas/excluidas-grafite.png
+notas/inicio-claro.png
+notas/inicio-grafite.png
+notas/leitura-claro.png
+notas/leitura-grafite.png
+notas/nota-claro.png
+notas/nota-grafite.png
