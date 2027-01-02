@@ -1,0 +1,4 @@
+provas/foco-junta7-casos-c (ce591f0f9be97942d9f722578b8050dd2596e136): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 15 s, 3 passaram, 0 falharam, 0 pulados
