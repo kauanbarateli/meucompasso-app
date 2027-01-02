@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms114b-juntahabitos (320d8756d5952a8580fd364e74434cbe6a656364): VERDE
+minutos: 12
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 691 s, 504 passaram, 0 falharam, 74 pulados
