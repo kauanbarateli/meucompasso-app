@@ -1,0 +1,6 @@
+provas/so-mac-swift-m15-juntanotas4c (48f4a0be8ff0f06e05879c28cc98013060baf2b0): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 251 s, 568 passaram, 1 falharam, 7 pulados
+  NoteFilesTests.MarkdownTests › testNoteFromAnotherGroupIsStillSaved
+  Markdown.swift:195: error: -[NoteFilesTests.MarkdownTests testNoteFromAnotherGroupIsStillSaved] : failed: caught error: "readOnly"
