@@ -1,0 +1,4 @@
+provas/so-mac-testes-app-local-ms95b-a (d25b75039aaa687092d8411915b555d7e6c5d614): VERMELHO
+minutos: 0
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
